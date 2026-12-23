@@ -222,7 +222,7 @@ PlacementResult apply_stored_placement(RuleContext& ctx, std::uint64_t admission
         if (!updates) return reject(PlacementStatus::capacity);
         budget.cells -= plan->work;
         ctx.record(TraceKind::command_applied, {}, admission);
-        if (plan->success && plan->apply) plan->apply();
+        if ((plan->success || plan->always) && plan->apply) plan->apply();
         result.changed = std::bit_cast<std::uint32_t>(value);
         result.operation = std::move(plan->reply);
         const bool ok = plan->success;

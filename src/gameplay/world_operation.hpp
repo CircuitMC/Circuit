@@ -18,6 +18,7 @@ struct Plan {
     OperationReply reply{};
     std::size_t work{1};
     std::function<void()> apply{};
+    bool always{}; // applies even though it reports a failure
 };
 // The error is unavailable or capacity: nothing ran and no store is written.
 using Planned = std::expected<Plan, PlacementStatus>;
@@ -41,14 +42,22 @@ struct Source {
 [[nodiscard]] Planned plan(RuleContext&, const contracts::WorldOperation&, Scoreboard&, const Source&,
                            const PlacementBudget&);
 
+// Whether a corner of a region is loaded and inside the world.
+[[nodiscard]] OperationFault corner(RuleContext&, contracts::BlockPos);
+// Exchanges one block and its contents. Nothing spills and no neighbor is
+// told; the caller sends the updates. Returns the previous state of a change.
+std::optional<BlockState> exchange(RuleContext&, contracts::BlockPos, BlockState, const BlockEntity* contents);
+
 [[nodiscard]] Planned edit_tags(RuleContext&, const contracts::EditTags&);
 [[nodiscard]] Planned random(RuleContext&, const contracts::RandomAction&);
 [[nodiscard]] Planned schedule(RuleContext&, const contracts::ScheduleFunction&, const Source&);
 [[nodiscard]] Planned clear_schedule(RuleContext&, const contracts::ClearSchedule&);
 [[nodiscard]] Planned ride(RuleContext&, const contracts::RideAction&);
+[[nodiscard]] Planned move(RuleContext&, const contracts::MoveActors&);
 [[nodiscard]] Planned damage(RuleContext&, const contracts::DamageAction&);
 [[nodiscard]] Planned enchant(RuleContext&, const contracts::EnchantAction&);
 [[nodiscard]] Planned clone(RuleContext&, const contracts::CloneAction&, const PlacementBudget&);
+[[nodiscard]] Planned fill_blocks(RuleContext&, const contracts::FillBlocks&, const PlacementBudget&);
 [[nodiscard]] Planned fill_biome(RuleContext&, const contracts::FillBiome&);
 [[nodiscard]] Planned spread_players(RuleContext&, const contracts::SpreadPlayers&, Scoreboard&);
 

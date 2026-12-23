@@ -493,6 +493,7 @@ void convert_pig(RuleContext& ctx, const Entity& old) {
     static const auto poison = effects::id("poison").value(), regeneration = effects::id("regeneration").value();
     std::erase_if(list, [](const effects::Effect& e) { return e.id == poison || e.id == regeneration; });
     if (!body.set_splash_effects(std::move(list))) throw std::logic_error("invalid piglin effects");
+    if (!body.set_tags(old.tags())) throw std::logic_error("invalid piglin tags");
     LevelRandom child(own_random(old).next_long());
     keep_random(body, child);
 

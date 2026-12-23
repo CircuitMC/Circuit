@@ -2094,6 +2094,10 @@ std::optional<NamedWound> named_wound(std::string_view type) noexcept {
         if (name == type)
             return NamedWound{TraceKind::animal_environment_hurt, contracts::animal_arrow_event::environment_flags(cause),
                               cause == Environment::in_fire || cause == Environment::campfire || cause == Environment::hot_floor};
+    // The type itself travels above the flags until the wound is recorded.
+    if (const auto harm = player::harm_of(type))
+        return NamedWound{TraceKind::animal_environment_hurt, contracts::animal_arrow_event::environment_flags(Environment::named) |
+                              static_cast<std::uint32_t>(*harm) << 24, living::fiery(*harm)};
     return {};
 }
 

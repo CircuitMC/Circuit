@@ -12,6 +12,8 @@ struct PlayerInventory;
 
 namespace player {
 [[nodiscard]] std::string_view damage_type(Harm) noexcept;
+// The cause a damage type has when no attacker or projectile comes with it.
+[[nodiscard]] std::optional<Harm> harm_of(std::string_view damage_type) noexcept;
 // Collision box of the current pose, anchored at the player's feet.
 [[nodiscard]] physics::Aabb body(contracts::Vec3 feet, std::int32_t pose = 0) noexcept;
 // The tallest pose that fits. Zero means no forced pose, including

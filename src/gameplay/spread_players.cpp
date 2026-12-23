@@ -98,7 +98,7 @@ Planned spread_players(RuleContext& ctx, const SpreadPlayers& op, Scoreboard& sc
     if (op.below && *op.below < shape.min_y)
         return refused(OperationFault::spread_height, {double(*op.below), double(shape.min_y)});
     const auto ceiling = op.below.value_or(shape.min_y + shape.height);
-    // One group per target, or one per team; the unallied share a group.
+    // One group per target, or one per team; everyone without a team shares one.
     std::vector<std::size_t> group;
     std::map<const Scoreboard::Team*, std::size_t> teams;
     std::size_t groups{};
@@ -110,8 +110,8 @@ Planned spread_players(RuleContext& ctx, const SpreadPlayers& op, Scoreboard& sc
         if (body && target.level != level) return std::unexpected(PlacementStatus::unavailable);
         if (!op.teams) group.push_back(groups++);
         else {
-            const auto name = user ? user->profile.command_name : body->uuid.text();
-            const auto [it, fresh] = teams.try_emplace(scores.team_for(name), groups);
+            // Official servers ask only players for their team.
+            const auto [it, fresh] = teams.try_emplace(user ? scores.team_for(user->profile.command_name) : nullptr, groups);
             groups += fresh;
             group.push_back(it->second);
         }

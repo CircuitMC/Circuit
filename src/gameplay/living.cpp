@@ -281,6 +281,11 @@ void heal(LivingState& s, float amount) {
     if (!s.dead && amount > 0) s.health = std::min(maximum(s, Attribute::max_health), s.health + amount);
 }
 
+bool fiery(Harm harm) noexcept {
+    const auto index = static_cast<unsigned>(harm);
+    return index < harm_count && types[index].fire;
+}
+
 std::string_view damage_rule(Harm harm) noexcept {
     const auto index = static_cast<unsigned>(harm);
     return index < harm_count ? types[index].game_rule : std::string_view{};

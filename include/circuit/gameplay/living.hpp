@@ -207,6 +207,7 @@ struct Hit {
 };
 
 [[nodiscard]] std::string_view damage_rule(Harm) noexcept; // empty for an unconditional cause
+[[nodiscard]] bool fiery(Harm) noexcept;
 [[nodiscard]] Hit hurt(LivingState&, Harm, float amount, const Equipment& = {}, Defense = {});
 
 // Call begin_tick before environmental damage, then tick_effects before

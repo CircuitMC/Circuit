@@ -127,6 +127,17 @@ struct Replies {
         default: return common();
         }
     }
+    // The planner answers for movements, together with those of players.
+    Tag operator()(const MoveActors&) const { return done() ? say("commands.rotate.success", {name()}) : common(); }
+    Tag operator()(const FillBlocks& op) const {
+        const std::string key = op.single ? "commands.setblock." : "commands.fill.";
+        if (done()) {
+            if (!op.single) return say(key + "success", {value()});
+            return say(key + "success", {Tag::int_(op.first.x), Tag::int_(op.first.y), Tag::int_(op.first.z)});
+        }
+        if (fault() == OperationFault::too_big) return refuse(key + "toobig", {integer(0), integer(1)});
+        return fault() == OperationFault::unchanged ? refuse(key + "failed") : common();
+    }
     Tag operator()(const FillBiome&) const {
         if (done())
             return say("commands.fillbiome.success.count", {value(), integer(0), integer(1), integer(2), integer(3), integer(4), integer(5)});
@@ -278,5 +289,37 @@ std::optional<Tag> tag_list_reply(const server::TagAnswer& answer, const ActorNa
     const auto targets = Tag::int_(static_cast<std::int32_t>(answer.targets.size()));
     if (answer.names.empty()) return typed_arguments("commands.tag.list.multiple.empty", {targets}, modern);
     return typed_arguments("commands.tag.list.multiple.success", {targets, count, joined()}, modern);
+}
+Tag function_schedule(const std::vector<std::string>& names) {
+    if (names.size() == 1) return translated("commands.function.scheduled.single", strings({names.front()}));
+    auto parts = Tag::list(protocol::nbt::TagType::compound);
+    for (const auto& name : names) {
+        if (!parts.items().empty()) parts.push(protocol::nbt::colored_text(", ", "gray"));
+        auto text = Tag::compound();
+        text.set("", Tag::string(name));
+        parts.push(std::move(text));
+    }
+    auto list = Tag::compound();
+    list.set("text", Tag::string(""));
+    list.set("extra", std::move(parts));
+    auto args = Tag::list(protocol::nbt::TagType::compound);
+    args.push(std::move(list));
+    return translated("commands.function.scheduled.multiple", std::move(args));
+}
+
+Tag function_error(const server::CommandReport::FunctionFailure& failure) {
+    Tag arguments;
+    if (!failure.arguments.empty()) {
+        arguments = Tag::list(TagType::string);
+        for (const auto& part : failure.arguments) arguments.push(Tag::string(part));
+    }
+    auto reason = translated(failure.key, std::move(arguments));
+    if (failure.member.empty()) return red_line(std::move(reason));
+    auto member = Tag::compound();
+    member.set("", Tag::string(failure.member));
+    auto context = Tag::list(TagType::compound);
+    context.push(std::move(member));
+    context.push(std::move(reason));
+    return red_line(translated("commands.function.instantiationFailure", std::move(context)));
 }
 } // namespace circuit::view::command_feedback

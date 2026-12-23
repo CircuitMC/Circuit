@@ -8,38 +8,12 @@
 
 namespace circuit::gameplay::operation {
 using namespace contracts;
-namespace {
-struct Box {
-    BlockPos low, high;
-    [[nodiscard]] std::int64_t volume() const {
-        return (std::int64_t(high.x) - low.x + 1) * (std::int64_t(high.y) - low.y + 1) * (std::int64_t(high.z) - low.z + 1);
-    }
-    [[nodiscard]] bool meets(const Box& b) const {
-        return low.x <= b.high.x && b.low.x <= high.x && low.y <= b.high.y && b.low.y <= high.y && low.z <= b.high.z && b.low.z <= high.z;
-    }
-};
 
 OperationFault corner(RuleContext& ctx, BlockPos pos) {
     if (!within_border(pos) || !ctx.chunk_generation(chunk_of(pos))) return OperationFault::unloaded;
     return in_world(ctx.world(), pos) ? OperationFault::none : OperationFault::outside;
 }
 
-bool loaded(RuleContext& ctx, const Box& box) {
-    const auto first = chunk_of(box.low), last = chunk_of(box.high);
-    for (auto x = first.x; x <= last.x; ++x)
-        for (auto z = first.z; z <= last.z; ++z)
-            if (!within_border(BlockPos{x * 16, box.low.y, z * 16}) || !ctx.chunk_generation({x, z})) return false;
-    return true;
-}
-
-struct Cell {
-    BlockPos from;
-    BlockState state;
-    std::optional<BlockEntity> box{};
-};
-
-// Exchanges one block and its contents. Nothing spills and no neighbor is
-// told; the caller sends the updates once every block is in place.
 std::optional<BlockState> exchange(RuleContext& ctx, BlockPos pos, BlockState state, const BlockEntity* contents) {
     const auto before = ctx.block(pos);
     if (ctx.peek_block_entity(pos)) {
@@ -60,6 +34,30 @@ std::optional<BlockState> exchange(RuleContext& ctx, BlockPos pos, BlockState st
     }
     return before == state ? std::nullopt : std::optional{before};
 }
+namespace {
+struct Box {
+    BlockPos low, high;
+    [[nodiscard]] std::int64_t volume() const {
+        return (std::int64_t(high.x) - low.x + 1) * (std::int64_t(high.y) - low.y + 1) * (std::int64_t(high.z) - low.z + 1);
+    }
+    [[nodiscard]] bool meets(const Box& b) const {
+        return low.x <= b.high.x && b.low.x <= high.x && low.y <= b.high.y && b.low.y <= high.y && low.z <= b.high.z && b.low.z <= high.z;
+    }
+};
+
+bool loaded(RuleContext& ctx, const Box& box) {
+    const auto first = chunk_of(box.low), last = chunk_of(box.high);
+    for (auto x = first.x; x <= last.x; ++x)
+        for (auto z = first.z; z <= last.z; ++z)
+            if (!within_border(BlockPos{x * 16, box.low.y, z * 16}) || !ctx.chunk_generation({x, z})) return false;
+    return true;
+}
+
+struct Cell {
+    BlockPos from;
+    BlockState state;
+    std::optional<BlockEntity> box{};
+};
 } // namespace
 
 Planned clone(RuleContext& ctx, const CloneAction& op, const PlacementBudget& budget) {

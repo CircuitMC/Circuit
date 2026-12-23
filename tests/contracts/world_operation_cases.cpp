@@ -22,7 +22,9 @@ std::vector<WorldOperation> samples() {
             FillBiome{{1, 2, 3}, {4, 5, 6}, "minecraft:desert", true, {"minecraft:plains"}},
             SpreadPlayers{.5f, -99.5f, 0, 1, 70, true, {pig(1), pig(2)}},
             RandomAction{RandomAction::Kind::reset, 0, 0, "circuit:a", RandomAction::Seed{-7, false, true}},
-            ScheduleFunction{"t:say", true, 20, true}, ClearSchedule{"t:say", false}};
+            ScheduleFunction{"t:say", true, 20, true}, ClearSchedule{"t:say", false},
+            MoveActors{Vec3{1.5, -60, -2.5}, {pig(4), pig(5)}, {{-90, 45}, {0, -90}}},
+            FillBlocks{{1, 2, 3}, {4, 5, 6}, 9, FillBlocks::Mode::hollow, false, false, true, *StateFilter::of(states)}};
 }
 
 StoredPlacement framed(WorldOperation op) {
@@ -35,7 +37,7 @@ StoredPlacement framed(WorldOperation op) {
 
 CIRCUIT_TEST("world operations keep their published ids and read back exactly") {
     const auto all = samples();
-    require(all.size() == 10, "one sample per published id");
+    require(all.size() == 12, "one sample per published id");
     for (std::size_t i = 0; i < all.size(); ++i) {
         std::vector<std::byte> bytes;
         write_operation(bytes, all[i]);
@@ -108,6 +110,15 @@ CIRCUIT_TEST("an operation at each limit is admitted and readable, one past it i
     check(copy, false);
     copy.filter.bits = {std::byte{1}, std::byte{}};
     check(copy, false);
+    check(MoveActors{Vec3{}, {pig(1)}}, true);
+    check(MoveActors{{}, {pig(1)}}, false);
+    check(MoveActors{Vec3{}, {user()}}, false);
+    check(MoveActors{Vec3{0, 4097, 0}, {pig(1)}}, false);
+    check(MoveActors{Vec3{}, {pig(1)}, {{360, 0}}}, false);
+    check(MoveActors{Vec3{}, {pig(1)}, {{0, 90}, {0, 90}}}, false);
+    check(FillBlocks{{}, {}, 0, FillBlocks::Mode::keep, true}, true);
+    check(FillBlocks{{}, {1, 0, 0}, 0, FillBlocks::Mode::keep, true}, false);
+    check(FillBlocks{{}, {}, 0, FillBlocks::Mode::destroy, false, true}, false);
     check(EnchantAction{"minecraft:sharpness", 256, {pig(1)}}, false);
     check(DamageAction{pig(1), -1.f, "minecraft:generic"}, false);
     check(DamageAction{pig(1), std::numeric_limits<float>::infinity(), "minecraft:generic"}, false);

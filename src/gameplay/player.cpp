@@ -28,6 +28,14 @@
 
 namespace circuit::gameplay::player {
 
+std::optional<Harm> harm_of(std::string_view type) noexcept {
+    // The variants without a source come last and win over those that a
+    // projectile or an attacker reports.
+    for (std::uint8_t i = harm_count; i-- > 0;)
+        if (damage_type(static_cast<Harm>(i)) == type) return static_cast<Harm>(i);
+    return {};
+}
+
 std::string_view damage_type(Harm harm) noexcept {
     constexpr std::string_view names[]{
         "minecraft:fall", "minecraft:out_of_world", "minecraft:starve", "minecraft:generic_kill",

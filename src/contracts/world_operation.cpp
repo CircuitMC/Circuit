@@ -159,6 +159,19 @@ bool read(Reader& r, EnchantAction& op) {
     return r.text(op.enchantment, max_operation_name) && r.get(op.level) && r.actors(op.targets);
 }
 
+void write(Writer& w, const StateFilter& filter) {
+    w.put(static_cast<std::uint16_t>(filter.bits.size()));
+    w.out.insert(w.out.end(), filter.bits.begin(), filter.bits.end());
+}
+bool read(Reader& r, StateFilter& filter) {
+    std::uint16_t size{};
+    if (!r.get(size) || size > max_state_filter_bytes || r.in.size() - r.at < size) return false;
+    const auto bytes = r.in.subspan(r.at, size);
+    filter.bits.assign(bytes.begin(), bytes.end());
+    r.at += size;
+    return true;
+}
+
 void write(Writer& w, const CloneAction& op) {
     w.put(static_cast<std::uint8_t>(op.source));
     w.put(static_cast<std::uint8_t>(op.target));
@@ -169,20 +182,28 @@ void write(Writer& w, const CloneAction& op) {
     w.put(static_cast<std::uint8_t>(op.mode));
     w.flag(op.strict);
     if (op.mask != CloneAction::Mask::filtered) return;
-    w.put(static_cast<std::uint16_t>(op.filter.bits.size()));
-    w.out.insert(w.out.end(), op.filter.bits.begin(), op.filter.bits.end());
+    write(w, op.filter);
 }
 bool read(Reader& r, CloneAction& op) {
     if (!r.choice(op.source, DimensionId::the_end) || !r.choice(op.target, DimensionId::the_end) ||
         !r.pos(op.first) || !r.pos(op.last) || !r.pos(op.to) || !r.choice(op.mask, CloneAction::Mask::filtered) ||
         !r.choice(op.mode, CloneAction::Mode::move) || !r.flag(op.strict)) return false;
-    if (op.mask != CloneAction::Mask::filtered) return true;
-    std::uint16_t size{};
-    if (!r.get(size) || size > max_state_filter_bytes || r.in.size() - r.at < size) return false;
-    const auto bytes = r.in.subspan(r.at, size);
-    op.filter.bits.assign(bytes.begin(), bytes.end());
-    r.at += size;
-    return true;
+    return op.mask != CloneAction::Mask::filtered || read(r, op.filter);
+}
+
+void write(Writer& w, const FillBlocks& op) {
+    w.pos(op.first);
+    w.pos(op.last);
+    w.put(op.state);
+    w.put(static_cast<std::uint8_t>(op.mode));
+    w.flag(op.single);
+    w.flag(op.strict);
+    w.flag(op.filtered);
+    if (op.filtered) write(w, op.filter);
+}
+bool read(Reader& r, FillBlocks& op) {
+    return r.pos(op.first) && r.pos(op.last) && r.get(op.state) && r.choice(op.mode, FillBlocks::Mode::outline) &&
+        r.flag(op.single) && r.flag(op.strict) && r.flag(op.filtered) && (!op.filtered || read(r, op.filter));
 }
 
 void write(Writer& w, const FillBiome& op) {
@@ -254,6 +275,30 @@ void write(Writer& w, const ClearSchedule& op) {
 }
 bool read(Reader& r, ClearSchedule& op) { return r.text(op.id, max_operation_name) && r.flag(op.tag); }
 
+void write(Writer& w, const MoveActors& op) {
+    w.flag(op.to.has_value());
+    if (op.to)
+        for (const auto part : {op.to->x, op.to->y, op.to->z}) w.put(std::bit_cast<std::uint64_t>(part));
+    w.actors(op.targets);
+    w.flag(!op.looks.empty());
+    for (const auto& look : op.looks) {
+        w.real(look.yaw);
+        w.real(look.pitch);
+    }
+}
+bool read(Reader& r, MoveActors& op) {
+    bool moves{}, turns{};
+    if (!r.flag(moves)) return false;
+    if (moves) {
+        auto& to = op.to.emplace();
+        if (!r.real(to.x) || !r.real(to.y) || !r.real(to.z)) return false;
+    }
+    if (!r.actors(op.targets) || !r.flag(turns)) return false;
+    if (!turns) return true;
+    op.looks.resize(op.targets.size());
+    return std::ranges::all_of(op.looks, [&](auto& look) { return r.real(look.yaw) && r.real(look.pitch); });
+}
+
 template <std::size_t I = 0>
 bool read_as(Reader& r, std::size_t index, std::optional<WorldOperation>& result) {
     if constexpr (I == std::variant_size_v<WorldOperation>) return false;
@@ -297,6 +342,13 @@ bool valid_operation(const WorldOperation& op) noexcept {
                 in_level(o.to) && o.mask <= CloneAction::Mask::filtered && o.mode <= CloneAction::Mode::move &&
                 o.filter.valid() && (o.mask == CloneAction::Mask::filtered || o.filter.bits.empty());
         },
+        [](const FillBlocks& o) {
+            using enum FillBlocks::Mode;
+            return in_level(o.first) && in_level(o.last) && o.mode <= outline &&
+                (!o.single || (o.first == o.last && o.mode <= destroy && !o.filtered)) &&
+                (!o.strict || o.mode == replace) && o.filter.valid() && (o.filtered || o.filter.bits.empty()) &&
+                (!o.filtered || o.mode != keep);
+        },
         [](const FillBiome& o) {
             return in_level(o.first) && in_level(o.last) && valid_name(o.biome) &&
                 (o.filtered || o.filter.empty()) && o.filter.size() <= max_biome_filters &&
@@ -314,6 +366,15 @@ bool valid_operation(const WorldOperation& op) noexcept {
         },
         [](const ScheduleFunction& o) { return valid_name(o.id) && o.delay > 0; },
         [](const ClearSchedule& o) { return valid_name(o.id); },
+        [](const MoveActors& o) {
+            return (o.to || !o.looks.empty()) && valid_actors(o.targets) &&
+                (!o.to || (finite(*o.to) && within_border(*o.to) && std::abs(o.to->y) <= 4096)) &&
+                std::ranges::all_of(o.targets, [&](const auto& t) { return t.id.value && t.level == o.targets.front().level; }) &&
+                (o.looks.empty() || o.looks.size() == o.targets.size()) &&
+                std::ranges::all_of(o.looks, [](const auto& look) {
+                    return std::isfinite(look.yaw) && std::abs(look.yaw) < 360 && std::abs(look.pitch) <= 90;
+                });
+        },
     }, op);
 }
 

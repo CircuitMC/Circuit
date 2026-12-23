@@ -2,37 +2,89 @@
 #include "animal_environment.hpp"
 #include "animal_resistance.hpp"
 #include "player_internal.hpp"
+#include "zombie_combat.hpp"
 #include "world_operation.hpp"
 #include <circuit/gameplay/player.hpp>
+#include <circuit/gameplay/damage.hpp>
+#include <circuit/gameplay/ground_mob.hpp>
 #include <optional>
 
-// `damage`: the wound a named damage type would leave, without a source.
-// The reply depends on whether the wound lands, so that is decided first.
+// `damage`: the wound a named damage type would leave. The reply depends on
+// whether the wound lands, so that is decided first.
 namespace circuit::gameplay::operation {
 using namespace contracts;
 namespace {
-std::optional<Harm> harm(std::string_view type) {
-    // The variants without a source come last and win over those that a
-    // projectile or an attacker reports.
-    for (std::uint8_t i = harm_count; i-- > 0;)
-        if (player::damage_type(static_cast<Harm>(i)) == type) return static_cast<Harm>(i);
-    return {};
+// Official servers word a commanded fall like one from a height.
+constexpr double named_fall = 6;
+
+// Who answers for the wound, and where its push comes from.
+struct Origin {
+    player::LivingSource actor{};
+    EntityId body{}; // of an actor that is not a player
+    std::optional<Vec3> from{};
+};
+
+std::optional<Origin> origin(RuleContext& ctx, const DamageAction& op) {
+    Origin result{{}, {}, op.at};
+    const auto read = [&](const BoundActor& who, bool cause) {
+        const CommandActorLevel scope(ctx, who.level);
+        if (const auto* user = find_user(ctx, who)) {
+            if (cause) result.actor = player::LivingSource::player(user->player);
+            else result.from = user->avatar->position;
+            return true;
+        }
+        const auto* body = find_body(ctx, who);
+        if (!body) return false;
+        if (cause) {
+            result.actor = player::LivingSource::mob(body->uuid, entity_kind_name(body->kind));
+            result.body = body->id;
+        } else result.from = body->position;
+        return true;
+    };
+    if (op.direct && (!read(*op.direct, false) || !read(op.cause ? *op.cause : *op.direct, true))) return {};
+    return result;
+}
+
+void announce(RuleContext& ctx, Vec3 feet, Harm cause, const Origin& source) {
+    ctx.record(TraceKind::command_wound, block_of(feet), static_cast<std::uint64_t>(cause) | source.body.value << 8,
+               source.actor.id.high, source.actor.id.low);
 }
 
 Planned hurt_user(RuleContext& ctx, const DamageAction& op, const PlayerInventory& user) {
-    const auto cause = harm(op.type);
+    const auto cause = player::harm_of(op.type);
+    const auto source = origin(ctx, op);
     if (!cause) return refused(OperationFault::unsupported);
-    if (user.avatar->living.dead || user.avatar->awaiting_credits) return refused(OperationFault::missing);
+    if (!source || user.avatar->living.dead || user.avatar->awaiting_credits) return refused(OperationFault::missing);
     if (!player::vulnerable(ctx, user, *user.avatar, *cause, op.amount)) return refused(OperationFault::invulnerable);
     Plan plan{true, 1};
-    plan.apply = [&ctx, level = op.target.level, key = user.player, cause = *cause, amount = op.amount] {
+    plan.apply = [&ctx, level = op.target.level, key = user.player, cause = *cause, amount = op.amount, source = *source] {
         const CommandActorLevel scope(ctx, level);
         auto& live = ctx.player(key);
-        player::hit(ctx, live, *live.avatar, cause, amount);
+        if (source.actor.id != entity::Uuid{}) announce(ctx, live.avatar->position, cause, source);
+        player::hit(ctx, live, *live.avatar, cause, amount, false, cause == Harm::fall ? named_fall : 0, {}, {}, source.actor);
         live.profile.enter();
         if (live.avatar->living.dead) ctx.remove_dead_player(key);
     };
     return plan;
+}
+
+bool hurting(const Entity& body) {
+    if (body.fish_family()) return body.fish().hurt_time;
+    if (body.undead_family()) return body.undead().hurt_time;
+    if (body.has_ground_body()) return body.hostile_mob().hurt_time;
+    if (body.kind == EntityKind::endermite) return body.endermite().hurt_time;
+    return body.animal().injury.hurt_time;
+}
+
+// A wound with a known origin pushes its victim away from there.
+void shove(Entity& body, Vec3 from) {
+    const double resistance = body.undead_family() ? detail::zombie_combat(body).knockback_resistance :
+        body.has_ground_body() ? ground_mob_profile(body.kind)->knockback_resistance : 0.;
+    const auto v = body.velocity;
+    const auto next = damage::knock({v.x, v.y, v.z}, .4f * (1. - resistance), body.position.x - from.x,
+                                    body.position.z - from.z, body.on_ground);
+    const Vec3 pushed{next.x, next.y, next.z};
+    if (valid_velocity(pushed)) body.velocity = pushed;
 }
 } // namespace
 
@@ -41,17 +93,23 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
     const auto* body = find_body(ctx, op.target);
     const auto* user = find_user(ctx, op.target);
     if (!body && !user) return refused(OperationFault::missing);
-    // Attackers and a place of origin change the knockback, the death message
-    // and the credit. None of that has a rule here yet.
-    if (op.direct || op.cause || op.at) return refused(OperationFault::unsupported);
     if (user) return hurt_user(ctx, op, *user);
+    const auto source = origin(ctx, op);
+    if (!source) return refused(OperationFault::missing);
     const auto wound = animal::named_wound(op.type);
     if (!wound || !animal::woundable(*body)) return refused(OperationFault::unsupported);
     if (!animal::vulnerable(ctx, *body, *wound, op.amount)) return refused(OperationFault::invulnerable);
     Plan plan{true, 1};
-    plan.apply = [&ctx, level = op.target.level, id = body->id, wound = *wound, amount = op.amount] {
+    plan.apply = [&ctx, level = op.target.level, id = body->id, wound = *wound, amount = op.amount, source = *source,
+                  cause = player::harm_of(op.type).value_or(Harm::generic)] {
         const CommandActorLevel inside(ctx, level);
+        const auto* old = ctx.peek_entity(id);
+        using namespace animal_arrow_event;
+        if (environment(wound.source) == Environment::named || source.actor.id != entity::Uuid{})
+            announce(ctx, old->position, cause, source);
+        const bool fresh = !hurting(*old);
         animal::wound(ctx, id, wound, amount);
+        if (auto* live = ctx.entity(id); live && fresh && source.from) shove(*live, *source.from);
     };
     return plan;
 }

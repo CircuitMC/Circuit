@@ -28,6 +28,8 @@ enum class WorldOperationId : std::uint8_t {
     random = 8,
     schedule = 9,
     clear_schedule = 10,
+    move_actors = 11,
+    fill_blocks = 12,
 };
 
 // The limits apply when the command is admitted. The log and the checkpoint
@@ -141,14 +143,42 @@ struct ClearSchedule {
     bool operator==(const ClearSchedule&) const = default;
 };
 
+// Moves or turns entities that are not players; those have PlayerTransport.
+// All of them go to one place. Each has its own angles, because it may face
+// a point. Without angles an entity keeps the way it looks.
+struct MoveActors {
+    std::optional<Vec3> to{}; // within the level of the targets
+    struct Look {
+        float yaw{}, pitch{};
+        bool operator==(const Look&) const = default;
+    };
+    std::vector<BoundActor> targets;
+    std::vector<Look> looks{}; // empty, or one per target
+    bool operator==(const MoveActors&) const = default;
+};
+
+// `fill` with a mode or filter, and `setblock` with one. The plain forms and
+// those with block data are the placement itself.
+struct FillBlocks {
+    enum class Mode : std::uint8_t { replace, keep, destroy, hollow, outline };
+    BlockPos first, last;
+    std::uint32_t state{}; // BlockState::raw
+    Mode mode{};
+    bool single{}; // setblock
+    bool strict{};
+    bool filtered{};
+    StateFilter filter{};
+    bool operator==(const FillBlocks&) const = default;
+};
+
 // The alternatives follow the ids, which start at one.
 using WorldOperation = std::variant<EditTags, RideAction, DamageAction, EnchantAction, CloneAction, FillBiome,
-                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule>;
+                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks>;
 
 [[nodiscard]] constexpr WorldOperationId operation_id(const WorldOperation& op) noexcept {
     return static_cast<WorldOperationId>(op.index() + 1);
 }
-static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::clear_schedule));
+static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::fill_blocks));
 
 [[nodiscard]] bool valid_operation(const WorldOperation&) noexcept;
 // Actors named by the operation, at least one. They share the tick's budget.
