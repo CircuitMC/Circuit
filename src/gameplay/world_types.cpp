@@ -3140,7 +3140,14 @@ struct Entity::Extra {
         AnimalTraits traits;
         AnimalName display;
         std::optional<GroundRoam> roam;
+        bool operator==(const Animal&) const = default;
     };
+    // The shared creature record, or an empty one.
+    static const Animal& creature(const Entity& e) noexcept {
+        static const Animal none;
+        const auto* data = e.extra_ ? std::get_if<Animal>(&e.extra_->value) : nullptr;
+        return data ? *data : none;
+    }
     std::variant<Retained, Animal> value;
     std::optional<Leash> leash{};
 };
@@ -4492,7 +4499,7 @@ bool Entity::operator==(const Entity& b) const {
     return entity_descriptor(kind)->equal_payload(*this, b)
         && ((!extra_ && !b.extra_) || (saved_stack() == b.saved_stack() && projectile_tags() == b.projectile_tags() &&
                                         arrow_data() == b.arrow_data() && arrow_damage() == b.arrow_damage() &&
-                                        ground_roam() == b.ground_roam() &&
+                                        Extra::creature(*this) == Extra::creature(b) &&
                                         ((!leash() && !b.leash()) || (leash() && b.leash() && *leash() == *b.leash()))));
 }
 
