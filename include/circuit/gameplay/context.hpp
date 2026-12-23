@@ -144,7 +144,7 @@ public:
     [[nodiscard]] virtual const BiomePopulation::Pool* structure_population(
         contracts::BlockPos, BiomePopulation::Category) { return nullptr; }
     [[nodiscard]] virtual std::optional<contracts::BlockPos> dolphin_site(contracts::BlockPos) const { return {}; }
-    [[nodiscard]] virtual std::optional<MapTarget> map_target(BlockPos, std::span<const std::string>, bool unused = true) const { return {}; }
+    [[nodiscard]] virtual std::optional<MapTarget> map_target(BlockPos, std::span<const std::string>, bool /*unused*/ = true) const { return {}; }
     virtual bool claim_map_target(const MapTarget&) { return false; }
     [[nodiscard]] virtual std::optional<contracts::BlockPos> eye_site(contracts::BlockPos) const { return {}; }
     [[nodiscard]] virtual bool black_cat_site(contracts::BlockPos) const noexcept { return false; }
@@ -364,7 +364,7 @@ public:
     // without one does not allocate an End level or create a ticket.
     // Like an entity, the level-owned fight is stable within the current
     // serial root, including births, removals and block updates.
-    virtual EndFight* end_fight(bool initialize = false) { return nullptr; }
+    virtual EndFight* end_fight(bool /*initialize*/ = false) { return nullptr; }
     [[nodiscard]] virtual std::uint64_t end_seed() const noexcept { return 0; }
     // Area effects take a snapshot before processing multiple victims.
     // For a lethal hit drop the live entry and its transient command state,

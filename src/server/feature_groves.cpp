@@ -37,7 +37,7 @@ Action bamboo(const Compiler& c, float probability) {
     };
 }
 
-Action pile(const Compiler& c, State state) {
+Action pile(State state) {
     return [state = std::move(state)](Window& view, Site p, Stream& random) {
         if (p.y < view.plan.shape.min_y + 5) return false;
         const int width = 2 + random.below(2), depth = 2 + random.below(2);
@@ -136,7 +136,7 @@ Action vines(const Compiler& c) {
 
 Action Compiler::groves(std::string_view id, const Json& data) const {
     if (id == "minecraft:bamboo" && data.members().size() == 1) return bamboo(*this, chance(data));
-    if (id == "minecraft:block_pile" && data.members().size() == 1) return pile(*this, palette(field(data, "state_provider")));
+    if (id == "minecraft:block_pile" && data.members().size() == 1) return pile(palette(field(data, "state_provider")));
     if (id == "minecraft:huge_brown_mushroom" || id == "minecraft:huge_red_mushroom")
         return mushroom(*this, data, id == "minecraft:huge_red_mushroom");
     if (id == "minecraft:vines" && data.members().empty()) return vines(*this);
