@@ -675,7 +675,7 @@ CIRCUIT_TEST("extended wild summons distinguish natural and explicit profiles ac
         SpawnGroundMob req{.species = species, .natural = true, .equipment = EquipmentProfile::initial(species)};
         req.health = req.equipment->maximum(species);
         auto bytes = encode_tick_input(input(req));
-        require(bytes[20] == std::byte{255} && bytes[21] == static_cast<std::byte>(i + 16) &&
+        require(bytes[20] == std::byte{255} && bytes[21] == static_cast<std::byte>(i + 15) &&
                 bytes[22] == std::byte{1}, "independent wild discriminator");
         check(req, bytes);
         req.natural = false;
@@ -759,16 +759,16 @@ CIRCUIT_TEST("equipped summons use distinct tags and only explicit requests seri
 CIRCUIT_TEST("mount commands preserve the controller, action and conditional motion") {
     using A = PlayerMount::Action;
     PlayerMount ride{{3, 5}, {17}, A::jump, 98};
-    auto expected = std::vector<std::byte>(47);
+    auto expected = std::vector<std::byte>(48); // the dimension follows the tag
     expected[0] = expected[8] = expected[12] = std::byte{1};
     expected[20] = std::byte{242};
-    expected[21] = std::byte{3};
-    expected[29] = std::byte{5};
-    expected[37] = std::byte{17};
-    expected[45] = std::byte{2};
-    expected[46] = std::byte{98};
+    expected[22] = std::byte{3};
+    expected[30] = std::byte{5};
+    expected[38] = std::byte{17};
+    expected[46] = std::byte{2};
+    expected[47] = std::byte{98};
     check(ride, expected);
-    expected[46] = std::byte{101};
+    expected[47] = std::byte{101};
     require(!decode_tick_input(expected), "jump strength above full");
     ride.action = A::move;
     ride.data = 1;
@@ -776,7 +776,7 @@ CIRCUIT_TEST("mount commands preserve the controller, action and conditional mot
     ride.yaw = -90;
     ride.pitch = 22;
     const auto movement = encode_tick_input(input(ride));
-    require(movement.size() == 79 && movement[45] == std::byte{4} && movement[46] == std::byte{1},
+    require(movement.size() == 80 && movement[46] == std::byte{4} && movement[47] == std::byte{1},
             "ground bit and move extension");
     check(ride, movement);
     ride.action = A::leave;

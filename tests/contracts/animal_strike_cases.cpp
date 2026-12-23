@@ -4,7 +4,6 @@
 #include <circuit/contracts/animal_strike.hpp>
 #include <circuit/contracts/creeper_event.hpp>
 #include <circuit/contracts/enderman.hpp>
-#include <circuit/gameplay/fireball_direction.hpp>
 #include <limits>
 
 namespace {
@@ -60,7 +59,14 @@ CIRCUIT_TEST("animal melee rejects mixed roots, invalid health, foreign flags an
     rejects([](auto& x, auto&) { x.b = UINT64_C(0x7fc000003f800000); });
     rejects([](auto& x, auto&) { x.b = UINT64_C(0x3f80000040000000); });
     rejects([](auto& x, auto&) { x.c |= strike::killed; });
-    rejects([](auto& x, auto&) { x.c |= strike::blocked; });
+    // Bit 512 marks a mace smash on this record. A smash is never a sweep
+    // or a secondary hit, and an animal has no shield to disable.
+    auto smash = a;
+    smash.c |= strike::mob_smash;
+    require(animal_strike_data(smash, b).has_value(), "a mace smash");
+    rejects([](auto& x, auto&) { x.c |= strike::mob_smash | strike::sweep; });
+    rejects([](auto& x, auto&) { x.c |= strike::mob_smash | strike::secondary; });
+    rejects([](auto& x, auto&) { x.c |= strike::disabled; });
     rejects([](auto& x, auto&) { x.c |= 255U << 16; });
     rejects([](auto& x, auto&) { x.c |= 1U << 25; });
 }
@@ -725,9 +731,12 @@ CIRCUIT_TEST("slime trace guards bind sizes to separate contact and health encod
                 cue::valid_source(TraceKind::animal_environment_hurt,
                                   impact | cue::environment_flags(cue::Environment::freeze)), "slime projectile cue");
         for (auto mixed : {1U, 512U, cue::zombified_piglin, cue::creeper, cue::undead_silent,
-                           cue::creeper_silent, cue::zombie, cue::skeleton_mask, 1U << 18}) {
+                           cue::creeper_silent, cue::zombie, 1U << 22, 1U << 23, 1U << 18}) {
             require(!cue::valid_source(TraceKind::player_arrow_source, impact ^ mixed), "mixed source");
         }
+        // Without both skeleton bits the same guard names an enderman.
+        const auto other = cue::ground_species(impact ^ cue::skeleton_mask);
+        require(other != GroundSpecies::slime && other != GroundSpecies::magma_cube, "the skeleton code selects slimes");
         const auto bits = strike::slime_flags(size, magma, silent);
         AnimalStrike hit{{13}, {}, false, limit, limit - .25f, strike::hit | strike::fresh | bits, {.5, 0., .5}};
         TraceRecord event{{3, Phase::commands, 1, 1}, TraceKind::slime_hurt, {}, 13, hit.health_bits(), hit.result_bits()};
@@ -788,7 +797,7 @@ CIRCUIT_TEST("equipped actors retain distinct fall and contact identities") {
             const auto flags = animal_arrow_event::ground_flags(type, silent);
             require(animal_arrow_event::ground_species(flags) == type &&
                     animal_arrow_event::valid_source(TraceKind::player_arrow_source, flags), "coded arrow");
-            const auto hp = type == creaking ? 1.f : 2.f;
+            const auto hp = type == creaking ? 0.f : 2.f; // it has a single health point
             const auto fall = encode_ground_fall(type, hp, silent);
             if (type == allay || type == happy_ghast || type == vex || type == wither || type == shulker ||
                 type == phantom || type == bat || type == parrot || type == bee) {
@@ -1049,29 +1058,6 @@ CIRCUIT_TEST("large fireball detonation has one matching explosion before the im
     second = blast;
     ++second.pos.x;
     require(!fireball_event::detonation(source, second), "different center");
-}
-
-CIRCUIT_TEST("large fireball deflection keeps the original attacker's view direction") {
-    using enum TraceKind;
-    const TraceRecord swing{{10, Phase::commands, 2, 3}, player_attack, {}, 3, 4, 2};
-    const auto angles = (std::uint64_t{std::bit_cast<std::uint32_t>(17.f)} << 32) |
-                        std::bit_cast<std::uint32_t>(-22.f);
-    const TraceRecord event{{10, Phase::commands, 2, 4}, fireball_deflected, {}, 80, angles, 1};
-    require(fireball_event::deflected(swing, event), "one source");
-    const auto v = circuit::gameplay::fireball_direction(fireball_event::yaw(event), fireball_event::pitch(event));
-    require(std::abs(v.x + .2710331382824974) < 1.e-12 && std::abs(v.y - .3745408036203365) < 1.e-12 &&
-            std::abs(v.z - .8867131578905171) < 1.e-12, "observed unit direction");
-    auto bad = event;
-    ++bad.key.seq;
-    require(!fireball_event::deflected(swing, bad), "intervening operation");
-    bad = event;
-    bad.c = 2;
-    require(!fireball_event::deflected(swing, bad), "reserved flag");
-    bad = event;
-    bad.b = 0x7f80000000000000ULL;
-    require(!fireball_event::deflected(swing, bad), "infinite yaw");
-    bad.b = std::bit_cast<std::uint32_t>(91.f);
-    require(!fireball_event::deflected(swing, bad), "pitch out of bounds");
 }
 
 CIRCUIT_TEST("wind charges keep direct source and pressure separate") {

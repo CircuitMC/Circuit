@@ -2,6 +2,7 @@
 #include "../support/check.hpp"
 #include <circuit/contracts/replay.hpp>
 #include <circuit/contracts/version.hpp>
+#include <cstring>
 
 namespace {
 using namespace circuit::contracts;
@@ -45,11 +46,16 @@ CIRCUIT_TEST("shared spawn overrides are overworld-only v15 inputs with a canoni
         require(!decode_tick_input(std::span(bytes).first(n)), "truncated spawn point");
     for (const float bad : {-0.f, -181.f, 180.f}) {
         input.commands.front().body = SetWorldSpawn{home.position, bad};
-        require(!decode_tick_input(encode_tick_input(input)), "no noncanonical angle");
+        require(encode_tick_input(input, {}) == std::unexpected(ErrorCode::malformed_record), "no noncanonical angle");
+        auto forged = bytes;
+        std::memcpy(&forged.at(forged.size() - sizeof(bad)), &bad, sizeof(bad));
+        require(!decode_tick_input(forged), "nor in a record");
     }
     input.commands.front().body = home;
     input.commands.front().dimension = DimensionId::the_end;
-    require(!decode_tick_input(encode_tick_input(input)), "cannot set a level-local spawn");
+    require(encode_tick_input(input, {}) == std::unexpected(ErrorCode::malformed_record), "cannot set a level-local spawn");
+    bytes.at(21) = static_cast<std::byte>(DimensionId::the_end);
+    require(!decode_tick_input(bytes), "nor from a record");
 }
 
 CIRCUIT_TEST("forced game modes require an enabled overworld command interpreter") {
@@ -60,7 +66,10 @@ CIRCUIT_TEST("forced game modes require an enabled overworld command interpreter
                 decode_tick_input(bytes) == tick, "distinct switch tags");
         require(!valid_player_extension(tick.commands.front().body, DimensionId::the_end), "global switch");
         tick.commands.front().body = SetCommandBlocks{false, force};
-        require(decode_tick_input(encode_tick_input(tick)).has_value() == !force, "no orphan mode override");
+        require(encode_tick_input(tick, {}).has_value() == !force, "no orphan mode override");
+        auto forged = bytes;
+        forged.back() = std::byte{}; // enabled
+        require(decode_tick_input(forged).has_value() == !force, "nor in a record");
     }
 }
 

@@ -3,6 +3,7 @@
 #include <circuit/contracts/replay.hpp>
 #include <circuit/contracts/trace.hpp>
 #include <circuit/contracts/version.hpp>
+#include <utility>
 
 namespace {
 using namespace circuit::contracts;
@@ -72,11 +73,13 @@ CIRCUIT_TEST("single-species spawner work is bounded before consuming an admissi
     require(queue.admit(set).value() == 1, "first valid cage");
 }
 
+constexpr unsigned last_mob = std::to_underlying(SpawnerMob::creaking);
+
 CIRCUIT_TEST("spawner targets never reinterpret an animal or a reserved code as a mob") {
     for (unsigned raw = 0; raw <= 255; ++raw) {
         PassiveSpawner old{static_cast<AnimalSpecies>(raw)};
         PassiveSpawner mob{static_cast<SpawnerMob>(raw)};
-        require(old.valid() == (raw >= 1 && raw <= 4) && mob.valid() == (raw >= 5 && raw <= 32),
+        require(old.valid() == (raw >= 1 && raw <= 4) && mob.valid() == (raw >= 5 && raw <= last_mob),
                 "the two code ranges are disjoint");
         if (mob.valid()) require(mob.code() == raw && mob.extended(), "stable mob code");
         if (old.valid()) require(old.code() == raw && !old.extended(), "original species code");
@@ -93,7 +96,7 @@ CIRCUIT_TEST("spawner mob tag 125 preserves the old cage layout and rejects mism
     const auto pos = old.size() - 15;
     require(old.at(20) == std::byte{81} && old.at(pos) == std::byte{2}, "the previous unsigned type byte");
     set.spawner->species = {};
-    for (unsigned code = 5; code <= 32; ++code) {
+    for (unsigned code = 5; code <= last_mob; ++code) {
         set.spawner->mob = static_cast<SpawnerMob>(code);
         auto expected = old;
         expected.at(20) = std::byte{125};
@@ -102,6 +105,10 @@ CIRCUIT_TEST("spawner mob tag 125 preserves the old cage layout and rejects mism
         for (auto release : {"java-1.21.4", "java-1.21.8"}) {
             const auto& bundle = **BundleRegistry::select_for_replay(release, portal_rules);
             ReplayLog log{release, std::string(portal_rules), 83, {input}, std::string(bundle.rules->block_registry)};
+            if (set.spawner->mob == SpawnerMob::happy_ghast && bundle.protocol == 769) {
+                require(!encode_replay(log) && !supports_extensions(input.commands, portal_rules, release), "added in 1.21.6");
+                continue;
+            }
             require(decode_replay(encode_replay(log).value()) == log, "both v15 bundles");
             log.rules_id = player_rules;
             require(!encode_replay(log) && !supports_extensions(input.commands, player_rules), "v14 rejects mob cages");
@@ -112,7 +119,7 @@ CIRCUIT_TEST("spawner mob tag 125 preserves the old cage layout and rejects mism
     auto bytes = encode_tick_input(input);
     for (std::size_t size = pos; size < bytes.size(); ++size)
         require(!decode_tick_input(std::span(bytes).first(size)), "incomplete tag 125");
-    for (unsigned code : {0u, 1u, 4u, 33u, 255u}) {
+    for (unsigned code : {0u, 1u, 4u, last_mob + 1U, 255u}) {
         bytes.at(pos) = static_cast<std::byte>(code);
         require(!decode_tick_input(bytes), "unallocated and old targets cannot use tag 125");
     }

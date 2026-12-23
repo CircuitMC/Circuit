@@ -138,7 +138,7 @@ CIRCUIT_TEST("cart device records preserve signed fuel, long fuses and exclusive
         use.cart_item = item;
         check_cart_record(use, 165);
     }
-    use.cart_item = CartItem{3};
+    use.cart_item = CartItem{4};
     require(!valid_player_extension(use, DimensionId::overworld), "unknown vehicle extension");
     use.cart_item = CartItem::tnt;
     use.cart_only = false;

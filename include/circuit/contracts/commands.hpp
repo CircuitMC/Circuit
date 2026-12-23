@@ -2011,8 +2011,9 @@ struct Command {
         const auto& slots = summon->cart ? summon->cart->slots : summon->boat->slots;
         for (const auto& slot : slots) if (!matches(slot.components)) return false;
     }
-    if (const auto* summon = std::get_if<SummonEntity>(&command.body); summon && summon->crystal &&
-        rules != portal_rules) return false;
+    if (const auto* summon = std::get_if<SummonEntity>(&command.body);
+        summon && (summon->crystal || summon->dragon || summon->ominous_item || summon->fangs ||
+                   summon->hanging || summon->exhibit || summon->eye) && rules != portal_rules) return false;
     if (const auto* summon = std::get_if<SummonEntity>(&command.body); summon && summon->projectile) {
         if (rules != portal_rules) return false;
         if (!bundle_id.empty() && ((summon->type == "minecraft:potion" && bundle_id != "java-1.21.4") ||
