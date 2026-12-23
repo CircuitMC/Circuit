@@ -4,6 +4,6 @@
     "java-1.21.4"
   ],
   "location": "external: circuit-clienttest/windows.js",
-  "status": "failing",
-  "description": "In the full 48-record run during a concurrent build, record 31 showed 21 stone in slot 8 after throwing the carried half stack. Against the official server, the client recorded 10."
+  "status": "passing",
+  "description": "Record 31 of the 48-record window program. The program reads the client's slots a fixed time after each click. Circuit showed 21 stone in one run during a concurrent build. Pausing the official server for 600 ms at a click just before gives that same record there on both versions, so it showed a late answer and not another result. When the program waits for the server's answer to a later command instead, all 48 records match with and without the pause on both versions. The expected record is 10 stone in slot 8 after throwing the carried half stack."
 }
