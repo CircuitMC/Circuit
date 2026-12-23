@@ -260,9 +260,8 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
 void Sessions::avatar_prepare(Player& p, const runtime::Engine&) {
     auto& client = clients_.at(p.id);
     auto& a = AvatarView::of(client.avatar);
-    if (a.needs_sneak(p.sneaking, p.profile.game_mode == 3) &&
-        !commands_.admit(PlayerSneak{p.key()}, p.dimension))
-        throw std::overflow_error("sneak admission failed");
+    // The states below are submitted again on every tick. A full queue skips one.
+    if (a.needs_sneak(p.sneaking, p.profile.game_mode == 3)) (void)commands_.admit(PlayerSneak{p.key()}, p.dimension);
     a.sneak_submitted = false;
     if ((!a.previous || !a.previous->living.dead) && a.charge < INT32_MAX) ++a.charge;
     if (!a.use || a.use->admission || a.use->instrument()) return;
@@ -280,14 +279,16 @@ void Sessions::avatar_prepare(Player& p, const runtime::Engine&) {
         // Submit the actual hand only for this tick, after the raise delay.
         if (bundle_.rules->id == portal_rules) {
             const auto slot = raised_shield(p, a);
-            if (slot != 255 && !commands_.admit(PlayerShield{p.key(), slot}, p.dimension))
-                throw std::overflow_error("shield admission failed");
+            if (slot != 255) (void)commands_.admit(PlayerShield{p.key(), slot}, p.dimension);
         }
         return;
     }
     if (use.stack.item == gameplay::items::bow) return;
     a.played_use = gameplay::food::use_sound(use.ticks, use.left);
     if (use.left > 0) return;
+    // The stack is part of the command. Finish on a later tick when the
+    // current one has no room for it.
+    if (!commands_.can_admit(1) || !reserve_payload(stack.components.value_bytes())) return;
     auto eye = p.position;
     eye.y += p.sneaking ? 1.27 : 1.62;
     const auto* game = config_.data ? config_.data->game.get() : nullptr;

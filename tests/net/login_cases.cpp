@@ -2215,13 +2215,13 @@ CIRCUIT_TEST("play outbox bounds producer staging separately from pending socket
             const auto frame = out->share(keep_alive(772, 1));
             out->send(a.peer->id(), frame);
             out->send(b.peer->id(), frame);
-            bool rejected = false;
-            try { out->send(b.peer->id(), frame); }
-            catch (const std::length_error&) { rejected = true; }
-            require(rejected && !a.peer->queued_bytes() && !b.peer->queued_bytes(), "aggregate producer limit");
+            require(!a.peer->queued_bytes() && !b.peer->queued_bytes(), "a full staging area is still only staged");
+            out->send(b.peer->id(), keep_alive(772, 3));
+            require(a.peer->queued_bytes() == 10 && b.peer->queued_bytes() == 10, "aggregate producer limit hands over early");
             out->flush();
             require(co_await a.client.next() == keep_alive(772, 1), "valid staged prefix for A");
             require(co_await b.client.next() == keep_alive(772, 1), "valid staged prefix for B");
+            require(co_await b.client.next() == keep_alive(772, 3), "the packet that did not fit follows in order");
             out->send(a.peer->id(), frame);
             out->send(a.peer->id(), frame);
             if (split) {
@@ -2235,6 +2235,58 @@ CIRCUIT_TEST("play outbox bounds producer staging separately from pending socket
             out->send(b.peer->id(), keep_alive(772, 2));
             out->flush();
             require(co_await b.client.next() == keep_alive(772, 2), "overflow isolated to one peer");
+            server.stop();
+            co_await left(inbox, b.peer);
+        });
+    }
+}
+
+CIRCUIT_TEST("play outbox delivers a broadcast beyond its staging item quota in order") {
+    net::BoundedInbox inbox;
+    with_listener({.offline_login = true, .compression_threshold = -1, .play_input = true}, inbox,
+                  [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+        std::vector<Joined> peers;
+        std::vector<net::ConnId> all;
+        for (int i = 0; i < 5; ++i) {
+            peers.push_back(co_await join_play(io, endpoint, inbox, -1));
+            all.push_back(peers.back().peer->id());
+        }
+        // One tick of small shared updates for every player: more entries
+        // than one producer may stage, and fewer than one peer may queue.
+        constexpr int count = 13200;
+        auto out = server.outbox();
+        for (int i = 0; i < count; ++i) out->send(all, out->share(keep_alive(772, i)));
+        out->flush();
+        for (const auto& peer : peers)
+            require(peer.peer->queued_bytes() == 10 * count, "every frame reached the connection's own queue");
+        for (auto& peer : peers) {
+            for (int i = 0; i < count; ++i) {
+                // Packets that are already buffered complete without suspending.
+                if (i % 32 == 0) co_await io.yield();
+                require(co_await peer.client.next() == keep_alive(772, i), "each connection keeps its order");
+            }
+        }
+        server.stop();
+        co_await wait_pending(inbox, peers.size());
+    });
+}
+
+CIRCUIT_TEST("play outbox closes only the recipient of a packet that no frame can hold") {
+    for (const bool shared : {false, true}) {
+        net::BoundedInbox inbox;
+        with_listener({.offline_login = true, .compression_threshold = -1, .play_input = true}, inbox,
+                      [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+            auto a = co_await join_play(io, endpoint, inbox, -1);
+            auto b = co_await join_play(io, endpoint, inbox, -1);
+            auto out = server.outbox();
+            const Bytes large(protocol::FrameLimits{}.max_frame + 1, std::byte{1});
+            if (shared) out->send(a.peer->id(), out->share(large));
+            else out->send(a.peer->id(), large);
+            out->send(a.peer->id(), keep_alive(772, 1));
+            out->send(b.peer->id(), keep_alive(772, 2));
+            out->flush();
+            co_await left(inbox, a.peer);
+            require(co_await b.client.next() == keep_alive(772, 2), "the other connection is unaffected");
             server.stop();
             co_await left(inbox, b.peer);
         });

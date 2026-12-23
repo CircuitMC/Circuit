@@ -95,7 +95,8 @@ void Sessions::open_window(const Player& p, BlockPos at, const runtime::Engine& 
         if (!entity || !*entity) continue;
         const auto added = (*entity)->components.added();
         const auto name = std::ranges::find(added, wire_.components().type_id("custom_name"), &ComponentPatch::Added::type);
-        if (name == added.end()) continue;
+        // A larger name is not worth decoding for every opening.
+        if (name == added.end() || name->value.size() > observed_components) continue;
         protocol::Reader reader(name->value);
         const auto tag = protocol::nbt::read_network(reader);
         if (tag && !reader.remaining()) {
@@ -257,7 +258,12 @@ bool Sessions::menu_action(const Player& p, const server::Intent& intent, bool p
         if (w && w->id == button->window && !spectator)
             admit(ContainerButton{p.key(), w->pos, button->button, p.profile.game_mode == 1}, {p.id});
     } else if (const auto* beacon = std::get_if<input::SetBeacon>(&intent)) {
-        if (w && w->menu == 9 && !spectator) admit(SetBeacon{p.key(), w->pos, beacon->primary, beacon->secondary}, {p.id});
+        // The command queue takes known effects only.
+        const auto known = [](const std::optional<std::int32_t>& effect) {
+            return !effect || (*effect >= 0 && *effect <= max_beacon_effect);
+        };
+        if (w && w->menu == 9 && !spectator && known(beacon->primary) && known(beacon->secondary))
+            admit(SetBeacon{p.key(), w->pos, beacon->primary, beacon->secondary}, {p.id});
     } else if (const auto* name = std::get_if<input::RenameItem>(&intent)) {
         if (w && w->menu == 8 && !spectator) {
             std::string cleaned;
@@ -277,7 +283,10 @@ bool Sessions::menu_action(const Player& p, const server::Intent& intent, bool p
     } else if (const auto* book = std::get_if<input::EditBook>(&intent)) {
         const auto slot = book->hand == 40 ? offhand_slot :
                           book->hand >= 0 && book->hand < 9 ? hotbar_first + book->hand : 0;
-        if (!spectator && slot) admit(EditBook{p.key(), static_cast<std::uint8_t>(slot), book->pages, book->title, p.profile.name}, {p.id});
+        std::size_t bytes = book->title ? book->title->size() : 0;
+        for (const auto& page : book->pages) bytes += page.size();
+        if (!spectator && slot && reserve_payload(bytes))
+            admit(EditBook{p.key(), static_cast<std::uint8_t>(slot), book->pages, book->title, p.profile.name}, {p.id});
     } else return false;
     return true;
 }
@@ -286,11 +295,13 @@ void Sessions::sync_window(const Player& p, Client& c, const gameplay::PlayerInv
                            const runtime::Engine& engine, net::Outbox& out) {
     auto& w = *c.window;
     const auto level = p.dimension;
-    if (w.dimension != level) return close_window(p, out, true);
+    // A full queue leaves the window open until its close can be admitted.
+    const auto close = [&] { if (commands_.can_admit(1)) close_window(p, out, true); };
+    if (w.dimension != level) return close();
     const auto block = engine.block(level, w.pos);
     const auto spec = block ? menu(*block, w.parts.size() == 2) : std::nullopt;
     if (!spec || spec->type != w.menu || parts(engine, level, *block, w.pos) != w.parts || !in_range(p, w.pos))
-        return close_window(p, out, true);
+        return close();
 
     std::vector<server::WireStack> slots;
     slots.reserve(w.size());
@@ -330,7 +341,7 @@ void Sessions::sync_window(const Player& p, Client& c, const gameplay::PlayerInv
                 // Taking a book first clears the slot and resets the page.
                 // Close on the next update, once the client saw the empty slot.
                 if (!avatars() || w.remote.empty() || !w.remote.front() || !w.remote.front()->count)
-                    return close_window(p, out, true);
+                    return close();
                 slots.emplace_back();
                 data = {0};
                 break;
@@ -352,27 +363,31 @@ void Sessions::sync_window(const Player& p, Client& c, const gameplay::PlayerInv
         default: break;
         }
     }
-    if (slots.size() != w.leading) return close_window(p, out, true);
+    if (slots.size() != w.leading) return close();
     if (w.menu != 17)
         for (int i = 9; i < offhand_slot; ++i) slots.push_back(stack(inv.slots[i]));
     if (w.menu == 7) slots.push_back(stack(result));
     const auto carried = stack(inv.cursor);
     const auto next = [&] { return w.state = (w.state + 1) & 32767; };
     if (w.resync || w.remote.size() != slots.size()) {
-        out.send(p.id, wire_.container_content(w.id, next(), slots, carried));
+        const auto later = send_contents(p.id, c, w.id, next(), slots, carried, out);
         w.remote.assign(slots.begin(), slots.end());
+        w.carried = carried;
+        for (const auto i : later) {
+            if (i < w.remote.size()) w.remote[i].reset();
+            else w.carried.reset();
+        }
         w.resync = false;
     } else {
-        const auto send_slot = [&](std::size_t i) {
-            out.send(p.id, wire_.container_slot(w.id, next(), static_cast<std::int16_t>(i), slots[i]));
-            w.remote[i] = slots[i];
+        const auto update = [&](std::size_t i) {
+            if (send_slot(p.id, c, w.id, next(), static_cast<int>(i), slots[i], out)) w.remote[i] = slots[i];
+            else w.remote[i].reset();
         };
-        for (std::size_t i = 0; i < c.grid_resends; ++i) send_slot(0);
+        for (std::size_t i = 0; i < c.grid_resends; ++i) update(0);
         for (std::size_t i = 0; i < slots.size(); ++i)
-            if (w.remote[i] != slots[i]) send_slot(i);
-        if (w.carried != carried) out.send(p.id, wire_.cursor_item(carried));
+            if (w.remote[i] != slots[i]) update(i);
+        if (w.carried != carried && send_slot(p.id, c, 0, 0, player_slots, carried, out)) w.carried = carried;
     }
-    w.carried = carried;
     for (std::size_t k = 0; k < data.size(); ++k) {
         if (w.data[k] == data[k]) continue;
         w.data[k] = data[k];

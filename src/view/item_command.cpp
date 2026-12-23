@@ -607,6 +607,9 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
                  !tables_.item_id(items::info(stack.item)->name))
             return unavailable("Cannot copy this item stack.");
     }
+    // A container filled by the rules can hold more than a command can.
+    const auto bytes = stack.components.value_bytes();
+    if (bytes > max_stack_components) return unavailable("Cannot copy this item stack.");
 
     if (!request->target.empty()) {
         const auto slot = request->destination.number;
@@ -617,6 +620,7 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
         for (auto value : {pos.x, pos.y, pos.z}) arguments.push(wrapped(Tag::int_(value)));
         arguments.push(item_label(stack, modern, tables_, wire));
         auto reply = wire_.system_chat(translated("commands.item.block.set.success", std::move(arguments)));
+        if (!reserve_payload(bytes)) return unavailable("Command queue is full.");
         const auto id = commands_.admit(InsertItem{pos, static_cast<std::uint8_t>(slot), stack, true}, sender.dimension);
         if (!id) return unavailable("Cannot queue the container change.");
         player_notices_.push_back({*id, *id, sender.id, std::move(reply), PlayerNotice::Kind::item});
@@ -639,7 +643,8 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
         arguments.push(wrapped(Tag::int_(slot.number)));
         return fail({translated("commands.item.target.no_changed.known_item", std::move(arguments))});
     }
-    if (!commands_.can_admit(targets.size())) return unavailable("Command queue is full.");
+    if (!commands_.can_admit(targets.size()) || !reserve_payload(bytes, targets.size()))
+        return unavailable("Command queue is full.");
     arguments.push(single ? display_name(player(targets.front()), modern) :
                             wrapped(Tag::int_(static_cast<int>(targets.size()))));
     arguments.push(item_label(stack, modern, tables_, wire));

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/contracts/commands.hpp>
 #include "effect_options.hpp"
+#include "limits.hpp"
 #include "wire_ids.hpp"
 #include <circuit/contracts/equippable.hpp>
 #include <circuit/gameplay/equipment.hpp>
@@ -403,7 +404,7 @@ Bytes Wire::set_equipment(std::int32_t entity, std::span<const std::pair<std::ui
     // Each slot with the top bit set while another follows.
     for (std::size_t k = 0; k < slots.size(); ++k) {
         w.u8(static_cast<std::uint8_t>(slots[k].first | (k + 1 < slots.size() ? 0x80 : 0)));
-        slot(w, slots[k].second);
+        slot(w, view::observed_stack(slots[k].second));
     }
     return packet(id_->set_equipment, w);
 }
@@ -486,7 +487,7 @@ void Wire::item_metadata(Writer& w, std::int32_t id, const WireStack& stack, boo
     w.varint(id);
     if (no_gravity) w.u8(5).varint(8).boolean(true);
     w.u8(8).varint(7); // index 8 (item entity: item stack), type Slot
-    slot(w, stack);
+    slot(w, view::observed_stack(stack));
     w.u8(0xFF);
 }
 Bytes Wire::item_metadata(std::int32_t id, const WireStack& stack, bool no_gravity) const {
