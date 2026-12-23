@@ -53,6 +53,7 @@ public:
     bool operator==(const Tag&) const = default;
 
 private:
+    friend class CompoundBuilder; // nbt.cpp
     static Tag integral(TagType t, std::int64_t v) {
         Tag tag;
         tag.type_ = t;

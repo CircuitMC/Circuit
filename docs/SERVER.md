@@ -314,6 +314,8 @@ A conditional `fill` may also save its exact count to storage. For a loaded regi
 
 By default, new overworld columns have one stone layer. For a layered surface, configure a [flat overworld](#layered-flat-overworld). Protocol clients can join, confirm their initial position, receive chunks and light, see nearby entities, use basic inventory actions and place or break supported blocks. Local tests with two simultaneous connections cover block updates, prediction acknowledgements and restart with saved changes on both versions.
 
+Under the [persistent player rules](#persistent-player-trial), a position report that runs into a block or too far is answered with one teleport to the last accepted position. Later reports, including those that arrived together with it, are ignored until the client confirms that teleport.
+
 Under the [persistent player rules](#persistent-player-trial), when a player tries to use an item on a block, the server confirms the states of the clicked block and its neighbor on the selected face in columns the player already sees. Other players receive the usual shared updates. When the clock is frozen, the server can acknowledge the input before the next step applies the action and sends the corrections.
 
 The default rules check basic movement distance and world boundaries. Players keep their inventory across a saved restart and return to the world spawn on each login. The default mode is survival. Set `game-mode=creative` in a configuration file for creative inventory actions. Players can use their inventory, recipe book and workstations. Full survival gameplay remains under development.
@@ -323,6 +325,8 @@ The server list shows the configured player limit and the number of admitted pla
 By default, the server list also shows a shuffled sample of up to 12 players. Only players who allow server listings on their current connection share their name and UUID. Everyone else in the sample appears as `Anonymous Player` with a zero UUID. If the server is empty or `hide-online-players=true`, the response omits the sample and still includes the player count.
 
 A join or departure refreshes the sample at the end of the batch. Otherwise the server refreshes it about every five seconds. If you turn off listings in the client, your previous entry can remain visible until the next refresh.
+
+The server limits what one connection can ask of it. Item data in creative actions may be up to 1 MiB per stack and nest up to a fixed depth, and very complex item data is accepted at a limited rate. Beyond these limits the change is refused and the client's inventory is corrected. Items with large data reach the owner's inventory over several ticks. Other players see worn or dropped items with more than 64 KiB of data without that data. If too many actions are waiting for the next tick, for example during a long freeze, the server ignores further ones or closes the connection that sent them. A connection that reads too slowly, or that would need a packet larger than the protocol allows, is closed as well.
 
 When the published count reaches the limit, the server sends a translated full-server message during login, before negotiating compression. This applies even when reconnecting with the same name. If multiple players finish joining together, the simulation checks capacity again before admitting each player.
 

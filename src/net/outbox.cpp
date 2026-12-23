@@ -16,6 +16,13 @@ constexpr std::size_t max_staged_items = 65536;
 Frame compact(const Frame& frame) {
     return frame->capacity() > frame->size() ? std::make_shared<const Bytes>(*frame) : frame;
 }
+
+// Stands for a packet that no frame can hold. Its recipients would lose
+// their view of the world without it, so sending it closes them.
+const Frame& undeliverable() {
+    static const Frame frame = std::make_shared<const Bytes>();
+    return frame;
+}
 } // namespace
 
 Output::Output(pace::io_context& io, std::int32_t protocol, const ListenerConfig& config)
@@ -28,19 +35,20 @@ public:
 
     Frame share(std::span<const std::byte> packet) override {
         if (packet.empty()) throw std::invalid_argument("empty play packet");
-        return compact(std::make_shared<const Bytes>(protocol::encode_frame(packet, output_->threshold_)));
+        auto frame = protocol::try_encode_frame(packet, output_->threshold_);
+        return frame ? compact(std::make_shared<const Bytes>(std::move(*frame))) : undeliverable();
     }
 
     void send(ConnId to, std::span<const std::byte> packet) override {
-        if (accepts(to)) stage(to, share(packet), false);
+        if (accepts(to)) send(to, share(packet));
     }
 
     void send(ConnId to, const Frame& frames) override {
-        if (frames && !frames->empty() && accepts(to)) stage(to, compact(frames), false);
+        if (sendable(frames) && accepts(to)) stage(to, compact(frames), false);
     }
 
     void send(std::span<const ConnId> to, const Frame& frames) override {
-        if (!frames || frames->empty()) return;
+        if (!sendable(frames)) return;
         const auto shared = compact(frames);
         for (const auto id : to) if (accepts(id)) stage(id, shared, false);
     }
@@ -72,6 +80,10 @@ private:
         bool kick{}, overflow{};
     };
 
+    static bool sendable(const Frame& frame) {
+        return frame && (!frame->empty() || frame == undeliverable());
+    }
+
     bool active(ConnId id) const {
         auto it = output_->queues_.find(id);
         return !output_->stopped_ && it != output_->queues_.end() && !it->second.terminal;
@@ -84,31 +96,20 @@ private:
         return active(id);
     }
 
-    void discard_stale() {
-        std::lock_guard lock(output_->mutex_);
-        for (auto it = staged_.begin(); it != staged_.end();) {
-            if (active(it->first)) {
-                ++it;
-            } else {
-                bytes_ -= it->second.bytes;
-                items_ -= it->second.overflow ? 1 : it->second.frames.size();
-                it = staged_.erase(it);
-            }
-        }
-    }
-
     void stage(ConnId id, const Frame& frame, bool kick) {
+        const auto size = frame->size();
+        // A broadcast can fill the area shared by all recipients however
+        // little each of them has queued. Hand it over early: this keeps the
+        // order, and only a reader over its own limit is closed.
+        if (items_ == max_staged_items || size > output_->max_staged_ - bytes_) {
+            flush();
+            if (!accepts(id)) return;
+        }
         const auto it = staged_.find(id);
         const auto prior = it == staged_.end() ? 0 : it->second.bytes;
         const auto count = it == staged_.end() ? 0 : it->second.frames.size();
-        const auto size = frame->size();
-        const bool overflow = size > output_->max_queued_ - prior || count == max_queued_items;
-        const auto full = [&] { return items_ == max_staged_items || (!overflow && size > output_->max_staged_ - bytes_); };
-        if (full()) {
-            discard_stale();
-            if (!accepts(id)) return;
-            if (full()) throw std::length_error("outbox staging quota exceeded");
-        }
+        const bool overflow = frame == undeliverable() || size > output_->max_staged_ ||
+                              size > output_->max_queued_ - prior || count == max_queued_items;
         auto& pending = staged_[id];
         if (overflow) {
             // Remember a single close request until flush without retaining

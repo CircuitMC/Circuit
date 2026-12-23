@@ -316,10 +316,9 @@ CIRCUIT_TEST("play stream keeps click predictions across a freeze and preserves 
         s.network.receive(a, s.click(1, 37));
         s.take();
         s.network.receive(a, s.click(1, 38));
-        bool refused = false;
-        try { s.take(); } catch (const std::overflow_error&) { refused = true; }
+        s.take();
         const auto pending = s.commands.drain();
-        require(refused && pending.size() == 1 && pending.front().admission == first + 1 &&
+        require(s.sessions.find(a) && pending.size() == 1 && pending.front().admission == first + 1 &&
                 std::get<ContainerClick>(pending.front().body).slot == 37 && s.commands.next_admission() == first + 2,
                 "the earlier batch keeps its slot and admission when a full queue rejects the next click");
     }

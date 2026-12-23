@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/protocol/nbt.hpp>
 #include <algorithm>
+#include <set>
 #include <stdexcept>
 
 namespace circuit::protocol::nbt {
@@ -166,6 +167,54 @@ Decoded<std::string> from_modified_utf8(std::span<const std::byte> bytes) {
     return out;
 }
 
+// Fills one compound with the result of repeated `set` calls. Input may hold
+// hundreds of thousands of names, so beyond a few it finds them by an ordered
+// index instead of a scan. Names come from clients: an ordered index has no
+// colliding inputs, unlike a hash table.
+class CompoundBuilder {
+public:
+    CompoundBuilder() = default;
+    CompoundBuilder(const CompoundBuilder&) = delete; // the index refers to the names
+    CompoundBuilder& operator=(const CompoundBuilder&) = delete;
+    [[nodiscard]] const std::vector<std::string>& keys() const noexcept { return tag_.keys_; }
+    // Returns false when the name was present. Its place is kept.
+    bool put(std::string key, Tag value) {
+        const auto& keys = this->keys();
+        if (keys.size() < scanned) {
+            if (const auto it = std::ranges::find(keys, key); it != keys.end())
+                return replace(static_cast<std::size_t>(it - keys.begin()), std::move(value));
+        } else {
+            if (index_.empty()) for (std::size_t i = 0; i < keys.size(); ++i) index_.insert(i);
+            if (const auto it = index_.find(std::string_view(key)); it != index_.end()) return replace(*it, std::move(value));
+        }
+        append(std::move(key), std::move(value));
+        if (!index_.empty()) index_.insert(keys.size() - 1);
+        return true;
+    }
+    // The caller knows that the name is new. Not to be mixed with `put`.
+    void append(std::string key, Tag value) {
+        tag_.keys_.push_back(std::move(key));
+        tag_.items_.push_back(std::move(value));
+    }
+    Tag take() { return std::move(tag_); }
+
+private:
+    static constexpr std::size_t scanned = 16;
+    struct Less {
+        using is_transparent = void;
+        const std::vector<std::string>* keys;
+        bool operator()(std::size_t a, std::size_t b) const { return (*keys)[a] < (*keys)[b]; }
+        bool operator()(std::size_t a, std::string_view b) const { return (*keys)[a] < b; }
+        bool operator()(std::string_view a, std::size_t b) const { return a < (*keys)[b]; }
+    };
+    bool replace(std::size_t at, Tag value) {
+        tag_.items_[at] = std::move(value);
+        return false;
+    }
+    Tag tag_{Tag::compound()};
+    std::set<std::size_t, Less> index_{Less{&tag_.keys_}};
+};
+
 namespace {
 void write_string(Writer& w, std::string_view s) {
     const auto m = to_modified_utf8(s);
@@ -283,20 +332,19 @@ struct Decoder {
             return list;
         }
         case TagType::compound: {
-            auto c = Tag::compound();
+            CompoundBuilder c;
             for (;;) {
                 const auto t = r.u8();
                 if (!t) return fail(t.error());
-                if (*t == 0) return c;
+                if (*t == 0) return c.take();
                 if (*t > 12) return fail(CodecError::malformed);
                 if (c.keys().size() >= limits.max_fields || tags == limits.max_tags) return fail(CodecError::too_large);
                 auto key = string();
                 if (!key) return fail(key.error());
                 auto value = payload(static_cast<TagType>(*t), depth + 1);
                 if (!value) return fail(value.error());
-                const auto size = c.keys().size();
-                c.set(std::move(*key), std::move(*value));
-                if (limits.reject_duplicate_keys && c.keys().size() == size) return fail(CodecError::malformed);
+                const bool added = c.put(std::move(*key), std::move(*value));
+                if (limits.reject_duplicate_keys && !added) return fail(CodecError::malformed);
                 if (over()) return fail(CodecError::too_large);
             }
         }
@@ -344,9 +392,9 @@ Tag canonical(const Tag& t) {
         std::vector<std::size_t> order(t.keys().size());
         for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
         std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return t.keys()[a] < t.keys()[b]; });
-        auto out = Tag::compound();
-        for (const auto i : order) out.set(t.keys()[i], canonical(t.items()[i]));
-        return out;
+        CompoundBuilder out;
+        for (const auto i : order) out.append(t.keys()[i], canonical(t.items()[i]));
+        return out.take();
     }
     if (t.type() == TagType::list) {
         auto out = Tag::list(t.element());

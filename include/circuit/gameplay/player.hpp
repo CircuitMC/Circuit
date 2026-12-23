@@ -58,6 +58,9 @@ using Attributes = std::array<attributes::Instance, attributes::count>;
 // removal). Rejected commands leave the avatar, slots and RNG unchanged.
 [[nodiscard]] contracts::Result<void> move(RuleContext&, PlayerInventory&, PlayerAvatar&, contracts::Vec3 destination,
                                           float yaw, float pitch, bool on_ground, bool sprinting, Pose pose = {});
+// The part of that check which depends on the blocks and the distance alone,
+// for a caller that has to foresee it. The command decides.
+[[nodiscard]] bool refuses(const PlayerAvatar&, contracts::Vec3 destination, std::int32_t pose, const physics::ShapeAt&);
 [[nodiscard]] contracts::Result<void> hurt(RuleContext&, PlayerInventory&, PlayerAvatar&, Harm, float amount);
 // Duration in ticks, -1 for indefinite, 0 to clear the given effect.
 [[nodiscard]] contracts::Result<void> effect(RuleContext&, PlayerInventory&, PlayerAvatar&, std::uint8_t id,

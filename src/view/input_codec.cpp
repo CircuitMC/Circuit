@@ -40,7 +40,8 @@ std::expected<std::optional<Intent>, CodecError> done(T value) {
     if (!var) return std::unexpected(var.error());
 } // namespace
 
-std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t id, protocol::Reader& r) const {
+std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t id, protocol::Reader& r,
+                                                                    std::size_t* work) const {
     const auto& i = *id_;
     if (id == i.sb_payload) {
         if (const auto result = common::payload(r); !result) return std::unexpected(result.error());
@@ -129,7 +130,7 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
             TRY(it, r.varint());
             c.item = *it;
             // 1.21.5 and later prefix each component value with its length.
-            auto patch = components_->read(r, components_ctx_, protocol_ >= 770);
+            auto patch = components_->read(r, components_ctx_, protocol_ >= 770, work);
             if (!patch) {
                 c.refused = patch.error();
                 return done(std::move(c)); // the rest of the packet is not read
@@ -196,7 +197,7 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
             if (*count <= 0) return std::optional<WireStack>{WireStack{}};
             const auto item = r.varint();
             if (!item) return std::nullopt;
-            auto patch = components_->read(r, components_ctx_);
+            auto patch = components_->read(r, components_ctx_, false, work);
             if (!patch) return std::nullopt; // refused components leave the rest unreadable
             auto stack = projected_stack(protocol_, *item, *count, std::move(*patch));
             if (!stack) return std::nullopt;

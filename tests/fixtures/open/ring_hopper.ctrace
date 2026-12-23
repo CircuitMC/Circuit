@@ -1,0 +1,727 @@
+circuit-trace 2
+title A ticking hopper keeps the column of a removed ticket for one more tick
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms chunk_tickets redstone_lamp piston hopper item_entity
+area 320 0 0 367 10 15
+ticks 120
+random-tick-speed 0
+changes ordered
+chunks none
+entities observed
+load none
+observe 17 -3 23 3
+
+at 1 command forceload add 320 0
+
+at 35 set 321 0 1 minecraft:stone
+change 35 commands 321 0 1 minecraft:air minecraft:stone
+at 35 set 321 0 2 minecraft:stone
+change 35 commands 321 0 2 minecraft:air minecraft:stone
+at 35 set 321 0 3 minecraft:stone
+change 35 commands 321 0 3 minecraft:air minecraft:stone
+at 35 set 321 0 4 minecraft:stone
+change 35 commands 321 0 4 minecraft:air minecraft:stone
+at 35 set 322 0 1 minecraft:stone
+change 35 commands 322 0 1 minecraft:air minecraft:stone
+at 35 set 322 0 2 minecraft:stone
+change 35 commands 322 0 2 minecraft:air minecraft:stone
+at 35 set 322 0 3 minecraft:stone
+change 35 commands 322 0 3 minecraft:air minecraft:stone
+at 35 set 322 0 4 minecraft:stone
+change 35 commands 322 0 4 minecraft:air minecraft:stone
+at 35 set 323 0 1 minecraft:stone
+change 35 commands 323 0 1 minecraft:air minecraft:stone
+at 35 set 323 0 2 minecraft:stone
+change 35 commands 323 0 2 minecraft:air minecraft:stone
+at 35 set 323 0 3 minecraft:stone
+change 35 commands 323 0 3 minecraft:air minecraft:stone
+at 35 set 323 0 4 minecraft:stone
+change 35 commands 323 0 4 minecraft:air minecraft:stone
+at 35 set 324 0 1 minecraft:stone
+change 35 commands 324 0 1 minecraft:air minecraft:stone
+at 35 set 324 0 2 minecraft:stone
+change 35 commands 324 0 2 minecraft:air minecraft:stone
+at 35 set 324 0 3 minecraft:stone
+change 35 commands 324 0 3 minecraft:air minecraft:stone
+at 35 set 324 0 4 minecraft:stone
+change 35 commands 324 0 4 minecraft:air minecraft:stone
+at 35 set 325 0 1 minecraft:stone
+change 35 commands 325 0 1 minecraft:air minecraft:stone
+at 35 set 325 0 2 minecraft:stone
+change 35 commands 325 0 2 minecraft:air minecraft:stone
+at 35 set 325 0 3 minecraft:stone
+change 35 commands 325 0 3 minecraft:air minecraft:stone
+at 35 set 325 0 4 minecraft:stone
+change 35 commands 325 0 4 minecraft:air minecraft:stone
+at 35 set 326 0 1 minecraft:stone
+change 35 commands 326 0 1 minecraft:air minecraft:stone
+at 35 set 326 0 2 minecraft:stone
+change 35 commands 326 0 2 minecraft:air minecraft:stone
+at 35 set 326 0 3 minecraft:stone
+change 35 commands 326 0 3 minecraft:air minecraft:stone
+at 35 set 326 0 4 minecraft:stone
+change 35 commands 326 0 4 minecraft:air minecraft:stone
+at 35 set 327 0 1 minecraft:stone
+change 35 commands 327 0 1 minecraft:air minecraft:stone
+at 35 set 327 0 2 minecraft:stone
+change 35 commands 327 0 2 minecraft:air minecraft:stone
+at 35 set 327 0 3 minecraft:stone
+change 35 commands 327 0 3 minecraft:air minecraft:stone
+at 35 set 327 0 4 minecraft:stone
+change 35 commands 327 0 4 minecraft:air minecraft:stone
+at 35 set 328 0 1 minecraft:stone
+change 35 commands 328 0 1 minecraft:air minecraft:stone
+at 35 set 328 0 2 minecraft:stone
+change 35 commands 328 0 2 minecraft:air minecraft:stone
+at 35 set 328 0 3 minecraft:stone
+change 35 commands 328 0 3 minecraft:air minecraft:stone
+at 35 set 328 0 4 minecraft:stone
+change 35 commands 328 0 4 minecraft:air minecraft:stone
+at 35 set 329 0 1 minecraft:stone
+change 35 commands 329 0 1 minecraft:air minecraft:stone
+at 35 set 329 0 2 minecraft:stone
+change 35 commands 329 0 2 minecraft:air minecraft:stone
+at 35 set 329 0 3 minecraft:stone
+change 35 commands 329 0 3 minecraft:air minecraft:stone
+at 35 set 329 0 4 minecraft:stone
+change 35 commands 329 0 4 minecraft:air minecraft:stone
+at 35 set 330 0 1 minecraft:stone
+change 35 commands 330 0 1 minecraft:air minecraft:stone
+at 35 set 330 0 2 minecraft:stone
+change 35 commands 330 0 2 minecraft:air minecraft:stone
+at 35 set 330 0 3 minecraft:stone
+change 35 commands 330 0 3 minecraft:air minecraft:stone
+at 35 set 330 0 4 minecraft:stone
+change 35 commands 330 0 4 minecraft:air minecraft:stone
+at 35 set 331 0 1 minecraft:stone
+change 35 commands 331 0 1 minecraft:air minecraft:stone
+at 35 set 331 0 2 minecraft:stone
+change 35 commands 331 0 2 minecraft:air minecraft:stone
+at 35 set 331 0 3 minecraft:stone
+change 35 commands 331 0 3 minecraft:air minecraft:stone
+at 35 set 331 0 4 minecraft:stone
+change 35 commands 331 0 4 minecraft:air minecraft:stone
+at 35 set 332 0 1 minecraft:stone
+change 35 commands 332 0 1 minecraft:air minecraft:stone
+at 35 set 332 0 2 minecraft:stone
+change 35 commands 332 0 2 minecraft:air minecraft:stone
+at 35 set 332 0 3 minecraft:stone
+change 35 commands 332 0 3 minecraft:air minecraft:stone
+at 35 set 332 0 4 minecraft:stone
+change 35 commands 332 0 4 minecraft:air minecraft:stone
+at 35 set 333 0 1 minecraft:stone
+change 35 commands 333 0 1 minecraft:air minecraft:stone
+at 35 set 333 0 2 minecraft:stone
+change 35 commands 333 0 2 minecraft:air minecraft:stone
+at 35 set 333 0 3 minecraft:stone
+change 35 commands 333 0 3 minecraft:air minecraft:stone
+at 35 set 333 0 4 minecraft:stone
+change 35 commands 333 0 4 minecraft:air minecraft:stone
+at 35 set 334 0 1 minecraft:stone
+change 35 commands 334 0 1 minecraft:air minecraft:stone
+at 35 set 334 0 2 minecraft:stone
+change 35 commands 334 0 2 minecraft:air minecraft:stone
+at 35 set 334 0 3 minecraft:stone
+change 35 commands 334 0 3 minecraft:air minecraft:stone
+at 35 set 334 0 4 minecraft:stone
+change 35 commands 334 0 4 minecraft:air minecraft:stone
+at 35 set 337 0 1 minecraft:stone
+change 35 commands 337 0 1 minecraft:air minecraft:stone
+at 35 set 337 0 2 minecraft:stone
+change 35 commands 337 0 2 minecraft:air minecraft:stone
+at 35 set 337 0 3 minecraft:stone
+change 35 commands 337 0 3 minecraft:air minecraft:stone
+at 35 set 337 0 4 minecraft:stone
+change 35 commands 337 0 4 minecraft:air minecraft:stone
+at 35 set 338 0 1 minecraft:stone
+change 35 commands 338 0 1 minecraft:air minecraft:stone
+at 35 set 338 0 2 minecraft:stone
+change 35 commands 338 0 2 minecraft:air minecraft:stone
+at 35 set 338 0 3 minecraft:stone
+change 35 commands 338 0 3 minecraft:air minecraft:stone
+at 35 set 338 0 4 minecraft:stone
+change 35 commands 338 0 4 minecraft:air minecraft:stone
+at 35 set 339 0 1 minecraft:stone
+change 35 commands 339 0 1 minecraft:air minecraft:stone
+at 35 set 339 0 2 minecraft:stone
+change 35 commands 339 0 2 minecraft:air minecraft:stone
+at 35 set 339 0 3 minecraft:stone
+change 35 commands 339 0 3 minecraft:air minecraft:stone
+at 35 set 339 0 4 minecraft:stone
+change 35 commands 339 0 4 minecraft:air minecraft:stone
+at 35 set 340 0 1 minecraft:stone
+change 35 commands 340 0 1 minecraft:air minecraft:stone
+at 35 set 340 0 2 minecraft:stone
+change 35 commands 340 0 2 minecraft:air minecraft:stone
+at 35 set 340 0 3 minecraft:stone
+change 35 commands 340 0 3 minecraft:air minecraft:stone
+at 35 set 340 0 4 minecraft:stone
+change 35 commands 340 0 4 minecraft:air minecraft:stone
+at 35 set 341 0 1 minecraft:stone
+change 35 commands 341 0 1 minecraft:air minecraft:stone
+at 35 set 341 0 2 minecraft:stone
+change 35 commands 341 0 2 minecraft:air minecraft:stone
+at 35 set 341 0 3 minecraft:stone
+change 35 commands 341 0 3 minecraft:air minecraft:stone
+at 35 set 341 0 4 minecraft:stone
+change 35 commands 341 0 4 minecraft:air minecraft:stone
+at 35 set 342 0 1 minecraft:stone
+change 35 commands 342 0 1 minecraft:air minecraft:stone
+at 35 set 342 0 2 minecraft:stone
+change 35 commands 342 0 2 minecraft:air minecraft:stone
+at 35 set 342 0 3 minecraft:stone
+change 35 commands 342 0 3 minecraft:air minecraft:stone
+at 35 set 342 0 4 minecraft:stone
+change 35 commands 342 0 4 minecraft:air minecraft:stone
+at 35 set 343 0 1 minecraft:stone
+change 35 commands 343 0 1 minecraft:air minecraft:stone
+at 35 set 343 0 2 minecraft:stone
+change 35 commands 343 0 2 minecraft:air minecraft:stone
+at 35 set 343 0 3 minecraft:stone
+change 35 commands 343 0 3 minecraft:air minecraft:stone
+at 35 set 343 0 4 minecraft:stone
+change 35 commands 343 0 4 minecraft:air minecraft:stone
+at 35 set 344 0 1 minecraft:stone
+change 35 commands 344 0 1 minecraft:air minecraft:stone
+at 35 set 344 0 2 minecraft:stone
+change 35 commands 344 0 2 minecraft:air minecraft:stone
+at 35 set 344 0 3 minecraft:stone
+change 35 commands 344 0 3 minecraft:air minecraft:stone
+at 35 set 344 0 4 minecraft:stone
+change 35 commands 344 0 4 minecraft:air minecraft:stone
+at 35 set 345 0 1 minecraft:stone
+change 35 commands 345 0 1 minecraft:air minecraft:stone
+at 35 set 345 0 2 minecraft:stone
+change 35 commands 345 0 2 minecraft:air minecraft:stone
+at 35 set 345 0 3 minecraft:stone
+change 35 commands 345 0 3 minecraft:air minecraft:stone
+at 35 set 345 0 4 minecraft:stone
+change 35 commands 345 0 4 minecraft:air minecraft:stone
+at 35 set 346 0 1 minecraft:stone
+change 35 commands 346 0 1 minecraft:air minecraft:stone
+at 35 set 346 0 2 minecraft:stone
+change 35 commands 346 0 2 minecraft:air minecraft:stone
+at 35 set 346 0 3 minecraft:stone
+change 35 commands 346 0 3 minecraft:air minecraft:stone
+at 35 set 346 0 4 minecraft:stone
+change 35 commands 346 0 4 minecraft:air minecraft:stone
+at 35 set 347 0 1 minecraft:stone
+change 35 commands 347 0 1 minecraft:air minecraft:stone
+at 35 set 347 0 2 minecraft:stone
+change 35 commands 347 0 2 minecraft:air minecraft:stone
+at 35 set 347 0 3 minecraft:stone
+change 35 commands 347 0 3 minecraft:air minecraft:stone
+at 35 set 347 0 4 minecraft:stone
+change 35 commands 347 0 4 minecraft:air minecraft:stone
+at 35 set 348 0 1 minecraft:stone
+change 35 commands 348 0 1 minecraft:air minecraft:stone
+at 35 set 348 0 2 minecraft:stone
+change 35 commands 348 0 2 minecraft:air minecraft:stone
+at 35 set 348 0 3 minecraft:stone
+change 35 commands 348 0 3 minecraft:air minecraft:stone
+at 35 set 348 0 4 minecraft:stone
+change 35 commands 348 0 4 minecraft:air minecraft:stone
+at 35 set 349 0 1 minecraft:stone
+change 35 commands 349 0 1 minecraft:air minecraft:stone
+at 35 set 349 0 2 minecraft:stone
+change 35 commands 349 0 2 minecraft:air minecraft:stone
+at 35 set 349 0 3 minecraft:stone
+change 35 commands 349 0 3 minecraft:air minecraft:stone
+at 35 set 349 0 4 minecraft:stone
+change 35 commands 349 0 4 minecraft:air minecraft:stone
+at 35 set 350 0 1 minecraft:stone
+change 35 commands 350 0 1 minecraft:air minecraft:stone
+at 35 set 350 0 2 minecraft:stone
+change 35 commands 350 0 2 minecraft:air minecraft:stone
+at 35 set 350 0 3 minecraft:stone
+change 35 commands 350 0 3 minecraft:air minecraft:stone
+at 35 set 350 0 4 minecraft:stone
+change 35 commands 350 0 4 minecraft:air minecraft:stone
+at 35 set 353 0 1 minecraft:stone
+change 35 commands 353 0 1 minecraft:air minecraft:stone
+at 35 set 353 0 2 minecraft:stone
+change 35 commands 353 0 2 minecraft:air minecraft:stone
+at 35 set 353 0 3 minecraft:stone
+change 35 commands 353 0 3 minecraft:air minecraft:stone
+at 35 set 353 0 4 minecraft:stone
+change 35 commands 353 0 4 minecraft:air minecraft:stone
+at 35 set 354 0 1 minecraft:stone
+change 35 commands 354 0 1 minecraft:air minecraft:stone
+at 35 set 354 0 2 minecraft:stone
+change 35 commands 354 0 2 minecraft:air minecraft:stone
+at 35 set 354 0 3 minecraft:stone
+change 35 commands 354 0 3 minecraft:air minecraft:stone
+at 35 set 354 0 4 minecraft:stone
+change 35 commands 354 0 4 minecraft:air minecraft:stone
+at 35 set 355 0 1 minecraft:stone
+change 35 commands 355 0 1 minecraft:air minecraft:stone
+at 35 set 355 0 2 minecraft:stone
+change 35 commands 355 0 2 minecraft:air minecraft:stone
+at 35 set 355 0 3 minecraft:stone
+change 35 commands 355 0 3 minecraft:air minecraft:stone
+at 35 set 355 0 4 minecraft:stone
+change 35 commands 355 0 4 minecraft:air minecraft:stone
+at 35 set 356 0 1 minecraft:stone
+change 35 commands 356 0 1 minecraft:air minecraft:stone
+at 35 set 356 0 2 minecraft:stone
+change 35 commands 356 0 2 minecraft:air minecraft:stone
+at 35 set 356 0 3 minecraft:stone
+change 35 commands 356 0 3 minecraft:air minecraft:stone
+at 35 set 356 0 4 minecraft:stone
+change 35 commands 356 0 4 minecraft:air minecraft:stone
+at 35 set 357 0 1 minecraft:stone
+change 35 commands 357 0 1 minecraft:air minecraft:stone
+at 35 set 357 0 2 minecraft:stone
+change 35 commands 357 0 2 minecraft:air minecraft:stone
+at 35 set 357 0 3 minecraft:stone
+change 35 commands 357 0 3 minecraft:air minecraft:stone
+at 35 set 357 0 4 minecraft:stone
+change 35 commands 357 0 4 minecraft:air minecraft:stone
+at 35 set 358 0 1 minecraft:stone
+change 35 commands 358 0 1 minecraft:air minecraft:stone
+at 35 set 358 0 2 minecraft:stone
+change 35 commands 358 0 2 minecraft:air minecraft:stone
+at 35 set 358 0 3 minecraft:stone
+change 35 commands 358 0 3 minecraft:air minecraft:stone
+at 35 set 358 0 4 minecraft:stone
+change 35 commands 358 0 4 minecraft:air minecraft:stone
+at 35 set 359 0 1 minecraft:stone
+change 35 commands 359 0 1 minecraft:air minecraft:stone
+at 35 set 359 0 2 minecraft:stone
+change 35 commands 359 0 2 minecraft:air minecraft:stone
+at 35 set 359 0 3 minecraft:stone
+change 35 commands 359 0 3 minecraft:air minecraft:stone
+at 35 set 359 0 4 minecraft:stone
+change 35 commands 359 0 4 minecraft:air minecraft:stone
+at 35 set 360 0 1 minecraft:stone
+change 35 commands 360 0 1 minecraft:air minecraft:stone
+at 35 set 360 0 2 minecraft:stone
+change 35 commands 360 0 2 minecraft:air minecraft:stone
+at 35 set 360 0 3 minecraft:stone
+change 35 commands 360 0 3 minecraft:air minecraft:stone
+at 35 set 360 0 4 minecraft:stone
+change 35 commands 360 0 4 minecraft:air minecraft:stone
+at 35 set 361 0 1 minecraft:stone
+change 35 commands 361 0 1 minecraft:air minecraft:stone
+at 35 set 361 0 2 minecraft:stone
+change 35 commands 361 0 2 minecraft:air minecraft:stone
+at 35 set 361 0 3 minecraft:stone
+change 35 commands 361 0 3 minecraft:air minecraft:stone
+at 35 set 361 0 4 minecraft:stone
+change 35 commands 361 0 4 minecraft:air minecraft:stone
+at 35 set 362 0 1 minecraft:stone
+change 35 commands 362 0 1 minecraft:air minecraft:stone
+at 35 set 362 0 2 minecraft:stone
+change 35 commands 362 0 2 minecraft:air minecraft:stone
+at 35 set 362 0 3 minecraft:stone
+change 35 commands 362 0 3 minecraft:air minecraft:stone
+at 35 set 362 0 4 minecraft:stone
+change 35 commands 362 0 4 minecraft:air minecraft:stone
+at 35 set 363 0 1 minecraft:stone
+change 35 commands 363 0 1 minecraft:air minecraft:stone
+at 35 set 363 0 2 minecraft:stone
+change 35 commands 363 0 2 minecraft:air minecraft:stone
+at 35 set 363 0 3 minecraft:stone
+change 35 commands 363 0 3 minecraft:air minecraft:stone
+at 35 set 363 0 4 minecraft:stone
+change 35 commands 363 0 4 minecraft:air minecraft:stone
+at 35 set 364 0 1 minecraft:stone
+change 35 commands 364 0 1 minecraft:air minecraft:stone
+at 35 set 364 0 2 minecraft:stone
+change 35 commands 364 0 2 minecraft:air minecraft:stone
+at 35 set 364 0 3 minecraft:stone
+change 35 commands 364 0 3 minecraft:air minecraft:stone
+at 35 set 364 0 4 minecraft:stone
+change 35 commands 364 0 4 minecraft:air minecraft:stone
+at 35 set 365 0 1 minecraft:stone
+change 35 commands 365 0 1 minecraft:air minecraft:stone
+at 35 set 365 0 2 minecraft:stone
+change 35 commands 365 0 2 minecraft:air minecraft:stone
+at 35 set 365 0 3 minecraft:stone
+change 35 commands 365 0 3 minecraft:air minecraft:stone
+at 35 set 365 0 4 minecraft:stone
+change 35 commands 365 0 4 minecraft:air minecraft:stone
+at 35 set 366 0 1 minecraft:stone
+change 35 commands 366 0 1 minecraft:air minecraft:stone
+at 35 set 366 0 2 minecraft:stone
+change 35 commands 366 0 2 minecraft:air minecraft:stone
+at 35 set 366 0 3 minecraft:stone
+change 35 commands 366 0 3 minecraft:air minecraft:stone
+at 35 set 366 0 4 minecraft:stone
+change 35 commands 366 0 4 minecraft:air minecraft:stone
+
+at 36 set 322 1 2 minecraft:redstone_lamp[lit=false]
+change 36 commands 322 1 2 minecraft:air minecraft:redstone_lamp[lit=false]
+at 36 set 325 1 2 minecraft:piston[extended=false,facing=up]
+change 36 commands 325 1 2 minecraft:air minecraft:piston[extended=false,facing=up]
+at 36 set 328 1 2 minecraft:chest[facing=north,type=single,waterlogged=false]
+change 36 commands 328 1 2 minecraft:air minecraft:chest[facing=north,type=single,waterlogged=false]
+at 36 set 328 2 2 minecraft:hopper[enabled=true,facing=down]
+change 36 commands 328 2 2 minecraft:air minecraft:hopper[enabled=true,facing=down]
+at 36 set 338 1 2 minecraft:redstone_lamp[lit=false]
+change 36 commands 338 1 2 minecraft:air minecraft:redstone_lamp[lit=false]
+at 36 set 341 1 2 minecraft:piston[extended=false,facing=up]
+change 36 commands 341 1 2 minecraft:air minecraft:piston[extended=false,facing=up]
+at 36 set 344 1 2 minecraft:chest[facing=north,type=single,waterlogged=false]
+change 36 commands 344 1 2 minecraft:air minecraft:chest[facing=north,type=single,waterlogged=false]
+at 36 set 344 2 2 minecraft:hopper[enabled=true,facing=down]
+change 36 commands 344 2 2 minecraft:air minecraft:hopper[enabled=true,facing=down]
+at 36 set 354 1 2 minecraft:redstone_lamp[lit=false]
+change 36 commands 354 1 2 minecraft:air minecraft:redstone_lamp[lit=false]
+at 36 set 357 1 2 minecraft:piston[extended=false,facing=up]
+change 36 commands 357 1 2 minecraft:air minecraft:piston[extended=false,facing=up]
+at 36 set 360 1 2 minecraft:chest[facing=north,type=single,waterlogged=false]
+change 36 commands 360 1 2 minecraft:air minecraft:chest[facing=north,type=single,waterlogged=false]
+at 36 set 360 2 2 minecraft:hopper[enabled=true,facing=down]
+change 36 commands 360 2 2 minecraft:air minecraft:hopper[enabled=true,facing=down]
+
+at 40 set 321 1 2 minecraft:redstone_block
+change 40 commands 321 1 2 minecraft:air minecraft:redstone_block
+change 40 commands 322 1 2 minecraft:redstone_lamp[lit=false] minecraft:redstone_lamp[lit=true]
+at 40 set 324 1 2 minecraft:redstone_block
+change 40 commands 324 1 2 minecraft:air minecraft:redstone_block
+at 40 insert 328 2 2 0 minecraft:redstone 5
+at 40 spawn-item 331.5 6.0 2.5 0 0 0 minecraft:stone 1
+entity-added 40 commands e1 minecraft:item 331.5 6.0 2.5 0 0 0 item=minecraft:stone count=1
+at 40 set 337 1 2 minecraft:redstone_block
+change 40 commands 337 1 2 minecraft:air minecraft:redstone_block
+change 40 commands 338 1 2 minecraft:redstone_lamp[lit=false] minecraft:redstone_lamp[lit=true]
+at 40 set 340 1 2 minecraft:redstone_block
+change 40 commands 340 1 2 minecraft:air minecraft:redstone_block
+at 40 insert 344 2 2 0 minecraft:redstone 5
+at 40 spawn-item 347.5 6.0 2.5 0 0 0 minecraft:stone 1
+entity-added 40 commands e2 minecraft:item 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1
+at 40 set 353 1 2 minecraft:redstone_block
+change 40 commands 353 1 2 minecraft:air minecraft:redstone_block
+change 40 commands 354 1 2 minecraft:redstone_lamp[lit=false] minecraft:redstone_lamp[lit=true]
+at 40 set 356 1 2 minecraft:redstone_block
+change 40 commands 356 1 2 minecraft:air minecraft:redstone_block
+at 40 insert 360 2 2 0 minecraft:redstone 5
+at 40 spawn-item 363.5 6.0 2.5 0 0 0 minecraft:stone 1
+entity-added 40 commands e3 minecraft:item 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1
+change 40 block_events 325 2 2 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 40 block_events 325 1 2 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 40 block_events 341 2 2 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 40 block_events 341 1 2 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+entity-order 40 entities e1
+entity 40 e1 331.5 5.96 2.5 0 -0.0392 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+entity 40 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 40 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 41 entities e1
+entity 41 e1 331.5 5.8808 2.5 0 -0.07761599999999999 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+entity 41 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 41 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+change 42 block_entities 325 2 2 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 42 block_entities 341 2 2 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+entity-order 42 entities e1
+entity 42 e1 331.5 5.763184 2.5 0 -0.11526368 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+entity 42 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 42 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 43 entities e1
+entity 43 e1 331.5 5.60792032 2.5 0 -0.15215840639999997 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=false
+entity 43 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 43 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 44 entities e1
+entity 44 e1 331.5 5.4157619136 2.5 0 -0.18831523827199997 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=false
+entity 44 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 44 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 45 entities e1
+entity 45 e1 331.5 5.187446675328 2.5 0 -0.22374893350655997 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
+entity 45 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 45 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 46 entities e1
+entity 46 e1 331.5 4.9236977418214405 2.5 0 -0.25847395483642877 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
+entity 46 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 46 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 47 entities e1
+entity 47 e1 331.5 4.6252237869850115 2.5 0 -0.2925044757397002 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+entity 47 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 47 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 48 entities e1
+entity 48 e1 331.5 4.292719311245311 2.5 0 -0.32585438622490615 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+entity 48 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 48 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 49 entities e1
+entity 49 e1 331.5 3.9268649250204053 2.5 0 -0.358537298500408 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=false
+entity 49 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 49 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 50 entities e1
+entity 50 e1 331.5 3.528327626519997 2.5 0 -0.3905665525303998 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+entity 50 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 50 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 51 entities e1
+entity 51 e1 331.5 3.0977610739895973 2.5 0 -0.42195522147979175 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=false
+entity 51 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 51 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 52 entities e1
+entity 52 e1 331.5 2.6358058525098054 2.5 0 -0.4527161170501959 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=false
+entity 52 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 52 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 53 entities e1
+entity 53 e1 331.5 2.1430897354596095 2.5 0 -0.48286179470919194 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=false
+entity 53 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 53 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 54 entities e1
+entity 54 e1 331.5 1.6202279407504174 2.5 0 -0.512404558815008 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=false
+entity 54 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 54 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 55 entities e1
+entity 55 e1 331.5 1.0678233819354093 2.5 0 -0.5413564676387079 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=false
+entity 55 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 55 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 56 entities e1
+entity 56 e1 331.5 1.0 2.5 0 0 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=true
+entity 56 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 56 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 57 entities e1
+entity 57 e1 331.5 1.0 2.5 0 -0.04 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=true
+entity 57 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 57 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 58 entities e1
+entity 58 e1 331.5 1.0 2.5 0 0 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=true
+entity 58 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 58 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 59 entities e1
+entity 59 e1 331.5 1.0 2.5 0 -0.04 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=true
+entity 59 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 59 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+at 60 set 321 1 2 minecraft:air
+change 60 commands 321 1 2 minecraft:redstone_block minecraft:air
+at 60 set 337 1 2 minecraft:air
+change 60 commands 337 1 2 minecraft:redstone_block minecraft:air
+at 60 set 353 1 2 minecraft:air
+change 60 commands 353 1 2 minecraft:redstone_block minecraft:air
+entity-order 60 entities e1
+entity 60 e1 331.5 1.0 2.5 0 -0.08 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=true
+entity 60 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 60 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 61 entities e1
+entity 61 e1 331.5 1.0 2.5 0 -0.12 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=true
+entity 61 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 61 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 62 entities e1
+entity 62 e1 331.5 1.0 2.5 0 0 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=true
+entity 62 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 62 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+change 63 block_ticks 322 1 2 minecraft:redstone_lamp[lit=true] minecraft:redstone_lamp[lit=false]
+change 63 block_ticks 338 1 2 minecraft:redstone_lamp[lit=true] minecraft:redstone_lamp[lit=false]
+entity-order 63 entities e1
+entity 63 e1 331.5 1.0 2.5 0 -0.04 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=true
+entity 63 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 63 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 64 entities e1
+entity 64 e1 331.5 1.0 2.5 0 -0.08 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=true
+entity 64 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 64 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 65 entities e1
+entity 65 e1 331.5 1.0 2.5 0 -0.12 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=true
+entity 65 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 65 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 66 entities e1
+entity 66 e1 331.5 1.0 2.5 0 0 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=true
+entity 66 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 66 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 67 entities e1
+entity 67 e1 331.5 1.0 2.5 0 -0.04 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=true
+entity 67 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 67 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 68 entities e1
+entity 68 e1 331.5 1.0 2.5 0 -0.08 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=true
+entity 68 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 68 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 69 entities e1
+entity 69 e1 331.5 1.0 2.5 0 -0.12 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=true
+entity 69 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 69 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 70 entities e1
+entity 70 e1 331.5 1.0 2.5 0 0 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=true
+entity 70 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 70 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 71 entities e1
+entity 71 e1 331.5 1.0 2.5 0 -0.04 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=true
+entity 71 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 71 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 72 entities e1
+entity 72 e1 331.5 1.0 2.5 0 -0.08 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=true
+entity 72 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 72 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 73 entities e1
+entity 73 e1 331.5 1.0 2.5 0 -0.12 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=true
+entity 73 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 73 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 74 entities e1
+entity 74 e1 331.5 1.0 2.5 0 0 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=true
+entity 74 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 74 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 75 entities e1
+entity 75 e1 331.5 1.0 2.5 0 -0.04 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=true
+entity 75 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 75 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 76 entities e1
+entity 76 e1 331.5 1.0 2.5 0 -0.08 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=true
+entity 76 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 76 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 77 entities e1
+entity 77 e1 331.5 1.0 2.5 0 -0.12 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=true
+entity 77 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 77 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 78 entities e1
+entity 78 e1 331.5 1.0 2.5 0 0 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=true
+entity 78 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 78 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 79 entities e1
+entity 79 e1 331.5 1.0 2.5 0 -0.04 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=true
+entity 79 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 79 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 80 entities e1
+entity 80 e1 331.5 1.0 2.5 0 -0.08 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=true
+entity 80 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 80 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 81 entities e1
+entity 81 e1 331.5 1.0 2.5 0 -0.12 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=true
+entity 81 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 81 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 82 entities e1
+entity 82 e1 331.5 1.0 2.5 0 0 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=true
+entity 82 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 82 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 83 entities e1
+entity 83 e1 331.5 1.0 2.5 0 -0.04 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=true
+entity 83 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 83 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 84 entities e1
+entity 84 e1 331.5 1.0 2.5 0 -0.08 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=true
+entity 84 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 84 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 85 entities e1
+entity 85 e1 331.5 1.0 2.5 0 -0.12 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=true
+entity 85 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 85 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 86 entities e1
+entity 86 e1 331.5 1.0 2.5 0 0 0 item=minecraft:stone count=1 age=47 pickup-delay=0 on-ground=true
+entity 86 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 86 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 87 entities e1
+entity 87 e1 331.5 1.0 2.5 0 -0.04 0 item=minecraft:stone count=1 age=48 pickup-delay=0 on-ground=true
+entity 87 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 87 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 88 entities e1
+entity 88 e1 331.5 1.0 2.5 0 -0.08 0 item=minecraft:stone count=1 age=49 pickup-delay=0 on-ground=true
+entity 88 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 88 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 89 entities e1
+entity 89 e1 331.5 1.0 2.5 0 -0.12 0 item=minecraft:stone count=1 age=50 pickup-delay=0 on-ground=true
+entity 89 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 89 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 90 entities e1
+entity 90 e1 331.5 1.0 2.5 0 0 0 item=minecraft:stone count=1 age=51 pickup-delay=0 on-ground=true
+entity 90 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 90 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+slot 90 328 1 2 0 minecraft:redstone 5
+slot 90 344 1 2 0 minecraft:redstone 5
+slot 90 360 1 2 0 empty 0
+
+entity-order 91 entities e1
+entity 91 e1 331.5 1.0 2.5 0 -0.04 0 item=minecraft:stone count=1 age=52 pickup-delay=0 on-ground=true
+entity 91 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 91 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 92 entities e1
+entity 92 e1 331.5 1.0 2.5 0 -0.08 0 item=minecraft:stone count=1 age=53 pickup-delay=0 on-ground=true
+entity 92 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 92 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 93 entities e1
+entity 93 e1 331.5 1.0 2.5 0 -0.12 0 item=minecraft:stone count=1 age=54 pickup-delay=0 on-ground=true
+entity 93 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 93 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 94 entities e1
+entity 94 e1 331.5 1.0 2.5 0 0 0 item=minecraft:stone count=1 age=55 pickup-delay=0 on-ground=true
+entity 94 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 94 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 95 entities e1
+entity 95 e1 331.5 1.0 2.5 0 -0.04 0 item=minecraft:stone count=1 age=56 pickup-delay=0 on-ground=true
+entity 95 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 95 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 96 entities e1
+entity 96 e1 331.5 1.0 2.5 0 -0.08 0 item=minecraft:stone count=1 age=57 pickup-delay=0 on-ground=true
+entity 96 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 96 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 97 entities e1
+entity 97 e1 331.5 1.0 2.5 0 -0.12 0 item=minecraft:stone count=1 age=58 pickup-delay=0 on-ground=true
+entity 97 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 97 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 98 entities e1
+entity 98 e1 331.5 1.0 2.5 0 0 0 item=minecraft:stone count=1 age=59 pickup-delay=0 on-ground=true
+entity 98 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 98 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-order 99 entities e1
+entity 99 e1 331.5 1.0 2.5 0 -0.04 0 item=minecraft:stone count=1 age=60 pickup-delay=0 on-ground=true
+entity 99 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+entity 99 e3 363.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+at 100 command forceload remove 320 0
+entity-removed 100 other e3 unloaded_to_chunk
+entity 100 e1 331.5 1.0 2.5 0 -0.04 0 item=minecraft:stone count=1 age=60 pickup-delay=0 on-ground=true
+entity 100 e2 347.5 6.0 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
+
+entity-removed 101 other e1 unloaded_to_chunk
+entity-removed 101 other e2 unloaded_to_chunk
