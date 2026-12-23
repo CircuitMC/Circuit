@@ -130,6 +130,30 @@ Commands start at the center of the block with no player as the executor. Use an
 
 Use `execute store result block 2 7 2 SuccessCount int 1 run summon minecart 7 8 2` to record a spawn. The result is one if the server adds the entity and zero if it rejects the spawn. Choose a loaded position for the new actor.
 
+### World, entity and server commands
+
+With `player-rules=v15` and local commands, players, functions and command blocks can also run these commands. Their results and messages follow recordings of official 1.21.4 and 1.21.8 servers.
+
+| Command | Limits of this implementation |
+| --- | --- |
+| `tag` | At most 1,024 tags for each entity, as on official servers. Tags survive unloading, travel and restarts. |
+| `random` | Named sequences keep their state in the world. |
+| `schedule` | At most 4,096 pending functions, with names of at most 256 bytes. |
+| `ride` | Boats, minecarts and mounts that Circuit's players can already use. |
+| `enchant` | Players and creatures with a main hand item. |
+| `damage` | A subset of creature types. |
+| `clone` | Both areas must be loaded and fit the block budget of a command. Pending block ticks are not copied. |
+| `fillbiome` | At most 256 biomes in a filter. Flat worlds with the fixed plains habitat refuse it. |
+| `spreadplayers` | Loaded columns only. |
+
+`debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players and not inside `execute` or functions. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. `debug function`, `place feature`, `place jigsaw`, `place structure`, `reload`, `datapack`, `test`, `worldborder` and `item modify` are not available. The server leaves them out of the command list.
+
+Target selectors accept all options of the target version. A predicate option supports entity property conditions on the type and combinations of them. Text components in `tellraw` and `title` can contain selectors, scores and NBT.
+
+A command block or command minecart accepts up to 32,767 characters, and at most 65,535 bytes of the encoding that world files use. A command of three-byte letters is limited to 21,845 of them. The editor reports a longer one and keeps the previous command. The official servers accept it and fail later, when they save it or show it in chat.
+
+The client receives the command list for its permission level and can request suggestions for arguments. After a successful change, the other operators see the reply in gray. `sendCommandFeedback=false` hides replies, and `commandBlockOutput=false` hides those of command blocks. Command blocks currently report changes to blocks, biomes, the clock, the weather, game rules and scheduled functions.
+
 ### Conditions in local commands and functions
 
 With local commands and v15 enabled, a player can test the contents of personal slots. For example, `/execute as @a if items entity @s hotbar.* minecraft:stick[count=4] run scoreboard players add @s wins 1` adds one win per player carrying a stack of exactly four sticks in their hotbar. Use `unless` to require no match. A single terminal test counts matching items across all selected players. A selector that finds no players cannot pass either condition. Use `execute as @a` to test each player separately and receive counts for successful branches.
