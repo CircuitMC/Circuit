@@ -74,7 +74,7 @@ Planned fill_blocks(RuleContext& ctx, const FillBlocks& op, const PlacementBudge
     plan.always = true;
     plan.apply = [&ctx, cells, strict = op.strict] {
         for (const auto& cell : *cells) {
-            if (cell.destroy) detail::destroy_block(ctx, cell.pos);
+            if (cell.destroy) detail::destroy_by_command(ctx, cell.pos);
             if (strict) {
                 const auto* box = ctx.peek_block_entity(cell.pos);
                 const auto contents = box && same_block(ctx.block(cell.pos), cell.next) ? std::optional{*box} : std::nullopt;
