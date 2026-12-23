@@ -208,9 +208,10 @@ CIRCUIT_TEST("play sessions enforce capacity, replace a UUID and isolate malform
         require(s.net.delivered(b).kicked && !s.sessions.find(b) && s.sessions.find(replacement), "bad settings isolated");
         Service full(version, 1);
         const auto id = full.join(bob).peer->id();
-        bool refused{};
-        try { full.sessions.take(full.net, full.out, ignore); } catch (const std::overflow_error&) { refused = true; }
-        require(refused && !full.sessions.find(id) && !full.queue.size() && !full.out.pending(), "no half ticket pair");
+        full.sessions.take(full.net, full.out, ignore);
+        full.out.flush();
+        require(full.net.delivered(id).kicked == "The server is busy" && !full.sessions.find(id) && !full.queue.size(),
+                "no half ticket pair");
     }
 }
 

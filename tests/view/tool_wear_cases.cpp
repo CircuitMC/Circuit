@@ -423,10 +423,9 @@ CIRCUIT_TEST("tool wear follows only admitted swaps and forgets them when a conn
         t.use();
         t.take();
         t.dig(6);
-        bool full = false;
-        try { t.take(); } catch (const std::overflow_error&) { full = true; }
+        t.take();
         const auto commands = t.queue.drain();
-        require(full && commands.size() == 2 && t.queue.next_admission() == first + 2, "no admission for the second swap");
+        require(t.sessions.find(t.id) && commands.size() == 2 && t.queue.next_admission() == first + 2, "no admission for the second swap");
         require(std::holds_alternative<SwapHands>(commands.front().body) && streamed(single<PlayerUse>(commands)),
                 "overflow preserves the previously admitted hand and outcome");
         t.engine->advance(commands);

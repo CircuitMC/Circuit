@@ -3,6 +3,7 @@
 #include "bossbar.hpp"
 #include "storage_command.hpp"
 #include "entities.hpp"
+#include "limits.hpp"
 #include "../server/score_command.hpp"
 #include "../server/score_projection.hpp"
 #include <circuit/gameplay/attributes.hpp>
@@ -288,6 +289,7 @@ private:
     void mode_frames(const Player&, std::uint8_t mode, std::uint8_t flags, net::Outbox&);
     std::uint8_t publish_mode(Player&, std::uint8_t mode, net::Outbox&, bool deferred = false);
     void packet(net::InboundEvent&, net::Outbox&, const Dispatch&, const runtime::Engine*);
+    void play_packet(net::InboundEvent&, net::Outbox&, const Dispatch&, const runtime::Engine*);
     void tickets(const Player& player, contracts::ChunkPos center, bool moving);
 
     struct Window {
@@ -354,6 +356,10 @@ private:
         std::int32_t state{};
         std::map<int, std::optional<server::WireStack>> predictions{};
         std::set<int> dirty{};
+        // Menu-zero slots whose components did not fit into a turn. The
+        // client shows the bare item until a later turn sends them.
+        std::set<int> postponed{};
+        struct Turn { std::size_t work{}, shown{}; } turn{};
         std::map<int, contracts::ItemStack> hidden_slots{};
         std::size_t grid_resends{};
         std::int32_t next_window{1};
@@ -439,6 +445,25 @@ private:
         std::uint8_t replace_slot{}; // Personal slot, or zero for other actions.
     };
     static std::pair<contracts::Vec3, contracts::Vec3> throw_from(const Player&);
+    // Bounds on one connection's share of a turn, see limits.cpp.
+    [[nodiscard]] std::size_t work_allowance(const Client&) const;
+    void spend_work(Client&, std::size_t);
+    // Room for component or text payloads in the next tick's log record.
+    [[nodiscard]] bool reserve_payload(std::size_t bytes, std::size_t copies = 1);
+    [[nodiscard]] bool may_show(Client&, std::size_t bytes);
+    // Sends one slot or the carried stack (slot `player_slots` of window 0).
+    // False when its components have to wait for a later turn.
+    [[nodiscard]] bool send_slot(net::ConnId, Client&, std::int32_t window, std::int32_t state, int slot,
+                                 server::WireStack, net::Outbox&);
+    // Sends a full window, large components left out when they do not fit.
+    // Returns their slots, the carried stack counted last. Menu zero also
+    // keeps them in `postponed`.
+    std::vector<std::size_t> send_contents(net::ConnId, Client&, std::int32_t window, std::int32_t state,
+                                           std::vector<server::WireStack>, server::WireStack carried, net::Outbox&);
+    void end_turn();
+    void release(contracts::DimensionId, std::vector<contracts::CommandBody>);
+    void settle_releases();
+    void refuse(Player&, const server::Intent&, net::Outbox&);
     void open_window(const Player&, contracts::BlockPos, const runtime::Engine&, net::Outbox&);
     void close_window(const Player&, net::Outbox&, bool notify);
     bool spectator_action(Player&, const server::Intent&, const runtime::Engine&, net::Outbox&);
@@ -591,6 +616,9 @@ private:
     std::map<protocol::Uuid, Departure> departures_;
     std::map<protocol::Uuid, std::set<gameplay::attributes::Attribute>> known_attributes_;
     std::map<net::ConnId, Client> clients_;
+    Client::Turn turn_{}; // sum over all clients
+    std::size_t payload_{}; // admitted since the last world tick
+    std::deque<std::pair<contracts::DimensionId, std::vector<contracts::CommandBody>>> releases_;
     std::set<net::ConnId> moved_;
     std::map<net::ConnId, std::set<net::ConnId>> followers_;
     std::map<contracts::ChunkKey, std::set<net::ConnId>> cameras_;

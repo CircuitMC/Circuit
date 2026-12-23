@@ -215,10 +215,12 @@ CIRCUIT_TEST("milk cancels the entire temporary pose change on queue exhaustion"
         h.queue = CommandQueue(capacity, h.queue.next_admission());
         const auto first = h.queue.admit(SetDayTime{135}).value();
         use(h, id);
-        bool refused = false;
-        try { prefix(h); }
-        catch (const std::overflow_error&) { refused = true; }
-        require(refused && h.queue.drain() == std::vector<Command>{{first, SetDayTime{135}}},
+        // The group does not fit, which ends this connection. Its departure
+        // waits for room as well.
+        prefix(h);
+        h.out.flush();
+        require(h.network.delivered(h.id).kicked == "Too many pending actions" && !h.sessions.find(h.id) &&
+                h.queue.drain() == std::vector<Command>{{first, SetDayTime{135}}},
                 "no key press or use survives a failed group");
     }
 }

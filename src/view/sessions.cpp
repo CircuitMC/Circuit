@@ -145,12 +145,16 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     auto it = players_.find(id);
     if (it == players_.end()) return;
     const auto& p = it->second;
+    std::vector<CommandBody> group;
     if (clients_.at(id).initialized) {
         const auto [position, velocity] = throw_from(p);
         const auto& w = clients_.at(id).window;
-        submit(commands_, p.dimension, {CloseContainer{p.key(), position, velocity, true, w ? std::optional{w->pos} : std::nullopt}});
+        group.push_back(CloseContainer{p.key(), position, velocity, true, w ? std::optional{w->pos} : std::nullopt});
     }
-    submit(commands_, p.dimension, {RemoveTicket{p.ticket}, RemoveTicket{p.ticket + 1}, PlayerPresence{key(p), {}, false, false}});
+    group.push_back(RemoveTicket{p.ticket});
+    group.push_back(RemoveTicket{p.ticket + 1});
+    group.push_back(PlayerPresence{key(p), {}, false, false});
+    release(p.dimension, std::move(group));
     const auto uuid = p.profile.uuid;
     if (avatars()) {
         const auto& client = clients_.at(id);
@@ -267,6 +271,12 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         return;
     }
     const auto duplicate = online_.find(*uuid);
+    // The tickets, body and mode of this login follow the departure of the
+    // session it replaces, and every departure that still waits for room.
+    if (!releases_.empty() || !commands_.can_admit((avatars() ? 4 : 2) + (duplicate != online_.end() ? 4 : 0))) {
+        out.kick(id, "The server is busy");
+        return;
+    }
     if (duplicate == online_.end() && players_.size() >= static_cast<std::size_t>(config_.max_players)) {
         out.kick(id, "The server is full");
         return;
@@ -913,6 +923,23 @@ void Sessions::player_receipts(const runtime::Engine& engine, net::Outbox& out, 
 
 void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch,
                       const runtime::Engine* engine) {
+    // Nothing in a packet is worth stopping the world for. Handling it can
+    // change this session and the queue only, and a departure ends both.
+    const auto close = [&](std::string_view reason) {
+        out.kick(event.from, reason);
+        leave(event.from, out);
+    };
+    try {
+        play_packet(event, out, dispatch, engine);
+    } catch (const std::overflow_error&) {
+        close("Too many pending actions");
+    } catch (const std::exception&) {
+        close("The packet could not be processed");
+    }
+}
+
+void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch,
+                           const runtime::Engine* engine) {
     const auto it = players_.find(event.from);
     if (it == players_.end()) return;
     auto& p = it->second;
@@ -940,7 +967,11 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         if (scores_) complete_command(event.from, *request, out);
         return;
     }
-    const auto decoded = wire_.parse_play(packet->id, fields);
+    auto& turn = clients_.at(event.from);
+    const auto allowance = work_allowance(turn);
+    auto left = allowance;
+    const auto decoded = wire_.parse_play(packet->id, fields, &left);
+    spend_work(turn, allowance - left);
     if (!decoded) return malformed();
     if (!*decoded) return;
     const auto& intent = **decoded;
@@ -986,7 +1017,13 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
     if (std::holds_alternative<server::intent::Command>(intent) &&
         packet->id == wire_.serverbound(protocol::State::play, "chat_command") && fields.remaining()) return malformed();
     if (chat(p, intent, out)) return;
+    // Commands answer for themselves when the queue is full.
+    if (!commands_.can_admit(1) && !std::holds_alternative<server::intent::Command>(intent)) return refuse(p, intent, out);
+    const auto first = commands_.next_admission();
     if (dispatch) dispatch(event.arrival, p, intent);
+    // Names and values in a command's text end up in what it admits.
+    if (const auto* command = std::get_if<server::intent::Command>(&intent); command && commands_.next_admission() != first)
+        payload_ += command->text.size();
 }
 
 std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now) {
@@ -997,6 +1034,7 @@ std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch
 std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now,
                                 const runtime::Engine* engine) {
     now_ = now;
+    settle_releases();
     auto batch = inbox.take_batch();
     auto expected = cutoff_;
     for (const auto& event : batch.events) {
@@ -1036,7 +1074,7 @@ void Sessions::pulse(net::Outbox& out) {
 
 void Sessions::prepare_tick() {
     for (auto& [_, p] : players_) {
-        if (!p.presence_dirty) continue;
+        if (!p.presence_dirty || !commands_.can_admit(1)) continue;
         submit(commands_, p.dimension, {PlayerPresence{key(p), p.position, p.profile.game_mode == 3, true, p.held}});
         p.presence_dirty = false;
     }
