@@ -429,7 +429,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
         // projection still sees the unpainted and uncarved density field.
         const bool direct = !sea.local && !ores && trees.empty() && !decoration.pending(0, 11) &&
                             sea.level == bundle.world.min_y;
-        const bool staged = structures && (!direct || has_ground_structure(packs));
+        const bool staged = structures && (!direct || needs_structure_stages(packs));
         StructureFloor floor;
         if (staged) floor = structure_floor(*graph, noise_shape, sea.level, aquifer);
         if (direct || staged) {
