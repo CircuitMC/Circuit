@@ -3357,7 +3357,7 @@ int main() {
             reject(std::move(hostile));
             reject(cow, false);
             reject(cow, true, false);
-            reject(profile("minecraft:horse"));
+            reject(profile("minecraft:warden"));
             wrong("SpawnPotentials", *profile("minecraft:sheep").find("SpawnPotentials"));
             wrong("SpawnPotentials", Tag::list(TagType::compound));
             wrong("Delay", Tag::int_(31));

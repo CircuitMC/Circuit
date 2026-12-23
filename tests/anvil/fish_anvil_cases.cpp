@@ -292,6 +292,8 @@ CIRCUIT_TEST("Anvil resolves an owned snowball only against a snow golem in the 
         auto& first = fish_in(state, EntityKind::snowball);
         first.snowball().thrown = SnowballThrow{{}, -10.f, 13.f, true, {}, false, true};
         first.velocity = {.25, -.125, .5};
+        first.seeded = true; // as every launched projectile
+        first.own_random = LevelRandom(static_cast<std::int64_t>(first.id.value)).state();
         const auto unrelated = fish_in(state, EntityKind::witch).uuid;
         auto& golem = fish_in(state, EntityKind::snow_golem);
         auto& a = golem.mob().edit_equipped();
@@ -328,6 +330,8 @@ CIRCUIT_TEST("Anvil matches witch throwers after reading the whole dimension and
         first.splash().thrown = SnowballThrow{{}, -10.f, 13.f, true,
             items.parse("splash_potion[potion_contents=poison]"), false, true};
         first.velocity = {.25, -.125, .5};
+        first.seeded = true; // as every launched projectile
+        first.own_random = LevelRandom(static_cast<std::int64_t>(first.id.value)).state();
         auto& cat = fish_in(state, EntityKind::cat);
         cat.mob().follow_bonus = .015625;
         cat.mob().no_ai = true;
