@@ -358,7 +358,9 @@ private:
             return n;
         };
         // A failed read may have cost up to the whole allowance.
-        *work_ -= t ? std::min(*work_, count(count, *t)) : *work_;
+        const auto used = t ? count(count, *t) : *work_;
+        if (used > *work_) t = std::unexpected(protocol::CodecError::too_large);
+        *work_ -= std::min(*work_, used);
         return t;
     }
     bool fail(std::string message) {
