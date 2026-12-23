@@ -611,7 +611,10 @@ public:
                                     std::span<const protocol::nbt::Tag* const> tooltips = {}) const;
 
     // Parses a serverbound play packet; nullopt for packets the server ignores.
-    std::expected<std::optional<Intent>, protocol::CodecError> parse_play(std::int32_t id, protocol::Reader& r) const;
+    // `work` limits the cost of the item components in a packet, see
+    // ComponentCodec::read. Stacks beyond it are refused like invalid ones.
+    std::expected<std::optional<Intent>, protocol::CodecError> parse_play(std::int32_t id, protocol::Reader& r,
+                                                                          std::size_t* work = nullptr) const;
 
 private:
     struct Ids;

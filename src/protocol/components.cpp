@@ -55,12 +55,14 @@ const ComponentSchema& schema_of(const void* p) { return *static_cast<const Comp
 // registry ids, enumerations and mapped values on the way.
 class Transcoder {
 public:
-    Transcoder(const ComponentSchema& s, const ComponentContext& ctx) : s_(s), ctx_(ctx) {}
+    Transcoder(const ComponentSchema& s, const ComponentContext& ctx, std::size_t* work = nullptr)
+        : s_(s), ctx_(ctx), work_(work) {}
 
     bool node(Reader& r, Writer& w, std::uint32_t index, std::string_view component = {}) {
         // Every recursive path passes here, and `value` starts each component
         // with fresh fields, so this count is what bounds the call stack.
         if (nodes_ == max_nodes) return fail("component nested too deeply");
+        if (work_ && !(*work_ && (*work_)--)) return fail("components too complex");
         const struct Level {
             int& nodes;
             explicit Level(int& n) : nodes(n) { ++nodes; }
@@ -107,7 +109,7 @@ public:
             return note(*v);
         }
         case SchemaOp::nbt_: {
-            const auto t = nbt::read_network(r);
+            const auto t = tag(r);
             if (!t || t->type() == nbt::TagType::end) return fail("invalid NBT");
             if (entity_component(component) && !entity_fields(component, *t)) return fail("invalid entity data");
             if (component == "bees" && t->type() != nbt::TagType::compound) return fail("invalid bee data");
@@ -122,7 +124,7 @@ public:
                 w.u8(0);
                 return true;
             }
-            const auto t = nbt::read_network(r);
+            const auto t = tag(r);
             if (!t) return fail("invalid NBT");
             nbt::write_network(w, canonical(*t));
             return true;
@@ -346,6 +348,18 @@ public:
     }
 
 private:
+    protocol::Decoded<nbt::Tag> tag(Reader& r) {
+        if (!work_) return nbt::read_network(r);
+        auto t = nbt::read_network(r, {.max_tags = *work_});
+        const auto count = [](const auto& self, const nbt::Tag& v) -> std::size_t {
+            std::size_t n = 1;
+            for (const auto& item : v.items()) n += self(self, item);
+            return n;
+        };
+        // A failed read may have cost up to the whole allowance.
+        *work_ -= t ? std::min(*work_, count(count, *t)) : *work_;
+        return t;
+    }
     bool fail(std::string message) {
         if (error_.empty()) error_ = std::move(message);
         return false;
@@ -393,6 +407,7 @@ private:
 
     const ComponentSchema& s_;
     const ComponentContext& ctx_;
+    std::size_t* work_;
     std::vector<std::vector<std::pair<std::string, std::string>>> frames_;
     std::string field_;
     std::string error_, component_;
@@ -463,8 +478,9 @@ std::expected<WirePatch, std::string> finish(const ComponentCodec& codec, std::i
 }
 } // namespace
 
-std::expected<WirePatch, std::string> ComponentCodec::read(Reader& r, const ComponentContext& ctx, bool length_prefixed) const {
-    Transcoder t(schema_of(schema_), ctx);
+std::expected<WirePatch, std::string> ComponentCodec::read(Reader& r, const ComponentContext& ctx, bool length_prefixed,
+                                                            std::size_t* work) const {
+    Transcoder t(schema_of(schema_), ctx, work);
     auto parsed = t.read_patch(r, length_prefixed);
     if (!parsed) return std::unexpected(t.error());
     return finish(*this, protocol(), std::move(parsed->added), std::move(parsed->removed));
