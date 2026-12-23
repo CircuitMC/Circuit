@@ -197,7 +197,7 @@ CIRCUIT_TEST("a workstation has one owner and removing it releases an inexperien
         Field field(game);
         const BlockPos desk{56,64,9};
         auto base = field.step({place({56,63,8}, blocks::stone()), place({57,63,8}, blocks::stone()),
-                                place({56,63,9}, blocks::stone()), place(desk, registry_block("composter", {{"level","0"}}))});
+                                place({56,63,9}, blocks::stone()), place(desk, blocks::composter())});
         base.day_time = 3000;
         Field::resident(base);
         Field::resident(base, {57.5,64.,8.5});

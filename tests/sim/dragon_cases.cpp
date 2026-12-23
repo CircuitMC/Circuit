@@ -84,14 +84,22 @@ CIRCUIT_TEST("the parent id does not attack a dragon and the eight part ids have
         require(target.kind == EntityKind::ender_dragon && target.dragon().health == 200.f, "summoned actor");
         constexpr std::array<Vec3, 8> feet{{{.5, 64, -5}, {.5, 64, -3}, {.5, 64, 1}, {.5, 64, 6},
                                              {.5, 64, 8}, {.5, 64, 10}, {5, 64, 2}, {-4, 64, 2}}};
-        for (std::uint8_t i = 0; i <= 9; ++i) {
+        for (std::uint8_t i = 0; i <= 8; ++i) {
             arena.open(scene);
-            const auto actor = i && i <= 8 ? feet[i-1] : feet.front();
+            const auto actor = i ? feet[i-1] : feet.front();
             const auto after = arena.step({PlayerPresence{owner, actor}, PlayerAttackAnimal{owner, target.id, 30, false, i}},
                                           surface);
             const auto hp = after.overworld().entities.at(0).dragon().health;
-            require(hp == (!i || i == 9 ? 200.f : i == 1 ? 193.f : 197.25f),
+            require(hp == (!i ? 200.f : i == 1 ? 193.f : 197.25f),
                     "axial sword blows deal seven to the head and 2.75 to neck, body, tails and wings");
+        }
+        arena.open(scene);
+        const auto ninth = arena.admit({PlayerAttackAnimal{owner, target.id, 30, false, 9}},
+                                       [](std::size_t) { return surface; });
+        for (auto* engine : {arena.strict.get(), arena.oracle.get()}) {
+            bool refused{};
+            try { engine->advance(ninth); } catch (const std::invalid_argument&) { refused = true; }
+            require(refused && engine->dump() == scene, "a ninth part does not exist");
         }
         auto still = scene;
         still.level(surface).entities.at(0).dragon().no_ai = true;
