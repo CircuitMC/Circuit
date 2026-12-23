@@ -19,7 +19,8 @@ CIRCUIT_TEST("common packet limits distinguish missing and empty data and respec
         server::Wire wire(version);
         constexpr auto key = "test:marker";
         for (auto state : {State::login, State::configuration, State::play}) {
-            const auto id = state == State::login ? 5 : state == State::configuration ? 0 : 0x15;
+            const auto id = state == State::login ? 5 : state == State::configuration ? 0 :
+                            version == 769 ? 0x16 : 0x15; // official packets reports
             require(wire.cookie_request(state, key) == Writer().u8(id).string(key).take(), "request state");
             if (state == State::login) {
                 bool blocked{};
@@ -28,7 +29,7 @@ CIRCUIT_TEST("common packet limits distinguish missing and empty data and respec
                 require(blocked, "no login store");
                 continue;
             }
-            const auto store_id = state == State::configuration ? 10 : 0x71;
+            const auto store_id = state == State::configuration ? 10 : version == 769 ? 0x72 : 0x71;
             require(wire.store_cookie(state, key, exact) == Writer().u8(store_id).string(key).varint(5120).raw(exact).take(),
                     "inclusive 5 KiB boundary");
             bool blocked{};
