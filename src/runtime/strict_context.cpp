@@ -212,10 +212,11 @@ void StrictWorld::remove_block_entity(BlockPos pos) {
     auto& lv = active();
     const auto c = chunk_of(pos);
     if (auto* data = lv.store.payload(c)) {
-        if (std::erase_if(data->block_entities, [&](const auto& entry) { return entry.first == pos; })) {
-            lv.store.touch(c);
-            lv.update_activity(c);
-        }
+        const auto it = std::ranges::find(data->block_entities, pos, [](const auto& entry) { return entry.first; });
+        if (it == data->block_entities.end()) return;
+        lv.store.touch(c);
+        data->block_entities.erase(it);
+        lv.update_activity(c);
     }
 }
 
@@ -232,11 +233,27 @@ std::vector<EntityId> StrictWorld::entities_in_cell(BlockPos cell) {
 
 std::vector<EntityId> StrictWorld::entities_in_cells(BlockPos low, BlockPos high) {
     if (low == high) return entities_in_cell(low);
+    auto& lv = active();
     std::vector<EntityId> result;
-    for (const auto& [id, e] : active().by_id) {
-        const auto p = block_of(e->position);
-        if (p.x < low.x || p.x > high.x || p.y < low.y || p.y > high.y || p.z < low.z || p.z > high.z) continue;
-        if (!e->returns && active().store.generation(chunk_of(p))) result.push_back(id);
+    const auto collect = [&](const Entity& e) {
+        const auto p = block_of(e.position);
+        if (p.x < low.x || p.x > high.x || p.y < low.y || p.y > high.y || p.z < low.z || p.z > high.z) return;
+        if (!e.returns) result.push_back(e.id);
+    };
+    // A column holds the entities above and below it. Look into those the
+    // box covers, unless it covers more columns than there are entities.
+    const auto from = chunk_of(low), to = chunk_of(high);
+    const auto width = std::int64_t{to.x} - from.x + 1, depth = std::int64_t{to.z} - from.z + 1;
+    if (width <= 0 || depth <= 0) return result;
+    if (width * depth <= static_cast<std::int64_t>(lv.by_id.size())) {
+        for (int x = from.x; x <= to.x; ++x)
+            for (int z = from.z; z <= to.z; ++z)
+                if (lv.store.generation({x, z}))
+                    if (const auto* data = lv.store.payload({x, z}))
+                        for (const auto& e : data->entities) collect(*e);
+    } else {
+        for (const auto& [id, e] : lv.by_id)
+            if (lv.store.generation(owner(*e))) collect(*e);
     }
     std::ranges::sort(result);
     return result;
@@ -294,19 +311,19 @@ void StrictWorld::detach_entity(EntityId id, bool release_uuid) {
     lv.update_activity(c);
 }
 
-const PlayerInventory* StrictWorld::peek_player(PlayerKey key) { return lookup(inventories, key); }
+const PlayerInventory* StrictWorld::peek_player(PlayerKey key) { return inventories.find(key); }
 
 PlayerInventory& StrictWorld::player(PlayerKey key) {
-    auto [it, fresh] = inventories.try_emplace(key);
-    if (fresh) it->second.player = key;
-    return it->second;
+    PlayerInventory fresh;
+    fresh.player = key;
+    return inventories.obtain(key, std::move(fresh));
 }
 
-const MapData* StrictWorld::peek_map(std::int32_t id) { return lookup(maps, id); }
+const MapData* StrictWorld::peek_map(std::int32_t id) { return maps.find(id); }
 
 MapData* StrictWorld::map(std::int32_t id) {
     if (phase != Phase::commands) throw std::logic_error("strict: map edit outside commands");
-    return lookup(maps, id);
+    return maps.edit(id);
 }
 
 std::vector<std::int32_t> StrictWorld::map_ids() {
@@ -319,7 +336,8 @@ std::vector<std::int32_t> StrictWorld::map_ids() {
 std::int32_t StrictWorld::add_map(MapData data) {
     if (header.last_map_id == INT32_MAX) throw std::overflow_error("strict: map ids exhausted");
     data.id = ++header.last_map_id;
-    maps.emplace(data.id, std::move(data));
+    const auto id = data.id;
+    (void)maps.obtain(id, std::move(data));
     return header.last_map_id;
 }
 

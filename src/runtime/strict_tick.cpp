@@ -139,9 +139,11 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
             header.started = now();
             gameplay::restart_weather(header.weather);
             for (auto& lv : levels)
-                for (const auto& entry : lv->by_id)
-                    if (gameplay::restart_tipped_arrow(*entry.second))
-                        lv->store.touch(chunk_of(block_of(entry.second->position)));
+                for (const auto& [id, e] : lv->by_id)
+                    if (e->kind == gameplay::EntityKind::arrow) {
+                        lv->store.touch(chunk_of(block_of(e->position)));
+                        gameplay::restart_tipped_arrow(*e);
+                    }
         } else if (const auto* write = std::get_if<contracts::CommandStorage>(&body)) {
             const auto& update = storage_updates.emplace_back(input.admission, *write, command_store.apply(*write));
             if (!update.result) result = update.result.error() == gameplay::StorageError::capacity
@@ -217,7 +219,7 @@ void StrictWorld::update_levels(std::span<const gameplay::Ticket> before, bool a
     }
     gameplay::ColumnAccess access;
     if (live_columns && !arriving && !affected.empty()) {
-        for (const auto& e : std::as_const(previous).level(dimension()).entities) access.entity(e, previous.time);
+        for (const auto& e : lv.store.stepped()) access.entity(e, previous.time);
         for (auto pos : lv.command_writes) access.write(pos);
     }
     // Coordinate order interleaves departures, status changes and arrivals.
@@ -505,16 +507,14 @@ void StrictWorld::begin_tick(const ChangeFeed& changes) {
     if (!changes.blocks.empty() || !changes.chunks.empty()) {
         for (auto id : contracts::level_order)
             if (auto& cache = lights[static_cast<std::size_t>(id)])
-                cache->refresh(id, changes, level(id).store, previous.time);
+                cache->refresh(id, changes, level(id).store);
     }
     for (auto id : contracts::level_order) {
         auto& lv = level(id);
+        lv.store.begin_tick();
         lv.store.resume(header.time);
-        auto& updated = reuse[static_cast<std::size_t>(id)].inhabited;
-        lv.prior_inhabited.swap(updated);
-        updated.clear();
     }
-    if (identities) identities->begin(previous);
+    if (identities) identities->begin(published.gone, published.found);
     appearances.clear();
     records.clear();
     score_updates.clear();
@@ -611,13 +611,11 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
             gameplay::animal::natural_groups(*this, overworld_spawn, std::move(habitat));
         }
         if (bundle().rules->id == contracts::portal_rules && !lv.players.empty()) {
-            auto& updated = reuse[static_cast<std::size_t>(id)].inhabited;
             // Both versions use the load ticket, even outside simulation
             // distance. Only 1.21.8 includes the first outer ring.
             const auto maximum = bundle().protocol == 772 ? 32 : 31;
             for (const auto& [pos, levels] : lv.loaded)
-                if (levels.load <= maximum && gameplay::player_near(lv.players, pos) && lv.store.inhabit(pos))
-                    updated.push_back(pos);
+                if (levels.load <= maximum && gameplay::player_near(lv.players, pos)) lv.store.inhabit(pos);
         }
         random_ticks();
         block_events();
@@ -689,7 +687,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         header.bossbars = gameplay::BossSnapshot(bossbars.image());
     if (std::ranges::any_of(storage_updates, [](const auto& write) { return write.result.has_value(); }))
         header.command_storage = gameplay::StorageSnapshot(command_store.image());
-    current = snapshot();
+    publish();
     pending.reset();
     failed = false;
 }
