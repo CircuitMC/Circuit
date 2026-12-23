@@ -71,7 +71,7 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
         return body;
     };
     using Ride = PlayerBoat::Action;
-    if (const auto* cut = std::get_if<PlayerUseAnimal>(&command.body)) {
+    if (const auto* cut = contracts::get_if<PlayerUseAnimal>(&command.body)) {
         if (bundle_.protocol != 772 || cut->sneaking || events.empty() || events.front().kind != mount_equipment ||
             events.front().a != cut->target.value || events.front().b > 1 || events.front().c) invalid_cart();
         const bool harness = events.front().b == 1;
@@ -89,7 +89,7 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
             PlayerKey{events.front().a, events.front().b} != cut->player)) invalid_cart();
         return;
     }
-    if (const auto* ride = std::get_if<PlayerMount>(&command.body)) {
+    if (const auto* ride = contracts::get_if<PlayerMount>(&command.body)) {
         using Move = PlayerMount::Action;
         const EntityView::Target target{level, ride->target};
         if (!alive(target)) invalid_cart();
@@ -147,7 +147,7 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
         } else if (!events.empty()) invalid_cart();
         return;
     }
-    const auto* boat = std::get_if<PlayerBoat>(&command.body);
+    const auto* boat = contracts::get_if<PlayerBoat>(&command.body);
     if (boat && boat->action == Ride::place) {
         const auto& hull = spawn(Kind::boat);
         const auto& data = hull.boat();
@@ -230,7 +230,7 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
         }
         return;
     }
-    if (const auto* hand = std::get_if<PlayerUse>(&command.body)) {
+    if (const auto* hand = contracts::get_if<PlayerUse>(&command.body)) {
         const auto& body = spawn(Kind::minecart);
         const auto pos = hand->pos;
         const auto& load = body.minecart().load;
@@ -256,7 +256,7 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
         return;
     }
 
-    if (const auto* cart = std::get_if<PlayerCart>(&command.body); cart || boat) {
+    if (const auto* cart = contracts::get_if<PlayerCart>(&command.body); cart || boat) {
         const EntityView::Target target{level, boat ? boat->target : cart->target};
         if (!alive(target)) invalid_cart();
         const auto kind = boat ? Kind::boat : Kind::minecart;
@@ -351,7 +351,7 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
     }
 
     CartUpdate* check{};
-    const auto* click = std::get_if<ContainerClick>(&command.body);
+    const auto* click = contracts::get_if<ContainerClick>(&command.body);
     if (click) {
         const EntityView::Target target{level, click->cart};
         if (!alive(target)) invalid_cart();

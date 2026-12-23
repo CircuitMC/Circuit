@@ -97,7 +97,7 @@ CIRCUIT_TEST("frozen trial egg contact validates its cell and replays the debit 
         auto closed = engine_under_test()(h.bundle, 7, options, &before);
         h.sessions.process(h.network, h.out, *closed);
         const auto commands = h.queue.drain();
-        require(commands.size() == 1 && std::get<PlayerUse>(commands[0].body).trial_egg_only, "restricted egg intent");
+        require(commands.size() == 1 && contracts::get<PlayerUse>(commands[0].body).trial_egg_only, "restricted egg intent");
         const auto receipt = h.engine->apply_command_prefix(commands);
         require(receipt.trials.size() == 1 && receipt.trials.at({level, target}).spawner(), "same cell changed");
         for (bool omit : {true, false}) {

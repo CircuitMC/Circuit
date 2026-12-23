@@ -528,7 +528,7 @@ inline Scenario raised(Scenario s, std::int32_t dy) {
     const auto lift = [dy](CommandBody& b) {
         const auto up = [dy](BlockPos& p) { p.y += dy; };
         const auto up_fixed = [dy](Vec3& v) { v.y += dy; };
-        std::visit([&](auto& c) {
+        contracts::visit([&](auto& c) {
             using T = std::decay_t<decltype(c)>;
             if constexpr (std::is_same_v<T, SetBlock> || std::is_same_v<T, UseBlock> || std::is_same_v<T, InsertItem>) up(c.pos);
             else if constexpr (std::is_same_v<T, SpawnItem> || std::is_same_v<T, SummonEntity>) up_fixed(c.position);
@@ -555,8 +555,8 @@ inline Scenario raised(Scenario s, std::int32_t dy) {
 // all levels.
 inline Scenario in_levels(const Scenario& a, DimensionId la, const Scenario& b, DimensionId lb) {
     const auto offset = [](CommandBody& c) {
-        if (auto* add = std::get_if<AddTicket>(&c)) add->ticket += 1000;
-        if (auto* remove = std::get_if<RemoveTicket>(&c)) remove->ticket += 1000;
+        if (auto* add = contracts::get_if<AddTicket>(&c)) add->ticket += 1000;
+        if (auto* remove = contracts::get_if<RemoveTicket>(&c)) remove->ticket += 1000;
     };
     Scenario s{std::format("{}@{}+{}@{}", a.name, dimension_name(la), b.name, dimension_name(lb)), a.seed,
                std::max(a.ticks, b.ticks), {}, std::min(a.dump_every, b.dump_every), {}};

@@ -254,8 +254,8 @@ CIRCUIT_TEST("item conditions use the settled inventories of the selected actors
         h.command("execute if items entity Bob weapon coal unless items entity @s weapon.* coal run setblock 4 2 3 glass");
         test.process();
         const auto records = h.queue.drain();
-        require(records.size() == 2 && std::get<SetBlock>(records[0].body).pos == BlockPos{1, 2, 3} &&
-                std::get<SetBlock>(records[1].body).pos == BlockPos{4, 2, 3}, "fresh reads after publication");
+        require(records.size() == 2 && contracts::get<SetBlock>(records[0].body).pos == BlockPos{1, 2, 3} &&
+                contracts::get<SetBlock>(records[1].body).pos == BlockPos{4, 2, 3}, "fresh reads after publication");
     }
 }
 
@@ -1440,7 +1440,7 @@ CIRCUIT_TEST("give conserves each recipient's bows when a group exceeds all inve
             require(h.queue.size() == owners.size() && test.collect() == ItemCommandSession::Results{},
                     "one pending command per player, no early success");
             require(h.queue.all_pending([&](auto admission, const CommandBody& body, DimensionId dimension) {
-                const auto* grant = std::get_if<PlayerGive>(&body);
+                const auto* grant = contracts::get_if<PlayerGive>(&body);
                 return grant && dimension == level && grant->player == owners.at(admission - first) &&
                        grant->unit == ItemStack{items::bow, 1} && grant->count == amount;
             }), "the original amounts are admitted in join order");

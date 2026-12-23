@@ -246,7 +246,7 @@ CIRCUIT_TEST("crossbow replay distinguishes a completed charge from firing and p
         require(!decode_tick_input(std::span(bytes).first(n)), "no partial weapon input");
     bytes[20] = std::byte{85};
     const auto prior = decode_tick_input(bytes).value();
-    require(std::get<PlayerBow>(prior.commands.at(0).body) ==
+    require(circuit::contracts::get<PlayerBow>(prior.commands.at(0).body) ==
             PlayerBow{user, offhand_slot, 65535, 360, -90, UINT64_MAX}, "ordinary bow layout is unchanged");
     bytes[20] = std::byte{104};
     bytes[38] = std::byte{35};

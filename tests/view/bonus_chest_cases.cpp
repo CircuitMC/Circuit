@@ -357,7 +357,7 @@ CIRCUIT_TEST("bonus chest inspections are atomic, deduplicated and reflected in 
         require(functions.execute(chain, source, queue).has_value(), "two item inspections and a block query");
         const auto commands = queue.drain();
         require(commands.size() == 2 && commands[0].body == CommandBody{ResolveLoot{pos, original.loot.seed}} &&
-                std::holds_alternative<SetBlock>(commands[1].body), "one draw before the accepted placement");
+                contracts::holds_alternative<SetBlock>(commands[1].body), "one draw before the accepted placement");
         engine->advance(commands);
         const auto after = engine->dump();
         const auto& box = after.overworld().block_entities.at(0).second;

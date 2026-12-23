@@ -50,7 +50,7 @@ CIRCUIT_TEST("structure search resolves starts, tags and scores without generati
         };
         const auto scores = [&](int distance, int ok) {
             auto next = board;
-            for (const auto& command : h.queue.drain()) (void)next.apply(std::get<ScoreMutation>(command.body));
+            for (const auto& command : h.queue.drain()) (void)next.apply(contracts::get<ScoreMutation>(command.body));
             require(next.get({"n", "S"}) == distance && next.get({"ok", "S"}) == ok,
                     "store result uses floored horizontal distance and a separate success bit");
         };

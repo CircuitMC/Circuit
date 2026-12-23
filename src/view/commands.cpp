@@ -318,7 +318,7 @@ void Sessions::default_mode_command(const Player& sender, std::string_view input
                 if (!pending) {
                     pending.emplace();
                     (void)commands_.all_pending([&](auto, const CommandBody& body, auto) {
-                        if (const auto* m = std::get_if<PlayerMode>(&body); m && m->forced)
+                        if (const auto* m = contracts::get_if<PlayerMode>(&body); m && m->forced)
                             pending->insert_or_assign(m->player, m->mode);
                         return true;
                     });
@@ -630,7 +630,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             source.allow_spawnpoint = reward || spawnpoint;
             source.world_spawn_column = clients_.at(sender.id).world_spawn_column;
             (void)commands_.all_pending([&](auto, const CommandBody& body, auto) {
-                if (const auto* next = std::get_if<SetWorldSpawn>(&body))
+                if (const auto* next = contracts::get_if<SetWorldSpawn>(&body))
                     source.world_spawn_column = chunk_of(next->position);
                 return true;
             });
@@ -1189,7 +1189,7 @@ const gameplay::Scoreboard* Sessions::selector_scores(std::string_view text) con
     // A command prefix can leave earlier writes outside the queue, still
     // awaiting publication. Neither those nor queued mutations are visible.
     if (placement_scores_ || std::ranges::any_of(score_requests_, [](const auto& request) { return !request.query; }) ||
-        !commands_.all_pending([](auto, const auto& body, auto) { return !std::holds_alternative<ScoreMutation>(body); }))
+        !commands_.all_pending([](auto, const auto& body, auto) { return !contracts::holds_alternative<ScoreMutation>(body); }))
         return nullptr;
     return &scores_->board();
 }
@@ -1200,10 +1200,10 @@ bool Sessions::experience_settled() const {
     // prefix may already have left the queue ahead of its final publication.
     return !prefix_ &&
         commands_.all_pending([](auto, const CommandBody& body, auto) {
-            return !std::holds_alternative<ChangeExperience>(body) && !std::holds_alternative<LoseExperience>(body) &&
-                   !std::holds_alternative<PickUp>(body) && !std::holds_alternative<ContainerClick>(body) &&
-                   !std::holds_alternative<ContainerButton>(body) && !std::holds_alternative<PlayerDeath>(body) &&
-                   !std::holds_alternative<PlayerRespawn>(body);
+            return !contracts::holds_alternative<ChangeExperience>(body) && !contracts::holds_alternative<LoseExperience>(body) &&
+                   !contracts::holds_alternative<PickUp>(body) && !contracts::holds_alternative<ContainerClick>(body) &&
+                   !contracts::holds_alternative<ContainerButton>(body) && !contracts::holds_alternative<PlayerDeath>(body) &&
+                   !contracts::holds_alternative<PlayerRespawn>(body);
         });
 }
 

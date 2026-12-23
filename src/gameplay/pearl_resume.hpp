@@ -11,9 +11,9 @@ namespace circuit::gameplay::detail {
 [[nodiscard]] inline contracts::Result<void> check_pearl_return(
     RuleContext& ctx, const contracts::CommandBody& body, std::uint64_t next) {
     contracts::PlayerKey owner{};
-    if (const auto* p = std::get_if<contracts::PlayerResume>(&body)) owner = p->player;
-    else if (const auto* p = std::get_if<contracts::PlayerRespawn>(&body)) owner = p->player;
-    else if (const auto* p = std::get_if<contracts::PlayerPresence>(&body); p && p->present) owner = p->player;
+    if (const auto* p = contracts::get_if<contracts::PlayerResume>(&body)) owner = p->player;
+    else if (const auto* p = contracts::get_if<contracts::PlayerRespawn>(&body)) owner = p->player;
+    else if (const auto* p = contracts::get_if<contracts::PlayerPresence>(&body); p && p->present) owner = p->player;
     else return {};
     const auto* inv = ctx.peek_player(owner);
     if (!inv) return {};

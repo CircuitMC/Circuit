@@ -1154,22 +1154,22 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(c.dimension)))
             ticket_result = std::unexpected(contracts::ErrorCode::invalid_argument);
         else if (identities_ && !identities_->admit(c.body)) ticket_result = std::unexpected(contracts::ErrorCode::occupied);
-        else if (const auto* add = std::get_if<contracts::AddTicket>(&c.body)) ticket_result = tickets_.add(*add, c.dimension, time_, bundle_.limits);
-        else if (const auto* rem = std::get_if<contracts::RemoveTicket>(&c.body)) ticket_result = tickets_.remove(rem->ticket);
-        else if (const auto* attack = std::get_if<contracts::PlayerAttack>(&c.body)) {
+        else if (const auto* add = contracts::get_if<contracts::AddTicket>(&c.body)) ticket_result = tickets_.add(*add, c.dimension, time_, bundle_.limits);
+        else if (const auto* rem = contracts::get_if<contracts::RemoveTicket>(&c.body)) ticket_result = tickets_.remove(rem->ticket);
+        else if (const auto* attack = contracts::get_if<contracts::PlayerAttack>(&c.body)) {
             const auto dead = gameplay::apply_attack(*ctx_, *attack, c.admission, ignitions, hands);
             if (!dead) ticket_result = std::unexpected(dead.error());
             else for (const auto& key : *dead) at(c.dimension).presences.erase(key);
-        } else if (const auto* boat = std::get_if<contracts::PlayerBoat>(&c.body);
+        } else if (const auto* boat = contracts::get_if<contracts::PlayerBoat>(&c.body);
                    boat && boat->action == contracts::PlayerBoat::Action::strike) {
             ticket_result = gameplay::apply_boat_attack(*ctx_, *boat, c.admission, hands, poses);
-        } else if (const auto* cart = std::get_if<contracts::PlayerCart>(&c.body); cart && cart->attack) {
+        } else if (const auto* cart = contracts::get_if<contracts::PlayerCart>(&c.body); cart && cart->attack) {
             ticket_result = gameplay::apply_cart_attack(*ctx_, *cart, c.admission, hands, poses);
-        } else if (const auto* strike = std::get_if<contracts::PlayerAttackAnimal>(&c.body)) {
+        } else if (const auto* strike = contracts::get_if<contracts::PlayerAttackAnimal>(&c.body)) {
             const auto dead = gameplay::apply_attack_animal(*ctx_, *strike, c.admission, ignitions, hands, poses);
             if (!dead) ticket_result = std::unexpected(dead.error());
             else for (const auto& key : *dead) at(c.dimension).presences.erase(key);
-        } else if (const auto* move = std::get_if<contracts::PlayerTransport>(&c.body)) {
+        } else if (const auto* move = contracts::get_if<contracts::PlayerTransport>(&c.body)) {
             if (!ctx_->transport_player(*move, c.dimension)) ticket_result = std::unexpected(contracts::ErrorCode::not_usable);
         } else if (gameplay::avatar_input(c.body)) {
             const auto check = gameplay::detail::check_pearl_return(*ctx_, c.body, next_entity_id_);
@@ -1178,7 +1178,7 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
                                           contracts::Result<contracts::PlayerPresence>(std::unexpected(check.error()));
             if (!presence) ticket_result = std::unexpected(presence.error());
             else {
-                if (std::holds_alternative<contracts::PlayerPresence>(c.body) && !presence->present) {
+                if (contracts::holds_alternative<contracts::PlayerPresence>(c.body) && !presence->present) {
                     returning.erase(presence->player);
                     if (!parked.empty()) gameplay::detail::boats::park(*ctx_, presence->player, std::move(parked),
                         [&](EntityId id) {
@@ -1196,7 +1196,7 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
                         returning.insert(it->first);
                 }
                 auto destination = c.dimension;
-                if (std::holds_alternative<contracts::PlayerRespawn>(c.body)) {
+                if (contracts::holds_alternative<contracts::PlayerRespawn>(c.body)) {
                     ignitions.erase(presence->player);
                     destination = ctx_->peek_player(presence->player)->avatar->dimension;
                 }
@@ -1211,7 +1211,7 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
                     else entry->second = next;
                 }
             }
-        } else if (std::holds_alternative<contracts::LevelsStarted>(c.body)) {
+        } else if (contracts::holds_alternative<contracts::LevelsStarted>(c.body)) {
             started_ = time_ - 1;
             restart_weather(weather_);
             for (auto& level : levels_)
@@ -1219,21 +1219,21 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
                     restart_tipped_arrow(entry.second);
                     if (entry.second.kind == EntityKind::fishing_bobber) cut_lines.insert(entry.second.uuid);
                 }
-        } else if (const auto* place = std::get_if<contracts::StoredPlacement>(&c.body)) {
+        } else if (const auto* place = contracts::get_if<contracts::StoredPlacement>(&c.body)) {
             auto outcome = apply_stored_placement(*ctx_, c.admission, *place, scoreboard_, command_store_, placement_budget_, store_number_);
             placement_updates_.push_back({c.admission, *place, std::move(outcome)});
             continue;
-        } else if (const auto* write = std::get_if<contracts::CommandStorage>(&c.body)) {
+        } else if (const auto* write = contracts::get_if<contracts::CommandStorage>(&c.body)) {
             const auto outcome = command_store_.apply(*write);
             storage_updates_.push_back({c.admission, *write, outcome});
             if (!outcome) ticket_result = std::unexpected(outcome.error() == StorageError::capacity
                 ? contracts::ErrorCode::capacity_exceeded : contracts::ErrorCode::invalid_argument);
-        } else if (const auto* bar = std::get_if<contracts::BossMutation>(&c.body)) {
+        } else if (const auto* bar = contracts::get_if<contracts::BossMutation>(&c.body)) {
             const auto outcome = bossbars_.apply(*bar);
             boss_updates_.push_back({c.admission, *bar, outcome});
             if (!outcome) ticket_result = std::unexpected(outcome.error() == BossError::capacity
                 ? contracts::ErrorCode::capacity_exceeded : contracts::ErrorCode::invalid_argument);
-        } else if (const auto* score = std::get_if<contracts::ScoreMutation>(&c.body)) {
+        } else if (const auto* score = contracts::get_if<contracts::ScoreMutation>(&c.body)) {
             const auto outcome = scoreboard_.apply(*score);
             runtime::ScoreUpdate update{c.admission, *score, outcome};
             if (outcome) update.profiles = gameplay::score_events::labels(*ctx_, scoreboard_, *score);
@@ -1244,23 +1244,23 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
             score_updates_.push_back(std::move(update));
             if (!outcome) ticket_result = std::unexpected(outcome.error() == ScoreError::capacity
                 ? contracts::ErrorCode::capacity_exceeded : contracts::ErrorCode::invalid_argument);
-        } else if (const auto* rule = std::get_if<contracts::SetGameRule>(&c.body)) {
+        } else if (const auto* rule = contracts::get_if<contracts::SetGameRule>(&c.body)) {
             ticket_result = check_game_rule(bundle_, *rule, data_ && data_->minecart_improvements);
             if (ticket_result) set_game_rule(bundle_, game_rules_, *rule);
-        } else if (const auto* day = std::get_if<contracts::SetDayTime>(&c.body)) {
+        } else if (const auto* day = contracts::get_if<contracts::SetDayTime>(&c.body)) {
             if (day->time < 0) ticket_result = std::unexpected(contracts::ErrorCode::invalid_argument);
             else day_time_ = day->time;
-        } else if (const auto* choice = std::get_if<contracts::SetDefaultGameMode>(&c.body)) {
+        } else if (const auto* choice = contracts::get_if<contracts::SetDefaultGameMode>(&c.body)) {
             default_game_mode_ = choice->mode;
-        } else if (const auto* home = std::get_if<contracts::SetWorldSpawn>(&c.body)) {
+        } else if (const auto* home = contracts::get_if<contracts::SetWorldSpawn>(&c.body)) {
             world_spawn_ = *home;
-        } else if (const auto* setting = std::get_if<contracts::SetCommandBlocks>(&c.body)) {
+        } else if (const auto* setting = contracts::get_if<contracts::SetCommandBlocks>(&c.body)) {
             command_blocks_ = setting->enabled;
             forced_modes_ = setting->force_modes;
-        } else if (const auto* set = std::get_if<contracts::SetDifficulty>(&c.body)) {
+        } else if (const auto* set = contracts::get_if<contracts::SetDifficulty>(&c.body)) {
             if (set->difficulty > contracts::max_difficulty) ticket_result = std::unexpected(contracts::ErrorCode::invalid_argument);
             else difficulty_ = set->difficulty;
-        } else if (const auto* weather = std::get_if<contracts::SetWeather>(&c.body)) {
+        } else if (const auto* weather = contracts::get_if<contracts::SetWeather>(&c.body)) {
             if (static_cast<std::uint8_t>(weather->kind) >= contracts::weather_kind_count || weather->duration < 0)
                 ticket_result = std::unexpected(contracts::ErrorCode::invalid_argument);
             else set_weather(weather_, *weather, weather_rng);

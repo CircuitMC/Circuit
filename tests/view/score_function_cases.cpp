@@ -165,7 +165,7 @@ CIRCUIT_TEST("score actions validate syntax, authorization, reply space and coun
                 result->admissions == 1 && !result->writes, "last representable score command");
         const auto pending = queue.drain();
         require(pending.size() == 1 && pending.front().dimension == level &&
-                std::get<ScoreMutation>(pending.front().body) == ScoreMutation{ScoreMutation::Add{{"Alice", "S"}, 4}} &&
+                contracts::get<ScoreMutation>(pending.front().body) == ScoreMutation{ScoreMutation::Add{{"Alice", "S"}, 4}} &&
                 board.get({"Alice", "S"}) == 3, "global key, resolved name and no premature change");
         Host old(version, player_rules);
         const server::CommandSource legacy{{}, old.bundle, {}, rules, *old.engine, 0, 1, false, level,
@@ -226,7 +226,7 @@ CIRCUIT_TEST("score stores bind targets at each modifier and preflight all assig
             require(result && result->admissions == queue.size() &&
                     (!queue.size() || result->last_score == queue.size()), cmd);
             auto next = board;
-            for (const auto& input : queue.drain()) (void)next.apply(std::get<ScoreMutation>(input.body));
+            for (const auto& input : queue.drain()) (void)next.apply(contracts::get<ScoreMutation>(input.body));
             require(board.image() == published, "planning does not touch published scores");
             return next;
         };
@@ -291,7 +291,7 @@ CIRCUIT_TEST("score stores bind targets at each modifier and preflight all assig
             require(result && result->reply == Reply::stored_placement && result->placements.size() == 1 &&
                     result->admissions == 1 && result->writes == 1, "one command carries its own callback");
             const auto writes = queue.drain();
-            require(writes.size() == 1 && std::get<StoredPlacement>(writes[0].body) ==
+            require(writes.size() == 1 && contracts::get<StoredPlacement>(writes[0].body) ==
                     result->placements.front().command && result->placements.front().admission == writes[0].admission,
                     "placement receipt cannot be associated with a different command");
         }
