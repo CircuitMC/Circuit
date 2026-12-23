@@ -180,7 +180,7 @@ std::vector<EntityId> EntityView::visible(ConnId id) const {
 void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outbox& out, bool born,
                           std::vector<BirthUpdate>* family, const Entity* reward, const Shooter& shooter,
                           std::optional<float> offspring_head, std::optional<Conversion> conversion) {
-    if (conversion && (!born || (entity.kind != EntityKind::drowned && entity.kind != EntityKind::stray &&
+    if (conversion && (!born || (entity.kind != EntityKind::drowned && entity.kind != EntityKind::stray && entity.kind != EntityKind::zombie &&
                                  entity.kind != EntityKind::zombified_piglin) || reward || offspring_head || entity.tick_count))
         throw std::logic_error("invalid undead appearance");
     for (auto id : chunks_.watchers({dimension, chunk_of(block_of(entity.position))})) {
