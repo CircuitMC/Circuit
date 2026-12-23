@@ -124,6 +124,9 @@ Action selector(const Compiler& c, const Json& config, const Mask& eligible, int
     const auto& choices = field(config, "features");
     if (config.members().size() != 1u + weighted || choices.kind() != Kind::array ||
         (choices.items().empty() && !weighted) || choices.items().size() > 1024) unsupported("feature selector");
+    // An equally likely list is a holder set: references or definitions, never both.
+    if (!weighted && std::ranges::any_of(choices.items(), [&](const Json& child) {
+            return child.kind() != choices.items().front().kind(); })) unsupported("mixed feature list");
     std::vector<std::pair<float, Action>> options;
     for (const auto& option : choices.items()) {
         if (weighted && (option.kind() != Kind::object || option.members().size() != 2)) unsupported("feature choice");
@@ -145,10 +148,16 @@ Action Compiler::placed(const Json& node, const Mask& eligible, int depth) const
     if (depth > 18 || ++plan.expanded > 16384) unsupported("nested feature expansion");
     if (node.kind() == Kind::string) return placed(resource("worldgen/placed_feature", node.as_string()), eligible, depth);
     if (node.kind() != Kind::object || node.members().size() != 2) unsupported("placed feature");
+    // The biome check needs the identity of a biome's own placed feature. A
+    // nested one has none, and no feature of either release asks for it.
+    const auto& conditions = field(node, "placement");
+    if (depth > 0 && conditions.kind() == Kind::array)
+        for (const auto& item : conditions.items())
+            if (text(item, "type") == "minecraft:biome") unsupported("biome check below another feature");
     const auto& ref = field(node, "feature");
     auto run = configured(ref.kind() == Kind::string ? resource("worldgen/configured_feature", ref.as_string()) : ref,
                           eligible, depth);
-    auto result = modifiers(field(node, "placement"), eligible, std::move(run));
+    auto result = modifiers(conditions, eligible, std::move(run));
     return [action = std::move(result)](Window& view, Site p, Stream& random) {
         view.consume();
         return action(view, p, random);
