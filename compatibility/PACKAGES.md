@@ -624,7 +624,7 @@ Natural spawning, caps, despawning, local difficulty, spawners, spawn eggs; spaw
 | --- | --- | --- | --- | --- |
 | `V07.level_random` The level random source and its draw order | C3 | partial | partial | PL7 |
 | `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | missing | missing | PORT1, PL6, BL5, MB2, CI1 |
-| `V27.natural_spawning` Natural spawning, caps and distances | C8 | missing | missing | — |
+| `V27.natural_spawning` Natural spawning, caps and distances | C8 | partial | partial | — |
 | `V27.despawning` Mob despawning | C8 | partial | partial | — |
 | `V27.spawners` Spawners and trial spawners | C8 | missing | missing | MB5 |
 | `V27.spawning_statistics` Spawning statistics and entity inspection in the technical tools | C8 | missing | missing | — |

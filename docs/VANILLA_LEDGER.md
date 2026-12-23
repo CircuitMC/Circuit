@@ -54,7 +54,7 @@ Feature counts per implementation state, then the number of features with compar
 | V24 Food, equipment and item use | C5, C6 | 143 | 0 / 0 | 8 / 8 | 64 / 66 | 69 / 69 | 2 / 0 | 7 / 8 |
 | V25 Menus, recipes and production | C5 | 195 | 4 / 4 | 18 / 18 | 168 / 168 | 5 / 5 | 0 / 0 | 20 / 21 |
 | V26 Mob AI and navigation | C8 | 94 | 0 / 0 | 3 / 3 | 12 / 14 | 76 / 77 | 3 / 0 | 3 / 3 |
-| V27 Spawning and farms | C8 | 104 | 0 / 0 | 1 / 1 | 99 / 100 | 3 / 3 | 1 / 0 | 1 / 1 |
+| V27 Spawning and farms | C8 | 104 | 0 / 0 | 2 / 2 | 99 / 100 | 2 / 2 | 1 / 0 | 2 / 2 |
 | V28 Villages, raids and trading | C8 | 15 | 0 / 0 | 0 / 0 | 0 / 0 | 15 / 15 | 0 / 0 | 0 / 0 |
 | V29 Bosses and progression | C8 | 11 | 0 / 0 | 0 / 0 | 4 / 4 | 7 / 7 | 0 / 0 | 0 / 0 |
 | V30 Data-pack execution | C1, C5, C9 | 8 | 0 / 0 | 1 / 1 | 0 / 0 | 6 / 7 | 1 / 0 | 0 / 0 |
@@ -131,7 +131,7 @@ Their counts are unknown, not zero.
 
 | Kind | Status | Cases |
 | --- | --- | ---: |
-| black_box | passing | 185 |
+| black_box | passing | 186 |
 | official_trace | failing | 2 |
 | official_trace | passing | 241 |
 | real_client | passing | 2 |
@@ -450,7 +450,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 
 | Feature | Milestone | 1.21.4 | 1.21.8 | Cases and gaps |
 | --- | --- | --- | --- | --- |
-| Natural spawning, caps and distances | C8 | missing, none | missing, none |  |
+| Natural spawning, caps and distances | C8 | partial, compared | partial, compared | `observation/monster_cap`; caps of the other categories, several players and the weights of kinds are not compared; the first animals of new chunks and zombie sieges do not appear; Monsters around one player are compared: cap, distances and speed. |
 | Mob despawning | C8 | partial, compared | partial, compared | `observation/idle_mobs`; an axolotl, a dolphin and a glow squid beyond 128 blocks are not recorded; riders and leashed mobs follow the rule of their kind; not recorded; what parrots do is not explained: some leave after 2500 turns and the rest stay; Distances, the idle clock of each kind and the chance of 1 in 800 per turn are compared. |
 | Spawners and trial spawners | C8 | missing, none | missing, none |  |
 | Spawning statistics and entity inspection in the technical tools | C8 | missing, none | missing, none |  |

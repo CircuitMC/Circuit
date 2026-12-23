@@ -4,6 +4,14 @@
   "packages": [
     "MB4"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "observation/monster_cap"
+  ],
+  "note": "Monsters around one player are compared: cap, distances and speed.",
+  "deviations": [
+    "caps of the other categories, several players and the weights of kinds are not compared",
+    "the first animals of new chunks and zombie sieges do not appear"
+  ]
 }
