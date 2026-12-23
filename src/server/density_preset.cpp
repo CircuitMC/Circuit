@@ -492,10 +492,11 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
         }
         // Each decoration stage sees all previous features and structures.
         // A structure scheduled at this stage precedes its placed features.
+        const auto bare = features::undecorated(*ground);
         const auto apply = [&](unsigned first, unsigned last) {
             const auto run = [&](unsigned a, unsigned b) {
                 if (decoration.pending(a, b))
-                    *ground = features::decorate(bundle, packs, *ground, biomes, decoration.extra, a, b, seed);
+                    *ground = features::decorate(bundle, packs, *ground, bare, biomes, decoration.extra, a, b, seed);
             };
             for (unsigned step = first; step < last; ++step) if (phases.before[step]) {
                 run(first, step);

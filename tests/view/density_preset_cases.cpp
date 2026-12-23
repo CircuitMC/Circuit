@@ -8,6 +8,12 @@ using namespace circuit;
 using test::DensityPack;
 using test::require;
 
+std::vector<gameplay::BlockState> states(const gameplay::Terrain& source, const gameplay::Terrain::Cells& cells) {
+    std::vector<gameplay::BlockState> result;
+    for (auto cell : cells) result.push_back(source.palette()[cell]);
+    return result;
+}
+
 data::DataPacks read(const contracts::VersionBundle& version, const DensityPack& pack) {
     pack.save();
     auto loaded = data::DataPacks::load(version, {{}, {pack.root}}, {});
@@ -323,7 +329,13 @@ CIRCUIT_TEST("woodland placement applies surface water depth between horizontal 
         }
         pack.files[pack.placement] = valid;
         pack.replace(pack.placement, height, std::string(depth) + "," + height);
-        require(!compile(), "reject duplicate depth modifiers");
+        // Modifiers form a pipeline, so passing the same check twice changes
+        // nothing. This also runs the general program, whose generation
+        // heightmap must not see the trees planted earlier in the column.
+        // The two programs number their palettes differently.
+        const auto twice = compile().value();
+        pack.files[pack.placement] = valid;
+        require(states(*twice, twice->column({0, 0})) == states(*compile().value(), dry), "repeated depth modifiers");
     }
 }
 
