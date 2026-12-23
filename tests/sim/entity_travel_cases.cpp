@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "transit.hpp"
+#include "../../src/gameplay/boat.hpp"
 #include "../../src/gameplay/entity_travel.hpp"
+#include <circuit/gameplay/entity_clock.hpp>
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -446,5 +448,119 @@ CIRCUIT_TEST("every kind of body comes back from an unloaded column as it left")
         require(all.size() == before.overworld().entities.size() && tnt != all.end() && tnt->tnt().fuse > 70,
                 "no time passed for them while the column was away");
     }
+}
+
+CIRCUIT_TEST("an unloaded body keeps its whole state until the column is back") {
+    // The full data before and after was equal on both official servers
+    // (reloadA) for each of these kinds.
+    for (auto game : games)
+        for (auto name : {"zombie", "villager", "blaze", "ghast", "warden", "armor_stand", "wither", "shulker", "oak_boat",
+                          "minecart", "tnt", "small_fireball", "fireball", "wither_skull", "wind_charge", "shulker_bullet",
+                          "end_crystal", "marker", "interaction", "sand", "arrow", "orb"}) {
+            const std::string_view kind(name);
+            Transit trial(game);
+            trial.config.chunk_lifecycle = circuit::runtime::ChunkLifecycle::live;
+            put(trial, surface, {});
+            trial.advance(trial.admit({ticket(2, {4, 0}, 1)}));
+            trial.advance(trial.admit({place({72, 63, 8}, blocks::stone())}));
+            auto body = summoned(name).value_or(plain(
+                kind == "sand" ? EntityKind::falling_block : kind == "arrow" ? EntityKind::arrow : EntityKind::experience_orb, {}));
+            if (kind == "sand") body.falling().carried = registry_block("sand");
+            body.position = {72.5, body.directional_projectile() || !summoned(name) ? 90. : 64., 8.5};
+            if (kind == "orb") body.position.y = 64.;
+            put(trial, surface, {body});
+            const auto before = trial.advance({});
+            auto kept = at(before, surface);
+            trial.advance(trial.admit({RemoveTicket{2}}));
+            for (int i = 0; i < 20; ++i) trial.advance({});
+            trial.open(trial.advance({}));
+            trial.advance(trial.admit({ticket(3, {4, 0}, 1)}));
+            const auto back = trial.advance({}); // In the level again, before its first turn.
+            const auto& all = back.level(surface).entities;
+            require(all.size() == 1, std::string(name) + " is back");
+            // A reload numbers the entity anew and drops what is not saved.
+            circuit::gameplay::restart_entity_clock(kept, trial.bundle);
+            kept.id = all.front().id;
+            kept.last_tick = all.front().last_tick;
+            kept.footsteps = all.front().footsteps;
+            kept.tick_count = all.front().tick_count;
+            if (kept.undead_family() || kept.has_ground_body()) kept.own_random = all.front().own_random;
+            require(all.front() == kept, std::string(name) + " has the same state");
+        }
+}
+
+// Recorded with a player on an oak boat, a minecart, a pig and a horse
+// (.local recording riderA, the same on both official servers).
+CIRCUIT_TEST("a seated player goes through every portal with the vehicle") {
+    constexpr circuit::contracts::PlayerKey alice{3, 9};
+    constexpr BlockPos gateway{8, 66, 8}, exit{520, 70, 20};
+    for (auto game : games) for (auto kind : {EntityKind::boat, EntityKind::minecart})
+        for (int route = 0; route < 4; ++route) {
+            Transit trial(game);
+            const auto from = route == 1 ? lower : surface;
+            const auto to = route == 0 ? lower : route == 2 ? destination : surface;
+            Vec3 start{512.9, 64.25, 0.4};
+            if (route < 2) {
+                ignite(trial, lower, across, 11);
+                ignite(trial, surface, near, 12);
+                if (route == 1) start.x = 65.4;
+            } else {
+                start = {0.5, 64.3, 0.5};
+                trial.advance(trial.admit({ticket(2, {}, 1), ticket(4, chunk_of(exit), 1)}));
+                if (route == 2) trial.advance(trial.admit({place(gate, registry_block("end_portal"))}));
+                else {
+                    start = {8.5, 66.2, 8.5};
+                    auto scene = trial.advance(trial.admit({place(gateway, registry_block("end_gateway"))}));
+                    auto& way = scene.level(surface).block_entities.at(0).second.gateway.value();
+                    way.exit = exit;
+                    way.exact = true;
+                    way.age = 300;
+                    trial.open(scene);
+                }
+            }
+            auto hull = plain(kind, start);
+            (kind == EntityKind::boat ? hull.boat().yaw : hull.minecart().yaw) = 33.f;
+            put(trial, from, {hull});
+            const auto where = [from](auto) { return from; };
+            Vec3 near_hull{start.x, start.y, start.z + 1.5};
+            auto state = trial.advance(trial.admit({circuit::contracts::PlayerPresence{alice, near_hull, false, true, 0}}, where));
+            // Board by hand: the hull may leave before a click arrives.
+            auto& live = state.level(from).entities;
+            auto it = std::ranges::find(live, circuit::contracts::EntityId{50}, &Entity::id);
+            require(it != live.end(), "still in front of the portal");
+            it->position = start;
+            it->velocity = {};
+            it->gateway_cell.reset();
+            it->gateway_wait = 0;
+            it->vehicle_ride().edit().seats[0].player = alice;
+            auto& body = *std::ranges::find(state.players, alice, &circuit::gameplay::PlayerInventory::player)->avatar;
+            body.vehicle = it->id;
+            body.position = circuit::gameplay::detail::boats::player_seat(*it);
+            body.yaw = 10.f;
+            std::ranges::find(state.level(from).presences, alice, &circuit::gameplay::Presence::player)->position = body.position;
+            trial.open(state);
+            const Entity* there{};
+            for (int turn = 0; turn < 4 && !there; ++turn) {
+                state = trial.advance({});
+                there = find(state, to);
+                if (there && to == from && there->position.x < 500.) there = nullptr;
+            }
+            require(there != nullptr, "the vehicle went through");
+            const auto& owner = *std::ranges::find(state.players, alice, &circuit::gameplay::PlayerInventory::player);
+            const auto& a = *owner.avatar;
+            require(a.vehicle == there->id && there->vehicle_ride().read().seats[0].player == alice, "still seated");
+            require(a.dimension == to && a.position == circuit::gameplay::detail::boats::player_seat(*there) &&
+                    a.position.x == there->position.x, "on the seat in the other level");
+            require(!a.portal.active() && there->gateway_wait > 0, "only the vehicle has a cooldown");
+            if (route == 2) require(a.yaw == 67.f && a.position.x == 100.5, "turned by as much as the vehicle");
+            else require(a.yaw == 10.f, "keeps the look");
+            require(std::ranges::find(state.level(to).presences, alice, &circuit::gameplay::Presence::player) !=
+                        state.level(to).presences.end() &&
+                    (to == from || state.level(from).presences.empty()), "one presence");
+            trial.open(state);
+            for (int turn = 0; turn < 3; ++turn) state = trial.advance({});
+            require(std::ranges::find(state.players, alice, &circuit::gameplay::PlayerInventory::player)->avatar->vehicle ==
+                        circuit::contracts::EntityId{50}, "seated in the turns after");
+        }
 }
 } // namespace
