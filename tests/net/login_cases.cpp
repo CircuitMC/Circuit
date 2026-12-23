@@ -2260,8 +2260,11 @@ CIRCUIT_TEST("play outbox delivers a broadcast beyond its staging item quota in 
         for (const auto& peer : peers)
             require(peer.peer->queued_bytes() == 10 * count, "every frame reached the connection's own queue");
         for (auto& peer : peers) {
-            for (int i = 0; i < count; ++i)
+            for (int i = 0; i < count; ++i) {
+                // Packets that are already buffered complete without suspending.
+                if (i % 32 == 0) co_await io.yield();
                 require(co_await peer.client.next() == keep_alive(772, i), "each connection keeps its order");
+            }
         }
         server.stop();
         co_await wait_pending(inbox, peers.size());

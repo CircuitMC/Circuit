@@ -142,7 +142,7 @@ CIRCUIT_TEST("components that are costly to decode are limited per turn") {
         h.input(creative(h, 40, items::stone, tags(1'000'000)));
         h.give(41, items::stone);
         h.tick();
-        const auto& slots = h.engine->player(player)->slots;
+        const auto slots = h.engine->player(player)->slots;
         require(slots[36].components == rich && slots[37].components == rich, "ordinary use fits into the allowance");
         require(slots[38].empty() && slots[39].empty() && slots[40].empty(), "the rest is refused");
         require(slots[41].item == items::stone, "plain items need no allowance");
