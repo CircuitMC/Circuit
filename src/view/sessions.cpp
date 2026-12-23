@@ -633,7 +633,9 @@ void Sessions::request_animal(Player& p, const server::intent::Interact& use, co
                        animal->kind == gameplay::EntityKind::happy_ghast;
     PlayerUseAnimal touch{p.key(), target->second, hand, true};
     if (use.point) touch.hit_height = use.point->y;
-    if (!label && (mount || stand || (bundle_.protocol == 772 && animal->leash_body())))
+    // Earlier rule sets have no action that depends on the reported key.
+    if (!label && bundle_.rules->id == portal_rules &&
+        (mount || stand || (bundle_.protocol == 772 && animal->leash_body())))
         touch.sneaking = use.sneaking;
     CommandBody command = touch;
     if ((animal->village_family() || animal->merchant_actor()) && client.tool(hand ? offhand_slot : hotbar_first + p.held).item != gameplay::items::name_tag) {
