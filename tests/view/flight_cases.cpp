@@ -293,8 +293,18 @@ CIRCUIT_TEST("flight compares the accepted burst with the server, strict and ora
             Host h(version, player_rules, nullptr, 0, true, {}, false, 2, false, engine);
             h.join();
             h.tick();
+            // Both official servers answer the jump with one teleport to the
+            // height reached and drop the report after it: nothing hovers
+            // until the client confirms and reports that height again.
+            const auto types = std::vector{h.packet("player_position")};
+            h.selected(types);
             position(h, 4);
             position(h, 60);
+            position(h, 4);
+            online(h, 100);
+            require(h.selected(types) == std::vector<Bytes>{h.wire.player_position(2, {0.5, 4, 0.5}, 0, 0)},
+                    "one teleport for the refused jump");
+            h.confirm(2);
             position(h, 4);
             expires(h);
         }

@@ -1,9 +1,10 @@
 {
   "kind": "black_box",
   "versions": [
+    "java-1.21.4",
     "java-1.21.8"
   ],
-  "location": "external: circuit-clienttest/vitals.js",
-  "status": "failing",
-  "description": "In the full eight-record run during a concurrent build, record 2 showed no correction after the wall move. Against the official server, the client recorded a teleport to (1, -60, 0.5). The other seven records matched."
+  "location": "tests/view/movement_cases.cpp and external: circuit-clienttest/vitals.js",
+  "status": "passing",
+  "description": "A position report into a wall is answered with one teleport to the position before it, and later reports are ignored until the client confirms that teleport, also when several reports arrive together. Ten bursts of reports recorded on both official servers give the same teleports from Circuit. Circuit once sent no correction when an accepted report followed the refused one in the same turn."
 }

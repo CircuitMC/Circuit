@@ -2,8 +2,32 @@
 #pragma once
 #include <circuit/contracts/commands.hpp>
 #include <circuit/entity/identity.hpp>
+#include <cstddef>
+#include <map>
+#include <set>
+#include <vector>
+
+namespace circuit::gameplay {
+struct BlockEntity;
+struct Entity;
+struct MapData;
+struct PlayerInventory;
+struct Presence;
+} // namespace circuit::gameplay
 
 namespace circuit::entity {
+
+// The players and the shooting mobs that records of the state refer to,
+// with repetitions.
+struct References {
+    std::vector<Uuid> players, mobs;
+    void add(const gameplay::PlayerInventory& inventory);
+    void add(const gameplay::MapData& map);
+    void add(const gameplay::Presence& presence);
+    void add(const gameplay::BlockEntity& block);
+    void add(const gameplay::Entity& entity);
+    void add(const gameplay::WorldDump& state);
+};
 
 // Derived from the canonical snapshot. A logical rekey and a temporary
 // unload leave the persistent entity reservation intact.
@@ -17,6 +41,8 @@ public:
     // Reserve player references from the tick boundary and commands in
     // admission order. No transient reservation carries into another tick.
     void begin(const gameplay::WorldDump& state);
+    // The same, from what the last tick removed from and added to the state.
+    void begin(const References& gone, const References& found);
     [[nodiscard]] bool admit(const contracts::CommandBody& body);
     // Preflight up to 100 linked entities, including all appearances
     // in a single grant or the entire offspring group from a birth.
@@ -27,9 +53,11 @@ public:
 
 private:
     Uuid namespace_;
-    // A projectile retains its shooter after the mob itself disappears.
-    // Refresh references with the player set at the same tick boundary.
-    std::set<Uuid> entities_, players_, mob_owners_;
+    [[nodiscard]] bool player_reserved(Uuid uuid) const { return held_.contains(uuid) || admitted_.contains(uuid); }
+    std::set<Uuid> entities_, admitted_; // admitted: players of this tick's commands
+    // References from the state at the tick's start. A projectile retains
+    // its shooter after the mob itself disappears.
+    std::map<Uuid, std::size_t> held_, mob_owners_;
 };
 
 } // namespace circuit::entity

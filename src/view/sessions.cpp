@@ -159,18 +159,17 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     auto it = players_.find(id);
     if (it == players_.end()) return;
     const auto& p = it->second;
+    std::vector<CommandBody> group;
     if (clients_.at(id).initialized) {
         const auto [position, velocity] = throw_from(p);
         const auto& w = clients_.at(id).window;
-        submit(commands_, p.dimension, {CloseContainer{p.key(), position, velocity, true, w ? w->location() : std::nullopt}});
+        group.push_back(CloseContainer{p.key(), position, velocity, true, w ? w->location() : std::nullopt});
+        if (bundle_.rules->id == portal_rules) group.push_back(PlayerStatistic{p.key(), StatisticAction::leave});
     }
-    const auto presence = PlayerPresence{key(p), {}, false, false};
-    const auto loading = RemoveTicket{p.ticket};
-    const auto simulation = RemoveTicket{p.ticket + 1};
-    if (clients_.at(id).initialized && bundle_.rules->id == portal_rules)
-        submit(commands_, p.dimension, {PlayerStatistic{p.key(), StatisticAction::leave}, loading, simulation, presence});
-    else
-        submit(commands_, p.dimension, {loading, simulation, presence});
+    group.push_back(RemoveTicket{p.ticket});
+    group.push_back(RemoveTicket{p.ticket + 1});
+    group.push_back(PlayerPresence{key(p), {}, false, false});
+    release(p.dimension, std::move(group));
     const auto uuid = p.profile.uuid;
     if (avatars()) {
         const auto& client = clients_.at(id);
@@ -305,6 +304,15 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         return;
     }
     const auto duplicate = online_.find(*uuid);
+    // The tickets, body, mode and name of this login follow the departure of
+    // the session it replaces, and every departure that still waits for room.
+    const bool named = avatars() && config_.command_blocks && bundle_.rules->id == portal_rules;
+    const auto arrival = (avatars() ? 4u : 2u) + named;
+    const auto departure = duplicate == online_.end() ? 0u : bundle_.rules->id == portal_rules ? 5u : 4u;
+    if (!releases_.empty() || !commands_.can_admit(arrival + departure)) {
+        out.kick(id, "The server is busy");
+        return;
+    }
     const bool full = duplicate == online_.end() && players_.size() >= static_cast<std::size_t>(config_.max_players);
     if (config_.access) {
         const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
@@ -646,6 +654,31 @@ void Sessions::request_animal(Player& p, const server::intent::Interact& use, co
     else submit(commands_, p.dimension, {PlayerSneak{p.key(), sampled}, command, PlayerSneak{p.key(), active}});
 }
 
+void Sessions::report_move(Player& p, const server::intent::Move& move, const runtime::Engine& engine) {
+    auto& c = clients_.at(p.id);
+    if (c.correction) return;
+    const auto* avatar = c.avatar && c.avatar->previous ? &*c.avatar->previous : nullptr;
+    // A lone report needs no foresight, its receipt arrives in time. Check
+    // an earlier one of the same turn before anything can build on it.
+    if (c.withheld.empty() && c.motion && c.departure && avatar && c.motion->position != c.departure->position) {
+        auto from = *avatar;
+        from.position = c.departure->position;
+        from.on_ground = c.departure->on_ground;
+        const gameplay::player::Pose pose{c.avatar->forced_pose, c.avatar->sneak_submitted};
+        const auto shapes = [&](BlockPos at) -> std::span<const gameplay::registry::Box> {
+            if (!within_border(at) || !bundle_.shape(p.dimension).contains_y(at.y)) return {};
+            const auto state = engine.block(p.dimension, at);
+            if (!state) return {};
+            return gameplay::physics::collision_boxes(*state, bundle_.schema.content_release);
+        };
+        if (gameplay::player::refuses(from, c.motion->position, pose.id(), shapes)) c.withheld.push_back(move);
+    } else if (!c.withheld.empty()) c.withheld.push_back(move);
+    if (!c.withheld.empty()) return;
+    c.departure = c.motion ? Client::Departure{c.motion->position, c.motion->on_ground}
+                           : Client::Departure{p.position, avatar && avatar->on_ground};
+    request_move(p, move, true);
+}
+
 void Sessions::request_move(Player& p, const server::intent::Move& move, bool reported) {
     auto& c = clients_.at(p.id);
     // Even a rotation or ground report would submit the old position after
@@ -675,9 +708,10 @@ void Sessions::request_move(Player& p, const server::intent::Move& move, bool re
         c.avatar->sneak_submitted = true;
     } else submit(commands_, p.dimension, {request});
     c.motion = request;
-    if (reported && !config_.allow_flight && c.avatar && survival_like(p.profile.game_mode)) {
+    if (reported && c.avatar) {
         const gameplay::player::Pose pose{c.avatar->forced_pose, c.avatar->sneak_submitted};
-        reports_.push_back({commands_.next_admission() - 1, p.id, request.position, pose.id()});
+        reports_.push_back({commands_.next_admission() - 1, p.id, request.position, pose.id(),
+                            !config_.allow_flight && survival_like(p.profile.game_mode)});
     }
 }
 
@@ -827,6 +861,8 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         const auto& avatar = *inventory->avatar;
         auto& c = clients_.at(id);
+        const auto withheld = std::exchange(c.withheld, {});
+        c.departure.reset();
         bool submitted_respawn{};
         if (c.avatar && c.avatar->waiting_for_spawn && *c.avatar->waiting_for_spawn < engine.time()) {
             if (!avatar.living.dead && !avatar.awaiting_credits) c.avatar->waiting_for_spawn.reset();
@@ -1059,6 +1095,12 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         if (c.correction) {
             c.correction = false;
             send_position(p, out);
+        } else if (!p.awaiting_position) {
+            // The request they follow was accepted after all.
+            for (const auto& move : withheld) {
+                if (!commands_.can_admit(2)) break;
+                report_move(p, move, engine);
+            }
         }
         if (from_floor) c.avatar->flight.grounded_teleport = engine.time();
         if (health_after_position) out.send(id, wire_.set_health(health, avatar.food, avatar.saturation));
@@ -1193,6 +1235,23 @@ void Sessions::player_receipts(const runtime::Engine& engine, net::Outbox& out, 
 
 void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch,
                       const runtime::Engine* engine) {
+    // Nothing in a packet is worth stopping the world for. Handling it can
+    // change this session and the queue only, and a departure ends both.
+    const auto close = [&](std::string_view reason) {
+        out.kick(event.from, reason);
+        leave(event.from, out);
+    };
+    try {
+        play_packet(event, out, dispatch, engine);
+    } catch (const std::overflow_error&) {
+        close("Too many pending actions");
+    } catch (const std::exception&) {
+        close("The packet could not be processed");
+    }
+}
+
+void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch,
+                           const runtime::Engine* engine) {
     const auto it = players_.find(event.from);
     if (it == players_.end()) return;
     auto& p = it->second;
@@ -1224,7 +1283,12 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         if (scores_) complete_command(event.from, *request, out);
         return;
     }
-    const auto decoded = wire_.parse_play(packet->id, fields);
+    auto& turn = clients_.at(event.from);
+    const auto allowance = work_allowance(turn);
+    auto left = allowance;
+    const auto size = fields.remaining();
+    const auto decoded = wire_.parse_play(packet->id, fields, &left);
+    spend_work(turn, allowance - left, size - fields.remaining());
     if (!decoded) return malformed();
     if (!*decoded) return;
     const auto& intent = **decoded;
@@ -1296,7 +1360,13 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
             return;
         }
     }
+    // Commands answer for themselves when the queue is full.
+    if (!commands_.can_admit(1) && !std::holds_alternative<server::intent::Command>(intent)) return refuse(p, intent, out);
+    const auto first = commands_.next_admission();
     if (dispatch) dispatch(event.arrival, p, intent);
+    // Names and values in a command's text end up in what it admits.
+    if (const auto* command = std::get_if<server::intent::Command>(&intent); command && commands_.next_admission() != first)
+        payload_ += command->text.size();
 }
 
 std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now) {
@@ -1307,6 +1377,7 @@ std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch
 std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now,
                                 const runtime::Engine* engine) {
     now_ = now;
+    settle_releases();
     auto batch = inbox.take_batch();
     auto expected = cutoff_;
     for (const auto& event : batch.events) {
@@ -1358,7 +1429,7 @@ void Sessions::pulse(net::Outbox& out) {
 
 void Sessions::prepare_tick() {
     for (auto& [_, p] : players_) {
-        if (!p.presence_dirty) continue;
+        if (!p.presence_dirty || !commands_.can_admit(1)) continue;
         submit(commands_, p.dimension, {PlayerPresence{key(p), p.position, p.profile.game_mode == 3, true, p.held}});
         p.presence_dirty = false;
     }

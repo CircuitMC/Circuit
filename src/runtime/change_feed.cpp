@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/items.hpp>
+#include "negative_zeros.hpp"
 #include "projection.hpp"
 #include "../gameplay/mount.hpp"
 #include <circuit/gameplay/campfire.hpp>
@@ -34,7 +35,13 @@ void diff_sorted(const std::vector<T>& a, const std::vector<T>& b, Key key, Out 
     }
 }
 
-bool world_changed(const gameplay::WorldDump& before, const gameplay::WorldDump& after) {
+constexpr auto by_pos = [](const auto& entry) { return entry.first; };
+constexpr auto by_id = [](const gameplay::Entity& e) { return e.id; };
+constexpr auto by_chunk = [](const LevelDump::Chunk& c) { return c.pos; };
+
+} // namespace
+
+bool detail::world_changed(const gameplay::WorldDump& before, const gameplay::WorldDump& after) {
     return before.day_time != after.day_time || before.weather != after.weather || before.difficulty != after.difficulty
         || before.spawn_monsters != after.spawn_monsters
         || before.traders != after.traders
@@ -52,52 +59,33 @@ bool world_changed(const gameplay::WorldDump& before, const gameplay::WorldDump&
         || before.maps != after.maps || before.last_map_id != after.last_map_id;
 }
 
-// Checkpoints preserve floating-point bits, including the sign of zero.
-// Keep the ordinary numeric equality of the final-state change feed.
-auto float_bits(float value) { return std::bit_cast<std::uint32_t>(value); }
-
-auto vector_bits(contracts::Vec3 v) {
-    return std::tuple{contracts::double_bits(v.x), contracts::double_bits(v.y), contracts::double_bits(v.z)};
+// The change feed keeps ordinary numeric equality. Checkpoints preserve
+// floating-point bits, so what decides about them compares zeros too.
+bool detail::same_entity(const gameplay::Entity& a, const gameplay::Entity& b) {
+    return a == b && NegativeZeros::of(a) == NegativeZeros::of(b);
 }
 
-bool same_entity(const gameplay::Entity& a, const gameplay::Entity& b) {
-    const auto bits = [](const gameplay::Entity& e) {
-        return std::tuple{vector_bits(e.position), vector_bits(e.velocity), vector_bits(e.piston_push),
-                          contracts::double_bits(e.fall_distance), contracts::double_bits(e.saved_last_dy()), float_bits(e.saved_yaw()),
-                          e.kind == gameplay::EntityKind::item ? e.item().rotation.bits() : 0};
-    };
-    return a == b && bits(a) == bits(b);
+bool detail::same_inventory(const gameplay::PlayerInventory& a, const gameplay::PlayerInventory& b) {
+    return a == b && NegativeZeros::of(a) == NegativeZeros::of(b);
 }
 
-bool world_header_changed(const gameplay::WorldDump& a, const gameplay::WorldDump& b) {
-    const auto progress = [](const gameplay::PlayerInventory& p) {
-        static const gameplay::PlayerAvatar empty{};
-        const auto& a = p.avatar ? *p.avatar : empty;
-        return std::tuple{float_bits(p.xp_progress), vector_bits(a.position), float_bits(a.yaw), float_bits(a.pitch),
-                          contracts::double_bits(a.fall_distance), float_bits(a.saturation), float_bits(a.exhaustion),
-                          float_bits(a.living.health), float_bits(a.living.absorption), float_bits(a.living.last_hurt)};
-    };
+bool detail::world_header_changed(const gameplay::WorldDump& a, const gameplay::WorldDump& b) {
     return a.time != b.time || a.next_entity_id != b.next_entity_id || a.started != b.started
         || a.entity_namespace != b.entity_namespace || a.sequence_settings != b.sequence_settings || world_changed(a, b)
-        || float_bits(a.weather.rain_level) != float_bits(b.weather.rain_level)
-        || float_bits(a.weather.thunder_level) != float_bits(b.weather.thunder_level)
-        || !std::ranges::equal(a.players, b.players, {}, progress, progress);
+        || NegativeZeros::of(a) != NegativeZeros::of(b) || !std::ranges::equal(a.players, b.players, same_inventory);
 }
 
-bool level_changed(const LevelDump& a, const LevelDump& b) {
-    const auto position = [](const gameplay::Presence& p) { return vector_bits(p.position); };
+bool detail::level_changed(const LevelDump& a, const LevelDump& b) {
     return a.next_suborder != b.next_suborder || a.next_block_entity_order != b.next_block_entity_order
         || a.block_events != b.block_events || a.presences != b.presences || a.last_active != b.last_active
-        || !std::ranges::equal(a.presences, b.presences, {}, position, position)
+        || NegativeZeros::of(a.presences) != NegativeZeros::of(b.presences)
         || a.random != b.random || a.random_tick != b.random_tick || a.sequences != b.sequences
         || a.pending_structures != b.pending_structures;
 }
 
-constexpr auto by_pos = [](const auto& entry) { return entry.first; };
-constexpr auto by_id = [](const gameplay::Entity& e) { return e.id; };
-constexpr auto by_chunk = [](const LevelDump::Chunk& c) { return c.pos; };
-
-} // namespace
+bool detail::has_level(const gameplay::WorldDump& state, DimensionId level) {
+    return std::ranges::find(state.levels, level, &LevelDump::dimension) != state.levels.end();
+}
 
 bool detail::visible(contracts::TraceKind kind) {
     using enum contracts::TraceKind;
@@ -333,20 +321,10 @@ std::optional<gameplay::PlayerInventory> Engine::player(contracts::PlayerKey key
 }
 
 ChangeFeed changes_between(const gameplay::WorldDump& before, const gameplay::WorldDump& after) {
-    return detail::project_changes(before, after, {});
-}
-
-ChangeFeed detail::project_changes(const gameplay::WorldDump& before, const gameplay::WorldDump& after,
-                                   const ColumnReuseByLevel& reuse) {
     ChangeFeed feed;
     for (const auto level : contracts::level_order) {
         const auto& a = before.level(level);
         const auto& b = after.level(level);
-        const auto& same = reuse[static_cast<std::size_t>(level)];
-        if (same.same_payload) {
-            for (const auto pos : same.inhabited) feed.chunks.push_back({level, pos});
-            continue;
-        }
         using Block = decltype(a.blocks)::value_type;
         diff_sorted(a.blocks, b.blocks, by_pos, [&](const Block* old, const Block* now) {
             if (now) feed.blocks.push_back({level, now->first, *gameplay::BlockState::decode(now->second)});
@@ -361,31 +339,19 @@ ChangeFeed detail::project_changes(const gameplay::WorldDump& before, const game
         collect(a.entities, b.entities, by_id, feed.entities);
         collect(a.chunks, b.chunks, by_chunk, feed.chunks);
     }
-    feed.world = world_changed(before, after);
+    feed.world = detail::world_changed(before, after);
     return feed;
 }
 
 PersistenceChanges persistence_between(const gameplay::WorldDump& before, const gameplay::WorldDump& after) {
-    return detail::project_persistence(before, after, {});
-}
-
-PersistenceChanges detail::project_persistence(const gameplay::WorldDump& before, const gameplay::WorldDump& after,
-                                               const ColumnReuseByLevel& reuse) {
     PersistenceChanges dirty;
-    dirty.world = world_header_changed(before, after);
+    dirty.world = detail::world_header_changed(before, after);
     for (const auto level : contracts::level_order) {
         const auto& a = before.level(level);
         const auto& b = after.level(level);
-        const auto present = [level](const gameplay::WorldDump& state) {
-            return std::ranges::find(state.levels, level, &LevelDump::dimension) != state.levels.end();
-        };
-        if (present(before) != present(after) || level_changed(a, b)) dirty.levels.push_back(level);
+        if (detail::has_level(before, level) != detail::has_level(after, level) || detail::level_changed(a, b))
+            dirty.levels.push_back(level);
 
-        const auto& same = reuse[static_cast<std::size_t>(level)];
-        if (same.same_payload) {
-            for (const auto pos : same.inhabited) dirty.columns.push_back({level, pos});
-            continue;
-        }
         std::set<ChunkPos> changed;
         const auto mark = [&]<class T, class Equal = std::equal_to<>>(const std::vector<T>& left, const std::vector<T>& right,
                                                                      auto key, auto owner, Equal equal = {}) {
@@ -400,7 +366,7 @@ PersistenceChanges detail::project_persistence(const gameplay::WorldDump& before
         mark(a.block_entities, b.block_entities, by_pos, column);
         mark(a.entities, b.entities, by_id, [](const gameplay::Entity& e) {
             return chunk_of(contracts::block_of({e.position.x, 0, e.position.z}));
-        }, same_entity);
+        }, detail::same_entity);
         mark(a.ticks, b.ticks, [](const LevelDump::PendingTick& p) {
             return std::tuple{p.list, p.tick.due, p.tick.priority, p.tick.suborder};
         }, [](const LevelDump::PendingTick& p) { return chunk_of(p.tick.pos); });

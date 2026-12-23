@@ -16,13 +16,16 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <format>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <new>
 #include <random>
 #include <ranges>
 #include <set>
 #include <stdexcept>
+#include <system_error>
 #include <utility>
 
 namespace circuit::app {
@@ -59,6 +62,35 @@ void require(storage::Status status) {
 
 namespace fs = std::filesystem;
 
+// Whether a world's very first save was interrupted: a crash or power loss
+// left some of its files but no manifest. There is no history to lose. A log
+// that holds input or any later generation belongs to a world that did have
+// a manifest, and must never be replaced by a new one.
+bool interrupted_creation(const fs::path& root) {
+    if (fs::exists(fs::symlink_status(root / "manifest"))) return false;
+    constexpr std::string_view first = "00000000000000000000-0000000001";
+    for (const auto& entry : fs::directory_iterator(root)) {
+        const auto name = entry.path().filename().string();
+        std::string_view base = name;
+        if (name == storage::lock_file_name) {
+            // Circuit writes its process ID. Other games use this name too.
+            std::ifstream file(entry.path(), std::ios::binary);
+            const std::string holder{std::istreambuf_iterator<char>(file), {}};
+            if (!std::ranges::all_of(holder, [](char c) { return (c >= '0' && c <= '9') || c == '\n' || !c; })) return false;
+            continue;
+        }
+        if (name == "manifest.tmp") continue;
+        if (name == std::format("wal-{}.log", first)) {
+            if (entry.file_size() > 16) return false;
+            continue;
+        }
+        if (base.ends_with(".tmp")) base.remove_suffix(4);
+        const bool column = base.starts_with("col-") && base.ends_with(".bin") && base.size() == 72;
+        if (!column && base != std::format("gen-{}.bin", first)) return false;
+    }
+    return true;
+}
+
 // WorldDirectory::acquire writes the lock file. Refuse unrelated directories
 // before even attempting to take ownership, including Anvil's session.lock.
 void check_directory(const fs::path& root, bool creating) {
@@ -72,6 +104,7 @@ void check_directory(const fs::path& root, bool creating) {
             !entry.is_regular_file() || entry.hard_link_count() != 1)
             throw std::invalid_argument("unsafe world entry: " + entry.path().string());
     }
+    if (interrupted_creation(root)) return;
     std::ifstream manifest(root / "manifest", std::ios::binary);
     char header[16]{};
     const std::string_view version(header, sizeof header);
@@ -675,7 +708,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
                                                                                      : storage::WalMode::ordinary);
     }
     if (saved) {
-        auto recovered = directory_->recover([this](const auto& header) { return recover_terrain(header); },
+        auto recovered = directory_->recover([this](const auto& header) { return recover_terrain(header); }, config_.sync,
                                              [this](const auto& header) { return recover_structures(header); });
         if (!recovered) throw std::runtime_error(recovered.error());
         if (!*recovered) throw std::runtime_error("saved world disappeared during startup");
@@ -994,19 +1027,74 @@ void World::restore(storage::Recovery& recovery, bool play) {
         (fingerprint != "none" || !config_.packs.packs.empty()))
         throw std::runtime_error("flat structures require their original data packs");
     if (play || !recovery.inputs.empty()) select_structures(fingerprint);
-    engine_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &recovery.checkpoint.state);
+    replay(recovery);
+    // A version 4 checkpoint may precede its startup cleanup. A replayed
+    // first tick consumes it just as an uninterrupted one does.
+    if (lifecycle_ == runtime::ChunkLifecycle::live && engine_->time() != recovery.checkpoint.state.time) typed_ = true;
+    // Admissions of an input set aside are not reused either.
     for (const auto& input : recovery.inputs) {
-        engine_->advance(input.commands);
-        // A version 4 checkpoint may precede its startup cleanup. A
-        // replayed first tick consumes it just as an uninterrupted one does.
-        if (lifecycle_ == runtime::ChunkLifecycle::live) typed_ = true;
-        if (!input.commands.empty()) {
-            const auto last = input.commands.back().admission;
-            if (last >= INT64_MAX) throw std::overflow_error("admission exhausted");
-            admission = std::max(admission, last + 1);
-        }
+        if (input.commands.empty()) continue;
+        const auto last = input.commands.back().admission;
+        if (last >= INT64_MAX) throw std::overflow_error("admission exhausted");
+        admission = std::max(admission, last + 1);
     }
     commands_ = CommandQueue(command_capacity, admission);
+}
+
+// The live server logs each input before executing it. If the engine throws,
+// the log ends with that input, and replaying it would stop every restart at
+// the same point. Set aside such an input, but only on proof: it is the last
+// record, it fails again in a fresh engine with the same error, and the state
+// before it can still advance. Anything else is reported as it is: a failure
+// in front of later records is a replay divergence, and exhausted memory or
+// an operating system error says nothing about the input.
+void World::replay(const storage::Recovery& recovery) {
+    const auto start = [&](const gameplay::WorldDump& state) {
+        return runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
+    };
+    const auto attempt = [](runtime::Engine& engine, const std::vector<Command>& commands) -> std::optional<std::string> {
+        try {
+            engine.advance(commands);
+            return std::nullopt;
+        } catch (const std::bad_alloc&) {
+            throw;
+        } catch (const std::system_error&) {
+            throw;
+        } catch (const std::exception& e) {
+            return e.what();
+        }
+    };
+    const auto& inputs = recovery.inputs;
+    engine_ = start(recovery.checkpoint.state);
+    for (std::size_t i = 0; i < inputs.size(); ++i) {
+        const auto fault = attempt(*engine_, inputs[i].commands);
+        if (!fault) continue;
+        const auto tick = inputs[i].tick;
+        if (i + 1 != inputs.size())
+            throw std::runtime_error(std::format("replay fails at tick {}, but the log continues to tick {}: {}", tick,
+                                                 inputs.back().tick, *fault));
+        // A failed engine is unusable. Return to the last good tick.
+        engine_ = start(recovery.checkpoint.state);
+        for (std::size_t j = 0; j < i; ++j) engine_->advance(inputs[j].commands);
+        auto good = engine_->dump();
+        const auto again = attempt(*start(good), inputs[i].commands);
+        if (again != fault)
+            throw std::runtime_error(std::format("replay of tick {} failed once, but not in the same way again: {}", tick, *fault));
+        if (const auto idle = attempt(*start(good), {}))
+            throw std::runtime_error(std::format("the world cannot advance past tick {} even without input: {}", tick - 1, *idle));
+        // Clients may have seen the effect of earlier prefixes of this
+        // tick. Close the tick with those alone if they can be executed.
+        std::size_t kept = recovery.last_joined;
+        const std::vector<Command> prefix(inputs[i].commands.begin(), inputs[i].commands.begin() + static_cast<std::ptrdiff_t>(kept));
+        if (kept && attempt(*start(good), prefix)) kept = 0;
+        if (kept) engine_->advance(prefix);
+        rejected_ = Rejected{{std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed, std::move(good), extras_},
+                             inputs[i], engine_->time(),
+                             std::format("The simulation cannot execute the last logged input, tick {}: {}\n"
+                                         "Withdrawn: {} of its {} commands. The world continues from tick {}.\n",
+                                         tick, *fault, inputs[i].commands.size() - kept, inputs[i].commands.size(), engine_->time())};
+        std::cerr << "world recovery: " << rejected_->reason;
+    }
 }
 
 gameplay::WorldDump World::session_state() const {
@@ -1023,7 +1111,7 @@ void World::start() {
     // Do not create even a lock file in a fresh directory until the
     // requested data has loaded and the listener has bound successfully.
     if (creating_) {
-        check_directory(config_.world, true);
+        check_directory(config_.world, false);
         auto recovered = directory_->recover();
         if (!recovered) throw std::runtime_error(recovered.error());
         if (*recovered) throw std::runtime_error("world created during startup");
@@ -1064,8 +1152,15 @@ void World::start() {
     // Only publish after validating every startup command and counter.
     // A second generation on upgrade leaves a live fallback for the first
     // WAL segment written with the new lifecycle.
+    // Likewise after setting an input aside: no fallback may replay it.
     prepared_ = false;
-    if (upgrade) save(ticket_);
+    const bool again = upgrade || rejected_;
+    if (rejected_) {
+        require(directory_->set_aside(rejected_->base, rejected_->input, rejected_->end, rejected_->reason));
+        std::cerr << "world recovery: kept the input and the state before it as rejected-* in " << config_.world.string() << '\n';
+        rejected_.reset();
+    }
+    if (again) save(ticket_);
     save(ticket_);
 }
 

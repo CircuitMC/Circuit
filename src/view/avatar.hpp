@@ -63,6 +63,7 @@ struct AvatarView {
     std::optional<std::uint64_t> spin_pending;
     // The spinning bit changes on release. Body rotation starts one turn later.
     std::uint8_t spin_turns{};
+    std::uint32_t death_turns{}; // death screen ticks not yet counted by the rules
     // Even a denied takeoff repeats the actor flags. Keep each transition
     // until the living update so a double press is visible in order.
     struct GlideReply {

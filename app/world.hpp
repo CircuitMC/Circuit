@@ -99,6 +99,7 @@ private:
     std::expected<gameplay::StructureProgram::Handle, std::string> recover_structures(const storage::Checkpoint&);
     void update_metadata(std::uint64_t next_ticket);
     void restore(storage::Recovery& recovery, bool play);
+    void replay(const storage::Recovery& recovery);
     void select_structures(std::string_view fingerprint);
     runtime::EngineOptions options() const;
     std::optional<storage::FlatColumns> column_template() const;
@@ -140,6 +141,15 @@ private:
     std::size_t committed_{};
     bool deferred_{};
     std::unique_ptr<runtime::Engine> baseline_;
+    // The last logged input, if the simulation cannot execute it. start()
+    // keeps it on disk before the first save drops it from the history.
+    struct Rejected {
+        storage::Checkpoint base;
+        contracts::TickInput input;
+        std::uint64_t end{};
+        std::string reason;
+    };
+    std::optional<Rejected> rejected_;
 };
 
 [[nodiscard]] std::shared_ptr<const server::ServerData> load_world_data(const Config& config);

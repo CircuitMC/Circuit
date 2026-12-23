@@ -29,7 +29,10 @@
 // crash at any point leaves either the old or the new state. Each log record
 // carries its length and CRC-32; recovery replays complete records, discards
 // a torn tail and fails on a record whose checksum is valid but whose
-// content is not. Files from which recovery discarded data are renamed to
+// content is not. Power loss can also leave unsynced sectors of the log
+// reading as zeros, in any order. Recovery ends the history there, unless
+// the records behind them show that the damaged data was already synced:
+// that is corruption, and recovery fails without changing a file. Files from which recovery discarded data are renamed to
 // damaged-<name> instead of being removed once no manifest needs them.
 //
 //   session.lock              exclusive ownership (see `acquire`)
@@ -75,6 +78,9 @@ using StructureLoader =
 struct Recovery {
     Checkpoint checkpoint;
     std::vector<contracts::TickInput> inputs; // ticks after the checkpoint, in order
+    // The last input's leading commands that earlier records of the same tick
+    // hold (acknowledged prefixes); 0 when one record holds the whole tick.
+    std::size_t last_joined{};
     std::vector<std::string> notes;           // fallbacks used and data discarded
 };
 
@@ -107,8 +113,21 @@ public:
     // After that transition the manifest requires version 19. Each
     // segment binds its world, generation, base tick and prior logged
     // admission. Zero denotes an unknown predecessor at activation.
+    // `sync_interval`, when not zero, states that the writer of the log
+    // synced every tick divisible by it. Lost sectors before such a tick are
+    // then recognized as corruption if a later record exists.
     std::expected<std::optional<Recovery>, std::string> recover(const TerrainLoader& terrain = {},
-                                                            const StructureLoader& structures = {});
+                                                                std::uint64_t sync_interval = 0,
+                                                                const StructureLoader& structures = {});
+
+    // After recover() and before saving: withdraw the last recovered input
+    // because the simulation cannot execute it. `base` is the state before
+    // it. The history then ends at tick `end`: base.state.time, or one more
+    // if the caller applied Recovery::last_joined commands of the input.
+    // Durably keeps rejected-<tick>-<gen>.bin (a single-file checkpoint of
+    // `base`), .log (a segment with the whole input) and .txt (`reason`)
+    // before it changes this object, and never touches the live files.
+    Status set_aside(const Checkpoint& base, const contracts::TickInput& input, std::uint64_t end, std::string_view reason);
 
     // A one-way switch on a recovered, exclusively held format 53 working
     // copy. The caller keeps the original backup and independently commits
@@ -195,7 +214,9 @@ public:
     // Appends one tick's input to the current segment. Ticks must follow the
     // last checkpoint or record without gaps. With `sync` the record is
     // durable when this returns. Rejected inputs leave the tick available
-    // for retry. In prefix mode, append failures with uncertain effects
+    // for retry. A failed sync ends logging to the segment, here and when a
+    // checkpoint syncs it: the next sync of the same file could succeed
+    // without the lost data. In prefix mode, append failures with uncertain effects
     // require recovery before any new save. In ordinary mode the next
     // checkpoint can resume logging after an I/O error.
     Status append(const contracts::TickInput& input, bool sync);
@@ -227,7 +248,9 @@ private:
         bool has_activation{};
     };
     std::expected<std::optional<Recovery>, std::string> recover_locked(const TerrainLoader& terrain = {},
+                                                                   std::uint64_t sync_interval = 0,
                                                                    const StructureLoader& structures = {});
+    Status sync_segment();
     std::string finish_preparation();
     Status write_manifest(const Manifest& m);
     std::expected<std::optional<Manifest>, std::string> read_manifest() const;
@@ -248,10 +271,11 @@ private:
     Status encode_record(const contracts::TickInput&, bool prefix, bool framed, Progress&,
                          std::vector<std::byte>& out) const;
     Status append_record(const contracts::TickInput& input, bool sync, bool prefix);
-    // Read complete records after `tick` and advance it. Report torn tails in notes.
-    Status read_segment(const std::string& name, std::uint64_t& tick, std::vector<contracts::TickInput>& out,
-                        std::vector<std::string>& notes, std::set<std::string>& damaged,
-                        SegmentKind kind, Progress& progress) const;
+    // Read complete records after `tick` and advance it. Report torn tails in
+    // notes. Only the last segment can show that a torn tail was synced: a
+    // later one has to continue from the tick reached.
+    Status read_segment(const std::string& name, std::uint64_t& tick, Recovery& out, std::set<std::string>& damaged,
+                        SegmentKind kind, Progress& progress, bool last, std::uint64_t sync_interval) const;
     void remove_unreferenced(const Manifest& m, std::set<std::string> keep = {});
 
     Filesystem& fs_;

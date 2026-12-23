@@ -58,8 +58,13 @@ public:
     // Reads the components of a stack after its item id: the added and
     // removed counts, the added components and the removed types. With
     // `length_prefixed`, each added value carries its length (1.21.5+
-    // creative slots). Errors name the component and the reason.
-    [[nodiscard]] std::expected<WirePatch, std::string> read(Reader& r, const ComponentContext& ctx, bool length_prefixed = false) const;
+    // creative slots). Errors name the component and the reason. Reading a
+    // small value can cost much more than its bytes suggest. `work` limits
+    // this for untrusted input: each schema node and NBT tag takes one from
+    // it and each name in a compound two more, and the read fails once it is
+    // used up.
+    [[nodiscard]] std::expected<WirePatch, std::string> read(Reader& r, const ComponentContext& ctx, bool length_prefixed = false,
+                                                             std::size_t* work = nullptr) const;
     // Writes them back, the damage among the others in type order.
     void write(Writer& w, std::optional<std::int32_t> damage, const contracts::ComponentPatch& patch) const;
     // Checks a patch from a record against the schema and the registries and

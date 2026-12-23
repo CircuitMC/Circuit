@@ -17,6 +17,7 @@
 #include <circuit/gameplay/game_data.hpp>
 #include <algorithm>
 #include <array>
+#include <iterator>
 
 namespace circuit::gameplay::detail {
 namespace {
@@ -41,7 +42,7 @@ std::optional<std::uint8_t> shulker_box_color(std::uint16_t item) {
 
 bool is_shulker_box_item(std::uint16_t item) { return shulker_box_color(item).has_value(); }
 
-ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s) {
+ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s, std::vector<ItemStack>& spilled) {
     ItemStack box{box_items()[s.variant() % names.size()], 1};
     const auto* be = ctx.peek_block_entity(pos);
     const auto* data = ctx.data();
@@ -51,10 +52,14 @@ ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s) {
     RewardContext env;
     if (be->loot) charts.bind(env, ctx, pos);
     const auto loot = be->loot ? bonus_contents(data, be->loot, be->slots.size(), &env) : std::vector<ItemStack>{};
-    if (const auto patch = data->with_container(be->components, be->loot ? loot : be->slots)) {
-        charts.publish(ctx);
-        box.components = *patch;
+    const auto& contents = be->loot ? loot : be->slots;
+    if (const auto patch = data->with_container(be->components, contents)) box.components = *patch;
+    else {
+        box.components = be->components;
+        std::ranges::copy_if(contents, std::back_inserter(spilled), [](const ItemStack& st) { return !st.empty(); });
     }
+    // The contents leave the box either way, and with them its charts.
+    charts.publish(ctx);
     return box;
 }
 

@@ -128,6 +128,15 @@ struct PersistenceChanges {
     bool operator==(const PersistenceChanges&) const = default;
 };
 
+// What closing the last tick inspected in order to publish its result.
+// These counts bound the cost by what changed, independently of timing.
+struct CloseWork {
+    std::size_t columns{}; // column records and payloads compared or copied
+    std::size_t blocks{};  // block cells compared or copied
+    std::size_t records{}; // entities, block entities, pending ticks, inventories and maps
+    bool operator==(const CloseWork&) const = default;
+};
+
 struct SectionLight {
     // section_local_index order, even index in the low nibble.
     std::array<std::uint8_t, 2048> block{}, sky{};
@@ -391,6 +400,8 @@ public:
     // entity payloads and sound exclusions. See visible_events().
     [[nodiscard]] virtual const std::vector<contracts::TraceRecord>& events() const = 0;
     [[nodiscard]] virtual const PersistenceChanges& persistence() const = 0;
+    // Zero for an executor that does not count its work.
+    [[nodiscard]] virtual CloseWork close_work() const { return {}; }
     // Sorted, unique loaded columns whose light may have changed since
     // the previous observation, including newly available samples and
     // affected neighbours. Extra candidates are allowed. On restore build

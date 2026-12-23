@@ -8,10 +8,12 @@ using contracts::ChunkKey;
 using contracts::ErrorCode;
 using gameplay::LightKind;
 
-StartLight::StartLight(const contracts::VersionBundle& bundle, DimensionId id, const LevelDump& level)
+StartLight::StartLight(const contracts::VersionBundle& bundle, DimensionId id, const ColumnStore& live)
     : shape_(bundle.shape(id)), light_sections_(gameplay::light_bounds(bundle, id).sections()),
-      blocks_(shape_, level, ColumnStore::Import::light_blocks),
-      field_(shape_.min_y, light_sections_ * 16, gameplay::has_skylight(bundle, id)) {}
+      blocks_(shape_),
+      field_(shape_.min_y, light_sections_ * 16, gameplay::has_skylight(bundle, id)) {
+    for (const auto pos : live.start_columns()) blocks_.share_start(pos, live);
+}
 
 BlockState StartLight::block(BlockPos pos) const {
     // The extra air layer carries light only. Never index the block store
@@ -34,8 +36,9 @@ bool StartLight::empty(ChunkPos pos, std::int32_t index) const {
 // The final changes from tick T become visible only at the start of T+1.
 // Bring new columns into the block store first. Keep departing ones readable
 // through their last edits, since commands precede unloading in the tick.
-void StartLight::refresh(DimensionId id, const ChangeFeed& changes, const ColumnStore& live, Tick now) {
-    blocks_.resume(now);
+// Only loaded columns are here, and all sections but those just edited are
+// the ones of the live store.
+void StartLight::refresh(DimensionId id, const ChangeFeed& changes, const ColumnStore& live) {
     std::vector<ChunkPos> leaving;
     for (const auto& [level, pos] : changes.chunks) {
         if (level != id) continue;
@@ -43,22 +46,26 @@ void StartLight::refresh(DimensionId id, const ChangeFeed& changes, const Column
         const bool present = record && record->level != gameplay::ChunkLevel::unloaded;
         if (present == loaded(pos)) continue;
         last_.reset();
-        if (present) blocks_.set_levels(pos, {record->load, record->simulation}, now, [] {});
+        if (present) blocks_.share_start(pos, live);
         else leaving.push_back(pos);
     }
+    std::set<ChunkPos> edited;
     for (const auto& edit : changes.blocks) {
-        if (edit.level != id) continue;
+        // An unloaded column brings its blocks along when it returns.
+        if (edit.level != id || !loaded(chunk_of(edit.pos))) continue;
+        edited.insert(chunk_of(edit.pos));
         // The solver needs the world immediately after this one edit.
         const auto before = block(edit.pos);
         blocks_.write(edit.pos, edit.state, [] {});
         if (field_.has(chunk_of(edit.pos))) field_.change(edit.pos, before, *this);
     }
     for (auto pos : leaving) {
-        blocks_.set_levels(pos, {contracts::unloaded_level, contracts::unloaded_level}, now, [] {});
+        blocks_.forget(pos);
+        edited.erase(pos);
         field_.unload(pos, *this);
         packed_.erase(pos);
     }
-    blocks_.published();
+    for (auto pos : edited) blocks_.share(pos, live);
     invalidate();
 }
 
@@ -110,7 +117,7 @@ void StartLight::copy(ChunkPos pos, std::vector<SectionLight>& out) {
 
 StartLight& StrictWorld::light_source(DimensionId id) const {
     auto& cache = lights.at(static_cast<std::size_t>(id));
-    if (!cache) cache = std::make_unique<StartLight>(bundle(), id, previous.level(id));
+    if (!cache) cache = std::make_unique<StartLight>(bundle(), id, level(id).store);
     return *cache;
 }
 
@@ -139,16 +146,15 @@ public:
         // The sample now visible was affected by the preceding tick's
         // changes, including those that nobody queried at the time.
         light_sources_ = std::move(changes_);
-        changes_ = project_changes(world_.previous, world_.current, world_.reuse);
+        changes_ = std::move(world_.published.feed);
         events_.reset();
-        persistence_.reset();
         candidates_.reset();
     }
 
     Tick time() const override { return world_.open() ? world_.previous.time : world_.current.time; }
     WorldDump dump() const override {
         require_complete();
-        return world_.current;
+        return world_.dump();
     }
     gameplay::BossSnapshot boss_snapshot() const override {
         require_complete();
@@ -194,9 +200,7 @@ public:
     }
     const gameplay::MapData* map(std::int32_t id) const override {
         require_complete();
-        const auto& maps = world_.current.maps;
-        const auto it = std::ranges::lower_bound(maps, id, {}, &gameplay::MapData::id);
-        return it != maps.end() && it->id == id ? &*it : nullptr;
+        return world_.saved_map(id);
     }
     const std::vector<contracts::TraceRecord>& trace() const override {
         require_complete();
@@ -215,8 +219,11 @@ public:
     }
     const PersistenceChanges& persistence() const override {
         require_complete();
-        if (!persistence_) persistence_ = project_persistence(world_.previous, world_.current, world_.reuse);
-        return *persistence_;
+        return world_.published.dirty;
+    }
+    CloseWork close_work() const override {
+        require_complete();
+        return world_.published.work;
     }
     const std::vector<ChunkKey>& light_candidates() const override {
         require_complete();
@@ -237,11 +244,9 @@ public:
 
     std::optional<gameplay::Motion> piston_motion_at_start(DimensionId id, BlockPos pos) const override {
         require_complete();
-        const auto& entries = world_.previous.level(id).block_entities;
-        const auto it = std::ranges::lower_bound(entries, pos, {}, [](const auto& e) { return e.first; });
-        if (it == entries.end() || it->first != pos || it->second.kind != gameplay::BlockType::moving_piston)
-            return std::nullopt;
-        return gameplay::Motion::unpack(it->second.motion);
+        const auto motion = world_.level(id).store.start_piston(pos);
+        if (!motion) return std::nullopt;
+        return gameplay::Motion::unpack(*motion);
     }
     const gameplay::BiomeWeather* overworld_weather(std::string_view biome) const override {
         require_complete();
@@ -270,7 +275,7 @@ public:
     }
     std::optional<PlayerInventory> player(PlayerKey key) const override {
         require_complete();
-        return inventory(world_.current, key);
+        return world_.saved_player(key);
     }
     const contracts::DispensedEquipment* dispensed_equipment(contracts::OrderKey key) const override {
         const auto& fitted = world_.fitted;
@@ -398,10 +403,7 @@ public:
             std::ranges::sort(out.block_entities, {}, [](const auto& e) { return e.first; });
             std::ranges::sort(out.entities, {}, &Entity::id);
         }
-        const auto& columns = world_.previous.level(id).chunks;
-        const auto old = std::ranges::lower_bound(columns, c, {}, &LevelDump::Chunk::pos);
-        if (old != columns.end() && old->pos == c && old->level != gameplay::ChunkLevel::unloaded &&
-            old->generation == out.generation) {
+        if (const auto old = store.start_generation(c); old && old->value == out.generation) {
             out.light_tick = world_.previous.time;
             auto& source = world_.light_source(id);
             source.copy(c, out.light);
@@ -421,7 +423,6 @@ private:
     StrictWorld world_;
     ChangeFeed changes_, light_sources_;
     mutable std::optional<std::vector<contracts::TraceRecord>> events_;
-    mutable std::optional<PersistenceChanges> persistence_;
     mutable std::optional<std::vector<ChunkKey>> candidates_;
 };
 

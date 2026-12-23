@@ -359,7 +359,7 @@ CIRCUIT_TEST("compact structures bind the complete external source, both sides o
         }
         {
             WorldDirectory world(fs, dir, id, snapshot.rules_id, snapshot.state.entity_namespace);
-            require(world.recover({}, load).value().value().checkpoint == snapshot,
+            require(world.recover({}, 0, load).value().value().checkpoint == snapshot,
                     "directory restart restores the exact stage, final writes, residents, and empty End column");
         }
         std::set<std::string> damaged;

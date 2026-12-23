@@ -46,7 +46,8 @@ std::expected<std::optional<Bytes>, CodecError> FrameDecoder::next() {
     return std::optional<Bytes>{std::move(*data)};
 }
 
-Bytes encode_frame(std::span<const std::byte> packet, std::int32_t threshold) {
+std::expected<Bytes, CodecError> try_encode_frame(std::span<const std::byte> packet, std::int32_t threshold) {
+    if (packet.size() > FrameLimits{}.max_uncompressed) return std::unexpected(CodecError::too_large);
     Writer body;
     if (threshold < 0) {
         body.raw(packet);
@@ -57,11 +58,17 @@ Bytes encode_frame(std::span<const std::byte> packet, std::int32_t threshold) {
         body.varint(0);
         body.raw(packet);
     }
-    if (body.size() > FrameLimits{}.max_frame) throw std::length_error("protocol: frame exceeds the maximum size");
+    if (body.size() > FrameLimits{}.max_frame) return std::unexpected(CodecError::too_large);
     Writer out;
     out.varint(static_cast<std::int32_t>(body.size()));
     out.raw(body.bytes());
     return out.take();
+}
+
+Bytes encode_frame(std::span<const std::byte> packet, std::int32_t threshold) {
+    auto frame = try_encode_frame(packet, threshold);
+    if (!frame) throw std::length_error("protocol: frame exceeds the maximum size");
+    return std::move(*frame);
 }
 
 Decoded<PacketView> open_packet(std::span<const std::byte> packet) {

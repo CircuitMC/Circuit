@@ -135,11 +135,12 @@ struct Outcome {
 // The server's use of a world directory: an initial checkpoint, one record
 // per tick, periodic checkpoints. Stops at the first failure, as the server
 // fails closed.
-Outcome run(circuit::storage::Filesystem& fs, const History& h, Policy p, Tick from = 0) {
+// `written_with` is the log sync interval of the run that ended at `from`.
+Outcome run(circuit::storage::Filesystem& fs, const History& h, Policy p, Tick from = 0, Tick written_with = 0) {
     WorldDirectory dir(fs, "/world", bundle_id, rules_id());
     Outcome o;
     if (from > 0) {
-        const auto r = dir.recover();
+        const auto r = dir.recover({}, written_with);
         require(r && *r, "the world recovers before continuing");
         o.saved = true;
         o.durable = o.attempted = from;
@@ -174,9 +175,9 @@ Outcome run(circuit::storage::Filesystem& fs, const History& h, Policy p, Tick f
 }
 
 // Recovery by a new owner; nothing else may own the directory.
-std::expected<std::optional<Recovery>, std::string> recover(MemoryFilesystem& fs) {
+std::expected<std::optional<Recovery>, std::string> recover(MemoryFilesystem& fs, Tick written_with = 0) {
     WorldDirectory dir(fs, "/world", bundle_id, rules_id());
-    return dir.recover();
+    return dir.recover({}, written_with);
 }
 // Recovery after the current owner's process lost power: from the durable
 // image, while the owner object in this test still exists.
@@ -195,8 +196,9 @@ std::map<std::string, std::vector<std::byte>> contents(const circuit::storage::F
 // After a crash or failure: recovery must succeed and hold every durable
 // tick. With `continue_run`, the world then continues to the end of the
 // history and recovers again.
-void check_after(MemoryFilesystem fs, const History& h, const Outcome& o, std::string_view label, bool continue_run = true) {
-    const auto r = recover(fs);
+void check_after(MemoryFilesystem fs, const History& h, const Outcome& o, std::string_view label, bool continue_run = true,
+                 Tick written_with = 0) {
+    const auto r = recover(fs, written_with);
     require(r.has_value(), std::format("{}: recovery fails: {}", label, r ? "" : r.error()));
     if (!*r) {
         require(!o.saved, std::format("{}: a saved world was lost", label));
@@ -206,7 +208,7 @@ void check_after(MemoryFilesystem fs, const History& h, const Outcome& o, std::s
     require(end >= o.durable && end <= o.attempted, std::format("{}: recovered tick {} outside [{}, {}]", label, end, o.durable, o.attempted));
     if (!continue_run) return;
     // Continue the history from the recovered tick, then recover again.
-    const auto done = run(fs, h, {}, end);
+    const auto done = run(fs, h, {}, end, written_with);
     require(done.attempted == h.ticks(), std::format("{}: continuation", label));
     const auto again = recover(fs);
     require(again && *again, std::format("{}: second recovery: {}", label, again ? "nothing saved" : again.error()));
@@ -714,12 +716,20 @@ int main() {
             require(r && *r && (*r)->inputs.size() == complete, std::format("cut at {}: {} records", n, complete));
             require((*r)->notes.empty() == (n == ends[complete]), std::format("cut at {}: discarded tail noted", n));
         }
-        // A damaged record ends the replay there.
+        // A damaged last record can be a torn write and ends the replay.
+        // With intact records behind it, which were appended after it had
+        // been synced, it is corruption: recovery must not drop them.
         {
             MemoryFilesystem fs = base.crashed();
-            (*fs.bytes(segment))[ends[5] + 9] ^= std::byte{4};
+            (*fs.bytes(segment))[ends[h.ticks() - 1] + 9] ^= std::byte{4};
             const auto r = recover(fs);
-            require(r && *r && (*r)->inputs.size() == 5, "replay stops before the damaged record");
+            require(r && *r && (*r)->inputs.size() == h.ticks() - 1, "replay stops before the damaged record");
+        }
+        for (const std::size_t record : {std::size_t{0}, std::size_t{5}, ends.size() - 3}) {
+            MemoryFilesystem fs = base.crashed();
+            (*fs.bytes(segment))[ends[record] + 9] ^= std::byte{4};
+            const auto r = recover(fs);
+            require(!r && r.error().contains("intact records follow"), std::format("damage in record {} of {}", record + 1, h.ticks()));
         }
         // A record with a valid checksum but invalid content is corruption.
         {
@@ -757,6 +767,7 @@ int main() {
                   [&h, p, drawn = walk.drawn] {
             std::mt19937_64 rng(11);
             rng.discard(drawn);
+            std::mt19937_64 sectors(17 + drawn); // the images with lost sectors
             std::size_t cases = 0;
             MemoryFilesystem clean;
             const auto all = run(clean, h, p);
@@ -766,13 +777,13 @@ int main() {
                 MemoryFilesystem fs;
                 fs.crash_at(k);
                 const auto o = run(fs, h, p);
-                for (int variant = 0; variant < 2; ++variant) {
-                    auto after = variant == 0 ? fs.crashed() : fs.crashed(&rng);
+                for (int variant = 0; variant < 4; ++variant) {
+                    auto after = variant == 0 ? fs.crashed() : variant == 1 ? fs.crashed(&rng) : fs.power_loss(sectors, variant == 2);
                     // Torn images continue too: a discarded tail must not
                     // hide the records logged after recovery.
                     check_after(std::move(after), h, o, std::format("{} sync {} ckpt {} crash at {}/{} variant {}", h.name, p.sync_every,
                                                                     p.checkpoint_every, k, total, variant),
-                                variant == 1 || k % 2 == 0);
+                                variant || k % 2 == 0, p.sync_every);
                     ++cases;
                 }
             }

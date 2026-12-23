@@ -397,7 +397,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
     if (menu_action(p, intent, pending, out) || book_action(p, intent, out)) return;
     if (const auto* m = std::get_if<input::Move>(&intent)) {
         if (avatars()) {
-            request_move(p, *m, true);
+            report_move(p, *m, engine);
             return;
         }
         if (m->rotation) {
@@ -435,7 +435,8 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const auto slot = set->slot;
         const auto valid = slot >= 1 && slot < player_slots;
         if (!creative || !valid || !set->refused.empty() || set->count < 0 || set->count > 127 ||
-            set->damage < 0 || set->damage > UINT16_MAX) {
+            set->damage < 0 || set->damage > UINT16_MAX || set->components.value_bytes() > max_stack_components ||
+            !reserve_payload(set->components.value_bytes())) {
             client.resync = true;
             return;
         }
@@ -908,6 +909,7 @@ void Sessions::brush_turn(const Player& p, const runtime::Engine& engine) {
 }
 
 void Sessions::prepare_tick(const runtime::Engine& engine) {
+    settle_releases();
     std::set<EntityView::Target> taken;
     for (auto& [id, p] : players_) {
         if (avatars()) {
@@ -915,10 +917,13 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
             const auto& prior = clients_.at(id).avatar;
             if (prior && prior->previous && prior->previous->awaiting_credits) continue;
             avatar_prepare(p, engine);
-            const auto& a = *clients_.at(id).avatar;
-            if (bundle_.rules->id == portal_rules && !a.respawning && a.previous && a.previous->living.dead &&
-                !commands_.admit(PlayerStatistic{p.key(), StatisticAction::death_screen}, p.dimension))
-                throw std::overflow_error("death screen admission failed");
+            auto& a = *clients_.at(id).avatar;
+            // Each tick on the death screen counts once. Those a full queue
+            // refuses are counted as soon as there is room.
+            if (bundle_.rules->id == portal_rules && !a.respawning && a.previous && a.previous->living.dead) {
+                for (++a.death_turns; a.death_turns && commands_.can_admit(1); --a.death_turns)
+                    (void)commands_.admit(PlayerStatistic{p.key(), StatisticAction::death_screen}, p.dimension);
+            } else a.death_turns = 0;
             if (p.profile.game_mode == 3 || (a.previous && a.previous->living.dead)) continue;
         }
         // Early finish requests wait for the full break duration. A
@@ -934,13 +939,14 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
                 request.reset();
             } else if (const auto progress = dig_progress(p, *state, engine); !progress) {
                 request.reset();
-            } else if (*progress * static_cast<float>(engine.time() - request->start + 1) >= 1) {
+            } else if (commands_.can_admit(1) && *progress * static_cast<float>(engine.time() - request->start + 1) >= 1) {
                 const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
                 admit(PlayerBreak{p.key(), at, true, hand}, {id, {at}}, *state);
                 request.reset();
             }
         }
         for (auto entity : view_.visible(id)) {
+            if (!commands_.can_admit(1)) break;
             if (taken.contains({level, entity})) continue;
             if (auto value = engine.entity(level, entity); value && pickup(id, *value)) taken.emplace(level, entity);
         }

@@ -162,7 +162,17 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out, co
             // apply must not become the next report's departure position.
             while (!reports.empty() && reports.front().admission < e.a) reports = reports.subspan(1);
             if (!reports.empty() && reports.front().admission == e.a) {
-                if (e.kind == command_applied) flight_report(engine, reports.front());
+                const auto& report = reports.front();
+                if (e.kind == command_applied) {
+                    if (report.flight) flight_report(engine, report);
+                } else if (const auto client = clients_.find(report.id); client != clients_.end()) {
+                    // Later reports of the turn may have ended where the client
+                    // believes to be. It still learns of the refused one.
+                    using enum ErrorCode;
+                    const auto error = static_cast<ErrorCode>(e.b);
+                    client->second.correction |= error == occupied || error == out_of_reach ||
+                                                 error == out_of_bounds || error == unloaded_chunk;
+                }
                 reports = reports.subspan(1);
                 continue;
             }

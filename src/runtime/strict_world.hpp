@@ -4,6 +4,7 @@
 #include <circuit/entity/identity_index.hpp>
 #include "projection.hpp"
 #include "ticket_levels.hpp"
+#include "tracked_map.hpp"
 #include "world_store.hpp"
 #include "../gameplay/item_travel.hpp"
 #include <circuit/gameplay/avatars.hpp>
@@ -46,7 +47,6 @@ struct StrictLevel {
     StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state);
     ColumnStore store;
     ColumnLevels loaded;
-    std::vector<ChunkPos> prior_inhabited;
     bool reconcile{true};
     bool tickets_changed{true};
     std::vector<ChunkPos> command_writes;
@@ -66,6 +66,8 @@ struct StrictLevel {
             const auto column = contracts::chunk_of(contracts::block_of(at));
             const auto* data = store.payload(column);
             if (!data) return;
+            // Only an unloaded column needs its mark before the change.
+            if (!store.generation(column)) store.touch(column);
             bool changed{};
             for (const auto& e : data->entities) changed |= accept(*e);
             if (changed) store.touch(column);
@@ -91,11 +93,11 @@ struct StrictLevel {
 // needs at most a one-column halo around a queried column.
 class StartLight final : public gameplay::LightWorld {
 public:
-    StartLight(const contracts::VersionBundle& bundle, DimensionId id, const LevelDump& level);
+    StartLight(const contracts::VersionBundle& bundle, DimensionId id, const ColumnStore& live);
     BlockState block(BlockPos pos) const override;
     bool loaded(ChunkPos chunk) const override;
     bool empty(ChunkPos chunk, std::int32_t section) const override;
-    void refresh(DimensionId id, const ChangeFeed& changes, const ColumnStore& live, Tick now);
+    void refresh(DimensionId id, const ChangeFeed& changes, const ColumnStore& live);
     const gameplay::LightField& around(ChunkPos chunk);
     void copy(ChunkPos chunk, std::vector<SectionLight>& out);
     [[nodiscard]] std::optional<std::uint32_t> coverage(ChunkPos pos) const {
@@ -145,9 +147,15 @@ public:
     const gameplay::StructurePrograms structure_programs;
     gameplay::PlacementBudget placement_budget{};
     std::vector<PlacementUpdate> placement_updates;
+    // The world and level headers at both ends of the last tick, or at its
+    // start while one is open. They leave out what the columns, inventories
+    // and maps hold; dump() adds it.
     WorldDump previous;
     WorldDump current;
-    ColumnReuseByLevel reuse{};
+    Published published;
+    [[nodiscard]] WorldDump dump() const;
+    [[nodiscard]] const MapData* saved_map(std::int32_t id) const { return maps.find(id); }
+    [[nodiscard]] std::optional<PlayerInventory> saved_player(PlayerKey key) const;
     std::string_view biome_at(DimensionId id, BlockPos pos) const;
     [[nodiscard]] bool has_spawn_costs() const noexcept override {
         const auto* terrain = spatial ? spatial->select(dimension()) : nullptr;
@@ -231,7 +239,8 @@ public:
 private:
     StrictLevel& active() const { return level(dimension()); }
     void restore(const WorldDump& initial);
-    [[nodiscard]] WorldDump snapshot(bool initial = false);
+    [[nodiscard]] WorldDump headers() const;
+    void publish();
     void root(Phase phase, std::uint64_t index);
     struct CommandState {
         explicit CommandState(gameplay::Rng rng) : weather(rng) {}
@@ -270,7 +279,7 @@ private:
     BlockState load_block(BlockPos pos) override;
     void write_block(BlockPos pos, BlockState state) override;
     std::int32_t game_rule(std::string_view name) override;
-    const gameplay::score_events::Roster* score_players() const noexcept override { return &inventories; }
+    const gameplay::score_events::Roster* score_players() const noexcept override { return &inventories.read(); }
     void report_score(gameplay::ScoreNotice change) override {
         const auto preceding = score_updates.size() + boss_updates.size() +
                                storage_updates.size() + placement_updates.size();
@@ -419,8 +428,8 @@ private:
     std::array<std::unique_ptr<StrictLevel>, contracts::dimension_count> levels;
     mutable std::array<std::unique_ptr<StartLight>, contracts::dimension_count> lights;
     gameplay::TicketSet tickets;
-    std::map<PlayerKey, PlayerInventory> inventories;
-    std::map<std::int32_t, MapData> maps;
+    TrackedMap<PlayerKey, PlayerInventory> inventories;
+    TrackedMap<std::int32_t, MapData> maps;
     Phase phase{};
     DimensionId phase_level{};
     std::uint64_t root_index{};

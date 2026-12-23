@@ -53,6 +53,8 @@ constexpr std::uint8_t spectator = 3;
 constexpr std::int32_t gliding = 1, crawling = 3, spinning = 4, crouching = 5;
 double eye_height(std::int32_t pose) { return pose == gliding || pose == crawling || pose == spinning ? 0.4 : pose == crouching ? 1.27 : 1.62; }
 double horizontal(Vec3 v) { return v.x * v.x + v.z * v.z; }
+constexpr double furthest_move = 100; // squared
+Vec3 between(Vec3 a, Vec3 b) { return {b.x - a.x, b.y - a.y, b.z - a.z}; }
 bool newer(const RuleContext& ctx) { return ctx.bundle().protocol >= 772; }
 void exhaust(PlayerAvatar& p, float amount) {
     // Include the final hit or the exhaustion applied earlier in a lethal tick.
@@ -109,11 +111,8 @@ Vec3 resolve(const Aabb& from, Vec3 delta, bool grounded, const physics::ShapeAt
 
 // Do not trap a player already inside a block. Reject new collisions in
 // creative too, and a horizontal discrepancy over 1/4 block in survival.
-bool blocked(RuleContext& ctx, const PlayerAvatar& p, Vec3 to, Vec3 delta, std::int32_t pose) {
+bool blocked(const PlayerAvatar& p, Vec3 to, Vec3 delta, std::int32_t pose, const physics::ShapeAt& shapes) {
     if (p.game_mode == spectator) return false;
-    const physics::ShapeAt shapes = [&](BlockPos b) {
-        return physics::collision_boxes(read(ctx, b), ctx.bundle().schema.content_release);
-    };
     const auto from = body(p.position, pose);
     if (survival_like(p.game_mode)) {
         const auto moved = resolve(from, delta, p.on_ground, shapes);
@@ -721,17 +720,24 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose p
 }
 } // namespace
 
+bool refuses(const PlayerAvatar& p, Vec3 to, std::int32_t pose, const physics::ShapeAt& shapes) {
+    const auto delta = between(p.position, to);
+    return delta.x * delta.x + delta.y * delta.y + delta.z * delta.z > furthest_move || blocked(p, to, delta, pose, shapes);
+}
+
 Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 to, float yaw, float pitch,
                   bool on_ground, bool sprinting, Pose pose) {
     if (p.living.dead || ctx.dimension() != p.dimension) return std::unexpected(ErrorCode::not_usable);
     if (!contracts::within_border(to) || std::abs(to.y) > 4096)
         return std::unexpected(ErrorCode::out_of_bounds);
     if (!std::isfinite(yaw) || !std::isfinite(pitch)) return std::unexpected(ErrorCode::invalid_argument);
-    const Vec3 delta{to.x - p.position.x, to.y - p.position.y, to.z - p.position.z};
+    const auto delta = between(p.position, to);
     const auto squared = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
-    if (squared > 100) return std::unexpected(ErrorCode::out_of_reach);
+    if (squared > furthest_move) return std::unexpected(ErrorCode::out_of_reach);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(to)))) return std::unexpected(ErrorCode::unloaded_chunk);
-    if (blocked(ctx, p, to, delta, pose.id())) return std::unexpected(ErrorCode::occupied);
+    if (blocked(p, to, delta, pose.id(), [&](BlockPos b) {
+            return physics::collision_boxes(read(ctx, b), ctx.bundle().schema.content_release);
+        })) return std::unexpected(ErrorCode::occupied);
 
     if (p.on_ground && !on_ground && delta.y > 0) {
         exhaust(p, sprinting ? 0.2f : 0.05f);

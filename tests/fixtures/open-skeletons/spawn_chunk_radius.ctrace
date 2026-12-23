@@ -1,0 +1,19 @@
+circuit-trace 2
+title Spawn chunks and spawnChunkRadius
+game-version 1.21.8
+source circuit_reference
+harness -
+mechanisms chunk_tickets
+gamerule spawnChunkRadius 2
+area 0 0 0 15 10 15
+ticks 160
+random-tick-speed 0
+changes none
+chunks observed
+load none
+observe -12 -12 12 12
+
+at 1 command gamerule spawnChunkRadius 0
+at 40 command gamerule spawnChunkRadius 3
+at 80 command gamerule spawnChunkRadius 1
+at 120 command gamerule spawnChunkRadius 2

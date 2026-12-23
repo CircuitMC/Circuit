@@ -579,7 +579,7 @@ void Sessions::hand_window(net::ConnId owner, Client& client, net::Outbox& out) 
     slots.reserve(player_slots);
     for (const auto& item : client.items) slots.push_back(stack(item));
     client.state = (client.state + 1) & 32767;
-    out.send(owner, wire_.container_content(0, client.state, slots, stack(client.cursor)));
+    send_contents(owner, client, 0, client.state, std::move(slots), stack(client.cursor), out);
 }
 
 void Sessions::mount_event(const TraceRecord& e, const runtime::Engine& engine,
@@ -767,13 +767,13 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             std::vector<server::WireStack> slots;
             slots.reserve(player_slots);
             for (const auto& stack_item : client.items) slots.push_back(stack(stack_item));
-            out.send(id, wire_.container_content(0, next(), slots, stack(client.cursor)));
+            send_contents(id, client, 0, next(), std::move(slots), stack(client.cursor), out);
         } else {
             // Creative copies leave the hand untouched. The server sends
             // each changed slot in inventory order, including a returned piece.
             for (std::uint8_t i = 5; i < player_slots; ++i)
                 if (std::ranges::find(use.changes, i, &AvatarView::EquipmentUse::Change::slot) != use.changes.end())
-                    out.send(id, wire_.container_slot(0, next(), i, stack(client.items[i])));
+                    if (!send_slot(id, client, 0, next(), i, stack(client.items[i]), out)) client.postponed.insert(i);
         }
         return true;
     };
@@ -1822,7 +1822,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                         if (!value.same_kind(entity->item().stack) || pack_stack(value) != packed)
                             throw std::logic_error("inconsistent grant stack");
                         client.state = (client.state + 1) & 32767;
-                        out.send(to, wire_.container_slot(0, client.state, static_cast<std::int16_t>(index), stack(value)));
+                        if (!send_slot(to, client, 0, client.state, index, stack(value), out)) client.postponed.insert(index);
                         client.hidden_slots[index] = value;
                     }
                     break;

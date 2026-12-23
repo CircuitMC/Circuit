@@ -26,6 +26,8 @@ public:
 class Filesystem {
 public:
     virtual ~Filesystem() = default;
+    // Creates `dir` and its missing parents. Their entries are durable when
+    // this returns.
     virtual Status create_directories(const Path& dir) = 0;
     // Creates or truncates the file, writes `data` and syncs the content.
     virtual Status write_file(const Path& file, std::span<const std::byte> data) = 0;
