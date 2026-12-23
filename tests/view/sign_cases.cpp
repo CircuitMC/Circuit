@@ -25,16 +25,21 @@ CIRCUIT_TEST("sign editor ownership and two-way updates are identical during fro
         const std::vector ids{h.packet("sound"), h.packet("block_entity_data"), h.packet("open_sign_editor")};
         for (int step = 0; step < 2; ++step) {
             const auto pos = protocol::WirePosition{target.x, target.y, target.z};
-            const auto expect = [&](bool send) {
+            // The engine cannot be read while a prefix is open. The receipt
+            // holds the sign then.
+            const auto expect = [&](bool send, const gameplay::SignRecord* staged = nullptr) {
                 const auto actor = h.selected(ids);
                 const auto observer = h.selected(bob, read, ids);
                 if (!send) {
                     require(actor.empty() && observer.empty(), "no repeated editor, sound or face update");
                     return;
                 }
-                const auto be = h.engine->block_entity(DimensionId::overworld, target);
-                require(be && *be && (*be)->sign, "new sign is available");
-                const auto& board = *(*be)->sign;
+                gameplay::SignRecord found;
+                if (staged) found = *staged;
+                else if (const auto be = h.engine->block_entity(DimensionId::overworld, target); be && *be && (*be)->sign)
+                    found = (*be)->sign;
+                require(bool(found), "new sign is available");
+                const auto& board = *found;
                 const auto tag = server::sign_data(board, h.bundle.protocol);
                 const auto tile = h.wire.block_entity_data(pos, 7, tag);
                 if (!step) {
@@ -93,7 +98,7 @@ CIRCUIT_TEST("sign editor ownership and two-way updates are identical during fro
             for (int pass : {0, 1}) {
                 h.sessions.publish(*closed, h.out);
                 h.out.flush();
-                expect(!pass);
+                expect(!pass, &receipt.signs.begin()->second);
             }
             h.engine->advance({});
             h.sessions.publish(*h.engine, h.out);

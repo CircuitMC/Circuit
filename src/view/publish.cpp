@@ -1245,6 +1245,15 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         a.glide_replies.clear();
     };
     view_.publish(engine, out, [&](const auto& batch) {
+        // An editor opens, and a sign sounds, while the use runs. The tile
+        // follows with the block changes at the end of the tick.
+        if (advanced && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
+            const auto& events = engine.events();
+            for (std::size_t i = prefix_ ? prefix_->records : 0;
+                 i < events.size() && events[i].key.phase == Phase::commands; ++i)
+                if (events[i].kind == TraceKind::sign_open || events[i].kind == TraceKind::sign_action)
+                    play_sign(events[i], out);
+        }
         blocks(engine, out, batch, pistons, cages, buckets);
         participants(batch, out);
     }, [&] {
