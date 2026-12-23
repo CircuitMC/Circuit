@@ -294,6 +294,14 @@ void removed(RuleContext& ctx, EntityId id) {
     }
 }
 
+Vec3 seat_of(const Entity& hull, const Entity& rider) {
+    if (hull.jockey() == rider.id) return mounts::jockey_seat(hull);
+    if (hull.kind == EntityKind::minecart) return rail_passenger(hull, rider.kind);
+    auto feet = hull.position;
+    feet.y += hull.boat().raft() ? .5 : .1875;
+    return feet;
+}
+
 void follow(RuleContext& ctx, EntityId passenger) {
     const auto vehicle = ctx.vehicle_of(passenger);
     if (!vehicle.value) return;
@@ -305,9 +313,7 @@ void follow(RuleContext& ctx, EntityId passenger) {
     if (horseman ? !mounts::adult(*hull) || !mounts::valid_jockey(*hull, *body) :
                     !can_carry(*body, hull->kind == EntityKind::minecart)) return removed(ctx, passenger);
     const auto from = chunk_of(block_of(body->position));
-    auto feet = horseman ? mounts::jockey_seat(*hull) : hull->position;
-    if (hull->kind == EntityKind::minecart) feet = rail_passenger(*hull, body->kind);
-    else if (!horseman) feet.y += hull->boat().raft() ? .5 : .1875;
+    const auto feet = seat_of(*hull, *body);
     const auto cell = block_of(feet);
     if (!ctx.world().contains_position_y(feet.y)) return removed(ctx, passenger);
     const auto to = chunk_of(cell);
