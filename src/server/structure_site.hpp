@@ -39,6 +39,7 @@ public:
         const auto& field = ground_->biomes();
         return field ? field->palette() : std::span{&plains_, 1};
     }
+    [[nodiscard]] bool fixed() const noexcept { return palette().size() == 1; }
     std::string_view biome(int qx, int qy, int qz) const {
         const auto& source = ground_->biomes();
         if (!source) return plains_;

@@ -112,7 +112,8 @@ public:
 
     StructureRegistry run(std::uint64_t seed, contracts::DimensionId dimension,
                           std::span<const std::string> possible, const gameplay::StructureLayout::BiomeAt& source,
-                          std::optional<std::span<const std::string>> overrides) {
+                          std::optional<std::span<const std::string>> overrides,
+                          const gameplay::StructureLayout::Rings& rings) {
         using gameplay::StructureSettings;
         if (possible.empty() || possible.size() > 4096 || (overrides && dimension != contracts::DimensionId::overworld))
             bad("invalid dimension or biome palette");
@@ -162,7 +163,7 @@ public:
             }
             sets.push_back(std::move(set));
         }
-        auto compiled = gameplay::StructureLayout::compile(seed, dimension, std::move(sets), source);
+        auto compiled = gameplay::StructureLayout::compile(seed, dimension, std::move(sets), source, rings);
         if (!compiled) bad(compiled.error());
         out_.layout = std::move(*compiled);
         return std::move(out_);
@@ -173,9 +174,9 @@ public:
 std::expected<StructureRegistry, std::string> compile_structure_registry(
     const data::DataPacks& packs, std::uint64_t seed, contracts::DimensionId dimension,
     std::span<const std::string> possible_biomes, const gameplay::StructureLayout::BiomeAt& source,
-    std::optional<std::span<const std::string>> overrides) {
+    std::optional<std::span<const std::string>> overrides, const gameplay::StructureLayout::Rings& rings) {
     try {
-        return Compiler(packs).run(seed, dimension, possible_biomes, source, overrides);
+        return Compiler(packs).run(seed, dimension, possible_biomes, source, overrides, rings);
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());
     }
