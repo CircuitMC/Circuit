@@ -1,0 +1,1256 @@
+circuit-trace 2
+title Vines spreading in random ticks
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms random_ticks plants
+area 0 0 0 15 15 15
+ticks 400
+changes ordered
+entities observed
+rng observed
+gamerule randomTickSpeed 300
+
+at 0 set 0 0 0 minecraft:stone
+at 0 set 0 0 1 minecraft:stone
+at 0 set 0 0 2 minecraft:stone
+at 0 set 0 0 3 minecraft:stone
+at 0 set 0 0 4 minecraft:stone
+at 0 set 0 0 5 minecraft:stone
+at 0 set 0 0 6 minecraft:stone
+at 0 set 0 0 7 minecraft:stone
+at 0 set 0 0 8 minecraft:stone
+at 0 set 0 0 9 minecraft:stone
+at 0 set 0 0 10 minecraft:stone
+at 0 set 0 0 11 minecraft:stone
+at 0 set 0 0 12 minecraft:stone
+at 0 set 0 0 13 minecraft:stone
+at 0 set 0 0 14 minecraft:stone
+at 0 set 0 0 15 minecraft:stone
+at 0 set 1 0 0 minecraft:stone
+at 0 set 1 0 1 minecraft:stone
+at 0 set 1 0 2 minecraft:stone
+at 0 set 1 0 3 minecraft:stone
+at 0 set 1 0 4 minecraft:stone
+at 0 set 1 0 5 minecraft:stone
+at 0 set 1 0 6 minecraft:stone
+at 0 set 1 0 7 minecraft:stone
+at 0 set 1 0 8 minecraft:stone
+at 0 set 1 0 9 minecraft:stone
+at 0 set 1 0 10 minecraft:stone
+at 0 set 1 0 11 minecraft:stone
+at 0 set 1 0 12 minecraft:stone
+at 0 set 1 0 13 minecraft:stone
+at 0 set 1 0 14 minecraft:stone
+at 0 set 1 0 15 minecraft:stone
+at 0 set 2 0 0 minecraft:stone
+at 0 set 2 0 1 minecraft:stone
+at 0 set 2 0 2 minecraft:stone
+at 0 set 2 0 3 minecraft:stone
+at 0 set 2 0 4 minecraft:stone
+at 0 set 2 0 5 minecraft:stone
+at 0 set 2 0 6 minecraft:stone
+at 0 set 2 0 7 minecraft:stone
+at 0 set 2 0 8 minecraft:stone
+at 0 set 2 0 9 minecraft:stone
+at 0 set 2 0 10 minecraft:stone
+at 0 set 2 0 11 minecraft:stone
+at 0 set 2 0 12 minecraft:stone
+at 0 set 2 0 13 minecraft:stone
+at 0 set 2 0 14 minecraft:stone
+at 0 set 2 0 15 minecraft:stone
+at 0 set 3 0 0 minecraft:stone
+at 0 set 3 0 1 minecraft:stone
+at 0 set 3 0 2 minecraft:stone
+at 0 set 3 0 3 minecraft:stone
+at 0 set 3 0 4 minecraft:stone
+at 0 set 3 0 5 minecraft:stone
+at 0 set 3 0 6 minecraft:stone
+at 0 set 3 0 7 minecraft:stone
+at 0 set 3 0 8 minecraft:stone
+at 0 set 3 0 9 minecraft:stone
+at 0 set 3 0 10 minecraft:stone
+at 0 set 3 0 11 minecraft:stone
+at 0 set 3 0 12 minecraft:stone
+at 0 set 3 0 13 minecraft:stone
+at 0 set 3 0 14 minecraft:stone
+at 0 set 3 0 15 minecraft:stone
+at 0 set 4 0 0 minecraft:stone
+at 0 set 4 0 1 minecraft:stone
+at 0 set 4 0 2 minecraft:stone
+at 0 set 4 0 3 minecraft:stone
+at 0 set 4 0 4 minecraft:stone
+at 0 set 4 0 5 minecraft:stone
+at 0 set 4 0 6 minecraft:stone
+at 0 set 4 0 7 minecraft:stone
+at 0 set 4 0 8 minecraft:stone
+at 0 set 4 0 9 minecraft:stone
+at 0 set 4 0 10 minecraft:stone
+at 0 set 4 0 11 minecraft:stone
+at 0 set 4 0 12 minecraft:stone
+at 0 set 4 0 13 minecraft:stone
+at 0 set 4 0 14 minecraft:stone
+at 0 set 4 0 15 minecraft:stone
+at 0 set 5 0 0 minecraft:stone
+at 0 set 5 0 1 minecraft:stone
+at 0 set 5 0 2 minecraft:stone
+at 0 set 5 0 3 minecraft:stone
+at 0 set 5 0 4 minecraft:stone
+at 0 set 5 0 5 minecraft:stone
+at 0 set 5 0 6 minecraft:stone
+at 0 set 5 0 7 minecraft:stone
+at 0 set 5 0 8 minecraft:stone
+at 0 set 5 0 9 minecraft:stone
+at 0 set 5 0 10 minecraft:stone
+at 0 set 5 0 11 minecraft:stone
+at 0 set 5 0 12 minecraft:stone
+at 0 set 5 0 13 minecraft:stone
+at 0 set 5 0 14 minecraft:stone
+at 0 set 5 0 15 minecraft:stone
+at 0 set 6 0 0 minecraft:stone
+at 0 set 6 0 1 minecraft:stone
+at 0 set 6 0 2 minecraft:stone
+at 0 set 6 0 3 minecraft:stone
+at 0 set 6 0 4 minecraft:stone
+at 0 set 6 0 5 minecraft:stone
+at 0 set 6 0 6 minecraft:stone
+at 0 set 6 0 7 minecraft:stone
+at 0 set 6 0 8 minecraft:stone
+at 0 set 6 0 9 minecraft:stone
+at 0 set 6 0 10 minecraft:stone
+at 0 set 6 0 11 minecraft:stone
+at 0 set 6 0 12 minecraft:stone
+at 0 set 6 0 13 minecraft:stone
+at 0 set 6 0 14 minecraft:stone
+at 0 set 6 0 15 minecraft:stone
+at 0 set 7 0 0 minecraft:stone
+at 0 set 7 0 1 minecraft:stone
+at 0 set 7 0 2 minecraft:stone
+at 0 set 7 0 3 minecraft:stone
+at 0 set 7 0 4 minecraft:stone
+at 0 set 7 0 5 minecraft:stone
+at 0 set 7 0 6 minecraft:stone
+at 0 set 7 0 7 minecraft:stone
+at 0 set 7 0 8 minecraft:stone
+at 0 set 7 0 9 minecraft:stone
+at 0 set 7 0 10 minecraft:stone
+at 0 set 7 0 11 minecraft:stone
+at 0 set 7 0 12 minecraft:stone
+at 0 set 7 0 13 minecraft:stone
+at 0 set 7 0 14 minecraft:stone
+at 0 set 7 0 15 minecraft:stone
+at 0 set 8 0 0 minecraft:stone
+at 0 set 8 0 1 minecraft:stone
+at 0 set 8 0 2 minecraft:stone
+at 0 set 8 0 3 minecraft:stone
+at 0 set 8 0 4 minecraft:stone
+at 0 set 8 0 5 minecraft:stone
+at 0 set 8 0 6 minecraft:stone
+at 0 set 8 0 7 minecraft:stone
+at 0 set 8 0 8 minecraft:stone
+at 0 set 8 0 9 minecraft:stone
+at 0 set 8 0 10 minecraft:stone
+at 0 set 8 0 11 minecraft:stone
+at 0 set 8 0 12 minecraft:stone
+at 0 set 8 0 13 minecraft:stone
+at 0 set 8 0 14 minecraft:stone
+at 0 set 8 0 15 minecraft:stone
+at 0 set 9 0 0 minecraft:stone
+at 0 set 9 0 1 minecraft:stone
+at 0 set 9 0 2 minecraft:stone
+at 0 set 9 0 3 minecraft:stone
+at 0 set 9 0 4 minecraft:stone
+at 0 set 9 0 5 minecraft:stone
+at 0 set 9 0 6 minecraft:stone
+at 0 set 9 0 7 minecraft:stone
+at 0 set 9 0 8 minecraft:stone
+at 0 set 9 0 9 minecraft:stone
+at 0 set 9 0 10 minecraft:stone
+at 0 set 9 0 11 minecraft:stone
+at 0 set 9 0 12 minecraft:stone
+at 0 set 9 0 13 minecraft:stone
+at 0 set 9 0 14 minecraft:stone
+at 0 set 9 0 15 minecraft:stone
+at 0 set 10 0 0 minecraft:stone
+at 0 set 10 0 1 minecraft:stone
+at 0 set 10 0 2 minecraft:stone
+at 0 set 10 0 3 minecraft:stone
+at 0 set 10 0 4 minecraft:stone
+at 0 set 10 0 5 minecraft:stone
+at 0 set 10 0 6 minecraft:stone
+at 0 set 10 0 7 minecraft:stone
+at 0 set 10 0 8 minecraft:stone
+at 0 set 10 0 9 minecraft:stone
+at 0 set 10 0 10 minecraft:stone
+at 0 set 10 0 11 minecraft:stone
+at 0 set 10 0 12 minecraft:stone
+at 0 set 10 0 13 minecraft:stone
+at 0 set 10 0 14 minecraft:stone
+at 0 set 10 0 15 minecraft:stone
+at 0 set 11 0 0 minecraft:stone
+at 0 set 11 0 1 minecraft:stone
+at 0 set 11 0 2 minecraft:stone
+at 0 set 11 0 3 minecraft:stone
+at 0 set 11 0 4 minecraft:stone
+at 0 set 11 0 5 minecraft:stone
+at 0 set 11 0 6 minecraft:stone
+at 0 set 11 0 7 minecraft:stone
+at 0 set 11 0 8 minecraft:stone
+at 0 set 11 0 9 minecraft:stone
+at 0 set 11 0 10 minecraft:stone
+at 0 set 11 0 11 minecraft:stone
+at 0 set 11 0 12 minecraft:stone
+at 0 set 11 0 13 minecraft:stone
+at 0 set 11 0 14 minecraft:stone
+at 0 set 11 0 15 minecraft:stone
+at 0 set 12 0 0 minecraft:stone
+at 0 set 12 0 1 minecraft:stone
+at 0 set 12 0 2 minecraft:stone
+at 0 set 12 0 3 minecraft:stone
+at 0 set 12 0 4 minecraft:stone
+at 0 set 12 0 5 minecraft:stone
+at 0 set 12 0 6 minecraft:stone
+at 0 set 12 0 7 minecraft:stone
+at 0 set 12 0 8 minecraft:stone
+at 0 set 12 0 9 minecraft:stone
+at 0 set 12 0 10 minecraft:stone
+at 0 set 12 0 11 minecraft:stone
+at 0 set 12 0 12 minecraft:stone
+at 0 set 12 0 13 minecraft:stone
+at 0 set 12 0 14 minecraft:stone
+at 0 set 12 0 15 minecraft:stone
+at 0 set 13 0 0 minecraft:stone
+at 0 set 13 0 1 minecraft:stone
+at 0 set 13 0 2 minecraft:stone
+at 0 set 13 0 3 minecraft:stone
+at 0 set 13 0 4 minecraft:stone
+at 0 set 13 0 5 minecraft:stone
+at 0 set 13 0 6 minecraft:stone
+at 0 set 13 0 7 minecraft:stone
+at 0 set 13 0 8 minecraft:stone
+at 0 set 13 0 9 minecraft:stone
+at 0 set 13 0 10 minecraft:stone
+at 0 set 13 0 11 minecraft:stone
+at 0 set 13 0 12 minecraft:stone
+at 0 set 13 0 13 minecraft:stone
+at 0 set 13 0 14 minecraft:stone
+at 0 set 13 0 15 minecraft:stone
+at 0 set 14 0 0 minecraft:stone
+at 0 set 14 0 1 minecraft:stone
+at 0 set 14 0 2 minecraft:stone
+at 0 set 14 0 3 minecraft:stone
+at 0 set 14 0 4 minecraft:stone
+at 0 set 14 0 5 minecraft:stone
+at 0 set 14 0 6 minecraft:stone
+at 0 set 14 0 7 minecraft:stone
+at 0 set 14 0 8 minecraft:stone
+at 0 set 14 0 9 minecraft:stone
+at 0 set 14 0 10 minecraft:stone
+at 0 set 14 0 11 minecraft:stone
+at 0 set 14 0 12 minecraft:stone
+at 0 set 14 0 13 minecraft:stone
+at 0 set 14 0 14 minecraft:stone
+at 0 set 14 0 15 minecraft:stone
+at 0 set 15 0 0 minecraft:stone
+at 0 set 15 0 1 minecraft:stone
+at 0 set 15 0 2 minecraft:stone
+at 0 set 15 0 3 minecraft:stone
+at 0 set 15 0 4 minecraft:stone
+at 0 set 15 0 5 minecraft:stone
+at 0 set 15 0 6 minecraft:stone
+at 0 set 15 0 7 minecraft:stone
+at 0 set 15 0 8 minecraft:stone
+at 0 set 15 0 9 minecraft:stone
+at 0 set 15 0 10 minecraft:stone
+at 0 set 15 0 11 minecraft:stone
+at 0 set 15 0 12 minecraft:stone
+at 0 set 15 0 13 minecraft:stone
+at 0 set 15 0 14 minecraft:stone
+at 0 set 15 0 15 minecraft:stone
+at 0 set 4 3 4 minecraft:stone
+at 0 set 4 4 4 minecraft:stone
+at 0 set 4 5 4 minecraft:stone
+at 0 set 4 6 4 minecraft:stone
+at 0 set 4 7 4 minecraft:stone
+at 0 set 4 8 4 minecraft:stone
+at 0 set 4 9 4 minecraft:stone
+at 0 set 5 3 4 minecraft:stone
+at 0 set 5 4 4 minecraft:stone
+at 0 set 5 5 4 minecraft:stone
+at 0 set 5 6 4 minecraft:stone
+at 0 set 5 7 4 minecraft:stone
+at 0 set 5 8 4 minecraft:stone
+at 0 set 5 9 4 minecraft:stone
+at 0 set 6 3 4 minecraft:stone
+at 0 set 6 4 4 minecraft:stone
+at 0 set 6 5 4 minecraft:stone
+at 0 set 6 6 4 minecraft:stone
+at 0 set 6 7 4 minecraft:stone
+at 0 set 6 8 4 minecraft:stone
+at 0 set 6 9 4 minecraft:stone
+at 0 set 7 3 4 minecraft:stone
+at 0 set 7 4 4 minecraft:stone
+at 0 set 7 5 4 minecraft:stone
+at 0 set 7 6 4 minecraft:stone
+at 0 set 7 7 4 minecraft:stone
+at 0 set 7 8 4 minecraft:stone
+at 0 set 7 9 4 minecraft:stone
+at 0 set 8 3 4 minecraft:stone
+at 0 set 8 4 4 minecraft:stone
+at 0 set 8 5 4 minecraft:stone
+at 0 set 8 6 4 minecraft:stone
+at 0 set 8 7 4 minecraft:stone
+at 0 set 8 8 4 minecraft:stone
+at 0 set 8 9 4 minecraft:stone
+at 0 set 9 3 4 minecraft:stone
+at 0 set 9 4 4 minecraft:stone
+at 0 set 9 5 4 minecraft:stone
+at 0 set 9 6 4 minecraft:stone
+at 0 set 9 7 4 minecraft:stone
+at 0 set 9 8 4 minecraft:stone
+at 0 set 9 9 4 minecraft:stone
+at 0 set 10 3 4 minecraft:stone
+at 0 set 10 4 4 minecraft:stone
+at 0 set 10 5 4 minecraft:stone
+at 0 set 10 6 4 minecraft:stone
+at 0 set 10 7 4 minecraft:stone
+at 0 set 10 8 4 minecraft:stone
+at 0 set 10 9 4 minecraft:stone
+at 0 set 11 3 4 minecraft:stone
+at 0 set 11 4 4 minecraft:stone
+at 0 set 11 5 4 minecraft:stone
+at 0 set 11 6 4 minecraft:stone
+at 0 set 11 7 4 minecraft:stone
+at 0 set 11 8 4 minecraft:stone
+at 0 set 11 9 4 minecraft:stone
+at 0 set 4 3 5 minecraft:stone
+at 0 set 4 3 6 minecraft:stone
+at 0 set 4 3 7 minecraft:stone
+at 0 set 4 3 8 minecraft:stone
+at 0 set 4 3 9 minecraft:stone
+at 0 set 4 3 10 minecraft:stone
+at 0 set 4 3 11 minecraft:stone
+at 0 set 4 4 5 minecraft:stone
+at 0 set 4 4 6 minecraft:stone
+at 0 set 4 4 7 minecraft:stone
+at 0 set 4 4 8 minecraft:stone
+at 0 set 4 4 9 minecraft:stone
+at 0 set 4 4 10 minecraft:stone
+at 0 set 4 4 11 minecraft:stone
+at 0 set 4 5 5 minecraft:stone
+at 0 set 4 5 6 minecraft:stone
+at 0 set 4 5 7 minecraft:stone
+at 0 set 4 5 8 minecraft:stone
+at 0 set 4 5 9 minecraft:stone
+at 0 set 4 5 10 minecraft:stone
+at 0 set 4 5 11 minecraft:stone
+at 0 set 4 6 5 minecraft:stone
+at 0 set 4 6 6 minecraft:stone
+at 0 set 4 6 7 minecraft:stone
+at 0 set 4 6 8 minecraft:stone
+at 0 set 4 6 9 minecraft:stone
+at 0 set 4 6 10 minecraft:stone
+at 0 set 4 6 11 minecraft:stone
+at 0 set 4 7 5 minecraft:stone
+at 0 set 4 7 6 minecraft:stone
+at 0 set 4 7 7 minecraft:stone
+at 0 set 4 7 8 minecraft:stone
+at 0 set 4 7 9 minecraft:stone
+at 0 set 4 7 10 minecraft:stone
+at 0 set 4 7 11 minecraft:stone
+at 0 set 4 8 5 minecraft:stone
+at 0 set 4 8 6 minecraft:stone
+at 0 set 4 8 7 minecraft:stone
+at 0 set 4 8 8 minecraft:stone
+at 0 set 4 8 9 minecraft:stone
+at 0 set 4 8 10 minecraft:stone
+at 0 set 4 8 11 minecraft:stone
+at 0 set 4 9 5 minecraft:stone
+at 0 set 4 9 6 minecraft:stone
+at 0 set 4 9 7 minecraft:stone
+at 0 set 4 9 8 minecraft:stone
+at 0 set 4 9 9 minecraft:stone
+at 0 set 4 9 10 minecraft:stone
+at 0 set 4 9 11 minecraft:stone
+at 0 set 4 10 4 minecraft:stone
+at 0 set 4 10 5 minecraft:stone
+at 0 set 4 10 6 minecraft:stone
+at 0 set 4 10 7 minecraft:stone
+at 0 set 4 10 8 minecraft:stone
+at 0 set 4 10 9 minecraft:stone
+at 0 set 4 10 10 minecraft:stone
+at 0 set 4 10 11 minecraft:stone
+at 0 set 5 10 4 minecraft:stone
+at 0 set 5 10 5 minecraft:stone
+at 0 set 5 10 6 minecraft:stone
+at 0 set 5 10 7 minecraft:stone
+at 0 set 5 10 8 minecraft:stone
+at 0 set 5 10 9 minecraft:stone
+at 0 set 5 10 10 minecraft:stone
+at 0 set 5 10 11 minecraft:stone
+at 0 set 6 10 4 minecraft:stone
+at 0 set 6 10 5 minecraft:stone
+at 0 set 6 10 6 minecraft:stone
+at 0 set 6 10 7 minecraft:stone
+at 0 set 6 10 8 minecraft:stone
+at 0 set 6 10 9 minecraft:stone
+at 0 set 6 10 10 minecraft:stone
+at 0 set 6 10 11 minecraft:stone
+at 0 set 7 10 4 minecraft:stone
+at 0 set 7 10 5 minecraft:stone
+at 0 set 7 10 6 minecraft:stone
+at 0 set 7 10 7 minecraft:stone
+at 0 set 7 10 8 minecraft:stone
+at 0 set 7 10 9 minecraft:stone
+at 0 set 7 10 10 minecraft:stone
+at 0 set 7 10 11 minecraft:stone
+at 0 set 8 10 4 minecraft:stone
+at 0 set 8 10 5 minecraft:stone
+at 0 set 8 10 6 minecraft:stone
+at 0 set 8 10 7 minecraft:stone
+at 0 set 8 10 8 minecraft:stone
+at 0 set 8 10 9 minecraft:stone
+at 0 set 8 10 10 minecraft:stone
+at 0 set 8 10 11 minecraft:stone
+at 0 set 9 10 4 minecraft:stone
+at 0 set 9 10 5 minecraft:stone
+at 0 set 9 10 6 minecraft:stone
+at 0 set 9 10 7 minecraft:stone
+at 0 set 9 10 8 minecraft:stone
+at 0 set 9 10 9 minecraft:stone
+at 0 set 9 10 10 minecraft:stone
+at 0 set 9 10 11 minecraft:stone
+at 0 set 10 10 4 minecraft:stone
+at 0 set 10 10 5 minecraft:stone
+at 0 set 10 10 6 minecraft:stone
+at 0 set 10 10 7 minecraft:stone
+at 0 set 10 10 8 minecraft:stone
+at 0 set 10 10 9 minecraft:stone
+at 0 set 10 10 10 minecraft:stone
+at 0 set 10 10 11 minecraft:stone
+at 0 set 11 10 4 minecraft:stone
+at 0 set 11 10 5 minecraft:stone
+at 0 set 11 10 6 minecraft:stone
+at 0 set 11 10 7 minecraft:stone
+at 0 set 11 10 8 minecraft:stone
+at 0 set 11 10 9 minecraft:stone
+at 0 set 11 10 10 minecraft:stone
+at 0 set 11 10 11 minecraft:stone
+at 0 set 7 6 5 minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 0 set 5 6 9 minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 0 set 9 9 9 minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 0 set 7 6 3 minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+draws 0 random_ticks level 2700
+
+draws 1 random_ticks level 2700
+
+draws 2 random_ticks level 2700
+
+draws 3 random_ticks level 2700
+
+draws 4 random_ticks level 2700
+
+change 5 random_ticks 8 6 3 minecraft:air minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+draws 5 random_ticks level 2702
+
+draws 6 random_ticks level 2701
+
+draws 7 random_ticks level 2700
+
+draws 8 random_ticks level 2701
+
+draws 9 random_ticks level 2701
+
+draws 10 random_ticks level 2700
+
+draws 11 random_ticks level 2701
+
+draws 12 random_ticks level 2701
+
+draws 13 random_ticks level 2700
+
+draws 14 random_ticks level 2703
+
+draws 15 random_ticks level 2700
+
+draws 16 random_ticks level 2701
+
+draws 17 random_ticks level 2701
+
+draws 18 random_ticks level 2700
+
+draws 19 random_ticks level 2702
+
+draws 20 random_ticks level 2700
+
+draws 21 random_ticks level 2701
+
+draws 22 random_ticks level 2701
+
+draws 23 random_ticks level 2700
+
+draws 24 random_ticks level 2700
+
+draws 25 random_ticks level 2700
+
+draws 26 random_ticks level 2700
+
+draws 27 random_ticks level 2700
+
+draws 28 random_ticks level 2701
+
+draws 29 random_ticks level 2707
+
+draws 30 random_ticks level 2700
+
+draws 31 random_ticks level 2700
+
+draws 32 random_ticks level 2700
+
+draws 33 random_ticks level 2700
+
+change 34 random_ticks 5 7 9 minecraft:air minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+draws 34 random_ticks level 2706
+
+draws 35 random_ticks level 2701
+
+draws 36 random_ticks level 2701
+
+draws 37 random_ticks level 2700
+
+draws 38 random_ticks level 2702
+
+change 39 random_ticks 7 5 3 minecraft:air minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+draws 39 random_ticks level 2706
+
+draws 40 random_ticks level 2700
+
+draws 41 random_ticks level 2700
+
+change 42 random_ticks 8 5 3 minecraft:air minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+draws 42 random_ticks level 2707
+
+draws 43 random_ticks level 2701
+
+draws 44 random_ticks level 2700
+
+draws 45 random_ticks level 2700
+
+draws 46 random_ticks level 2700
+
+draws 47 random_ticks level 2705
+
+draws 48 random_ticks level 2700
+
+draws 49 random_ticks level 2701
+
+draws 50 random_ticks level 2700
+
+draws 51 random_ticks level 2700
+
+draws 52 random_ticks level 2702
+
+draws 53 random_ticks level 2700
+
+draws 54 random_ticks level 2701
+
+draws 55 random_ticks level 2700
+
+draws 56 random_ticks level 2700
+
+draws 57 random_ticks level 2700
+
+draws 58 random_ticks level 2700
+
+draws 59 random_ticks level 2700
+
+draws 60 random_ticks level 2700
+
+draws 61 random_ticks level 2700
+
+draws 62 random_ticks level 2702
+
+draws 63 random_ticks level 2701
+
+draws 64 random_ticks level 2700
+
+draws 65 random_ticks level 2701
+
+draws 66 random_ticks level 2700
+
+draws 67 random_ticks level 2701
+
+draws 68 random_ticks level 2701
+
+draws 69 random_ticks level 2700
+
+draws 70 random_ticks level 2703
+
+draws 71 random_ticks level 2700
+
+draws 72 random_ticks level 2700
+
+draws 73 random_ticks level 2700
+
+draws 74 random_ticks level 2702
+
+draws 75 random_ticks level 2700
+
+draws 76 random_ticks level 2702
+
+draws 77 random_ticks level 2702
+
+draws 78 random_ticks level 2700
+
+draws 79 random_ticks level 2700
+
+draws 80 random_ticks level 2701
+
+draws 81 random_ticks level 2702
+
+draws 82 random_ticks level 2700
+
+draws 83 random_ticks level 2700
+
+draws 84 random_ticks level 2700
+
+draws 85 random_ticks level 2702
+
+draws 86 random_ticks level 2701
+
+draws 87 random_ticks level 2700
+
+draws 88 random_ticks level 2700
+
+draws 89 random_ticks level 2700
+
+draws 90 random_ticks level 2700
+
+draws 91 random_ticks level 2700
+
+draws 92 random_ticks level 2704
+
+draws 93 random_ticks level 2700
+
+draws 94 random_ticks level 2700
+
+draws 95 random_ticks level 2704
+
+draws 96 random_ticks level 2700
+
+draws 97 random_ticks level 2702
+
+draws 98 random_ticks level 2701
+
+draws 99 random_ticks level 2700
+
+draws 100 random_ticks level 2701
+
+draws 101 random_ticks level 2700
+
+draws 102 random_ticks level 2700
+
+draws 103 random_ticks level 2707
+
+draws 104 random_ticks level 2701
+
+draws 105 random_ticks level 2700
+
+draws 106 random_ticks level 2700
+
+draws 107 random_ticks level 2702
+
+draws 108 random_ticks level 2701
+
+draws 109 random_ticks level 2700
+
+draws 110 random_ticks level 2700
+
+draws 111 random_ticks level 2701
+
+draws 112 random_ticks level 2700
+
+draws 113 random_ticks level 2700
+
+draws 114 random_ticks level 2700
+
+draws 115 random_ticks level 2700
+
+draws 116 random_ticks level 2700
+
+draws 117 random_ticks level 2701
+
+draws 118 random_ticks level 2700
+
+draws 119 random_ticks level 2701
+
+draws 120 random_ticks level 2701
+
+draws 121 random_ticks level 2700
+
+draws 122 random_ticks level 2700
+
+draws 123 random_ticks level 2700
+
+draws 124 random_ticks level 2700
+
+draws 125 random_ticks level 2702
+
+draws 126 random_ticks level 2701
+
+draws 127 random_ticks level 2700
+
+draws 128 random_ticks level 2700
+
+draws 129 random_ticks level 2700
+
+draws 130 random_ticks level 2703
+
+draws 131 random_ticks level 2703
+
+draws 132 random_ticks level 2701
+
+draws 133 random_ticks level 2700
+
+draws 134 random_ticks level 2700
+
+draws 135 random_ticks level 2702
+
+draws 136 random_ticks level 2700
+
+draws 137 random_ticks level 2701
+
+draws 138 random_ticks level 2701
+
+draws 139 random_ticks level 2700
+
+change 140 random_ticks 8 4 3 minecraft:air minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+draws 140 random_ticks level 2707
+
+draws 141 random_ticks level 2701
+
+draws 142 random_ticks level 2700
+
+draws 143 random_ticks level 2700
+
+draws 144 random_ticks level 2707
+
+draws 145 random_ticks level 2702
+
+draws 146 random_ticks level 2701
+
+draws 147 random_ticks level 2700
+
+draws 148 random_ticks level 2700
+
+draws 149 random_ticks level 2701
+
+draws 150 random_ticks level 2700
+
+draws 151 random_ticks level 2700
+
+draws 152 random_ticks level 2700
+
+draws 153 random_ticks level 2700
+
+draws 154 random_ticks level 2702
+
+draws 155 random_ticks level 2700
+
+draws 156 random_ticks level 2700
+
+draws 157 random_ticks level 2701
+
+draws 158 random_ticks level 2703
+
+change 159 random_ticks 8 3 3 minecraft:air minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+draws 159 random_ticks level 2708
+
+draws 160 random_ticks level 2700
+
+draws 161 random_ticks level 2700
+
+draws 162 random_ticks level 2701
+
+draws 163 random_ticks level 2701
+
+draws 164 random_ticks level 2701
+
+draws 165 random_ticks level 2700
+
+draws 166 random_ticks level 2703
+
+draws 167 random_ticks level 2703
+
+draws 168 random_ticks level 2706
+
+draws 169 random_ticks level 2700
+
+draws 170 random_ticks level 2701
+
+draws 171 random_ticks level 2701
+
+draws 172 random_ticks level 2704
+
+draws 173 random_ticks level 2702
+
+draws 174 random_ticks level 2700
+
+draws 175 random_ticks level 2701
+
+draws 176 random_ticks level 2701
+
+draws 177 random_ticks level 2702
+
+draws 178 random_ticks level 2700
+
+draws 179 random_ticks level 2700
+
+draws 180 random_ticks level 2702
+
+change 181 random_ticks 8 2 3 minecraft:air minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+draws 181 random_ticks level 2706
+
+draws 182 random_ticks level 2702
+
+draws 183 random_ticks level 2702
+
+draws 184 random_ticks level 2700
+
+draws 185 random_ticks level 2700
+
+draws 186 random_ticks level 2700
+
+draws 187 random_ticks level 2700
+
+draws 188 random_ticks level 2700
+
+draws 189 random_ticks level 2707
+
+draws 190 random_ticks level 2704
+
+draws 191 random_ticks level 2702
+
+draws 192 random_ticks level 2700
+
+draws 193 random_ticks level 2700
+
+draws 194 random_ticks level 2700
+
+draws 195 random_ticks level 2700
+
+draws 196 random_ticks level 2701
+
+draws 197 random_ticks level 2700
+
+draws 198 random_ticks level 2701
+
+draws 199 random_ticks level 2701
+
+draws 200 random_ticks level 2703
+
+draws 201 random_ticks level 2701
+
+draws 202 random_ticks level 2701
+
+draws 203 random_ticks level 2701
+
+draws 204 random_ticks level 2700
+
+draws 205 random_ticks level 2701
+
+draws 206 random_ticks level 2700
+
+draws 207 random_ticks level 2700
+
+draws 208 random_ticks level 2700
+
+draws 209 random_ticks level 2701
+
+draws 210 random_ticks level 2706
+
+draws 211 random_ticks level 2700
+
+draws 212 random_ticks level 2706
+
+draws 213 random_ticks level 2703
+
+draws 214 random_ticks level 2700
+
+draws 215 random_ticks level 2700
+
+draws 216 random_ticks level 2701
+
+draws 217 random_ticks level 2701
+
+draws 218 random_ticks level 2701
+
+draws 219 random_ticks level 2702
+
+draws 220 random_ticks level 2700
+
+draws 221 random_ticks level 2700
+
+change 222 random_ticks 5 6 10 minecraft:air minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+draws 222 random_ticks level 2702
+
+change 223 random_ticks 5 6 11 minecraft:air minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+draws 223 random_ticks level 2706
+
+draws 224 random_ticks level 2701
+
+draws 225 random_ticks level 2702
+
+draws 226 random_ticks level 2700
+
+draws 227 random_ticks level 2700
+
+draws 228 random_ticks level 2701
+
+draws 229 random_ticks level 2700
+
+draws 230 random_ticks level 2700
+
+draws 231 random_ticks level 2700
+
+draws 232 random_ticks level 2700
+
+draws 233 random_ticks level 2701
+
+draws 234 random_ticks level 2702
+
+draws 235 random_ticks level 2703
+
+draws 236 random_ticks level 2702
+
+draws 237 random_ticks level 2701
+
+draws 238 random_ticks level 2701
+
+draws 239 random_ticks level 2700
+
+draws 240 random_ticks level 2701
+
+draws 241 random_ticks level 2710
+
+draws 242 random_ticks level 2702
+
+draws 243 random_ticks level 2700
+
+draws 244 random_ticks level 2705
+
+draws 245 random_ticks level 2701
+
+draws 246 random_ticks level 2702
+
+draws 247 random_ticks level 2700
+
+draws 248 random_ticks level 2700
+
+draws 249 random_ticks level 2706
+
+draws 250 random_ticks level 2701
+
+draws 251 random_ticks level 2701
+
+draws 252 random_ticks level 2701
+
+draws 253 random_ticks level 2700
+
+draws 254 random_ticks level 2703
+
+draws 255 random_ticks level 2700
+
+draws 256 random_ticks level 2700
+
+draws 257 random_ticks level 2702
+
+draws 258 random_ticks level 2700
+
+draws 259 random_ticks level 2701
+
+draws 260 random_ticks level 2701
+
+draws 261 random_ticks level 2705
+
+draws 262 random_ticks level 2700
+
+draws 263 random_ticks level 2701
+
+draws 264 random_ticks level 2707
+
+change 265 random_ticks 7 4 3 minecraft:air minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+draws 265 random_ticks level 2709
+
+draws 266 random_ticks level 2700
+
+draws 267 random_ticks level 2701
+
+draws 268 random_ticks level 2701
+
+draws 269 random_ticks level 2702
+
+draws 270 random_ticks level 2701
+
+draws 271 random_ticks level 2700
+
+draws 272 random_ticks level 2702
+
+draws 273 random_ticks level 2700
+
+draws 274 random_ticks level 2703
+
+draws 275 random_ticks level 2701
+
+draws 276 random_ticks level 2700
+
+draws 277 random_ticks level 2701
+
+draws 278 random_ticks level 2701
+
+draws 279 random_ticks level 2700
+
+draws 280 random_ticks level 2700
+
+draws 281 random_ticks level 2700
+
+draws 282 random_ticks level 2701
+
+draws 283 random_ticks level 2703
+
+draws 284 random_ticks level 2712
+
+draws 285 random_ticks level 2701
+
+draws 286 random_ticks level 2700
+
+draws 287 random_ticks level 2700
+
+draws 288 random_ticks level 2708
+
+draws 289 random_ticks level 2703
+
+draws 290 random_ticks level 2701
+
+draws 291 random_ticks level 2702
+
+draws 292 random_ticks level 2703
+
+draws 293 random_ticks level 2701
+
+draws 294 random_ticks level 2700
+
+draws 295 random_ticks level 2700
+
+draws 296 random_ticks level 2702
+
+draws 297 random_ticks level 2707
+
+draws 298 random_ticks level 2700
+
+draws 299 random_ticks level 2700
+
+draws 300 random_ticks level 2702
+
+draws 301 random_ticks level 2700
+
+draws 302 random_ticks level 2700
+
+draws 303 random_ticks level 2700
+
+draws 304 random_ticks level 2701
+
+draws 305 random_ticks level 2703
+
+draws 306 random_ticks level 2704
+
+draws 307 random_ticks level 2702
+
+draws 308 random_ticks level 2701
+
+draws 309 random_ticks level 2707
+
+draws 310 random_ticks level 2703
+
+draws 311 random_ticks level 2702
+
+draws 312 random_ticks level 2700
+
+draws 313 random_ticks level 2700
+
+draws 314 random_ticks level 2701
+
+draws 315 random_ticks level 2707
+
+draws 316 random_ticks level 2701
+
+draws 317 random_ticks level 2700
+
+draws 318 random_ticks level 2701
+
+draws 319 random_ticks level 2701
+
+draws 320 random_ticks level 2701
+
+draws 321 random_ticks level 2700
+
+draws 322 random_ticks level 2700
+
+draws 323 random_ticks level 2703
+
+change 324 random_ticks 5 5 11 minecraft:air minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+draws 324 random_ticks level 2706
+
+draws 325 random_ticks level 2700
+
+draws 326 random_ticks level 2701
+
+draws 327 random_ticks level 2701
+
+draws 328 random_ticks level 2700
+
+change 329 random_ticks 7 3 3 minecraft:air minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+draws 329 random_ticks level 2703
+
+draws 330 random_ticks level 2700
+
+draws 331 random_ticks level 2701
+
+draws 332 random_ticks level 2703
+
+draws 333 random_ticks level 2703
+
+draws 334 random_ticks level 2700
+
+draws 335 random_ticks level 2700
+
+draws 336 random_ticks level 2701
+
+draws 337 random_ticks level 2702
+
+draws 338 random_ticks level 2701
+
+draws 339 random_ticks level 2703
+
+draws 340 random_ticks level 2700
+
+draws 341 random_ticks level 2707
+
+draws 342 random_ticks level 2703
+
+draws 343 random_ticks level 2701
+
+draws 344 random_ticks level 2700
+
+draws 345 random_ticks level 2707
+
+draws 346 random_ticks level 2700
+
+draws 347 random_ticks level 2702
+
+draws 348 random_ticks level 2701
+
+draws 349 random_ticks level 2700
+
+draws 350 random_ticks level 2709
+
+draws 351 random_ticks level 2701
+
+draws 352 random_ticks level 2701
+
+draws 353 random_ticks level 2700
+
+draws 354 random_ticks level 2701
+
+draws 355 random_ticks level 2707
+
+draws 356 random_ticks level 2701
+
+draws 357 random_ticks level 2700
+
+draws 358 random_ticks level 2703
+
+draws 359 random_ticks level 2700
+
+draws 360 random_ticks level 2704
+
+draws 361 random_ticks level 2705
+
+draws 362 random_ticks level 2707
+
+draws 363 random_ticks level 2700
+
+draws 364 random_ticks level 2701
+
+draws 365 random_ticks level 2705
+
+draws 366 random_ticks level 2701
+
+draws 367 random_ticks level 2701
+
+change 368 random_ticks 5 5 9 minecraft:air minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+draws 368 random_ticks level 2706
+
+draws 369 random_ticks level 2702
+
+draws 370 random_ticks level 2703
+
+draws 371 random_ticks level 2703
+
+draws 372 random_ticks level 2702
+
+draws 373 random_ticks level 2702
+
+draws 374 random_ticks level 2702
+
+draws 375 random_ticks level 2701
+
+draws 376 random_ticks level 2700
+
+draws 377 random_ticks level 2700
+
+draws 378 random_ticks level 2700
+
+draws 379 random_ticks level 2705
+
+draws 380 random_ticks level 2702
+
+draws 381 random_ticks level 2700
+
+draws 382 random_ticks level 2700
+
+draws 383 random_ticks level 2706
+
+draws 384 random_ticks level 2709
+
+draws 385 random_ticks level 2703
+
+draws 386 random_ticks level 2700
+
+draws 387 random_ticks level 2708
+
+draws 388 random_ticks level 2703
+
+draws 389 random_ticks level 2707
+
+draws 390 random_ticks level 2700
+
+draws 391 random_ticks level 2702
+
+draws 392 random_ticks level 2708
+
+draws 393 random_ticks level 2700
+
+draws 394 random_ticks level 2700
+
+draws 395 random_ticks level 2700
+
+draws 396 random_ticks level 2704
+
+draws 397 random_ticks level 2702
+
+draws 398 random_ticks level 2700
+
+draws 399 random_ticks level 2701
+
+draws 400 random_ticks level 2706

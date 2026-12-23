@@ -1,0 +1,164 @@
+circuit-trace 2
+title A chorus plant cut at its foot
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms support loot
+area 0 0 0 15 15 15
+ticks 30
+changes ordered
+entities observed
+rng observed
+
+at 0 set 7 0 7 minecraft:end_stone
+at 0 set 7 1 7 minecraft:chorus_plant[down=true,east=false,north=false,south=false,up=true,west=false]
+at 0 set 7 2 7 minecraft:chorus_plant[down=true,east=false,north=false,south=false,up=true,west=false]
+at 0 set 7 3 7 minecraft:chorus_plant[down=true,east=false,north=false,south=false,up=true,west=false]
+at 0 set 7 4 7 minecraft:chorus_plant[down=true,east=true,north=false,south=false,up=true,west=false]
+at 0 set 7 5 7 minecraft:chorus_flower[age=3]
+at 0 set 8 4 7 minecraft:chorus_plant[down=false,east=false,north=false,south=false,up=true,west=true]
+at 0 set 8 5 7 minecraft:chorus_plant[down=true,east=false,north=false,south=false,up=true,west=false]
+at 0 set 8 6 7 minecraft:chorus_flower[age=5]
+entity-added 0 block_ticks e1 minecraft:item 7.615483893688329 4.245268207835743 7.568708712675054 0.010087401023526787 0.2 0.019509055559440353 item=minecraft:chorus_fruit count=1
+draws 0 block_ticks level 10
+entity-order 0 entities e1
+entity 0 e1 7.625571294711856 4.405268207835743 7.588217768234494 0.009885653195458158 0.1568 0.01911887482035725 item=minecraft:chorus_fruit count=1 age=1 pickup-delay=9 on-ground=false
+
+change 1 block_ticks 8 4 7 minecraft:chorus_plant[down=false,east=false,north=false,south=false,up=true,west=true] minecraft:air
+draws 1 block_ticks level 6
+entity-order 1 entities e1
+entity 1 e1 7.635456947907314 4.522068207835742 7.607336643054851 0.009687940320102865 0.11446399999999998 0.018736497688613702 item=minecraft:chorus_fruit count=1 age=2 pickup-delay=8 on-ground=false
+
+change 2 block_ticks 8 5 7 minecraft:chorus_plant[down=true,east=false,north=false,south=false,up=true,west=false] minecraft:air
+draws 2 block_ticks level 6
+entity-order 2 entities e1
+entity 2 e1 7.645144888227417 4.596532207835742 7.626073140743465 0.009494181698483605 0.07297471999999998 0.01836176809221176 item=minecraft:chorus_fruit count=1 age=3 pickup-delay=7 on-ground=false
+
+at 3 set 7 1 7 minecraft:air
+change 3 commands 7 1 7 minecraft:chorus_plant[down=true,east=false,north=false,south=false,up=true,west=false] minecraft:air
+change 3 block_ticks 7 5 7 minecraft:chorus_flower[age=3] minecraft:air
+change 3 block_ticks 8 6 7 minecraft:chorus_flower[age=5] minecraft:air
+entity-added 3 block_ticks e2 minecraft:item 7.314448575436888 2.198300828823259 7.2616190612419445 0.009347951439693108 0.2 0.09289737213537003 item=minecraft:chorus_fruit count=1
+change 3 block_ticks 7 2 7 minecraft:chorus_plant[down=true,east=false,north=false,south=false,up=true,west=false] minecraft:air
+draws 3 block_ticks level 10
+entity-order 3 entities e1 e2
+entity 3 e1 7.654639069925901 4.629506927835743 7.6444349088356764 0.009304298245601078 0.032315225599999976 0.017994533080590458 item=minecraft:chorus_fruit count=1 age=4 pickup-delay=6 on-ground=false
+entity 3 e2 7.323796526876581 2.358300828823259 7.354516433377315 0.00916099258919727 0.1568 0.09103942646453939 item=minecraft:chorus_fruit count=1 age=1 pickup-delay=9 on-ground=false
+
+entity-added 4 block_ticks e3 minecraft:item 7.3022453431254855 3.4375731817327795 7.4553980977455305 0.05526245825498652 0.2 0.09814455714295661 item=minecraft:chorus_fruit count=1
+change 4 block_ticks 7 3 7 minecraft:chorus_plant[down=true,east=false,north=false,south=false,up=false,west=false] minecraft:air
+draws 4 block_ticks level 10
+entity-order 4 entities e1 e2 e3
+entity 4 e1 7.663943368171502 4.621822153435742 7.662429441916267 0.009118212458154463 -0.007531078912000024 0.01763464276219713 item=minecraft:chorus_fruit count=1 age=5 pickup-delay=5 on-ground=false
+entity 4 e2 7.332957519465778 2.475100828823259 7.445555859841854 0.008977772912145392 0.11446399999999998 0.08921863967168786 item=minecraft:chorus_fruit count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e3 7.357507801380472 3.5975731817327796 7.553542654888487 0.05415721014393453 0.1568 0.09618166787205634 item=minecraft:chorus_fruit count=1 age=1 pickup-delay=9 on-ground=false
+
+entity-order 5 entities e1 e2 e3
+entity 5 e1 7.673061580629656 4.574291074523742 7.680064084678464 0.008935848382907475 -0.04658045733376002 0.017281950243307306 item=minecraft:chorus_fruit count=1 age=6 pickup-delay=4 on-ground=false
+entity 5 e2 7.341935292377924 2.549564828823259 7.534774499513542 0.008798217625139913 0.07297471999999998 0.08743426857996461 item=minecraft:chorus_fruit count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e3 7.4116650115244065 3.7143731817327796 7.649724322760543 0.05307406697402264 0.11446399999999998 0.09425803634913495 item=minecraft:chorus_fruit count=1 age=2 pickup-delay=8 on-ground=false
+
+entity-order 6 entities e1 e2 e3
+entity 6 e1 7.681997429012563 4.4877106171899825 7.697346034921772 0.008757131585687108 -0.08484884818708481 0.016936311568068203 item=minecraft:chorus_fruit count=1 age=7 pickup-delay=3 on-ground=false
+entity 6 e2 7.350733510003064 2.582539548823259 7.622208768093507 0.008622253440449798 0.032315225599999976 0.08568558487604165 item=minecraft:chorus_fruit count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e3 7.464739078498429 3.7888371817327795 7.743982359109678 0.052012586646849684 0.07297471999999998 0.09237287741998161 item=minecraft:chorus_fruit count=1 age=3 pickup-delay=7 on-ground=false
+
+entity-order 7 entities e1 e2 e3
+entity 7 e1 7.690754560598251 4.3628617690028975 7.71428234648984 0.008581989121002396 -0.12235187122334311 0.016597585659741346 item=minecraft:chorus_fruit count=1 age=8 pickup-delay=2 on-ground=false
+entity 7 e2 7.359355763443514 2.574854774423259 7.707894352969548 0.008449808536097236 -0.007531078912000024 0.08397187481284366 item=minecraft:chorus_fruit count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e3 7.516751665145279 3.8218119017327794 7.836355236529659 0.05097233590597405 0.032315225599999976 0.0905254216334548 item=minecraft:chorus_fruit count=1 age=4 pickup-delay=6 on-ground=false
+
+entity-order 8 entities e1 e2 e3
+entity 8 e1 7.699336549719253 4.200509897779554 7.730879932149581 0.0084103495022708 -0.15910483379887624 0.016265634263120343 item=minecraft:chorus_fruit count=1 age=9 pickup-delay=1 on-ground=false
+entity 8 e2 7.367805571979611 2.5273236955112592 7.791866227782392 0.008280812526542598 -0.04658045733376002 0.08229243891822319 item=minecraft:chorus_fruit count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e3 7.5677240010512525 3.8141271273327795 7.926880658163114 0.049952890160074724 -0.007531078912000024 0.08871491492742109 item=minecraft:chorus_fruit count=1 age=5 pickup-delay=5 on-ground=false
+
+entity-changed 9 entities e1 count=2
+entity-removed 9 entities e3 discarded
+entity-order 9 entities e1 e2 e3
+entity 9 e1 7.707746899221524 4.001405063980678 7.747145566412701 0.008242142672640071 -0.1951227371228987 0.015940321888100288 item=minecraft:chorus_fruit count=2 age=5 pickup-delay=4 on-ground=false
+entity 9 e2 7.376086384506154 2.4407432381774994 7.874158666700615 0.00811519643395571 -0.08484884818708481 0.08064659170946244 item=minecraft:chorus_fruit count=1 age=7 pickup-delay=3 on-ground=false
+
+entity-order 10 entities e1 e2
+entity 10 e1 7.715989041894164 3.766282326857779 7.763085888300802 0.008077299976393665 -0.23042028238044074 0.015621515754375793 item=minecraft:chorus_fruit count=2 age=6 pickup-delay=3 on-ground=false
+entity 10 e2 7.384201580940109 2.3158943899904147 7.954805258410078 0.007952892660061684 -0.12235187122334311 0.07903366141348485 item=minecraft:chorus_fruit count=1 age=8 pickup-delay=2 on-ground=false
+
+entity-order 11 entities e1 e2
+entity 11 e1 7.724066341870558 3.495862044477338 7.778707404055178 0.007915754130928062 -0.26501187673283194 0.015309085737245045 item=minecraft:chorus_fruit count=2 age=7 pickup-delay=2 on-ground=false
+entity 11 e2 7.392154473600171 2.153542518767072 8.033838919823562 0.00779383495854984 -0.15910483379887624 0.07745298969266261 item=minecraft:chorus_fruit count=1 age=9 pickup-delay=1 on-ground=false
+
+entity-order 12 entities e1 e2
+entity 12 e1 7.731982096001486 3.190850167744506 7.794016489792423 0.007757439199290529 -0.29891163919817526 0.015002904314497781 item=minecraft:chorus_fruit count=2 age=8 pickup-delay=1 on-ground=false
+entity 12 e2 7.399948308558721 1.9544376849681955 8.111291909516225 0.007637958408034448 -0.1951227371228987 0.07590393137610789 item=minecraft:chorus_fruit count=1 age=10 pickup-delay=0 on-ground=false
+
+entity-order 13 entities e1 e2
+entity 13 e1 7.739739535200777 2.851938528546331 7.809019394106921 0.007602290563266129 -0.33213340641421174 0.014702846514365516 item=minecraft:chorus_fruit count=2 age=9 pickup-delay=0 on-ground=false
+entity 13 e2 7.407586266966756 1.7193149478452967 8.187195840892333 0.007485199385556254 -0.23042028238044074 0.07438585419633832 item=minecraft:chorus_fruit count=1 age=11 pickup-delay=0 on-ground=false
+
+entity-order 14 entities e1 e2
+entity 14 e1 7.747341825764043 2.479805122132119 7.8237222406212865 0.007450244897002992 -0.36469073828592746 0.014408789864512748 item=minecraft:chorus_fruit count=2 age=10 pickup-delay=0 on-ground=false
+entity 14 e2 7.415071466352312 1.448894665464856 8.26158169508867 0.007335495540613977 -0.26501187673283194 0.07289813853120913 item=minecraft:chorus_fruit count=1 age=12 pickup-delay=0 on-ground=false
+
+entity-order 15 entities e1 e2
+entity 15 e1 7.754792070661046 2.0751143838461914 7.838131030485799 0.007301240141165076 -0.39659692352020887 0.01412061434204835 item=minecraft:chorus_fruit count=2 age=11 pickup-delay=0 on-ground=false
+entity 15 e2 7.422406961892926 1.1438827887320242 8.33447983361988 0.007188785769715171 -0.29891163919817526 0.0714401771510066 item=minecraft:chorus_fruit count=1 age=13 pickup-delay=0 on-ground=false
+
+entity-order 16 entities e1 e2
+entity 16 e1 7.762093310802211 1.6385174603259824 7.852251644827848 0.0071552154776018785 -0.42786498504980464 0.013838202324536728 item=minecraft:chorus_fruit count=2 age=12 pickup-delay=0 on-ground=false
+entity 16 e2 7.429595747662641 0.804971149533849 8.405920010770886 0.007045010191436075 -0.33213340641421174 0.07001137497059971 item=minecraft:chorus_fruit count=1 age=14 pickup-delay=0 on-ground=false
+
+entity-order 17 entities e1 e2
+entity 17 e1 7.769248526279813 1.1706524752761778 7.866089847152384 0.007012111304524745 -0.45850768534880854 0.013561438541988756 item=minecraft:chorus_fruit count=2 age=13 pickup-delay=0 on-ground=false
+entity 17 e2 7.436640757854077 0.43283774311963724 8.475931385741486 0.006904110121980259 -0.36469073828592746 0.06861114880654873 item=minecraft:chorus_fruit count=1 age=15 pickup-delay=0 on-ground=false
+
+entity-order 18 entities e1 e2
+entity 18 e1 7.776260637584338 1.0 7.879651285694373 0.004123121861671319 0 0.007974126664547517 item=minecraft:chorus_fruit count=2 age=14 pickup-delay=0 on-ground=true
+entity 18 e2 7.443544867976057 0.0281470048337098 8.544542534548034 0.0067660280512261035 -0.39659692352020887 0.06723892713907156 item=minecraft:chorus_fruit count=1 age=16 pickup-delay=0 on-ground=false
+
+entity-order 19 entities e1 e2
+entity 19 e1 7.78038375944601 1.0 7.88762541235892 0.0024243958984538918 0 0.0046887869502465675 item=minecraft:chorus_fruit count=2 age=15 pickup-delay=0 on-ground=true
+entity 19 e2 7.4503108960272835 -0.40844991868649905 8.611781461687105 0.006630707619253325 -0.42786498504980464 0.06589414987877089 item=minecraft:chorus_fruit count=1 age=17 pickup-delay=0 on-ground=false
+
+entity-order 20 entities e1 e2
+entity 20 e1 7.782808155344464 1.0 7.892314199309167 0.0014255449316401027 0 0.0027570070039826746 item=minecraft:chorus_fruit count=2 age=16 pickup-delay=0 on-ground=true
+entity 20 e2 7.456941603646537 -0.8763149037363036 8.677675611565876 0.00649809359333897 -0.45850768534880854 0.06457626813802664 item=minecraft:chorus_fruit count=1 age=18 pickup-delay=0 on-ground=false
+
+entity-order 21 entities e1 e2
+entity 21 e1 7.782808155344464 1.0 7.892314199309167 0.0014255449316401027 -0.04 0.0027570070039826746 item=minecraft:chorus_fruit count=2 age=17 pickup-delay=0 on-ground=true
+entity 21 e2 7.463439697239876 -1.3748225890851122 8.742251879703902 0.00636813184541349 -0.48853753164183233 0.06328474400696067 item=minecraft:chorus_fruit count=1 age=19 pickup-delay=0 on-ground=false
+
+entity-order 22 entities e1 e2
+entity 22 e1 7.784233700276104 1.0 7.89507120631315 8.382205040937268E-4 0 0.0016211202813575924 item=minecraft:chorus_fruit count=2 age=18 pickup-delay=0 on-ground=true
+entity 22 e2 7.46980782908529 -1.9033601207269446 8.805536623710863 0.006240769329967696 -0.5179667810089957 0.06201905033388216 item=minecraft:chorus_fruit count=1 age=20 pickup-delay=0 on-ground=false
+
+entity-order 23 entities e1 e2
+entity 23 e1 7.784233700276104 1.0 7.89507120631315 8.382205040937268E-4 -0.04 0.0016211202813575924 item=minecraft:chorus_fruit count=2 age=19 pickup-delay=0 on-ground=true
+entity 23 e2 7.476048598415257 -2.4613269017359403 8.867555674044745 0.00611595406240157 -0.5468074453888159 0.06077867051012402 item=minecraft:chorus_fruit count=1 age=21 pickup-delay=0 on-ground=false
+
+entity-order 24 entities e1 e2
+entity 24 e1 7.784233700276104 1.0 7.89507120631315 8.382205040937268E-4 -0.08 0.0016211202813575924 item=minecraft:chorus_fruit count=2 age=20 pickup-delay=0 on-ground=true
+entity 24 e2 7.482164552477659 -3.048134347124756 8.92833434455487 0.005993635097806105 -0.5750712964810396 0.05956309825918268 item=minecraft:chorus_fruit count=1 age=22 pickup-delay=0 on-ground=false
+
+entity-order 25 entities e1 e2
+entity 25 e1 7.784233700276104 1.0 7.89507120631315 8.382205040937268E-4 -0.12 0.0016211202813575924 item=minecraft:chorus_fruit count=2 age=21 pickup-delay=0 on-ground=true
+entity 25 e2 7.488158187575466 -3.663205643605796 8.987897442814052 0.0058737625101695 -0.6027698705514188 0.058371837430074965 item=minecraft:chorus_fruit count=1 age=23 pickup-delay=0 on-ground=false
+
+entity-order 26 entities e1 e2
+entity 26 e1 7.785071920780198 1.0 7.896692326594508 4.92873705969252E-4 0 9.532188212915525E-4 item=minecraft:chorus_fruit count=2 age=22 pickup-delay=0 on-ground=true
+entity 26 e2 7.494031950085636 -4.305975514157215 9.046269280244127 0.005756287371999238 -0.6299144731403905 0.05720440179482791 item=minecraft:chorus_fruit count=1 age=24 pickup-delay=0 on-ground=false
+
+entity-order 27 entities e1 e2
+entity 27 e1 7.785071920780198 1.0 7.896692326594508 4.92873705969252E-4 -0.04 9.532188212915525E-4 item=minecraft:chorus_fruit count=2 age=23 pickup-delay=0 on-ground=true
+entity 27 e2 7.499788237457635 -4.975889987297605 9.103473682038954 0.005641161734351722 -0.6565161836775827 0.05606031485001872 item=minecraft:chorus_fruit count=1 age=25 pickup-delay=0 on-ground=false
+
+entity-order 28 entities e1 e2
+entity 28 e1 7.785071920780198 1.0 7.896692326594508 4.92873705969252E-4 -0.08 9.532188212915525E-4 item=minecraft:chorus_fruit count=2 age=24 pickup-delay=0 on-ground=true
+entity 28 e2 7.5054293991919865 -5.672406170975187 9.159533996888973 0.005528338607261309 -0.6825858600040311 0.054939109622283995 item=minecraft:chorus_fruit count=1 age=26 pickup-delay=0 on-ground=false
+
+entity-order 29 entities e1 e2
+entity 29 e1 7.785071920780198 1.0 7.896692326594508 4.92873705969252E-4 -0.12 9.532188212915525E-4 item=minecraft:chorus_fruit count=2 age=25 pickup-delay=0 on-ground=true
+entity 29 e2 7.510957737799248 -6.3949920309792185 9.214473106511257 0.005417771940560773 -0.7081341428039505 0.05384032847771867 item=minecraft:chorus_fruit count=1 age=27 pickup-delay=0 on-ground=false
+
+entity-order 30 entities e1 e2
+entity 30 e1 7.7855647944861675 1.0 7.897645545415799 2.8980976825246184E-4 0 5.604927232811719E-4 item=minecraft:chorus_fruit count=2 age=26 pickup-delay=0 on-ground=true
+entity 30 e2 7.516375509739809 -7.143126173783169 9.268313434988976 0.005309416605085357 -0.7331714599478715 0.052763522935087064 item=minecraft:chorus_fruit count=1 age=28 pickup-delay=0 on-ground=false
