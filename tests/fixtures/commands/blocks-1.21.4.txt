@@ -1,0 +1,547 @@
+# blocks, Java 1.21.4, official server, 2026-12-23
+# "*" lines count dropped items, which merge in no fixed order: only the form is compared.
+> gamerule doTileDrops true
+< {translate:"commands.gamerule.set",with:["doTileDrops","true"]}
+> gamerule doDaylightCycle false
+< {translate:"commands.gamerule.set",with:["doDaylightCycle","false"]}
+> fill -5 -60 -5 30 -50 30 air
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+> tp @s 0.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> setblock 5 -60 5 stone
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+> setblock 5 -60 5 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+> setblock 5 -60 5 dirt keep
+= 0 0
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+> setblock 5 -60 6 dirt keep
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,6]}
+> setblock 5 -60 5 dirt replace
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+> setblock 5 -60 5 dirt replace
+= 0 0
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+> setblock 5 -60 5 stone destroy
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+. 3
+* execute if entity @e[type=item]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> setblock 5 -60 5 stone destroy
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+> setblock 5 -60 5 air destroy
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+. 3
+* execute if entity @e[type=item]
+= 1 3
+< {translate:"commands.execute.conditional.pass_count",with:[I;3]}
+> setblock 5 -60 5 air destroy
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+> setblock 5 -60 5 air keep
+= 0 0
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+> setblock 5 -60 5 air
+= 0 0
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+* kill @e[type=item]
+< {translate:"commands.kill.success.multiple",with:[I;3]}
+> setblock 5 -60 5 oak_stairs
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+> execute if block 5 -60 5 oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> setblock 5 -60 5 oak_stairs[facing=east]
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+> setblock 5 -60 5 oak_stairs[half=top,facing=east]
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+> setblock 5 -60 5 oak_stairs[facing=up]
+= -
+< {color:"red",extra:[{translate:"argument.block.property.invalid",with:["minecraft:oak_stairs","up","facing"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60 5 oak_stairs[facing=up]"},color:"gray",extra:[{"":"..."},{"":"rs[facing="},{color:"red",text:"up]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60 5 oak_stairs[nope=up]
+= -
+< {color:"red",extra:[{translate:"argument.block.property.unknown",with:["minecraft:oak_stairs","nope"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60 5 oak_stairs[nope=up]"},color:"gray",extra:[{"":"..."},{"":"ak_stairs["},{color:"red",text:"nope=up]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60 5 oak_stairs[facing=east,facing=west]
+= -
+< {color:"red",extra:[{translate:"argument.block.property.duplicate",with:["facing","minecraft:oak_stairs"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60 5 oak_stairs[facing=east,facing=west]"},color:"gray",extra:[{"":"..."},{"":"cing=east,"},{color:"red",text:"facing=west]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60 5 nope
+= -
+< {color:"red",extra:[{translate:"argument.block.id.invalid",with:["minecraft:nope"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60 5 nope"},color:"gray",extra:[{"":"..."},{"":"k 5 -60 5 "},{color:"red",text:"nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60 5 #minecraft:wool
+= -
+< {color:"red",extra:[{translate:"argument.block.tag.disallowed"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60 5 #minecraft:wool"},color:"gray",extra:[{"":"..."},{"":"k 5 -60 5 "},{color:"red",text:"#minecraft:wool",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60 5 oak_stairs[facing
+= -
+< {color:"red",extra:[{translate:"argument.block.property.novalue",with:["minecraft:oak_stairs","facing"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60 5 oak_stairs[facing"},color:"gray",extra:[{"":"..."},{"":"irs[facing"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60 5 oak_stairs[facing=
+= -
+< {color:"red",extra:[{translate:"argument.block.property.invalid",with:["minecraft:oak_stairs","","facing"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60 5 oak_stairs[facing="},color:"gray",extra:[{"":"..."},{"":"rs[facing="},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60 5 oak_stairs[facing=east
+= -
+< {color:"red",extra:[{translate:"argument.block.property.unclosed"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60 5 oak_stairs[facing=east"},color:"gray",extra:[{"":"..."},{"":"acing=east"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60 5 oak_stairs[facing=east,]
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+> setblock 5 -60 5 stone nope
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60 5 stone nope"},color:"gray",extra:[{"":"..."},{"":"0 5 stone "},{color:"red",text:"nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60 5
+= -
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60 5"},color:"gray",extra:[{"":"..."},{"":"ck 5 -60 5"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60
+= -
+< {color:"red",extra:[{translate:"argument.pos3d.incomplete"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60"},color:"gray",extra:[{"":"..."},{"":" setblock "},{color:"red",text:"5 -60",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60 5 stone keep x
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60 5 stone keep x"},color:"gray",extra:[{"":"..."},{"":"tone keep "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60 5 stone strict
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60 5 stone strict"},color:"gray",extra:[{"":"..."},{"":"0 5 stone "},{color:"red",text:"strict",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60 5 air strict
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60 5 air strict"},color:"gray",extra:[{"":"..."},{"":"-60 5 air "},{color:"red",text:"strict",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -65 5 stone
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.outofworld"}],text:""}
+> setblock 5 320 5 stone
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.outofworld"}],text:""}
+> setblock 5 319 5 stone
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,319,5]}
+> setblock 5 319 5 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,319,5]}
+> setblock 5000 -60 5000 stone
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
+> setblock 30000000 -60 0 stone
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
+> setblock 5.5 -60 5 stone
+= -
+< {color:"red",extra:[{translate:"parsing.int.invalid",with:["5.5"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5.5 -60 5 stone"},color:"gray",extra:[{"":"..."},{"":" setblock "},{color:"red",text:"5.5 -60 5 stone",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock ~5 ~ ~5 stone
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+> setblock ~5 ~ ~5 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+> setblock 6 -58 6 torch
+= 1 1
+< {translate:"commands.setblock.success",with:[I;6,-58,6]}
+. 2
+> execute if block 6 -58 6 torch
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> setblock 6 -58 6 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;6,-58,6]}
+> setblock 6 -60 6 stone
+< {translate:"commands.setblock.success",with:[I;6,-60,6]}
+> setblock 6 -59 6 torch
+< {translate:"commands.setblock.success",with:[I;6,-59,6]}
+> setblock 6 -60 6 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;6,-60,6]}
+. 2
+> execute if block 6 -59 6 air
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+* kill @e[type=item]
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"block.minecraft.torch"},type:"minecraft:item"}},insertion:U,translate:"block.minecraft.torch"}]}
+> setblock 6 -60 6 stone
+< {translate:"commands.setblock.success",with:[I;6,-60,6]}
+> setblock 6 -59 6 torch
+< {translate:"commands.setblock.success",with:[I;6,-59,6]}
+> setblock 6 -60 6 air strict
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 6 -60 6 air strict"},color:"gray",extra:[{"":"..."},{"":"-60 6 air "},{color:"red",text:"strict",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+. 2
+> execute if block 6 -59 6 torch
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> setblock 6 -59 6 air
+< {translate:"commands.setblock.success",with:[I;6,-59,6]}
+> setblock 6 -60 6 oak_fence
+= 1 1
+< {translate:"commands.setblock.success",with:[I;6,-60,6]}
+> setblock 7 -60 6 oak_fence
+= 1 1
+< {translate:"commands.setblock.success",with:[I;7,-60,6]}
+> execute if block 6 -60 6 oak_fence[east=true]
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 7 -60 6 oak_fence[west=true]
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> setblock 8 -60 6 oak_fence strict
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 8 -60 6 oak_fence strict"},color:"gray",extra:[{"":"..."},{"":"oak_fence "},{color:"red",text:"strict",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if block 7 -60 6 oak_fence[east=true]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> fill 6 -60 6 8 -60 6 air
+< {translate:"commands.fill.success",with:[I;2]}
+* kill @e[type=item]
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> setblock 9 -60 9 chest
+< {translate:"commands.setblock.success",with:[I;9,-60,9]}
+> item replace block 9 -60 9 container.0 with diamond 3
+< {translate:"commands.item.block.set.success",with:[{"":9},{"":-60},{"":9},{color:"white",hoverEvent:{action:"show_item",contents:{count:3,id:"minecraft:diamond"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
+> setblock 9 -60 9 stone
+= 1 1
+< {translate:"commands.setblock.success",with:[I;9,-60,9]}
+. 2
+> execute if entity @e[type=item]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+* kill @e[type=item]
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> setblock 9 -60 9 chest
+< {translate:"commands.setblock.success",with:[I;9,-60,9]}
+> item replace block 9 -60 9 container.0 with diamond 3
+< {translate:"commands.item.block.set.success",with:[{"":9},{"":-60},{"":9},{color:"white",hoverEvent:{action:"show_item",contents:{count:3,id:"minecraft:diamond"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
+> setblock 9 -60 9 air destroy
+= 1 1
+< {translate:"commands.setblock.success",with:[I;9,-60,9]}
+. 2
+* execute if entity @e[type=item]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[I;2]}
+* kill @e[type=item]
+< {translate:"commands.kill.success.multiple",with:[I;2]}
+> setblock 9 -60 9 chest
+< {translate:"commands.setblock.success",with:[I;9,-60,9]}
+> item replace block 9 -60 9 container.0 with diamond 3
+< {translate:"commands.item.block.set.success",with:[{"":9},{"":-60},{"":9},{color:"white",hoverEvent:{action:"show_item",contents:{count:3,id:"minecraft:diamond"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
+> setblock 9 -60 9 chest
+= 0 0
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+> setblock 9 -60 9 chest[facing=east]
+= 1 1
+< {translate:"commands.setblock.success",with:[I;9,-60,9]}
+> data get block 9 -60 9 Items
+= 1 0
+< {translate:"commands.data.block.query",with:[{"":9},{"":-60},{"":9},{extra:["[]"],text:""}]}
+> setblock 9 -60 9 chest keep
+= 0 0
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+> setblock 9 -60 9 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;9,-60,9]}
+. 2
+* kill @e[type=item]
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> fill 0 -60 10 4 -56 14 stone
+= 1 125
+< {translate:"commands.fill.success",with:[I;125]}
+> fill 0 -60 10 4 -56 14 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+> fill 0 -60 10 4 -56 14 dirt keep
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+> fill 0 -60 10 4 -56 14 dirt replace
+= 1 125
+< {translate:"commands.fill.success",with:[I;125]}
+> fill 0 -60 10 4 -56 14 stone replace dirt
+= 1 125
+< {translate:"commands.fill.success",with:[I;125]}
+> fill 0 -60 10 4 -56 14 dirt replace dirt
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+> fill 0 -60 10 4 -56 14 dirt replace #minecraft:base_stone_overworld
+= 1 125
+< {translate:"commands.fill.success",with:[I;125]}
+> fill 0 -60 10 4 -56 14 dirt replace #minecraft:nope
+= -
+< {color:"red",extra:[{translate:"arguments.block.tag.unknown",with:["minecraft:nope"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 10 4 -56 14 dirt replace #minecraft:nope"},color:"gray",extra:[{"":"..."},{"":"t replace "},{color:"red",text:"#minecraft:nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fill 0 -60 10 4 -56 14 dirt replace nope
+= -
+< {color:"red",extra:[{translate:"argument.block.id.invalid",with:["minecraft:nope"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 10 4 -56 14 dirt replace nope"},color:"gray",extra:[{"":"..."},{"":"t replace "},{color:"red",text:"nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fill 0 -60 10 4 -56 14 glass hollow
+= 1 125
+< {translate:"commands.fill.success",with:[I;125]}
+> execute if block 2 -58 12 air
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 0 -58 12 glass
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> fill 0 -60 10 4 -56 14 glass hollow
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+> fill 0 -60 10 4 -56 14 dirt hollow
+= 1 98
+< {translate:"commands.fill.success",with:[I;98]}
+> setblock 2 -58 12 gold_block
+< {translate:"commands.setblock.success",with:[I;2,-58,12]}
+> fill 0 -60 10 4 -56 14 stone outline
+= 1 98
+< {translate:"commands.fill.success",with:[I;98]}
+> execute if block 2 -58 12 gold_block
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> fill 0 -60 10 4 -56 14 stone outline
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+> fill 0 -60 10 4 -56 14 stone hollow
+= 1 1
+< {translate:"commands.fill.success",with:[I;1]}
+> execute if block 2 -58 12 air
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> fill 0 -60 10 1 -59 11 glass hollow
+= 1 8
+< {translate:"commands.fill.success",with:[I;8]}
+> fill 0 -60 10 0 -60 10 dirt outline
+= 1 1
+< {translate:"commands.fill.success",with:[I;1]}
+> fill 0 -60 10 0 -60 10 glass hollow
+= 1 1
+< {translate:"commands.fill.success",with:[I;1]}
+> fill 0 -60 10 4 -56 14 air destroy
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+. 3
+* execute if entity @e[type=item]
+= 1 88
+< {translate:"commands.execute.conditional.pass_count",with:[I;88]}
+> fill 0 -60 10 4 -56 14 air destroy
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+* kill @e[type=item]
+< {translate:"commands.kill.success.multiple",with:[I;85]}
+> fill 0 -60 10 4 -60 14 stone keep
+= 1 25
+< {translate:"commands.fill.success",with:[I;25]}
+> fill 0 -60 10 4 -59 14 stone keep
+= 1 25
+< {translate:"commands.fill.success",with:[I;25]}
+> fill 0 -60 10 4 -59 14 stone strict
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 10 4 -59 14 stone strict"},color:"gray",extra:[{"":"..."},{"":" 14 stone "},{color:"red",text:"strict",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fill 0 -60 10 4 -59 14 dirt strict
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 10 4 -59 14 dirt strict"},color:"gray",extra:[{"":"..."},{"":"9 14 dirt "},{color:"red",text:"strict",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fill 0 -60 10 4 -59 14 stone replace dirt strict
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 10 4 -59 14 stone replace dirt strict"},color:"gray",extra:[{"":"..."},{"":"lace dirt "},{color:"red",text:"strict",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fill 0 -60 10 4 -59 14 dirt replace stone hollow
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 10 4 -59 14 dirt replace stone hollow"},color:"gray",extra:[{"":"..."},{"":"ace stone "},{color:"red",text:"hollow",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fill 0 -60 10 4 -59 14 dirt replace stone destroy
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 10 4 -59 14 dirt replace stone destroy"},color:"gray",extra:[{"":"..."},{"":"ace stone "},{color:"red",text:"destroy",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fill 0 -60 10 4 -59 14 stone replace dirt outline
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 10 4 -59 14 stone replace dirt outline"},color:"gray",extra:[{"":"..."},{"":"lace dirt "},{color:"red",text:"outline",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fill 0 -60 10 4 -59 14 stone replace dirt keep
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 10 4 -59 14 stone replace dirt keep"},color:"gray",extra:[{"":"..."},{"":"lace dirt "},{color:"red",text:"keep",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fill 0 -60 10 4 -59 14 stone replace dirt nope
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 10 4 -59 14 stone replace dirt nope"},color:"gray",extra:[{"":"..."},{"":"lace dirt "},{color:"red",text:"nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+* kill @e[type=item]
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> fill 0 -60 10 4 -56 14 air
+< {translate:"commands.fill.success",with:[I;50]}
+> fill 0 -60 10 1 -60 10 oak_stairs[facing=east]
+< {translate:"commands.fill.success",with:[I;2]}
+> setblock 2 -60 10 oak_stairs[facing=west]
+< {translate:"commands.setblock.success",with:[I;2,-60,10]}
+> fill 0 -60 10 4 -60 10 stone replace oak_stairs[facing=west]
+= 1 1
+< {translate:"commands.fill.success",with:[I;1]}
+> fill 0 -60 10 4 -60 10 stone replace #minecraft:stairs[facing=east]
+= 1 2
+< {translate:"commands.fill.success",with:[I;2]}
+> fill 0 -60 10 4 -60 10 stone replace #minecraft:stairs[nope=east]
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+> fill 0 -60 10 4 -60 10 air
+< {translate:"commands.fill.success",with:[I;3]}
+> setblock 0 -60 10 chest
+< {translate:"commands.setblock.success",with:[I;0,-60,10]}
+> setblock 1 -60 10 chest[facing=west]
+< {translate:"commands.setblock.success",with:[I;1,-60,10]}
+> item replace block 0 -60 10 container.0 with diamond 3
+< {translate:"commands.item.block.set.success",with:[{"":0},{"":-60},{"":10},{color:"white",hoverEvent:{action:"show_item",contents:{count:3,id:"minecraft:diamond"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
+> fill 0 -60 10 4 -60 10 stone replace chest{Items:[{id:"minecraft:diamond"}]}
+= 1 1
+< {translate:"commands.fill.success",with:[I;1]}
+. 2
+> execute if entity @e[type=item]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+* kill @e[type=item]
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> fill 0 -60 10 4 -60 10 air
+< {translate:"commands.fill.success",with:[I;2]}
+> fill 0 -60 10 4 -60 10 stone
+< {translate:"commands.fill.success",with:[I;5]}
+> fill 0 -59 10 4 -59 10 torch
+< {translate:"commands.fill.success",with:[I;5]}
+> fill 0 -60 10 4 -59 10 dirt
+= 1 10
+< {translate:"commands.fill.success",with:[I;10]}
+. 2
+> execute if entity @e[type=item]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> fill 0 -60 10 4 -59 10 air
+< {translate:"commands.fill.success",with:[I;10]}
+* kill @e[type=item]
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> fill 0 -60 10 4 -60 10 stone
+< {translate:"commands.fill.success",with:[I;5]}
+> fill 0 -59 10 4 -59 10 torch
+< {translate:"commands.fill.success",with:[I;5]}
+> fill 0 -60 10 4 -60 10 air
+= 1 5
+< {translate:"commands.fill.success",with:[I;5]}
+. 2
+* execute if entity @e[type=item]
+= 1 4
+< {translate:"commands.execute.conditional.pass_count",with:[I;4]}
+> fill 0 -60 10 4 -59 10 air
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+* kill @e[type=item]
+< {translate:"commands.kill.success.multiple",with:[I;4]}
+> fill 0 -60 10 4 -60 10 stone
+< {translate:"commands.fill.success",with:[I;5]}
+> fill 0 -59 10 4 -59 10 torch
+< {translate:"commands.fill.success",with:[I;5]}
+> fill 0 -60 10 4 -60 10 air destroy
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+. 2
+* execute if entity @e[type=item]
+= 1 10
+< {translate:"commands.execute.conditional.pass_count",with:[I;10]}
+> fill 0 -60 10 4 -59 10 air
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+* kill @e[type=item]
+< {translate:"commands.kill.success.multiple",with:[I;10]}
+> fill 0 -60 10 4 -60 10 oak_fence
+= 1 5
+< {translate:"commands.fill.success",with:[I;5]}
+> execute if block 2 -60 10 oak_fence[east=true,west=true]
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> fill 0 -60 10 4 -60 10 air
+< {translate:"commands.fill.success",with:[I;5]}
+> fill 0 -60 10 4 -60 10 oak_fence strict
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 10 4 -60 10 oak_fence strict"},color:"gray",extra:[{"":"..."},{"":"oak_fence "},{color:"red",text:"strict",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if block 2 -60 10 oak_fence[east=true]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> fill 0 -60 10 4 -60 10 air
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+* kill @e[type=item]
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> fill 0 -60 0 31 -28 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.toobig",with:[I;32768,33792]}],text:""}
+> gamerule commandModificationBlockLimit 10
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","10"]}
+> fill 0 -60 10 4 -59 11 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.toobig",with:[I;10,20]}],text:""}
+> fill 0 -60 10 4 -59 10 stone
+= 1 10
+< {translate:"commands.fill.success",with:[I;10]}
+> fill 0 -60 10 4 -59 10 air
+= 1 10
+< {translate:"commands.fill.success",with:[I;10]}
+> gamerule commandModificationBlockLimit 32768
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","32768"]}
+> fill 0 -65 0 1 -60 1 stone
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.outofworld"}],text:""}
+> fill 0 -60 0 5000 -60 0 stone
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
+> fill 0 -60 0 1 -60
+= -
+< {color:"red",extra:[{translate:"argument.pos3d.incomplete"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 0 1 -60"},color:"gray",extra:[{"":"..."},{"":"l 0 -60 0 "},{color:"red",text:"1 -60",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fill 0 -60 0 1 -60 1
+= -
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 0 1 -60 1"},color:"gray",extra:[{"":"..."},{"":" 0 1 -60 1"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fill 0 -60 0 1 -60 1 stone replace
+= 1 4
+< {translate:"commands.fill.success",with:[I;4]}
+> fill 0 -60 0 1 -60 1 stone x
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 0 1 -60 1 stone x"},color:"gray",extra:[{"":"..."},{"":"0 1 stone "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fill 0 -60 0 1 -60 1 stone keep x
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 0 1 -60 1 stone keep x"},color:"gray",extra:[{"":"..."},{"":"tone keep "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60 5 chest{Items:[{Slot:0b,id:"stone",count:3}]}
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+> data get block 5 -60 5 Items
+= 1 1
+< {translate:"commands.data.block.query",with:[{"":5},{"":-60},{"":5},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stone"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
+> setblock 5 -60 5 chest{Items:[{Slot:0b,id:"stone",count:3}]}
+= 0 0
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+> setblock 5 -60 5 stone{a:1}
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+> setblock 5 -60 5 stone{a
+= -
+< {color:"red",extra:[{translate:"parsing.expected",with:[":"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run setblock 5 -60 5 stone{a"},color:"gray",extra:[{"":"..."},{"":" 5 stone{a"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 5 -60 5 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}
+% bob setblock 5 -60 5 stone
+> setblock 5 -60 5 dirt keep
+= 1 1
+< {translate:"commands.setblock.success",with:[I;5,-60,5]}

@@ -15,8 +15,10 @@
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
 > tag @n[type=zombie,x=8.5,y=-60,z=0.5] add z
 < {translate:"commands.tag.add.success.single",with:[{"":"z"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
-> summon armor_stand -3.5 -60 0.5 {Tags:["s"],CustomName:'"Bob"'}
-< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:"Bob",type:"minecraft:armor_stand"}},insertion:U,text:"Bob"}]}
+> summon armor_stand -3.5 -60 0.5
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> tag @e[type=armor_stand,x=-3.5,y=-60,z=0.5,distance=..1,limit=1] add s
+< {translate:"commands.tag.add.success.single",with:[{"":"s"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
 > summon item 6.5 -60 6.5 {Item:{id:"stone",count:1},Age:-32768,PickupDelay:32767}
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"block.minecraft.stone"},type:"minecraft:item"}},insertion:U,translate:"block.minecraft.stone"}]}
 > scoreboard objectives add o1 dummy
@@ -34,13 +36,15 @@
 > team join red @s
 < {translate:"commands.team.join.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:""},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"red"},insertion:"red",text:"red"}]}]}
 > team join blue @e[tag=z]
-< {translate:"commands.team.join.success.single",with:[{extra:[{"":""},{translate:"entity.minecraft.zombie"},{"":""}],hoverEvent:{action:"show_text",contents:"4d96d7b5-edeb-4f56-abb5-ca220b66076d"},insertion:U,text:""},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"blue"},insertion:"blue",text:"blue"}]}]}
+< {translate:"commands.team.join.success.single",with:[{extra:[{"":""},{translate:"entity.minecraft.zombie"},{"":""}],hoverEvent:{action:"show_text",contents:"4a81aed6-6b3d-467a-b088-57dc71e74d52"},insertion:U,text:""},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"blue"},insertion:"blue",text:"blue"}]}]}
 > advancement grant @s only minecraft:story/root
 < {translate:"commands.advancement.grant.one.to.one.success",with:[{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.root.description"}],translate:"advancements.story.root.title"}},translate:"advancements.story.root.title"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:""}]}
 > data modify storage t:s v set value {a:[1,2,3],b:"str",c:{d:"{\"text\":\"x\"}"},e:1.5f,l:5L}
 < {translate:"commands.data.storage.modified",with:["t:s"]}
-> setblock 0 -60 3 chest{Items:[{Slot:0b,id:"stone",count:2}]}
+> setblock 0 -60 3 chest
 < {translate:"commands.setblock.success",with:[I;0,-60,3]}
+> item replace block 0 -60 3 container.0 with stone 2
+< {translate:"commands.item.block.set.success",with:[{"":0},{"":-60},{"":3},{color:"white",hoverEvent:{action:"show_item",contents:{count:2,id:"minecraft:stone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.stone"}],text:""}]}]}
 > tellraw @a {"selector":"@s"}
 < {clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:""}
 > tellraw @a {"selector":"@e[type=pig]"}
@@ -123,7 +127,7 @@
 > tellraw @a {"nbt":"Tags[0]","entity":"@e[type=pig]"}
 < "a, a"
 > tellraw @a {"nbt":"CustomName","entity":"@e[type=armor_stand,name=Bob]","interpret":true}
-< "Bob"
+< ""
 > tellraw @a {"nbt":"Health","entity":"@s","color":"green"}
 < {color:"green",text:"20.0f"}
 > tellraw @a ["",{"selector":"@s"}," has ",{"score":{"name":"@s","objective":"o1"}}]

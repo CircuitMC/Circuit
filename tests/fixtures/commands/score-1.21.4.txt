@@ -1,4 +1,4 @@
-# scoreboard, team, trigger and boss bar replies, Java 1.21.4, official server, 2026-12-23
+# score, Java 1.21.4, official server, 2026-12-23
 > scoreboard objectives add a dummy
 < {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"a"},text:"a"}]}]}
 > scoreboard objectives add a dummy
@@ -241,14 +241,18 @@
 > scoreboard objectives add c dummy {bad
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Use JsonReader.setStrictness(Strictness.LENIENT) to accept malformed JSON at line 1 column 3 path $.\nSee https://github.com/google/gson/blob/main/Troubleshooting.md#malformed-json"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/scoreboard objectives add c dummy {bad"},color:"gray",extra:[{"":"..."},{"":"c dummy {b"},{color:"red",text:"ad",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> summon pig 3 -60 3 {Tags:["p"],NoAI:1b,CustomName:'"Peggy"'}
-< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:"Peggy",type:"minecraft:pig"}},insertion:U,text:"Peggy"}]}
-> summon cow 5 -60 3 {Tags:["p"],NoAI:1b}
+> summon pig 3 -60 3 {NoAI:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @e[type=pig,x=3,y=-60,z=3,distance=..1,limit=1] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> summon cow 5 -60 3 {NoAI:1b}
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
+> tag @e[type=cow,x=5,y=-60,z=3,distance=..1,limit=1] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
 > scoreboard players set @e[tag=p,type=pig] a 3
-< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"a"},text:"Ay"}]},{hoverEvent:{action:"show_text",contents:"9efbd6ab-aa04-4170-8e43-2a202d304fb3"},insertion:U,text:"Peggy"},{"":3}]}
+< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"a"},text:"Ay"}]},{hoverEvent:{action:"show_text",contents:"9017ee3c-8226-4812-8669-6fcc66f99707"},insertion:U,translate:"entity.minecraft.pig"},{"":3}]}
 > scoreboard players set @e[tag=p,type=cow] a 3
-< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"a"},text:"Ay"}]},{hoverEvent:{action:"show_text",contents:"bda5d581-9c9e-4ec3-8ec7-7c244abbe900"},insertion:U,translate:"entity.minecraft.cow"},{"":3}]}
+< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"a"},text:"Ay"}]},{hoverEvent:{action:"show_text",contents:"1681f178-6b16-46c9-a836-47e3702c4169"},insertion:U,translate:"entity.minecraft.cow"},{"":3}]}
 > scoreboard players set @e[tag=p] a 4
 < {translate:"commands.scoreboard.players.set.success.multiple",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"a"},text:"Ay"}]},{"":2},{"":4}]}
 > scoreboard players get @e[tag=p,type=cow] a
@@ -266,7 +270,7 @@
 > scoreboard players reset @e[tag=p]
 < {translate:"commands.scoreboard.players.reset.all.multiple",with:[I;2]}
 > scoreboard players reset @e[tag=p,type=cow] a
-< {translate:"commands.scoreboard.players.reset.specific.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"a"},text:"Ay"}]},{hoverEvent:{action:"show_text",contents:"bda5d581-9c9e-4ec3-8ec7-7c244abbe900"},insertion:U,translate:"entity.minecraft.cow"}]}
+< {translate:"commands.scoreboard.players.reset.specific.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"a"},text:"Ay"}]},{hoverEvent:{action:"show_text",contents:"1681f178-6b16-46c9-a836-47e3702c4169"},insertion:U,translate:"entity.minecraft.cow"}]}
 > scoreboard objectives list
 < {translate:"commands.scoreboard.objectives.list.success",with:[{"":6},{extra:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"zS"},text:"zS"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"a"},text:"Ay"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"t1"},text:"Trig"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{color:"red",hoverEvent:{action:"show_text",contents:"b"},text:"Bee"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"zR"},text:"zR"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"h"},text:"h"}]}],text:""}]}
 > scoreboard objectives remove a
@@ -313,9 +317,9 @@
 > team join one @e[tag=p]
 < {translate:"commands.team.join.success.multiple",with:[{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"one"},insertion:"one",text:"one"}]}]}
 > team join one @e[tag=p,type=pig]
-< {translate:"commands.team.join.success.single",with:[{extra:["","Peggy",""],hoverEvent:{action:"show_text",contents:"9efbd6ab-aa04-4170-8e43-2a202d304fb3"},insertion:U,text:""},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"one"},insertion:"one",text:"one"}]}]}
+< {translate:"commands.team.join.success.single",with:[{extra:[{"":""},{translate:"entity.minecraft.pig"},{"":""}],hoverEvent:{action:"show_text",contents:"9017ee3c-8226-4812-8669-6fcc66f99707"},insertion:U,text:""},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"one"},insertion:"one",text:"one"}]}]}
 > team list one
-< {translate:"commands.team.list.members.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"one"},insertion:"one",text:"one"}]},{"":3},{extra:[{color:"green",text:"9efbd6ab-aa04-4170-8e43-2a202d304fb3"},{color:"gray",text:", "},{color:"green",text:"alice"},{color:"gray",text:", "},{color:"green",text:"bda5d581-9c9e-4ec3-8ec7-7c244abbe900"}],text:""}]}
+< {translate:"commands.team.list.members.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"one"},insertion:"one",text:"one"}]},{"":3},{extra:[{color:"green",text:"1681f178-6b16-46c9-a836-47e3702c4169"},{color:"gray",text:", "},{color:"green",text:"9017ee3c-8226-4812-8669-6fcc66f99707"},{color:"gray",text:", "},{color:"green",text:"alice"}],text:""}]}
 > team list two
 < {translate:"commands.team.list.members.empty",with:[{translate:"chat.square_brackets",with:[{color:"gold",hoverEvent:{action:"show_text",contents:"two"},insertion:"two",text:"Two"}]}]}
 > team modify one color red

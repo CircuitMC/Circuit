@@ -39,8 +39,10 @@
 > data get entity @s Health
 = 1 14
 < {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{color:"gold",text:"14.0"},{color:"red",text:"f"}],text:""}]}
-> summon armor_stand 3.5 -60 3.5 {Tags:["s"]}
+> summon armor_stand 3.5 -60 3.5
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> tag @e[type=armor_stand,x=3.5,y=-60,z=3.5,distance=..1,limit=1] add s
+< {translate:"commands.tag.add.success.single",with:[{"":"s"},{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
 > summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
 > tag @n[type=pig,x=5.5,y=-60,z=3.5] add p
@@ -138,8 +140,8 @@
 = 1 1
 < {translate:"commands.damage.success",with:[{"":4f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
 > data get entity @e[tag=z,limit=1] Health
-= 1 1
-< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"1.0639999"},{color:"red",text:"f"}],text:""}]}
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"2.06"},{color:"red",text:"f"}],text:""}]}
 . 25
 > damage @e[tag=z,limit=1] 5 minecraft:drown
 = 1 1

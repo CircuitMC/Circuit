@@ -107,7 +107,7 @@
 > setblock 3 -59 5 sand
 < {translate:"commands.setblock.success",with:[3,-59,5]}
 > setblock 3 -59 5 sand
-< {translate:"commands.setblock.success",with:[3,-59,5]}
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
 > setblock 6 -59 5 water
 < {translate:"commands.setblock.success",with:[6,-59,5]}
 > setblock 6 -59 5 water
@@ -167,8 +167,10 @@
 > execute if block 18 -59 25 stone_button[powered=false]
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
-> setblock 0 -60 0 chest{Items:[{Slot:0b,id:"stone",count:3}]}
+> setblock 0 -60 0 chest
 < {translate:"commands.setblock.success",with:[0,-60,0]}
+> item replace block 0 -60 0 container.0 with stone 3
+< {translate:"commands.item.block.set.success",with:[{"":0},{"":-60},{"":0},{color:"white",hover_event:{action:"show_item",count:3,id:"minecraft:stone"},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.stone"}],text:""}]}]}
 > setblock 1 -60 0 oak_fence
 < {translate:"commands.setblock.success",with:[1,-60,0]}
 > setblock 2 -60 0 oak_fence
@@ -222,8 +224,10 @@
 < {translate:"commands.kill.success.multiple",with:[4]}
 > setblock 0 -60 0 stone
 < {translate:"commands.setblock.success",with:[0,-60,0]}
-> setblock 5 -60 15 chest{Items:[{Slot:0b,id:"dirt",count:3}]}
+> setblock 5 -60 15 chest
 < {translate:"commands.setblock.success",with:[5,-60,15]}
+> item replace block 5 -60 15 container.0 with dirt 3
+< {translate:"commands.item.block.set.success",with:[{"":5},{"":-60},{"":15},{color:"white",hover_event:{action:"show_item",count:3,id:"minecraft:dirt"},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]}]}
 > clone 0 -60 0 0 -60 0 5 -60 15
 = 1 1
 < {translate:"commands.clone.success",with:[1]}
@@ -249,7 +253,7 @@
 < {translate:"commands.setblock.success",with:[0,-60,0]}
 . 5
 > data get block 0 -60 0
-< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":0},{extra:[{"":"{"},{color:"aqua",text:"auto"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"powered"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"LastExecution"},{"":": "},{color:"gold",text:"301"},{color:"red",text:"L"},{"":", "},{color:"aqua",text:"SuccessCount"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"UpdateLastExecution"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"conditionMet"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"Command"},{"":": "},{"":"\""},{color:"green",text:"random value 1..2 t:q"},{"":"\""},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:command_block"},{"":"\""},{"":", "},{color:"aqua",text:"LastOutput"},{"":": "},{"":"{"},{color:"aqua",text:"extra"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"with"},{"":": "},{"":"["},{color:"gold",text:"2"},{"":"]"},{"":", "},{color:"aqua",text:"translate"},{"":": "},{"":"\""},{color:"green",text:"commands.random.sample.success"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"text"},{"":": "},{"":"\""},{color:"green",text:"[12:09:02] "},{"":"\""},{"":"}"},{"":", "},{color:"aqua",text:"TrackOutput"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"}"}],text:""}]}
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":0},{extra:[{"":"{"},{color:"aqua",text:"auto"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"powered"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"LastExecution"},{"":": "},{color:"gold",text:"312"},{color:"red",text:"L"},{"":", "},{color:"aqua",text:"SuccessCount"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"UpdateLastExecution"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"conditionMet"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"Command"},{"":": "},{"":"\""},{color:"green",text:"random value 1..2 t:q"},{"":"\""},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:command_block"},{"":"\""},{"":", "},{color:"aqua",text:"LastOutput"},{"":": "},{"":"{"},{color:"aqua",text:"extra"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"with"},{"":": "},{"":"["},{color:"gold",text:"2"},{"":"]"},{"":", "},{color:"aqua",text:"translate"},{"":": "},{"":"\""},{color:"green",text:"commands.random.sample.success"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"text"},{"":": "},{"":"\""},{color:"green",text:"[19:00:27] "},{"":"\""},{"":"}"},{"":", "},{color:"aqua",text:"TrackOutput"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"}"}],text:""}]}
 > function t:roll
 < {translate:"commands.function.scheduled.single",with:["t:roll"]}
 < {translate:"commands.random.roll",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":2},{"":1},{"":3}]}

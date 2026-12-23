@@ -9,8 +9,10 @@
 < {translate:"commands.setblock.success",with:[0,-60,0]}
 > setblock 1 -60 0 glass
 < {translate:"commands.setblock.success",with:[1,-60,0]}
-> setblock 0 -60 1 chest{Items:[{Slot:0b,id:"diamond",count:3}]}
+> setblock 0 -60 1 chest
 < {translate:"commands.setblock.success",with:[0,-60,1]}
+> item replace block 0 -60 1 container.0 with diamond 3
+< {translate:"commands.item.block.set.success",with:[{"":0},{"":-60},{"":1},{color:"white",hover_event:{action:"show_item",count:3,id:"minecraft:diamond"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
 > setblock 1 -60 1 dirt
 < {translate:"commands.setblock.success",with:[1,-60,1]}
 > setblock 0 -59 0 redstone_wire
@@ -70,7 +72,7 @@
 < {translate:"commands.clone.success",with:[6]}
 > clone 0 -60 0 100 0 100 0 0 0
 = 0 0
-< {color:"red",extra:[{translate:"commands.clone.overlap"}],text:""}
+< {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
 > clone 0 -60 0 1 -59 1 500000 -60 0
 = 0 0
 < {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}

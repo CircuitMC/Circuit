@@ -52,21 +52,7 @@ void compare(bool modern) {
     for (std::string line; std::getline(file, line);)
         if (!line.empty() && line[0] != '#') lines.push_back(std::move(line));
 
-    const auto book = [] {
-        static MemoryFilesystem disk;
-        auto access = std::make_shared<server::access::Book>(disk, "access");
-        server::access::Lists lists;
-        const auto id = [](std::uint64_t n) { return protocol::Uuid{0, n}; };
-        lists.operators[{0x8e28915920343a16ULL, 0x96b99fa637848b3bULL}] = {"alice", 4};
-        for (std::uint8_t n = 1; n <= 4; ++n) lists.operators[id(n)] = {"op" + std::to_string(n), n};
-        lists.banned[id(9)] = {.name = "zed", .source = "alice", .reason = "", .created = {}, .expires = {}};
-        lists.addresses["9.9.9.9"] = {.name = "9.9.9.9", .source = "alice", .reason = "", .created = {}, .expires = {}};
-        lists.allowed[id(5)] = "Bob";
-        for (const auto kind : {server::access::File::operators, server::access::File::banned, server::access::File::addresses,
-                                server::access::File::allowed})
-            require(access->commit(kind, lists).has_value(), "access lists");
-        return access;
-    }();
+    const auto book = exchange::ranks();
     std::string failures;
     int failed{}, compared{};
     std::unique_ptr<Server> server;

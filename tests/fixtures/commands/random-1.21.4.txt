@@ -1,20 +1,21 @@
 # random, Java 1.21.4, official server, 2026-12-23
+# "*" lines draw from the shared stream of the level: only the form is compared.
 > random value 5..5
 = 0 0
 < {color:"red",extra:[{translate:"commands.random.error.range_too_small"}],text:""}
 > random roll 5..5
 = 0 0
 < {color:"red",extra:[{translate:"commands.random.error.range_too_small"}],text:""}
-> random value 1..2147483647
+* random value 1..2147483647
 = 1 77574400
 < {translate:"commands.random.sample.success",with:[I;77574400]}
-> random value 1..2147483646
+* random value 1..2147483646
 = 1 867099980
 < {translate:"commands.random.sample.success",with:[I;867099980]}
 > random value 5
 = 0 0
 < {color:"red",extra:[{translate:"commands.random.error.range_too_small"}],text:""}
-> random value 5..
+* random value 5..
 = 1 52930987
 < {translate:"commands.random.sample.success",with:[I;52930987]}
 > random value ..5
@@ -23,10 +24,10 @@
 > random value 0..1 circuit:a
 = 1 0
 < {translate:"commands.random.sample.success",with:[I;0]}
-> random value 10..5
+* random value 10..5
 < {color:"red",extra:[{translate:"argument.range.swapped"}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/random value 10..5"},color:"gray",extra:[{"":"..."},{"":"dom value "},{color:"red",text:"10..5",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> random value -2147483648..2147483647
+* random value -2147483648..2147483647
 < {color:"red",extra:[{translate:"commands.random.error.range_too_large"}],text:""}
 > random value 1..100 circuit:a
 = 1 88

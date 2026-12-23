@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "avatar_fixture.hpp"
+#include "../storage/memory_fs.hpp"
 #include "../../src/server/access.hpp"
 #include "../../src/server/block_interpreter.hpp"
 #include "../../src/server/server_data.hpp"
+#include "../../src/server/snbt.hpp"
 #include "../../src/server/storage_edit.hpp"
 #include "../../src/view/command_help.hpp"
 #include "../../src/view/suggestions.hpp"
@@ -11,6 +13,8 @@
 #include <format>
 #include <fstream>
 #include <map>
+#include <optional>
+#include <regex>
 #include <utility>
 
 // Replays a conversation with an official server (tests/fixtures/commands).
@@ -30,7 +34,9 @@
 //                 alice reads is compared
 //   ! respawn     the client's request after a death
 //   . n           wait n ticks
-// Entity UUIDs differ between runs and are written as U.
+// Entity UUIDs differ between runs and are written as U. The official
+// servers list the fields of a compound, and names of objectives and score
+// holders, in the order of a hash table: their order is not compared.
 namespace circuit::test::exchange {
 using protocol::nbt::Tag;
 using protocol::nbt::TagType;
@@ -83,6 +89,77 @@ inline std::string snbt(const Tag& tag) {
     }
 }
 
+// Brings a line to the form in which lines are compared.
+inline Tag settle(Tag value, bool unordered = false) {
+    if (value.type() == TagType::compound) {
+        const auto* key = value.find("translate");
+        if (key && key->type() == TagType::string)
+            unordered = key->text().starts_with("commands.data.") || key->text() == "commands.scoreboard.objectives.list.success" ||
+                key->text() == "commands.scoreboard.players.list.success" || key->text() == "commands.team.list.members.success";
+        Tag out = Tag::compound();
+        for (std::size_t i = 0; i < value.keys().size(); ++i) {
+            auto field = settle(value.items()[i], unordered);
+            if (unordered && value.keys()[i] == "extra" && field.type() == TagType::list) {
+                // Entries stand between separators, inside optional braces.
+                const auto plain = [](const Tag& item) -> std::string_view {
+                    if (item.type() == TagType::string) return item.text();
+                    const auto* text = item.type() == TagType::compound ? item.find(item.find("text") ? "text" : "") : nullptr;
+                    return text && text->type() == TagType::string && !item.find("extra") ? std::string_view(text->text()) : std::string_view();
+                };
+                std::vector<std::vector<Tag>> entries(1);
+                std::vector<Tag> all(field.items().begin(), field.items().end());
+                const bool braced = all.size() > 2 && plain(all.front()) == "{" && plain(all.back()) == "}";
+                const auto from = braced ? 1u : 0u;
+                const Tag* separator{};
+                for (std::size_t j = from; j + from < all.size(); ++j) {
+                    if (plain(all[j]) == ", ") {
+                        separator = &all[j];
+                        entries.emplace_back();
+                    } else entries.back().push_back(all[j]);
+                }
+                if (separator && (braced || plain(all.front()) != "[")) {
+                    const auto form = [](const std::vector<Tag>& entry) {
+                        std::string text;
+                        for (const auto& item : entry) text += snbt(item);
+                        return text;
+                    };
+                    std::ranges::sort(entries, {}, form);
+                    auto sorted = Tag::list(field.element());
+                    if (braced) sorted.push(all.front());
+                    for (std::size_t j = 0; j < entries.size(); ++j) {
+                        if (j) sorted.push(*separator);
+                        for (auto& item : entries[j]) sorted.push(std::move(item));
+                    }
+                    if (braced) sorted.push(all.back());
+                    field = std::move(sorted);
+                }
+            }
+            out.set(value.keys()[i], std::move(field));
+        }
+        return out;
+    }
+    if (value.type() == TagType::list) {
+        auto out = Tag::list(value.element());
+        for (const auto& item : value.items()) out.push(settle(item, unordered));
+        return out;
+    }
+    return value;
+}
+
+inline void settle_line(std::string& line) {
+    if (line.contains("commands.data.") || line.contains(".list.")) {
+        const auto value = server::snbt::read(line, 0, true);
+        if (value && value->end == line.size()) line = snbt(settle(value->tag));
+    }
+    // LastOutput carries the wall clock of the official server.
+    static const std::regex stamp(R"re(\[\d\d:\d\d:\d\d\] )re");
+    line = std::regex_replace(line, stamp, "");
+    static const std::regex ticks(R"re((text:"LastExecution"\},\{"":": "\},\{color:"gold",text:")\d+)re");
+    line = std::regex_replace(line, ticks, "$1N");
+    static const std::regex uuid("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+    line = std::regex_replace(line, uuid, "U");
+}
+
 struct Server {
     const VersionBundle& bundle;
     CommandQueue queue;
@@ -116,6 +193,8 @@ struct Server {
               config.access = access;
               config.difficulty = 2;
               config.command_blocks = true;
+              config.local_seed = 1;
+              config.max_players = 20;
               return config;
           }(), queue), wire(bundle.protocol) {
         WorldDump initial{};
@@ -133,6 +212,7 @@ struct Server {
         id = join("alice", {0x8e28915920343a16ULL, 0x96b99fa637848b3bULL});
         // The recorder sets the same rules on its servers.
         (void)queue.admit(contracts::SetDifficulty{2});
+        (void)queue.admit(contracts::SetCommandBlocks{true});
         for (const auto* rule : {"doDaylightCycle false", "doWeatherCycle false", "doMobSpawning false", "randomTickSpeed 0"})
             network.receive(id, play("chat_command").string(std::string("gamerule ") + rule, 32767).take());
         network.receive(id, play("chat_command").string("time set 1000", 32767).take());
@@ -176,7 +256,7 @@ struct Server {
         using enum protocol::State;
         const auto known = [&](std::string_view name) { return wire.ids().id(play, protocol::Bound::clientbound, name); };
         const auto chat = known("system_chat"), disguised = known("disguised_chat"), moved = known("player_position"),
-                   offered = known("command_suggestions");
+                   offered = known("command_suggestions"), alive = known("keep_alive");
         const auto& frames = network.delivered(client.id).frames;
         while (client.read < frames.size()) {
             protocol::FrameDecoder decoder;
@@ -188,7 +268,7 @@ struct Server {
             if (kind == chat) {
                 auto line = snbt(protocol::nbt::read_network(in).value());
                 // The recordings leave out who joined and when.
-                if (!line.contains("multiplayer.player.")) client.chats.push_back(std::move(line));
+                if (!line.contains("multiplayer.player.") && !line.contains(" joined the game") && !line.contains(" left the game")) client.chats.push_back(std::move(line));
             }
             else if (kind == disguised) {
                 // Like the recorder: message, then the author.
@@ -197,6 +277,8 @@ struct Server {
                 line += ":" + snbt(protocol::nbt::read_network(in).value());
                 if (in.boolean().value()) line += ":" + snbt(protocol::nbt::read_network(in).value());
                 client.chats.push_back(std::move(line));
+            } else if (kind == alive) {
+                network.receive(client.id, this->play("keep_alive").i64(in.i64().value()).take());
             } else if (kind == moved) {
                 network.receive(client.id, this->play("accept_teleportation").varint(in.varint().value()).take());
             } else if (kind == offered) {
@@ -241,6 +323,23 @@ inline std::shared_ptr<const server::ServerData> content(bool modern) {
         server::load_server_data(bundle, {jar, {std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/pack"}}).value());
 }
 
+// The permission levels of the recordings.
+inline std::shared_ptr<server::access::Book> ranks() {
+    static MemoryFilesystem disk;
+    auto access = std::make_shared<server::access::Book>(disk, "access");
+    server::access::Lists lists;
+    const auto id = [](std::uint64_t n) { return protocol::Uuid{0, n}; };
+    lists.operators[{0x8e28915920343a16ULL, 0x96b99fa637848b3bULL}] = {"alice", 4};
+    for (std::uint8_t n = 1; n <= 4; ++n) lists.operators[id(n)] = {"op" + std::to_string(n), n};
+    lists.banned[id(9)] = {.name = "zed", .source = "alice", .reason = "", .created = {}, .expires = {}};
+    lists.addresses["9.9.9.9"] = {.name = "9.9.9.9", .source = "alice", .reason = "", .created = {}, .expires = {}};
+    lists.allowed[id(5)] = "Bob";
+    for (const auto kind : {server::access::File::operators, server::access::File::banned, server::access::File::addresses,
+                            server::access::File::allowed})
+        require(access->commit(kind, lists).has_value(), "access lists");
+    return access;
+}
+
 inline void replay(Server& server, const std::string& name) {
     const auto path = std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/" + name + ".txt";
     std::ifstream file(path);
@@ -252,6 +351,7 @@ inline void replay(Server& server, const std::string& name) {
     (void)server.command("scoreboard objectives add zS dummy");
     std::string failures;
     int compared{}, failed{};
+    std::optional<long long> clock[2];
     for (std::size_t i = 0; i < lines.size();) {
         const char kind = lines[i][0];
         const auto text = lines[i].substr(2);
@@ -318,6 +418,17 @@ inline void replay(Server& server, const std::string& name) {
             found = found.substr(0, 1);
             for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, cut);
         }
+        for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, settle_line);
+        // The recordings started at another time of day: what a function
+        // printed must keep its distance to the game time.
+        static const std::regex pair(R"re(\{extra:\[" ","(\d+)"\],text:"(\d+)"\})re");
+        for (auto side : {0, 1})
+            for (auto& line : side ? actual : expected)
+                if (std::smatch found_pair; std::regex_match(line, found_pair, pair)) {
+                    const auto distance = std::stoll(found_pair[2]) - std::stoll(found_pair[1]);
+                    if (!clock[side]) clock[side] = distance;
+                    line = std::format("day time {:+}", distance - *clock[side]);
+                }
         ++compared;
         const bool same = expected == actual && stored == found;
         if (kind == '-') {

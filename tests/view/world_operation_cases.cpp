@@ -5,14 +5,21 @@
 
 namespace circuit::test::exchange {
 namespace {
-void both(const std::string& name) {
+// The second version runs even when the first one differs.
+void both(const std::string& name, bool ranked = false) {
+    std::string failures;
     for (const bool modern : {false, true}) {
         const auto data = content(modern);
         if (!data) continue;
         const std::string version = modern ? "1.21.8" : "1.21.4";
-        Server server(("java-" + version).c_str(), data);
-        replay(server, name + "-" + version);
+        try {
+            Server server(("java-" + version).c_str(), data, ranked ? ranks() : nullptr);
+            replay(server, name + "-" + version);
+        } catch (const std::exception& error) {
+            failures += std::string(failures.empty() ? "" : "\n") + error.what();
+        }
     }
+    require(failures.empty(), failures);
 }
 
 CIRCUIT_TEST("tag answers, stores and refuses like the official servers") { both("tag"); }
@@ -25,13 +32,16 @@ CIRCUIT_TEST("damage gives every damage type its official message") {
 }
 CIRCUIT_TEST("schedule plans, replaces and clears functions like the official servers") { both("schedule"); }
 CIRCUIT_TEST("scheduled functions run at the official ticks") { both("sched2"); }
+CIRCUIT_TEST("command blocks and the schedule run functions like the official servers") { both("cbfn"); }
 CIRCUIT_TEST("clone copies and refuses like the official servers") { both("clone"); }
 CIRCUIT_TEST("clone updates its target like the official servers") { both("clone2"); }
+CIRCUIT_TEST("setblock and fill take every state, mode and filter like the official servers") { both("blocks"); }
+CIRCUIT_TEST("tp and rotate move entities like the official servers") { both("move"); }
 CIRCUIT_TEST("fillbiome fills cells and refuses like the official servers") { both("fillbiome"); }
 CIRCUIT_TEST("spreadplayers places targets like the official servers") { both("spread"); }
 CIRCUIT_TEST("spreadplayers picks the official ground") { both("spread2"); }
 CIRCUIT_TEST("enchant adds levels and refuses like the official servers") { both("enchant"); }
-CIRCUIT_TEST("entity selectors match and fail like the official servers") { both("selectors"); }
+CIRCUIT_TEST("entity selectors match and fail like the official servers") { both("selectors", true); }
 CIRCUIT_TEST("text components resolve selectors, scores and data") { both("text"); }
 CIRCUIT_TEST("SNBT values parse and fail like the official servers") { both("snbt"); }
 CIRCUIT_TEST("unusual SNBT literals parse and fail like the official servers") { both("snbt2"); }
