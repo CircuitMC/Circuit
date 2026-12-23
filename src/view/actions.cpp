@@ -2,8 +2,10 @@
 #include "../gameplay/block_ray.hpp"
 #include "../gameplay/arrow_target.hpp"
 #include "sessions.hpp"
+#include "command_echo.hpp"
 #include "../server/access_command.hpp"
 #include <circuit/gameplay/block_registry.hpp>
+#include <circuit/protocol/nbt_text.hpp>
 #include <circuit/gameplay/campfire.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/gameplay/spawn_eggs.hpp>
@@ -377,8 +379,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const auto level = permission(p);
         const std::string_view line = command->text;
         const auto need = server::access::required(line.substr(0, line.find(' ')));
-        if ((config_.allow_local_commands || config_.access) && level >= need)
-            return local_command(p, line, out, engine);
+        if ((config_.allow_local_commands || config_.access) && level >= need) {
+            auto told = echo(p.id, out);
+            return local_command(p, line, told, engine);
+        }
         // The disabled command isn't visible to the sender. Report an
         // unknown root before resolving any target or reading a component.
         const std::string_view text = command->text;
@@ -547,6 +551,12 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             if (!body || body->kind != gameplay::EntityKind::minecart ||
                 body->minecart().load.type() != gameplay::CartType::command) return;
             edit.cart = target->second;
+        }
+        // The packet carries 32,767 UTF-16 units, but the block's data is an
+        // NBT string (docs/SERVER.md).
+        if (!protocol::nbt::encodable(edit.command)) {
+            out.send(id, wire_.system_chat(protocol::nbt::colored_text("The command is too long to be saved", "red")));
+            return;
         }
         if (edit.valid()) {
             Action action{id};

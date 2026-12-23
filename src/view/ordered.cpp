@@ -6,6 +6,7 @@
 #include <circuit/contracts/trial_event.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include "cart_sound.hpp"
+#include "data_command.hpp"
 #include "../server/cart_data.hpp"
 #include <circuit/contracts/enderman.hpp>
 #include <circuit/contracts/sign_event.hpp>
@@ -1234,7 +1235,9 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                                       born->kind == EntityKind::minecart ? server::cart_data::id(born->minecart().load.type()) :
                                       spectral ? "minecraft:spectral_arrow" : gameplay::entity_kind_name(born->kind);
                     auto with = protocol::nbt::Tag::list(protocol::nbt::TagType::compound);
-                    with.push(born->village_family() ? command_feedback::village_label(*born, modern) :
+                    auto shown = config_.command_help && operation_commands(*config_.command_help)
+                        ? data_entity_name(*born, tables_) : std::nullopt;
+                    with.push(shown ? std::move(*shown) : born->village_family() ? command_feedback::village_label(*born, modern) :
                         command_feedback::entity_name({born->uuid.high, born->uuid.low}, type.substr(10), modern));
                     auto text = protocol::nbt::Tag::compound();
                     text.set("with", std::move(with));

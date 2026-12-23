@@ -6,6 +6,7 @@
 #include <circuit/contracts/container_use.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/contracts/tool_use.hpp>
+#include "player_label.hpp"
 #include "team_text.hpp"
 #include "sessions.hpp"
 #include "../server/server_data.hpp"
@@ -21,24 +22,14 @@ using Sound = server::Wire::PlayerSound;
 } // namespace
 
 Tag Sessions::display_name(const Player& p, bool modern) const {
-    const auto& profile = p.profile;
-    const auto* team = scores_ ? scores_->board().team_for(profile.name) : nullptr;
-    if (!team) return command_feedback::display_player(profile.uuid, profile.name, modern);
-    auto style = Tag::compound();
-    team_text::color(style, *team);
-    std::vector<Tag> parts;
-    if (!team->prefix.text.empty()) parts.push_back(server::styled_literal(team->prefix));
-    parts.push_back(Tag::string(profile.name));
-    if (!team->suffix.text.empty()) parts.push_back(server::styled_literal(team->suffix));
-    auto wrapped = message_text::expanded("", std::move(parts));
-    style.set("extra", *wrapped.find("extra"));
-    return command_feedback::display_player(profile.uuid, profile.name, modern, &style);
+    return player_label(scores_ ? &scores_->board() : nullptr, p.profile.uuid, p.profile.name, modern);
 }
 
 namespace {
 Sound pain(Harm harm) {
     switch (harm) {
-    case Harm::in_fire: case Harm::soul_fire: case Harm::on_fire: case Harm::lava: case Harm::hot_floor:
+    case Harm::in_fire: case Harm::soul_fire: case Harm::on_fire: case Harm::lava: case Harm::hot_floor: case Harm::campfire:
+    case Harm::bare_fireball: case Harm::bare_unattributed_fireball:
         return Sound::hurt_on_fire;
     case Harm::drown: return Sound::hurt_drown;
     case Harm::freeze: return Sound::hurt_freeze;
@@ -334,7 +325,12 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
         "fall", "outOfWorld", "starve", "genericKill", "magic", "wither", "inFire", "inFire", "onFire",
         "lava", "hotFloor", "drown", "inWall", "cactus", "freeze", "sweetBerryBush", "player", "thorns",
         "badRespawnPoint.message", "arrow", "fall", "mob", "fireworks", "trident", "lightningBolt", "flyIntoWall",
-        "explosion.player", "explosion", "sonic_boom", "fireball", "onFire", "indirectMagic", "wind_charge", "mob", "witherSkull", "mob", "indirectMagic"};
+        "explosion.player", "explosion", "sonic_boom", "fireball", "onFire", "indirectMagic", "wind_charge", "mob", "witherSkull", "mob", "indirectMagic",
+        "generic", "cramming", "inFire", "outsideBorder", "dryout", "stalagmite", "anvil", "fallingBlock", "fallingStalactite",
+        "sting", "thrown", "mace_smash",
+        "arrow", "badRespawnPoint.message", "dragonBreath", "fall", "explosion", "fireball", "fireworks",
+        "indirectMagic", "mob", "mob", "mob", "player", "explosion.player", "sonic_boom", "mob", "thorns", "trident",
+        "onFire", "mob", "witherSkull"};
     static_assert(std::size(keys) == gameplay::harm_count);
     const bool modern = bundle_.protocol >= 772;
     auto with = Tag::list(protocol::nbt::TagType::compound);

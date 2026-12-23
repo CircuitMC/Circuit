@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "data_command.hpp"
 #include "../server/anvil_locator.hpp"
+#include "../server/anvil_tags.hpp"
 #include "../server/anvil_player_effects.hpp"
 #include "../server/anvil_equipped.hpp"
 #include "../server/command_data.hpp"
@@ -204,6 +205,11 @@ std::optional<Tag> player_field(const gameplay::PlayerInventory& player, std::st
         auto selected = Tag::compound();
         if (const auto* field = record.find(key)) selected.set(std::string(key), *field);
         return selected;
+    }
+    if (key == "Tags") {
+        auto record = Tag::compound();
+        server::anvil::write_entity_tags(record, avatar.labels);
+        return record;
     }
     if (key == "XpLevel") value = Tag::int_(player.xp_level);
     else if (key == "XpTotal") value = Tag::int_(player.xp_total);
@@ -782,7 +788,6 @@ std::optional<Tag> entity_data_source(const gameplay::Entity& entity, std::strin
     });
 }
 
-namespace {
 std::optional<Tag> data_entity_name(const gameplay::Entity& entity, const protocol::ContentTables& tables) {
     const bool modern = tables.protocol() == 772;
     const auto type = server::command_entity_type(entity, tables.protocol());
@@ -806,10 +811,9 @@ std::optional<Tag> data_entity_name(const gameplay::Entity& entity, const protoc
     }
     return entity_name({entity.uuid.high, entity.uuid.low}, type.substr(10), modern, std::move(translation));
 }
-} // namespace
 
 std::optional<Tag> data_get_reply(const server::DataAnswer& answer, const runtime::Engine& engine,
-                                  const protocol::ContentTables& tables, Tag player_name) {
+                                  const protocol::ContentTables& tables, Tag shown) {
     Record kind;
     Tag subject;
     if (const auto* id = std::get_if<std::string>(&answer.subject)) {
@@ -822,13 +826,13 @@ std::optional<Tag> data_get_reply(const server::DataAnswer& answer, const runtim
     } else if (const auto* ref = std::get_if<server::EntityTarget>(&answer.subject)) {
         const auto actor = engine.entity(ref->dimension, ref->id);
         if (!actor || actor->uuid != ref->uuid) return {};
-        auto name = data_entity_name(*actor, tables);
+        auto name = shown.type() == TagType::end ? data_entity_name(*actor, tables) : std::optional{std::move(shown)};
         if (!name) return {};
         subject = std::move(*name);
         kind = Record::entity;
     } else {
-        if (player_name.type() == TagType::end) return {};
-        subject = std::move(player_name);
+        if (shown.type() == TagType::end) return {};
+        subject = std::move(shown);
         constexpr std::string_view inventory[]{"SelectedItemSlot", "SelectedItem", "Inventory", "EnderItems", "equipment"};
         kind = std::ranges::find(inventory, answer.field) != std::end(inventory) ? Record::inventory : Record::avatar;
     }

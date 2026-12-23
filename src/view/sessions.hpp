@@ -2,7 +2,9 @@
 #pragma once
 #include "bossbar.hpp"
 #include "storage_command.hpp"
+#include "suggestions.hpp"
 #include "entities.hpp"
+#include "operation_labels.hpp"
 #include "../server/function_reply.hpp"
 #include "../server/score_command.hpp"
 #include "../server/score_projection.hpp"
@@ -30,6 +32,7 @@ namespace circuit::view {
 
 struct AvatarView;
 struct CommandHelp;
+class CommandEcho;
 namespace ignition { struct Groups; }
 enum class HudCommands { disabled, basic, with_completions, with_queries };
 [[nodiscard]] net::Bytes local_command_tree(const contracts::VersionBundle& bundle,
@@ -257,12 +260,10 @@ private:
                        std::optional<std::size_t> reward = {});
     void run_reward_functions(const runtime::Engine&, net::Outbox&);
     std::vector<std::pair<contracts::PlayerKey, std::size_t>> pending_reward_functions_{};
-    struct BarCompletion {
-        std::int32_t transaction, start;
-        std::string prefix;
-        enum class Domain { ids, get_fields, set_fields, recipients, team_names, trigger_names,
-                            enable_names, score_holders } domain{Domain::ids};
-        std::string subject{};
+    // A suggestion request whose answer waits for pending changes.
+    struct CommandHint {
+        std::int32_t transaction;
+        std::string text;
     };
     struct StorageReply {
         net::Bytes message;
@@ -272,7 +273,7 @@ private:
     // A storage query after a deferred placement is evaluated against
     // the projection at the admission where it was requested.
     struct StorageRead { std::string text; };
-    using HudQuery = std::variant<server::ScoreQuery, BarCompletion, BossRead, StorageReply, StorageRead>;
+    using HudQuery = std::variant<server::ScoreQuery, CommandHint, BossRead, StorageReply, StorageRead>;
     [[nodiscard]] StorageReply storage_message(std::string_view text,
         const std::expected<StorageAnswer, command_feedback::CommandError>& answer) const;
     void read_storage(std::optional<net::ConnId>, const StorageRead&, net::Outbox&);
@@ -282,8 +283,12 @@ private:
     void storage_commit(const runtime::StorageUpdate&);
     void read_hud(std::optional<net::ConnId>, HudQuery, net::Outbox&);
     void reply_hud(std::optional<net::ConnId>, const HudQuery&, net::Outbox&);
-    void complete_command(net::ConnId, const server::Wire::Completion&, net::Outbox&);
-    void bar_matches(net::ConnId, const BarCompletion&, net::Outbox&) const;
+    void complete_command(net::ConnId, const server::Wire::Completion&, const runtime::Engine*, net::Outbox&);
+    void suggest_command(const Player&, const CommandHint&, const runtime::Engine*, net::Outbox&);
+    [[nodiscard]] std::vector<std::string> names_for(const Player&, NameList, std::string_view subject,
+                                                     const runtime::Engine*, bool& waits) const;
+    [[nodiscard]] std::vector<std::string> tags_of(const Player&, std::string_view target, const runtime::Engine&) const;
+    std::vector<menu_detail::Node> plain_tree_{}; // for hosts without a command tree
     void score_command(std::optional<net::ConnId>, std::string_view, net::Outbox&);
     [[nodiscard]] protocol::Uuid bar_display(const std::string& key);
     void bar_join(const Player&, net::Outbox&);
@@ -293,13 +298,41 @@ private:
     static void check_releases(std::span<const runtime::ScoreRelease>, std::size_t before, std::size_t updates);
     void publish_hud(const runtime::Engine&, net::Outbox&, bool advanced);
     void score_reply(std::optional<net::ConnId>, net::Outbox&, std::string text, bool error = false) const;
+    // Replies in the words of the official server. Hosts without the full
+    // command set keep the short English texts.
+    [[nodiscard]] bool official_scores() const;
+    [[nodiscard]] protocol::nbt::Tag holder_name(std::string_view holder, const runtime::Engine* engine) const;
     void score_read(std::optional<net::ConnId>, net::Outbox&, const server::ScoreQuery&) const;
     bool extra_command(Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     [[nodiscard]] bool experience_settled() const;
-    void component_command(Player&, std::string_view, net::Outbox&);
+    // Leaves a component that reads the world to the command planner.
+    bool component_command(Player&, std::string_view, net::Outbox&);
+    // Answers a command that the caller's own command tree does not name.
+    bool unknown_command(const Player& sender, std::string_view text, net::Outbox& out) const;
+    // Applies sendCommandFeedback to the replies of one command.
+    [[nodiscard]] CommandEcho echo(net::ConnId caller, net::Outbox& out) const;
+    void title_reply(const Player& sender, std::string_view verb, const Player* single, std::size_t count, net::Outbox&);
+    void audience_reply(const Player& sender, std::string key, const Player* single, std::size_t count, net::Outbox&);
+    struct TickProfile {
+        bool active{};
+        net::ConnId owner{};
+        Clock::time_point start{};
+        std::uint64_t first{};
+    };
+    bool profile_command(const Player&, std::string_view, net::Outbox&);
+    protocol::nbt::Tag profile_reply(TickProfile&, std::string_view name);
+    void finish_profile(net::Outbox&);
+    TickProfile debug_{}, perf_{};
+    std::uint64_t advanced_{}; // ticks since the start of the server
     [[nodiscard]] const gameplay::Scoreboard* selector_scores(std::string_view text) const;
     [[nodiscard]] std::vector<server::CommandPlayer> command_roster(std::string_view expression = {}) const;
     [[nodiscard]] Player* command_target(Player& sender, std::string_view name);
+    // The players a command names. A selector can read every option.
+    [[nodiscard]] std::vector<contracts::PlayerKey> audience(const Player& sender, std::string_view token) const;
+    // Answers a malformed or misplaced selector as the official servers do.
+    bool refuse_target(const Player& sender, std::string_view text, std::span<const std::string_view> words, net::Outbox&) const;
+    const runtime::Engine* selecting_{}; // while a client's command runs
+    mutable std::uint64_t selections_{};
     bool request_respawn(Player&, const runtime::Engine&);
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);
     void spyglass_sound(const Player&, bool opening, net::Outbox&);
@@ -656,7 +689,7 @@ private:
     void broadcast(const net::Bytes& packet, net::Outbox& out) const;
     std::map<std::string, std::int32_t> game_rules_;
     std::array<bool, contracts::dimension_count> save_forced_chunks_{true, true, true};
-    void forceload_command(const Player&, std::string_view input, net::Outbox&);
+    void forceload_command(const Player&, contracts::DimensionId, contracts::Vec3 origin, std::string_view input, net::Outbox&);
     // Query order is the signed packed column key, with Z in the high half.
     struct ForcedOrder {
         bool operator()(contracts::ChunkPos a, contracts::ChunkPos b) const {
@@ -815,6 +848,7 @@ private:
         bool silent{}; // shared ordering point for a function's writes
         std::size_t receipts{1}; // consecutive receipts ending at admission
         std::size_t sources{1}; // final receipt of each target contributes to the sum
+        bool removing{}; // "remove" is stored as a negative addition
     };
     std::optional<server::ScoreProjection> scores_;
     std::deque<ScoreRequest> score_requests_;
@@ -844,6 +878,7 @@ private:
         contracts::StoredPlacement expected;
         bool fork;
         server::FunctionReply function{};
+        command_feedback::OperationLabels labels{};
     };
     std::deque<PlacementRequest> placement_requests_;
     std::size_t placement_scores_{}, placement_storage_{};

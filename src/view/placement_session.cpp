@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "command_echo.hpp"
 #include "command_feedback.hpp"
 #include "inventory_line.hpp"
+#include "operation_feedback.hpp"
+#include "../server/server_data.hpp"
 #include <stdexcept>
 
 namespace circuit::view {
 using namespace contracts;
 
-void Sessions::placement_commit(const runtime::PlacementUpdate& update, net::Outbox& out) {
+void Sessions::placement_commit(const runtime::PlacementUpdate& update, net::Outbox& outbox) {
     using enum gameplay::PlacementStatus;
     using namespace command_feedback;
     const auto& result = update.result;
     const auto& command = update.command;
     const auto owned = !placement_requests_.empty() && placement_requests_.front().admission == update.admission;
-    const auto send = [&](const net::Bytes& packet) { broadcast(packet, out); };
+    const auto send = [&](const net::Bytes& packet) { broadcast(packet, outbox); };
     std::size_t writes{};
     for (const auto& store : command.stores) {
         if (std::holds_alternative<StoreBlock>(store.target)) continue;
@@ -25,7 +28,7 @@ void Sessions::placement_commit(const runtime::PlacementUpdate& update, net::Out
                 throw std::logic_error("placement storage projection diverged");
         } else {
             if (owned) --placement_scores_;
-            if (!result.assigned() || !store.active(result.value(false))) continue;
+            if (!result.assigned() || !store.active(result.gate())) continue;
             const auto value = store.value(result.value(false), result.value(true) != 0);
             for (const auto& key : std::get<std::vector<ScoreKey>>(store.target)) {
                 const ScoreMutation score{ScoreMutation::Set{key, value}};
@@ -37,21 +40,37 @@ void Sessions::placement_commit(const runtime::PlacementUpdate& update, net::Out
     const auto peer = placement_requests_.front().sender;
     const bool fork = placement_requests_.front().fork;
     auto function = std::move(placement_requests_.front().function);
+    const auto labels = std::move(placement_requests_.front().labels);
     placement_requests_.pop_front();
+    if (labels.broadcast && result.operation && result.status == placed) {
+        broadcast(wire_.system_chat(*operation_reply(*command.operation, result, labels, bundle_.protocol == 772)), outbox);
+        return;
+    }
     if (!peer || !players_.contains(*peer) || (fork && result.status != placed)) return;
+    auto out = echo(*peer, outbox);
     if (!function.name.empty() && result.assigned()) {
-        if (const auto value = function.resolve(result.value(false)))
+        if (const auto value = function.resolve(result.value(false), result.gate() != 0))
             out.send(*peer, wire_.system_chat(function_result(function.name, *value)));
         return;
     }
     const auto modern = bundle_.protocol == 772;
     Tag reply;
+    if (command.operation && result.operation) {
+        const auto* language = config_.data && config_.data->packs ? &config_.data->packs->language() : nullptr;
+        out.send(*peer, wire_.system_chat(*operation_reply(*command.operation, result, labels, modern, language)));
+        return;
+    }
+    if (labels.success && result.status == placed) {
+        out.send(*peer, wire_.system_chat(*labels.success));
+        return;
+    }
     if (command.effect) {
         if (result.status == placed)
             reply = Tag::string("Changed effects on " + std::to_string(result.changed) +
                                 (result.changed == 1 ? " entity" : " entities"));
         else reply = red_line(translated(command.effect->duration ? "commands.effect.give.failed" :
-                                            "commands.effect.clear.everything.failed"));
+                                         command.effect->id == ActorEffect::clear_all ? "commands.effect.clear.everything.failed"
+                                                                                      : "commands.effect.clear.specific.failed"));
         out.send(*peer, wire_.system_chat(reply));
         return;
     }

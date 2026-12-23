@@ -209,7 +209,8 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
     const bool lightning = wound.kind == animal_environment_hurt &&
         animal_arrow_event::environment(flags) == animal_arrow_event::Environment::lightning_bolt;
     if (wound.a != location.a || wound.pos != location.pos ||
-        (lightning ? !key.root || key.root == wound.a : !core && !direct && key.root != wound.a) ||
+        // A command wounds from its own root.
+        (key.phase != Phase::commands && (lightning ? !key.root || key.root == wound.a : !core && !direct && key.root != wound.a)) ||
         !before || !after || !*before || *after > *before || (fish != FishSpecies::none && *before > 3) ||
         (spider && *before > (animal_arrow_event::is_cave_spider(flags) ? 12.f : 16.f)) ||
         // A rocket at exactly five blocks can deliver a zero-damage hit.
@@ -231,6 +232,7 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
         case lightning_bolt: return "minecraft:lightning_bolt";
         case starve: return "minecraft:starve";
         case dry_out: return "minecraft:dry_out";
+        case generic: return "minecraft:generic";
         }
         throw std::logic_error("invalid environmental source");
     };

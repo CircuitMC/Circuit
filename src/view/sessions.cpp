@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "command_echo.hpp"
 #include "../server/access.hpp"
 #include "../server/access_command.hpp"
 #include <numbers>
@@ -1214,12 +1215,11 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
     }
     if (wire_.is_completion(packet->id)) {
         const bool attributes = engine && config_.command_help && attribute_commands(*config_.command_help);
-        if (!scores_ && !attributes) return;
         auto request = wire_.read_completion(fields);
         if (!request) return malformed();
         if (attributes && (request->text.starts_with("/attribute ") || request->text.starts_with("attribute ")))
             return attribute_matches(p, *request, *engine, out);
-        if (scores_) complete_command(event.from, *request, out);
+        complete_command(event.from, *request, engine, out);
         return;
     }
     const auto decoded = wire_.parse_play(packet->id, fields);
@@ -1280,7 +1280,10 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
     if (const auto* command = std::get_if<server::intent::Command>(&intent); command && config_.access) {
         const std::string_view text = command->text;
         const auto root = text.substr(0, text.find(' '));
-        if (server::access::manages(root)) return admin_command(&p, text, out);
+        if (server::access::manages(root)) {
+            auto told = echo(p.id, out);
+            return admin_command(&p, text, told);
+        }
         if (config_.control_request && (root == "tick" || root == "stop" || root == "save-all" ||
             root == "save-off" || root == "save-on")) {
             const bool authorized = can_control(p.id, root);
@@ -1325,6 +1328,7 @@ std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispa
 }
 
 void Sessions::pulse(net::Outbox& out) {
+    finish_profile(out);
     if (config_.access && config_.access->entries().idle_minutes > 0) {
         const auto limit = config_.access->entries().idle_minutes;
         std::vector<ConnId> idle;
@@ -1355,6 +1359,7 @@ void Sessions::pulse(net::Outbox& out) {
 }
 
 void Sessions::prepare_tick() {
+    ++advanced_;
     for (auto& [_, p] : players_) {
         if (!p.presence_dirty) continue;
         submit(commands_, p.dimension, {PlayerPresence{key(p), p.position, p.profile.game_mode == 3, true, p.held}});

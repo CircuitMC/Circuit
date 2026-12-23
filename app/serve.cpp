@@ -80,7 +80,7 @@ void serve(const Config& config, bool read_console) {
              .player_data = true, .storage = true, .entity_data = true, .advancements = true,
              .loot = listener.data && listener.data->game && !listener.data->game->reward_tables.empty(), .locate = true, .teams = true,
              .criteria = true, .minecart_improvements = listener.data && listener.data->experiment() == "minecart_improvements", .dialogs = true, .waypoints = true,
-             .transfer = true, .administration = true, .permission = level});
+             .transfer = true, .administration = true, .operations = true, .permission = level});
     };
     const auto menu = menu_for(4);
     Sessions::Config options{

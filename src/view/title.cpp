@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "title.hpp"
 #include "calendar_feedback.hpp"
+#include "../server/text_component.hpp"
 #include <circuit/auth/json.hpp>
+#include <circuit/protocol/content.hpp>
 #include <algorithm>
 #include <array>
 #include <format>
@@ -251,7 +253,7 @@ CommandError invalid_literal(const Json& value, std::string_view input, std::siz
 } // namespace
 
 std::expected<protocol::Bytes, command_feedback::CommandError>
-title_update(const server::Wire& wire, std::string_view payload, std::size_t offset) {
+title_update(const server::Wire& wire, std::string_view payload, std::size_t offset, const ResolveText* resolve) {
     using namespace command_feedback;
     const auto syntax = [](std::string key, std::size_t cursor) {
         return std::unexpected(CommandError{translated(std::move(key)), cursor});
@@ -297,13 +299,13 @@ title_update(const server::Wire& wire, std::string_view payload, std::size_t off
     if (args.size() == 1) return extra();
     args.remove_prefix(1);
     ++cursor;
-    auto component = command_component(args, cursor, wire.protocol() == 772);
+    auto component = command_component(args, cursor, wire.protocol() == 772, resolve);
     if (!component) return std::unexpected(component.error());
     return wire.title_text(part, *component);
 }
 
 std::expected<protocol::nbt::Tag, command_feedback::CommandError>
-command_component(std::string_view args, std::size_t cursor, bool modern) {
+command_component(std::string_view args, std::size_t cursor, bool modern, const ResolveText* resolve) {
     using namespace command_feedback;
     const auto syntax = [](std::string key, std::size_t at) {
         return std::unexpected(CommandError{translated(std::move(key)), at});
@@ -316,6 +318,18 @@ command_component(std::string_view args, std::size_t cursor, bool modern) {
         const auto parsed = Json::parse(modern ? std::string_view(*normalized) : args, 16);
         if (parsed) {
             auto component = literal(*parsed);
+            // The plain form keeps the member order of its recordings.
+            // Everything it leaves out needs the complete reader.
+            if (const auto* tables = protocol::ContentTables::for_protocol(modern ? 772 : 769)) {
+                if (auto whole = server::text::read(*parsed, *tables)) {
+                    if (server::text::dynamic(*whole)) {
+                        if (!resolve) return syntax("argument.component.invalid", cursor);
+                        return (*resolve)(*whole);
+                    }
+                    if (!component || protocol::nbt::canonical(*component) != protocol::nbt::canonical(*whole))
+                        component = std::move(whole);
+                }
+            }
             if (!component) return std::unexpected(invalid_literal(*parsed, args, cursor, modern));
             return std::move(*component);
         }

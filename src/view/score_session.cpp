@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "../server/entity_selector.hpp"
 #include "../server/team_command.hpp"
+#include "command_echo.hpp"
+#include "command_help.hpp"
+#include "data_command.hpp"
+#include "player_label.hpp"
+#include "score_feedback.hpp"
 #include <algorithm>
 #include <format>
 #include <stdexcept>
@@ -39,8 +45,40 @@ void Sessions::score_reply(Peer target, net::Outbox& out, std::string text, bool
     out.send(*target, wire_.system_chat(feedback));
 }
 
+bool Sessions::official_scores() const {
+    return scores_ && config_.command_help && operation_commands(*config_.command_help);
+}
+
+protocol::nbt::Tag Sessions::holder_name(std::string_view holder, const runtime::Engine* engine) const {
+    using protocol::nbt::Tag;
+    const bool modern = bundle_.protocol == 772;
+    auto name = Tag::string(std::string(holder));
+    const auto player = std::ranges::find_if(players_, [&](const auto& entry) { return entry.second.profile.name == holder; });
+    if (player != players_.end()) name = display_name(player->second, modern);
+    else if (const auto id = engine ? server::selector::loose_uuid(holder) : std::nullopt) {
+        for (auto level = 0; level < 3; ++level)
+            (void)engine->visit_loaded_entities(static_cast<contracts::DimensionId>(level), [&](const gameplay::Entity& body) {
+                if (body.uuid != *id) return true;
+                if (auto label = data_entity_name(body, tables_)) name = entity_label(&scores_->board(), {body.uuid.high, body.uuid.low}, std::move(*label));
+                return false;
+            });
+    }
+    return score_feedback::holder_label(holder, std::move(name), modern);
+}
+
 void Sessions::score_read(Peer target, net::Outbox& out, const server::ScoreQuery& query) const {
     const auto reply = server::score_query(scores_->board(), query);
+    if (target && official_scores()) {
+        const score_feedback::Names names{scores_->board(), [&](auto holder) { return holder_name(holder, nullptr); },
+                                          bundle_.protocol == 772, &tables_};
+        const auto lines = score_feedback::answer(query, reply, names);
+        if (!lines.empty()) {
+            if (!players_.contains(*target)) return;
+            auto told = echo(*target, out);
+            for (const auto& line : lines) told.send(*target, wire_.system_chat(line));
+            return;
+        }
+    }
     if (!reply) return score_reply(target, out, message(reply.error()), true);
     if (query.kind == server::ScoreQuery::get)
         return score_reply(target, out, std::format("{} has {} [{}]", query.holder, reply->result, query.objective));
@@ -84,7 +122,7 @@ void Sessions::reply_hud(Peer sender, const HudQuery& query, net::Outbox& out) {
     }
     if (!sender || !players_.contains(*sender)) return;
     if (const auto* read = std::get_if<BossRead>(&query)) return bar_read(*sender, *read, out);
-    bar_matches(*sender, std::get<BarCompletion>(query), out);
+    suggest_command(players_.at(*sender), std::get<CommandHint>(query), nullptr, out);
 }
 
 void Sessions::console_score(std::string_view command, net::Outbox& out) {
@@ -103,7 +141,19 @@ void Sessions::score_command(Peer sender, std::string_view command, net::Outbox&
         sender ? std::optional{players_.at(*sender).key()} : std::nullopt, selector_scores(command)) :
         server::parse_score_batch(command, {true, name, players, true, {}, selector_scores(command),
                                              {}, nullptr, bundle_.protocol});
-    if (!request) return score_reply(sender, out, message(request.error()), true);
+    if (!request) {
+        if (sender && official_scores()) {
+            const score_feedback::Names names{scores_->board(), [&](auto holder) { return holder_name(holder, nullptr); },
+                                              bundle_.protocol == 772, &tables_};
+            if (const auto fault = score_feedback::misread(command, names)) {
+                const auto response = command_feedback::diagnostic(command, *fault, bundle_.protocol == 772);
+                out.send(*sender, wire_.system_chat(response.message));
+                if (response.context) out.send(*sender, wire_.system_chat(*response.context));
+                return;
+            }
+        }
+        return score_reply(sender, out, message(request.error()), true);
+    }
     if (score_requests_.size() >= score_reply_limit)
         return score_reply(sender, out, "Too many pending scoreboard requests", true);
 
@@ -125,7 +175,8 @@ void Sessions::score_command(Peer sender, std::string_view command, net::Outbox&
 
     // The parser owns and validates each operand. Capacity and IDs for
     // every target were checked before reserving this one reply.
-    score_requests_.push_back({first + group.size() - 1, sender, {}, false, group.size(), writes.sources});
+    score_requests_.push_back({first + group.size() - 1, sender, {}, false, group.size(), writes.sources,
+                               command.starts_with("scoreboard players remove ")});
     for (auto& write : group)
         if (!commands_.admit(std::move(write))) throw std::logic_error("score admission preflight changed");
 }
@@ -244,12 +295,46 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
     release();
     ordered([&](const auto& update) {
         constexpr bool board = std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::ScoreUpdate>;
+        std::optional<score_feedback::Names> names;
+        score_feedback::Prior before;
+        if constexpr (board) {
+            if (!score_requests_.empty() && score_requests_.front().admission == update.admission &&
+                score_requests_.front().sender && !score_requests_.front().silent && official_scores()) {
+                names.emplace(scores_->board(), [&](auto holder) { return holder_name(holder, &engine); }, bundle_.protocol == 772);
+                before = score_feedback::prior(update.command, *names);
+            }
+        }
+        // True when the caller was told in the official words.
+        const auto worded = [&](const ScoreRequest& request, std::int32_t sum, bool passed) {
+            if constexpr (board) {
+                if (!names || request.query) return false;
+                if (!players_.contains(*request.sender)) return true;
+                const auto line = passed
+                    ? score_feedback::success(update.command, request.receipts / request.sources, sum, request.removing, before, *names)
+                    : score_feedback::failure(update.result.error(), update.command, *names);
+                if (!line) return passed;
+                echo(*request.sender, out).send(*request.sender, wire_.system_chat(*line));
+                return true;
+            }
+            return false;
+        };
         if constexpr (board)
             scores_->commit({update.admission, update.command, update.result, update.source, update.profiles}, send);
         else if constexpr (std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::StorageUpdate>)
             storage_commit(update);
         else if constexpr (std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::PlacementUpdate>)
+        {
             placement_commit(update, out);
+            const auto* biomes = update.command.operation ? std::get_if<contracts::FillBiome>(&*update.command.operation) : nullptr;
+            if (biomes && update.result.status == gameplay::PlacementStatus::placed) {
+                const auto level = static_cast<contracts::DimensionId>(update.result.operation->numbers.at(6));
+                const auto low = [](std::int32_t a, std::int32_t b) { return std::min(a, b) >> 4; };
+                const auto high = [](std::int32_t a, std::int32_t b) { return std::max(a, b) >> 4; };
+                for (auto x = low(biomes->first.x, biomes->last.x); x <= high(biomes->first.x, biomes->last.x); ++x)
+                    for (auto z = low(biomes->first.z, biomes->last.z); z <= high(biomes->first.z, biomes->last.z); ++z)
+                        view_.columns().send_biomes(engine, {level, {x, z}}, out);
+            }
+        }
         else bar_commit(update, out);
         if constexpr (board) {
             if (!score_requests_.empty()) {
@@ -264,7 +349,10 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
             if (request.receipts > 1) {
                 if constexpr (board) {
                     const auto* control = std::get_if<contracts::ScoreControl>(&update.command.write);
-                    if (update.result || (total && control && control->action == contracts::ScoreControl::Action::enable))
+                    const bool passed = update.result ||
+                        (total && control && control->action == contracts::ScoreControl::Action::enable);
+                    if (worded(request, static_cast<std::int32_t>(total), passed)) {}
+                    else if (passed)
                         score_reply(request.sender, out, std::format("Scoreboard command result {}",
                                                    static_cast<std::int32_t>(total)));
                     else score_reply(request.sender, out, message(update.result.error()), true);
@@ -279,7 +367,8 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
             }
             if (request.query) reply_hud(request.sender, *request.query, out);
             else if constexpr (board) {
-                if (!update.result) score_reply(request.sender, out, message(update.result.error()), true);
+                if (worded(request, update.result.value_or(0), update.result.has_value())) {}
+                else if (!update.result) score_reply(request.sender, out, message(update.result.error()), true);
                 else score_reply(request.sender, out, std::format("Scoreboard command result {}", *update.result));
             }
             score_requests_.pop_front();

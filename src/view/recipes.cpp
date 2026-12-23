@@ -176,8 +176,7 @@ void Sessions::recipe_command(const Player& p, std::string_view text, const std:
 
     std::vector<const Player*> targets;
     if (expanded) {
-        const auto selected = server::select_command_audience(words[2], p.key(), command_roster(words[2]),
-                                                               selector_scores(words[2]));
+        const auto selected = this->audience(p, words[2]);
         for (const auto key : selected) {
             const auto& target = players_.at(online_.at({key.hi, key.lo}));
             if (!current_roster(target)) return fail({translated("argument.entity.notfound.player")});
