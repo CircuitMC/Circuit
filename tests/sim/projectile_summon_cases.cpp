@@ -90,7 +90,7 @@ CIRCUIT_TEST("ownerless summon records share the dispenser bodies and advance fr
             const auto state = lane.step(commands);
             require(state.level(level).entities.size() == commands.size(), "all five types use the selected level");
             for (std::size_t i = 0; i < commands.size(); ++i) {
-                const auto& c = std::get<SummonEntity>(commands[i]);
+                const auto& c = circuit::contracts::get<SummonEntity>(commands[i]);
                 const auto& e = state.level(level).entities.at(i);
                 const auto at = lane.strict->appearance(level, e.id);
                 require(at && at == lane.oracle->appearance(level, e.id) && at->seeded &&

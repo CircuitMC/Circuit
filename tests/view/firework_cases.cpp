@@ -125,8 +125,8 @@ CIRCUIT_TEST("firework frozen launch validates receipts, preserves visibility an
         h.launch(true);
         h.sessions.process(h.network, h.out, *closed);
         const auto inputs = h.queue.drain();
-        require(inputs.size() == 1 && std::holds_alternative<PlayerUse>(inputs.front().body) &&
-                std::get<PlayerUse>(inputs.front().body).launch_only, "only an eligible hand use enters the frozen prefix");
+        require(inputs.size() == 1 && contracts::holds_alternative<PlayerUse>(inputs.front().body) &&
+                contracts::get<PlayerUse>(inputs.front().body).launch_only, "only an eligible hand use enters the frozen prefix");
         const auto receipt = h.engine->apply_command_prefix(inputs);
         require(receipt.slots.size() == 1 && receipt.slots.front().value.empty() &&
                 receipt.hand_fireworks.size() == 1 && !receipt.hand_fireworks.front().rocket().life,

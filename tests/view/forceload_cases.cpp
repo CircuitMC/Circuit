@@ -183,7 +183,7 @@ CIRCUIT_TEST("forceload validates complete rectangles and commits changes atomic
         process();
         replies(h, {"local", "!commands.forceload.added.none minecraft:overworld"});
         require(h.sessions.next_ticket() == next && h.queue.next_admission() == 21 && h.queue.size() == 1 &&
-                std::holds_alternative<SetDifficulty>(h.queue.drain().front().body), "keep unrelated admissions and IDs");
+                contracts::holds_alternative<SetDifficulty>(h.queue.drain().front().body), "keep unrelated admissions and IDs");
         h.queue = CommandQueue(256, INT64_MAX - 1);
         h.command("forceload add 0 0 16 0");
         process();
@@ -196,7 +196,7 @@ CIRCUIT_TEST("forceload validates complete rectangles and commits changes atomic
         const auto additions = h.queue.drain();
         require(additions.size() == 256 && h.sessions.next_ticket() == next + 256, "maximum inclusive rectangle");
         for (std::size_t i = 0; i < additions.size(); ++i) {
-            const auto& add = std::get<AddTicket>(additions[i].body);
+            const auto& add = contracts::get<AddTicket>(additions[i].body);
             require(add.ticket == next + i && add.radius == 0 && add.type == TicketType::forced && add.level == 31 &&
                     !add.lifetime && additions[i].dimension == level, "new permanent tickets in the overworld");
         }
@@ -340,7 +340,7 @@ CIRCUIT_TEST("forced columns, replies and 1.21.4 clean-stop choices follow the s
         const auto initial = h.queue.drain();
         require(initial.size() == 3, "the same coordinates name three independent columns");
         for (std::size_t i = 0; i < initial.size(); ++i)
-            require(initial[i].dimension == level_order[i] && std::get<AddTicket>(initial[i].body).ticket == first + i,
+            require(initial[i].dimension == level_order[i] && contracts::get<AddTicket>(initial[i].body).ticket == first + i,
                     "dimension-local lists share a ticket ID sequence");
         for (auto d : level_order) run(d, {"add 16 0"});
         run(level, {"add 16 0"});
@@ -373,7 +373,7 @@ CIRCUIT_TEST("forced columns, replies and 1.21.4 clean-stop choices follow the s
                 "only the Nether ended on a duplicate");
         for (std::size_t i = 0; i < 3; ++i)
             require(changes[i + 4].dimension == level_order[i] &&
-                    std::get<RemoveTicket>(changes[i + 4].body).ticket == first + i,
+                    contracts::get<RemoveTicket>(changes[i + 4].body).ticket == first + i,
                     "remove only the ticket from this dimension");
     }
 }
@@ -413,7 +413,7 @@ CIRCUIT_TEST("a force-load clear after restore removes every matching ID in one 
                     "commands.forceload.list.single minecraft:the_end [0, 0]"});
         const auto batch = h.queue.drain();
         require(batch.size() == 2 && batch[0].dimension == nether && batch[1].dimension == nether &&
-                std::get<RemoveTicket>(batch[0].body).ticket == 1201 && std::get<RemoveTicket>(batch[1].body).ticket == 1202,
+                contracts::get<RemoveTicket>(batch[0].body).ticket == 1201 && contracts::get<RemoveTicket>(batch[1].body).ticket == 1202,
                 "exclude portal and expiring tickets and leave the other dimensions alone");
     }
 }

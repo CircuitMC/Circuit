@@ -93,7 +93,7 @@ void Sessions::check_brush(const Command& command, std::span<const TraceRecord> 
                            std::span<const gameplay::Entity>& drops,
                            std::map<EntityView::Target, gameplay::Entity>& spawned, BlockUseNotice& notice) const {
     using enum TraceKind;
-    const auto& use = std::get<PlayerUse>(command.body);
+    const auto& use = contracts::get<PlayerUse>(command.body);
     const auto fail = [] { throw std::logic_error("inconsistent frozen excavation"); };
     if (events.empty()) fail();
     if (events.front().kind == command_rejected) {
@@ -148,7 +148,7 @@ void Sessions::check_brush(const Command& command, std::span<const TraceRecord> 
 void Sessions::check_trial_use(const Command& command, std::span<const TraceRecord> events,
                                BlockUseNotice& notice) const {
     using enum TraceKind;
-    const auto& use = std::get<PlayerUse>(command.body);
+    const auto& use = contracts::get<PlayerUse>(command.body);
     const auto fail = [] { throw std::logic_error("inconsistent frozen trial interaction"); };
     if (events.empty()) fail();
     if (events.front().kind == command_rejected) {
@@ -196,7 +196,7 @@ void Sessions::check_pot_use(const Command& command, std::span<const TraceRecord
                              BlockUseNotice& notice) const {
     using enum TraceKind;
     const auto fail = [] { throw std::logic_error("inconsistent frozen decorated pot use"); };
-    const auto& use = std::get<PlayerUse>(command.body);
+    const auto& use = contracts::get<PlayerUse>(command.body);
     if (events.empty()) fail();
     if (events.front().kind == command_rejected) {
         if (events.size() != 1) fail();
@@ -256,7 +256,7 @@ void Sessions::check_surface_use(const Command& command, std::span<const TraceRe
                               BlockUseNotice& notice) const {
     using enum TraceKind;
     const auto fail = [] { throw std::logic_error("inconsistent frozen surface placement"); };
-    const auto& use = std::get<PlayerUse>(command.body);
+    const auto& use = contracts::get<PlayerUse>(command.body);
     if (events.front().kind == command_rejected) {
         if (events.size() != 1) fail();
         return;
@@ -395,7 +395,7 @@ void Sessions::check_flower_pot(const Command& command, std::span<const TraceRec
                                 BlockUseNotice& notice) const {
     using enum TraceKind;
     const auto fail = [] { throw std::logic_error("inconsistent frozen flower pot interaction"); };
-    const auto& use = std::get<PlayerUse>(command.body);
+    const auto& use = contracts::get<PlayerUse>(command.body);
     if (events.front().kind == command_rejected) {
         if (events.size() != 1) fail();
         return;

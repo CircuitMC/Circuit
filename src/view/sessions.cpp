@@ -368,7 +368,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         // retaining an override after the simulation has drained it.
         mode = engine->globals().default_game_mode.value_or(config_.initial_game_mode);
         (void)commands_.all_pending([&](auto, const CommandBody& body, auto) {
-            if (const auto* change = std::get_if<SetDefaultGameMode>(&body)) mode = change->mode;
+            if (const auto* change = contracts::get_if<SetDefaultGameMode>(&body)) mode = change->mode;
             return true;
         });
     }

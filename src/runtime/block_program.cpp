@@ -21,7 +21,7 @@ BlockSource::Result BlockProgramState::apply(const Command& command) {
     // Journal admissions fit in a signed long. Scheduled roots follow
     // them and share the same relative order across the HUD streams.
     const std::uint64_t sequence = (std::uint64_t{1} << 63) + scores.size() + storage.size() + placements.size() + bars;
-    if (const auto* score = std::get_if<ScoreMutation>(&body)) {
+    if (const auto* score = contracts::get_if<ScoreMutation>(&body)) {
         auto& entry = scores.emplace_back(sequence, *score, board.apply(*score));
         if (entry.result) entry.profiles = gameplay::score_events::labels(ctx, board, *score);
         if (const auto* op = std::get_if<ScoreMutation::Operate>(&score->write)) {
@@ -30,70 +30,70 @@ BlockSource::Result BlockProgramState::apply(const Command& command) {
         }
         return {bool(entry.result), entry.result.value_or(0)};
     }
-    if (const auto* value = std::get_if<CommandStorage>(&body)) {
+    if (const auto* value = contracts::get_if<CommandStorage>(&body)) {
         const auto& entry = storage.emplace_back(sequence, *value, store.apply(*value));
         return {bool(entry.result), entry.result ? 1 : 0};
     }
-    if (const auto* rule = std::get_if<SetGameRule>(&body)) {
+    if (const auto* rule = contracts::get_if<SetGameRule>(&body)) {
         if (!gameplay::check_game_rule(ctx.bundle(), *rule, ctx.data() && ctx.data()->minecart_improvements)) return {};
         gameplay::set_game_rule(ctx.bundle(), rules, *rule);
         effects.rules.push_back(*rule);
         return {true, rule->value};
     }
-    if (const auto* clock = std::get_if<SetDayTime>(&body)) {
+    if (const auto* clock = contracts::get_if<SetDayTime>(&body)) {
         if (clock->time < 0) return {};
         day = clock->time;
         return {true, static_cast<std::int32_t>(day % 24000)};
     }
-    if (const auto* change = std::get_if<SetWeather>(&body)) {
+    if (const auto* change = contracts::get_if<SetWeather>(&body)) {
         if (static_cast<std::uint8_t>(change->kind) >= weather_kind_count || change->duration < 0) return {};
         gameplay::set_weather(weather, *change, random);
         return {true, change->duration};
     }
-    if (const auto* d = std::get_if<SetDifficulty>(&body)) {
+    if (const auto* d = contracts::get_if<SetDifficulty>(&body)) {
         if (d->difficulty > max_difficulty || difficulty == d->difficulty) return {};
         difficulty = d->difficulty;
         effects.difficulty = difficulty;
         return {true, 0};
     }
-    if (const auto* home = std::get_if<SetWorldSpawn>(&body)) {
+    if (const auto* home = contracts::get_if<SetWorldSpawn>(&body)) {
         world_spawn = *home;
         return {true, 1};
     }
-    if (const auto* mode = std::get_if<SetDefaultGameMode>(&body)) {
+    if (const auto* mode = contracts::get_if<SetDefaultGameMode>(&body)) {
         default_mode = mode->mode;
         return {true, 0};
     }
-    if (const auto* spawn = std::get_if<SetPlayerSpawn>(&body))
+    if (const auto* spawn = contracts::get_if<SetPlayerSpawn>(&body))
         return gameplay::apply_spawnpoint(ctx, *spawn, command.dimension) ? BlockSource::Result{true, 1} : BlockSource::Result{};
-    if (const auto* move = std::get_if<PlayerTransport>(&body))
+    if (const auto* move = contracts::get_if<PlayerTransport>(&body))
         return ctx.transport_player(*move, command.dimension) ? BlockSource::Result{true, 1} : BlockSource::Result{};
     if (ctx.dimension() != command.dimension) return {};
-    if (const auto* block = std::get_if<SetBlock>(&body)) {
+    if (const auto* block = contracts::get_if<SetBlock>(&body)) {
         if (!block->command_placement) return {};
         const auto result = gameplay::detail::placement_cell(ctx, *block, false);
         return result && *result ? BlockSource::Result{true, 1} : BlockSource::Result{};
     }
-    if (const auto* group = std::get_if<StoredPlacement>(&body)) {
+    if (const auto* group = contracts::get_if<StoredPlacement>(&body)) {
         auto result = gameplay::apply_stored_placement(ctx, sequence, *group, board, store, budget, write);
         const auto& entry = placements.emplace_back(sequence, *group, std::move(result));
         return {entry.result.value(true) != 0, entry.result.value(false)};
     }
-    if (const auto* open = std::get_if<ResolveLoot>(&body)) {
+    if (const auto* open = contracts::get_if<ResolveLoot>(&body)) {
         const auto* box = ctx.peek_block_entity(open->pos);
         if (!box || !box->loot || box->loot.seed != open->expected_seed || !ctx.block(open->pos).is(box->kind))
             return {};
         gameplay::detail::open_bonus(ctx, open->pos);
         return {true, 1};
     }
-    if (const auto* edit = std::get_if<ChangeBlockData>(&body)) {
+    if (const auto* edit = contracts::get_if<ChangeBlockData>(&body)) {
         auto commit = gameplay::command_cell::change(ctx, *edit);
         if (!commit) return {};
         (*commit)();
         return {true, 1};
     }
-    const auto* mode = std::get_if<PlayerMode>(&body);
-    if (mode || std::holds_alternative<PlayerEffect>(body) || std::holds_alternative<PlayerHurt>(body)) {
+    const auto* mode = contracts::get_if<PlayerMode>(&body);
+    if (mode || contracts::holds_alternative<PlayerEffect>(body) || contracts::holds_alternative<PlayerHurt>(body)) {
         if (mode && effects.modes.size() >= 4096) return {};
         auto result = gameplay::apply_avatar(ctx, body, poses, hands);
         if (!result) return {};

@@ -205,7 +205,7 @@ CIRCUIT_TEST("trident frozen launch validates attachment, commits once and close
         h.sessions.process(h.network, h.out, *closed);
         h.sessions.prepare_frozen();
         const auto batch = h.queue.drain();
-        require(batch.size() == 1 && std::get<PlayerTrident>(batch.front().body).ticks == 10, "actual draw clock");
+        require(batch.size() == 1 && contracts::get<PlayerTrident>(batch.front().body).ticks == 10, "actual draw clock");
         const auto receipt = h.engine->apply_command_prefix(batch);
         require(receipt.thrown_tridents.size() == 1 && receipt.active_spins.empty(), "isolated launch receipt");
         const auto invalid = [&](auto mutate) {
@@ -249,8 +249,8 @@ CIRCUIT_TEST("trident Riptide uses a separate frozen player clock and stops afte
             h.sessions.prepare_frozen();
             const auto batch = h.queue.drain();
             if (turn < 21) {
-                require(batch.size() == 1 && (turn ? std::holds_alternative<PlayerSpinTick>(batch.front().body)
-                                                   : std::holds_alternative<PlayerTrident>(batch.front().body)),
+                require(batch.size() == 1 && (turn ? contracts::holds_alternative<PlayerSpinTick>(batch.front().body)
+                                                   : contracts::holds_alternative<PlayerTrident>(batch.front().body)),
                         "one draw or spin command per player turn");
                 auto receipt = h.engine->apply_command_prefix(batch);
                 require(receipt.thrown_tridents.empty() &&
@@ -359,7 +359,7 @@ CIRCUIT_TEST("trident frozen Riptide publishes only the struck player's armor an
         h.spin_turn(*closed);
         h.sessions.prepare_frozen();
         const auto group = h.queue.drain();
-        require(group.size() == 1 && std::holds_alternative<PlayerSpinTick>(group[0].body), "one spin tick");
+        require(group.size() == 1 && contracts::holds_alternative<PlayerSpinTick>(group[0].body), "one spin tick");
         const auto impact = h.engine->apply_command_prefix(group);
         require(impact.spin_vitals.size() == 1 && impact.spin_vitals.contains(target) &&
                 std::ranges::any_of(impact.slots, [&](const auto& s) {

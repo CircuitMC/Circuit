@@ -3535,111 +3535,111 @@ constexpr std::size_t slot(EntityKind kind) { return static_cast<std::size_t>(ki
 
 auto& fireball_payload(EntityKind kind, auto& payload) {
     switch (kind) {
-    case EntityKind::wind_charge: return std::get<slot(EntityKind::wind_charge)>(payload);
-    case EntityKind::breeze_wind_charge: return std::get<slot(EntityKind::breeze_wind_charge)>(payload);
-    case EntityKind::llama_spit: return std::get<slot(EntityKind::llama_spit)>(payload);
-    case EntityKind::wither_skull: return std::get<slot(EntityKind::wither_skull)>(payload);
-    case EntityKind::shulker_bullet: return std::get<slot(EntityKind::shulker_bullet)>(payload);
-    case EntityKind::dragon_fireball: return std::get<slot(EntityKind::dragon_fireball)>(payload);
-    case EntityKind::small_fireball: return std::get<slot(EntityKind::small_fireball)>(payload);
-    case EntityKind::fireball: return std::get<slot(EntityKind::fireball)>(payload);
+    case EntityKind::wind_charge: return contracts::get<slot(EntityKind::wind_charge)>(payload);
+    case EntityKind::breeze_wind_charge: return contracts::get<slot(EntityKind::breeze_wind_charge)>(payload);
+    case EntityKind::llama_spit: return contracts::get<slot(EntityKind::llama_spit)>(payload);
+    case EntityKind::wither_skull: return contracts::get<slot(EntityKind::wither_skull)>(payload);
+    case EntityKind::shulker_bullet: return contracts::get<slot(EntityKind::shulker_bullet)>(payload);
+    case EntityKind::dragon_fireball: return contracts::get<slot(EntityKind::dragon_fireball)>(payload);
+    case EntityKind::small_fireball: return contracts::get<slot(EntityKind::small_fireball)>(payload);
+    case EntityKind::fireball: return contracts::get<slot(EntityKind::fireball)>(payload);
     default: throw std::bad_variant_access{};
     }
 }
 
 auto& ground_payload(EntityKind kind, auto& payload) {
     switch (kind) {
-    case EntityKind::silverfish: return std::get<slot(EntityKind::silverfish)>(payload);
-    case EntityKind::iron_golem: return std::get<slot(EntityKind::iron_golem)>(payload);
-    case EntityKind::slime: return std::get<slot(EntityKind::slime)>(payload);
-    case EntityKind::magma_cube: return std::get<slot(EntityKind::magma_cube)>(payload);
-    case EntityKind::enderman: return std::get<slot(EntityKind::enderman)>(payload);
-    case EntityKind::blaze: return std::get<slot(EntityKind::blaze)>(payload);
-    case EntityKind::ghast: return std::get<slot(EntityKind::ghast)>(payload);
-    case EntityKind::cat: return std::get<slot(EntityKind::cat)>(payload);
-    case EntityKind::horse: return std::get<slot(EntityKind::horse)>(payload);
-    case EntityKind::armor_stand: return std::get<slot(EntityKind::armor_stand)>(payload);
-    case EntityKind::camel: return std::get<slot(EntityKind::camel)>(payload);
-    case EntityKind::allay: return std::get<slot(EntityKind::allay)>(payload);
-    case EntityKind::hoglin: return std::get<slot(EntityKind::hoglin)>(payload);
-    case EntityKind::piglin: return std::get<slot(EntityKind::piglin)>(payload);
-    case EntityKind::piglin_brute: return std::get<slot(EntityKind::piglin_brute)>(payload);
-    case EntityKind::zoglin: return std::get<slot(EntityKind::zoglin)>(payload);
-    case EntityKind::strider: return std::get<slot(EntityKind::strider)>(payload);
-    case EntityKind::donkey: return std::get<slot(EntityKind::donkey)>(payload);
-    case EntityKind::mule: return std::get<slot(EntityKind::mule)>(payload);
-    case EntityKind::skeleton_horse: return std::get<slot(EntityKind::skeleton_horse)>(payload);
-    case EntityKind::zombie_horse: return std::get<slot(EntityKind::zombie_horse)>(payload);
-    case EntityKind::llama: return std::get<slot(EntityKind::llama)>(payload);
-    case EntityKind::trader_llama: return std::get<slot(EntityKind::trader_llama)>(payload);
-    case EntityKind::happy_ghast: return std::get<slot(EntityKind::happy_ghast)>(payload);
-    case EntityKind::giant: return std::get<slot(EntityKind::giant)>(payload);
-    case EntityKind::creaking: return std::get<slot(EntityKind::creaking)>(payload);
-    case EntityKind::bat: return std::get<slot(EntityKind::bat)>(payload);
-    case EntityKind::parrot: return std::get<slot(EntityKind::parrot)>(payload);
-    case EntityKind::wolf: return std::get<slot(EntityKind::wolf)>(payload);
-    case EntityKind::ocelot: return std::get<slot(EntityKind::ocelot)>(payload);
-    case EntityKind::turtle: return std::get<slot(EntityKind::turtle)>(payload);
-    case EntityKind::squid: return std::get<slot(EntityKind::squid)>(payload);
-    case EntityKind::glow_squid: return std::get<slot(EntityKind::glow_squid)>(payload);
-    case EntityKind::dolphin: return std::get<slot(EntityKind::dolphin)>(payload);
-    case EntityKind::axolotl: return std::get<slot(EntityKind::axolotl)>(payload);
-    case EntityKind::frog: return std::get<slot(EntityKind::frog)>(payload);
-    case EntityKind::tadpole: return std::get<slot(EntityKind::tadpole)>(payload);
-    case EntityKind::bee: return std::get<slot(EntityKind::bee)>(payload);
-    case EntityKind::armadillo: return std::get<slot(EntityKind::armadillo)>(payload);
-    case EntityKind::goat: return std::get<slot(EntityKind::goat)>(payload);
-    case EntityKind::panda: return std::get<slot(EntityKind::panda)>(payload);
-    case EntityKind::fox: return std::get<slot(EntityKind::fox)>(payload);
-    case EntityKind::rabbit: return std::get<slot(EntityKind::rabbit)>(payload);
-    case EntityKind::polar_bear: return std::get<slot(EntityKind::polar_bear)>(payload);
-    case EntityKind::mooshroom: return std::get<slot(EntityKind::mooshroom)>(payload);
-    case EntityKind::sniffer: return std::get<slot(EntityKind::sniffer)>(payload);
-    case EntityKind::wandering_trader: return std::get<slot(EntityKind::wandering_trader)>(payload);
-    case EntityKind::wither: return std::get<slot(EntityKind::wither)>(payload);
-    case EntityKind::snow_golem: return std::get<slot(EntityKind::snow_golem)>(payload);
-    case EntityKind::shulker: return std::get<slot(EntityKind::shulker)>(payload);
-    case EntityKind::guardian: return std::get<slot(EntityKind::guardian)>(payload);
-    case EntityKind::elder_guardian: return std::get<slot(EntityKind::elder_guardian)>(payload);
-    case EntityKind::phantom: return std::get<slot(EntityKind::phantom)>(payload);
-    case EntityKind::pillager: return std::get<slot(EntityKind::pillager)>(payload);
-    case EntityKind::vindicator: return std::get<slot(EntityKind::vindicator)>(payload);
-    case EntityKind::evoker: return std::get<slot(EntityKind::evoker)>(payload);
-    case EntityKind::ravager: return std::get<slot(EntityKind::ravager)>(payload);
-    case EntityKind::vex: return std::get<slot(EntityKind::vex)>(payload);
-    case EntityKind::illusioner: return std::get<slot(EntityKind::illusioner)>(payload);
-    case EntityKind::villager: return std::get<slot(EntityKind::villager)>(payload);
-    case EntityKind::breeze: return std::get<slot(EntityKind::breeze)>(payload);
-    case EntityKind::witch: return std::get<slot(EntityKind::witch)>(payload);
-    case EntityKind::warden: return std::get<slot(EntityKind::warden)>(payload);
+    case EntityKind::silverfish: return contracts::get<slot(EntityKind::silverfish)>(payload);
+    case EntityKind::iron_golem: return contracts::get<slot(EntityKind::iron_golem)>(payload);
+    case EntityKind::slime: return contracts::get<slot(EntityKind::slime)>(payload);
+    case EntityKind::magma_cube: return contracts::get<slot(EntityKind::magma_cube)>(payload);
+    case EntityKind::enderman: return contracts::get<slot(EntityKind::enderman)>(payload);
+    case EntityKind::blaze: return contracts::get<slot(EntityKind::blaze)>(payload);
+    case EntityKind::ghast: return contracts::get<slot(EntityKind::ghast)>(payload);
+    case EntityKind::cat: return contracts::get<slot(EntityKind::cat)>(payload);
+    case EntityKind::horse: return contracts::get<slot(EntityKind::horse)>(payload);
+    case EntityKind::armor_stand: return contracts::get<slot(EntityKind::armor_stand)>(payload);
+    case EntityKind::camel: return contracts::get<slot(EntityKind::camel)>(payload);
+    case EntityKind::allay: return contracts::get<slot(EntityKind::allay)>(payload);
+    case EntityKind::hoglin: return contracts::get<slot(EntityKind::hoglin)>(payload);
+    case EntityKind::piglin: return contracts::get<slot(EntityKind::piglin)>(payload);
+    case EntityKind::piglin_brute: return contracts::get<slot(EntityKind::piglin_brute)>(payload);
+    case EntityKind::zoglin: return contracts::get<slot(EntityKind::zoglin)>(payload);
+    case EntityKind::strider: return contracts::get<slot(EntityKind::strider)>(payload);
+    case EntityKind::donkey: return contracts::get<slot(EntityKind::donkey)>(payload);
+    case EntityKind::mule: return contracts::get<slot(EntityKind::mule)>(payload);
+    case EntityKind::skeleton_horse: return contracts::get<slot(EntityKind::skeleton_horse)>(payload);
+    case EntityKind::zombie_horse: return contracts::get<slot(EntityKind::zombie_horse)>(payload);
+    case EntityKind::llama: return contracts::get<slot(EntityKind::llama)>(payload);
+    case EntityKind::trader_llama: return contracts::get<slot(EntityKind::trader_llama)>(payload);
+    case EntityKind::happy_ghast: return contracts::get<slot(EntityKind::happy_ghast)>(payload);
+    case EntityKind::giant: return contracts::get<slot(EntityKind::giant)>(payload);
+    case EntityKind::creaking: return contracts::get<slot(EntityKind::creaking)>(payload);
+    case EntityKind::bat: return contracts::get<slot(EntityKind::bat)>(payload);
+    case EntityKind::parrot: return contracts::get<slot(EntityKind::parrot)>(payload);
+    case EntityKind::wolf: return contracts::get<slot(EntityKind::wolf)>(payload);
+    case EntityKind::ocelot: return contracts::get<slot(EntityKind::ocelot)>(payload);
+    case EntityKind::turtle: return contracts::get<slot(EntityKind::turtle)>(payload);
+    case EntityKind::squid: return contracts::get<slot(EntityKind::squid)>(payload);
+    case EntityKind::glow_squid: return contracts::get<slot(EntityKind::glow_squid)>(payload);
+    case EntityKind::dolphin: return contracts::get<slot(EntityKind::dolphin)>(payload);
+    case EntityKind::axolotl: return contracts::get<slot(EntityKind::axolotl)>(payload);
+    case EntityKind::frog: return contracts::get<slot(EntityKind::frog)>(payload);
+    case EntityKind::tadpole: return contracts::get<slot(EntityKind::tadpole)>(payload);
+    case EntityKind::bee: return contracts::get<slot(EntityKind::bee)>(payload);
+    case EntityKind::armadillo: return contracts::get<slot(EntityKind::armadillo)>(payload);
+    case EntityKind::goat: return contracts::get<slot(EntityKind::goat)>(payload);
+    case EntityKind::panda: return contracts::get<slot(EntityKind::panda)>(payload);
+    case EntityKind::fox: return contracts::get<slot(EntityKind::fox)>(payload);
+    case EntityKind::rabbit: return contracts::get<slot(EntityKind::rabbit)>(payload);
+    case EntityKind::polar_bear: return contracts::get<slot(EntityKind::polar_bear)>(payload);
+    case EntityKind::mooshroom: return contracts::get<slot(EntityKind::mooshroom)>(payload);
+    case EntityKind::sniffer: return contracts::get<slot(EntityKind::sniffer)>(payload);
+    case EntityKind::wandering_trader: return contracts::get<slot(EntityKind::wandering_trader)>(payload);
+    case EntityKind::wither: return contracts::get<slot(EntityKind::wither)>(payload);
+    case EntityKind::snow_golem: return contracts::get<slot(EntityKind::snow_golem)>(payload);
+    case EntityKind::shulker: return contracts::get<slot(EntityKind::shulker)>(payload);
+    case EntityKind::guardian: return contracts::get<slot(EntityKind::guardian)>(payload);
+    case EntityKind::elder_guardian: return contracts::get<slot(EntityKind::elder_guardian)>(payload);
+    case EntityKind::phantom: return contracts::get<slot(EntityKind::phantom)>(payload);
+    case EntityKind::pillager: return contracts::get<slot(EntityKind::pillager)>(payload);
+    case EntityKind::vindicator: return contracts::get<slot(EntityKind::vindicator)>(payload);
+    case EntityKind::evoker: return contracts::get<slot(EntityKind::evoker)>(payload);
+    case EntityKind::ravager: return contracts::get<slot(EntityKind::ravager)>(payload);
+    case EntityKind::vex: return contracts::get<slot(EntityKind::vex)>(payload);
+    case EntityKind::illusioner: return contracts::get<slot(EntityKind::illusioner)>(payload);
+    case EntityKind::villager: return contracts::get<slot(EntityKind::villager)>(payload);
+    case EntityKind::breeze: return contracts::get<slot(EntityKind::breeze)>(payload);
+    case EntityKind::witch: return contracts::get<slot(EntityKind::witch)>(payload);
+    case EntityKind::warden: return contracts::get<slot(EntityKind::warden)>(payload);
     default: throw std::bad_variant_access{};
     }
 }
 
 auto& spider_payload(EntityKind kind, auto& payload) {
     switch (kind) {
-    case EntityKind::spider: return std::get<slot(EntityKind::spider)>(payload);
-    case EntityKind::cave_spider: return std::get<slot(EntityKind::cave_spider)>(payload);
+    case EntityKind::spider: return contracts::get<slot(EntityKind::spider)>(payload);
+    case EntityKind::cave_spider: return contracts::get<slot(EntityKind::cave_spider)>(payload);
     default: throw std::bad_variant_access{};
     }
 }
 
 auto& fish_payload(EntityKind kind, auto& payload) {
     switch (kind) {
-    case EntityKind::cod: return std::get<slot(EntityKind::cod)>(payload);
-    case EntityKind::salmon: return std::get<slot(EntityKind::salmon)>(payload);
-    case EntityKind::tropical_fish: return std::get<slot(EntityKind::tropical_fish)>(payload);
-    case EntityKind::pufferfish: return std::get<slot(EntityKind::pufferfish)>(payload);
+    case EntityKind::cod: return contracts::get<slot(EntityKind::cod)>(payload);
+    case EntityKind::salmon: return contracts::get<slot(EntityKind::salmon)>(payload);
+    case EntityKind::tropical_fish: return contracts::get<slot(EntityKind::tropical_fish)>(payload);
+    case EntityKind::pufferfish: return contracts::get<slot(EntityKind::pufferfish)>(payload);
     default: throw std::bad_variant_access{};
     }
 }
 
 auto& animal_payload(EntityKind kind, auto& payload) {
     switch (kind) {
-    case EntityKind::chicken: return std::get<slot(EntityKind::chicken)>(payload);
-    case EntityKind::cow: return std::get<slot(EntityKind::cow)>(payload);
-    case EntityKind::sheep: return std::get<slot(EntityKind::sheep)>(payload);
-    case EntityKind::pig: return std::get<slot(EntityKind::pig)>(payload);
+    case EntityKind::chicken: return contracts::get<slot(EntityKind::chicken)>(payload);
+    case EntityKind::cow: return contracts::get<slot(EntityKind::cow)>(payload);
+    case EntityKind::sheep: return contracts::get<slot(EntityKind::sheep)>(payload);
+    case EntityKind::pig: return contracts::get<slot(EntityKind::pig)>(payload);
     default: throw std::bad_variant_access{};
     }
 }
@@ -4569,7 +4569,7 @@ EntityFields Entity::fields() const {
     case EntityKind::zombie_villager:
         f.zombie = zombie();
         f.zombie->loadout.set_tags({});
-        f.infected = std::get<ZombieVillagerPayload>(payload_).resident;
+        f.infected = contracts::get<ZombieVillagerPayload>(payload_).resident;
         f.splash_effects = animal_effects();
         break;
     case EntityKind::zombified_piglin:
@@ -4634,7 +4634,7 @@ EntityFields Entity::fields() const {
     case EntityKind::dragon_fireball: case EntityKind::small_fireball: case EntityKind::fireball:
         f.fireball = fireball();
         break;
-    case EntityKind::ender_dragon: f.dragon = std::get<DragonRecord>(payload_); break;
+    case EntityKind::ender_dragon: f.dragon = contracts::get<DragonRecord>(payload_); break;
     case EntityKind::end_crystal: f.crystal = crystal(); break;
     case EntityKind::lightning_bolt: f.lightning = lightning(); break;
     case EntityKind::wither_skeleton:
@@ -4806,7 +4806,7 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     case EntityKind::ender_dragon:
         if (!f.dragon || !f.dragon->read().valid() || f.stack != ItemStack{} ||
             std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
-        std::get<DragonRecord>(next.payload_) = *f.dragon;
+        contracts::get<DragonRecord>(next.payload_) = *f.dragon;
         break;
     case EntityKind::end_crystal:
         if (!f.crystal || !f.crystal->valid() || f.stack != ItemStack{} ||
@@ -5103,31 +5103,31 @@ bool BoatRide::valid(bool chest) const noexcept {
 }
 
 ExhibitPayload& Entity::exhibit() {
-    if (kind == EntityKind::interaction) return std::get<slot(EntityKind::interaction)>(payload_);
-    if (kind == EntityKind::marker) return std::get<slot(EntityKind::marker)>(payload_);
-    if (kind == EntityKind::item_display) return std::get<slot(EntityKind::item_display)>(payload_);
-    if (kind == EntityKind::block_display) return std::get<slot(EntityKind::block_display)>(payload_);
-    return std::get<slot(EntityKind::text_display)>(payload_);
+    if (kind == EntityKind::interaction) return contracts::get<slot(EntityKind::interaction)>(payload_);
+    if (kind == EntityKind::marker) return contracts::get<slot(EntityKind::marker)>(payload_);
+    if (kind == EntityKind::item_display) return contracts::get<slot(EntityKind::item_display)>(payload_);
+    if (kind == EntityKind::block_display) return contracts::get<slot(EntityKind::block_display)>(payload_);
+    return contracts::get<slot(EntityKind::text_display)>(payload_);
 }
 
 const ExhibitPayload& Entity::exhibit() const {
-    if (kind == EntityKind::interaction) return std::get<slot(EntityKind::interaction)>(payload_);
-    if (kind == EntityKind::marker) return std::get<slot(EntityKind::marker)>(payload_);
-    if (kind == EntityKind::item_display) return std::get<slot(EntityKind::item_display)>(payload_);
-    if (kind == EntityKind::block_display) return std::get<slot(EntityKind::block_display)>(payload_);
-    return std::get<slot(EntityKind::text_display)>(payload_);
+    if (kind == EntityKind::interaction) return contracts::get<slot(EntityKind::interaction)>(payload_);
+    if (kind == EntityKind::marker) return contracts::get<slot(EntityKind::marker)>(payload_);
+    if (kind == EntityKind::item_display) return contracts::get<slot(EntityKind::item_display)>(payload_);
+    if (kind == EntityKind::block_display) return contracts::get<slot(EntityKind::block_display)>(payload_);
+    return contracts::get<slot(EntityKind::text_display)>(payload_);
 }
 
 HangingPayload& Entity::wall() {
-    if (kind == EntityKind::item_frame) return std::get<slot(EntityKind::item_frame)>(payload_);
-    if (kind == EntityKind::glow_item_frame) return std::get<slot(EntityKind::glow_item_frame)>(payload_);
-    return std::get<slot(EntityKind::painting)>(payload_);
+    if (kind == EntityKind::item_frame) return contracts::get<slot(EntityKind::item_frame)>(payload_);
+    if (kind == EntityKind::glow_item_frame) return contracts::get<slot(EntityKind::glow_item_frame)>(payload_);
+    return contracts::get<slot(EntityKind::painting)>(payload_);
 }
 
 const HangingPayload& Entity::wall() const {
-    if (kind == EntityKind::item_frame) return std::get<slot(EntityKind::item_frame)>(payload_);
-    if (kind == EntityKind::glow_item_frame) return std::get<slot(EntityKind::glow_item_frame)>(payload_);
-    return std::get<slot(EntityKind::painting)>(payload_);
+    if (kind == EntityKind::item_frame) return contracts::get<slot(EntityKind::item_frame)>(payload_);
+    if (kind == EntityKind::glow_item_frame) return contracts::get<slot(EntityKind::glow_item_frame)>(payload_);
+    return contracts::get<slot(EntityKind::painting)>(payload_);
 }
 
 bool Entity::supports_equipped(const contracts::VersionBundle& bundle) const noexcept {

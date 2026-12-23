@@ -713,7 +713,7 @@ CIRCUIT_TEST("a rejected chorus fruit destination needs no teleport confirmation
         h.sessions.prepare_tick(*h.engine);
         auto pending = h.queue.drain();
         // Force a real rejection of the queued presence with an invalid hotbar slot.
-        std::get<PlayerPresence>(pending.front().body).held = 9;
+        contracts::get<PlayerPresence>(pending.front().body).held = 9;
         h.engine->advance(pending);
         h.sessions.publish(*h.engine, h.out);
         h.out.flush();
