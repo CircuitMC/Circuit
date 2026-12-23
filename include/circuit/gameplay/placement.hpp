@@ -56,7 +56,8 @@ struct PlacementResult {
     [[nodiscard]] bool matches(const contracts::StoredPlacement& command) const noexcept {
         if (command.operation) return matches_operation(command);
         if (operation) return false;
-        const auto cells = command.volume();
+        // A list of actors has one block position and one change for each.
+        const auto cells = command.actors.empty() ? command.volume() : command.actors.size();
         if (!cells || changed > (command.loot ? contracts::StoredPlacement::max_cells : cells) ||
             status > PlacementStatus::capacity) return false;
         if (command.loot) {
