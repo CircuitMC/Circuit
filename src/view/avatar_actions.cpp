@@ -561,7 +561,10 @@ void Sessions::avatar_prepare(Player& p, const runtime::Engine& engine) {
     }
     const auto result = commands_.admit(ConsumeItem{p.key(), use.slot, stack, p.profile.game_mode == 1, eye,
                                                    use.with_components, bool(use.meal)}, p.dimension);
-    if (!result) throw std::overflow_error("item use admission failed");
+    if (!result) {
+        a.use.reset();
+        return;
+    }
     use.admission = *result;
 }
 } // namespace circuit::view
