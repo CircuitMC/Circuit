@@ -13,6 +13,8 @@
 namespace circuit::server::features {
 namespace {
 constexpr std::size_t column_budget = 8 * 1024 * 1024;
+// The undecorated columns cost most, and every stage goes back to them.
+constexpr std::size_t base_budget = 32 * 1024 * 1024;
 using namespace density_json;
 namespace registry = gameplay::registry;
 
@@ -139,16 +141,16 @@ Slot Window::get(Site pos) {
 
 const Material& Window::at(Site pos) { return plan.materials[get(pos)]; }
 
-bool Window::put(Site pos, Slot slot, bool fluid) {
+bool Window::put(Site pos, Slot slot, std::uint16_t detail) {
     const auto chunk = contracts::chunk_of(pos);
     const int i = tile(chunk);
     if (i < 0 || !plan.shape.contains_y(pos.y)) return false;
     const int offset = cell(pos);
     auto& current = column(chunk, i)[offset];
-    if (current == slot && !fluid) return false;
+    if (current == slot && !detail) return false;
     consume();
     current = slot;
-    changes_[i].push_back({offset, slot, fluid});
+    changes_[i].push_back({offset, slot, detail});
     return true;
 }
 
@@ -193,14 +195,22 @@ int Window::top(Site pos, Surface surface) {
     const int i = tile(chunk);
     if (i < 0) return plan.shape.min_y;
     const bool initial = surface == Surface::initial_world || surface == Surface::initial_ocean;
-    if (initial && plan.ground) {
-        auto& cells = tiles_[i].initial;
-        if (cells.empty()) cells = (plan.initial ? plan.initial : plan.ground)->column(chunk);
-    }
+    const int at = (pos.z & 15) * 16 + (pos.x & 15);
     if (surface == Surface::initial_world) surface = Surface::world;
     if (surface == Surface::initial_ocean) surface = Surface::ocean;
-    const auto& data = initial && plan.ground ? tiles_[i].initial : column(chunk, i);
-    int p = (pos.z & 15) * 16 + (pos.x & 15) + (plan.shape.height - 1) * 256;
+    if (!initial || !plan.ground) return this->surface(column(chunk, i), at, surface);
+    auto& heights = tiles_[i].heights[surface == Surface::ocean];
+    if (heights.empty()) {
+        auto& cells = tiles_[i].initial;
+        if (cells.empty()) cells = (plan.initial ? plan.initial : plan.ground)->column(chunk);
+        heights.resize(256);
+        for (int j = 0; j < 256; ++j) heights[j] = this->surface(cells, j, surface);
+    }
+    return heights[at];
+}
+
+int Window::surface(const Terrain::Cells& data, int column, Surface surface) const {
+    int p = column + (plan.shape.height - 1) * 256;
     for (int y = plan.shape.height; y > 0; --y, p -= 256) {
         const auto& m = plan.materials[data[p]];
         if (m.air) continue;
@@ -258,12 +268,15 @@ class Pass {
         Chunk key;
         std::shared_ptr<const Edits> edits;
     };
-    mutable std::array<Cached, 64> cache_{};
+    // Wide enough for the rim of a view of 32 columns on each side: a
+    // proposal that has to be made again makes the stages below it again.
+    static constexpr int side = 32;
+    mutable std::array<Cached, side * side> cache_{};
     mutable std::mutex mutex_;
     Program plan_;
 
     std::shared_ptr<const Edits> proposals(Chunk src) const {
-        auto& item = cache_[(src.x & 7) + 8 * (src.z & 7)];
+        auto& item = cache_[static_cast<std::size_t>((src.x & (side - 1)) + side * (src.z & (side - 1)))];
         {
             const std::lock_guard lock(mutex_);
             if (item.edits && item.key == src) return item.edits;
@@ -281,17 +294,20 @@ class Pass {
     }
 public:
     explicit Pass(Program plan) : plan_(std::move(plan)) {}
-    void fluids(Chunk dest, Terrain::FluidUpdates& out) const {
+    void turns(Chunk dest, Terrain::FluidUpdates& out) const {
         const auto base = contracts::chunk_origin(dest, plan_.shape.min_y);
         for (int i = 0; i < 9; ++i) {
             const Chunk source{dest.x + i % 3 - 1, dest.z + i / 3 - 1};
             if (!in_world(source)) continue;
             const auto edits = proposals(source);
             for (const auto& change : (*edits)[8 - i]) {
-                if (change.detail != 1) continue;
+                const bool of_block = change.detail == Change::turn, now = change.detail == Change::spring;
+                if (change.detail != 1 && !of_block && !now) continue;
                 const auto n = change.cell;
                 const Site site{base.x + n % 16, base.y + n / 256, base.z + n / 16 % 16};
-                out.push_back({site, plan_.materials[change.state].block});
+                auto& update = out.emplace_back(site, plan_.materials[change.state].block);
+                if (now || of_block) update.delay = 0;
+                update.block = of_block;
             }
         }
     }
@@ -318,7 +334,7 @@ public:
                 const auto n = change.cell;
                 const Site site{base.x + n % 16, base.y + n / 256, base.z + (n / 16) % 16};
                 if (plan_.materials[change.state].leaves && change.detail != Change::structural) continue;
-                if (change.detail < 2 || change.detail == Change::structural) out.erase(site);
+                if (!change.object()) out.erase(site);
                 else out.insert_or_assign(site, *edits->objects.at(change.detail - 2));
             }
         }
@@ -441,6 +457,7 @@ Program prepare_features(const contracts::VersionBundle& bundle, const Terrain::
     plan.factors = gameplay::decoration::weights(seed);
     plan.biomes = biomes;
     plan.hash = hashed_world_seed(seed);
+    plan.stock = biomes.stock;
     for (auto state : ground->palette()) {
         const auto slot = plan.materials.add(state, true);
         const auto& m = plan.materials[slot];
@@ -451,7 +468,7 @@ Program prepare_features(const contracts::VersionBundle& bundle, const Terrain::
 }
 
 Undecorated undecorated(Terrain::Handle source) {
-    auto cached = Terrain::cache_columns(source, column_budget);
+    auto cached = Terrain::cache_columns(source, base_budget);
     return {std::move(source), std::move(cached)};
 }
 
@@ -459,7 +476,7 @@ Terrain::Handle apply_features(const contracts::VersionBundle& bundle, Terrain::
     if (plan.placements.empty()) return ground;
     if (!plan.ground) plan.ground = Terrain::cache_columns(ground, column_budget);
     auto states = std::move(plan.materials.states);
-    const bool springs = plan.springs, objects = plan.materials.objects, residents = plan.residents;
+    const bool turns = plan.turns, objects = plan.materials.objects, residents = plan.residents;
     auto pass = std::make_shared<Pass>(std::move(plan));
     Terrain::InitialEntities actors;
     if (residents) actors = [pass](Chunk p, std::vector<gameplay::Entity>& out, std::int64_t day_time) {
@@ -468,7 +485,7 @@ Terrain::Handle apply_features(const contracts::VersionBundle& bundle, Terrain::
     Terrain::InitialBlocks boxes;
     if (objects) boxes = [pass](Chunk p, Terrain::BlockEntities& out) { pass->objects(p, out); };
     Terrain::InitialFluids updates;
-    if (springs) updates = [pass](Chunk p, Terrain::FluidUpdates& out) { pass->fluids(p, out); };
+    if (turns) updates = [pass](Chunk p, Terrain::FluidUpdates& out) { pass->turns(p, out); };
     return Terrain::with_features(bundle, std::move(ground), std::move(states),
                                   [pass](Chunk p) { return pass->column(p); }, std::move(updates), std::move(boxes), std::move(actors));
 }

@@ -112,6 +112,54 @@ CIRCUIT_TEST("spring initialization keeps one pending source after later block r
     }
 }
 
+CIRCUIT_TEST("a falling spring writes a source block with an immediate fluid turn") {
+    // The state of every stock spring. In a frozen official 1.21.8 world (seed
+    // 20261223, 32 by 32 columns) the 166 water and 150 lava springs with one
+    // open side all hold level=0 and a fluid tick without remaining delay.
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        for (const bool lava : {false, true}) {
+            Features pack;
+            pack.place(8, "source", std::string(R"({"type":"minecraft:spring_feature","config":{"state":{"Name":"minecraft:)") +
+                (lava ? "lava" : "water") + R"(","Properties":{"falling":"true"}},
+                "valid_blocks":["minecraft:stone"],"hole_count":0,"rock_count":5,"requires_block_below":true}})",
+                R"([{"type":"minecraft:fixed_placement","positions":[[6,0,6]]}])");
+            pack.finish();
+            const auto made = pack.make(b);
+            require(made.has_value(), made ? "" : made.error());
+            const auto expected = lava ? gameplay::lava_source() : gameplay::blocks::water_source();
+            Source::FluidUpdates queue;
+            const auto cells = (*made)->column({0, 0}, &queue);
+            require((*made)->palette()[cells[cell(6, 0, 6)]] == expected &&
+                    queue == Source::FluidUpdates{{{6, 0, 6}, expected, 0}}, "source block and its turn");
+        }
+    }
+}
+
+CIRCUIT_TEST("a simple block can leave a turn of its own") {
+    // Pale gardens place closed eyeblossoms this way. All 13 of a frozen
+    // official garden have a block tick without remaining delay.
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        for (const bool turn : {false, true}) {
+            Features pack;
+            pack.place(9, "flower", std::string(R"({"type":"minecraft:simple_block","config":{"schedule_tick":)") +
+                (turn ? "true" : "false") + R"(,"to_place":{"type":"minecraft:simple_state_provider",
+                "state":{"Name":"minecraft:glowstone"}}}})",
+                R"([{"type":"minecraft:fixed_placement","positions":[[6,3,6]]}])");
+            pack.finish();
+            const auto made = pack.make(b);
+            require(made.has_value(), made ? "" : made.error());
+            Source::FluidUpdates queue;
+            const auto cells = (*made)->column({0, 0}, &queue);
+            const auto state = (*made)->palette()[cells[cell(6, 3, 6)]];
+            require(gameplay::registry::game_name(gameplay::registry::block_of(
+                        *gameplay::physics::registry_state_of(state)).value()) == "glowstone", "the block");
+            require(queue == (turn ? Source::FluidUpdates{{{6, 3, 6}, state, 0, true}} : Source::FluidUpdates{}), "its turn");
+        }
+    }
+}
+
 CIRCUIT_TEST("nested selections, a support check and column truncation share a placement stream") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);

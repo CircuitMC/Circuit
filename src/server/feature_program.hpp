@@ -77,8 +77,10 @@ struct Change {
     Slot state;
     // 0 denotes a normal write, 1 a fluid update. Objects occupy
     // indices 2..4097. Structural foliage can replace a solid cell.
-    static constexpr std::uint16_t structural = UINT16_MAX;
+    // The last two leave an immediate fluid turn or a block turn.
+    static constexpr std::uint16_t structural = UINT16_MAX, spring = UINT16_MAX - 1, turn = UINT16_MAX - 2;
     std::uint16_t detail{};
+    [[nodiscard]] bool object() const { return detail >= 2 && detail < 4098; }
 };
 struct Edits {
     std::array<std::vector<Change>, 9> tiles;
@@ -98,6 +100,7 @@ class Window {
         Terrain::Cells cells, initial;
         gameplay::BiomeField::Cells biomes;
         std::optional<Mask> included;
+        std::array<std::vector<int>, 2> heights; // of the initial world and ocean floor
     };
     std::array<Tile, 9> tiles_{};
     Edits changes_{};
@@ -105,6 +108,7 @@ class Window {
     int tile(Chunk pos) const;
     int cell(Site site) const;
     Terrain::Cells& column(Chunk pos, int index);
+    int surface(const Terrain::Cells& cells, int column, Surface kind) const;
 public:
     const Program& plan;
     Chunk source;
@@ -117,7 +121,7 @@ public:
     [[nodiscard]] int top(Site site, Surface surface);
     [[nodiscard]] Slot biome(Site site);
     [[nodiscard]] bool active(const Mask& mask);
-    bool put(Site site, Slot slot, bool fluid = false);
+    bool put(Site site, Slot slot, std::uint16_t detail = 0);
     bool stamp(Site site, Slot slot);
     bool install(Site site, Slot slot, gameplay::BlockEntity value);
     void resident(gameplay::Entity actor);
@@ -150,7 +154,10 @@ struct Program {
     std::int64_t hash{};
     std::vector<Entry> placements;
     unsigned expanded{};
-    bool springs{}, wooded_ground{}, residents{};
+    bool turns{}, wooded_ground{}, residents{};
+    // A built-in preset. It follows official details that a custom preset
+    // does not have yet: saved worlds of those rebuild their columns.
+    bool stock{};
     // A source proposal is independent of the clock. Resolve time-sensitive
     // traits only on the owning column's first installation of a copy.
     void (*at_birth)(gameplay::Entity&, std::int64_t day_time){};

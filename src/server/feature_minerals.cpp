@@ -73,7 +73,14 @@ Action vein(const Compiler& c, const Json& config, bool scattered) {
                 break;
             }
         };
-        deposit_shape(random.source, p, size, scattered, visit);
+        OreGround ground;
+        if (view.plan.stock) ground = [&](int reach, int low) {
+            for (int x = p.x - reach; x <= p.x + reach; ++x)
+                for (int z = p.z - reach; z <= p.z + reach; ++z)
+                    if (low <= view.top({x, 0, z}, Surface::initial_ocean)) return true;
+            return false;
+        };
+        deposit_shape(random.source, p, size, scattered, visit, ground);
         return done || scattered;
     };
 }
@@ -127,9 +134,17 @@ Action spring(const Compiler& c, const Json& config) {
     const bool props = data.find("Properties");
     if (data.members().size() != 1u + props || (fluid != "minecraft:water" && fluid != "minecraft:lava"))
         unsupported("spring fluid");
-    if (props) expect(object(data, "Properties", 1), "falling", "false");
-    c.plan.springs = true;
-    return [allowed = std::move(allowed), floor, rock, holes, slot = c.block(fluid)](Window& view, Site p, Stream&) {
+    // A fluid state, not a block state. A falling source is still written as
+    // the source block with an immediate fluid turn: every stock spring asks
+    // for it, and frozen official worlds save level=0 with no remaining delay.
+    std::uint16_t detail = 1;
+    if (props) {
+        const auto& falling = text(object(data, "Properties", 1), "falling");
+        if (falling != "true" && falling != "false") unsupported("spring fluid state");
+        if (falling == "true") detail = Change::spring;
+    }
+    c.plan.turns = true;
+    return [allowed = std::move(allowed), floor, rock, holes, detail, slot = c.block(fluid)](Window& view, Site p, Stream&) {
         const auto valid = [&](Site q) { return allowed.contains(view.at(q).name); };
         if (!valid(p.relative(Direction::up)) || (floor && !valid(p.relative(Direction::down))) ||
             (!view.at(p).air && !valid(p))) return false;
@@ -140,7 +155,7 @@ Action spring(const Compiler& c, const Json& config) {
             stones += valid(q);
             gaps += view.at(q).air;
         }
-        return stones == rock && gaps == holes && view.put(p, slot, true);
+        return stones == rock && gaps == holes && view.put(p, slot, detail);
     };
 }
 

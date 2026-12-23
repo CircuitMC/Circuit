@@ -27,7 +27,9 @@ bool rooted(std::string_view name) {
 Action simple(const Compiler& c, const Json& config) {
     const bool update = config.find("schedule_tick");
     if (config.members().size() != 1u + update) unsupported("simple block");
-    if (update) flag(config, "schedule_tick", false);
+    const bool turn = update && field(config, "schedule_tick").kind() == Kind::boolean && field(config, "schedule_tick").as_bool();
+    if (update) flag(config, "schedule_tick", turn);
+    c.plan.turns |= turn;
     auto state = c.palette(field(config, "to_place"));
     StateMask support;
     std::map<Slot, std::pair<Slot, Slot>> plants;
@@ -43,7 +45,8 @@ Action simple(const Compiler& c, const Json& config) {
         const auto high = materials.alter(i, "half", "upper");
         plants.emplace(i, std::pair{low, high});
     }
-    return [state = std::move(state), plants = std::move(plants), support](Window& view, Site p, Stream& random) {
+    const auto detail = turn ? Change::turn : std::uint16_t{};
+    return [state = std::move(state), plants = std::move(plants), support, detail](Window& view, Site p, Stream& random) {
         const auto slot = state(random, p);
         if (!view.inside(p)) return false;
         const auto& m = view.plan.materials[slot];
@@ -53,9 +56,9 @@ Action simple(const Compiler& c, const Json& config) {
             if (!view.inside(above) || !(m.name == "tall_seagrass" ? view.at(above).water : view.at(above).air ||
                 (m.name == "small_dripleaf" && view.at(above).water)))
                 return false;
-            view.put(p, it->second.first);
+            view.put(p, it->second.first, detail);
             view.put(above, it->second.second);
-        } else view.put(p, slot);
+        } else view.put(p, slot, detail);
         return true;
     };
 }

@@ -213,7 +213,7 @@ class Room {
             fill(5,5,5,7,5,7,m_.brick);
             fill(6,0,6,6,4,6,m_.air);
             auto p = fortress_point(piece_,6,5,6);
-            if (chunk_of(p) == view_.source) view_.put(p,m_.lava,true);
+            if (chunk_of(p) == view_.source) view_.put(p,m_.lava,1);
         }
     }
     void rubble() {
