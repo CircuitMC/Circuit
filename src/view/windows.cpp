@@ -533,12 +533,9 @@ void Sessions::sync_window(const Player& p, Client& c, const gameplay::PlayerInv
             if (w.remote[i] != slots[i]) update(i);
         if (w.carried != carried && send_slot(p.id, c, 0, 0, player_slots, carried, out)) w.carried = carried;
     }
-    if (seller && !w.sent_offers) {
-        out.send(p.id, wire_.merchant_offers(w.id, seller->resident().profile, inv.merchant.read().standing,
-                                           [this](const ItemStack& item) { return stack(item); }, inv.merchant.read().hero,
-                                           seller->kind == gameplay::EntityKind::villager));
-        w.sent_offers = true;
-    }
+    if (seller && !w.sent_offers)
+        w.sent_offers = send_offers(p.id, c, w.id, seller->resident().profile, inv.merchant.read().standing,
+                                    inv.merchant.read().hero, seller->kind == gameplay::EntityKind::villager, out);
     for (std::size_t k = 0; k < data.size(); ++k) {
         if (w.data[k] == data[k]) continue;
         w.data[k] = data[k];

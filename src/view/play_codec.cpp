@@ -755,7 +755,7 @@ Bytes Wire::fireball_metadata(std::int32_t id, std::optional<std::uint8_t> flags
     if (dangerous) w.u8(8).varint(8).boolean(true);
     if (item) {
         w.u8(8).varint(7);
-        slot(w, *item);
+        slot(w, view::observed_stack(*item));
     }
     return packet(id_->set_entity_data, w.u8(0xff));
 }
@@ -781,7 +781,7 @@ Bytes Wire::firework_metadata(std::int32_t id, const WireStack& stack, bool angl
                                 std::optional<std::int32_t> attached_to) const {
     Writer w;
     w.varint(id).u8(8).varint(7);
-    slot(w, stack);
+    slot(w, view::observed_stack(stack));
     if (attached_to) {
         if (angled || *attached_to < 0 || *attached_to == std::numeric_limits<std::int32_t>::max())
             throw std::invalid_argument("invalid firework attachment");

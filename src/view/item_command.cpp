@@ -334,7 +334,7 @@ void Sessions::refresh_result(net::ConnId id, net::Outbox& out) {
     auto& client = clients_.at(id);
     if (client.window || client.transfer || client.awaiting_resume) return;
     client.state = (client.state + 1) & 32767;
-    out.send(id, wire_.container_slot(0, client.state, 0, stack(client.items[0])));
+    if (!send_slot(id, client, 0, client.state, 0, stack(client.items[0]), out)) client.postponed.insert(0);
 }
 
 void Sessions::clear_command(Player& sender, std::string_view text, Fields args,
