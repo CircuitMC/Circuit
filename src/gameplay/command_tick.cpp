@@ -4,6 +4,7 @@
 #include "internal.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/protocol/nbt.hpp>
+#include <circuit/protocol/nbt_text.hpp>
 #include <circuit/auth/json.hpp>
 #include <algorithm>
 #include <array>
@@ -334,7 +335,7 @@ Plan change(RuleContext& ctx, const contracts::ChangeBlockData& edit) {
 }
 
 Plan edit(RuleContext& ctx, const contracts::EditCommandBlock& edit) {
-    if (!edit.valid() || !ctx.command_blocks() || ctx.bundle().rules->id != contracts::portal_rules)
+    if (!edit.valid() || !protocol::nbt::encodable(edit.command) || !ctx.command_blocks() || ctx.bundle().rules->id != contracts::portal_rules)
         return std::unexpected(ErrorCode::not_usable);
     const auto* inv = ctx.peek_player(edit.player);
     if (!inv || !inv->avatar || !ctx.presence_of(edit.player) ||
