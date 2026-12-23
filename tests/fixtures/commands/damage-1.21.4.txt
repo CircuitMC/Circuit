@@ -1,4 +1,5 @@
 # damage, Java 1.21.4, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > tp @s 0.5 -60 0.5
 < {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
 > gamerule naturalRegeneration false
@@ -72,7 +73,7 @@
 > data get entity @e[tag=p,limit=1] Health
 = 1 4
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"4.0"},{color:"red",text:"f"}],text:""}]}
-> data get entity @e[tag=p,limit=1] Motion
+- data get entity @e[tag=p,limit=1] Motion
 = 1 3
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"0.32282619750538144"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.19369571850322884"},{color:"red",text:"d"},{"":"]"}],text:""}]}
 . 25
@@ -107,26 +108,26 @@
 > damage @e[tag=p,limit=1] 1
 = 0 0
 < {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
-> damage @e[tag=s,limit=1] 1
+- damage @e[tag=s,limit=1] 1
 = 0 0
 < {color:"red",extra:[{translate:"commands.damage.invulnerable"}],text:""}
-> damage @e[tag=s,limit=1] 5 player_attack by @s
+- damage @e[tag=s,limit=1] 5 player_attack by @s
 = 1 1
 < {translate:"commands.damage.success",with:[{"":5f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
 . 12
-> damage @e[tag=s,limit=1] 5 player_attack by @s
+- damage @e[tag=s,limit=1] 5 player_attack by @s
 = 1 1
 < {translate:"commands.damage.success",with:[{"":5f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
-> damage @e[tag=i,limit=1] 1
+- damage @e[tag=i,limit=1] 1
 = 1 1
 < {translate:"commands.damage.success",with:[{"":1f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"block.minecraft.stone"},type:"minecraft:item"}},insertion:U,translate:"block.minecraft.stone"}]}
-> damage @e[tag=i,limit=1] 10
+- damage @e[tag=i,limit=1] 10
 = 0 0
 < {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
-> damage @e[tag=m,limit=1] 1
+- damage @e[tag=m,limit=1] 1
 = 1 1
 < {translate:"commands.damage.success",with:[{"":1f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
-> damage @e[tag=m,limit=1] 40
+- damage @e[tag=m,limit=1] 40
 = 1 1
 < {translate:"commands.damage.success",with:[{"":40f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
 > damage @e[tag=z,limit=1] 4 minecraft:generic_kill

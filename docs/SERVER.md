@@ -158,6 +158,10 @@ A command block or command minecart accepts up to 32,767 characters, and at most
 
 The client receives the command list for its permission level and can request suggestions for arguments. After a successful change, the other operators see the reply in gray. `sendCommandFeedback=false` hides replies, and `commandBlockOutput=false` hides those of command blocks. Command blocks currently report changes to blocks, biomes, the clock, the weather, game rules, scheduled functions and the functions they call. A command block that calls a function counts a success only if the function ends with `return` and a value.
 
+A command that reads entities waits when an earlier command of the same tick is still to run. It then answers one tick later, and what the sender types next stays behind it. A command that still finds no settled world after 20 ticks reports an error.
+
+The files in `tests/fixtures/commands` hold conversations with the official servers. A line that starts with `-` or `%-` is a known difference, and the test fails once the answer agrees. The largest groups are mounts other than those listed for `/ride`, names of teams, objectives and boss bars that contain selectors or scores, items, minecarts and armor stands as damage targets, `/summon` with most entity data, places in unloaded chunks, containers other than chests and barrels, and `execute summon`.
+
 ### Conditions in local commands and functions
 
 With local commands and v15 enabled, a player can test the contents of personal slots. For example, `/execute as @a if items entity @s hotbar.* minecraft:stick[count=4] run scoreboard players add @s wins 1` adds one win per player carrying a stack of exactly four sticks in their hotbar. Use `unless` to require no match. A single terminal test counts matching items across all selected players. A selector that finds no players cannot pass either condition. Use `execute as @a` to test each player separately and receive counts for successful branches.

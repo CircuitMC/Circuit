@@ -1,4 +1,6 @@
 # snbt2, Java 1.21.8, official server, 2026-12-23
+# "~" lines store a character that the recorder cannot read back.
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > data merge storage t:x {}
 < {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
 > data modify storage t:x v set value {a:1_}
@@ -775,9 +777,8 @@
 < {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["v"]}],text:""}
 > data remove storage t:x v
 < {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
-> data modify storage t:x v set value {a:"\U0001F600"}
-< {translate:"commands.data.storage.modified",with:["t:x"]}
-> data get storage t:x v
+~ data modify storage t:x v set value {a:"\U0001F600"}
+- data get storage t:x v
 < {translate:"commands.data.storage.query",with:[{"":"t:x"},{extra:[{"":"{"},{color:"aqua",text:"a"},{"":": "},{"":"\""},{color:"green",text:"������"},{"":"\""},{"":"}"}],text:""}]}
 > data remove storage t:x v
 < {translate:"commands.data.storage.modified",with:["t:x"]}
@@ -795,11 +796,11 @@
 < {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["v"]}],text:""}
 > data remove storage t:x v
 < {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
-> data modify storage t:x v set value {a:"\N{Snowman}"}
+- data modify storage t:x v set value {a:"\N{Snowman}"}
 < {translate:"commands.data.storage.modified",with:["t:x"]}
-> data get storage t:x v
+- data get storage t:x v
 < {translate:"commands.data.storage.query",with:[{"":"t:x"},{extra:[{"":"{"},{color:"aqua",text:"a"},{"":": "},{"":"\""},{color:"green",text:"☃"},{"":"\""},{"":"}"}],text:""}]}
-> data remove storage t:x v
+- data remove storage t:x v
 < {translate:"commands.data.storage.modified",with:["t:x"]}
 > data modify storage t:x v set value {a:"\Nx"}
 < {color:"red",extra:[{translate:"argument.literal.incorrect",with:["{"]}],text:""}

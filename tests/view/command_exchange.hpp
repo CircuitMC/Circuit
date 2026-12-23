@@ -32,7 +32,7 @@
 //   ~ command     run it, compare nothing
 //   % name line   another player of the recording sends the line; only what
 //                 alice reads is compared
-//   ! respawn     the client's request after a death
+//   ! respawn [name]  the client's request after a death
 //   . n           wait n ticks
 // Entity UUIDs differ between runs and are written as U. The official
 // servers list the fields of a compound, and names of objectives and score
@@ -103,36 +103,51 @@ inline Tag settle(Tag value, bool unordered = false) {
                 // Entries stand between separators, inside optional braces.
                 const auto plain = [](const Tag& item) -> std::string_view {
                     if (item.type() == TagType::string) return item.text();
-                    const auto* text = item.type() == TagType::compound ? item.find(item.find("text") ? "text" : "") : nullptr;
+                    // Green text is a string of the data.
+                    const auto* color = item.type() == TagType::compound ? item.find("color") : nullptr;
+                    if (color && color->type() == TagType::string && color->text() == "green") return {};
+                    const auto* text = item.type() == TagType::compound ? item.find(item.find("text") ? "text" : "#") : nullptr;
                     return text && text->type() == TagType::string && !item.find("extra") ? std::string_view(text->text()) : std::string_view();
                 };
-                std::vector<std::vector<Tag>> entries(1);
-                std::vector<Tag> all(field.items().begin(), field.items().end());
-                const bool braced = all.size() > 2 && plain(all.front()) == "{" && plain(all.back()) == "}";
-                const auto from = braced ? 1u : 0u;
-                const Tag* separator{};
-                for (std::size_t j = from; j + from < all.size(); ++j) {
-                    if (plain(all[j]) == ", ") {
-                        separator = &all[j];
-                        entries.emplace_back();
-                    } else entries.back().push_back(all[j]);
-                }
-                if (separator && (braced || plain(all.front()) != "[")) {
-                    const auto form = [](const std::vector<Tag>& entry) {
-                        std::string text;
-                        for (const auto& item : entry) text += snbt(item);
-                        return text;
-                    };
-                    std::ranges::sort(entries, {}, form);
-                    auto sorted = Tag::list(field.element());
-                    if (braced) sorted.push(all.front());
-                    for (std::size_t j = 0; j < entries.size(); ++j) {
-                        if (j) sorted.push(*separator);
-                        for (auto& item : entries[j]) sorted.push(std::move(item));
+                const std::vector<Tag> all(field.items().begin(), field.items().end());
+                auto sorted = Tag::list(field.element());
+                std::size_t at{};
+                const auto arrange = [&](const auto& self) -> std::vector<Tag> {
+                    // Entries up to the end or a closing bracket, sorted
+                    // except in a list.
+                    std::vector<std::vector<Tag>> entries(1);
+                    const Tag* separator{};
+                    const bool keep = at && plain(all[at - 1]) == "[";
+                    while (at < all.size() && plain(all[at]) != "}" && plain(all[at]) != "]") {
+                        const auto text = plain(all[at]);
+                        if (text == ", ") {
+                            separator = &all[at++];
+                            entries.emplace_back();
+                            continue;
+                        }
+                        entries.back().push_back(all[at++]);
+                        if (text != "{" && text != "[") continue;
+                        std::ranges::move(self(self), std::back_inserter(entries.back()));
+                        if (at < all.size()) entries.back().push_back(all[at++]);
                     }
-                    if (braced) sorted.push(all.back());
-                    field = std::move(sorted);
+                    if (!keep)
+                        std::ranges::sort(entries, {}, [](const std::vector<Tag>& entry) {
+                            std::string text;
+                            for (const auto& item : entry) text += snbt(item);
+                            return text;
+                        });
+                    std::vector<Tag> joined;
+                    for (std::size_t j = 0; j < entries.size(); ++j) {
+                        if (j) joined.push_back(*separator);
+                        std::ranges::move(entries[j], std::back_inserter(joined));
+                    }
+                    return joined;
+                };
+                while (at < all.size()) {
+                    for (auto& item : arrange(arrange)) sorted.push(std::move(item));
+                    if (at < all.size()) sorted.push(all[at++]);
                 }
+                field = std::move(sorted);
             }
             out.set(value.keys()[i], std::move(field));
         }
@@ -148,14 +163,21 @@ inline Tag settle(Tag value, bool unordered = false) {
 
 inline void settle_line(std::string& line) {
     if (line.contains("commands.data.") || line.contains(".list.")) {
-        const auto value = server::snbt::read(line, 0, true);
-        if (value && value->end == line.size()) line = snbt(settle(value->tag));
+        // The wrapper key of mixed lists is no key the servers would read.
+        auto text = std::regex_replace(line, std::regex("\\{\"\":"), "{\"#\":");
+        const auto value = server::snbt::read(text, 0, true);
+        require(value && value->end == text.size(), "unreadable line: " + line);
+        line = snbt(settle(value->tag));
     }
     // LastOutput carries the wall clock of the official server.
     static const std::regex stamp(R"re(\[\d\d:\d\d:\d\d\] )re");
     line = std::regex_replace(line, stamp, "");
-    static const std::regex ticks(R"re((text:"LastExecution"\},\{"":": "\},\{color:"gold",text:")\d+)re");
+    static const std::regex ticks(R"re((text:"LastExecution"\},\{"[#]?":": "\},\{color:"gold",text:")\d+)re");
     line = std::regex_replace(line, ticks, "$1N");
+    if (line.contains("commands.schedule.created")) {
+        static const std::regex time(R"re(\d+(\]\}\]\}|"\},\{color:"red",text:"L"))re");
+        line = std::regex_replace(line, time, "N$1");
+    }
     static const std::regex uuid("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
     line = std::regex_replace(line, uuid, "U");
 }
@@ -182,13 +204,19 @@ struct Server {
         : bundle(**BundleRegistry::select_for_replay(version, portal_rules)),
           sessions(bundle, [&] {
               view::Sessions::Config config{4, 2, 1, 64, 1000, [](const auto&) { return Vec3{0.5, 0, 0.5}; }, 0};
-              config.allow_local_commands = true;
+              // Everyone may use every command unless a case names the operators.
+              config.allow_local_commands = !access;
+              config.local_operators = bool(access);
               view::ExtraCommands all;
               all.effects = all.spawnpoint = all.recipes = all.spectate = all.attributes = all.items = all.clear = true;
               all.default_mode = all.give = all.block_source = all.block_target = all.data = all.player_data = true;
               all.storage = all.entity_data = all.advancements = all.loot = all.locate = all.teams = all.criteria = true;
               all.dialogs = all.waypoints = all.transfer = all.administration = all.operations = true;
               config.command_help = view::operator_menu(bundle, 2, true, true, all).help;
+              for (std::uint8_t level = 0; level < 5; ++level) {
+                  all.permission = level;
+                  config.permission_help[level] = view::operator_menu(bundle, 2, true, true, all).help;
+              }
               config.data = data;
               config.access = access;
               config.difficulty = 2;
@@ -350,12 +378,14 @@ inline void replay(Server& server, const std::string& name) {
     (void)server.command("scoreboard objectives add zR dummy");
     (void)server.command("scoreboard objectives add zS dummy");
     std::string failures;
-    int compared{}, failed{};
+    int compared{}, failed{}, ordinal{};
     std::optional<long long> clock[2];
     for (std::size_t i = 0; i < lines.size();) {
         const char kind = lines[i][0];
+        const bool gap = kind == '-' || lines[i].starts_with("%-");
         const auto text = lines[i].substr(2);
         ++i;
+        if (std::string_view("->~*@^").contains(kind)) ++ordinal; // names the command in a report
         std::vector<std::string> expected, actual;
         std::string stored, found;
         if (kind == '.') {
@@ -369,15 +399,19 @@ inline void replay(Server& server, const std::string& name) {
             server.tick(2);
             actual = server.messages();
         } else if (kind == '!') {
-            server.network.receive(server.id, server.play("client_command").varint(0).take());
+            const auto who = text == "respawn" ? server.id : server.other(text.substr(text.find(' ') + 1));
+            server.network.receive(who, server.play("client_command").varint(0).take());
             server.tick(3);
             actual = server.messages();
         } else {
             const bool store = i < lines.size() && lines[i][0] == '=';
             if (store) {
                 stored = lines[i++].substr(2);
-                (void)server.command("scoreboard players set r zR -99");
-                (void)server.command("scoreboard players set s zS -99");
+                // In the same tick: the recorder is as quick.
+                for (const auto* reset : {"scoreboard players set r zR -99", "scoreboard players set s zS -99"})
+                    server.network.receive(server.id, server.play("chat_command").string(reset, 32767).take());
+                server.tick();
+                (void)server.messages();
             }
             actual = server.command(store ? "execute store result score r zR store success score s zS run " + text : text);
             if (stored == "-") stored.clear();
@@ -407,6 +441,27 @@ inline void replay(Server& server, const std::string& name) {
             };
             for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, height);
         }
+        // The recordings started at another time of day: what a function
+        // printed must keep its distance to the game time.
+        static const std::regex pair(R"re(\{extra:\[" ","(\d+)"\],text:"(\d+)"\})re");
+        for (auto side : {0, 1})
+            for (auto& line : side ? actual : expected)
+                if (std::smatch found_pair; std::regex_match(line, found_pair, pair)) {
+                    const auto distance = std::stoll(found_pair[2]) - std::stoll(found_pair[1]);
+                    if (!clock[side]) clock[side] = distance;
+                    line = std::format("day time {:+}", distance - *clock[side]);
+                }
+        // These functions print the game time.
+        if (text.contains("t:many") || text.contains("t:tq")) for (auto* lines_of : {&expected, &actual}) {
+            std::optional<long long> first;
+            for (auto& line : *lines_of)
+                if (line.size() > 2 && line.size() < 12 && line.front() == '"' && line.back() == '"' &&
+                    line.find_first_not_of("0123456789", 1) == line.size() - 1) {
+                    const auto time = std::stoll(line.substr(1));
+                    if (!first) first = time;
+                    line = std::format("time {:+}", time - *first);
+                }
+        }
         if (kind == '@') {
             const auto cut = [](std::string& line) {
                 const auto last = line.find_last_of("0123456789");
@@ -419,26 +474,16 @@ inline void replay(Server& server, const std::string& name) {
             for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, cut);
         }
         for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, settle_line);
-        // The recordings started at another time of day: what a function
-        // printed must keep its distance to the game time.
-        static const std::regex pair(R"re(\{extra:\[" ","(\d+)"\],text:"(\d+)"\})re");
-        for (auto side : {0, 1})
-            for (auto& line : side ? actual : expected)
-                if (std::smatch found_pair; std::regex_match(line, found_pair, pair)) {
-                    const auto distance = std::stoll(found_pair[2]) - std::stoll(found_pair[1]);
-                    if (!clock[side]) clock[side] = distance;
-                    line = std::format("day time {:+}", distance - *clock[side]);
-                }
         ++compared;
         const bool same = expected == actual && stored == found;
-        if (kind == '-') {
+        if (gap) {
             // A known gap. Its line changes back once the answer agrees.
-            require(!same, name + ": no longer a gap: " + text);
+            if (same) failures += std::format("\n#{} no longer a gap: {}", ordinal, text), ++failed;
             continue;
         }
         if (same) continue;
         ++failed;
-        failures += "\n" + text;
+        failures += std::format("\n#{} {}", ordinal, text);
         if (stored != found) failures += "\n  stored " + stored + ", got " + found;
         for (const auto& line : expected) failures += "\n  official " + line;
         for (const auto& line : actual) failures += "\n  circuit  " + line;

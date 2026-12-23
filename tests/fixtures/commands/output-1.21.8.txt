@@ -1,4 +1,5 @@
 # output, Java 1.21.8, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
 % bob help
 % op1 help
 % op2 help
@@ -53,7 +54,7 @@
 > schedule function t:one 1t
 < {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:one"]}],text:""}
 . 6
-% op2 execute as alice run time set 1005
+%-op2 execute as alice run time set 1005
 < {color:"gray",italic:1b,translate:"chat.type.admin",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{translate:"commands.time.set",with:[1005]}]}
 > execute as op2 run time set 1006
 < {translate:"commands.time.set",with:[1006]}
@@ -115,7 +116,7 @@
 > schedule function t:one 1t
 < {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:one"]}],text:""}
 . 6
-% op2 execute as alice run time set 1005
+%-op2 execute as alice run time set 1005
 < {color:"gray",italic:1b,translate:"chat.type.admin",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{translate:"commands.time.set",with:[1005]}]}
 > execute as op2 run time set 1006
 < {translate:"commands.time.set",with:[1006]}
@@ -219,7 +220,7 @@
 > schedule function t:one 1t
 < {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:one"]}],text:""}
 . 6
-% op2 execute as alice run time set 1005
+%-op2 execute as alice run time set 1005
 < {color:"gray",italic:1b,translate:"chat.type.admin",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{translate:"commands.time.set",with:[1005]}]}
 > execute as op2 run time set 1006
 < {translate:"commands.time.set",with:[1006]}

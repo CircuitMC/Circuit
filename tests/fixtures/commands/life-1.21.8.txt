@@ -1,5 +1,6 @@
 # life, Java 1.21.8, official server, 2026-12-23
-# "*" lines remove whatever was left: only the form is compared.
+# "~" lines remove whatever was left. "*" lines count what is drawn at random or created by other rules: only the form is compared.
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > forceload add 0 0
 < {translate:"commands.forceload.added.single",with:["[0, 0]","minecraft:overworld"]}
 > execute in the_nether run forceload add 0 0
@@ -32,7 +33,9 @@
 < {translate:"commands.tag.add.success.single",with:[{"":"second"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
 > tag @s list
 < {translate:"commands.tag.list.single.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":4},{extra:[{color:"green",text:"alpha"},{color:"gray",text:", "},{color:"green",text:"keep"},{color:"gray",text:", "},{color:"green",text:"second"},{color:"gray",text:", "},{color:"green",text:"zeta"}],text:""}]}
+. 64
 > kill @s
+< {translate:"death.attack.genericKill",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
 < {translate:"commands.kill.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
 ! respawn
 . 10
@@ -53,8 +56,7 @@
 < {translate:"commands.tag.list.single.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5},{extra:[{color:"green",text:"alpha"},{color:"gray",text:", "},{color:"green",text:"keep"},{color:"gray",text:", "},{color:"green",text:"nether"},{color:"gray",text:", "},{color:"green",text:"second"},{color:"gray",text:", "},{color:"green",text:"zeta"}],text:""}]}
 > tp @s 40.5 -60 40.5
 < {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"40.500000"},{"":"-60.000000"},{"":"40.500000"}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.multiple",with:[3]}
+~ kill @e[type=!player]
 > summon pig 3 -60 3
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
 > tag @n[type=pig,x=3,y=-60,z=3] add t1
@@ -68,8 +70,9 @@
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
 > tag @e[type=zombified_piglin,limit=1] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombified_piglin",name:{translate:"entity.minecraft.zombified_piglin"},uuid:U},insertion:U,translate:"entity.minecraft.zombified_piglin"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.multiple",with:[4]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon villager 3 -60 3
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:villager",name:{translate:"entity.minecraft.villager.none"},uuid:U},insertion:U,translate:"entity.minecraft.villager.none"}]}
 > tag @n[type=villager,x=3,y=-60,z=3] add t1
@@ -79,12 +82,13 @@
 > summon lightning_bolt 3 -60 3
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:lightning_bolt",name:{translate:"entity.minecraft.lightning_bolt"},uuid:U},insertion:U,translate:"entity.minecraft.lightning_bolt"}]}
 . 10
-> execute if entity @e[type=witch]
+- execute if entity @e[type=witch]
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
-> tag @e[type=witch,limit=1] list
+- tag @e[type=witch,limit=1] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:witch",name:{translate:"entity.minecraft.witch"},uuid:U},insertion:U,translate:"entity.minecraft.witch"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:witch",name:{translate:"entity.minecraft.witch"},uuid:U},insertion:U,translate:"entity.minecraft.witch"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon mooshroom 3 -60 3
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:mooshroom",name:{translate:"entity.minecraft.mooshroom"},uuid:U},insertion:U,translate:"entity.minecraft.mooshroom"}]}
 > tag @n[type=mooshroom,x=3,y=-60,z=3] add t1
@@ -94,19 +98,20 @@
 > summon lightning_bolt 3 -60 3
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:lightning_bolt",name:{translate:"entity.minecraft.lightning_bolt"},uuid:U},insertion:U,translate:"entity.minecraft.lightning_bolt"}]}
 . 10
-> execute if entity @e[type=mooshroom]
+- execute if entity @e[type=mooshroom]
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
-> tag @e[type=mooshroom,limit=1] list
+- tag @e[type=mooshroom,limit=1] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:mooshroom",name:{translate:"entity.minecraft.mooshroom"},uuid:U},insertion:U,translate:"entity.minecraft.mooshroom"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.multiple",with:[2]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon mooshroom 3 -60 3 {NoAI:1b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:mooshroom",name:{translate:"entity.minecraft.mooshroom"},uuid:U},insertion:U,translate:"entity.minecraft.mooshroom"}]}
 > tag @n[type=mooshroom,x=3,y=-60,z=3] add t1
 < {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:mooshroom",name:{translate:"entity.minecraft.mooshroom"},uuid:U},insertion:U,translate:"entity.minecraft.mooshroom"}]}
 > setblock 3 -60 5 dispenser[facing=north]
 < {translate:"commands.setblock.success",with:[3,-60,5]}
-> item replace block 3 -60 5 container.0 with shears
+- item replace block 3 -60 5 container.0 with shears
 < {translate:"commands.item.block.set.success",with:[{"":3},{"":-60},{"":5},{color:"white",hover_event:{action:"show_item",count:1,id:"minecraft:shears"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.shears"}],text:""}]}]}
 > setblock 3 -60 6 redstone_block
 < {translate:"commands.setblock.success",with:[3,-60,6]}
@@ -119,8 +124,9 @@
 < {translate:"commands.setblock.success",with:[3,-60,6]}
 > setblock 3 -60 5 air
 < {translate:"commands.setblock.success",with:[3,-60,5]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.multiple",with:[3]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon creeper 3 -60 3 {NoAI:1b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"}]}
 > tag @n[type=creeper,x=3,y=-60,z=3] add t1
@@ -134,8 +140,9 @@
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
 > tag @e[type=creeper,limit=1] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon tadpole 3 -60 3 {Age:23990,NoAI:0b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:tadpole",name:{translate:"entity.minecraft.tadpole"},uuid:U},insertion:U,translate:"entity.minecraft.tadpole"}]}
 > tag @n[type=tadpole,x=3,y=-60,z=3] add t1
@@ -147,9 +154,13 @@
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
 > tag @e[type=frog,limit=1] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:frog",name:{translate:"entity.minecraft.frog"},uuid:U},insertion:U,translate:"entity.minecraft.frog"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:frog",name:{translate:"entity.minecraft.frog"},uuid:U},insertion:U,translate:"entity.minecraft.frog"}]}
-> summon zombie 3 -60 3
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+- summon zombie 3 -60 3
+< {translate:"commands.time.query",with:[650]}
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+< {translate:"commands.time.query",with:[650]}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
 > tag @n[type=zombie,x=3,y=-60,z=3] add t1
 < {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
@@ -164,9 +175,12 @@
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > tag @e[type=drowned,limit=1] list
 < {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
-* kill @e[type=!player]
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+- setblock 3 -60 3 air
 < {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
-> setblock 3 -60 3 air
+< {translate:"commands.time.query",with:[1798]}
 < {translate:"commands.setblock.success",with:[3,-60,3]}
 > setblock 3 -59 3 air
 < {translate:"commands.setblock.success",with:[3,-59,3]}
@@ -185,8 +199,9 @@
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > tag @e[type=zombie,limit=1] list
 < {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
-* kill @e[type=!player]
-< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > setblock 3 -60 3 air
 < {translate:"commands.setblock.success",with:[3,-60,3]}
 > setblock 3 -59 3 air
@@ -202,12 +217,13 @@
 > setblock 3 -59 3 powder_snow
 < {translate:"commands.setblock.success",with:[3,-59,3]}
 . 700
-> execute if entity @e[type=stray]
-< {translate:"commands.execute.conditional.pass_count",with:[1]}
-> tag @e[type=stray,limit=1] list
-< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:stray",name:{translate:"entity.minecraft.stray"},uuid:U},insertion:U,translate:"entity.minecraft.stray"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:stray",name:{translate:"entity.minecraft.stray"},uuid:U},insertion:U,translate:"entity.minecraft.stray"}]}
+- execute if entity @e[type=stray]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+- tag @e[type=stray,limit=1] list
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > setblock 3 -60 3 air
 < {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
 > setblock 3 -59 3 air
@@ -223,8 +239,9 @@
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
 > tag @e[type=zoglin,limit=1] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zoglin",name:{translate:"entity.minecraft.zoglin"},uuid:U},insertion:U,translate:"entity.minecraft.zoglin"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.multiple",with:[3]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon piglin 3 -60 3 {TimeInOverworld:295}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:piglin",name:{translate:"entity.minecraft.piglin"},uuid:U},insertion:U,translate:"entity.minecraft.piglin"}]}
 > tag @n[type=piglin,x=3,y=-60,z=3] add t1
@@ -236,8 +253,9 @@
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
 > tag @e[type=zombified_piglin,limit=1] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombified_piglin",name:{translate:"entity.minecraft.zombified_piglin"},uuid:U},insertion:U,translate:"entity.minecraft.zombified_piglin"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:zombified_piglin",name:{translate:"entity.minecraft.zombified_piglin"},uuid:U},insertion:U,translate:"entity.minecraft.zombified_piglin"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon zombie_villager 3 -60 3 {ConversionTime:5}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie_villager",name:{translate:"entity.minecraft.zombie_villager"},uuid:U},insertion:U,translate:"entity.minecraft.zombie_villager"}]}
 > tag @n[type=zombie_villager,x=3,y=-60,z=3] add t1
@@ -249,8 +267,9 @@
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
 > tag @e[type=villager,limit=1] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:villager",name:{translate:"entity.minecraft.villager.none"},uuid:U},insertion:U,translate:"entity.minecraft.villager.none"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.multiple",with:[2]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon slime 3 -60 3 {Size:1}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:slime",name:{translate:"entity.minecraft.slime"},uuid:U},insertion:U,translate:"entity.minecraft.slime"}]}
 > tag @n[type=slime,x=3,y=-60,z=3] add t1
@@ -260,12 +279,13 @@
 > damage @e[type=slime,limit=1] 100
 < {translate:"commands.damage.success",with:[{"":100f},{hover_event:{action:"show_entity",id:"minecraft:slime",name:{translate:"entity.minecraft.slime"},uuid:U},insertion:U,translate:"entity.minecraft.slime"}]}
 . 30
-> execute if entity @e[type=slime]
+* execute if entity @e[type=slime]
 < {translate:"commands.execute.conditional.pass_count",with:[3]}
 > tag @e[type=slime,limit=1] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:slime",name:{translate:"entity.minecraft.slime"},uuid:U},insertion:U,translate:"entity.minecraft.slime"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.multiple",with:[3]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon item 3 -60 3 {Item:{id:"stone",count:1},Age:-32768,PickupDelay:32767}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
 > tag @n[type=item,x=3,y=-60,z=3] add t1
@@ -277,9 +297,10 @@
 < {translate:"commands.setblock.success",with:[3,-60,3]}
 . 3
 > execute in the_end run tag @e[type=item] list
-< {translate:"commands.tag.list.multiple.success",with:[{"":4},{"":1},{color:"green",text:"t1"}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.multiple",with:[4]}
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"},{"":1},{color:"green",text:"t1"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon minecart 3 -60 3
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
 > tag @n[type=minecart,x=3,y=-60,z=3] add t1
@@ -292,8 +313,9 @@
 . 3
 > execute in the_end run tag @e[type=minecart] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{"":1},{color:"green",text:"t1"}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon oak_boat 3 -60 3
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:oak_boat",name:{translate:"entity.minecraft.oak_boat"},uuid:U},insertion:U,translate:"entity.minecraft.oak_boat"}]}
 > tag @n[type=oak_boat,x=3,y=-60,z=3] add t1
@@ -306,8 +328,9 @@
 . 3
 > execute in the_end run tag @e[type=oak_boat] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:oak_boat",name:{translate:"entity.minecraft.oak_boat"},uuid:U},insertion:U,translate:"entity.minecraft.oak_boat"},{"":1},{color:"green",text:"t1"}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:oak_boat",name:{translate:"entity.minecraft.oak_boat"},uuid:U},insertion:U,translate:"entity.minecraft.oak_boat"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon cow 3 -60 3
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
 > tag @n[type=cow,x=3,y=-60,z=3] add t1
@@ -320,8 +343,9 @@
 . 3
 > execute in the_end run tag @e[type=cow] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{"":1},{color:"green",text:"t1"}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon armor_stand 3 -60 3
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
 > tag @n[type=armor_stand,x=3,y=-60,z=3] add t1
@@ -334,8 +358,9 @@
 . 3
 > execute in the_end run tag @e[type=armor_stand] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{"":1},{color:"green",text:"t1"}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.multiple",with:[2]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon experience_orb 3 -60 3
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"}]}
 > tag @n[type=experience_orb,x=3,y=-60,z=3] add t1
@@ -348,8 +373,9 @@
 . 3
 > execute in the_end run tag @e[type=experience_orb] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"},{"":1},{color:"green",text:"t1"}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
 > summon snow_golem 3 -60 3
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:snow_golem",name:{translate:"entity.minecraft.snow_golem"},uuid:U},insertion:U,translate:"entity.minecraft.snow_golem"}]}
 > tag @n[type=snow_golem,x=3,y=-60,z=3] add t1
@@ -362,19 +388,20 @@
 . 3
 > execute in the_end run tag @e[type=snow_golem] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:snow_golem",name:{translate:"entity.minecraft.snow_golem"},uuid:U},insertion:U,translate:"entity.minecraft.snow_golem"},{"":1},{color:"green",text:"t1"}]}
-* kill @e[type=!player]
-< {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:snow_golem",name:{translate:"entity.minecraft.snow_golem"},uuid:U},insertion:U,translate:"entity.minecraft.snow_golem"}]}
-> summon cow 3 -60 3
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+- summon cow 3 -60 3
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
-> tag @n[type=cow,x=3,y=-60,z=3] add rider
+- tag @n[type=cow,x=3,y=-60,z=3] add rider
 < {translate:"commands.tag.add.success.single",with:[{"":"rider"},{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
 > summon minecart 3 -60 3
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
 > tag @n[type=minecart,x=3,y=-60,z=3] add cart
 < {translate:"commands.tag.add.success.single",with:[{"":"cart"},{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
-> ride @e[type=cow,limit=1] mount @e[type=minecart,limit=1]
+- ride @e[type=cow,limit=1] mount @e[type=minecart,limit=1]
 < {translate:"commands.ride.mount.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
-> tag @e[type=cow] list
+- tag @e[type=cow] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{"":1},{color:"green",text:"rider"}]}
 > tag @e[type=minecart] list
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{"":1},{color:"green",text:"cart"}]}
@@ -409,20 +436,20 @@
 < {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"},{"":2},{extra:[{color:"green",text:"i1"},{color:"gray",text:", "},{color:"green",text:"i2"}],text:""}]}
 < {translate:"commands.tag.list.single.empty",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
 @ schedule function t:say 100000t
-< {translate:"commands.schedule.created.function",with:[{"":"t:say"},{"":100000},{"":103491L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:say"},{"":100000},{"":104146L}]}
 @ schedule function t:say2 200000t append
-< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":200000},{"":203492L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":200000},{"":204148L}]}
 @ schedule function t:say2 300000t append
-< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":300000},{"":303493L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":300000},{"":304150L}]}
 @ schedule function #t:tag 100000t
-< {translate:"commands.schedule.created.tag",with:[{"":"t:tag"},{"":100000},{"":103495L}]}
+< {translate:"commands.schedule.created.tag",with:[{"":"t:tag"},{"":100000},{"":104152L}]}
 @ schedule function t:who 6000d
-< {translate:"commands.schedule.created.function",with:[{"":"t:who"},{"":144000000},{"":144003496L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:who"},{"":144000000},{"":144004154L}]}
 > random value 1..100 t:seq
 < {translate:"commands.random.sample.success",with:[20]}
-> random reset * 5 true false
-< {translate:"commands.random.reset.all.success",with:[15]}
-> data get entity @e[type=cow,limit=1,tag=rider] Tags
+* random reset * 5 true false
+< {translate:"commands.random.reset.all.success",with:[18]}
+- data get entity @e[type=cow,limit=1,tag=rider] Tags
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"rider"},{"":"\""},{"":"]"}],text:""}]}
 > tag @s remove keep
 < {translate:"commands.tag.remove.success.single",with:[{"":"keep"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}

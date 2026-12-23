@@ -1,19 +1,21 @@
 # schedule, Java 1.21.4, official server, 2026-12-23
 # "@" lines answer with the game time of the recording.
+> setworldspawn 0 -60 0
+< {translate:"commands.setworldspawn.success",with:[{"":0},{"":-60},{"":0},{"":0f}]}
 > data merge storage t:t {n:0}
 < {translate:"commands.data.storage.modified",with:["t:t"]}
 @ schedule function t:note 5t
-= 1 65
-< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":5},{"":65L}]}
+= 1 101
+< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":5},{"":101L}]}
 @ schedule function t:note 1s
-= 1 81
-< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":20},{"":81L}]}
+= 1 118
+< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":20},{"":118L}]}
 @ schedule function t:note 2s append
-= 1 102
-< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":40},{"":102L}]}
+= 1 139
+< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":40},{"":139L}]}
 @ schedule function t:note 3s append
-= 1 124
-< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":60},{"":124L}]}
+= 1 161
+< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":60},{"":161L}]}
 > schedule clear t:note
 = 1 3
 < {translate:"commands.schedule.cleared.success",with:[{"":3},{"":"t:note"}]}
@@ -27,23 +29,23 @@
 = 0 0
 < {color:"red",extra:[{translate:"commands.schedule.same_tick"}],text:""}
 @ schedule function t:note 1
-= 1 71
-< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":1},{"":71L}]}
+= 1 109
+< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":1},{"":109L}]}
 @ schedule function t:note 1d replace
-= 1 24072
-< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":24000},{"":24072L}]}
+= 1 24110
+< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":24000},{"":24110L}]}
 > schedule clear t:note
 = 1 1
 < {translate:"commands.schedule.cleared.success",with:[{"":1},{"":"t:note"}]}
 @ schedule function #t:tag 1t
-= 1 75
-< {translate:"commands.schedule.created.tag",with:[{"":"t:tag"},{"":1},{"":75L}]}
+= 1 114
+< {translate:"commands.schedule.created.tag",with:[{"":"t:tag"},{"":1},{"":114L}]}
 < "one"
 < "two"
 . 3
 @ schedule function #t:tag 100t
-= 1 179
-< {translate:"commands.schedule.created.tag",with:[{"":"t:tag"},{"":100},{"":179L}]}
+= 1 217
+< {translate:"commands.schedule.created.tag",with:[{"":"t:tag"},{"":100},{"":217L}]}
 > schedule clear #t:tag
 = 1 1
 < {translate:"commands.schedule.cleared.success",with:[{"":1},{"":"#t:tag"}]}
@@ -54,8 +56,8 @@
 = 0 0
 < {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:nope"]}],text:""}
 @ schedule function #t:nope 5t
-= 1 89
-< {translate:"commands.schedule.created.tag",with:[{"":"t:nope"},{"":5},{"":89L}]}
+= 1 128
+< {translate:"commands.schedule.created.tag",with:[{"":"t:nope"},{"":5},{"":128L}]}
 > schedule function t:note
 < {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/schedule function t:note"},color:"gray",extra:[{"":"..."},{"":"ion t:note"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
@@ -66,7 +68,7 @@
 < {color:"red",extra:[{translate:"argument.time.invalid_unit"}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/schedule function t:note 1x"},color:"gray",extra:[{"":"..."},{"":" t:note 1x"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 @ schedule function t:note 1.5s
-< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":30},{"":119L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":30},{"":158L}]}
 > schedule
 < {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/schedule"},color:"gray",extra:[{"":"schedule"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
@@ -80,40 +82,40 @@
 < {color:"red",extra:[{translate:"commands.schedule.macro"}],text:""}
 . 8
 @ schedule function t:say 1t
-< {translate:"commands.schedule.created.function",with:[{"":"t:say"},{"":1},{"":104L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:say"},{"":1},{"":144L}]}
 < "one"
 . 4
 @ execute as @s at @s positioned 5 5 5 run schedule function t:who 2t
-< {translate:"commands.schedule.created.function",with:[{"":"t:who"},{"":2},{"":111L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:who"},{"":2},{"":150L}]}
 . 5
 < "nobody"
 < "[0.0d,-60.0d,0.0d]"
 @ schedule function t:say 5t
-< {translate:"commands.schedule.created.function",with:[{"":"t:say"},{"":5},{"":120L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:say"},{"":5},{"":159L}]}
 @ schedule function t:say2 5t
-< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":5},{"":121L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":5},{"":161L}]}
 . 8
 < "one"
 < "two"
 @ schedule function t:say2 5t
-< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":5},{"":130L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":5},{"":170L}]}
 @ schedule function t:say 5t
-< {translate:"commands.schedule.created.function",with:[{"":"t:say"},{"":5},{"":132L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:say"},{"":5},{"":171L}]}
 . 8
 < "two"
 < "one"
 @ schedule function t:say2 5t append
-< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":5},{"":141L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":5},{"":180L}]}
 @ schedule function t:say2 5t append
-< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":5},{"":142L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":5},{"":182L}]}
 @ schedule function t:say2 6t append
-< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":6},{"":144L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":6},{"":184L}]}
 . 12
 < "two"
 < "two"
 < "two"
 @ schedule function t:re 1t
-< {translate:"commands.schedule.created.function",with:[{"":"t:re"},{"":1},{"":153L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:re"},{"":1},{"":192L}]}
 < "re"
 . 8
 < "re"
@@ -124,15 +126,15 @@
 = 1 1
 < {translate:"commands.schedule.cleared.success",with:[{"":1},{"":"t:re"}]}
 @ schedule function t:fail 1t
-< {translate:"commands.schedule.created.function",with:[{"":"t:fail"},{"":1},{"":163L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:fail"},{"":1},{"":203L}]}
 < D:undefined:"hi":"Server"
 . 4
 ~ time query gametime
 @ schedule function t:tq 10t
-< {translate:"commands.schedule.created.function",with:[{"":"t:tq"},{"":10},{"":179L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:tq"},{"":10},{"":218L}]}
 . 14
-< "179"
+< "218"
 @ schedule function t:note 100s
-< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":2000},{"":2184L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:note"},{"":2000},{"":2224L}]}
 @ schedule function t:say 200s
-< {translate:"commands.schedule.created.function",with:[{"":"t:say"},{"":4000},{"":4185L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:say"},{"":4000},{"":4225L}]}

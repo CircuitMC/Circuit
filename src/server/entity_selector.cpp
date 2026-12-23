@@ -759,8 +759,9 @@ std::expected<std::vector<EntityTarget>, EntityTargetError> match(
             const auto type = command_entity_type(e, world.tables.protocol());
             if (!typed(type) || !tagged(e.tags().values())) return;
             if (!selector.scores.empty() || !selector.teams.empty()) {
-                // Teams hold only living things, even for a negated test.
-                if ((!selector.teams.empty() && !living(e)) || !board(e.uuid.text())) return;
+                // In 1.21.4 teams hold only living things, even for a negated
+                // test. Later an item simply has no team.
+                if ((!selector.teams.empty() && world.tables.protocol() != 772 && !living(e)) || !board(e.uuid.text())) return;
             }
             if (region && !gameplay::entity_bounds(e).intersects(*region)) return;
             const auto squared = spaced(e.position);

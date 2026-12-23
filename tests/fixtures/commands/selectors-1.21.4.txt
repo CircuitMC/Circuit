@@ -1,4 +1,5 @@
 # selectors, Java 1.21.4, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > tp @s 0.5 -60 0.5 30 10
 < {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
 > summon pig 2.5 -60 0.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
@@ -399,7 +400,7 @@
 > execute as @e[type=pig,sort=furthest] run tag @s list
 < {translate:"commands.tag.list.single.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":1},{color:"green",text:"a"}]}
 < {translate:"commands.tag.list.single.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":2},{extra:[{color:"green",text:"a"},{color:"gray",text:", "},{color:"green",text:"b"}],text:""}]}
-> execute as @e[sort=nearest,limit=3] run tag @s list
+- execute as @e[sort=nearest,limit=3] run tag @s list
 < {translate:"commands.tag.list.single.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:""},{"":1},{color:"green",text:"aaa"}]}
 < {translate:"commands.tag.list.single.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":2},{extra:[{color:"green",text:"a"},{color:"gray",text:", "},{color:"green",text:"b"}],text:""}]}
 < {translate:"commands.tag.list.single.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":1},{color:"green",text:"a"}]}

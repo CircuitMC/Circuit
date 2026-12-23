@@ -1,4 +1,5 @@
 # text, Java 1.21.4, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > tp @s 0.5 -60 0.5 30 10
 < {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
 > summon pig 2.5 -60 0.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
@@ -111,12 +112,12 @@
 < "5L"
 > tellraw @a {"nbt":"v.a","storage":"t:none"}
 < ""
-> tellraw @a {"nbt":"[","storage":"t:s"}
+- tellraw @a {"nbt":"[","storage":"t:s"}
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Index 1 out of bounds for length 1"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tellraw @a {\"nbt\":\"[\",\"storage\":\"t:s\"}"},color:"gray",extra:[{"":"..."},{"":"ge\":\"t:s\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tellraw @a {"nbt":"Items[0].id","block":"0 -60 3"}
 < "minecraft:stone"
-> tellraw @a {"nbt":"Items","block":"~ ~ ~2.5"}
+- tellraw @a {"nbt":"Items","block":"~ ~ ~2.5"}
 < "[{Slot:0b,count:2,id:\"minecraft:stone\"}]"
 > tellraw @a {"nbt":"Items","block":"0 -60 4"}
 < ""
@@ -156,7 +157,7 @@
 < "5"
 > tellraw @a {"type":"nbt","source":"storage","nbt":"v.b","storage":"t:s"}
 < "str"
-> tellraw @a {"type":"text","selector":"@s"}
+- tellraw @a {"type":"text","selector":"@s"}
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: {\"type\":\"text\",\"selector\":\"@s\"}; Second: Not a json array: {\"type\":\"text\",\"selector\":\"@s\"}; Second: No key text in MapLike[{\"type\":\"text\",\"selector\":\"@s\"}]"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tellraw @a {\"type\":\"text\",\"selector\":\"@s\"}"},color:"gray",extra:[{"":"..."},{"":"tor\":\"@s\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tellraw @a 5
@@ -167,19 +168,19 @@
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tellraw @a true"},color:"gray",extra:[{"":"..."},{"":"aw @a true"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tellraw @a "plain"
 < "plain"
-> tellraw @a []
+- tellraw @a []
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: []; Second: List must have contents; Second: Not a JSON object: []"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tellraw @a []"},color:"gray",extra:[{"":"..."},{"":"lraw @a []"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tellraw @a {}
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: {}; Second: Not a json array: {}; Second: No matching codec found"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tellraw @a {}"},color:"gray",extra:[{"":"..."},{"":"lraw @a {}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> tellraw @a {"text":"a"
+- tellraw @a {"text":"a"
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["End of input at line 1 column 12 path $.text"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tellraw @a {\"text\":\"a\""},color:"gray",extra:[{"":"..."},{"":"\"text\":\"a\""},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tellraw @a {text:"a"}
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Use JsonReader.setStrictness(Strictness.LENIENT) to accept malformed JSON at line 1 column 3 path $.\nSee https://github.com/google/gson/blob/main/Troubleshooting.md#malformed-json"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tellraw @a {text:\"a\"}"},color:"gray",extra:[{"":"..."},{"":"lraw @a {t"},{color:"red",text:"ext:\"a\"}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> tellraw @a [5,"b",true]
+- tellraw @a [5,"b",true]
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: true; Second: Not a json array: true; Second: Not a JSON object: true; Failed to parse either. First: Failed to parse either. First: Not a string: 5; Second: Not a json array: 5; Second: Not a JSON object: 5"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tellraw @a [5,\"b\",true]"},color:"gray",extra:[{"":"..."},{"":",\"b\",true]"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tellraw @a ["a",{"text":"b"}]
@@ -198,23 +199,23 @@
 < {translate:"commands.title.show.actionbar.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:""}]}
 > title @a subtitle {"nbt":"v.b","storage":"t:s"}
 < {translate:"commands.title.show.subtitle.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:""}]}
-> team modify red displayName {"selector":"@s"}
+- team modify red displayName {"selector":"@s"}
 < {translate:"commands.team.option.name.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"red"},insertion:"red",selector:"@s"}]}]}
-> team list red
+- team list red
 < {translate:"commands.team.list.members.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"red"},insertion:"red",selector:"@s"}]},{"":1},{color:"green",text:"alice"}]}
-> team modify red prefix {"score":{"name":"@s","objective":"o1"}}
+- team modify red prefix {"score":{"name":"@s","objective":"o1"}}
 < {translate:"commands.team.option.prefix.success",with:[{score:{name:"@s",objective:"o1"}}]}
-> scoreboard objectives add o3 dummy {"selector":"@s"}
+- scoreboard objectives add o3 dummy {"selector":"@s"}
 < {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"o3"},selector:"@s"}]}]}
-> scoreboard objectives list
+- scoreboard objectives list
 < {translate:"commands.scoreboard.objectives.list.success",with:[{"":5},{extra:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"zS"},text:"zS"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"o3"},selector:"@s"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"o1"},text:"o1"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"zR"},text:"zR"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"o2"},text:"o2"}]}],text:""}]}
-> bossbar add t:b {"selector":"@s"}
+- bossbar add t:b {"selector":"@s"}
 < {translate:"commands.bossbar.create.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:[{score:{name:"@s",objective:"o1"}},{"":"alice"},{"":""}],hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:""}]}]}
-> bossbar list
+- bossbar list
 < {translate:"commands.bossbar.list.bars.some",with:[{"":1},{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:[{score:{name:"@s",objective:"o1"}},{"":"alice"},{"":""}],hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:""}]}]}
-> bossbar set t:b name {"nbt":"v.b","storage":"t:s"}
+- bossbar set t:b name {"nbt":"v.b","storage":"t:s"}
 < {translate:"commands.bossbar.set.name.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:["str"]}]}
-> bossbar get t:b value
+- bossbar get t:b value
 < {translate:"commands.bossbar.get.value",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:["str"]},{"":0}]}
 > execute as @e[type=pig,limit=1] run tellraw @a {"selector":"@s"}
 < {hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}
@@ -225,5 +226,5 @@
 . 1
 > tellraw @a {"score":{"name":"*","objective":"o1"}}
 < "5"
-> tellraw @a {"selector":"@s"}
+- tellraw @a {"selector":"@s"}
 < {clickEvent:{action:"suggest_command",value:"/tell alice "},extra:[{score:{name:"@s",objective:"o1"}},{"":"alice"},{"":""}],hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:""}

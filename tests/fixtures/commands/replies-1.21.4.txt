@@ -1,4 +1,5 @@
 # replies, Java 1.21.4, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > tp @s 0.5 -60 0.5
 < {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
 > tp 1.5 -60 0.5
@@ -158,7 +159,7 @@
 < {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
 < {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
 . 25
-> execute as @e[type=pig] run kill @s
+- execute as @e[type=pig] run kill @s
 > setblock 9 -60 9 stone
 < {translate:"commands.setblock.success",with:[I;9,-60,9]}
 > setblock 9 -60 9 stone

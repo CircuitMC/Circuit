@@ -2,6 +2,7 @@
 #include "../gameplay/block_ray.hpp"
 #include "../gameplay/arrow_target.hpp"
 #include "sessions.hpp"
+#include <set>
 #include "command_echo.hpp"
 #include "../server/access_command.hpp"
 #include <circuit/gameplay/block_registry.hpp>
@@ -252,12 +253,13 @@ void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::
 }
 
 void Sessions::resume_commands(const runtime::Engine& engine, net::Outbox& out) {
+    // One for each sender: the reply of a command can follow the tick, and
+    // the next one must not answer before it.
+    std::set<net::ConnId> served;
     for (auto& command : std::exchange(waiting_commands_, {})) {
         const auto sender = players_.find(command.sender);
         if (sender == players_.end()) continue;
-        // An earlier one of the same sender can wait again.
-        const auto blocked = std::ranges::contains(waiting_commands_, command.sender, &WaitingCommand::sender);
-        if (blocked) {
+        if (!served.insert(command.sender).second) {
             waiting_commands_.push_back(std::move(command));
             continue;
         }

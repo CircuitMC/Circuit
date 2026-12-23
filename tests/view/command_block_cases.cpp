@@ -346,7 +346,9 @@ CIRCUIT_TEST("forked block commands count successful executions and keep distinc
                 m.cell(tail, R"(chain_command_block[facing=east]{auto:1b,Command:"execute as @a run return 12"})")});
         require(m.memory().success == 3 && m.memory(link).success == 1 && m.memory(tail).success == 3,
                 "the second and third fill are unchanged and each explicit return succeeds");
-        const auto& sent = m.strict->block_effects().messages;
+        // The operators also read about the fill (output-*.txt).
+        auto sent = m.strict->block_effects().messages;
+        require(std::erase_if(sent, [](const auto& message) { return message.operators; }) == 1, "one changed fill");
         require(sent.size() == 6, "three pairs of outgoing and incoming whispers");
         for (const auto id : {alice, bob, carol})
             require(std::ranges::count_if(sent, [&](const auto& message) {
@@ -935,13 +937,16 @@ CIRCUIT_TEST("operators read the changes a command block reports under its name"
         m.step({m.cell(start, std::format(R"(command_block{{auto:1b,Command:"time set 1002",CustomName:{}}})", named))});
         require(lines(m) == std::vector<std::string>{"cb commands.time.set"}, "named block");
         const auto output = host::command_block_data(m.memory(), m.bundle.protocol, start);
+        // The order of tests/fixtures/commands/output-1.21.4.txt.
         const auto* kept = output.find("LastOutput");
         require(kept && (m.bundle.protocol == 772
                     ? kept->find("extra")->items()[0].find("translate")->text() == "commands.time.set"
-                    : kept->text() == R"({"extra":[{"translate":"commands.time.set","with":[1002]}],"text":""})"),
+                    : kept->text() == R"({"text":"","extra":[{"translate":"commands.time.set","with":[1002]}]})"),
                 "the block keeps the message, without the wall clock");
         m.step({m.cell(link, R"(command_block{auto:1b,Command:"setblock ~ ~1 ~ stone"})")});
-        require(lines(m) == std::vector<std::string>{"@ commands.setblock.success"}, "unnamed block");
+        const auto placed = lines(m);
+        require(placed == std::vector<std::string>{"@ commands.setblock.success"},
+                "unnamed block: " + (placed.empty() ? "nothing" : placed.front()) + " " + std::to_string(m.memory(link).success));
         m.step({m.cell(tail, R"(command_block{auto:1b,Command:"setblock ~ ~1 ~ nonsense"})")});
         require(lines(m).empty(), "a failure is not reported");
         for (const auto* rule : {"commandBlockOutput", "sendCommandFeedback"}) {

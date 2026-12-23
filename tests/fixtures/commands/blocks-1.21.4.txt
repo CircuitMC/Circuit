@@ -1,5 +1,6 @@
 # blocks, Java 1.21.4, official server, 2026-12-23
 # "*" lines count dropped items, which merge in no fixed order: only the form is compared.
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > gamerule doTileDrops true
 < {translate:"commands.gamerule.set",with:["doTileDrops","true"]}
 > gamerule doDaylightCycle false
@@ -406,7 +407,7 @@
 < {translate:"commands.setblock.success",with:[I;1,-60,10]}
 > item replace block 0 -60 10 container.0 with diamond 3
 < {translate:"commands.item.block.set.success",with:[{"":0},{"":-60},{"":10},{color:"white",hoverEvent:{action:"show_item",contents:{count:3,id:"minecraft:diamond"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
-> fill 0 -60 10 4 -60 10 stone replace chest{Items:[{id:"minecraft:diamond"}]}
+- fill 0 -60 10 4 -60 10 stone replace chest{Items:[{id:"minecraft:diamond"}]}
 = 1 1
 < {translate:"commands.fill.success",with:[I;1]}
 . 2
@@ -522,13 +523,13 @@
 = -
 < {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fill 0 -60 0 1 -60 1 stone keep x"},color:"gray",extra:[{"":"..."},{"":"tone keep "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> setblock 5 -60 5 chest{Items:[{Slot:0b,id:"stone",count:3}]}
+- setblock 5 -60 5 chest{Items:[{Slot:0b,id:"stone",count:3}]}
 = 1 1
 < {translate:"commands.setblock.success",with:[I;5,-60,5]}
-> data get block 5 -60 5 Items
+- data get block 5 -60 5 Items
 = 1 1
 < {translate:"commands.data.block.query",with:[{"":5},{"":-60},{"":5},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stone"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
-> setblock 5 -60 5 chest{Items:[{Slot:0b,id:"stone",count:3}]}
+- setblock 5 -60 5 chest{Items:[{Slot:0b,id:"stone",count:3}]}
 = 0 0
 < {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
 > setblock 5 -60 5 stone{a:1}

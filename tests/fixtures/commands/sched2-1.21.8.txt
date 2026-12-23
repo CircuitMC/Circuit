@@ -1,50 +1,52 @@
 # sched2, Java 1.21.8, official server, 2026-12-23
 # "@" lines answer with the game time of the recording.
+> setworldspawn 0 -60 0
+< {translate:"commands.setworldspawn.success",with:[{"":0},{"":-60},{"":0},{"":0f}]}
 > gamerule doDaylightCycle true
 < {translate:"commands.gamerule.set",with:["doDaylightCycle","true"]}
 > time set 0
 < {translate:"commands.time.set",with:[0]}
 > function t:dq
 < {translate:"commands.function.scheduled.single",with:["t:dq"]}
-< {extra:[" ","1"],text:"62"}
+< {extra:[" ","2"],text:"93"}
 @ schedule function t:dq 5t
-< {translate:"commands.schedule.created.function",with:[{"":"t:dq"},{"":5},{"":68L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:dq"},{"":5},{"":99L}]}
 . 10
-< {extra:[" ","6"],text:"68"}
+< {extra:[" ","7"],text:"99"}
 > function t:dq
 < {translate:"commands.function.scheduled.single",with:["t:dq"]}
-< {extra:[" ","14"],text:"75"}
+< {extra:[" ","14"],text:"105"}
 > setblock 0 -60 5 command_block{Command:"function t:dq",auto:1b}
 < {translate:"commands.setblock.success",with:[0,-60,5]}
 < {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.scheduled.single",with:["t:dq"]}]}
-< {extra:[" ","16"],text:"77"}
+< {extra:[" ","17"],text:"108"}
 . 6
 @ schedule function t:many 3t
-< {translate:"commands.schedule.created.function",with:[{"":"t:many"},{"":3},{"":86L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:many"},{"":3},{"":117L}]}
 . 10
-< "87"
-< "86"
+< "118"
+< "117"
 < "one"
 < "two"
 @ setblock 0 -60 7 command_block{Command:"schedule function t:tq 1t",auto:1b}
 < {translate:"commands.setblock.success",with:[0,-60,7]}
-< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.schedule.created.function",with:[{"":"t:tq"},{"":1},{"":97L}]}]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.schedule.created.function",with:[{"":"t:tq"},{"":1},{"":127L}]}]}
+< "127"
 . 8
-< "97"
 > data get block 0 -60 7 LastOutput
-< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":7},{extra:[{"":"{"},{color:"aqua",text:"extra"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"with"},{"":": "},{"":"["},{"":"\""},{color:"green",text:"t:tq"},{"":"\""},{"":", "},{color:"gold",text:"1"},{"":", "},{color:"gold",text:"97"},{color:"red",text:"L"},{"":"]"},{"":", "},{color:"aqua",text:"translate"},{"":": "},{"":"\""},{color:"green",text:"commands.schedule.created.function"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"text"},{"":": "},{"":"\""},{color:"green",text:"[12:10:29] "},{"":"\""},{"":"}"}],text:""}]}
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":7},{extra:[{"":"{"},{color:"aqua",text:"extra"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"with"},{"":": "},{"":"["},{"":"\""},{color:"green",text:"t:tq"},{"":"\""},{"":", "},{color:"gold",text:"1"},{"":", "},{color:"gold",text:"127"},{color:"red",text:"L"},{"":"]"},{"":", "},{color:"aqua",text:"translate"},{"":": "},{"":"\""},{color:"green",text:"commands.schedule.created.function"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"text"},{"":": "},{"":"\""},{color:"green",text:"[21:13:48] "},{"":"\""},{"":"}"}],text:""}]}
 > data get block 0 -60 7 SuccessCount
 < {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":7},{extra:[{color:"gold",text:"1"}],text:""}]}
 @ execute in minecraft:the_nether run schedule function t:who 2t
-= 1 108
-< {translate:"commands.schedule.created.function",with:[{"":"t:who"},{"":2},{"":108L}]}
+= 1 140
+< {translate:"commands.schedule.created.function",with:[{"":"t:who"},{"":2},{"":140L}]}
+. 6
 < "nobody"
 < "[0.0d,-60.0d,0.0d]"
-. 6
 > setworldspawn 3 -60 7
 < {translate:"commands.setworldspawn.success",with:[{"":3},{"":-60},{"":7},{"":0f}]}
 @ schedule function t:who 2t
-< {translate:"commands.schedule.created.function",with:[{"":"t:who"},{"":2},{"":117L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:who"},{"":2},{"":150L}]}
 . 6
 < "nobody"
 < "[3.0d,-60.0d,7.0d]"

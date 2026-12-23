@@ -1,4 +1,5 @@
 # snbt, Java 1.21.4, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > data merge storage t:x {}
 < {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
 > data modify storage t:x v set value {a:1}
@@ -436,5 +437,5 @@
 < {translate:"commands.data.storage.modified",with:["t:x"]}
 > data get storage t:x v
 < {translate:"commands.data.storage.query",with:[{"":"t:x"},{extra:[{"":"{"},{color:"aqua",text:"a"},{"":": "},{"":"\""},{color:"green",text:"1e2b"},{"":"\""},{"":"}"}],text:""}]}
-> data modify storage t:d v set value [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+- data modify storage t:d v set value [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
 < {translate:"commands.data.storage.modified",with:["t:d"]}

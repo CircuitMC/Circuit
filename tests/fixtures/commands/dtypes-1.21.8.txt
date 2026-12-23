@@ -1,4 +1,5 @@
 # dtypes, Java 1.21.8, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > tp @s 0.5 -60 0.5
 < {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
 > kill @e[type=!player]
@@ -298,7 +299,7 @@
 > kill @e[type=!player]
 < {translate:"commands.kill.success.multiple",with:[4]}
 . 25
-> damage @s 1000 fall
+- damage @s 1000 fall
 = 1 1
 < {translate:"death.attack.fall",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
 < {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}

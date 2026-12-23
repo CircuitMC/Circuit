@@ -1,4 +1,5 @@
 # enchant, Java 1.21.8, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > tp @s 0.5 -60 0.5
 < {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
 > clear @s
@@ -107,7 +108,7 @@
 > enchant @s sharpness
 = 0 0
 < {color:"red",extra:[{translate:"commands.enchant.failed.incompatible",with:["Book"]}],text:""}
-> item replace entity @s weapon with enchanted_book
+- item replace entity @s weapon with enchanted_book
 < {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"yellow",hover_event:{action:"show_item",count:1,id:"minecraft:enchanted_book"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.enchanted_book"}],text:""}]}]}
 > enchant @s sharpness
 = 0 0

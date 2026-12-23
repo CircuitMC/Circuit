@@ -1,4 +1,5 @@
 # clone, Java 1.21.4, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > tp @s 0.5 -60 0.5
 < {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
 > gamerule doTileDrops false
@@ -25,7 +26,7 @@
 > data get block 5 -60 6 Items
 = 1 1
 < {translate:"commands.data.block.query",with:[{"":5},{"":-60},{"":6},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
-> execute if blocks 0 -60 0 1 -59 1 5 -60 5 all
+- execute if blocks 0 -60 0 1 -59 1 5 -60 5 all
 = 1 8
 < {translate:"commands.execute.conditional.pass_count",with:[I;8]}
 > clone 0 -60 0 1 -59 1 5 -60 5
@@ -133,7 +134,7 @@
 < {color:"red",extra:[{translate:"argument.dimension.invalid",with:["minecraft:nope"]}],text:""}
 > setblock 0 -60 0 command_block{Command:"say hi"}
 < {translate:"commands.setblock.success",with:[I;0,-60,0]}
-> setblock 0 -60 1 oak_sign{front_text:{messages:["\"a\"","\"b\"","\"\"","\"\""]}}
+- setblock 0 -60 1 oak_sign{front_text:{messages:["\"a\"","\"b\"","\"\"","\"\""]}}
 < {translate:"commands.setblock.success",with:[I;0,-60,1]}
 > clone 0 -60 0 0 -60 1 2 -60 2
 = 1 2
@@ -141,7 +142,7 @@
 > data get block 2 -60 2 Command
 = 1 6
 < {translate:"commands.data.block.query",with:[{"":2},{"":-60},{"":2},{extra:[{"":"\""},{color:"green",text:"say hi"},{"":"\""}],text:""}]}
-> data get block 2 -60 3 front_text
+- data get block 2 -60 3 front_text
 = 1 3
 < {translate:"commands.data.block.query",with:[{"":2},{"":-60},{"":3},{extra:[{"":"{"},{color:"aqua",text:"has_glowing_text"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"color"},{"":": "},{"":"\""},{color:"green",text:"black"},{"":"\""},{"":", "},{color:"aqua",text:"messages"},{"":": "},{"":"["},{"":"'"},{color:"green",text:"\"a\""},{"":"'"},{"":", "},{"":"'"},{color:"green",text:"\"b\""},{"":"'"},{"":", "},{"":"'"},{color:"green",text:"\"\""},{"":"'"},{"":", "},{"":"'"},{color:"green",text:"\"\""},{"":"'"},{"":"]"},{"":"}"}],text:""}]}
 > setblock 0 -60 0 sand

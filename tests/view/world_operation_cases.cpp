@@ -30,12 +30,13 @@ CIRCUIT_TEST("damage gives every damage type its official message") {
     both("dtypes");
     both("dtypes2");
 }
+CIRCUIT_TEST("a player named by damage gets the rewards of a kill") { both("credit"); }
 CIRCUIT_TEST("schedule plans, replaces and clears functions like the official servers") { both("schedule"); }
 CIRCUIT_TEST("scheduled functions run at the official ticks") { both("sched2"); }
 CIRCUIT_TEST("command blocks and the schedule run functions like the official servers") { both("cbfn"); }
 CIRCUIT_TEST("clone copies and refuses like the official servers") { both("clone"); }
 CIRCUIT_TEST("clone updates its target like the official servers") { both("clone2"); }
-CIRCUIT_TEST("setblock and fill take every state, mode and filter like the official servers") { both("blocks"); }
+CIRCUIT_TEST("setblock and fill take every state, mode and filter like the official servers") { both("blocks", true); }
 CIRCUIT_TEST("tp and rotate move entities like the official servers") { both("move"); }
 CIRCUIT_TEST("fillbiome fills cells and refuses like the official servers") { both("fillbiome"); }
 CIRCUIT_TEST("spreadplayers places targets like the official servers") { both("spread"); }
@@ -118,6 +119,32 @@ CIRCUIT_TEST("the sender hears when a schedule limit refuses a command") {
     require(refused.size() == 1 && refused[0].contains("red"), "one past the limit is refused aloud");
     const auto cleared = server.command("schedule clear t:say");
     require(cleared.size() == 1 && cleared[0].contains("4096"), "nothing was dropped");
+}
+
+// A walking client sends a position every tick, before its command.
+CIRCUIT_TEST("a walking player's commands reach entities, in the order typed") {
+    for (const bool modern : {false, true}) {
+        const auto data = content(modern);
+        if (!data) continue;
+        Server server(modern ? "java-1.21.8" : "java-1.21.4", data);
+        (void)server.command("tp @s 0.5 -60 0.5");
+        for (const int x : {3, 5}) (void)server.command(std::format("summon pig {} -60 3 {{NoAI:1b,NoGravity:1b,PersistenceRequired:1b}}", x));
+        const auto send = [&](std::string_view text) {
+            server.network.receive(server.id, server.play("chat_command").string(text, 32767).take());
+        };
+        double x = .5;
+        const auto walk = [&] { server.network.receive(server.id, server.play("move_player_pos").f64(x += .1).f64(-60).f64(.5).u8(1).take()); };
+        walk();
+        send("tag @e[type=pig] add walked");
+        send("tag @e[type=pig,limit=1,sort=nearest] remove walked");
+        send("time set 77");
+        walk();
+        for (int i = 0; i < 6; ++i) server.tick(), walk();
+        const auto lines = server.messages();
+        require(lines.size() == 3 && lines[0].contains("commands.tag.add.success.multiple") &&
+                    lines[1].contains("commands.tag.remove.success.single") && lines[2].contains("commands.time.set"),
+                "each command answers in its turn: " + (lines.empty() ? std::string("nothing") : lines[0]));
+    }
 }
 } // namespace
 } // namespace circuit::test::exchange

@@ -2072,7 +2072,7 @@ struct Plan {
         if (!entities_ready) entities_ready = source.entity_reads_ready(queue);
         if (frame.uncertain || (!own && (!source.read_entity || !*entities_ready || entities_stale ||
             (!frame.exact && (!caller() || !caller()->positioned))))) {
-            if (source.item_error) source.item_error->pending = !frame.uncertain && !entities_stale && source.read_entity;
+            if (source.item_error) source.item_error->pending = (!frame.uncertain || source.moving) && !entities_stale && source.read_entity;
             return std::unexpected("A settled entity source is required.");
         }
         const auto* tables = protocol::ContentTables::for_protocol(source.bundle.protocol);
@@ -5058,7 +5058,7 @@ struct Plan {
                 return std::unexpected("Stored placement cannot include trial device data.");
             // A spoken action needs the receipt for its answer.
             const bool plain = !placement->treasure && !placement->device && (!placement->spawner || !placement->spawner->extended());
-            if (frame.capturing() || (source.spoken && (top || fork) && plain)) return defer(*placement, frame, top, fork);
+            if (frame.capturing() || ((source.spoken || source.block_source) && (top || fork) && plain)) return defer(*placement, frame, top, fork);
             auto a = frame.origin, b = frame.origin;
             if (!resolve(placement->from, frame, a) || !resolve(placement->to, frame, b))
                 return std::unexpected("Invalid position or block limit exceeded.");

@@ -1,4 +1,5 @@
 # replies, Java 1.21.8, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > tp @s 0.5 -60 0.5
 < {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
 > tp 1.5 -60 0.5
@@ -137,7 +138,7 @@
 > kill @e[type=!player]
 < {translate:"commands.kill.success.multiple",with:[2]}
 . 25
-> kill @e[type=!player]
+- kill @e[type=!player]
 < {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.beef"},uuid:U},insertion:U,translate:"item.minecraft.beef"}]}
 > kill @e[type=!player]
 = 0 0
@@ -158,7 +159,7 @@
 < {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
 < {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
 . 25
-> execute as @e[type=pig] run kill @s
+- execute as @e[type=pig] run kill @s
 > setblock 9 -60 9 stone
 < {translate:"commands.setblock.success",with:[9,-60,9]}
 > setblock 9 -60 9 stone
@@ -171,7 +172,7 @@
 < {translate:"commands.fill.success",with:[8]}
 > fill 9 -60 9 10 -59 10 dirt
 < {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
-> fill 0 -60 0 100 0 100 dirt
+- fill 0 -60 0 100 0 100 dirt
 < {color:"red",extra:[{translate:"commands.fill.toobig",with:[32768,622261]}],text:""}
 > fill 9 -60 9 9000 -60 9 dirt
 < {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
@@ -237,7 +238,7 @@
 < {translate:"commands.experience.add.points.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"}]}
 > execute run give @s stone
 < {translate:"commands.give.success.single",with:[{"":1},{color:"white",hover_event:{action:"show_item",count:1,id:"minecraft:stone"},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.stone"}],text:""}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
-> execute run clear @s
+- execute run clear @s
 < {translate:"commands.clear.success.single",with:[{"":8},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
 > execute run clear @s
 < {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}

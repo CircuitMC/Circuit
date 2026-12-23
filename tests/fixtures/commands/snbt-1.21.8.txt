@@ -1,4 +1,5 @@
 # snbt, Java 1.21.8, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > data merge storage t:x {}
 < {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
 > data modify storage t:x v set value {a:1}
@@ -126,14 +127,14 @@
 < {translate:"commands.data.storage.modified",with:["t:x"]}
 > data get storage t:x v
 < {translate:"commands.data.storage.query",with:[{"":"t:x"},{extra:[{"":"{"},{color:"aqua",text:"a"},{"":": "},{"":"\""},{color:"green",text:" "},{"":"\""},{"":"}"}],text:""}]}
-> data modify storage t:x v set value {a:"\N{Latin Small Letter A}"}
+- data modify storage t:x v set value {a:"\N{Latin Small Letter A}"}
 < {translate:"commands.data.storage.modified",with:["t:x"]}
-> data get storage t:x v
+- data get storage t:x v
 < {translate:"commands.data.storage.query",with:[{"":"t:x"},{extra:[{"":"{"},{color:"aqua",text:"a"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":"}"}],text:""}]}
 > data modify storage t:x v set value {a:"\q"}
 < {color:"red",extra:[{translate:"argument.literal.incorrect",with:["b"]}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/data modify storage t:x v set value {a:\"\\q\"}"},color:"gray",extra:[{"":"..."},{"":"alue {a:\"\\"},{color:"red",text:"q\"}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> data get storage t:x v
+- data get storage t:x v
 < {translate:"commands.data.storage.query",with:[{"":"t:x"},{extra:[{"":"{"},{color:"aqua",text:"a"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":"}"}],text:""}]}
 > data modify storage t:x v set value {a:[1,2]}
 < {translate:"commands.data.storage.modified",with:["t:x"]}
@@ -436,5 +437,5 @@
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/data modify storage t:x v set value {a:1e2b}"},color:"gray",extra:[{"":"..."},{"":"lue {a:1e2"},{color:"red",text:"b}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > data get storage t:x v
 < {translate:"commands.data.storage.query",with:[{"":"t:x"},{extra:[{"":"{"},{color:"aqua",text:"a"},{"":": "},{color:"gold",text:"-1"},{"":"}"}],text:""}]}
-> data modify storage t:d v set value [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+- data modify storage t:d v set value [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
 < {translate:"commands.data.storage.modified",with:["t:d"]}

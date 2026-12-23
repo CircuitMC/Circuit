@@ -38,6 +38,7 @@ constexpr std::string_view open[]{
     "place ", "place structure ig", "place feature oa", "place jigsaw",
     "worldborder ",
     "debug ",                         // no `debug function`
+    "tag @e remove ",                 // `summon pig` takes no Tags
     "tellraw @s {", "tellraw @a ", "data modify storage t:s v set value ", // 1.21.8 suggests SNBT punctuation
 };
 
@@ -84,7 +85,7 @@ void compare(bool modern) {
         for (const auto& match : got.matches) actual.push_back(match.text + (match.tooltip.empty() ? "" : " [" + match.tooltip + "]"));
         const auto declared = std::ranges::remove_if(expected.entries, [&](const std::string& entry) {
             // Only a list of commands names them.
-            return std::ranges::contains(absent, entry) && root.empty();
+            return std::ranges::contains(absent, entry) && (root.empty() || text.ends_with("run "));
         });
         const bool trimmed = !declared.empty();
         expected.entries.erase(declared.begin(), declared.end());

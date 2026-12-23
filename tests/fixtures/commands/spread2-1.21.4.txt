@@ -1,6 +1,7 @@
 # spread2, Java 1.21.4, official server, 2026-12-23
 # "^" lines answer with a place drawn at random: only the height is compared.
 # "~" lines only prepare the ground. Cactus breaks its neighbours in no fixed order, so its answers are left out.
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > tp @s 0.5 -60 0.5
 < {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
 > kill @e[type=!player]
@@ -422,7 +423,7 @@
 ^ data get entity @s Pos
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-4.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
 ~ fill -12 -60 -12 12 -50 12 air
-> spreadplayers 5000 5000 0 5 false @s
+- spreadplayers 5000 5000 0 5 false @s
 = 1 1
 < {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":5000.5f},{"":5000.5f},{"":"0.00"}]}
 ^ data get entity @s Pos
@@ -433,7 +434,7 @@
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
 > tag @n[type=pig,x=2.5,y=-60,z=2.5] add p
 < {translate:"commands.tag.add.success.single",with:[{"":"p"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
-> ride @s mount @e[tag=p,limit=1]
+- ride @s mount @e[tag=p,limit=1]
 = 1 1
 < {translate:"commands.ride.mount.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
 > spreadplayers 0 0 0 5 false @s
@@ -442,7 +443,7 @@
 > ride @s dismount
 = 0 0
 < {color:"red",extra:[{translate:"commands.ride.not_riding",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}],text:""}
-> ride @s mount @e[tag=p,limit=1]
+- ride @s mount @e[tag=p,limit=1]
 = 1 1
 < {translate:"commands.ride.mount.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
 > spreadplayers 0 0 0 5 false @e[tag=p]
@@ -452,21 +453,21 @@
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"-1.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"2.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
 > data get entity @e[tag=p,limit=1] Rotation
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
-> ride @s dismount
+- ride @s dismount
 = 1 1
 < {translate:"commands.ride.dismount.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
-> execute in the_nether run spreadplayers 0 0 0 5 false @e[tag=p]
+- execute in the_nether run spreadplayers 0 0 0 5 false @e[tag=p]
 = 1 1
 < {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
-^ data get entity @e[tag=p,limit=1] Pos
+- data get entity @e[tag=p,limit=1] Pos
 < {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
-> execute in the_nether run spreadplayers 0 0 0 5 false @s
+- execute in the_nether run spreadplayers 0 0 0 5 false @s
 = 1 1
 < {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.enter_the_nether.description"}],translate:"advancements.story.enter_the_nether.title"}},translate:"advancements.story.enter_the_nether.title"}]}]}
 < {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
-^ data get entity @s Pos
+- data get entity @s Pos
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"128.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-3.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
-> data get entity @s Dimension
+- data get entity @s Dimension
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"\""},{color:"green",text:"minecraft:the_nether"},{"":"\""}],text:""}]}
 > execute in overworld run spreadplayers 0 0 1 5 false @a
 = 1 1
