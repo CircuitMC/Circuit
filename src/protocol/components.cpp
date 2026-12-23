@@ -352,7 +352,8 @@ private:
         if (!work_) return nbt::read_network(r);
         auto t = nbt::read_network(r, {.max_tags = *work_});
         const auto count = [](const auto& self, const nbt::Tag& v) -> std::size_t {
-            std::size_t n = 1;
+            // A name is allocated, indexed and sorted.
+            std::size_t n = 1 + 2 * v.keys().size();
             for (const auto& item : v.items()) n += self(self, item);
             return n;
         };

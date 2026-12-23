@@ -461,7 +461,7 @@ private:
     static std::pair<contracts::Vec3, contracts::Vec3> throw_from(const Player&);
     // Bounds on one connection's share of a turn, see limits.cpp.
     [[nodiscard]] std::size_t work_allowance(const Client&) const;
-    void spend_work(Client&, std::size_t);
+    void spend_work(Client&, std::size_t work, std::size_t bytes);
     // Room for component or text payloads in the next tick's log record.
     [[nodiscard]] bool reserve_payload(std::size_t bytes, std::size_t copies = 1);
     [[nodiscard]] bool may_show(Client&, std::size_t bytes);

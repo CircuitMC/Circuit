@@ -13,9 +13,12 @@ using namespace contracts;
 using net::ConnId;
 namespace input = server::intent;
 
-// Schema nodes and NBT tags of item components decoded per turn. A tag costs
-// a fraction of a microsecond, so the total stays well within one tick.
+// Decoding work of item components per turn, in the units of
+// ComponentCodec::read. A unit costs a fraction of a microsecond.
 constexpr std::size_t client_work = 1u << 17, shared_work = 1u << 18;
+// Bytes that cost as much to check and copy as one unit. The limits above
+// are 8 and 16 MiB of plain data.
+constexpr std::size_t unit_bytes = 64;
 // Item payloads admitted between two world ticks. All commands of a tick
 // share one log record of 64 MiB. The rest holds the fixed part of up to
 // 65536 commands, their short texts and the storage writes.
@@ -41,7 +44,8 @@ std::size_t Sessions::work_allowance(const Client& client) const {
     return std::min(remaining(client.turn.work, client_work), remaining(turn_.work, shared_work));
 }
 
-void Sessions::spend_work(Client& client, std::size_t work) {
+void Sessions::spend_work(Client& client, std::size_t work, std::size_t bytes) {
+    work += bytes / unit_bytes;
     client.turn.work += work;
     turn_.work += work;
 }

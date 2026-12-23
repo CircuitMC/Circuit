@@ -1004,8 +1004,9 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
     auto& turn = clients_.at(event.from);
     const auto allowance = work_allowance(turn);
     auto left = allowance;
+    const auto size = fields.remaining();
     const auto decoded = wire_.parse_play(packet->id, fields, &left);
-    spend_work(turn, allowance - left);
+    spend_work(turn, allowance - left, size - fields.remaining());
     if (!decoded) return malformed();
     if (!*decoded) return;
     const auto& intent = **decoded;
