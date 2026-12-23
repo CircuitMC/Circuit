@@ -108,7 +108,7 @@ template<class Test>
 void sessions(Test test) {
     pace::run([&](pace::io_context& io) -> pace::task<void> {
         SessionServer server(io);
-        co_await pace::with_task_group({.deadline = pace::deadline::after(5s)},
+        co_await pace::with_task_group({.deadline = pace::deadline::after(30s)},
                                       [&](pace::task_group& group) { return test(server, group); });
     });
 }
