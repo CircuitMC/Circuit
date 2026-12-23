@@ -14,6 +14,7 @@ inline void note_ignition(Entity& body) {
     if (body.kind == EntityKind::breeze) body.mob().edit_breeze().cooled = false;
     else if (body.kind == EntityKind::cat) body.mob().edit_cat().cooled = false;
     else if (body.village_family()) body.edit_resident().cooled = false;
+    else if (equipped_kind(body.kind)) body.mob().edit_equipped().cooled = false;
 }
 
 [[nodiscard]] constexpr bool immune_to_fire(EntityKind kind) noexcept {
