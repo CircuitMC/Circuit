@@ -3,6 +3,8 @@
 #include "../../src/gameplay/entity_travel.hpp"
 #include <algorithm>
 #include <cmath>
+#include <fstream>
+#include <sstream>
 
 // The expected landings are those of both official servers: a two by three
 // opening at x 512 of the overworld and a three by four one at x 64 of the
@@ -88,6 +90,87 @@ CIRCUIT_TEST("a mob enters the Nether on its second turn and comes out in the mi
         trial.open(arrived);
         require(at(trial.advance({}), lower).gateway_wait == 300, "standing in the portal keeps the cooldown full");
     }
+}
+
+// The recorded kinds a saved world can hold as summoned there. The others in
+// the file need a thrower, a missing NoGravity flag or an animal's own AI.
+std::optional<Entity> summoned(std::string_view name) {
+    using enum EntityKind;
+    struct Known { std::string_view name; EntityKind kind; };
+    constexpr Known list[]{
+        {"zombie", zombie}, {"villager", villager}, {"blaze", blaze}, {"ghast", ghast}, {"warden", warden},
+        {"armor_stand", armor_stand}, {"wither", wither}, {"shulker", shulker}, {"oak_boat", boat},
+        {"minecart", minecart}, {"tnt", primed_tnt}, {"small_fireball", small_fireball}, {"fireball", fireball},
+        {"wither_skull", wither_skull}, {"wind_charge", wind_charge}, {"shulker_bullet", shulker_bullet},
+        {"end_crystal", end_crystal}, {"marker", marker}, {"interaction", interaction},
+    };
+    const auto known = std::ranges::find(list, name, &Known::name);
+    if (known == std::end(list)) return {};
+    auto e = plain(known->kind, inside);
+    const auto still = [&](auto& mob) {
+        mob.no_ai = mob.persistent = e.kind != armor_stand;
+        mob.yaw = mob.head_yaw = 33.f;
+    };
+    if (e.undead_family()) still(e.undead());
+    else if (e.has_ground_body()) still(e.hostile_mob());
+    else if (e.kind == boat) e.boat().yaw = 33.f;
+    else if (e.kind == minecart) e.minecart().yaw = 33.f;
+    else if (e.kind == end_crystal) e.crystal().yaw = 33.f;
+    else if (e.directional_projectile()) {
+        e.fireball().yaw = 33.f;
+        e.fireball().no_gravity = e.kind == shulker_bullet;
+        if (e.kind == small_fireball || e.kind == fireball) e.fireball().item = {items::fire_charge, 1};
+    }
+    return e;
+}
+
+CIRCUIT_TEST("arrivals through a Nether portal match the recording of both official servers") {
+    std::ifstream file(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/travel/nether_arrivals.txt");
+    require(file.good(), "the recorded arrivals");
+    int compared = 0;
+    std::string differences;
+    const auto expect = [&](bool same, const std::string& line) {
+        if (!same) differences += "\n" + line;
+    };
+    for (std::string line; std::getline(file, line);) {
+        if (line.starts_with('#')) continue;
+        std::istringstream row(line);
+        std::string version, name, axis, after;
+        row >> version >> name >> axis >> after;
+        const auto body = summoned(name);
+        if (!body) continue;
+        Transit trial("java-" + version);
+        ignite(trial, lower, axis == "z" ? turned : across, 11);
+        ignite(trial, surface, near, 12);
+        put(trial, surface, {*body});
+        if (after == "stays") {
+            trial.advance({});
+            trial.advance({});
+            expect(find(trial.advance({}), surface) != nullptr, line);
+        } else {
+            Vec3 to;
+            int wait;
+            float yaw;
+            row >> to.x >> to.y >> to.z >> wait >> yaw;
+            WorldDump state;
+            for (int i = std::stoi(after); i > 0; --i) {
+                expect(!find(state, lower), line);
+                state = trial.advance({});
+            }
+            const auto* there = find(state, lower);
+            if (!there) {
+                expect(false, line);
+                continue;
+            }
+            expect(std::abs(there->position.x - 64. - to.x) < 2.e-6 && std::abs(there->position.y - to.y) < 2.e-6 &&
+                    std::abs(there->position.z - to.z) < 2.e-6 && there->gateway_wait == wait, line);
+            // The turn of a TNT block is not part of its state.
+            if (name != "tnt") expect(std::abs(circuit::gameplay::detail::travel::yaw(*there) - yaw) < .01f, line);
+        }
+        ++compared;
+    }
+    require(differences.empty(), differences);
+    require(compared == 38, "every kind on both versions");
 }
 
 CIRCUIT_TEST("a cooldown runs out only away from the portal") {
