@@ -763,7 +763,7 @@ public:
         bool pumpkin{true}, swimming{}, armor_present{}, covered{};
         std::uint8_t face{}, peek{}, color{16};
         std::int32_t invulnerable_ticks{}, phantom_size{}, beam_target{}, tongue_target{};
-        std::optional<contracts::BlockPos> heart;
+        std::optional<contracts::BlockPos> heart{};
         bool frozen{}, awake{}, crumbling{};
         contracts::wildlife::Data wildlife{};
         std::array<std::int32_t,3> heads{};
