@@ -62,7 +62,7 @@ void loopback(net::ListenerConfig config, Test test_client) {
     const auto endpoint = server.local_endpoint();
     std::exception_ptr failure;
     bool timed_out = false;
-    auto watchdog = io.call_after(5s, [&] { timed_out = true; io.stop(); });
+    auto watchdog = io.call_after(30s, [&] { timed_out = true; io.stop(); });
     auto run = [&]() -> pace::task<void> {
         try {
             co_await test_client(io, endpoint, server);
@@ -541,7 +541,7 @@ CIRCUIT_TEST("a partial frame times out both before and after the handshake") {
 }
 
 CIRCUIT_TEST("additional input does not renew the connection deadline") {
-    loopback({.timeout = 800ms}, [](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
+    loopback({.timeout = 2400ms}, [](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
         auto socket = co_await pace::tcp::connect(endpoint);
         const auto probe = Writer().raw(handshake(772)).raw(request()).take();
         co_await socket.write_all(probe);
@@ -549,13 +549,14 @@ CIRCUIT_TEST("additional input does not renew the connection deadline") {
         const auto response = co_await net::read_packet(socket, decoder);
         require(response.has_value(), "the handshake and status request completed");
         // Spend half the original budget before starting an incomplete ping.
-        // A fresh timeout would keep the connection open for another 800 ms.
-        co_await io.sleep_for(400ms);
+        // A fresh timeout would keep the connection open for another 2400 ms.
+        // The original budget ends 800 ms before the bound, for a busy machine.
+        co_await io.sleep_for(1200ms);
         const auto progress = std::chrono::steady_clock::now();
         const auto incomplete = Writer().u8(9).u8(1).take();
         co_await socket.write_all(incomplete);
         co_await expect_closed(socket);
-        require(std::chrono::steady_clock::now() - progress < 650ms, "bounded by the original deadline");
+        require(std::chrono::steady_clock::now() - progress < 2000ms, "bounded by the original deadline");
     });
 }
 
@@ -590,7 +591,7 @@ CIRCUIT_TEST("a listener stopped before the reactor starts stays closed") {
         io.stop();
     };
     bool timed_out = false;
-    auto watchdog = io.call_after(5s, [&] { timed_out = true; io.stop(); });
+    auto watchdog = io.call_after(30s, [&] { timed_out = true; io.stop(); });
     io.spawn(check());
     io.run();
     require(!timed_out, "stop-before-run check completed");

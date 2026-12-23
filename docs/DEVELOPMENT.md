@@ -93,7 +93,7 @@ The default bundle uses v12. For a persistent history, call `BundleRegistry::sel
 
 `evidence_tests` re-records every skeleton in `tests/fixtures/skeletons/` and compares the result with `tests/fixtures/reference/`. When a rule change is intended, re-record with `circuit-fixture --record-fixture`, review the diff, and commit both. See [the trace fixture format](TRACE_FORMAT.md).
 
-The xmake modes include `debug`, `release`, `asan`, `ubsan`, and `tsan`. The `ubsan` mode stops at the first diagnostic, so a completed test program had no undefined-behavior report. On kernels with high mmap randomization, ThreadSanitizer stops before tests run with an unexpected-memory-mapping error. Disable ASLR for the test process only; do not change host settings:
+The xmake modes include `debug`, `release`, `asan`, `ubsan`, and `tsan`. All modes except `release` keep only function names and line numbers in the debug information, which makes builds much smaller and faster. Configure with `--full_symbols=y` to inspect types and variables in a debugger. The `ubsan` mode stops at the first diagnostic, so a completed test program had no undefined-behavior report. On kernels with high mmap randomization, ThreadSanitizer stops before tests run with an unexpected-memory-mapping error. Disable ASLR for the test process only; do not change host settings:
 
 ```bash
 xmake f -m tsan --toolchain=gcc -y
