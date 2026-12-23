@@ -726,8 +726,13 @@ int main() {
                 "a later pack can restore a known resource");
         write(extra / "data/minecraft/dialog/unknown.json", "{}");
         write(base / tag, R"({"values":["unknown"]})");
+        const auto added = load();
+        require(added && added->ordered_tag("dialog", "a:choices") &&
+                *added->ordered_tag("dialog", "a:choices") == std::vector<std::string>{"minecraft:unknown"},
+                "a pack adds entries to the dialog registry, whatever the static lookup lists");
+        write(base / tag, R"({"values":["missing"]})");
         const auto unknown = load();
-        require(!unknown && unknown.error().contains("minecraft:unknown"), "existence does not override the registry lookup");
+        require(!unknown && unknown.error().contains("minecraft:missing"), "no pack defines the entry");
     });
 
     suite.run("pack filters reject malformed rules, unsupported expressions and excess work", [] {

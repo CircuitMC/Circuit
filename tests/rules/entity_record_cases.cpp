@@ -1205,10 +1205,16 @@ struct CreatureBurst final : circuit::test::rules::RuleStub {
         return water && p == BlockPos{5, *water, 0} ? blocks::water_source() : blocks::air();
     }
     Entity target;
+    PlayerInventory shooter;
     std::vector<circuit::contracts::TraceRecord> observed;
     std::optional<Presence> presence_of(circuit::contracts::PlayerKey owner) override {
         if (owner == circuit::contracts::PlayerKey{}) return {};
         return Presence{owner, {}, true};
+    }
+    PlayerInventory& player(circuit::contracts::PlayerKey owner) override {
+        require(owner == circuit::contracts::PlayerKey{41, 23}, "only the present shooter gains statistics");
+        shooter.player = owner;
+        return shooter;
     }
     const Entity* peek_entity(EntityId id) override { return id == target.id ? &target : nullptr; }
     Entity* entity(EntityId id) override { return id == target.id ? &target : nullptr; }
@@ -1239,6 +1245,7 @@ CIRCUIT_TEST("drowned hurt feedback samples the body at impact independently of 
                 rocket.rocket().owner = {41, 23};
                 rocket.position = {4.5, 64., .5};
                 require(detail::hit_creature_firework(ctx, body, rocket, lethal ? 32.f : 2.f), "ordinary impact");
+                require(ctx.shooter.statistics.empty() == !lethal, "one kill counts for the shooter");
                 ctx.water.reset();
                 const auto& sound = ctx.observed.at(0);
                 const bool wet = kind == EntityKind::drowned && (y == 64 || (y == 65 && !baby));
@@ -2843,9 +2850,15 @@ CIRCUIT_TEST("hut residents reserve separate sequences and a kitten consumes no 
                 require(!baby.count && !baby.experience && baby.sequence == sequence, "no kitten loot");
                 body.mob().edit_cat().profile.age = 0;
             } else {
-                require(kill.experience == 5 && kill.count >= 1 && kill.count <= 4 &&
-                        kill.stacks[0].item == items::redstone && kill.stacks[0].count >= 4 &&
-                        kill.stacks[0].count <= 8, "independent redstone drop");
+                // The table rolls one to three ingredients before the redstone pool
+                // (observation IY, both releases).
+                require(kill.experience == 5 && kill.count >= 1 && kill.count <= 4, "one stack per ingredient");
+                const auto& dust = kill.stacks[kill.count - 1U];
+                require(dust.item == items::redstone && dust.count >= 4 && dust.count <= 8,
+                        "independent redstone drop");
+                for (std::size_t n = 0; n + 1 < kill.count; ++n)
+                    require(!kill.stacks[n].empty() && kill.stacks[n].count >= 1 && kill.stacks[n].count <= 2,
+                            "zero to two of each ingredient");
             }
             sequence = kill.sequence;
         }
