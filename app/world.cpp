@@ -550,9 +550,10 @@ std::expected<gameplay::StructureProgram::Handle, std::string> World::recover_st
 void World::select_data(gameplay::ClimateTies ties, bool stage_structures) {
     if (!data_) {
         // Reading the data validates the options as a whole. The preset has
-        // already moved to its own member, for a new and a saved world.
+        // already moved to its own member, for a new and a saved world. A
+        // saved height-only preset has become layers, which are compared below.
         auto named = config_;
-        if (named.density_preset.empty()) named.density_preset = density_preset_;
+        if (named.density_preset.empty() && named.flat_layers.empty()) named.density_preset = density_preset_;
         loaded_ = load_world_data(named);
         data_ = loaded_.get();
     }
