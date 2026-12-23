@@ -137,8 +137,8 @@ public:
     };
     enum class PotionUse { projectile, drink };
     // Missing contents are empty. Both uses require known IDs and reject
-    // hidden levels in the resulting stack. Only drinking accepts a
-    // signed duration, including zero and -1 (infinite).
+    // hidden levels in the resulting stack. Only drinking and a potion
+    // cloud accept a signed duration, including zero and -1 (infinite).
     [[nodiscard]] std::optional<PotionContents> potion_contents_of(const contracts::ComponentPatch& patch,
         PotionUse use = PotionUse::projectile) const;
     [[nodiscard]] std::vector<ItemEffect> stew_effects_of(const contracts::ComponentPatch& patch) const;
