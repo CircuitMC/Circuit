@@ -70,8 +70,15 @@ CIRCUIT_TEST("stationary animal summon refuses unsupported behavior and malforme
             reject(std::string("summon chicken 5.5 0 1.5 {") + std::string(stationary) + suffix);
         for (auto suffix : {",Color:4b}", ",Sheared:1b}", ",Sheared:0b,Sheared:0b}", R"(,variant:"minecraft:temperate"})"})
             reject(std::string("summon sheep 5.5 0 1.5 {") + std::string(stationary) + suffix);
-        for (auto pos : {"NaN 0 2", "1e3 0 2", "1.2.3 0 2", "~ 0 2", "0 -65 2", "0 320 2", "30000000 0 2", "4096 0 2"})
+        for (auto pos : {"NaN 0 2", "1e3 0 2", "1.2.3 0 2", "~x 0 2", "0 -65 2", "0 320 2", "30000000 0 2", "4096 0 2"})
             reject(std::string("summon cow ") + pos + " {" + std::string(stationary) + "}");
+        // Local commands read relative coordinates from the sender.
+        h.command("summon cow ~2 0 2 {" + std::string(stationary) + "}");
+        h.sessions.process(h.network, h.out, *h.engine);
+        const auto queued = h.queue.drain();
+        const auto feet = h.engine->player(player)->avatar->position;
+        require(queued.size() == 1 && std::get<SpawnAnimal>(queued.front().body).position == Vec3{feet.x + 2, 0, 2.5},
+                "a relative column");
     }
 }
 

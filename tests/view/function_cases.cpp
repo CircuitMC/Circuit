@@ -165,7 +165,7 @@ CIRCUIT_TEST("configured spawners require a complete single-species command in t
         reject(command + "}");
         reject("setblock 14 -59 6 spawner{}");
         constexpr std::pair<const char*, const char*> rejected[]{
-                 {"cow", "zombie_villager"}, {"cow", "Cow"}, {"cow", "cow\\n"}, {"cow", "cow\",NoAI:1b,id:\"minecraft:cow"},
+                 {"cow", "player"}, {"cow", "Cow"}, {"cow", "cow\\n"}, {"cow", "cow\",NoAI:1b,id:\"minecraft:cow"},
                  {"cow", "cow\",Age:1,id:\"minecraft:cow"}, {"SpawnData", "SpawnPotentials"}, {"Delay:1s,", ""},
                  {"Delay:1s", "Delay:1s,Delay:2s"}, {"Delay:1s", "Delay:32768s"}, {"Delay:1s", "Delay:-2s"},
                  {"Delay:1s", "Delay:01s"}, {"Delay:1s", "Delay:1"}, {"Delay:1s", "Delay:1s,extra:0b"}, {"Delay:1s", "Delay:1s, "},

@@ -74,7 +74,7 @@ CIRCUIT_TEST("spawn egg entity data rejects unknown, inconsistent and truncated 
     for (int version : {769, 772}) {
         const auto& codec = *protocol::ComponentCodec::for_protocol(version);
         const auto read = [&](const Tag& tag) { return server::egg_data(codec, {}, component(codec, tag)); };
-        require(!read(profile("x:unknown")) && !read(profile("minecraft:wither_skeleton")) &&
+        require(!read(profile("x:unknown")) && !read(profile("minecraft:ender_dragon")) &&
                 !server::egg_data(codec, {}, {}), "unknown and unsupported types have no partial projection");
         for (const auto& [key, value] : std::initializer_list<std::pair<std::string, Tag>>{
                 {"Age", Tag::string("bad")}, {"Color", Tag::byte(4)}, {"NoAI", Tag::int_(1)},
