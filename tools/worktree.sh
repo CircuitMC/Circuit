@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Linked worktrees for parallel lanes.
 #
-# Slot k (1 to 4) is the directory or symlink <main>-wt-<k> next to the main checkout, on branch
+# Slot k (1 to 8) is the directory or symlink <main>-wt-<k> next to the main checkout, on branch
 # lane/<lane>. Each slot has its own build directory, a port range and a work directory, and
 # reads the git-ignored governing documents of the main checkout through $CIRCUIT_MAIN; they
 # are never copied into a worktree.
@@ -31,7 +31,7 @@
 set -euo pipefail
 
 ENV_FILE=.circuit-worktree.env
-MAX_SLOTS=4
+MAX_SLOTS=8
 PORT_ORIGIN=25600
 PORT_SPAN=20
 HOOKS=(pre-push reference-transaction)
@@ -55,7 +55,7 @@ slot_path() {
 
 need_slot() {
     [[ ${1:-} =~ ^[1-9][0-9]*$ ]] || die "a slot is a number from 1 to $MAX_SLOTS"
-    ((10#$1 <= MAX_SLOTS)) || die "there are only $MAX_SLOTS slots; a fifth worktree is refused"
+    ((10#$1 <= MAX_SLOTS)) || die "there are only $MAX_SLOTS slots; another worktree is refused"
 }
 
 # Prints the branch for a lane argument: lane/<lane>, or the argument itself when it has a slash.
@@ -167,7 +167,7 @@ cmd_add() {
     branch=$(branch_of "$lane")
     path=$(slot_path "$slot")
     [[ ! -e $path ]] || die "slot $slot is taken: $path exists"
-    (($(linked_count) < MAX_SLOTS)) || die "$(linked_count) linked worktrees exist; a fifth is refused"
+    (($(linked_count) < MAX_SLOTS)) || die "$(linked_count) linked worktrees exist; another is refused"
     origin=$(branch_source "$branch")
     case $origin in
         local) git -C "$main" worktree add "$path" "$branch" ;;
