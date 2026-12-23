@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/storage/columns.hpp"
 #include "../support/check.hpp"
+#include "format_records.hpp"
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/storage/world_directory.hpp>
 
@@ -47,7 +48,7 @@ CIRCUIT_TEST("trial and vault columns keep their independent choices, clocks and
         const auto roundtrip = [&](std::byte marker) {
             require(box.valid_trial() && level.valid_bound_inventories(false, false), "matching cell");
             auto bytes = encode_column(level, 55);
-            require(bytes.at(11) == marker && decode_column(bytes, key, 55) == level, "trial column marker");
+            require(bytes.at(11) == marker && decode_column(bytes, key, 55) == circuit::test::column_payload(level), "trial column marker");
             bytes.at(11) = std::byte{189};
             require(!decode_column(bytes, key, 55), "wrong marker cannot silently discard trial fields");
             require(storage::decode_checkpoint(storage::encode_checkpoint(image)) == image, "exact chamber save");
@@ -79,6 +80,7 @@ CIRCUIT_TEST("a raid keeps separate dimension ids, the original omen cell and ac
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         storage::Checkpoint c{game, std::string(portal_rules), 41, {}, {}};
         c.state.entity_namespace = circuit::entity::Uuid{18, 42};
+        c.state.next_entity_id = 1;
         c.state.time = 200;
         const auto before = c.state;
         auto& s = c.state.raids;
@@ -117,6 +119,7 @@ CIRCUIT_TEST("the insomnia delay is a world clock and must belong to an enabled 
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         storage::Checkpoint c{game, std::string(portal_rules), 41, {}, {}};
         c.state.entity_namespace = circuit::entity::Uuid{14, 55};
+        c.state.next_entity_id = 1;
         c.state.spawn_monsters = true;
         c.state.time = 99;
         const auto before = c;
@@ -140,6 +143,7 @@ CIRCUIT_TEST("wandering trader schedule round-trips between minutes independentl
     for (auto game : {"java-1.21.4","java-1.21.8"}) {
         storage::Checkpoint c{game,std::string(portal_rules),41,{},{}};
         c.state.entity_namespace = circuit::entity::Uuid{13,22};
+        c.state.next_entity_id = 1;
         c.state.time = 25012;
         const auto original = c;
         auto& cycle = c.state.traders;
@@ -164,6 +168,7 @@ CIRCUIT_TEST("the patrol delay is a world clock and must belong to an enabled mo
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         storage::Checkpoint c{game, std::string(portal_rules), 41, {}, {}};
         c.state.entity_namespace = circuit::entity::Uuid{14, 55};
+        c.state.next_entity_id = 1;
         c.state.spawn_monsters = true;
         c.state.time = 99;
         const auto before = c;
@@ -203,15 +208,23 @@ CIRCUIT_TEST("vehicle loot marker 288 protects sealed carts") {
         actor.last_tick = 89;
         auto bytes = encode_column(level,55);
         require(bytes.at(10) == std::byte{1} && bytes.at(11) == std::byte{32} &&
-                decode_column(bytes,key,55)==level,"vehicle table, seed and unopened inventory");
+                decode_column(bytes,key,55) == circuit::test::column_payload(level),"vehicle table, seed and unopened inventory");
         bytes.at(11) = std::byte{31};
         require(!decode_column(bytes,key,55),"wrong vehicle loot marker");
         require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,"sealed cart checkpoint");
         cargo.slots[5]={1,1};
         require(!cargo.valid(),"no mixed cargo");
         cargo.slots[5]={};
+        // A vehicle without a stored seed, or with an explicit zero, rolls from
+        // the table's sequence when it is first opened. Both are saved states.
         cargo.loot.seed=0;
-        require(!cargo.valid(),"no absent seed");
+        require(cargo.valid(),"unspecified seed");
+        actor.minecart().load = CartRecord(cargo);
+        require(decode_column(encode_column(level,55),key,55)==circuit::test::column_payload(level) &&
+                storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,"unspecified seed survives");
+        cargo.loot = {};
+        cargo.loot.seed=1;
+        require(!cargo.valid(),"no seed without a table");
     }
 }
 
@@ -238,7 +251,7 @@ CIRCUIT_TEST("eye marker 287 keeps the destination and return decision") {
         actor.last_tick = 89;
         auto bytes = encode_column(level,55);
         require(bytes.at(10) == std::byte{1} && bytes.at(11) == std::byte{31} &&
-                decode_column(bytes,key,55) == level,"flight state");
+                decode_column(bytes,key,55) == circuit::test::column_payload(level),"flight state");
         bytes.at(11) = std::byte{30};
         require(!decode_column(bytes,key,55),"wrong actor marker");
         require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,"exact restore");
@@ -271,7 +284,7 @@ CIRCUIT_TEST("exhibit marker 283 preserves text layout and interpolation state")
         actor.last_tick = 89;
         auto bytes = encode_column(level,55);
         require(bytes.at(10) == std::byte{1} && bytes.at(11) == std::byte{27} &&
-                decode_column(bytes,key,55) == level,"entity payload and trigger");
+                decode_column(bytes,key,55) == circuit::test::column_payload(level),"entity payload and trigger");
         bytes.at(11) = std::byte{26};
         require(!decode_column(bytes,key,55),"wrong actor marker");
         require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,"exact restore");
@@ -308,7 +321,7 @@ CIRCUIT_TEST("wall marker 282 preserves frame contents and the next support chec
         actor.last_tick = 89;
         auto bytes = encode_column(level,55);
         require(bytes.at(10) == std::byte{1} && bytes.at(11) == std::byte{26} &&
-                decode_column(bytes,key,55) == level,"stack, attachment and clock");
+                decode_column(bytes,key,55) == circuit::test::column_payload(level),"stack, attachment and clock");
         bytes.at(11) = std::byte{25};
         require(!decode_column(bytes,key,55),"wrong actor marker");
         require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,"exact restore");
@@ -343,7 +356,7 @@ CIRCUIT_TEST("fang marker 245 preserves progress separately from signed Warmup")
         data.active = 9;
         data.warmup = -10;
         auto bytes = encode_column(level, 55);
-        require(bytes.at(11) == std::byte{245} && decode_column(bytes, key, 55) == level,
+        require(bytes.at(11) == std::byte{245} && decode_column(bytes, key, 55) == circuit::test::column_payload(level),
                 "owner, warmup, live animation and tags");
         bytes.at(11) = std::byte{198};
         require(!decode_column(bytes, key, 55), "wrong actor marker");
@@ -379,7 +392,7 @@ CIRCUIT_TEST("ominous item marker 198 preserves elapsed age separately from a si
             data.after = delay;
             data.item = delay < 0 ? ItemStack{} : ItemStack{items::arrow, 3};
             auto bytes = encode_column(level, 55);
-            require(bytes.at(11) == std::byte{198} && decode_column(bytes, key, 55) == level,
+            require(bytes.at(11) == std::byte{198} && decode_column(bytes, key, 55) == circuit::test::column_payload(level),
                     "age, delay, tags, stack and independent motion");
             bytes.at(11) = std::byte{195};
             require(!decode_column(bytes, key, 55), "no actor without its marker");

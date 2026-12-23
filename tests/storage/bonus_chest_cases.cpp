@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/storage/columns.hpp"
 #include "../support/check.hpp"
+#include "format_records.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/decorated_pot.hpp>
 #include <circuit/storage/world_directory.hpp>
@@ -32,7 +33,7 @@ CIRCUIT_TEST("sealed chest marker 159 round trips signed seeds and disappears af
             be.loot = {DeferredLoot::Table::spawn_bonus_chest, seed};
             require(be.valid_loot(), "nonzero signed seed");
             const auto bytes = encode_column(column, 55);
-            require(bytes.at(11) == std::byte{159} && decode_column(bytes, key, 55) == column, "column round trip");
+            require(bytes.at(11) == std::byte{159} && decode_column(bytes, key, 55) == circuit::test::column_payload(column), "column round trip");
             auto bad = bytes;
             bad.at(11) = std::byte{158};
             require(!decode_column(bad, key, 55), "wrong layout");
@@ -48,7 +49,7 @@ CIRCUIT_TEST("sealed chest marker 159 round trips signed seeds and disappears af
             be.loot = {DeferredLoot::Table::named, -17, "lab:chests/treasure"};
             require(be.valid_loot(), "sealed named inventory");
             auto bytes = encode_column(column, 55);
-            require(bytes.at(11) == std::byte{168} && decode_column(bytes, key, 55) == column, "named column");
+            require(bytes.at(11) == std::byte{168} && decode_column(bytes, key, 55) == circuit::test::column_payload(column), "named column");
             const auto image_bytes = storage::encode_checkpoint(image);
             require(storage::decode_checkpoint(image_bytes) == image, "named checkpoint");
             bytes.at(11) = std::byte{167};
@@ -72,7 +73,7 @@ CIRCUIT_TEST("sealed chest marker 159 round trips signed seeds and disappears af
             if (block.is(BlockType::hopper)) be.cooldown = -1;
             require(be.valid_loot(), "valid unopened structure inventory");
             auto bytes = encode_column(column, 55);
-            require(bytes.at(11) == std::byte{203} && decode_column(bytes, key, 55) == column,
+            require(bytes.at(11) == std::byte{203} && decode_column(bytes, key, 55) == circuit::test::column_payload(column),
                     "extended inventory marker and deferred draw");
             const auto saved = storage::encode_checkpoint(image);
             require(storage::decode_checkpoint(saved) == image, "unopened container and its physical host");
@@ -82,7 +83,7 @@ CIRCUIT_TEST("sealed chest marker 159 round trips signed seeds and disappears af
             require(!be.valid_loot(), "competing items and loot are invalid");
             be.loot = {};
             bytes = encode_column(column, 55);
-            require(bytes.at(11) != std::byte{203} && decode_column(bytes, key, 55) == column,
+            require(bytes.at(11) != std::byte{203} && decode_column(bytes, key, 55) == circuit::test::column_payload(column),
                     "contents survive without a second draw");
         }
         be = {};

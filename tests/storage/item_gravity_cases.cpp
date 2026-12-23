@@ -261,7 +261,7 @@ CIRCUIT_TEST("sealed gravity metadata cannot authorize rollback over a newer sav
         require(!field.empty(), "sealed generation");
         protocol::Reader outer(payload);
         if (columns) {
-            require(payload.at(7) == std::byte{3}, "compact generation with a marked column");
+            require(payload.at(7) == std::byte{14}, "compact generation with an inline marked resident");
             (void)outer.raw(16).value();
         }
         const auto length = columns ? outer.length(payload.size()).value() : payload.size();

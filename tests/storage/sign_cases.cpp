@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/storage/columns.hpp"
 #include "../support/check.hpp"
+#include "format_records.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/sign.hpp>
 #include <circuit/storage/world_directory.hpp>
@@ -29,7 +30,7 @@ CIRCUIT_TEST("marker 170 binds sign faces and the editing lock to the right moun
         auto& be = column.block_entities.emplace_back(at, BlockEntity{}).second;
         be.kind = BlockType::other;
         const auto prior = encode_column(column, 55);
-        require(prior.at(11) != std::byte{170} && decode_column(prior, key, 55) == column, "opaque prior form");
+        require(prior.at(11) != std::byte{170} && decode_column(prior, key, 55) == circuit::test::column_payload(column), "opaque prior form");
         SignText record{.hanging = hanging, .editor = {14, 45}};
         record.front.lines = {"top", "A \"quotation\"", "", "last line"};
         record.back.lines = {"\xE2\x98\x83", "2", "3", std::string(384, 'x')};
@@ -42,7 +43,7 @@ CIRCUIT_TEST("marker 170 binds sign faces and the editing lock to the right moun
             }
             be.sign = SignRecord(record);
             auto bytes = encode_column(column, 55);
-            require(bytes.at(11) == std::byte{170} && decode_column(bytes, key, 55) == column,
+            require(bytes.at(11) == std::byte{170} && decode_column(bytes, key, 55) == circuit::test::column_payload(column),
                     "both faces, optional editor and wax");
             bytes[11] = std::byte{169};
             require(!decode_column(bytes, key, 55), "unmarked sign");

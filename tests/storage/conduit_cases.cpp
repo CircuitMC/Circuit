@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/storage/columns.hpp"
 #include "../support/check.hpp"
+#include "format_records.hpp"
 #include <circuit/gameplay/conduit.hpp>
 #include <circuit/storage/world_directory.hpp>
 
@@ -29,13 +30,13 @@ CIRCUIT_TEST("conduit marker 189 preserves dormant targets and independent ambie
         auto& box = level.block_entities.emplace_back(at, BlockEntity{}).second;
         box.kind = BlockType::other;
         const auto prior = encode_column(level, 55);
-        require(prior.at(11) != std::byte{189} && decode_column(prior, key, 55) == level, "opaque prior form");
+        require(prior.at(11) != std::byte{189} && decode_column(prior, key, 55) == circuit::test::column_payload(level), "opaque prior form");
         for (bool active : {false, true}) for (bool linked : {false, true}) {
             conduit::State core{.short_after = active ? 0x8000000000001301ULL : 0ULL, .active = active};
             if (linked) core.target = id;
             box.conduit = conduit::Record(core);
             auto bytes = encode_column(level, 55);
-            require(bytes.at(11) == std::byte{189} && decode_column(bytes, key, 55) == level,
+            require(bytes.at(11) == std::byte{189} && decode_column(bytes, key, 55) == circuit::test::column_payload(level),
                     "both high UUID halves and the unsigned deadline");
             bytes.at(11) = std::byte{188};
             require(!decode_column(bytes, key, 55), "marker required");

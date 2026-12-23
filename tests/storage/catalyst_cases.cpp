@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/storage/columns.hpp"
 #include "../support/check.hpp"
+#include "format_records.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/catalyst.hpp>
 #include <circuit/storage/world_directory.hpp>
@@ -29,14 +30,14 @@ CIRCUIT_TEST("catalyst marker 178 binds ordered active cursors without changing 
         auto& be = column.block_entities.emplace_back(at, BlockEntity{}).second;
         be.kind = BlockType::other;
         const auto prior = encode_column(column, 55);
-        require(prior.at(11) != std::byte{178} && decode_column(prior, key, 55) == column, "opaque prior form");
+        require(prior.at(11) != std::byte{178} && decode_column(prior, key, 55) == circuit::test::column_payload(column), "opaque prior form");
         catalyst::Cursors work;
         for (int stage = 0; stage < 4; ++stage) {
             if (stage) work.push_back({{-3,66,9},static_cast<std::uint16_t>(400 + stage),1,1,
                                       stage == 1 ? std::optional<std::uint8_t>{} : stage == 2 ? 0 : 63});
             be.catalyst = catalyst::Record(work);
             auto bytes = encode_column(column, 55);
-            require(bytes.at(11) == std::byte{178} && decode_column(bytes, key, 55) == column,
+            require(bytes.at(11) == std::byte{178} && decode_column(bytes, key, 55) == circuit::test::column_payload(column),
                     "idle, absent, empty and six remembered faces");
             bytes.at(11) = std::byte{177};
             require(!decode_column(bytes, key, 55), "marker required");

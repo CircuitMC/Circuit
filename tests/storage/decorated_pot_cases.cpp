@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/storage/columns.hpp"
 #include "../support/check.hpp"
+#include "format_records.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/contracts/replay.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -38,7 +39,7 @@ CIRCUIT_TEST("a linked guardian survives column marker 286 and configured comman
         h.check = 4;
         auto bytes = encode_column(column, 55);
         require(bytes.at(10) == std::byte{1} && bytes.at(11) == std::byte{30} &&
-                decode_column(bytes, key, 55) == column, "marker and cold image");
+                decode_column(bytes, key, 55) == circuit::test::column_payload(column), "marker and cold image");
         bytes[11] = std::byte{29};
         require(!decode_column(bytes, key, 55), "wrong marker");
         require(storage::decode_checkpoint(storage::encode_checkpoint(image)) == image, "whole checkpoint");
@@ -87,7 +88,7 @@ CIRCUIT_TEST("resident timers survive column marker 280 and configured command p
         b.ticks = 1217;
         auto bytes = encode_column(column, 55);
         require(bytes.at(10) == std::byte{1} && bytes.at(11) == std::byte{24} &&
-                decode_column(bytes, key, 55) == column, "marker and cold image");
+                decode_column(bytes, key, 55) == circuit::test::column_payload(column), "marker and cold image");
         bytes[11] = std::byte{23};
         require(!decode_column(bytes, key, 55), "wrong marker");
         require(storage::decode_checkpoint(storage::encode_checkpoint(image)) == image, "whole checkpoint");
@@ -125,7 +126,7 @@ CIRCUIT_TEST("column marker 238 protects brush progress and the undisclosed loot
         const auto check = [&](Excavation e) {
             tile.treasure = Brushable{std::move(e)};
             auto bytes = encode_column(column, 55);
-            require(bytes.at(11) == std::byte{238} && decode_column(bytes, key, 55) == column, "exact native image");
+            require(bytes.at(11) == std::byte{238} && decode_column(bytes, key, 55) == circuit::test::column_payload(column), "exact native image");
             bytes[11] = std::byte{237};
             require(!decode_column(bytes, key, 55), "unmarked excavation");
             require(storage::decode_checkpoint(storage::encode_checkpoint(image)) == image, "whole checkpoint");
@@ -164,11 +165,11 @@ CIRCUIT_TEST("decorated pot column 162 preserves four distinct faces, occupancy 
         auto& be = column.block_entities.emplace_back(at, BlockEntity{}).second;
         be.kind = BlockType::other;
         const auto prior = encode_column(column, 55);
-        require(prior.at(11) != std::byte{162} && decode_column(prior, key, 55) == column,
+        require(prior.at(11) != std::byte{162} && decode_column(prior, key, 55) == circuit::test::column_payload(column),
                 "opaque block entities keep the old format");
         const auto check = [&] {
             const auto bytes = encode_column(column, 55);
-            require(bytes.at(11) == std::byte{162} && decode_column(bytes, key, 55) == column,
+            require(bytes.at(11) == std::byte{162} && decode_column(bytes, key, 55) == circuit::test::column_payload(column),
                     "native column preserves the object");
             auto invalid = bytes;
             invalid[11] = std::byte{161};
