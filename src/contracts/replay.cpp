@@ -65,7 +65,7 @@ public:
         const auto& patch = s.components;
         count(4);
         if (!patch.empty()) {
-            if (patch.added().size() > UINT16_MAX || patch.removed().size() > UINT16_MAX || patch.value_bytes() > (1u << 20)) {
+            if (patch.added().size() > UINT16_MAX || patch.removed().size() > UINT16_MAX) {
                 too_large = true;
                 return;
             }
