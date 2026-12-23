@@ -2,6 +2,7 @@
 #include "animal_environment.hpp"
 #include "animal_resistance.hpp"
 #include "player_internal.hpp"
+#include "statistics.hpp"
 #include "zombie_combat.hpp"
 #include "world_operation.hpp"
 #include <circuit/gameplay/player.hpp>
@@ -76,6 +77,23 @@ bool hurting(const Entity& body) {
     return body.animal().injury.hurt_time;
 }
 
+float health(const Entity& body) {
+    if (body.fish_family()) return body.fish().health;
+    if (body.undead_family()) return body.undead().health;
+    if (body.has_ground_body()) return body.hostile_mob().health;
+    if (body.kind == EntityKind::endermite) return body.endermite().health;
+    return body.animal_health();
+}
+
+// The rewards of a death depend on whether a player hurt the creature lately.
+void remember_player(Entity& body) {
+    if (body.fish_family()) body.fish().player_credit = player_credit_ticks;
+    else if (body.undead_family()) body.undead().player_credit = player_credit_ticks;
+    else if (body.has_ground_body()) body.hostile_mob().player_credit = player_credit_ticks;
+    else if (body.kind == EntityKind::endermite) body.endermite().player_credit = player_credit_ticks;
+    else body.animal().player_credit = player_credit_ticks;
+}
+
 // A wound with a known origin pushes its victim away from there.
 void shove(Entity& body, Vec3 from) {
     const double resistance = body.undead_family() ? detail::zombie_combat(body).knockback_resistance :
@@ -108,8 +126,14 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         if (environment(wound.source) == Environment::named || source.actor.id != entity::Uuid{})
             announce(ctx, old->position, cause, source);
         const bool fresh = !hurting(*old);
+        if (source.actor.human) remember_player(*ctx.entity(id));
         animal::wound(ctx, id, wound, amount);
-        if (auto* live = ctx.entity(id); live && fresh && source.from) shove(*live, *source.from);
+        auto* live = ctx.entity(id);
+        if (!live) return;
+        if (fresh && source.from) shove(*live, *source.from);
+        const PlayerKey killer{source.actor.id.high, source.actor.id.low};
+        if (source.actor.human && health(*live) <= 0 && ctx.presence_of(killer))
+            statistics::defeat(ctx, ctx.player(killer), entity_kind_name(live->kind), live->uuid.text());
     };
     return plan;
 }
