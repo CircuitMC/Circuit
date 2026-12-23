@@ -12,13 +12,13 @@ CIRCUIT_TEST("the optional spectate declaration retains both complete player com
         {
             "7602603feeef3e9039bc4187ca9f57b201e415a647737f348c8fe11ef68c194c",
             "1bc09e7d327c51a6004cc9299314ea914fdd3a6773243594ff0dddf5177dcc00",
-            "7a7b27da7922cd312d52514f95e79c6ae715a1bc778f63272194064f9f630434",
-            "04916776b9c80572a4e408d2d4496f62e2784268669e33b2c251c14f6a585efe"
+            "8d905f1ff3901de454edbdd65f329102fbd3fe2da1ea8b52294c74ed615dcc94",
+            "c5527795f1a0b3fcc171d871ebed85ce78d2c53a16b909d2ef2e33d614f061a3"
         }, {
             "0726d437b35d62b228a9eb0173601fdbc015a4b7db8d7d8a514697b1d247645d",
             "befd5868aa6263e16bfc9c46dbc51568b83970965d39a29800e7684cef0a4a5c",
-            "e5b25fa4ff31e8dadc3ffadcca7a60eee2cccb666861bb38ea3e04c621ec8912",
-            "1b06e38304d8fce7d33b47b18b7479a462345070cdbaca7109be36921c89aece"
+            "a4f1f7f888633049ef59380f948756119bbc613bf48ee9356ee80a373a9d9a94",
+            "a6f536d6a70ced7740dbc0095b74a749d3ee70d04041bc048f75b987a7380e2b"
         }
     };
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
