@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/gameplay/context.hpp>
+#include <vector>
+
+// Travel of everything except items and players. An item keeps its own
+// portal record (item_travel). The others share the gateway fields of the
+// entity header: `gateway_cell` is the portal block of the last contact and
+// `gateway_wait` the cooldown.
+namespace circuit::gameplay::detail::travel {
+
+// Which portal the pending contact leads through. A block that has been
+// replaced since the contact still counts as a Nether portal: the record
+// holds only its position.
+enum class Route : std::uint8_t { none, nether, end };
+
+// Kinds that a portal moves. A rider that a portal would not move by itself
+// still goes along with what it rides.
+[[nodiscard]] bool eligible(const Entity& e, int protocol) noexcept;
+[[nodiscard]] std::uint16_t cooldown(EntityKind kind) noexcept;
+
+// Projectiles, falling blocks and crystals leave in the turn in which they
+// touch the portal. The others leave at the start of their next turn.
+[[nodiscard]] bool leaves_at_once(EntityKind kind) noexcept;
+
+[[nodiscard]] Route route(RuleContext& ctx, const Entity& e);
+// Whether the entity changes the level now: before its turn, or after it.
+[[nodiscard]] bool departs(RuleContext& ctx, EntityId id, bool after_turn);
+
+// Counts the cooldown of an entity whose turn starts, and resolves a gateway.
+void open_turn(RuleContext& ctx, EntityId id);
+// Looks for a portal on the way of this turn.
+void close_turn(RuleContext& ctx, EntityId id, contracts::Vec3 start);
+// Whether the step reaches a portal the entity is about to leave through.
+// The rest of its turn does not happen in that case.
+[[nodiscard]] bool leaving(RuleContext& ctx, const Entity& e, contracts::Vec3 start, contracts::Vec3 end);
+
+[[nodiscard]] bool carries_player(const Entity& e);
+// Creatures it carries, in seat order.
+[[nodiscard]] std::vector<EntityId> riders(const Entity& e);
+
+[[nodiscard]] float yaw(const Entity& e) noexcept;
+void face(Entity& e, float angle);
+void turn(Entity& e, float degrees);
+// Living entities and vehicles come out in the middle of a Nether portal.
+// The others keep their distance from its plane.
+[[nodiscard]] bool centered(const Entity& e) noexcept;
+// A waypoint and a partner near the old position mean nothing at the new one.
+void forget_way(Entity& e);
+void enter_level(Entity& e, contracts::DimensionId to);
+void start_cooldown(Entity& e);
+// Places a rider on the arrived `lead`. A rider has no cooldown of its own.
+void ride_along(const Entity& lead, Entity& rider, float turned);
+
+} // namespace circuit::gameplay::detail::travel

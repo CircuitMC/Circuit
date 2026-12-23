@@ -190,10 +190,14 @@ private:
     void run_tick_list(contracts::DimensionId level, contracts::TickList list);
     void run_random_ticks(contracts::DimensionId level);
     void run_block_events(contracts::DimensionId level);
-    std::vector<gameplay::Entity> end_arrivals_;
+    // A traveller and the creatures riding it.
+    using Party = std::vector<gameplay::Entity>;
+    std::vector<Party> end_arrivals_;
     void run_entities(contracts::DimensionId level);
     void accept_end_arrivals();
-    std::vector<std::pair<gameplay::Entity, gameplay::detail::NetherTrip>> nether_arrivals_;
+    std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals_;
+    void change_level(contracts::DimensionId from, contracts::EntityId id, bool& spawn_held);
+    void settle_party(contracts::DimensionId level, Party& party, float turned);
     void find_portal(contracts::DimensionId level, gameplay::detail::PortalSearch& search);
     void accept_nether_arrivals();
     void run_block_entities(contracts::DimensionId level);

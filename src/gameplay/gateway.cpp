@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "boat.hpp"
 #include "gateway.hpp"
+#include "entity_travel.hpp"
 #include "body_candidates.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/player.hpp>
@@ -52,11 +53,10 @@ bool player_contact(RuleContext& ctx, BlockPos source, const physics::Aabb& area
     return false;
 }
 
-bool eligible(const Entity& e) {
-    if (e.returns || e.kind == EntityKind::ender_dragon ||
-        e.kind == EntityKind::end_crystal || e.kind == EntityKind::area_effect_cloud ||
-        e.kind == EntityKind::fishing_bobber) return false;
-    return e.kind != EntityKind::item || !e.item().portal.waiting();
+bool eligible(RuleContext& ctx, const Entity& e) {
+    if (e.returns) return false;
+    if (e.kind == EntityKind::item) return !e.item().portal.waiting();
+    return travel::eligible(e, ctx.bundle().protocol) && !ctx.vehicle_of(e.id).value;
 }
 } // namespace
 
@@ -79,13 +79,13 @@ void tick(RuleContext& ctx, BlockPos pos) {
     const BlockPos high{pos.x + 3, pos.y + 1, pos.z + 3};
     for (const auto id : body_candidates(ctx, low, high)) {
         const auto* e = ctx.peek_entity(id);
-        if (!e || !eligible(*e) || e->gateway_cell || !area.intersects(entity_box(*e))) continue;
+        if (!e || !eligible(ctx, *e) || travel::leaves_at_once(e->kind) || e->gateway_cell || !area.intersects(entity_box(*e))) continue;
         if (e->kind == EntityKind::item && e->item().portal.cooldown) {
             ctx.entity(id)->item().portal.cooldown = 300;
             continue;
         }
         if (e->gateway_wait) {
-            ctx.entity(id)->gateway_wait = e->kind == EntityKind::ender_pearl ? 2 : 300;
+            ctx.entity(id)->gateway_wait = travel::cooldown(e->kind);
             continue;
         }
         ctx.entity(id)->gateway_cell = pos;
@@ -94,14 +94,10 @@ void tick(RuleContext& ctx, BlockPos pos) {
 
 void visit(RuleContext& ctx, EntityId id) {
     auto* actor = ctx.entity(id);
-    if (actor->gateway_wait) {
-        --actor->gateway_wait;
-        return;
-    }
     if (!actor->gateway_cell) return;
     const auto source = *actor->gateway_cell;
     actor->gateway_cell.reset();
-    if (!eligible(*actor)) return;
+    if (!eligible(ctx, *actor)) return;
     const auto destination = landing(ctx, source);
     if (!destination) return;
     // Landing may have attached an entire island. The source must not
@@ -110,13 +106,23 @@ void visit(RuleContext& ctx, EntityId id) {
     if (!actor) return;
     if (actor->kind == EntityKind::item)
         actor->item().portal = {false, 301}; // the upcoming item turn consumes one
-    else actor->gateway_wait = actor->kind == EntityKind::ender_pearl ? 2 : 300;
+    else {
+        actor->gateway_wait = travel::cooldown(actor->kind);
+        travel::forget_way(*actor);
+        // Recorded for pearls without an owner only.
+        if (actor->kind == EntityKind::ender_pearl && actor->ender_pearl().thrown && actor->ender_pearl().thrown->ownerless) {
+            actor->velocity = {};
+            actor->ender_pearl().thrown->yaw = actor->ender_pearl().thrown->pitch = 0.f;
+        }
+    }
     const auto from = contracts::chunk_of(contracts::block_of(actor->position));
     const auto to = contracts::chunk_of(*destination);
     if (from != to) ctx.record(TraceKind::entity_changed_chunk, *destination, id.value,
                                contracts::pack_chunk(from), contracts::pack_chunk(to));
-    boats::removed(ctx, id);
+    // Creatures ride along. No recording shows a seated player yet, who gets off.
+    if (travel::carries_player(*ctx.peek_entity(id))) boats::removed(ctx, id);
     ctx.relocate_entity(id, center(*destination));
+    for (const auto rider : travel::riders(*ctx.peek_entity(id))) boats::follow(ctx, rider);
     pulse(ctx, source);
 }
 } // namespace circuit::gameplay::detail::gates

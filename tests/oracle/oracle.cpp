@@ -25,6 +25,7 @@
 #include <circuit/runtime/biome_seed.hpp>
 #include "../../src/gameplay/pearl_resume.hpp"
 #include "../../src/gameplay/item_travel.hpp"
+#include "../../src/gameplay/entity_travel.hpp"
 #include "../../src/gameplay/player_travel.hpp"
 #include "../../src/gameplay/player_spawn.hpp"
 #ifdef CIRCUIT_BENCH_RESOURCES
@@ -1922,53 +1923,86 @@ void Oracle::run_entities(DimensionId level) {
     for (const auto id : ids) {
         const gameplay::detail::EntityTurn turn{slot++, started_};
         ctx_->begin_root(Phase::entities, id.value);
-        auto it = lv.entities.find(id);
-        if (it == lv.entities.end() || !gameplay::detail::transferring_item(*ctx_, it->second)) {
+        const auto it = lv.entities.find(id);
+        const bool leaves = it != lv.entities.end() && (gameplay::detail::transferring_item(*ctx_, it->second) ||
+                                                        gameplay::detail::travel::departs(*ctx_, id, false));
+        if (!leaves) {
             gameplay::detail::run_entity_turn(*ctx_, id, turn);
-            continue;
+            if (!gameplay::detail::travel::departs(*ctx_, id, true)) continue;
         }
-        const auto origin = contracts::block_of(it->second.position);
-        if (it->second.item().portal.pending && end_arrivals_.empty())
-            gameplay::detail::request_end_platform(tickets_, time_, bundle_.limits);
-        ctx_->record(TraceKind::entity_removed, origin, id.value,
+        change_level(level, id, return_ready);
+    }
+}
+
+void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
+    namespace travel = gameplay::detail::travel;
+    auto& source = at(from);
+    const auto& lead = source.entities.at(id);
+    // An item remembers the kind of its portal. For the others the block
+    // at the contact tells it.
+    bool via_nether = false;
+    if (lead.kind == EntityKind::item) via_nether = lead.item().portal.nether_entry.has_value();
+    else via_nether = travel::route(*ctx_, lead) == travel::Route::nether;
+    const bool outbound = from == DimensionId::overworld;
+    if (outbound && !via_nether && end_arrivals_.empty())
+        gameplay::detail::request_end_platform(tickets_, time_, bundle_.limits);
+    if (lead.kind != EntityKind::item) gameplay::detail::leads::depart(*ctx_, id);
+    std::vector<EntityId> members{id};
+    if (lead.kind != EntityKind::item)
+        for (const auto rider : travel::riders(lead)) members.push_back(rider);
+    Party party;
+    for (const auto member : members) {
+        auto node = source.entities.extract(member);
+        if (!node) throw std::logic_error("oracle: missing traveller");
+        ctx_->record(TraceKind::entity_removed, contracts::block_of(node.mapped().position), member.value,
                      static_cast<std::uint64_t>(RemovalReason::changed_dimension), 0);
-        auto node = lv.entities.extract(it);
-        const bool via_nether = node.mapped().item().portal.nether_entry.has_value();
-        if (node.mapped().item().portal.pending) {
-            end_arrivals_.push_back(std::move(node.mapped()));
-            continue;
+        party.push_back(std::move(node.mapped()));
+    }
+    if (outbound && !via_nether) {
+        end_arrivals_.push_back(std::move(party));
+        return;
+    }
+    std::optional<gameplay::detail::NetherTrip> trip;
+    if (via_nether) {
+        trip = gameplay::detail::plan_trip(*ctx_, party.front());
+        const auto dest = outbound ? DimensionId::the_nether : DimensionId::overworld;
+        find_portal(dest, trip->search);
+        gameplay::detail::request_gate_column(tickets_, time_, bundle_.limits, dest, trip->search);
+        if (outbound) {
+            nether_arrivals_.emplace_back(std::move(party), *trip);
+            return;
         }
-        std::optional<gameplay::detail::NetherTrip> trip;
-        if (via_nether) {
-            trip = gameplay::detail::plan_trip(*ctx_, node.mapped());
-            const auto dest = level == DimensionId::overworld ? DimensionId::the_nether : DimensionId::overworld;
-            find_portal(dest, trip->search);
-            gameplay::detail::request_gate_column(tickets_, time_, bundle_.limits, dest, trip->search);
-            if (dest == DimensionId::the_nether) {
-                nether_arrivals_.emplace_back(std::move(node.mapped()), *trip);
-                continue;
-            }
-        }
-        constexpr auto target = DimensionId::overworld;
-        auto& landing = at(target);
-        ctx_->use_level(target);
-        if (trip) {
-            apply_levels(target);
-            landing.last_active = time_;
-            gameplay::detail::finish_trip(*ctx_, node.mapped(), *trip);
-        } else if (!return_ready) {
+    }
+    constexpr auto target = DimensionId::overworld;
+    ctx_->use_level(target);
+    if (trip || !spawn_held) {
+        if (!trip) {
             gameplay::detail::request_return_column(tickets_, time_, bundle_.limits, shared_spawn());
-            apply_levels(target);
-            landing.last_active = time_;
-            return_ready = true;
+            spawn_held = true;
         }
-        if (!trip) gameplay::detail::return_arrival(*ctx_, node.mapped(), shared_spawn(), shared_yaw());
-        const auto arrival = landing.entities.insert(std::move(node));
-        if (!arrival.inserted) throw std::logic_error("oracle: duplicate return");
-        const auto& entity = arrival.position->second;
-        appearances_.emplace(std::pair{target, id}, entity);
-        gameplay::detail::record_arrival(*ctx_, entity);
-        ctx_->use_level(level);
+        apply_levels(target);
+        at(target).last_active = time_;
+    }
+    const auto turned = trip ? gameplay::detail::finish_trip(*ctx_, party.front(), *trip)
+                             : gameplay::detail::return_arrival(*ctx_, party.front(), shared_spawn(), shared_yaw());
+    settle_party(target, party, turned);
+    ctx_->use_level(from);
+}
+
+void Oracle::settle_party(DimensionId level, Party& party, float turned) {
+    auto& lv = at(level);
+    const auto lead = party.front().id;
+    for (auto& member : party) {
+        const auto id = member.id;
+        if (id != lead) gameplay::detail::travel::ride_along(lv.entities.at(lead), member, turned);
+        if (member.kind != EntityKind::item) {
+            gameplay::detail::travel::enter_level(member, level);
+            gameplay::detail::order_mob(lv.presences, lv.section_occupants(), member, member.position, true);
+        }
+        const auto [it, inserted] = lv.entities.emplace(id, std::move(member));
+        if (!inserted) throw std::logic_error("oracle: duplicate traveller");
+        appearances_.emplace(std::pair{level, id}, it->second);
+        gameplay::detail::record_arrival(*ctx_, it->second);
     }
 }
 
@@ -1986,14 +2020,10 @@ void Oracle::accept_nether_arrivals() {
     auto& world = at(target);
     world.last_active = time_;
     ctx_->begin_root(Phase::chunks, 1);
-    for (auto& [traveller, trip] : nether_arrivals_) {
+    for (auto& [party, trip] : nether_arrivals_) {
         if (!trip.search.nearest()) find_portal(target, trip.search);
-        gameplay::detail::finish_trip(*ctx_, traveller, trip);
-        const auto id = traveller.id;
-        const auto [it, inserted] = world.entities.emplace(id, std::move(traveller));
-        if (!inserted) throw std::logic_error("oracle: duplicate Nether traveller");
-        appearances_.emplace(std::pair{target, id}, it->second);
-        gameplay::detail::record_arrival(*ctx_, it->second);
+        const auto turned = gameplay::detail::finish_trip(*ctx_, party.front(), trip);
+        settle_party(target, party, turned);
     }
     nether_arrivals_.clear();
 }
@@ -2004,13 +2034,9 @@ void Oracle::accept_end_arrivals() {
     world.last_active = time_;
     ctx_->begin_root(Phase::chunks, 1);
     gameplay::detail::place_end_platform(*ctx_);
-    for (auto& traveller : end_arrivals_) {
-        gameplay::detail::end_arrival(traveller);
-        const auto id = traveller.id;
-        const auto [it, inserted] = world.entities.emplace(id, std::move(traveller));
-        if (!inserted) throw std::logic_error("oracle: duplicate traveller");
-        appearances_.emplace(std::pair{target, id}, it->second);
-        gameplay::detail::record_arrival(*ctx_, it->second);
+    for (auto& party : end_arrivals_) {
+        const auto turned = gameplay::detail::end_arrival(party.front());
+        settle_party(target, party, turned);
     }
     end_arrivals_.clear();
 }

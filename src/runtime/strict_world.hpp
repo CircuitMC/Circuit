@@ -269,12 +269,17 @@ private:
     void block_events();
     // Entries stay in the UUID index while in transit. No command or
     // checkpoint is admitted between the two level phases.
-    std::vector<std::unique_ptr<Entity>> end_arrivals;
+    // The traveller, then the creatures riding it.
+    using Party = std::vector<std::unique_ptr<Entity>>;
+    std::vector<Party> end_arrivals;
     void tick_entities();
     void accept_end_arrivals();
-    std::vector<std::pair<std::unique_ptr<Entity>, gameplay::detail::NetherTrip>> nether_arrivals;
+    std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals;
     void accept_nether_arrivals();
     void publish_traveller(std::unique_ptr<Entity> item);
+    [[nodiscard]] Party take_party(EntityId id);
+    void publish_party(Party party, float turned);
+    void change_level(EntityId id, bool& return_ready);
     void tick_block_entities();
 
     Tick now() const override;
