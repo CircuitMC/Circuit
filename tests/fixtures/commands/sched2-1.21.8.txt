@@ -1,0 +1,50 @@
+# sched2, Java 1.21.8, official server, 2026-12-23
+# "@" lines answer with the game time of the recording.
+> gamerule doDaylightCycle true
+< {translate:"commands.gamerule.set",with:["doDaylightCycle","true"]}
+> time set 0
+< {translate:"commands.time.set",with:[0]}
+> function t:dq
+< {translate:"commands.function.scheduled.single",with:["t:dq"]}
+< {extra:[" ","1"],text:"62"}
+@ schedule function t:dq 5t
+< {translate:"commands.schedule.created.function",with:[{"":"t:dq"},{"":5},{"":68L}]}
+. 10
+< {extra:[" ","6"],text:"68"}
+> function t:dq
+< {translate:"commands.function.scheduled.single",with:["t:dq"]}
+< {extra:[" ","14"],text:"75"}
+> setblock 0 -60 5 command_block{Command:"function t:dq",auto:1b}
+< {translate:"commands.setblock.success",with:[0,-60,5]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.scheduled.single",with:["t:dq"]}]}
+< {extra:[" ","16"],text:"77"}
+. 6
+@ schedule function t:many 3t
+< {translate:"commands.schedule.created.function",with:[{"":"t:many"},{"":3},{"":86L}]}
+. 10
+< "87"
+< "86"
+< "one"
+< "two"
+@ setblock 0 -60 7 command_block{Command:"schedule function t:tq 1t",auto:1b}
+< {translate:"commands.setblock.success",with:[0,-60,7]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.schedule.created.function",with:[{"":"t:tq"},{"":1},{"":97L}]}]}
+. 8
+< "97"
+> data get block 0 -60 7 LastOutput
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":7},{extra:[{"":"{"},{color:"aqua",text:"extra"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"with"},{"":": "},{"":"["},{"":"\""},{color:"green",text:"t:tq"},{"":"\""},{"":", "},{color:"gold",text:"1"},{"":", "},{color:"gold",text:"97"},{color:"red",text:"L"},{"":"]"},{"":", "},{color:"aqua",text:"translate"},{"":": "},{"":"\""},{color:"green",text:"commands.schedule.created.function"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"text"},{"":": "},{"":"\""},{color:"green",text:"[12:10:29] "},{"":"\""},{"":"}"}],text:""}]}
+> data get block 0 -60 7 SuccessCount
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":7},{extra:[{color:"gold",text:"1"}],text:""}]}
+@ execute in minecraft:the_nether run schedule function t:who 2t
+= 1 108
+< {translate:"commands.schedule.created.function",with:[{"":"t:who"},{"":2},{"":108L}]}
+< "nobody"
+< "[0.0d,-60.0d,0.0d]"
+. 6
+> setworldspawn 3 -60 7
+< {translate:"commands.setworldspawn.success",with:[{"":3},{"":-60},{"":7},{"":0f}]}
+@ schedule function t:who 2t
+< {translate:"commands.schedule.created.function",with:[{"":"t:who"},{"":2},{"":117L}]}
+. 6
+< "nobody"
+< "[3.0d,-60.0d,7.0d]"

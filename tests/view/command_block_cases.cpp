@@ -177,6 +177,56 @@ CIRCUIT_TEST("disabled command blocks and player editors never inherit authority
     }
 }
 
+CIRCUIT_TEST("command text that NBT cannot hold never reaches a command block") {
+    const auto repeat = [](std::string_view unit, std::size_t count) {
+        std::string out;
+        while (count-- > 0) out += unit;
+        return out;
+    };
+    // 32,767 UTF-16 units fit the packet, but an NBT string holds 65,535
+    // bytes of modified UTF-8, where a supplementary character takes six.
+    const auto wide = repeat("\u754c", 21845), over = wide + "\u754c", astral = repeat("\U0001F600", 10923);
+    for (auto id : versions) {
+        Machine m(id);
+        m.step({PlayerPresence{alice, {2.5, 7., 3.5}}, PlayerMode{alice, 1}, BindPlayerName{alice, "Alice"}, m.cell(start, "command_block")});
+        const auto edit = [&](std::string text) {
+            m.step({EditCommandBlock{alice, start, CommandBlockMode::redstone, std::move(text), true, false, false}});
+            return m.memory().command;
+        };
+        require(edit(wide) == wide, "the longest text that fits");
+        m.save();
+        require(edit(over) == wide && edit(astral) == wide && edit(repeat("\u754c", 32767)) == wide, "longer texts leave the block as it was");
+        require(edit(repeat("a", 32767)).size() == 32767, "ASCII text is limited by its length alone");
+
+        // The same limit for text that a command writes.
+        for (const auto& text : {over, astral}) {
+            auto data = circuit::protocol::nbt::Tag::compound();
+            data.set("id", circuit::protocol::nbt::Tag::string("minecraft:command_block"));
+            data.set("Command", circuit::protocol::nbt::Tag::string(text));
+            require(!host::read_command_data(data, m.bundle.protocol) && !host::changed_command_data(data, m.bundle.protocol), "command data");
+        }
+        auto named = circuit::protocol::nbt::Tag::compound();
+        named.set("id", circuit::protocol::nbt::Tag::string("minecraft:command_block"));
+        named.set("CustomName", circuit::protocol::nbt::Tag::string('"' + over + '"'));
+        require(!host::read_command_data(named, m.bundle.protocol), "a name NBT cannot hold");
+        named.set("CustomName", circuit::protocol::nbt::Tag::string("\"x\""));
+        named.set("LastOutput", circuit::protocol::nbt::Tag::string('"' + over + '"'));
+        require(!host::read_command_data(named, m.bundle.protocol), "an output NBT cannot hold");
+
+        // Literals inside one command.
+        const auto run = [&](const std::string& text) {
+            m.step({EditCommandBlock{alice, start, CommandBlockMode::automatic, text, true, false, true}});
+            m.step();
+        };
+        run("say " + repeat("\u754c", 21840));
+        require(m.memory().success == 1, "a long message is sent");
+        run("say " + repeat("\U0001F600", 10920));
+        run("data modify storage probe:long text set value \"" + repeat("\U0001F600", 10910) + "\"");
+        run("data modify storage probe:long text set value \"" + repeat("\u754c", 21800) + "\"");
+        m.save();
+    }
+}
+
 CIRCUIT_TEST("chain storage writes are visible to the next member in the same scheduled root") {
     for (auto id : versions) {
         Machine m(id);
@@ -306,7 +356,9 @@ CIRCUIT_TEST("forked block commands count successful executions and keep distinc
                 m.cell({3, 12, 2}, R"(chain_command_block[facing=east]{auto:1b,Command:"execute if entity @a run gamerule randomTickSpeed 1"})"),
                 m.cell({4, 12, 2}, R"(chain_command_block[facing=east]{auto:1b,Command:"execute as @a run return fail"})")});
         const auto& effects = m.strict->block_effects();
-        require(effects.messages.size() == 2 && effects.messages.front().audience == std::vector{alice} &&
+        // Operators also read the game rule that the second block changed.
+        require(std::ranges::count(effects.messages, false, &rt::BlockMessage::operators) == 2 &&
+                effects.messages.size() == 3 && effects.messages.front().audience == std::vector{alice} &&
                 effects.rules.size() == 1 && effects.rules.front().value == 1 && !m.memory({4, 12, 2}).success,
                 "position selection starts at the block, a guard runs once, and failures do not count");
     }
@@ -853,6 +905,50 @@ CIRCUIT_TEST("command blocks prime triggers, filter previous results and publish
         run(11, "scoreboard players get Alice points", 19, true);
         run(12, "scoreboard players get Alice rank", 2, true);
         run(13, "scoreboard players set Alice points 7", 0, false);
+    }
+}
+
+// tests/fixtures/commands/output-*.txt: "[cb: Set the time to 1002]" in gray
+// italics, unless commandBlockOutput or sendCommandFeedback is off.
+CIRCUIT_TEST("operators read the changes a command block reports under its name") {
+    constexpr BlockPos far{5, 8, 2};
+    for (auto id : versions) {
+        const auto lines = [](Machine& m) {
+            std::vector<std::string> out;
+            for (const auto& message : m.strict->block_effects().messages) {
+                if (!message.operators) continue;
+                require(message.broadcast, "an operator line goes to every operator");
+                circuit::protocol::Reader in(message.packet);
+                (void)in.varint();
+                const auto tag = circuit::protocol::nbt::read_network(in);
+                require(tag && tag->find("color")->text() == "gray" && tag->find("translate")->text() == "chat.type.admin", "admin line");
+                const auto& with = *tag->find("with");
+                const auto name = with.items()[0].type() == circuit::protocol::nbt::TagType::string ? with.items()[0].text()
+                                : with.items()[0].find("") ? with.items()[0].find("")->text()
+                                                              : with.items()[0].find("text")->text();
+                out.push_back(std::string(name) + " " + std::string(with.items()[1].find("translate")->text()));
+            }
+            return out;
+        };
+        Machine m(id);
+        const auto named = std::string(id).contains("1.21.4") ? R"('"cb"')" : R"("cb")";
+        m.step({m.cell(start, std::format(R"(command_block{{auto:1b,Command:"time set 1002",CustomName:{}}})", named))});
+        require(lines(m) == std::vector<std::string>{"cb commands.time.set"}, "named block");
+        const auto output = host::command_block_data(m.memory(), m.bundle.protocol, start);
+        const auto* kept = output.find("LastOutput");
+        require(kept && (m.bundle.protocol == 772
+                    ? kept->find("extra")->items()[0].find("translate")->text() == "commands.time.set"
+                    : kept->text() == R"({"extra":[{"translate":"commands.time.set","with":[1002]}],"text":""})"),
+                "the block keeps the message, without the wall clock");
+        m.step({m.cell(link, R"(command_block{auto:1b,Command:"setblock ~ ~1 ~ stone"})")});
+        require(lines(m) == std::vector<std::string>{"@ commands.setblock.success"}, "unnamed block");
+        m.step({m.cell(tail, R"(command_block{auto:1b,Command:"setblock ~ ~1 ~ nonsense"})")});
+        require(lines(m).empty(), "a failure is not reported");
+        for (const auto* rule : {"commandBlockOutput", "sendCommandFeedback"}) {
+            m.step({SetGameRule{rule, 0}, m.cell(far, R"(command_block{auto:1b,Command:"time set 5"})")});
+            require(lines(m).empty(), rule);
+            m.step({SetGameRule{rule, 1}, m.cell(far, "air")});
+        }
     }
 }
 } // namespace

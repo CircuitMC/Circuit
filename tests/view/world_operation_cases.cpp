@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The commands of replay tag 303 against conversations with official servers.
+#include "command_exchange.hpp"
+#include "../../src/server/anvil_schedule.hpp"
+
+namespace circuit::test::exchange {
+namespace {
+void both(const std::string& name) {
+    for (const bool modern : {false, true}) {
+        const auto data = content(modern);
+        if (!data) continue;
+        const std::string version = modern ? "1.21.8" : "1.21.4";
+        Server server(("java-" + version).c_str(), data);
+        replay(server, name + "-" + version);
+    }
+}
+
+CIRCUIT_TEST("tag answers, stores and refuses like the official servers") { both("tag"); }
+CIRCUIT_TEST("random draws the official sequences of a seed") { both("random"); }
+CIRCUIT_TEST("ride mounts, dismounts and refuses like the official servers") { both("ride"); }
+CIRCUIT_TEST("damage hurts players and mobs like the official servers") { both("damage"); }
+CIRCUIT_TEST("damage gives every damage type its official message") {
+    both("dtypes");
+    both("dtypes2");
+}
+CIRCUIT_TEST("schedule plans, replaces and clears functions like the official servers") { both("schedule"); }
+CIRCUIT_TEST("scheduled functions run at the official ticks") { both("sched2"); }
+CIRCUIT_TEST("clone copies and refuses like the official servers") { both("clone"); }
+CIRCUIT_TEST("clone updates its target like the official servers") { both("clone2"); }
+CIRCUIT_TEST("fillbiome fills cells and refuses like the official servers") { both("fillbiome"); }
+CIRCUIT_TEST("spreadplayers places targets like the official servers") { both("spread"); }
+CIRCUIT_TEST("spreadplayers picks the official ground") { both("spread2"); }
+CIRCUIT_TEST("enchant adds levels and refuses like the official servers") { both("enchant"); }
+CIRCUIT_TEST("entity selectors match and fail like the official servers") { both("selectors"); }
+CIRCUIT_TEST("text components resolve selectors, scores and data") { both("text"); }
+CIRCUIT_TEST("SNBT values parse and fail like the official servers") { both("snbt"); }
+CIRCUIT_TEST("unusual SNBT literals parse and fail like the official servers") { both("snbt2"); }
+CIRCUIT_TEST("commands of earlier releases answer in the official words") { both("replies"); }
+CIRCUIT_TEST("scoreboard criteria count like the official servers") { both("criteria"); }
+CIRCUIT_TEST("scoreboard, team, trigger and bossbar reply in the official words") { both("score"); }
+CIRCUIT_TEST("debug, perf and version answer like the official servers") { both("profile"); }
+CIRCUIT_TEST("command blocks keep the official output") { both("output"); }
+CIRCUIT_TEST("entity tags survive death, travel and conversion like the official servers") { both("life"); }
+CIRCUIT_TEST("random sequences belong to one dimension and restart like the official servers") { both("seq2"); }
+CIRCUIT_TEST("the schedule of an official level.dat reads and writes back unchanged") {
+    for (const auto* version : {"1.21.4", "1.21.8"}) {
+        std::ifstream file(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/schedule-level-" + version + ".txt");
+        std::string line, hex;
+        while (std::getline(file, line)) if (!line.starts_with('#')) hex += line;
+        std::vector<std::byte> bytes{std::byte{9}};
+        for (std::size_t i = 0; i + 1 < hex.size(); i += 2)
+            bytes.push_back(static_cast<std::byte>(std::stoi(hex.substr(i, 2), nullptr, 16)));
+        circuit::protocol::Reader in(bytes);
+        const auto list = protocol::nbt::read_network(in);
+        require(list && !in.remaining() && list->items().size() == 5, "fixture");
+        const auto schedule = server::anvil::read_schedule(*list);
+        require(schedule && schedule->entries().size() == 5 && schedule->entries()[1].tag && schedule->entries()[1].id == "t:tag" &&
+                schedule->entries()[4].id == "t:who", "entries in firing order");
+        require(snbt(server::anvil::write_schedule(*schedule)) == snbt(*list), version);
+        auto broken = Tag::list(TagType::compound);
+        broken.push(Tag::compound());
+        require(!server::anvil::read_schedule(broken), "a malformed entry is an error");
+    }
+}
+
+CIRCUIT_TEST("an editor hears that a command block cannot hold the text") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        Server server(version);
+        const auto edit = [&](std::size_t count) {
+            std::string text;
+            while (count-- > 0) text += "\u754c";
+            server.network.receive(server.id, server.play("set_command_block").position({0, -60, 3}).string(text, 32767).varint(2).u8(1).take());
+            server.tick(2);
+            auto lines = server.messages();
+            // Opening the editor sends the block's data.
+            server.network.receive(server.id, server.play("use_item_on").varint(0).position({0, -60, 3}).varint(1).f32(.5f).f32(1).f32(.5f)
+                .boolean(false).boolean(false).varint(1).take());
+            server.tick(2);
+            (void)server.messages();
+            return lines;
+        };
+        (void)server.command("gamemode creative");
+        (void)server.command("setblock 0 -60 3 command_block");
+        const auto saved = edit(21845);
+        require(saved.size() == 1 && saved[0].contains("advMode.setCommand.success") && saved[0].size() > 65535,
+                std::format("the longest text is saved: {} {}", saved.size(), saved.empty() ? "" : saved[0].substr(0, 200)));
+        const auto refused = edit(21846);
+        require(refused.size() == 1 && refused[0].contains("too long"), "a longer one is refused with a reason");
+        require(edit(32767) == refused, "and so is the longest that the packet carries");
+        // Quotes double in the reply to a query, past what one string can hold.
+        const auto quotes = std::string(32700, '"');
+        server.network.receive(server.id, server.play("set_command_block").position({0, -60, 3}).string(quotes, 32767).varint(2).u8(1).take());
+        server.tick(2);
+        (void)server.messages();
+        require(server.command("data get block 0 -60 3 Command").size() == 1, "a long answer arrives or says why not");
+    }
+}
+
+CIRCUIT_TEST("the sender hears when a schedule limit refuses a command") {
+    const auto data = content(true);
+    if (!data) return;
+    Server server("java-1.21.8", data);
+    for (std::size_t i = 0; i < contracts::max_scheduled_functions; ++i) {
+        const auto lines = server.command(std::format("schedule function t:say {}t append", 1000000 + i));
+        require(lines.size() == 1 && lines[0].contains("commands.schedule.created.function"), "within the limit");
+    }
+    const auto refused = server.command("schedule function t:say 9000000t append");
+    require(refused.size() == 1 && refused[0].contains("red"), "one past the limit is refused aloud");
+    const auto cleared = server.command("schedule clear t:say");
+    require(cleared.size() == 1 && cleared[0].contains("4096"), "nothing was dropped");
+}
+} // namespace
+} // namespace circuit::test::exchange

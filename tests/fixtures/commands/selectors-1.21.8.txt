@@ -1,0 +1,467 @@
+# selectors, Java 1.21.8, official server, 2026-12-23
+> tp @s 0.5 -60 0.5 30 10
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> summon pig 2.5 -60 0.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=2.5,y=-60,z=0.5] add a
+< {translate:"commands.tag.add.success.single",with:[{"":"a"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=2.5,y=-60,z=0.5] add b
+< {translate:"commands.tag.add.success.single",with:[{"":"b"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> summon pig 4.5 -60 0.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=4.5,y=-60,z=0.5] add a
+< {translate:"commands.tag.add.success.single",with:[{"":"a"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> summon zombie 8.5 -60 0.5 {NoAI:1b,Rotation:[90f,0f]}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie,x=8.5,y=-60,z=0.5] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon armor_stand -3.5 -60 0.5 {Tags:["s"],CustomName:'"Bob"'}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:"\"Bob\"",uuid:U},insertion:U,text:"\"Bob\""}]}
+> summon item 6.5 -60 6.5 {Item:{id:"stone",count:1},Age:-32768,PickupDelay:32767}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+> scoreboard objectives add o1 dummy
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"o1"},text:"o1"}]}]}
+> scoreboard objectives add o2 dummy
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"o2"},text:"o2"}]}]}
+> scoreboard players set @s o1 5
+< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"o1"},text:"o1"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":5}]}
+> scoreboard players set @e[tag=a] o1 3
+< {translate:"commands.scoreboard.players.set.success.multiple",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"o1"},text:"o1"}]},{"":2},{"":3}]}
+> team add red
+< {translate:"commands.team.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"red"},insertion:"red",text:"red"}]}]}
+> team add blue
+< {translate:"commands.team.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"blue"},insertion:"blue",text:"blue"}]}]}
+> team join red @s
+< {translate:"commands.team.join.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},extra:["","alice",""],hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:""},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"red"},insertion:"red",text:"red"}]}]}
+> team join blue @e[tag=z]
+< {translate:"commands.team.join.success.single",with:[{extra:[{"":""},{translate:"entity.minecraft.zombie"},{"":""}],hover_event:{action:"show_text",value:"3d2296ce-271d-49e8-bf77-31b9430a0cb1"},insertion:U,text:""},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"blue"},insertion:"blue",text:"blue"}]}]}
+> advancement grant @s only minecraft:story/root
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{color:"green",translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.root.description"}],translate:"advancements.story.root.title"}},translate:"advancements.story.root.title"}]},{click_event:{action:"suggest_command",command:"/tell alice "},extra:["","alice",""],hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:""}]}
+> execute if entity @e
+< {translate:"commands.execute.conditional.pass_count",with:[6]}
+> execute if entity @a
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @p
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @r
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @s
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @n
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[]
+< {translate:"commands.execute.conditional.pass_count",with:[6]}
+> execute if entity @e[type=pig]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[type=!pig]
+< {translate:"commands.execute.conditional.pass_count",with:[4]}
+> execute if entity @e[type=!pig,type=!zombie]
+< {translate:"commands.execute.conditional.pass_count",with:[3]}
+> execute if entity @e[type=pig,type=pig]
+< {color:"red",extra:[{translate:"argument.entity.options.inapplicable",with:["type"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[type=pig,type=pig]"},color:"gray",extra:[{"":"..."},{"":"e=pig,type"},{color:"red",text:"=pig]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[type=pig,type=!pig]
+< {color:"red",extra:[{translate:"argument.entity.options.inapplicable",with:["type"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[type=pig,type=!pig]"},color:"gray",extra:[{"":"..."},{"":"e=pig,type"},{color:"red",text:"=!pig]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[type=#minecraft:zombies]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[type=#minecraft:undead]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[type=!#minecraft:undead]
+< {translate:"commands.execute.conditional.pass_count",with:[5]}
+> execute if entity @e[type=#minecraft:nope]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[type=nope]
+< {color:"red",extra:[{translate:"argument.entity.options.type.invalid",with:["minecraft:nope"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[type=nope]"},color:"gray",extra:[{"":"..."},{"":"y @e[type="},{color:"red",text:"nope]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[type=minecraft:pig]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=a]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=!a]
+< {translate:"commands.execute.conditional.pass_count",with:[4]}
+> execute if entity @e[tag=a,tag=b]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[tag=a,tag=!b]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[tag=]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=!]
+< {translate:"commands.execute.conditional.pass_count",with:[4]}
+> execute if entity @e[name=Bob]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[name=!Bob]
+< {translate:"commands.execute.conditional.pass_count",with:[6]}
+> execute if entity @e[name="Bob"]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[name=alice]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[name=Pig]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[name=Stone]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[name=!Bob,name=!alice]
+< {translate:"commands.execute.conditional.pass_count",with:[5]}
+> execute if entity @e[name=Bob,name=Bob]
+< {color:"red",extra:[{translate:"argument.entity.options.inapplicable",with:["name"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[name=Bob,name=Bob]"},color:"gray",extra:[{"":"..."},{"":"e=Bob,name"},{color:"red",text:"=Bob]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[name=]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[name="a b"]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[distance=..3]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[distance=2]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[distance=2..4]
+< {translate:"commands.execute.conditional.pass_count",with:[3]}
+> execute if entity @e[distance=4..]
+< {translate:"commands.execute.conditional.pass_count",with:[4]}
+> execute if entity @e[distance=-1]
+< {color:"red",extra:[{translate:"argument.entity.options.distance.negative"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[distance=-1]"},color:"gray",extra:[{"":"..."},{"":"[distance="},{color:"red",text:"-1]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[distance=5..2]
+< {color:"red",extra:[{translate:"argument.range.swapped"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[distance=5..2]"},color:"gray",extra:[{"":"..."},{"":"[distance="},{color:"red",text:"5..2]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[distance=..]
+< {color:"red",extra:[{translate:"argument.range.empty"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[distance=..]"},color:"gray",extra:[{"":"..."},{"":"[distance="},{color:"red",text:"..]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[distance=2.0..2.5]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[distance=1,distance=2]
+< {color:"red",extra:[{translate:"argument.entity.options.inapplicable",with:["distance"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[distance=1,distance=2]"},color:"gray",extra:[{"":"..."},{"":"1,distance"},{color:"red",text:"=2]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[x=0,distance=..3]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[x=0,y=-60,z=0,dx=3,dy=1,dz=1]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[dx=3]
+< {translate:"commands.execute.conditional.pass_count",with:[3]}
+> execute if entity @e[dx=-5]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[dy=0]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[dz=6,dx=6]
+< {translate:"commands.execute.conditional.pass_count",with:[4]}
+> execute if entity @e[x=2.5]
+< {translate:"commands.execute.conditional.pass_count",with:[6]}
+> execute if entity @e[x=~1]
+< {color:"red",extra:[{translate:"parsing.double.expected"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[x=~1]"},color:"gray",extra:[{"":"..."},{"":"tity @e[x="},{color:"red",text:"~1]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[x=2,x=3]
+< {color:"red",extra:[{translate:"argument.entity.options.inapplicable",with:["x"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[x=2,x=3]"},color:"gray",extra:[{"":"..."},{"":"y @e[x=2,x"},{color:"red",text:"=3]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[dx=1.5]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[dx=x]
+< {color:"red",extra:[{translate:"parsing.double.expected"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[dx=x]"},color:"gray",extra:[{"":"..."},{"":"ity @e[dx="},{color:"red",text:"x]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[limit=2]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[limit=0]
+< {color:"red",extra:[{translate:"argument.entity.options.limit.toosmall"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[limit=0]"},color:"gray",extra:[{"":"..."},{"":" @e[limit="},{color:"red",text:"0]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[limit=-1]
+< {color:"red",extra:[{translate:"argument.entity.options.limit.toosmall"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[limit=-1]"},color:"gray",extra:[{"":"..."},{"":" @e[limit="},{color:"red",text:"-1]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[limit=2,limit=3]
+< {color:"red",extra:[{translate:"argument.entity.options.inapplicable",with:["limit"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[limit=2,limit=3]"},color:"gray",extra:[{"":"..."},{"":"it=2,limit"},{color:"red",text:"=3]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[limit=2,sort=nearest]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[sort=furthest,limit=1]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[sort=random,limit=1]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[sort=arbitrary,limit=1]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[sort=up]
+< {color:"red",extra:[{translate:"argument.entity.options.sort.irreversible",with:["up"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[sort=up]"},color:"gray",extra:[{"":"..."},{"":"y @e[sort="},{color:"red",text:"up]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @s[limit=1]
+< {color:"red",extra:[{translate:"argument.entity.options.inapplicable",with:["limit"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @s[limit=1]"},color:"gray",extra:[{"":"..."},{"":"y @s[limit"},{color:"red",text:"=1]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @s[sort=nearest]
+< {color:"red",extra:[{translate:"argument.entity.options.inapplicable",with:["sort"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @s[sort=nearest]"},color:"gray",extra:[{"":"..."},{"":"ty @s[sort"},{color:"red",text:"=nearest]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @p[limit=2]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @a[limit=1]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @r[limit=2]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @n[limit=2]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @n[type=pig]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @n[sort=furthest]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @p[type=pig]
+< {color:"red",extra:[{translate:"argument.entity.options.inapplicable",with:["type"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @p[type=pig]"},color:"gray",extra:[{"":"..."},{"":"ty @p[type"},{color:"red",text:"=pig]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @a[type=pig]
+< {color:"red",extra:[{translate:"argument.entity.options.inapplicable",with:["type"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @a[type=pig]"},color:"gray",extra:[{"":"..."},{"":"ty @a[type"},{color:"red",text:"=pig]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @s[type=player]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @r[type=pig]
+< {color:"red",extra:[{translate:"argument.entity.options.inapplicable",with:["type"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @r[type=pig]"},color:"gray",extra:[{"":"..."},{"":"ty @r[type"},{color:"red",text:"=pig]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @a[level=0]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @a[level=1..]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @a[level=..5]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @a[level=-1]
+< {color:"red",extra:[{translate:"argument.entity.options.level.negative"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @a[level=-1]"},color:"gray",extra:[{"":"..."},{"":" @a[level="},{color:"red",text:"-1]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[level=0]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @a[gamemode=survival]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @a[gamemode=!survival]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @a[gamemode=creative]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @a[gamemode=foo]
+< {color:"red",extra:[{translate:"argument.entity.options.mode.invalid",with:["foo"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @a[gamemode=foo]"},color:"gray",extra:[{"":"..."},{"":"[gamemode="},{color:"red",text:"foo]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @a[gamemode=!creative,gamemode=!spectator]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @a[gamemode=survival,gamemode=survival]
+< {color:"red",extra:[{translate:"argument.entity.options.inapplicable",with:["gamemode"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @a[gamemode=survival,gamemode=survival]"},color:"gray",extra:[{"":"..."},{"":"l,gamemode"},{color:"red",text:"=survival]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[gamemode=survival]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[x_rotation=0]
+< {translate:"commands.execute.conditional.pass_count",with:[5]}
+> execute if entity @e[x_rotation=10]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[y_rotation=30]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[y_rotation=90]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[y_rotation=60..120]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[y_rotation=170..-170]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[y_rotation=100..80]
+< {translate:"commands.execute.conditional.pass_count",with:[5]}
+> execute if entity @e[x_rotation=5..15]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[y_rotation=390]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[scores={o1=5}]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[scores={o1=3..}]
+< {translate:"commands.execute.conditional.pass_count",with:[3]}
+> execute if entity @e[scores={o1=..4}]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[scores={}]
+< {translate:"commands.execute.conditional.pass_count",with:[6]}
+> execute if entity @e[scores={o1=3..,o2=1}]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[scores={nope=1}]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[scores={o1=5},scores={o1=5}]
+< {color:"red",extra:[{translate:"argument.entity.options.inapplicable",with:["scores"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[scores={o1=5},scores={o1=5}]"},color:"gray",extra:[{"":"..."},{"":"=5},scores"},{color:"red",text:"={o1=5}]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[scores={o1=5..3}]
+< {color:"red",extra:[{translate:"argument.range.swapped"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[scores={o1=5..3}]"},color:"gray",extra:[{"":"..."},{"":"cores={o1="},{color:"red",text:"5..3}]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[scores={o1}]
+< {color:"red",extra:[{translate:"parsing.expected",with:["="]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[scores={o1}]"},color:"gray",extra:[{"":"..."},{"":"scores={o1"},{color:"red",text:"}]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[scores=5]
+< {color:"red",extra:[{translate:"parsing.expected",with:["{"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[scores=5]"},color:"gray",extra:[{"":"..."},{"":"@e[scores="},{color:"red",text:"5]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[team=red]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[team=!red]
+< {translate:"commands.execute.conditional.pass_count",with:[5]}
+> execute if entity @e[team=]
+< {translate:"commands.execute.conditional.pass_count",with:[4]}
+> execute if entity @e[team=!]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[team=blue,type=zombie]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[team=nope]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[team=!red,team=!blue]
+< {translate:"commands.execute.conditional.pass_count",with:[4]}
+> execute if entity @e[team=red,team=red]
+< {color:"red",extra:[{translate:"argument.entity.options.inapplicable",with:["team"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[team=red,team=red]"},color:"gray",extra:[{"":"..."},{"":"m=red,team"},{color:"red",text:"=red]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @a[advancements={minecraft:story/root=true}]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @a[advancements={minecraft:story/root=false}]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @a[advancements={minecraft:story/root={crafting_table=true}}]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @a[advancements={story/mine_stone=true}]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @a[advancements={nope:x=true}]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @a[advancements={}]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[advancements={minecraft:story/root=true}]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @a[advancements={minecraft:story/root=maybe}]
+< {color:"red",extra:[{translate:"parsing.bool.invalid",with:["maybe"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @a[advancements={minecraft:story/root=maybe}]"},color:"gray",extra:[{"":"..."},{"":"tory/root="},{color:"red",text:"maybe}]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[nbt={NoAI:1b}]
+< {translate:"commands.execute.conditional.pass_count",with:[3]}
+> execute if entity @e[nbt=!{NoAI:1b}]
+< {translate:"commands.execute.conditional.pass_count",with:[3]}
+> execute if entity @e[nbt={Tags:["a"]}]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[nbt={Tags:["b","a"]}]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[nbt={Tags:[]}]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[nbt={}]
+< {translate:"commands.execute.conditional.pass_count",with:[6]}
+> execute if entity @e[nbt={Item:{id:"minecraft:stone"}}]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[nbt={NoAI:1b},nbt=!{Tags:["b"]}]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[nbt={NoAI:1}]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[nbt=5]
+< {color:"red",extra:[{translate:"argument.nbt.expected.compound"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[nbt=5]"},color:"gray",extra:[{"":"..."},{"":"y @e[nbt=5"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @a[nbt={SelectedItemSlot:0}]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[predicate=t:pig]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[predicate=!t:pig]
+< {translate:"commands.execute.conditional.pass_count",with:[4]}
+> execute if entity @e[predicate=t:nope]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[predicate=]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @x
+< {color:"red",extra:[{translate:"argument.entity.selector.unknown",with:["@x"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @x"},color:"gray",extra:[{"":"..."},{"":"f entity @"},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @
+< {color:"red",extra:[{translate:"argument.entity.selector.missing"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @"},color:"gray",extra:[{"":"..."},{"":"f entity @"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[
+< {color:"red",extra:[{translate:"argument.entity.options.unterminated"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e["},color:"gray",extra:[{"":"..."},{"":"entity @e["},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[type
+< {color:"red",extra:[{translate:"argument.entity.options.valueless",with:["type"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[type"},color:"gray",extra:[{"":"..."},{"":"entity @e["},{color:"red",text:"type",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[type=
+< {color:"red",extra:[{translate:"argument.entity.options.type.invalid",with:["minecraft:"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[type="},color:"gray",extra:[{"":"..."},{"":"y @e[type="},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[type=pig
+< {color:"red",extra:[{translate:"argument.entity.options.unterminated"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[type=pig"},color:"gray",extra:[{"":"..."},{"":"e[type=pig"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[type=pig,
+< {color:"red",extra:[{translate:"argument.entity.options.unterminated"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[type=pig,"},color:"gray",extra:[{"":"..."},{"":"[type=pig,"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[type=pig,]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[foo=1]
+< {color:"red",extra:[{translate:"argument.entity.options.unknown",with:["foo"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[foo=1]"},color:"gray",extra:[{"":"..."},{"":"entity @e["},{color:"red",text:"foo=1]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[ type = pig ]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[type=pig, tag=a]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[type=pig]x
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e[type=pig]x"},color:"gray",extra:[{"":"..."},{"":"[type=pig]"},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity alice
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity ALICE
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity nobody
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity 00000000-0000-0000-0000-000000000001
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity 0-0-0-0-1
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity *
+< {color:"red",extra:[{translate:"argument.entity.invalid"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity *"},color:"gray",extra:[{"":"..."},{"":"if entity "},{color:"red",text:"*",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @e[distance=..3,type=armor_stand,limit=1,sort=nearest,tag=s,name=Bob]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @a[tag=!x,limit=1,name=alice,gamemode=!creative,level=0..]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e [type=pig]
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute if entity @e [type=pig]"},color:"gray",extra:[{"":"..."},{"":"entity @e "},{color:"red",text:"[type=pig]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tag @s add aaa
+< {translate:"commands.tag.add.success.single",with:[{"":"aaa"},{click_event:{action:"suggest_command",command:"/tell alice "},extra:["","alice",""],hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:""}]}
+> execute as @e[type=pig,sort=furthest] run tag @s list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{"":1},{color:"green",text:"a"}]}
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{"":2},{extra:[{color:"green",text:"a"},{color:"gray",text:", "},{color:"green",text:"b"}],text:""}]}
+> execute as @e[sort=nearest,limit=3] run tag @s list
+< {translate:"commands.tag.list.single.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},extra:["","alice",""],hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:""},{"":1},{color:"green",text:"aaa"}]}
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{"":2},{extra:[{color:"green",text:"a"},{color:"gray",text:", "},{color:"green",text:"b"}],text:""}]}
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{"":1},{color:"green",text:"a"}]}
+> execute at @e[type=zombie] run tag @e[sort=nearest,limit=2] list
+< {translate:"commands.tag.list.multiple.success",with:[{"":2},{"":2},{extra:[{color:"green",text:"a"},{color:"gray",text:", "},{color:"green",text:"z"}],text:""}]}
+> execute as @e[type=pig,limit=1,sort=furthest] at @s run tag @n[distance=0.1..] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{"":2},{extra:[{color:"green",text:"a"},{color:"gray",text:", "},{color:"green",text:"b"}],text:""}]}
+> tag @e[type=pig,limit=1] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{"":2},{extra:[{color:"green",text:"a"},{color:"gray",text:", "},{color:"green",text:"b"}],text:""}]}
+> execute if entity @e[type=pig]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute unless entity @e[type=pig]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail_count",with:[2]}],text:""}
+> execute if entity @e[type=cow]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute unless entity @e[type=cow]
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> gamemode creative @e
+< {color:"red",extra:[{translate:"argument.player.entities"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/gamemode creative @e"},color:"gray",extra:[{color:"red",text:"gamemode creative @e",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> effect give @e[type=pig] speed 1
+< {translate:"commands.effect.give.success.multiple",with:[{translate:"effect.minecraft.speed"},{"":2},{"":1}]}
+> give @e stone
+< {color:"red",extra:[{translate:"argument.player.entities"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/give @e stone"},color:"gray",extra:[{color:"red",text:"give @e stone",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @a[name=nobody] stone
+< {color:"red",extra:[{translate:"argument.entity.notfound.player"}],text:""}
+> give @e[type=player] stone
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hover_event:{action:"show_item",count:1,id:"minecraft:stone"},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.stone"}],text:""}]},{click_event:{action:"suggest_command",command:"/tell alice "},extra:["","alice",""],hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:""}]}
+> teleport @e[type=pig] ~ ~ ~ ~ ~
+< {translate:"commands.teleport.success.location.multiple",with:[{"":2},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> msg @a[distance=..5] hi
+< D:undefined:"hi":{click_event:{action:"suggest_command",command:"/tell alice "},extra:["","alice",""],hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:""}:{click_event:{action:"suggest_command",command:"/tell alice "},extra:["","alice",""],hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:""}
+< D:undefined:"hi":{click_event:{action:"suggest_command",command:"/tell alice "},extra:["","alice",""],hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:""}
+> clear @p
+< {translate:"commands.clear.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},extra:["","alice",""],hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:""}]}
+> team join red @e[type=pig]
+< {translate:"commands.team.join.success.multiple",with:[{"":2},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"red"},insertion:"red",text:"red"}]}]}
+> kill @e[type=armor_stand,name=Bob]
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> execute if entity @e[type=pig]
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+% bob msg @e hi
+% bob msg @a hi
+% bob msg alice hi
+< D:undefined:"hi":{click_event:{action:"suggest_command",command:"/tell bob "},hover_event:{action:"show_entity",id:"minecraft:player",name:"bob",uuid:U},insertion:"bob",text:"bob"}
+% op1 msg @a hi
+% op2 msg @a hi
+< D:undefined:"hi":{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"}
+% bob me waves @a
+< D:undefined:"waves @a":{click_event:{action:"suggest_command",command:"/tell bob "},hover_event:{action:"show_entity",id:"minecraft:player",name:"bob",uuid:U},insertion:"bob",text:"bob"}
+> say @e[type=zombie] and @p @x @e[foo=1]
+< {color:"red",extra:[{translate:"argument.entity.options.unknown",with:["foo"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/say @e[type=zombie] and @p @x @e[foo=1]"},color:"gray",extra:[{"":"..."},{"":" @p @x @e["},{color:"red",text:"foo=1]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> say @e[type=cow] none
+< D:undefined:{extra:[""," none"],text:""}:{click_event:{action:"suggest_command",command:"/tell alice "},extra:["","alice",""],hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:""}
+> say hi @e[type=zombie,
+< {color:"red",extra:[{translate:"argument.entity.options.unterminated"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/say hi @e[type=zombie,"},color:"gray",extra:[{"":"..."},{"":"pe=zombie,"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> say @
+< D:undefined:"@":{click_event:{action:"suggest_command",command:"/tell alice "},extra:["","alice",""],hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:""}

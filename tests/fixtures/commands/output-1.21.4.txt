@@ -1,0 +1,227 @@
+# output, Java 1.21.4, official server, 2026-12-23
+# "~" lines read LastOutput, which holds the wall clock and the tick of the recording.
+% bob help
+% op1 help
+% op2 help
+> gamerule commandBlockOutput true
+< {translate:"commands.gamerule.set",with:["commandBlockOutput","true"]}
+> time set 1000
+< {translate:"commands.time.set",with:[I;1000]}
+% op1 help
+% op2 time set 1001
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{clickEvent:{action:"suggest_command",value:"/tell op2 "},hoverEvent:{action:"show_entity",contents:{id:U,name:"op2",type:"minecraft:player"}},insertion:"op2",text:"op2"},{translate:"commands.time.set",with:[I;1001]}]}
+% op2 nonsense
+% op2 scoreboard players get nobody zR
+% op2 time query gametime
+% op2 function t:one
+> setblock 0 -60 5 air
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+> setblock 0 -60 5 command_block{Command:"time set 1002",auto:1b,CustomName:'"cb"'}
+< {translate:"commands.setblock.success",with:[I;0,-60,5]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"cb"},{translate:"commands.time.set",with:[I;1002]}]}
+. 6
+> setblock 0 -60 6 air
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+> setblock 0 -60 6 command_block{Command:"time set 1003",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,6]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.time.set",with:[I;1003]}]}
+. 6
+> setblock 0 -60 7 air
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+> setblock 0 -60 7 command_block{Command:"time set 1004",auto:1b,TrackOutput:0b}
+< {translate:"commands.setblock.success",with:[I;0,-60,7]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.time.set",with:[I;1004]}]}
+. 6
+~ data get block 0 -60 5
+~ data get block 0 -60 7
+> setblock 0 -60 8 air
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+> setblock 0 -60 8 command_block{Command:"say hi",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,8]}
+< D:undefined:"hi":"@"
+. 6
+> data get block 0 -60 8
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":8},{extra:[{"":"{"},{color:"aqua",text:"conditionMet"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"auto"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"powered"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"Command"},{"":": "},{"":"\""},{color:"green",text:"say hi"},{"":"\""},{"":", "},{color:"aqua",text:"LastExecution"},{"":": "},{color:"gold",text:"169"},{color:"red",text:"L"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"8"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:command_block"},{"":"\""},{"":", "},{color:"aqua",text:"SuccessCount"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"TrackOutput"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"UpdateLastExecution"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"}"}],text:""}]}
+> setblock 0 -60 9 air
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+> setblock 0 -60 9 command_block{Command:"nonsense",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,9]}
+. 6
+~ data get block 0 -60 9
+> schedule function t:one 1t
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:one"]}],text:""}
+. 6
+% op2 execute as alice run time set 1005
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{translate:"commands.time.set",with:[I;1005]}]}
+> execute as op2 run time set 1006
+< {translate:"commands.time.set",with:[I;1006]}
+> summon pig 3 -60 0 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=3,y=-60,z=0] add pp
+< {translate:"commands.tag.add.success.single",with:[{"":"pp"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> execute as @e[tag=pp] run time set 1007
+< {translate:"commands.time.set",with:[I;1007]}
+> kill @e[tag=pp]
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> gamerule commandBlockOutput true
+< {translate:"commands.gamerule.set",with:["commandBlockOutput","true"]}
+> gamerule commandBlockOutput false
+< {translate:"commands.gamerule.set",with:["commandBlockOutput","false"]}
+> time set 1000
+< {translate:"commands.time.set",with:[I;1000]}
+% op1 help
+% op2 time set 1001
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{clickEvent:{action:"suggest_command",value:"/tell op2 "},hoverEvent:{action:"show_entity",contents:{id:U,name:"op2",type:"minecraft:player"}},insertion:"op2",text:"op2"},{translate:"commands.time.set",with:[I;1001]}]}
+% op2 nonsense
+% op2 scoreboard players get nobody zR
+% op2 time query gametime
+% op2 function t:one
+> setblock 0 -60 5 air
+< {translate:"commands.setblock.success",with:[I;0,-60,5]}
+> setblock 0 -60 5 command_block{Command:"time set 1002",auto:1b,CustomName:'"cb"'}
+< {translate:"commands.setblock.success",with:[I;0,-60,5]}
+. 6
+> setblock 0 -60 6 air
+< {translate:"commands.setblock.success",with:[I;0,-60,6]}
+> setblock 0 -60 6 command_block{Command:"time set 1003",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,6]}
+. 6
+> setblock 0 -60 7 air
+< {translate:"commands.setblock.success",with:[I;0,-60,7]}
+> setblock 0 -60 7 command_block{Command:"time set 1004",auto:1b,TrackOutput:0b}
+< {translate:"commands.setblock.success",with:[I;0,-60,7]}
+. 6
+~ data get block 0 -60 5
+~ data get block 0 -60 7
+> setblock 0 -60 8 air
+< {translate:"commands.setblock.success",with:[I;0,-60,8]}
+> setblock 0 -60 8 command_block{Command:"say hi",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,8]}
+< D:undefined:"hi":"@"
+. 6
+> data get block 0 -60 8
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":8},{extra:[{"":"{"},{color:"aqua",text:"conditionMet"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"auto"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"powered"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"Command"},{"":": "},{"":"\""},{color:"green",text:"say hi"},{"":"\""},{"":", "},{color:"aqua",text:"LastExecution"},{"":": "},{color:"gold",text:"273"},{color:"red",text:"L"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"8"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:command_block"},{"":"\""},{"":", "},{color:"aqua",text:"SuccessCount"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"TrackOutput"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"UpdateLastExecution"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"}"}],text:""}]}
+> setblock 0 -60 9 air
+< {translate:"commands.setblock.success",with:[I;0,-60,9]}
+> setblock 0 -60 9 command_block{Command:"nonsense",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,9]}
+. 6
+~ data get block 0 -60 9
+> schedule function t:one 1t
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:one"]}],text:""}
+. 6
+% op2 execute as alice run time set 1005
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{translate:"commands.time.set",with:[I;1005]}]}
+> execute as op2 run time set 1006
+< {translate:"commands.time.set",with:[I;1006]}
+> summon pig 3 -60 0 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=3,y=-60,z=0] add pp
+< {translate:"commands.tag.add.success.single",with:[{"":"pp"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> execute as @e[tag=pp] run time set 1007
+< {translate:"commands.time.set",with:[I;1007]}
+> kill @e[tag=pp]
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> gamerule commandBlockOutput true
+< {translate:"commands.gamerule.set",with:["commandBlockOutput","true"]}
+> gamerule sendCommandFeedback false
+> time set 1000
+% op1 help
+% op2 time set 1001
+% op2 nonsense
+% op2 scoreboard players get nobody zR
+% op2 time query gametime
+% op2 function t:one
+> setblock 0 -60 5 air
+> setblock 0 -60 5 command_block{Command:"time set 1002",auto:1b,CustomName:'"cb"'}
+. 6
+> setblock 0 -60 6 air
+> setblock 0 -60 6 command_block{Command:"time set 1003",auto:1b}
+. 6
+> setblock 0 -60 7 air
+> setblock 0 -60 7 command_block{Command:"time set 1004",auto:1b,TrackOutput:0b}
+. 6
+~ data get block 0 -60 5
+~ data get block 0 -60 7
+> setblock 0 -60 8 air
+> setblock 0 -60 8 command_block{Command:"say hi",auto:1b}
+< D:undefined:"hi":"@"
+. 6
+> data get block 0 -60 8
+> setblock 0 -60 9 air
+> setblock 0 -60 9 command_block{Command:"nonsense",auto:1b}
+. 6
+~ data get block 0 -60 9
+> schedule function t:one 1t
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:one"]}],text:""}
+. 6
+% op2 execute as alice run time set 1005
+> execute as op2 run time set 1006
+> summon pig 3 -60 0 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+> tag @n[type=pig,x=3,y=-60,z=0] add pp
+> execute as @e[tag=pp] run time set 1007
+> kill @e[tag=pp]
+> gamerule sendCommandFeedback true
+< {translate:"commands.gamerule.set",with:["sendCommandFeedback","true"]}
+> gamerule logAdminCommands false
+< {translate:"commands.gamerule.set",with:["logAdminCommands","false"]}
+> time set 1000
+< {translate:"commands.time.set",with:[I;1000]}
+% op1 help
+% op2 time set 1001
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{clickEvent:{action:"suggest_command",value:"/tell op2 "},hoverEvent:{action:"show_entity",contents:{id:U,name:"op2",type:"minecraft:player"}},insertion:"op2",text:"op2"},{translate:"commands.time.set",with:[I;1001]}]}
+% op2 nonsense
+% op2 scoreboard players get nobody zR
+% op2 time query gametime
+% op2 function t:one
+> setblock 0 -60 5 air
+< {translate:"commands.setblock.success",with:[I;0,-60,5]}
+> setblock 0 -60 5 command_block{Command:"time set 1002",auto:1b,CustomName:'"cb"'}
+< {translate:"commands.setblock.success",with:[I;0,-60,5]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"cb"},{translate:"commands.time.set",with:[I;1002]}]}
+. 6
+> setblock 0 -60 6 air
+< {translate:"commands.setblock.success",with:[I;0,-60,6]}
+> setblock 0 -60 6 command_block{Command:"time set 1003",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,6]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.time.set",with:[I;1003]}]}
+. 6
+> setblock 0 -60 7 air
+< {translate:"commands.setblock.success",with:[I;0,-60,7]}
+> setblock 0 -60 7 command_block{Command:"time set 1004",auto:1b,TrackOutput:0b}
+< {translate:"commands.setblock.success",with:[I;0,-60,7]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.time.set",with:[I;1004]}]}
+. 6
+~ data get block 0 -60 5
+~ data get block 0 -60 7
+> setblock 0 -60 8 air
+< {translate:"commands.setblock.success",with:[I;0,-60,8]}
+> setblock 0 -60 8 command_block{Command:"say hi",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,8]}
+< D:undefined:"hi":"@"
+. 6
+> data get block 0 -60 8
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":8},{extra:[{"":"{"},{color:"aqua",text:"conditionMet"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"auto"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"powered"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"Command"},{"":": "},{"":"\""},{color:"green",text:"say hi"},{"":"\""},{"":", "},{color:"aqua",text:"LastExecution"},{"":": "},{color:"gold",text:"5087"},{color:"red",text:"L"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"8"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:command_block"},{"":"\""},{"":", "},{color:"aqua",text:"SuccessCount"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"TrackOutput"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"UpdateLastExecution"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"}"}],text:""}]}
+> setblock 0 -60 9 air
+< {translate:"commands.setblock.success",with:[I;0,-60,9]}
+> setblock 0 -60 9 command_block{Command:"nonsense",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,9]}
+. 6
+~ data get block 0 -60 9
+> schedule function t:one 1t
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:one"]}],text:""}
+. 6
+% op2 execute as alice run time set 1005
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{translate:"commands.time.set",with:[I;1005]}]}
+> execute as op2 run time set 1006
+< {translate:"commands.time.set",with:[I;1006]}
+> summon pig 3 -60 0 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=3,y=-60,z=0] add pp
+< {translate:"commands.tag.add.success.single",with:[{"":"pp"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> execute as @e[tag=pp] run time set 1007
+< {translate:"commands.time.set",with:[I;1007]}
+> kill @e[tag=pp]
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> gamerule logAdminCommands true
+< {translate:"commands.gamerule.set",with:["logAdminCommands","true"]}

@@ -1,0 +1,416 @@
+# criteria, Java 1.21.4, official server, 2026-12-23
+> team add red
+< {translate:"commands.team.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"red"},insertion:"red",text:"red"}]}]}
+> scoreboard objectives add c0 dummy
+= 1 3
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c0"},text:"c0"}]}]}
+> scoreboard objectives add c1 trigger
+= 1 4
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]}]}
+> scoreboard objectives add c2 deathCount
+= 1 5
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c2"},text:"c2"}]}]}
+> scoreboard objectives add c3 playerKillCount
+= 1 6
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c3"},text:"c3"}]}]}
+> scoreboard objectives add c4 totalKillCount
+= 1 7
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c4"},text:"c4"}]}]}
+> scoreboard objectives add c5 health
+= 1 8
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c5"},text:"c5"}]}]}
+> scoreboard objectives add c6 xp
+= 1 9
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c6"},text:"c6"}]}]}
+> scoreboard objectives add c7 level
+= 1 10
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c7"},text:"c7"}]}]}
+> scoreboard objectives add c8 food
+= 1 11
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c8"},text:"c8"}]}]}
+> scoreboard objectives add c9 air
+= 1 12
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c9"},text:"c9"}]}]}
+> scoreboard objectives add c10 armor
+= 1 13
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c10"},text:"c10"}]}]}
+> scoreboard objectives add c11 killedByTeam.red
+= 1 14
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c11"},text:"c11"}]}]}
+> scoreboard objectives add c12 teamkill.red
+= 1 15
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c12"},text:"c12"}]}]}
+> scoreboard objectives add c13 teamkill.reset
+= -
+< {color:"red",extra:[{translate:"argument.criteria.invalid",with:["teamkill.reset"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run scoreboard objectives add c13 teamkill.reset"},color:"gray",extra:[{"":"..."},{"":"s add c13 "},{color:"red",text:"teamkill.reset",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard objectives add c14 teamkill.nope
+= -
+< {color:"red",extra:[{translate:"argument.criteria.invalid",with:["teamkill.nope"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run scoreboard objectives add c14 teamkill.nope"},color:"gray",extra:[{"":"..."},{"":"s add c14 "},{color:"red",text:"teamkill.nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard objectives add c15 minecraft.custom:minecraft.jump
+= 1 16
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c15"},text:"c15"}]}]}
+> scoreboard objectives add c16 minecraft.custom:jump
+= 1 17
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c16"},text:"c16"}]}]}
+> scoreboard objectives add c17 minecraft.mined:minecraft.stone
+= 1 18
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c17"},text:"c17"}]}]}
+> scoreboard objectives add c18 minecraft.crafted:minecraft.stick
+= 1 19
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c18"},text:"c18"}]}]}
+> scoreboard objectives add c19 minecraft.used:minecraft.stick
+= 1 20
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c19"},text:"c19"}]}]}
+> scoreboard objectives add c20 minecraft.broken:minecraft.stick
+= 1 21
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c20"},text:"c20"}]}]}
+> scoreboard objectives add c21 minecraft.picked_up:minecraft.dirt
+= 1 22
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c21"},text:"c21"}]}]}
+> scoreboard objectives add c22 minecraft.dropped:minecraft.dirt
+= 1 23
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c22"},text:"c22"}]}]}
+> scoreboard objectives add c23 minecraft.killed:minecraft.pig
+= 1 24
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c23"},text:"c23"}]}]}
+> scoreboard objectives add c24 minecraft.killed_by:minecraft.pig
+= 1 25
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c24"},text:"c24"}]}]}
+> scoreboard objectives add c25 minecraft.mined:minecraft.nope
+= -
+< {color:"red",extra:[{translate:"argument.criteria.invalid",with:["minecraft.mined:minecraft.nope"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run scoreboard objectives add c25 minecraft.mined:minecraft.nope"},color:"gray",extra:[{"":"..."},{"":"s add c25 "},{color:"red",text:"minecraft.mined:minecraft.nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard objectives add c26 minecraft.foo:minecraft.stone
+= -
+< {color:"red",extra:[{translate:"argument.criteria.invalid",with:["minecraft.foo:minecraft.stone"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run scoreboard objectives add c26 minecraft.foo:minecraft.stone"},color:"gray",extra:[{"":"..."},{"":"s add c26 "},{color:"red",text:"minecraft.foo:minecraft.stone",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard objectives add c27 foo
+= -
+< {color:"red",extra:[{translate:"argument.criteria.invalid",with:["foo"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run scoreboard objectives add c27 foo"},color:"gray",extra:[{"":"..."},{"":"s add c27 "},{color:"red",text:"foo",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard objectives add c28 Dummy
+= -
+< {color:"red",extra:[{translate:"argument.criteria.invalid",with:["Dummy"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run scoreboard objectives add c28 Dummy"},color:"gray",extra:[{"":"..."},{"":"s add c28 "},{color:"red",text:"Dummy",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard objectives add c29 minecraft.custom:minecraft.time_since_death
+= 1 26
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c29"},text:"c29"}]}]}
+> scoreboard objectives add c30 minecraft.mined:stone
+= 1 27
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c30"},text:"c30"}]}]}
+> scoreboard objectives add c31 mined:stone
+= 1 28
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c31"},text:"c31"}]}]}
+> scoreboard objectives add c32 minecraft.custom:minecraft.play_time
+= 1 29
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c32"},text:"c32"}]}]}
+> scoreboard objectives add c33 minecraft.custom:minecraft.sneak_time
+= 1 30
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c33"},text:"c33"}]}]}
+> scoreboard objectives add c34 minecraft.custom:minecraft.leave_game
+= 1 31
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c34"},text:"c34"}]}]}
+> scoreboard objectives add c35 minecraft.custom:minecraft.deaths
+= 1 32
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c35"},text:"c35"}]}]}
+> scoreboard objectives add c36 minecraft.custom:minecraft.damage_taken
+= 1 33
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c36"},text:"c36"}]}]}
+> scoreboard objectives add c37 minecraft.custom:minecraft.drop
+= 1 34
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c37"},text:"c37"}]}]}
+> scoreboard objectives list
+< {translate:"commands.scoreboard.objectives.list.success",with:[{"":34},{extra:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c8"},text:"c8"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c18"},text:"c18"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c34"},text:"c34"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c10"},text:"c10"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c22"},text:"c22"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c0"},text:"c0"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c7"},text:"c7"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c9"},text:"c9"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c23"},text:"c23"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c29"},text:"c29"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c11"},text:"c11"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c21"},text:"c21"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c36"},text:"c36"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c32"},text:"c32"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c35"},text:"c35"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c31"},text:"c31"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c33"},text:"c33"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c4"},text:"c4"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c30"},text:"c30"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c37"},text:"c37"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c15"},text:"c15"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c3"},text:"c3"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c5"},text:"c5"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c12"},text:"c12"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"zS"},text:"zS"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c24"},text:"c24"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c6"},text:"c6"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c20"},text:"c20"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c2"},text:"c2"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c17"},text:"c17"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c16"},text:"c16"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"zR"},text:"zR"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c19"},text:"c19"}]}],text:""}]}
+. 5
+> scoreboard players get alice c0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c0"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c1
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c1"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c2
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c2"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c3
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c3"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c4
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c4"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c5
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c5"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c6
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c6"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c7
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c7"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c8
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c8"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c9
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c9"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c10
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c10"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c11
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c11"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c12
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c12"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c13
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["c13"]}],text:""}
+> scoreboard players get alice c14
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["c14"]}],text:""}
+> scoreboard players get alice c15
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c15"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c16
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c16"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c17
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c17"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c18
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c18"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c19
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c19"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c20
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c20"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c21
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c21"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c22
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c22"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c23
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c23"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c24
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c24"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c25
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["c25"]}],text:""}
+> scoreboard players get alice c26
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["c26"]}],text:""}
+> scoreboard players get alice c27
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["c27"]}],text:""}
+> scoreboard players get alice c28
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["c28"]}],text:""}
+> scoreboard players get alice c29
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":53},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c29"},text:"c29"}]}]}
+> scoreboard players get alice c30
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c30"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c31
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c31"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c32
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":53},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c32"},text:"c32"}]}]}
+> scoreboard players get alice c33
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c33"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c34
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c34"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c35
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c35"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c36
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c36"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c37
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c37"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> gamemode survival
+> time query gametime
+< {translate:"commands.time.query",with:[I;327]}
+> scoreboard players set alice c5 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c5"]}],text:""}
+> scoreboard players add alice c5 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c5"]}],text:""}
+> scoreboard players remove alice c5 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c5"]}],text:""}
+> scoreboard players set alice c6 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c6"]}],text:""}
+> scoreboard players add alice c6 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c6"]}],text:""}
+> scoreboard players remove alice c6 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c6"]}],text:""}
+> scoreboard players set alice c7 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c7"]}],text:""}
+> scoreboard players add alice c7 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c7"]}],text:""}
+> scoreboard players remove alice c7 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c7"]}],text:""}
+> scoreboard players set alice c8 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c8"]}],text:""}
+> scoreboard players add alice c8 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c8"]}],text:""}
+> scoreboard players remove alice c8 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c8"]}],text:""}
+> scoreboard players set alice c9 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c9"]}],text:""}
+> scoreboard players add alice c9 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c9"]}],text:""}
+> scoreboard players remove alice c9 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c9"]}],text:""}
+> scoreboard players set alice c10 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c10"]}],text:""}
+> scoreboard players add alice c10 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c10"]}],text:""}
+> scoreboard players remove alice c10 1
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c10"]}],text:""}
+> scoreboard players reset alice c5
+< {translate:"commands.scoreboard.players.reset.specific.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c5"},text:"c5"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}
+> scoreboard players reset alice
+< {translate:"commands.scoreboard.players.reset.all.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}
+> scoreboard players get alice c5
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c5"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c7
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c7"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> damage @s 5 minecraft:generic
+< {translate:"commands.damage.success",with:[{"":5f},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+. 3
+> scoreboard players get alice c5
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c5"},text:"c5"}]}]}
+> scoreboard players get alice c36
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":50},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c36"},text:"c36"}]}]}
+> effect give @s hunger 2 200 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.hunger"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":2}]}
+. 60
+> scoreboard players get alice c8
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":14},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c8"},text:"c8"}]}]}
+> xp add @s 7 levels
+< {translate:"commands.experience.add.levels.success.single",with:[{"":7},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> xp add @s 13 points
+< {translate:"commands.experience.add.points.success.single",with:[{"":13},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+. 3
+> scoreboard players get alice c6
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":13},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c6"},text:"c6"}]}]}
+> scoreboard players get alice c7
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":7},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c7"},text:"c7"}]}]}
+> item replace entity @s armor.head with diamond_helmet
+< {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.shiny_gear.description"}],translate:"advancements.story.shiny_gear.title"}},translate:"advancements.story.shiny_gear.title"}]}]}
+< {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:diamond_helmet"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond_helmet"}],text:""}]}]}
+> item replace entity @s armor.chest with iron_chestplate
+< {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.obtain_armor.description"}],translate:"advancements.story.obtain_armor.title"}},translate:"advancements.story.obtain_armor.title"}]}]}
+< {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:iron_chestplate"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.iron_chestplate"}],text:""}]}]}
+. 3
+> scoreboard players get alice c10
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":9},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c10"},text:"c10"}]}]}
+> summon pig ~ ~ ~2 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[type=pig,limit=1] 50 minecraft:player_attack by @s
+< {translate:"commands.damage.success",with:[{"":50f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+. 3
+> scoreboard players get alice c4
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c4"},text:"c4"}]}]}
+> scoreboard players get alice c3
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c3"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get alice c23
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c23"},text:"c23"}]}]}
+> effect give @s resistance 1 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.resistance"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":1}]}
+> kill @s
+< {translate:"death.attack.genericKill",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+< {translate:"commands.kill.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+. 5
+> scoreboard players get alice c2
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c2"},text:"c2"}]}]}
+> scoreboard players get alice c5
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c5"},text:"c5"}]}]}
+> scoreboard players get alice c35
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c35"},text:"c35"}]}]}
+! respawn
+. 10
+> scoreboard players get alice c5
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":20},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c5"},text:"c5"}]}]}
+> scoreboard players get alice c2
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c2"},text:"c2"}]}]}
+> scoreboard players get alice c29
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":19},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c29"},text:"c29"}]}]}
+> scoreboard players get alice c8
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":20},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c8"},text:"c8"}]}]}
+> scoreboard players get alice c10
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c10"},text:"c10"}]}]}
+> scoreboard players get alice c6
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c6"},text:"c6"}]}]}
+> scoreboard players get alice c7
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c7"},text:"c7"}]}]}
+% bob trigger c1
+> scoreboard players enable bob c1
+< {translate:"commands.scoreboard.players.enable.success.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]},{clickEvent:{action:"suggest_command",value:"/tell bob "},hoverEvent:{action:"show_text",contents:"bob"},insertion:"bob",text:"bob"}]}
+% bob trigger c1
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{clickEvent:{action:"suggest_command",value:"/tell bob "},hoverEvent:{action:"show_entity",contents:{id:U,name:"bob",type:"minecraft:player"}},insertion:"bob",text:"bob"},{translate:"commands.trigger.simple.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]}]}]}
+% bob trigger c1
+> scoreboard players get bob c1
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell bob "},hoverEvent:{action:"show_text",contents:"bob"},insertion:"bob",text:"bob"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]}]}
+> scoreboard players enable bob c1
+< {translate:"commands.scoreboard.players.enable.success.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]},{clickEvent:{action:"suggest_command",value:"/tell bob "},hoverEvent:{action:"show_text",contents:"bob"},insertion:"bob",text:"bob"}]}
+% bob trigger c1 set 5
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{clickEvent:{action:"suggest_command",value:"/tell bob "},hoverEvent:{action:"show_entity",contents:{id:U,name:"bob",type:"minecraft:player"}},insertion:"bob",text:"bob"},{translate:"commands.trigger.set.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]},{"":5}]}]}
+> scoreboard players enable bob c1
+< {translate:"commands.scoreboard.players.enable.success.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]},{clickEvent:{action:"suggest_command",value:"/tell bob "},hoverEvent:{action:"show_text",contents:"bob"},insertion:"bob",text:"bob"}]}
+% bob trigger c1 add 3
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{clickEvent:{action:"suggest_command",value:"/tell bob "},hoverEvent:{action:"show_entity",contents:{id:U,name:"bob",type:"minecraft:player"}},insertion:"bob",text:"bob"},{translate:"commands.trigger.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]},{"":3}]}]}
+> scoreboard players get bob c1
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell bob "},hoverEvent:{action:"show_text",contents:"bob"},insertion:"bob",text:"bob"},{"":8},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]}]}
+> scoreboard players enable bob c1
+< {translate:"commands.scoreboard.players.enable.success.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]},{clickEvent:{action:"suggest_command",value:"/tell bob "},hoverEvent:{action:"show_text",contents:"bob"},insertion:"bob",text:"bob"}]}
+% bob trigger c1 add -9
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{clickEvent:{action:"suggest_command",value:"/tell bob "},hoverEvent:{action:"show_entity",contents:{id:U,name:"bob",type:"minecraft:player"}},insertion:"bob",text:"bob"},{translate:"commands.trigger.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]},{"":-9}]}]}
+> scoreboard players get bob c1
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell bob "},hoverEvent:{action:"show_text",contents:"bob"},insertion:"bob",text:"bob"},{"":-1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]}]}
+% bob trigger c0
+% bob trigger nope
+% bob trigger 
+> scoreboard players enable bob c0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.enable.invalid"}],text:""}
+> scoreboard players enable @a c1
+< {translate:"commands.scoreboard.players.enable.success.multiple",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]},{"":2}]}
+> scoreboard players enable @a c1
+< {color:"red",extra:[{translate:"commands.scoreboard.players.enable.failed"}],text:""}
+> scoreboard players enable #fake c1
+< {translate:"commands.scoreboard.players.enable.success.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]},{"":"#fake"}]}
+> team join red alice
+< {translate:"commands.team.join.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:""},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"red"},insertion:"red",text:"red"}]}]}
+> damage bob 100 minecraft:player_attack by alice
+< {color:"red",extra:[{translate:"commands.damage.invulnerable"}],text:""}
+. 5
+> scoreboard players get alice c3
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c3"},{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:""}]}],text:""}
+> scoreboard players get alice c4
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:""},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c4"},text:"c4"}]}]}
+> scoreboard players get alice c12
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c12"},{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:""}]}],text:""}
+> scoreboard players get alice c11
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c11"},{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:""}]}],text:""}
+> scoreboard players get bob c11
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c11"},{clickEvent:{action:"suggest_command",value:"/tell bob "},hoverEvent:{action:"show_text",contents:"bob"},insertion:"bob",text:"bob"}]}],text:""}
+> scoreboard players get bob c2
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c2"},{clickEvent:{action:"suggest_command",value:"/tell bob "},hoverEvent:{action:"show_text",contents:"bob"},insertion:"bob",text:"bob"}]}],text:""}
+> scoreboard players get bob c12
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c12"},{clickEvent:{action:"suggest_command",value:"/tell bob "},hoverEvent:{action:"show_text",contents:"bob"},insertion:"bob",text:"bob"}]}],text:""}
+! respawn
+. 10
+> team join red bob
+< {translate:"commands.team.join.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell bob "},extra:["","bob",""],hoverEvent:{action:"show_text",contents:"bob"},insertion:"bob",text:""},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"red"},insertion:"red",text:"red"}]}]}
+> damage bob 100 minecraft:player_attack by alice
+< {translate:"death.attack.player",with:[{clickEvent:{action:"suggest_command",value:"/tell bob "},extra:["","bob",""],hoverEvent:{action:"show_entity",contents:{id:U,name:"bob",type:"minecraft:player"}},insertion:"bob",text:""},{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:""}]}
+< {translate:"commands.damage.success",with:[{"":100f},{clickEvent:{action:"suggest_command",value:"/tell bob "},extra:["","bob",""],hoverEvent:{action:"show_entity",contents:{id:U,name:"bob",type:"minecraft:player"}},insertion:"bob",text:""}]}
+. 5
+> scoreboard players get alice c12
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c12"},{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:""}]}],text:""}
+> scoreboard players get alice c3
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:""},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c3"},text:"c3"}]}]}
+> scoreboard players get bob c11
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"c11"},{clickEvent:{action:"suggest_command",value:"/tell bob "},extra:["","bob",""],hoverEvent:{action:"show_text",contents:"bob"},insertion:"bob",text:""}]}],text:""}
+> scoreboard players get bob c5
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell bob "},extra:["","bob",""],hoverEvent:{action:"show_text",contents:"bob"},insertion:"bob",text:""},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c5"},text:"c5"}]}]}
+! respawn
+. 10
+> setblock ~ ~ ~3 stone
+< {translate:"commands.setblock.success",with:[I;-3,-60,-4]}
+> give @s stick
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:""}]}
+> scoreboard players set alice c15 4
+< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c15"},text:"c15"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:""},{"":4}]}
+> scoreboard players get alice c15
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:""},{"":4},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c15"},text:"c15"}]}]}
+> scoreboard players set #x c5 9
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c5"]}],text:""}
+> scoreboard players set #x c1 9
+< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c1"},text:"c1"}]},{"":"#x"},{"":9}]}
+> scoreboard players get #x c5
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c5","#x"]}],text:""}
+> execute store result score alice c7 run seed
+= 1 1
+< {translate:"commands.seed.success",with:[{translate:"chat.square_brackets",with:[{clickEvent:{action:"copy_to_clipboard",value:"1"},color:"green",hoverEvent:{action:"show_text",contents:{translate:"chat.copy.click"}},insertion:"1",text:"1"}]}]}
+< {color:"red",extra:[{hoverEvent:{action:"show_text",contents:"Cannot modify read-only score"},translate:"command.failed"}],text:""}
+> scoreboard players get alice c7
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:""},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c7"},text:"c7"}]}]}
+> scoreboard players operation alice c7 = alice c0
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["c7"]}],text:""}
+> scoreboard players operation alice c0 = alice c7
+< {translate:"commands.scoreboard.players.operation.success.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c0"},text:"c0"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:""},{"":0}]}
+> scoreboard players get alice c0
+< {translate:"commands.scoreboard.players.get.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:["","alice",""],hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:""},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c0"},text:"c0"}]}]}

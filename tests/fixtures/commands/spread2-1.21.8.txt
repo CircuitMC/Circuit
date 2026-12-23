@@ -1,0 +1,475 @@
+# spread2, Java 1.21.8, official server, 2026-12-23
+# "^" lines answer with a place drawn at random: only the height is compared.
+# "~" lines only prepare the ground. Cactus breaks its neighbours in no fixed order, so its answers are left out.
+> tp @s 0.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> kill @e[type=!player]
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> gamerule randomTickSpeed 0
+< {translate:"commands.gamerule.set",with:["randomTickSpeed","0"]}
+> gamerule doFireTick false
+< {translate:"commands.gamerule.set",with:["doFireTick","false"]}
+> gamerule doTileDrops false
+< {translate:"commands.gamerule.set",with:["doTileDrops","false"]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 lava
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 0 0
+< {color:"red",extra:[{translate:"commands.spreadplayers.failed.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}],text:""}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 water
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 0 0
+< {color:"red",extra:[{translate:"commands.spreadplayers.failed.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}],text:""}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-40.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 magma_block
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-2.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"2.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -61 -12 12 -61 12 sand
+~ fill -12 -60 -12 12 -60 12 cactus
+. 2
+~ spreadplayers 0 0 0 5 false @s
+~ data get entity @s Pos
+~ tp @s 0.5 -40 0.5
+~ effect give @s slow_falling 5 0 true
+~ fill -12 -60 -12 12 -60 12 air
+~ fill -12 -61 -12 12 -61 12 grass_block
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 fire
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 0 0
+< {color:"red",extra:[{translate:"commands.spreadplayers.failed.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}],text:""}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-40.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 oak_leaves
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"3.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-2.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 snow[layers=1]
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 short_grass
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-3.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 torch
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"1.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-2.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 oak_fence
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"2.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"1.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 glass_pane
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"2.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-2.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 cobweb
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"1.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"2.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 light
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"1.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 barrier
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"1.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 carved_pumpkin
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"1.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-3.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 oak_sapling
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-1.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-0.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 stone_slab
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"3.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"1.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 stone_slab[waterlogged=true]
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-1.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 campfire
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"1.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 powder_snow
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-3.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"2.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 sweet_berry_bush
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 oak_sign[waterlogged=true]
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 structure_void
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-3.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-3.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 water
+~ fill -12 -60 -12 12 -60 12 seagrass
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-1.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"3.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -60 -12 12 -60 12 bubble_column
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 0 0
+< {color:"red",extra:[{translate:"commands.spreadplayers.failed.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}],text:""}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-40.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -61 -12 12 -61 12 soul_sand
+~ fill -12 -60 -12 12 -60 12 soul_fire
+. 2
+> spreadplayers 0 0 0 5 false @s
+= 0 0
+< {color:"red",extra:[{translate:"commands.spreadplayers.failed.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}],text:""}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-40.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -40 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-40.000000"},{"":"0.500000"}]}
+> effect give @s slow_falling 5 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.slow_falling"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+~ fill -12 -60 -12 12 -60 12 air
+~ fill -12 -61 -12 12 -61 12 grass_block
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -59 -12 12 -59 12 stone
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"2.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-58.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"2.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -57 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-58.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"3.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -58 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-2.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-58.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -59 false @s
+= 0 0
+< {color:"red",extra:[{translate:"commands.spreadplayers.failed.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}],text:""}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-2.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-58.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -60 false @s
+= 0 0
+< {color:"red",extra:[{translate:"commands.spreadplayers.failed.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}],text:""}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-2.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-58.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -60 false @s
+= 0 0
+< {color:"red",extra:[{translate:"commands.spreadplayers.failed.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}],text:""}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-2.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-58.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -58 -12 12 -58 12 stone
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-57.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-0.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -56 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"2.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-57.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -57 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"3.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-57.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"1.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -58 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -59 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-4.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -60 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-1.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"1.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+~ fill -12 -60 -12 12 -50 12 air
+~ fill -12 -57 -12 12 -57 12 stone
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-2.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-56.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-3.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -55 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-2.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-56.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -56 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-56.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -57 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-3.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"2.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -58 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-3.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> spreadplayers 0 0 0 5 under -60 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"2.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+~ fill -12 -60 -12 12 -50 12 air
+> spreadplayers 5000 5000 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":5000.5f},{"":5000.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"4996.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5005.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> summon pig 2.5 -60 2.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=2.5,y=-60,z=2.5] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> ride @s mount @e[tag=p,limit=1]
+= 1 1
+< {translate:"commands.ride.mount.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+> ride @s dismount
+= 0 0
+< {color:"red",extra:[{translate:"commands.ride.not_riding",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}],text:""}
+> ride @s mount @e[tag=p,limit=1]
+= 1 1
+< {translate:"commands.ride.mount.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> spreadplayers 0 0 0 5 false @e[tag=p]
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @e[tag=p,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"-3.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"1.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> ride @s dismount
+= 1 1
+< {translate:"commands.ride.dismount.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> execute in the_nether run spreadplayers 0 0 0 5 false @e[tag=p]
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @e[tag=p,limit=1] Pos
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> execute in the_nether run spreadplayers 0 0 0 5 false @s
+= 1 1
+< {translate:"chat.type.advancement.task",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.enter_the_nether.description"}],translate:"advancements.story.enter_the_nether.title"}},translate:"advancements.story.enter_the_nether.title"}]}]}
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"3.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"128.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-1.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data get entity @s Dimension
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"\""},{color:"green",text:"minecraft:the_nether"},{"":"\""}],text:""}]}
+> execute in overworld run spreadplayers 0 0 1 5 false @a
+= 1 1
+< {translate:"commands.spreadplayers.success.entities",with:[{"":1},{"":0.5f},{"":0.5f},{"":"0.00"}]}
+^ data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"-0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-1.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}

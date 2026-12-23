@@ -1,0 +1,337 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include "avatar_fixture.hpp"
+#include "../../src/server/access.hpp"
+#include "../../src/server/block_interpreter.hpp"
+#include "../../src/server/server_data.hpp"
+#include "../../src/server/storage_edit.hpp"
+#include "../../src/view/command_help.hpp"
+#include "../../src/view/suggestions.hpp"
+#include <circuit/gameplay/scoreboard.hpp>
+#include <format>
+#include <fstream>
+#include <map>
+#include <utility>
+
+// Replays a conversation with an official server (tests/fixtures/commands).
+//   # comment
+//   > command     the operator alice sends it
+//   = s r         `execute store` of its success and result
+//                 "= -": that wrapper around a command that never ran
+//   < component   a system message alice received, as SNBT with sorted keys
+//   * command     compare everything except digits, for unseeded draws
+//   @ command     its replies and result contain the game time: compare
+//                 everything but the last number and only the success
+//   ^ command     answers with random coordinates: compare the height only
+//   - command     answers differently here (docs/SERVER.md); fails once it
+//                 no longer does
+//   ~ command     run it, compare nothing
+//   % name line   another player of the recording sends the line; only what
+//                 alice reads is compared
+//   ! respawn     the client's request after a death
+//   . n           wait n ticks
+// Entity UUIDs differ between runs and are written as U.
+namespace circuit::test::exchange {
+using protocol::nbt::Tag;
+using protocol::nbt::TagType;
+
+inline std::string quote(std::string_view text) {
+    std::string out = "\"";
+    for (const char c : text) {
+        if (c == '\n') { out += "\\n"; continue; }
+        if (c == '"' || c == '\\') out += '\\';
+        out += c;
+    }
+    return out + '"';
+}
+
+inline bool identity(const Tag& value) {
+    if (value.type() == TagType::int_array) return value.array().size() == 4;
+    return value.type() == TagType::string && value.text().size() == 36 && value.text()[8] == '-' && value.text()[13] == '-';
+}
+
+inline std::string snbt(const Tag& tag) {
+    const auto joined = [](const auto& values, auto&& write) {
+        std::string out;
+        for (const auto& value : values) out += (out.empty() ? "" : ",") + write(value);
+        return out;
+    };
+    switch (tag.type()) {
+    case TagType::byte_: return std::format("{}b", tag.integer());
+    case TagType::short_: return std::format("{}s", tag.integer());
+    case TagType::int_: return std::format("{}", tag.integer());
+    case TagType::long_: return std::format("{}L", tag.integer());
+    case TagType::float_: return std::format("{}f", tag.real());
+    case TagType::double_: return std::format("{}d", tag.real());
+    case TagType::string: return quote(tag.text());
+    case TagType::int_array: return "[I;" + joined(tag.array(), [](auto v) { return std::to_string(v); }) + "]";
+    case TagType::byte_array: return "[B;" + joined(tag.array(), [](auto v) { return std::to_string(v); }) + "]";
+    case TagType::long_array: return "[L;" + joined(tag.array(), [](auto v) { return std::to_string(v); }) + "]";
+    case TagType::list: return "[" + joined(tag.items(), [](const Tag& v) { return snbt(v); }) + "]";
+    case TagType::compound: {
+        std::map<std::string, std::string> fields;
+        for (std::size_t i = 0; i < tag.keys().size(); ++i) {
+            const auto& key = tag.keys()[i];
+            const auto& value = tag.items()[i];
+            const bool named = key == "uuid" || key == "id" || key == "insertion";
+            const bool bare = !key.empty() && key.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") == std::string::npos;
+            fields.emplace(key, (bare ? key : quote(key)) + ":" + (named && identity(value) ? "U" : snbt(value)));
+        }
+        return "{" + joined(fields, [](const auto& field) { return field.second; }) + "}";
+    }
+    default: return "?";
+    }
+}
+
+struct Server {
+    const VersionBundle& bundle;
+    CommandQueue queue;
+    std::unique_ptr<runtime::Engine> engine;
+    avatar::TickSessions sessions;
+    server::Wire wire;
+    MemoryNetwork network;
+    MemoryOutbox out{network};
+    struct Client {
+        net::ConnId id{};
+        std::size_t read{};
+        std::vector<std::string> chats{};
+    };
+    net::ConnId id{};
+    std::map<std::string, Client, std::less<>> clients;
+    view::Suggestions offer{-1, -1, {}};
+
+    explicit Server(const char* version, std::shared_ptr<const server::ServerData> data = {},
+                    std::shared_ptr<server::access::Book> access = {})
+        : bundle(**BundleRegistry::select_for_replay(version, portal_rules)),
+          sessions(bundle, [&] {
+              view::Sessions::Config config{4, 2, 1, 64, 1000, [](const auto&) { return Vec3{0.5, 0, 0.5}; }, 0};
+              config.allow_local_commands = true;
+              view::ExtraCommands all;
+              all.effects = all.spawnpoint = all.recipes = all.spectate = all.attributes = all.items = all.clear = true;
+              all.default_mode = all.give = all.block_source = all.block_target = all.data = all.player_data = true;
+              all.storage = all.entity_data = all.advancements = all.loot = all.locate = all.teams = all.criteria = true;
+              all.dialogs = all.waypoints = all.transfer = all.administration = all.operations = true;
+              config.command_help = view::operator_menu(bundle, 2, true, true, all).help;
+              config.data = data;
+              config.access = access;
+              config.difficulty = 2;
+              config.command_blocks = true;
+              return config;
+          }(), queue), wire(bundle.protocol) {
+        WorldDump initial{};
+        initial.next_entity_id = 1;
+        initial.entity_namespace = avatar::ns;
+        runtime::EngineOptions options;
+        options.overworld_floor_y = -61;
+        if (data) {
+            options.data = data->game;
+            options.block_interpreter = server::command_interpreter(*data);
+        }
+        options.store_number = server::storage_edit::assign;
+        engine = runtime::server_engine_factory()(bundle, 1, options, &initial);
+        sessions.restore(engine->dump());
+        id = join("alice", {0x8e28915920343a16ULL, 0x96b99fa637848b3bULL});
+        // The recorder sets the same rules on its servers.
+        (void)queue.admit(contracts::SetDifficulty{2});
+        for (const auto* rule : {"doDaylightCycle false", "doWeatherCycle false", "doMobSpawning false", "randomTickSpeed 0"})
+            network.receive(id, play("chat_command").string(std::string("gamerule ") + rule, 32767).take());
+        network.receive(id, play("chat_command").string("time set 1000", 32767).take());
+        tick(3);
+        (void)messages();
+    }
+    net::ConnId join(const std::string& name, protocol::Uuid uuid) {
+        auto peer = network.connect(bundle.protocol);
+        clients[name].id = peer->id();
+        network.admit({peer, {uuid.text(), name, false, {}}, "en_us", 2, 127, 1});
+        network.receive(peer->id(), play("accept_teleportation").varint(1).take());
+        return peer->id();
+    }
+    // Another player of the recording, who joins at their first command.
+    // opN carries N as its UUID, which the access lists of a case can name.
+    net::ConnId other(const std::string& name) {
+        if (const auto known = clients.find(name); known != clients.end()) return known->second.id;
+        const bool op = name.size() == 3 && name.starts_with("op");
+        const auto joined = join(name, op ? protocol::Uuid{0, static_cast<std::uint64_t>(name[2] - '0')}
+                                          : protocol::Uuid{0x1000 + clients.size(), 0x8000000000000001ULL});
+        tick(3);
+        return joined;
+    }
+    protocol::Writer play(std::string_view name) const {
+        protocol::Writer writer;
+        writer.varint(wire.serverbound(protocol::State::play, name));
+        return writer;
+    }
+    void tick(int count = 1) {
+        while (count-- > 0) {
+            sessions.process(network, out, *engine);
+            sessions.prepare_tick(*engine);
+            engine->advance(queue.drain());
+            sessions.publish(*engine, out);
+            out.flush();
+            for (auto& [_, client] : clients) receive(client);
+        }
+    }
+    // Acts as a client: confirms teleports and keeps chat and suggestions.
+    void receive(Client& client) {
+        using enum protocol::State;
+        const auto known = [&](std::string_view name) { return wire.ids().id(play, protocol::Bound::clientbound, name); };
+        const auto chat = known("system_chat"), disguised = known("disguised_chat"), moved = known("player_position"),
+                   offered = known("command_suggestions");
+        const auto& frames = network.delivered(client.id).frames;
+        while (client.read < frames.size()) {
+            protocol::FrameDecoder decoder;
+            decoder.set_compression(network.threshold());
+            decoder.feed(frames.at(client.read++)).value();
+            const auto body = decoder.next().value().value();
+            protocol::Reader in(body);
+            const auto kind = in.varint().value();
+            if (kind == chat) {
+                auto line = snbt(protocol::nbt::read_network(in).value());
+                // The recordings leave out who joined and when.
+                if (!line.contains("multiplayer.player.")) client.chats.push_back(std::move(line));
+            }
+            else if (kind == disguised) {
+                // Like the recorder: message, then the author.
+                auto line = "D:undefined:" + snbt(protocol::nbt::read_network(in).value());
+                (void)in.varint().value();
+                line += ":" + snbt(protocol::nbt::read_network(in).value());
+                if (in.boolean().value()) line += ":" + snbt(protocol::nbt::read_network(in).value());
+                client.chats.push_back(std::move(line));
+            } else if (kind == moved) {
+                network.receive(client.id, this->play("accept_teleportation").varint(in.varint().value()).take());
+            } else if (kind == offered) {
+                require(in.varint().value() == 77, "transaction");
+                offer.start = in.varint().value();
+                offer.length = in.varint().value();
+                offer.matches.clear();
+                for (auto count = in.varint().value(); count > 0; --count) {
+                    auto& match = offer.matches.emplace_back(std::string(in.string().value()));
+                    if (in.boolean().value()) match.tooltip = protocol::nbt::read_network(in).value().find("translate")->text();
+                }
+            }
+        }
+    }
+    std::vector<std::string> messages() { return std::exchange(clients.at("alice").chats, {}); }
+    view::Suggestions suggestions(std::string_view text, std::string_view who = "alice") {
+        (void)messages();
+        offer = {-1, -1, {}};
+        network.receive(clients.find(who)->second.id, play("command_suggestion").varint(77).string(text, 32500).take());
+        tick();
+        return std::exchange(offer, view::Suggestions{});
+    }
+    std::vector<std::string> command(std::string_view text) {
+        network.receive(id, play("chat_command").string(text, 32767).take());
+        tick(2);
+        return messages();
+    }
+    std::optional<std::int32_t> score(std::string_view holder, std::string_view objective) {
+        const auto board = gameplay::Scoreboard::restore(engine->score_snapshot().image()).value();
+        const auto value = board.get({holder, objective});
+        return value ? std::optional{*value} : std::nullopt;
+    }
+};
+
+// The recordings use names, tags and tables of the official data.
+inline std::shared_ptr<const server::ServerData> content(bool modern) {
+    const auto* jar = official_jar(modern ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+    if (!jar) return {};
+    // The pack is bound to the rules of the world that runs it.
+    const auto& bundle = **BundleRegistry::select_for_replay(modern ? "java-1.21.8" : "java-1.21.4", portal_rules);
+    return std::make_shared<server::ServerData>(
+        server::load_server_data(bundle, {jar, {std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/pack"}}).value());
+}
+
+inline void replay(Server& server, const std::string& name) {
+    const auto path = std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/" + name + ".txt";
+    std::ifstream file(path);
+    require(bool(file), "missing " + path);
+    std::vector<std::string> lines;
+    for (std::string line; std::getline(file, line);)
+        if (!line.empty() && line[0] != '#') lines.push_back(std::move(line));
+    (void)server.command("scoreboard objectives add zR dummy");
+    (void)server.command("scoreboard objectives add zS dummy");
+    std::string failures;
+    int compared{}, failed{};
+    for (std::size_t i = 0; i < lines.size();) {
+        const char kind = lines[i][0];
+        const auto text = lines[i].substr(2);
+        ++i;
+        std::vector<std::string> expected, actual;
+        std::string stored, found;
+        if (kind == '.') {
+            server.tick(std::stoi(text));
+            actual = server.messages();
+        } else if (kind == '%') {
+            // Only its effects and what the recording's caller sees count.
+            const auto space = text.find(' ');
+            const auto who = server.other(text.substr(0, space));
+            server.network.receive(who, server.play("chat_command").string(text.substr(space + 1), 32767).take());
+            server.tick(2);
+            actual = server.messages();
+        } else if (kind == '!') {
+            server.network.receive(server.id, server.play("client_command").varint(0).take());
+            server.tick(3);
+            actual = server.messages();
+        } else {
+            const bool store = i < lines.size() && lines[i][0] == '=';
+            if (store) {
+                stored = lines[i++].substr(2);
+                (void)server.command("scoreboard players set r zR -99");
+                (void)server.command("scoreboard players set s zS -99");
+            }
+            actual = server.command(store ? "execute store result score r zR store success score s zS run " + text : text);
+            if (stored == "-") stored.clear();
+            else if (store) found = std::format("{} {}", server.score("s", "zS").value_or(-99), server.score("r", "zR").value_or(-99));
+        }
+        const auto collect = [&] { while (i < lines.size() && lines[i][0] == '<') expected.push_back(lines[i++].substr(2)); };
+        collect();
+        // The recorder's own delays decide on which side of a wait a line
+        // of a scheduled function falls, so a command owns the wait after it.
+        while (kind != '.' && i < lines.size() && lines[i][0] == '.') {
+            server.tick(std::stoi(lines[i++].substr(2)));
+            std::ranges::move(server.messages(), std::back_inserter(actual));
+            collect();
+        }
+        if (kind == '~') continue;
+        if (kind == '*') {
+            const auto mask = [](std::string& text) { std::erase_if(text, [](char c) { return c >= '0' && c <= '9'; }); };
+            stored = stored.substr(0, 1);
+            found = found.substr(0, 1);
+            for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, mask);
+        }
+        if (kind == '^') {
+            // Keep the second of three coordinates.
+            const auto height = [](std::string& line) {
+                const auto first = line.find("d\"},{\"\":\", \"}"), second = line.find("d\"},{\"\":\", \"}", first + 1);
+                if (second != line.npos) line = line.substr(first, second - first);
+            };
+            for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, height);
+        }
+        if (kind == '@') {
+            const auto cut = [](std::string& line) {
+                const auto last = line.find_last_of("0123456789");
+                if (last == line.npos) return;
+                const auto before = line.find_last_not_of("0123456789", last);
+                line.erase(before + 1, last - before);
+            };
+            stored = stored.substr(0, 1);
+            found = found.substr(0, 1);
+            for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, cut);
+        }
+        ++compared;
+        const bool same = expected == actual && stored == found;
+        if (kind == '-') {
+            // A known gap. Its line changes back once the answer agrees.
+            require(!same, name + ": no longer a gap: " + text);
+            continue;
+        }
+        if (same) continue;
+        ++failed;
+        failures += "\n" + text;
+        if (stored != found) failures += "\n  stored " + stored + ", got " + found;
+        for (const auto& line : expected) failures += "\n  official " + line;
+        for (const auto& line : actual) failures += "\n  circuit  " + line;
+    }
+    require(compared && !failed, std::format("{}: {} of {} replies differ{}", name, failed, compared, failures));
+}
+} // namespace circuit::test::exchange

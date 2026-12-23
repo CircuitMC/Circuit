@@ -1,0 +1,55 @@
+# seq2, Java 1.21.4, official server, 2026-12-23
+> random value 1..100 circuit:a
+= 1 45
+< {translate:"commands.random.sample.success",with:[I;45]}
+> execute in minecraft:the_nether run random value 1..100 circuit:a
+= 1 88
+< {translate:"commands.random.sample.success",with:[I;88]}
+> execute in minecraft:the_nether run random value 1..100 circuit:n
+= 1 47
+< {translate:"commands.random.sample.success",with:[I;47]}
+> random value 1..100 circuit:n
+= 1 74
+< {translate:"commands.random.sample.success",with:[I;74]}
+> random reset *
+= 1 2
+< {translate:"commands.random.reset.all.success",with:[I;2]}
+> execute in minecraft:the_nether run random reset *
+= 1 0
+< {translate:"commands.random.reset.all.success",with:[I;0]}
+> random value 1..100 circuit:a
+= 1 45
+< {translate:"commands.random.sample.success",with:[I;45]}
+> execute in minecraft:the_nether run random value 1..100 circuit:a
+= 1 88
+< {translate:"commands.random.sample.success",with:[I;88]}
+> random reset * 3
+= 1 1
+< {translate:"commands.random.reset.all.success",with:[I;1]}
+> execute in minecraft:the_nether run random value 1..100 circuit:a
+= 1 20
+< {translate:"commands.random.sample.success",with:[I;20]}
+> random value 1..100 circuit:a
+= 1 23
+< {translate:"commands.random.sample.success",with:[I;23]}
+> execute in minecraft:the_nether run random reset circuit:a 7 false
+= 1 1
+< {translate:"commands.random.reset.success",with:["circuit:a"]}
+> random value 1..100 circuit:a
+= 1 39
+< {translate:"commands.random.sample.success",with:[I;39]}
+> execute in minecraft:the_nether run random value 1..100 circuit:a
+= 1 73
+< {translate:"commands.random.sample.success",with:[I;73]}
+> random value 0..1000000 circuit:big
+= 1 833463
+< {translate:"commands.random.sample.success",with:[I;833463]}
+> random value -5..5 circuit:neg
+= 1 -3
+< {translate:"commands.random.sample.success",with:[I;-3]}
+> random value -2147483648..-2 circuit:neg
+= 1 -229478943
+< {translate:"commands.random.sample.success",with:[I;-229478943]}
+> random value 0..2147483645 circuit:big
+= 1 392362976
+< {translate:"commands.random.sample.success",with:[I;392362976]}

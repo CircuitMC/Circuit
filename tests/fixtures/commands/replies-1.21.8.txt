@@ -1,0 +1,276 @@
+# replies, Java 1.21.8, official server, 2026-12-23
+> tp @s 0.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> tp 1.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"1.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> tp @s 2.5 -60 0.5 90 0
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"2.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> tp @s ~ ~ ~ facing 0 -60 0
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"2.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> tp @s @s
+< {translate:"commands.teleport.success.entity.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+% op2 time query gametime
+> tp op2 @s
+< {translate:"commands.teleport.success.entity.single",with:[{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> tp @a 3.5 -60 3.5
+< {translate:"commands.teleport.success.location.multiple",with:[{"":2},{"":"3.500000"},{"":"-60.000000"},{"":"3.500000"}]}
+> tp @a @s
+< {translate:"commands.teleport.success.entity.multiple",with:[{"":2},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> tp op2
+< {translate:"commands.teleport.success.entity.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"}]}
+> tp nobody 0 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> tp @e[type=cow] 0 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> tp @s 30000001 0 0
+< {color:"red",extra:[{translate:"commands.teleport.invalidPosition"}],text:""}
+> tp @s @e[type=cow]
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/tp @s @e[type=cow]"},color:"gray",extra:[{"":"tp @s "},{color:"red",text:"@e[type=cow]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tp @s @a
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/tp @s @a"},color:"gray",extra:[{"":"tp @s "},{color:"red",text:"@a",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tp @s 0.5 -60 0.5
+= 1 1
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> tp @a 0.5 -60 0.5
+= 1 2
+< {translate:"commands.teleport.success.location.multiple",with:[{"":2},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> execute as @a run tp @s 1.5 -60 1.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"1.500000"},{"":"-60.000000"},{"":"1.500000"}]}
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"},{"":"1.500000"},{"":"-60.000000"},{"":"1.500000"}]}
+> execute as @a run tp @s @s
+< {translate:"commands.teleport.success.entity.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.teleport.success.entity.single",with:[{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"},{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"}]}
+> execute run tp @s 0.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> summon pig 4.5 -60 4.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tp @e[type=pig] 5.5 -60 4.5
+< {translate:"commands.teleport.success.location.single",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{"":"5.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+> tp @e[type=pig] @s
+< {translate:"commands.teleport.success.entity.single",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> execute as @e[type=pig] run tp @s 6.5 -60 5.5
+< {translate:"commands.teleport.success.location.single",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{"":"6.500000"},{"":"-60.000000"},{"":"5.500000"}]}
+> tp @s @e[type=pig,limit=1]
+< {translate:"commands.teleport.success.entity.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[type=pig,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"6.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> rotate @s 90 0
+< {translate:"commands.rotate.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> rotate @e[type=pig,limit=1] 45 10
+< {translate:"commands.rotate.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[type=pig,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"45.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"10.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> execute as @a run rotate @s 0 0
+< {translate:"commands.rotate.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.rotate.success",with:[{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"}]}
+> effect give @s speed
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.speed"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":30}]}
+> effect give @s speed infinite
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.speed"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":0}]}
+> effect give @s speed 5 1 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.speed"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5}]}
+> effect give @a speed 3
+< {translate:"commands.effect.give.success.multiple",with:[{translate:"effect.minecraft.speed"},{"":2},{"":3}]}
+> effect give @a speed 30
+< {translate:"commands.effect.give.success.multiple",with:[{translate:"effect.minecraft.speed"},{"":2},{"":30}]}
+> effect clear @s speed
+< {translate:"commands.effect.clear.specific.success.single",with:[{translate:"effect.minecraft.speed"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> effect clear @s speed
+< {color:"red",extra:[{translate:"commands.effect.clear.specific.failed"}],text:""}
+> effect clear @a
+< {translate:"commands.effect.clear.everything.success.multiple",with:[2]}
+> effect clear @a
+< {color:"red",extra:[{translate:"commands.effect.clear.everything.failed"}],text:""}
+> effect give @e[type=pig] speed 7
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.speed"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{"":7}]}
+> effect give @e[type=pig] speed 7
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.speed"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{"":7}]}
+> effect clear @e[type=pig] speed
+< {translate:"commands.effect.clear.specific.success.single",with:[{translate:"effect.minecraft.speed"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> effect clear @e[type=pig] speed
+< {color:"red",extra:[{translate:"commands.effect.clear.specific.failed"}],text:""}
+> effect clear @e[type=pig]
+< {color:"red",extra:[{translate:"commands.effect.clear.everything.failed"}],text:""}
+> effect give @e[type=cow] speed
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> effect clear @e[type=cow]
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> effect clear
+< {color:"red",extra:[{translate:"commands.effect.clear.everything.failed"}],text:""}
+> effect give @e speed 9
+< {translate:"commands.effect.give.success.multiple",with:[{translate:"effect.minecraft.speed"},{"":3},{"":9}]}
+> effect clear @e
+< {translate:"commands.effect.clear.everything.success.multiple",with:[3]}
+> effect give @s speed 2
+= 1 1
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.speed"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":2}]}
+> effect give @e speed 3
+= 1 3
+< {translate:"commands.effect.give.success.multiple",with:[{translate:"effect.minecraft.speed"},{"":3},{"":3}]}
+> effect clear @e
+= 1 3
+< {translate:"commands.effect.clear.everything.success.multiple",with:[3]}
+> effect clear @e
+= 0 0
+< {color:"red",extra:[{translate:"commands.effect.clear.everything.failed"}],text:""}
+> execute as @a run effect give @s speed 2
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.speed"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":2}]}
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.speed"},{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"},{"":2}]}
+> execute as @a run effect clear @s
+< {translate:"commands.effect.clear.everything.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.effect.clear.everything.success.single",with:[{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"}]}
+> execute as @a run effect clear @s
+> effect give @s instant_health 1
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.instant_health"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":0}]}
+> summon armor_stand 8.5 -60 4.5
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> effect give @e[type=armor_stand] speed
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.speed"},{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{"":30}]}
+> kill @e[type=armor_stand]
+< {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> kill @e[type=armor_stand]
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> summon cow 7.5 -60 4.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[2]}
+. 25
+> kill @e[type=!player]
+< {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.beef"},uuid:U},insertion:U,translate:"item.minecraft.beef"}]}
+> kill @e[type=!player]
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> summon pig 4.5 -60 4.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> summon pig 6.5 -60 4.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> kill @e[type=pig]
+= 1 2
+< {translate:"commands.kill.success.multiple",with:[2]}
+. 25
+> summon pig 4.5 -60 4.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> summon pig 6.5 -60 4.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> execute as @e[type=pig] run kill @s
+< {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+< {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+. 25
+> execute as @e[type=pig] run kill @s
+> setblock 9 -60 9 stone
+< {translate:"commands.setblock.success",with:[9,-60,9]}
+> setblock 9 -60 9 stone
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+> setblock 9 -600 9 stone
+< {color:"red",extra:[{translate:"argument.pos.outofworld"}],text:""}
+> setblock 9000 -60 9 stone
+< {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
+> fill 9 -60 9 10 -59 10 dirt
+< {translate:"commands.fill.success",with:[8]}
+> fill 9 -60 9 10 -59 10 dirt
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+> fill 0 -60 0 100 0 100 dirt
+< {color:"red",extra:[{translate:"commands.fill.toobig",with:[32768,622261]}],text:""}
+> fill 9 -60 9 9000 -60 9 dirt
+< {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
+> fill 9 -600 9 9 -600 9 dirt
+< {color:"red",extra:[{translate:"argument.pos.outofworld"}],text:""}
+> execute as @a run setblock 9 -58 9 stone
+< {translate:"commands.setblock.success",with:[9,-58,9]}
+> execute as @a at @s run setblock ~ -50 ~ stone
+< {translate:"commands.setblock.success",with:[6,-50,5]}
+< {translate:"commands.setblock.success",with:[1,-50,1]}
+> setblock 9 -57 9 stone
+= 1 1
+< {translate:"commands.setblock.success",with:[9,-57,9]}
+> fill 9 -57 9 9 -57 10 stone
+= 1 1
+< {translate:"commands.fill.success",with:[1]}
+> spawnpoint
+< {translate:"commands.spawnpoint.success.single",with:[{"":6},{"":-60},{"":5},{"":0f},{"":"minecraft:overworld"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> spawnpoint @s 3 -60 3
+< {translate:"commands.spawnpoint.success.single",with:[{"":3},{"":-60},{"":3},{"":0f},{"":"minecraft:overworld"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> spawnpoint @a 3 -60 3
+< {translate:"commands.spawnpoint.success.multiple",with:[{"":3},{"":-60},{"":3},{"":0f},{"":"minecraft:overworld"},{"":2}]}
+> spawnpoint @s 3 -60 3 45
+< {translate:"commands.spawnpoint.success.single",with:[{"":3},{"":-60},{"":3},{"":45f},{"":"minecraft:overworld"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> setworldspawn
+< {translate:"commands.setworldspawn.success",with:[{"":6},{"":-60},{"":5},{"":0f}]}
+> setworldspawn 3 -60 3
+< {translate:"commands.setworldspawn.success",with:[{"":3},{"":-60},{"":3},{"":0f}]}
+> setworldspawn 3 -60 3 45
+< {translate:"commands.setworldspawn.success",with:[{"":3},{"":-60},{"":3},{"":45f}]}
+> execute run spawnpoint @s 3 -60 3
+< {translate:"commands.spawnpoint.success.single",with:[{"":3},{"":-60},{"":3},{"":0f},{"":"minecraft:overworld"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> execute run setworldspawn 3 -60 3
+< {translate:"commands.setworldspawn.success",with:[{"":3},{"":-60},{"":3},{"":0f}]}
+> execute as @a run spawnpoint @s 3 -60 3
+< {translate:"commands.spawnpoint.success.single",with:[{"":3},{"":-60},{"":3},{"":0f},{"":"minecraft:overworld"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.spawnpoint.success.single",with:[{"":3},{"":-60},{"":3},{"":0f},{"":"minecraft:overworld"},{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"}]}
+> execute run gamemode creative @s
+< {translate:"commands.gamemode.success.self",with:[{translate:"gameMode.creative"}]}
+> execute run gamemode creative @s
+> execute as @a run gamemode adventure
+< {translate:"commands.gamemode.success.self",with:[{translate:"gameMode.adventure"}]}
+< {translate:"commands.gamemode.success.self",with:[{translate:"gameMode.adventure"}]}
+> execute as @a run gamemode survival @s
+< {translate:"commands.gamemode.success.self",with:[{translate:"gameMode.survival"}]}
+< {translate:"commands.gamemode.success.self",with:[{translate:"gameMode.survival"}]}
+> gamemode creative @a
+< {translate:"commands.gamemode.success.self",with:[{translate:"gameMode.creative"}]}
+< {translate:"commands.gamemode.success.other",with:[{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"},{translate:"gameMode.creative"}]}
+> gamemode survival @a
+< {translate:"commands.gamemode.success.self",with:[{translate:"gameMode.survival"}]}
+< {translate:"commands.gamemode.success.other",with:[{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"},{translate:"gameMode.survival"}]}
+> execute run xp add @s 5 levels
+< {translate:"commands.experience.add.levels.success.single",with:[{"":5},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> execute run xp add @a 5 levels
+< {translate:"commands.experience.add.levels.success.multiple",with:[5,2]}
+> execute run xp set @s 0 levels
+< {translate:"commands.experience.set.levels.success.single",with:[{"":0},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> execute run xp query @s levels
+< {translate:"commands.experience.query.levels",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":0}]}
+> execute as @a run xp add @s 1 points
+< {translate:"commands.experience.add.points.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.experience.add.points.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"}]}
+> execute run give @s stone
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hover_event:{action:"show_item",count:1,id:"minecraft:stone"},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.stone"}],text:""}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> execute run clear @s
+< {translate:"commands.clear.success.single",with:[{"":8},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> execute run clear @s
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> execute run seed
+< {translate:"commands.seed.success",with:[{translate:"chat.square_brackets",with:[{click_event:{action:"copy_to_clipboard",value:"1"},color:"green",hover_event:{action:"show_text",value:{translate:"chat.copy.click"}},insertion:"1",text:"1"}]}]}
+> execute run list
+< {translate:"commands.list.players",with:[{"":2},{"":20},{extra:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"gray",text:", "},{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"}],text:""}]}
+> execute run say hi
+< D:undefined:"hi":{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}
+> execute run me waves
+< D:undefined:"waves":{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}
+> execute run msg op2 hi
+< D:undefined:"hi":{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}:{click_event:{action:"suggest_command",command:"/tell op2 "},hover_event:{action:"show_entity",id:"minecraft:player",name:"op2",uuid:U},insertion:"op2",text:"op2"}
+> execute run time set 1000
+< {translate:"commands.time.set",with:[1000]}
+> execute run weather clear
+< {translate:"commands.weather.set.clear"}
+> execute run gamerule doFireTick
+< {translate:"commands.gamerule.query",with:["doFireTick","true"]}
+> execute run difficulty
+< {translate:"commands.difficulty.query",with:[{translate:"options.difficulty.normal"}]}
+> execute run summon pig 4.5 -60 4.5
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> execute as @a run summon pig 4.5 -60 4.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> execute in the_nether run forceload add 0 0
+< {translate:"commands.forceload.added.single",with:["[0, 0]","minecraft:the_nether"]}
+> execute in the_nether run forceload query
+< {translate:"commands.forceload.list.single",with:["minecraft:the_nether","[0, 0]"]}
+> execute in the_nether run forceload add 0 0
+< {color:"red",extra:[{translate:"commands.forceload.added.failure"}],text:""}
+> execute in the_nether run forceload remove all
+< {translate:"commands.forceload.removed.all",with:["minecraft:the_nether"]}
+> execute run forceload query
+< {color:"red",extra:[{translate:"commands.forceload.added.none",with:["minecraft:overworld"]}],text:""}
