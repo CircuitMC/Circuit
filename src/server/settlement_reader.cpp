@@ -88,7 +88,11 @@ void occupants(SettlementSource& source, const Tag& list, std::size_t& capacity)
         const auto marker = coordinates(entry.find("blockPos"));
         const auto* point = entry.find("pos");
         const auto* body = entry.find("nbt");
-        if (!marker || !inside(*marker,source.size) || !list_of(point,TagType::double_) ||
+        // Several built-in villagers and cats stand one block beside their
+        // template. Official servers place them with the column of the marker.
+        const auto edge = [](int at, int size) { return at >= -1 && at <= size; };
+        if (!marker || !edge(marker->x,source.size.x) || !edge(marker->z,source.size.z) ||
+            marker->y < 0 || marker->y >= source.size.y || !list_of(point,TagType::double_) ||
             point->items().size() != 3 || !body || body->type() != TagType::compound)
             bad("invalid settlement resident anchor");
         const auto& values = point->items();

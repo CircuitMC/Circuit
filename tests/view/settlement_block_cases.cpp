@@ -133,6 +133,41 @@ CIRCUIT_TEST("a rotated settlement populates two columns exactly once across a c
                 "only the new column allocates another identity");
     }
 }
+CIRCUIT_TEST("a settlement places residents who stand one block beside their template") {
+    // Baby villagers and three cats of the built-in villages do. In frozen
+    // official villages of both releases (seed 5, 48 by 48 columns) all 15 whose
+    // marker lies in a column of their piece appeared, at their own position. The
+    // one whose marker lies in a column beyond the piece did not.
+    for (const auto* release : {"java-1.21.4","java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(release, portal_rules);
+        // The building covers x 0 to 7 and z -7 to 0 after its turn.
+        struct Trial { int x, z; bool loads; std::optional<Vec3> feet; };
+        for (const auto& trial : {Trial{-1, 5, true, Vec3{5.5, 54., 1.5}}, Trial{8, 5, true, Vec3{5.5, 54., -7.5}},
+                                  Trial{5, -1, true, {}}, Trial{-2, 5, false, {}}, Trial{9, 5, false, {}}}) {
+            DensityPack pack;
+            base(pack, 54);
+            pack.save();
+            Pattern part;
+            part.add({0,0,0},"obsidian",{});
+            auto root = Tag::compound();
+            root.set("size", coordinates(8,2,8));
+            root.set("DataVersion", Tag::int_(bundle.data_version));
+            root.set("palette", part.states);
+            root.set("blocks", part.cells);
+            root.set("entities", Tag::list(TagType::compound)).push(resident_sample::entry(false, false, trial.x, trial.z));
+            jigsaw::save(pack,"data/lab/structure/sample.nbt",root);
+            const auto field = terrain(pack,bundle);
+            require(field.has_value() == trial.loads, "only the next cell belongs to a template");
+            if (!field) continue;
+            std::vector<Entity> found;
+            for (int x = -2; x <= 2; ++x)
+                for (int z = -2; z <= 2; ++z)
+                    for (auto& actor : (*field)->initial_entities({x,z},0)) found.push_back(std::move(actor));
+            require(found.size() == (trial.feet ? 1u : 0u) && (found.empty() || found.front().position == *trial.feet),
+                    "the column of the marker decides, whether or not the template covers it");
+        }
+    }
+}
 CIRCUIT_TEST("a spatial archive follows a named pool feature absent from biome lists") {
     for (const auto* release : {"java-1.21.4", "java-1.21.8"}) {
         const auto& version = **BundleRegistry::select_for_replay(release, portal_rules);
