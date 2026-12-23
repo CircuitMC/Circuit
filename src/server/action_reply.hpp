@@ -26,6 +26,7 @@ namespace action_reply {
 [[nodiscard]] Statement killed(std::span<const EntityTarget> targets);
 [[nodiscard]] Statement moved(std::span<const EntityTarget> targets, contracts::Vec3 point);
 [[nodiscard]] Statement moved(std::span<const EntityTarget> targets, const EntityTarget& destination);
+[[nodiscard]] Statement turned(const EntityTarget& target);
 // Without an id every effect was cleared. The duration is in game ticks.
 [[nodiscard]] Statement affected(std::span<const EntityTarget> targets, bool give, std::optional<std::uint8_t> id,
                                  std::int32_t duration);

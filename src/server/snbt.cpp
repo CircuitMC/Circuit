@@ -144,7 +144,8 @@ private:
         const auto value = narrow ? 0. : convert(double{});
         if (std::isinf(value) || std::isinf(single)) return fail(p, "snbt.parser.infinity_not_allowed");
         at_ = p;
-        return narrow ? Tag::float_(single) : Tag::double_(value);
+        // The official servers read a negative zero as a plain one.
+        return narrow ? Tag::float_(single) : Tag::double_(value == 0 ? 0. : value);
     }
 
     // `array`: the elements of a typed array take the array's own type, and

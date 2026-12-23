@@ -29,6 +29,8 @@ Statement moved(std::span<const EntityTarget> targets, const EntityTarget& desti
     return {form("commands.teleport.success.entity", targets), {subject(targets), destination}};
 }
 
+Statement turned(const EntityTarget& target) { return {"commands.rotate.success", {target}}; }
+
 Statement affected(std::span<const EntityTarget> targets, bool give, std::optional<std::uint8_t> id, std::int32_t duration) {
     Statement result{form(give ? "commands.effect.give.success" : id ? "commands.effect.clear.specific.success"
                                                                      : "commands.effect.clear.everything.success", targets)};

@@ -54,6 +54,12 @@ T real(std::string_view text) {
     return text.starts_with('-') ? -value : value;
 }
 
+// Official servers read a negative zero as a plain one.
+Tag wide(std::string_view text) {
+    const auto value = real<double>(text);
+    return Tag::double_(value == 0 ? 0. : value);
+}
+
 template <class T>
 std::optional<T> whole(std::string_view text) {
     if (text.starts_with('+')) text.remove_prefix(1);
@@ -68,7 +74,7 @@ Tag word(std::string_view text) {
     const auto lower = static_cast<char>(std::tolower(static_cast<unsigned char>(text.back())));
     const auto body = text.substr(0, text.size() - 1);
     if (lower == 'f' || lower == 'd') {
-        if (shape(body)) return lower == 'f' ? Tag::float_(real<float>(body)) : Tag::double_(real<double>(body));
+        if (shape(body)) return lower == 'f' ? Tag::float_(real<float>(body)) : wide(body);
     } else if (lower == 'b' || lower == 's' || lower == 'l') {
         if (const auto s = shape(body); s && !s->dot && !s->exponent && !s->leading_zero) {
             if (lower == 'b') { if (const auto v = whole<std::int8_t>(body)) return Tag::byte(*v); }
@@ -76,7 +82,7 @@ Tag word(std::string_view text) {
             else if (const auto v = whole<std::int64_t>(body)) return Tag::long_(*v);
         }
     } else if (const auto s = shape(text)) {
-        if (s->dot) return Tag::double_(real<double>(text));
+        if (s->dot) return wide(text);
         if (!s->exponent && !s->leading_zero)
             if (const auto v = whole<std::int32_t>(text)) return Tag::int_(*v);
     }

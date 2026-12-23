@@ -561,6 +561,24 @@ bool holds(const Tag& value, const Tag& pattern) {
     return true;
 }
 
+namespace {
+bool living(const gameplay::Entity& e) {
+    return e.has_ground_body() || e.undead_family() || e.fish_family() || gameplay::animal_species(e.kind) ||
+           e.kind == gameplay::EntityKind::endermite;
+}
+
+// Fields that a kind never stores, so that a selector over all kinds does
+// not depend on whether each of them can be read back in full.
+bool foreign(std::string_view field, bool alive, bool mob) {
+    constexpr std::string_view health[]{"Health", "HurtTime", "DeathTime", "HurtByTimestamp", "AbsorptionAmount", "FallFlying",
+                                        "Brain", "attributes", "active_effects"};
+    constexpr std::string_view brain[]{"NoAI", "LeftHanded", "CanPickUpLoot", "PersistenceRequired", "DeathLootTable", "leash"};
+    if (std::ranges::contains(health, field)) return !alive;
+    if (std::ranges::contains(brain, field)) return !mob;
+    return alive && field == "Item";
+}
+} // namespace
+
 std::optional<std::string> plain_name(const gameplay::Entity& entity, const protocol::ContentTables& tables, const data::DataPacks* packs) {
     const auto label = view::data_entity_name(entity, tables);
     std::string text;
@@ -629,10 +647,14 @@ std::expected<std::vector<EntityTarget>, EntityTargetError> match(
         }
         return true;
     };
-    const auto stored = [&](const auto& field) {
+    const auto stored = [&](const auto& field, bool alive, bool mob) {
         for (const auto& test : selector.data) {
             bool same = true;
             for (std::size_t i = 0; same && i < test.pattern.keys().size(); ++i) {
+                if (foreign(test.pattern.keys()[i], alive, mob)) {
+                    same = false;
+                    break;
+                }
                 const auto root = field(test.pattern.keys()[i]);
                 if (!root) return missing = true, false;
                 const auto* value = root->find(test.pattern.keys()[i]);
@@ -716,7 +738,7 @@ std::expected<std::vector<EntityTarget>, EntityTargetError> match(
         }
         if (!near(squared) || !facing(player.yaw, player.pitch)) continue;
         if (!selector.data.empty() && !world.read_player) return std::unexpected(Error::unavailable);
-        if (!stored([&](std::string_view field) { return world.read_player(player.key, field); }) || !approved("minecraft:player")) {
+        if (!stored([&](std::string_view field) { return world.read_player(player.key, field); }, true, false) || !approved("minecraft:player")) {
             if (missing) return std::unexpected(Error::unavailable);
             continue;
         }
@@ -737,7 +759,8 @@ std::expected<std::vector<EntityTarget>, EntityTargetError> match(
             const auto type = command_entity_type(e, world.tables.protocol());
             if (!typed(type) || !tagged(e.tags().values())) return;
             if (!selector.scores.empty() || !selector.teams.empty()) {
-                if (!board(e.uuid.text())) return;
+                // Teams hold only living things, even for a negated test.
+                if ((!selector.teams.empty() && !living(e)) || !board(e.uuid.text())) return;
             }
             if (region && !gameplay::entity_bounds(e).intersects(*region)) return;
             const auto squared = spaced(e.position);
@@ -753,7 +776,8 @@ std::expected<std::vector<EntityTarget>, EntityTargetError> match(
                 if (!named(*name)) return;
             }
             if (!selector.data.empty() && !world.read_entity) return void(missing = true);
-            if (!stored([&](std::string_view field) { return world.read_entity(e, field); }) || !approved(type)) return;
+            if (!stored([&](std::string_view field) { return world.read_entity(e, field); },
+                        living(e), living(e) && e.kind != gameplay::EntityKind::armor_stand) || !approved(type)) return;
             accept({level, e.id, e.uuid}, squared);
         };
         if (selector.self) {

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "operation_line.hpp"
+#include "block_argument.hpp"
 #include "command_target.hpp"
 #include "entity_selector.hpp"
 #include "registries.hpp"
 #include <circuit/data/packs.hpp>
+#include <circuit/evidence/content.hpp>
 #include <circuit/evidence/trace_format.hpp>
 #include <circuit/gameplay/block.hpp>
 #include <circuit/protocol/content.hpp>
@@ -46,6 +48,8 @@ public:
         else if (root == "clone") clone();
         else if (root == "fillbiome") fill_biome();
         else if (root == "spreadplayers") spread();
+        else if (root == "setblock") set_block();
+        else if (root == "fill") fill();
         else in.fail("command.unknown.command", {}, std::size_t{0});
     }
 
@@ -105,7 +109,7 @@ private:
             const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), value);
             if (error != std::errc{} || end != digits.data() + digits.size())
                 return in.fail(relative || fraction ? "argument.pos.missing.double" : "argument.pos.missing.int", {}, at);
-            if (!relative && !fraction && digits.contains('.')) return in.fail("argument.pos.missing.int", {}, at);
+            if (!relative && !fraction && digits.contains('.')) return in.fail("parsing.int.invalid", {std::string(digits)}, at);
         }
         (void)start;
         out = text;
@@ -310,43 +314,86 @@ private:
     void block_filter(StateFilter& out) {
         if (!in.ok()) return;
         const auto start = in.cursor();
-        const auto token = in.compound();
         const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
-        std::string_view name = token.substr(0, token.find_first_of("[{"));
-        const bool tag = name.starts_with('#');
-        CommandReader reader(name, tag);
-        const auto id = reader.identifier();
-        if (!id || !tables) return in.fail("argument.id.invalid", {}, start);
-        std::vector<std::string> blocks;
-        if (tag) {
-            const auto* members = packs ? packs->tag("block", *id) : nullptr;
-            if (!members) return in.fail("arguments.block.tag.unknown", {*id}, start);
-            blocks = *members;
-        } else {
-            if (!tables->block_id(*id)) return in.fail("argument.block.id.invalid", {*id}, start);
-            blocks.push_back(*id);
-        }
-        std::ranges::sort(blocks);
-        std::vector<protocol::Property> wanted;
-        const auto tail = token.substr(name.size());
-        if (!tail.empty()) {
-            const auto spec = evidence::parse_state("minecraft:x" + std::string(tail));
-            if (!spec || !tail.starts_with('[')) return in.fail("command.unknown.argument", {}, start + name.size());
-            wanted = spec->properties;
-            if (!tag && !tables->state_id(*id, wanted)) return in.fail("argument.block.property.unclosed", {}, start + token.size());
-        }
+        const auto pattern = tables ? read_block(in, *tables, packs, true) : std::nullopt;
+        if (!pattern) return;
+        if (pattern->data) return in.refuse("Block data is not supported in this filter.");
         std::vector<std::uint32_t> states;
         for (std::uint32_t state = 1; state <= gameplay::registry_state_count(); ++state) {
             const auto spec = evidence::parse_state(gameplay::block_notation(gameplay::BlockState::registered(state)));
-            if (!spec || !std::ranges::binary_search(blocks, spec->id)) continue;
-            if (std::ranges::all_of(wanted, [&](const auto& p) {
+            if (!spec || !std::ranges::binary_search(pattern->blocks, spec->id)) continue;
+            if (std::ranges::all_of(pattern->properties, [&](const auto& p) {
                     const auto found = std::ranges::find(spec->properties, p.first, [](const auto& q) { return q.first; });
                     return found != spec->properties.end() && found->second == p.second;
                 })) states.push_back(state);
         }
         const auto filter = StateFilter::of(states);
-        if (!filter) return in.fail("argument.block.id.invalid", {*id}, start);
+        if (!filter) return in.fail("argument.block.id.invalid", {pattern->id}, start);
         out = *filter;
+    }
+
+    std::uint32_t block_state() {
+        in.need();
+        const auto start = in.cursor();
+        const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
+        const auto block = tables ? read_block(in, *tables, packs, false) : std::nullopt;
+        if (!block) return 0;
+        const auto id = tables->state_id(block->id, block->properties);
+        const auto full = id ? tables->notation(*id) : std::nullopt;
+        const auto* mapping = evidence::ContentMapping::for_game_version(bundle.schema.content_release);
+        std::optional<gameplay::BlockState> state;
+        if (full && mapping)
+            if (const auto known = mapping->block(*full)) state = *known;
+        if (!state) return in.fail("argument.block.id.invalid", {block->id}, start), 0;
+        // Data means nothing to a block that stores none.
+        if (block->data && (state->is(gameplay::BlockType::other) || gameplay::has_block_entity(state->type())))
+            return in.refuse("This block data is not supported here."), 0;
+        return state->raw();
+    }
+
+    void set_block() {
+        using enum FillBlocks::Mode;
+        FillBlocks op;
+        op.single = true;
+        position();
+        op.state = block_state();
+        if (in.more()) {
+            static constexpr FillBlocks::Mode modes[]{destroy, keep, replace, replace};
+            const auto word = modern() ? in.literal({"destroy", "keep", "replace", "strict"}) : in.literal({"destroy", "keep", "replace"});
+            if (in.ok()) op.mode = modes[word];
+            op.strict = word == 3;
+        }
+        in.finish();
+        if (in.ok()) line.operation = std::move(op);
+    }
+
+    void fill() {
+        using enum FillBlocks::Mode;
+        FillBlocks op;
+        position();
+        position();
+        op.state = block_state();
+        if (in.more()) {
+            static constexpr FillBlocks::Mode modes[]{outline, hollow, destroy, replace};
+            const auto last = in.peek();
+            if (last == "keep") {
+                (void)in.token();
+                op.mode = keep;
+            } else {
+                auto word = last == "replace" ? in.literal({"replace"}) + 4 :
+                    modern() ? in.literal({"outline", "hollow", "destroy", "strict"}) : in.literal({"outline", "hollow", "destroy"});
+                if (word == 4 && in.more()) {
+                    op.filtered = true;
+                    block_filter(op.filter);
+                    // 1.21.8 lets a mode follow the filter.
+                    word = modern() && in.more() ? in.literal({"outline", "hollow", "destroy", "strict"}) : 3;
+                    op.strict = in.ok() && word == 3 && in.cursor() && in.text().substr(0, in.cursor()).ends_with(" strict");
+                } else op.strict = word == 3;
+                if (in.ok() && word < 4) op.mode = modes[word];
+            }
+        }
+        in.finish();
+        if (in.ok()) line.operation = std::move(op);
     }
 
     void fill_biome() {

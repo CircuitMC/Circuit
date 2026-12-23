@@ -149,8 +149,13 @@ std::string component_json(const Tag& value) {
     case TagType::byte_: return value.integer() ? "true" : "false"; // styles only
     case TagType::compound:
         if (value.keys().size() == 1 && value.keys().front().empty()) return component_json(value.items().front());
-        for (std::size_t i = 0; i < value.keys().size(); ++i)
-            out += (i ? "," : "") + quoted(value.keys()[i]) + ":" + component_json(value.items()[i]);
+        // Content comes first, then the parts, then the style with the color last.
+        for (const int part : {0, 1, 2, 3})
+            for (std::size_t i = 0; i < value.keys().size(); ++i) {
+                const auto& key = value.keys()[i];
+                if (part != (key == "text" || key == "translate" || key == "with" ? 0 : key == "extra" ? 1 : key == "color" ? 3 : 2)) continue;
+                out += (out.empty() ? "" : ",") + quoted(key) + ":" + component_json(value.items()[i]);
+            }
         return "{" + out + "}";
     case TagType::list:
         for (const auto& item : value.items()) out += (out.empty() ? "" : ",") + component_json(item);
@@ -324,13 +329,132 @@ struct Codecs {
     std::optional<BlockPalette> palette;
 };
 
-Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& memory, Codecs& codecs) {
+// Runs the lines of plain functions one after the other, so each one sees
+// what the ones before it did. A function with macro lines or "return run"
+// keeps to the planner, as does any call with modifiers or arguments.
+Reply invoke(const ServerData&, BlockSource&, const CommandMemory&, Codecs&, bool quiet = false);
+
+struct Script {
+    struct Exit {
+        bool success{};
+        std::int32_t value{};
+    };
+    using Lines = std::vector<std::string>;
+    static constexpr std::size_t max_depth = 64;
+
+    const ServerData& data;
+    BlockSource& source;
+    Codecs& codecs;
+    const Blob& speaker;
+    std::size_t steps;
+
+    static std::string_view called(std::span<const std::string_view> words) {
+        return words.size() == 2 && words[0] == "function" ? words[1] : std::string_view();
+    }
+    static std::string named(std::string_view id) {
+        const bool tag = id.starts_with('#');
+        if (tag) id.remove_prefix(1);
+        return (tag ? "#" : "") + (id.contains(':') ? std::string(id) : "minecraft:" + std::string(id));
+    }
+    const Lines* lines(std::string_view id) const { return data.functions.lines(named(id)); }
+
+    // The call graph has no cycles: a function that calls itself is rejected
+    // when the pack is loaded.
+    bool plain(const Lines& body, bool returns, std::size_t depth = 1) const {
+        if (depth > max_depth) return false;
+        for (const auto& line : body) {
+            const auto words = command_words(line);
+            if (words.front() == "return" && (!returns || words.size() < 2 || words[1] == "run")) return false;
+            if (const auto id = called(words); !id.empty())
+                if (const auto* child = lines(id); child && !plain(*child, returns && !id.starts_with('#'), depth + 1)) return false;
+        }
+        return true;
+    }
+    std::optional<Exit> run(const Lines& body) {
+        for (const auto& line : body) {
+            if (!steps) break;
+            --steps;
+            const auto words = command_words(line);
+            if (words.front() == "return") {
+                std::int32_t value{};
+                const auto text = words[1];
+                if (text == "fail") return Exit{};
+                std::from_chars(text.data(), text.data() + text.size(), value);
+                return Exit{true, value};
+            }
+            const auto id = called(words);
+            if (const auto* child = id.empty() ? nullptr : lines(id)) (void)run(*child);
+            else {
+                CommandMemory memory;
+                memory.command = line;
+                memory.name = speaker;
+                memory.track = false;
+                (void)invoke(data, source, memory, codecs, true);
+            }
+        }
+        return {};
+    }
+};
+
+Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& memory, Codecs& codecs, bool quiet) {
     std::string_view command = memory.command;
     if (command.starts_with('/')) command.remove_prefix(1);
     if (command.starts_with("minecraft:")) command.remove_prefix(10);
     const auto words = command_words(command);
     if (words.empty()) return {};
     auto& world = source.world;
+    const bool modern = world.bundle().protocol == 772;
+    const auto wire = [&]() -> const Wire& {
+        if (!codecs.wire) codecs.wire.emplace(world.bundle().protocol, data.components);
+        return *codecs.wire;
+    };
+    // Operators read what a command block changed, under its name.
+    const auto rule = [&](const char* name) {
+        const auto found = source.rules.find(name);
+        return found == source.rules.end() || found->second != 0;
+    };
+    std::optional<Tag> last;
+    const auto report = [&](const Tag& message) {
+        if (quiet) return;
+        last = message;
+        if (source.server || !rule("commandBlockOutput") || !rule("sendCommandFeedback")) return;
+        runtime::BlockMessage line{.broadcast = true, .operators = true};
+        line.packet = wire().system_chat(view::operator_line(author(memory, modern), message));
+        (void)source.effects.send(std::move(line));
+    };
+    const auto finish = [&](std::int32_t successes) {
+        if (last && memory.track) {
+            // Official servers put the wall clock into "text".
+            auto extra = Tag::list(last->type());
+            extra.push(std::move(*last));
+            auto line = Tag::compound();
+            line.set("extra", std::move(extra));
+            line.set("text", Tag::string(""));
+            // Escapes can make the JSON text of 1.21.4 longer than its parts.
+            auto output = modern ? std::move(line) : Tag::string(component_json(line));
+            if (protocol::nbt::encodable(output)) return Reply{successes, command_text(output)};
+        }
+        return reply(source, memory, successes, successes ? "Command completed" : "Command failed");
+    };
+    if (const auto id = Script::called(words); !id.empty()) {
+        const auto chain = source.rules.find("maxCommandChainLength");
+        Script script{data, source, codecs, memory.name, static_cast<std::size_t>(std::clamp(chain == source.rules.end() ? 65536 : chain->second, 0, 65536))};
+        const auto name = Script::named(id);
+        if (const auto* lines = script.lines(id); lines && script.plain(*lines, !name.starts_with('#'))) {
+            std::vector<std::string> names{name};
+            if (name.starts_with('#')) {
+                names.clear();
+                for (const auto& call : *lines) names.push_back(call.substr(std::string_view("function ").size()));
+            }
+            if (!names.empty()) {
+                report(view::command_feedback::function_schedule(names));
+                // Only a returned value counts as a success.
+                const auto result = script.run(*lines);
+                if (result) report(view::command_feedback::function_result(name, result->value));
+                return finish(result && result->success);
+            }
+        }
+    }
     ScheduledReads engine(world);
     CommandQueue queue;
     const Roster roster(world);
@@ -363,12 +487,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     caller.components = &data.components;
     caller.inventory_data = world.data();
     using Field = CommandSource::DataField;
-    const bool modern = world.bundle().protocol == 772;
     const auto& tables = *protocol::ContentTables::for_protocol(world.bundle().protocol);
-    const auto wire = [&]() -> const Wire& {
-        if (!codecs.wire) codecs.wire.emplace(world.bundle().protocol, data.components);
-        return *codecs.wire;
-    };
     if (command.contains("summon") || command.contains("function") || command.contains("give") ||
         command.contains("clear") || command.contains("item") || command.contains("loot"))
         caller.summon_wire = &wire();
@@ -436,6 +555,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     };
     auto planned = data.functions.execute(command, caller, queue);
     if (!planned) return reply(source, memory, 0, "Unknown or incomplete command");
+    if (!planned->scheduled.empty()) report(view::command_feedback::function_schedule(planned->scheduled));
     // Validate the complete audience and budget before publishing any
     // writes. Messages retain execution order, even under nested forks.
     if (!source.effects.append_messages(std::move(planned->notifications)))
@@ -454,19 +574,6 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         message.broadcast = true;
         if (label) message.packet = wire().system_chat(*label);
         if (label) (void)source.effects.send(std::move(message));
-    };
-    // Operators read what a command block changed, under its name.
-    const auto rule = [&](const char* name) {
-        const auto found = source.rules.find(name);
-        return found == source.rules.end() || found->second != 0;
-    };
-    std::optional<Tag> last;
-    const auto report = [&](const Tag& message) {
-        last = message;
-        if (source.server || !rule("commandBlockOutput") || !rule("sendCommandFeedback")) return;
-        runtime::BlockMessage line{.broadcast = true, .operators = true};
-        line.packet = wire().system_chat(view::operator_line(author(memory, modern), message));
-        (void)source.effects.send(std::move(line));
     };
     std::size_t clock{};
     const auto describe = [&](const Command& write, const gameplay::PlacementResult* result) {
@@ -511,18 +618,14 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     }
     apply_until(writes.size());
     if (planned->silent_return) return Reply{successes};
-    if (last && memory.track) {
-        // Official servers put the wall clock into "text".
-        auto extra = Tag::list(last->type());
-        extra.push(std::move(*last));
-        auto line = Tag::compound();
-        line.set("extra", std::move(extra));
-        line.set("text", Tag::string(""));
-        // Escapes can make the JSON text of 1.21.4 longer than its parts.
-        auto output = modern ? std::move(line) : Tag::string(component_json(line));
-        if (protocol::nbt::encodable(output)) return Reply{successes, command_text(output)};
+    if (!planned->scheduled.empty()) {
+        const auto pending = std::ranges::any_of(planned->placements, [](const auto& p) { return !p.function.name.empty(); });
+        if (!pending) successes = static_cast<std::int32_t>(std::ranges::count_if(planned->returns, &CommandReport::FunctionResult::success));
+        for (const auto& result : planned->returns) report(view::command_feedback::function_result(result.name, result.value));
+        // Only the block keeps the reason: operators do not read failures.
+        if (planned->function_failure && !quiet) last = view::command_feedback::function_error(*planned->function_failure);
     }
-    return reply(source, memory, successes, successes ? "Command completed" : "Command failed");
+    return finish(successes);
 }
 } // namespace
 

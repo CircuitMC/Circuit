@@ -437,6 +437,21 @@ bool can_select(std::string_view token, bool multiple, const VersionBundle& bund
     return tables && !selector::check(token, *tables, multiple);
 }
 
+// Where the official parser stops reading a malformed `teleport` or `rotate`.
+CommandFailure misread_transport(std::string_view text, std::span<const std::string_view> args) {
+    const auto at = [&](std::size_t i) { return static_cast<std::size_t>(args[i].data() - text.data()); };
+    const auto end = at(args.size() - 1) + args.back().size();
+    const bool turn = args.front() == "rotate";
+    const auto facing = turn ? 2u : 5u;
+    if (args.size() == 1 || (turn && args.size() == 2) || (args.size() == facing + 1 && args.back() == "facing") ||
+        (args.size() == facing + 2 && args[facing] == "facing" && args.back() == "entity"))
+        return {"command.unknown.command", {}, end};
+    if (turn && args.size() == 3) return {"argument.rotation.incomplete", {}, at(2)};
+    // After a target, the first coordinate still reads as a destination.
+    if (!turn && args.size() > 3 && args[1].starts_with('@')) return {"command.unknown.argument", {}, at(3)};
+    return {"command.unknown.argument", {}, at(args.size() - 1)};
+}
+
 // The official diagnostic of a refused entity argument inside the command.
 void explain_target(std::string_view text, std::string_view token, const protocol::ContentTables& tables,
                     bool multiple, bool players, CommandSource::ItemError* error) {
@@ -896,13 +911,17 @@ struct InventoryLine {
 struct SummonLine {
     std::string text;
 };
+// `seed` and `list`, which the session answers.
+struct SessionRead {
+    std::string text;
+};
 struct Locate {
     std::string name;
 };
 struct Step {
     std::vector<Modifier> modifiers;
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine, TeamLine,
-                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, BlockLine,
+                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, BlockLine,
                  std::shared_ptr<const OperationLine>> action;
     std::shared_ptr<const CallInput> arguments{};
 };
@@ -1239,7 +1258,7 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         step.action = std::move(*line);
         return step;
     }
-    if (operation_command(args.front())) {
+    const auto operation = [&]() -> std::expected<Step, std::string_view> {
         if (!bundle.rules || bundle.rules->id != portal_rules)
             return std::unexpected("expected a v15 world operation");
         auto line = parse_operation(text, static_cast<std::size_t>(args.front().data() - text.data()), bundle, packs, permission);
@@ -1256,7 +1275,8 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         }
         step.action = std::make_shared<const OperationLine>(std::move(*line));
         return step;
-    }
+    };
+    if (operation_command(args.front())) return operation();
     if (args.front() == "experience" || args.front() == "xp") {
         if (!bundle.rules || bundle.rules->id != portal_rules || args.size() < 4 || args.size() > 5)
             return std::unexpected("expected a v15 experience command");
@@ -1278,6 +1298,12 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         step.action = std::move(line);
         return step;
     }
+    if ((args.front() == "seed" && args.size() == 1) ||
+        (args.front() == "list" && (args.size() == 1 || (args.size() == 2 && args[1] == "uuids")))) {
+        if (!bundle.rules || bundle.rules->id != portal_rules) return std::unexpected("expected a v15 session query");
+        step.action = SessionRead{std::string(text.substr(args.front().data() - text.data()))};
+        return step;
+    }
     if (args.front() == "tp" || args.front() == "teleport" || args.front() == "rotate") {
         const bool turn = args.front() == "rotate";
         const auto n = args.size();
@@ -1285,13 +1311,16 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         const bool look = n > facing && args[facing] == "facing";
         const bool valid_look = look && n > facing + 1 &&
             (args[facing + 1] == "entity" ? ((n == facing + 3 || (n == facing + 4 &&
-                (args.back() == "feet" || args.back() == "eyes"))) && valid_execution_target(args[facing + 2], false)) :
+                (args.back() == "feet" || args.back() == "eyes"))) && can_select(args[facing + 2], false, bundle)) :
                 n == facing + 4);
+        const bool portal = bundle.rules && bundle.rules->id == portal_rules;
         const bool form = look ? valid_look : turn ? n == 4 : n == 2 || n == 3 || n == 4 || n == 5 || n == 7;
         if (!bundle.rules || bundle.rules->id != portal_rules || !form ||
-            ((turn || n == 3 || n >= 5) && !valid_execution_target(args[1], !turn)) ||
-            (n <= 3 && !valid_execution_target(args.back(), false)))
+            ((turn || n == 3 || n >= 5) && !can_select(args[1], !turn, bundle)) ||
+            (n <= 3 && !can_select(args.back(), false, bundle))) {
+            if (error && portal) error->failure = misread_transport(text, args);
             return std::unexpected("expected a valid teleport or rotation");
+        }
         step.action = TransportLine{std::string(text.substr(args.front().data() - text.data()))};
         return step;
     }
@@ -1491,7 +1520,8 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         step.action = *parsed;
     } else if (auto placement = parse_placement(args, bundle, capture)) {
         step.action = *placement;
-    } else {
+    } else if (bundle.rules && bundle.rules->id == portal_rules && (args.front() == "setblock" || args.front() == "fill")) return operation();
+    else {
         return std::unexpected("uses an unsupported or malformed command");
     }
     return step;
@@ -1505,6 +1535,7 @@ const FunctionTest* function_test(const Modifier& modifier) {
 struct Program {
     std::string name;
     std::vector<Step> steps;
+    std::vector<std::string> lines; // the commands of the steps, as text
     std::size_t work{}, depth{1};
     std::string error;
     bool tag{}, macro{};
@@ -1673,6 +1704,7 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 Step step;
                 step.action = child->second;
                 append(std::move(step), line);
+                program.lines.push_back("function " + member);
             }
             program.work = program.steps.size();
             continue;
@@ -1723,6 +1755,7 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
             }
             modifiers -= step->modifiers.size();
             append(std::move(*step), line);
+            program.lines.emplace_back(text);
         }
         program.work = program.steps.size();
     }
@@ -1770,6 +1803,13 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
 }
 
 std::size_t Functions::size() const noexcept { return index_ ? index_->available : 0; }
+const std::vector<std::string>* Functions::lines(std::string_view name) const {
+    const auto found = index_->ids.find(std::string(name));
+    if (found == index_->ids.end()) return nullptr;
+    const auto& program = index_->programs[found->second];
+    return program.error.empty() && !program.macro ? &program.lines : nullptr;
+}
+
 std::size_t Functions::tag_count() const noexcept { return index_ ? index_->tags : 0; }
 
 std::span<const std::string> Functions::notes() const noexcept {
@@ -1981,6 +2021,9 @@ struct Plan {
     }
 
     std::uint64_t random_selections{};
+    // An admitted change moved, made, removed or altered an entity, so the
+    // settled world no longer answers questions about them.
+    bool entities_stale{};
 
     // One actor, or a player and entities whose order does not matter.
     std::expected<Actors, std::string> actors(const Frame& frame, std::string_view token, bool multiple) {
@@ -2019,7 +2062,7 @@ struct Plan {
         // The player who runs the command needs no settled entity list.
         const bool own = self_selector(token) && self && !self->id.value;
         if (!entities_ready) entities_ready = source.entity_reads_ready(queue);
-        if (frame.uncertain || (!own && (!source.read_entity || !*entities_ready || report.writes ||
+        if (frame.uncertain || (!own && (!source.read_entity || !*entities_ready || entities_stale ||
             (!frame.exact && (!caller() || !caller()->positioned)))))
             return std::unexpected("A settled entity source is required.");
         const auto* tables = protocol::ContentTables::for_protocol(source.bundle.protocol);
@@ -2057,6 +2100,8 @@ struct Plan {
     }
 
     std::expected<std::vector<EntityTarget>, std::string> actor_group(const Frame& frame, std::string_view token) {
+        // The executing entity is known, whatever earlier branches changed.
+        if (token == "@s" && frame.entity && authorized_actor()) return std::vector<EntityTarget>{*frame.entity};
         if (!self_selector(token) && !selector::loose_uuid(token)) return authorized_actor() ? search(frame, token, frame.entity)
             : std::unexpected(std::string("An authorized execution source is required."));
         auto selected = actors(frame, token, true);
@@ -2898,7 +2943,7 @@ struct Plan {
         // rights and projectile origins do not satisfy "on owner".
         if (relation == Relation::owner || (!frame.entity && relation != Relation::attacker)) return false;
         if (!entities_ready) entities_ready = source.entity_reads_ready(queue);
-        if (!source.read_entity || !*entities_ready || report.writes || !target_budget)
+        if (!source.read_entity || !*entities_ready || entities_stale || !target_budget)
             return std::unexpected("A settled entity source is required.");
         --target_budget;
         if (!frame.entity) return player_attacker(frame);
@@ -3210,7 +3255,7 @@ struct Plan {
         return {};
     }
 
-    std::expected<void, std::string> team_action(const TeamLine& line, const Frame& frame, bool top) {
+    std::expected<void, std::string> team_action(const TeamLine& line, const Frame& frame, bool top, bool fork) {
         if (!source.sender.allowed || !source.scores || !source.score_reply_available ||
             (top && source.score_reply_slots < (frame.capturing() ? 2u : 1u)))
             return std::unexpected("Team command unavailable for this source.");
@@ -3248,6 +3293,7 @@ struct Plan {
         } else if (actor_target(frame, target)) {
             const auto refs = actor_group(frame, target);
             if (!refs) return std::unexpected(refs.error());
+            if (refs->empty() && source.spoken) return refuse({"argument.entity.notfound.entity"}, frame, top, fork);
             const std::span<const CommandPlayer> roster = projected_roster ?
                 std::span<const CommandPlayer>(*projected_roster) : source.sender.online;
             for (const auto& ref : *refs) {
@@ -3798,6 +3844,11 @@ struct Plan {
             return std::unexpected("Command admission counter exhausted.");
         const auto mode = top ? Receipt::Mode::direct : fork ? Receipt::Mode::fork : Receipt::Mode::silent;
         if (top || fork) report.reply = CommandReport::Reply::stored_placement;
+        const bool plain = body.operation ? std::holds_alternative<RandomAction>(*body.operation) ||
+                                                std::holds_alternative<ScheduleFunction>(*body.operation) ||
+                                                std::holds_alternative<ClearSchedule>(*body.operation)
+                                          : body.actors.empty() && !body.summon && !body.loot;
+        if (!plain) entities_stale = true;
         changes.emplace_back(Deferred{frame.level, report.placements.size()});
         report.writes += body.work();
         report.placements.push_back({first + report.admissions, std::move(body), mode, {}, frame.level});
@@ -4405,17 +4456,49 @@ struct Plan {
         const bool turn = args.front() == "rotate";
         const bool destination = !turn && args.size() <= 3;
         const bool implicit = !turn && (args.size() == 2 || args.size() == 4);
-        auto targets = player_group(frame, implicit ? "@s" : args[1]);
-        if (!targets) return std::unexpected(targets.error());
-        if (targets->empty() && source.spoken) return refuse({"argument.entity.notfound.entity"}, frame, top, fork);
+        const auto chosen = everyone(frame, implicit ? "@s" : args[1]);
+        if (!chosen) return std::unexpected(chosen.error());
+        if (chosen->empty() && source.spoken) return refuse({"argument.entity.notfound.entity"}, frame, top, fork);
+        std::vector<const CommandPlayer*> targets;
+        std::vector<EntityTarget> bodies;
+        for (const auto& target : *chosen) {
+            if (target.id.value) bodies.push_back(target);
+            else if (const auto* player = roster_player(target.uuid)) targets.push_back(player);
+        }
         std::optional<EntityTarget> toward;
-        if (targets->empty() || (turn && targets->size() != 1)) return deliver(frame, false, 0);
-        if (targets->size() > 4096 - transport_count) return std::unexpected("Too many player movements.");
-        transport_count += targets->size();
-        const auto resolve_player = [&](std::string_view id) -> std::optional<CommandPlayer> {
-            auto users = player_group(frame, id);
-            if (!users || users->size() != 1 || !users->front()->positioned) return {};
-            return *users->front();
+        if (chosen->empty() || (turn && chosen->size() != 1)) return deliver(frame, false, 0);
+        if (chosen->size() > 4096 - transport_count) return std::unexpected("Too many movements.");
+        transport_count += chosen->size();
+        // Someone to go to or to face.
+        struct Subject {
+            EntityTarget who;
+            Vec3 position;
+            Angles angles;
+            std::optional<Vec3> eyes;
+        };
+        const auto subject = [&](std::string_view token) -> std::expected<std::optional<Subject>, std::string> {
+            const auto found = everyone(frame, token);
+            if (!found) return std::unexpected(found.error());
+            if (found->size() != 1) return std::nullopt;
+            const auto& who = found->front();
+            if (!who.id.value) {
+                const auto* player = roster_player(who.uuid);
+                if (!player || !player->positioned) return std::nullopt;
+                return Subject{who, player->position, {player->yaw, player->pitch}, eyes(player->position, player)};
+            }
+            const auto body = source.engine.entity(who.dimension, who.id);
+            if (!body || body->uuid != who.uuid) return std::nullopt;
+            Subject result{who, body->position, {}, {}};
+            if (const auto angles = command_rotation(*body)) result.angles = {angles->yaw, angles->pitch};
+            if (const auto height = gameplay::entity_eye_height(*body)) {
+                result.eyes = body->position;
+                result.eyes->y += *height;
+            }
+            return result;
+        };
+        const auto gone = [&] {
+            if (source.spoken) return refuse({"argument.entity.notfound.entity"}, frame, top, fork);
+            return deliver(frame, false, 0);
         };
         const auto [base_yaw, base_pitch] = frame.rotation.value_or(Angles{});
         const auto position = [&](std::size_t first) -> std::optional<Vec3> {
@@ -4436,19 +4519,19 @@ struct Plan {
         PlayerTransport base;
         auto level = frame.level;
         if (destination) {
-            const auto player = resolve_player(args.back());
-            if (!player && source.spoken) return refuse({"argument.entity.notfound.entity"}, frame, top, fork);
-            if (!player) return deliver(frame, false, 0);
-            toward = identity(*player);
-            level = player->dimension;
-            base.position = player->position;
-            base.yaw = wrap(player->yaw);
-            base.pitch = wrap(player->pitch);
+            const auto place = subject(args.back());
+            if (!place) return std::unexpected(place.error());
+            if (!*place) return gone();
+            toward = (*place)->who;
+            level = toward->dimension;
+            base.position = (*place)->position;
+            base.yaw = wrap((*place)->angles.first);
+            base.pitch = wrap((*place)->angles.second);
         } else {
             if (turn) base.mode = looking ? Mode::face : Mode::rotate;
             else {
                 auto point = position(first);
-                if (point && !within_border(*point) && source.spoken)
+                if (point && (!within_border(*point) || std::abs(point->y) > 20000000) && source.spoken)
                     return refuse({"commands.teleport.invalidPosition"}, frame, top, fork);
                 if (!point || !within_border(*point) || std::abs(point->y) > 4096) return deliver(frame, false, 0);
                 base.position = *point;
@@ -4460,16 +4543,16 @@ struct Plan {
             if (looking) {
                 auto& look = base.look.emplace();
                 if (args[rotation + 1] == "entity") {
-                    auto subject = resolve_player(args[rotation + 2]);
-                    if (!subject) return deliver(frame, false, 0);
-                    look.tracked = subject->key;
-                    look.eyes = args.size() == rotation + 4 && args.back() == "eyes";
-                    look.point = subject->position;
-                    if (look.eyes) {
-                        const auto eye = eyes(look.point, &*subject);
-                        if (!eye) return deliver(frame, false, 0);
-                        look.point = *eye;
-                    }
+                    const auto seen = subject(args[rotation + 2]);
+                    if (!seen) return std::unexpected(seen.error());
+                    if (!*seen) return gone();
+                    // Only a player can be tracked by the client's camera.
+                    const bool tracked = !(*seen)->who.id.value;
+                    const bool high = args.size() == rotation + 4 && args.back() == "eyes";
+                    if (high && !(*seen)->eyes) return std::unexpected("Unknown entity eye height.");
+                    if (tracked) look.tracked = {(*seen)->who.uuid.high, (*seen)->who.uuid.low};
+                    look.eyes = tracked && high;
+                    look.point = high ? *(*seen)->eyes : (*seen)->position;
                 } else {
                     auto point = position(rotation + 1);
                     if (!point) return deliver(frame, false, 0);
@@ -4483,8 +4566,38 @@ struct Plan {
                 if (!turn) base.relative |= (yaw ? 8 : 0) | (pitch ? 16 : 0);
             }
         }
-        std::int32_t count{};
-        for (const auto* player : *targets) {
+        if (!bodies.empty()) {
+            if (!source.allow_operations) return std::unexpected("An authorized world operation source is required.");
+            if (!turn && level != bodies.front().dimension)
+                return std::unexpected("Only players can be teleported between dimensions.");
+            MoveActors op;
+            if (!turn) {
+                op.to = base.position;
+                if (!source.engine.block(level, block_of(*op.to))) return refuse({"argument.pos.unloaded"}, frame, top, fork);
+            }
+            for (const auto& body : bodies) {
+                op.targets.push_back({body.id, body.uuid.high, body.uuid.low, body.dimension});
+                if (looking) {
+                    const auto from = turn ? source.engine.entity(body.dimension, body.id)->position : *op.to;
+                    const auto [yaw, pitch] = geometry::facing_angles(from, base.look->point);
+                    op.looks.push_back({yaw, pitch});
+                } else if (turn || destination || args.size() > rotation)
+                    op.looks.push_back({std::fmod(base.yaw, 360.f), std::clamp(base.pitch, -90.f, 90.f)});
+            }
+            StoredPlacement job;
+            job.from = job.to = block_of(origin(frame));
+            job.operation = std::move(op);
+            if (!valid_operation(*job.operation) || operation_work(*job.operation) > max_writes - report.writes)
+                return std::unexpected("The movement exceeds the server's limits.");
+            // The reply below speaks for players and entities together.
+            Frame silent = frame;
+            silent.stores = 0;
+            silent.forwarding = false;
+            if (auto ok = defer_operation(std::move(job), silent, false, false); !ok) return ok;
+            entities_stale = true;
+        }
+        std::int32_t count = static_cast<std::int32_t>(bodies.size());
+        for (const auto* player : targets) {
             if (!player->positioned || removed_players.contains(player->key)) continue;
             auto* current = projected_player(player->key);
             auto op = base;
@@ -4500,6 +4613,7 @@ struct Plan {
             auto inventory = inventory_for(*current);
             if (!inventory) return std::unexpected(inventory.error());
             if (!queue_body(target, op)) return std::unexpected("Too many movement admissions.");
+            ++slot_writes;
             ++count;
             if (op.mode == Mode::rotate) continue;
             auto& body = *(*inventory)->avatar;
@@ -4510,10 +4624,9 @@ struct Plan {
             body.yaw = current->yaw = std::fmod(op.yaw + ((op.relative & 8) ? current->yaw : 0.f), 360.f);
             body.pitch = current->pitch = std::clamp(op.pitch + ((op.relative & 16) ? current->pitch : 0.f), -90.f, 90.f);
         }
-        if (count && source.spoken && (top || fork) && !turn) {
-            const auto chosen = identities(*targets);
-            report.statements.push_back(toward ? action_reply::moved(chosen, *toward) : action_reply::moved(chosen, base.position));
-        }
+        if (count && source.spoken && (top || fork))
+            report.statements.push_back(turn ? action_reply::turned(chosen->front()) :
+                                        toward ? action_reply::moved(*chosen, *toward) : action_reply::moved(*chosen, base.position));
         return deliver(frame, count != 0, count);
     }
 
@@ -4740,6 +4853,9 @@ struct Plan {
                     !operation_corner(line.positions[2], frame, clone->to))
                     return std::unexpected("The clone region needs a settled source.");
             }
+        } else if (auto* fill = std::get_if<FillBlocks>(&op)) {
+            if (!operation_corner(line.positions.front(), frame, fill->first) || !operation_corner(line.positions.back(), frame, fill->last))
+                return std::unexpected("The placement needs a settled source.");
         } else if (auto* biome = std::get_if<FillBiome>(&op)) {
             if (!operation_corner(line.positions[0], frame, biome->first) || !operation_corner(line.positions[1], frame, biome->last))
                 return std::unexpected("The biome region needs a settled source.");
@@ -4850,8 +4966,16 @@ struct Plan {
             changes.emplace_back(Spawn{frame.level, std::move(built.body)});
             ++report.admissions;
             ++report.writes;
+            entities_stale = true;
             if (top) report.reply = Reply::placement;
             return {};
+        }
+        if (const auto* read = std::get_if<SessionRead>(&step.action)) {
+            if (!authorized_actor() || !source.read_session) return std::unexpected("This query has no session to answer it.");
+            const auto value = source.read_session(read->text, top || fork);
+            if (!value) return std::unexpected("This query is disabled.");
+            if (top) report.reply = Reply::group;
+            return deliver(frame, true, *value);
         }
         if (const auto* literal = std::get_if<LiteralReturn>(&step.action)) {
             if (!source.sender.allowed) return std::unexpected("An authorized return is required.");
@@ -4949,7 +5073,7 @@ struct Plan {
             }
             return {};
         } else if (const auto* team = std::get_if<TeamLine>(&step.action)) {
-            return team_action(*team, frame, top);
+            return team_action(*team, frame, top, fork);
         } else if (const auto* score = std::get_if<ScoreLine>(&step.action)) {
             if (!source.scores || !source.sender.allowed) return std::unexpected("Scoreboard access is disabled.");
             if (score->text.starts_with("trigger ") && (frame.entity || (!frame.actor && !caller())))
@@ -5086,7 +5210,7 @@ resolve_container_slot(std::span<const std::string_view> position, int slot, con
 std::expected<CommandReport, std::string> Functions::execute(
     std::string_view command, const CommandSource& source, CommandQueue& queue) const {
     if (source.item_error) *source.item_error = {};
-    if (command.size() > (source.block_source ? 3 * CommandMemory::max_command : 1024)) return std::unexpected("Command too long.");
+    if (command.size() > (source.block_source || source.spoken ? 3 * CommandMemory::max_command : 1024)) return std::unexpected("Command too long.");
     const auto words = command_words(command);
     if (words.empty() || (!source.block_source && words.front() != "function" && words.front() != "execute" && words.front() != "place" &&
                           !(words.front() == "return" && source.sender.allowed) &&
@@ -5102,7 +5226,7 @@ std::expected<CommandReport, std::string> Functions::execute(
                                               words.front() == "tellraw" || words.front() == "title")) &&
                           !(source.sender.allowed && source.allow_spawnpoint && words.front() == "setworldspawn") &&
                           !(source.sender.allowed && source.allow_transport &&
-                            (words.front() == "tp" || words.front() == "teleport")) &&
+                            (words.front() == "tp" || words.front() == "teleport" || (source.spoken && words.front() == "rotate"))) &&
                           !(source.sender.allowed && geometry::local_placement(words))))
         return std::unexpected("Expected function, execute or place template.");
     if (!valid_dimension(static_cast<std::uint8_t>(source.level))) return std::unexpected("Unknown execution dimension.");
@@ -5138,6 +5262,7 @@ std::expected<CommandReport, std::string> Functions::execute(
     auto frame = plan.initial_frame();
     frame.invocation = &invocation;
     plan.root_invocation = &invocation;
+    plan.report.reply = CommandReport::Reply::group;
     if (auto ok = plan.collect(*root, frame, true); !ok)
         return std::unexpected(std::move(ok.error()));
     auto& report = plan.report;

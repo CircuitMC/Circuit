@@ -166,6 +166,9 @@ struct CommandSource {
     std::uint8_t permission{4};
     // Reserves the reply of a read, as answer_data does.
     std::function<bool(const TagAnswer&)> answer_tags{};
+    // Answers `seed` or `list` and returns its result, or nothing when the
+    // query is disabled. Only a visible one prints.
+    std::function<std::optional<std::int32_t>(std::string_view query, bool visible)> read_session{};
     bool allow_transport{};
     // Messages borrow the active codec during planning. Only a command
     // block or command cart supplies a custom fallback name.
@@ -282,6 +285,9 @@ public:
     [[nodiscard]] std::size_t size() const noexcept;
     [[nodiscard]] std::size_t tag_count() const noexcept;
     [[nodiscard]] std::span<const std::string> notes() const noexcept;
+    // The commands of a function, or of a tag as calls of its members. Null
+    // for one that is unknown, rejected or has macro lines.
+    [[nodiscard]] const std::vector<std::string>* lines(std::string_view name) const;
 
     // Only for an authorized local command. Validate and enqueue the entire
     // call in source order. Actual effects are decided in the tick.
