@@ -28,6 +28,10 @@ using detail::schema_string;
 namespace {
 // Nesting of stacks inside components (bundles, containers, matchers).
 constexpr int max_depth = 16;
+// Schema nodes entered within one another, over every way they nest: fields,
+// lists, stacks and component matchers. Sixteen stacks with ordinary contents
+// use fewer than half. One node takes a few hundred bytes of call stack.
+constexpr int max_nodes = 256;
 constexpr std::int32_t max_entries = 1 << 16;
 
 using nbt::canonical;
@@ -54,6 +58,14 @@ public:
     Transcoder(const ComponentSchema& s, const ComponentContext& ctx) : s_(s), ctx_(ctx) {}
 
     bool node(Reader& r, Writer& w, std::uint32_t index, std::string_view component = {}) {
+        // Every recursive path passes here, and `value` starts each component
+        // with fresh fields, so this count is what bounds the call stack.
+        if (nodes_ == max_nodes) return fail("component nested too deeply");
+        const struct Level {
+            int& nodes;
+            explicit Level(int& n) : nodes(n) { ++nodes; }
+            ~Level() { --nodes; }
+        } level(nodes_);
         const auto& n = s_.nodes[index];
         switch (n.op) {
         case SchemaOp::void_: return true;
@@ -384,7 +396,7 @@ private:
     std::vector<std::vector<std::pair<std::string, std::string>>> frames_;
     std::string field_;
     std::string error_, component_;
-    int depth_{};
+    int depth_{}, nodes_{};
 };
 
 std::optional<std::int64_t> varint_value(std::span<const std::byte> value) {
