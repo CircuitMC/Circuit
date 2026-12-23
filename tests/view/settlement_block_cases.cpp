@@ -133,6 +133,55 @@ CIRCUIT_TEST("a rotated settlement populates two columns exactly once across a c
                 "only the new column allocates another identity");
     }
 }
+CIRCUIT_TEST("a settlement places walking animals, mounts and stands") {
+    // The kinds in the common animal pens, the desert camel and the armorer's
+    // house of the built-in villages.
+    struct Kind { std::string_view name; EntityKind kind; };
+    for (const auto* release : {"java-1.21.4","java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(release, portal_rules);
+        for (const auto& [name, kind] : {Kind{"cow", EntityKind::cow}, Kind{"pig", EntityKind::pig},
+                 Kind{"sheep", EntityKind::sheep}, Kind{"horse", EntityKind::horse}, Kind{"camel", EntityKind::camel},
+                 Kind{"cat", EntityKind::cat}, Kind{"armor_stand", EntityKind::armor_stand}}) {
+            DensityPack pack;
+            base(pack, 54);
+            pack.save();
+            Pattern part;
+            part.add({0,0,0},"obsidian",{});
+            auto root = Tag::compound();
+            root.set("size", coordinates(16,2,16));
+            root.set("DataVersion", Tag::int_(bundle.data_version));
+            root.set("palette", part.states);
+            root.set("blocks", part.cells);
+            auto actor = Tag::compound();
+            actor.set("id", Tag::string("minecraft:" + std::string(name)));
+            root.set("entities", Tag::list(TagType::compound)).push(resident_sample::entry(std::move(actor), 5, 5));
+            jigsaw::save(pack,"data/lab/structure/sample.nbt",root);
+            const auto field = terrain(pack,bundle);
+            require(field.has_value(), field ? "" : std::string(name) + ": " + field.error());
+            runtime::EngineOptions options;
+            options.terrain = Terrain::cache_columns(*field);
+            options.structure_programs[0] = options.terrain->structures();
+            WorldDump initial;
+            initial.next_entity_id = 1;
+            initial.entity_namespace = entity::Uuid{340,341};
+            auto strict = runtime::strict_engine_factory()(bundle,3523,options,&initial);
+            auto reference = oracle::oracle_engine_factory()(bundle,3523,options,&initial);
+            Admissions admit;
+            const auto run = [&](std::vector<CommandBody> commands) {
+                const auto batch = admit(std::move(commands));
+                strict->advance(batch);
+                reference->advance(batch);
+                require(strict->dump() == reference->dump() && strict->trace() == reference->trace(),
+                        std::string(name) + " lives alike in both engines");
+            };
+            run({AddTicket{1, {}, 0, TicketType::unknown, 31}, AddTicket{2, {0,-1}, 0, TicketType::unknown, 31}});
+            const auto found = strict->dump().overworld().entities;
+            require(found.size() == 1 && found.front().kind == kind, std::string(name) + " is placed once");
+            for (int tick = 0; tick < 40; ++tick) run({});
+            require(strict->dump().overworld().entities.size() == 1, std::string(name) + " stays");
+        }
+    }
+}
 CIRCUIT_TEST("a settlement places residents who stand one block beside their template") {
     // Baby villagers and three cats of the built-in villages do. In frozen
     // official villages of both releases (seed 5, 48 by 48 columns) all 15 whose

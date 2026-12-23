@@ -67,13 +67,15 @@ inline Tag body(bool patient, bool cellar) {
     return actor;
 }
 
-inline Tag entry(bool patient, bool cellar, int x, int z) {
+inline Tag entry(Tag actor, int x, int z) {
     auto record = Tag::compound();
     auto& pos = record.set("pos", Tag::list(TagType::double_));
     for (const double value : {x + .5, 1., z + .5}) pos.push(Tag::double_(value));
     auto& anchor = record.set("blockPos", Tag::list(TagType::int_));
     for (const auto value : {x, 1, z}) anchor.push(Tag::int_(value));
-    record.set("nbt", body(patient, cellar));
+    record.set("nbt", std::move(actor));
     return record;
 }
+
+inline Tag entry(bool patient, bool cellar, int x, int z) { return entry(body(patient, cellar), x, z); }
 } // namespace circuit::test::resident_sample

@@ -149,8 +149,9 @@ std::vector<Entity> Terrain::initial_entities(contracts::ChunkPos pos, std::int6
     std::vector<Entity> residents;
     for (const auto& emit : initial_entities_) emit(pos, residents, day_time);
     for (const auto& e : residents) {
-        const bool household = e.village_family() || e.kind == EntityKind::iron_golem ||
-            e.kind == EntityKind::cow || e.kind == EntityKind::pig || e.kind == EntityKind::sheep;
+        // A resident of a template arrives complete, with its own random
+        // state. The remaining kinds are finished by the level at admission.
+        const bool complete = e.seeded && (e.has_active_kind(contracts::portal_rules) || e.has_breeding_activity());
         const bool chest_cart = e.kind == EntityKind::minecart && e.matches_kind() &&
             e.minecart().load.type() == CartType::chest && e.minecart().load->loot &&
             e.minecart().load->loot.id() == "minecraft:chests/abandoned_mineshaft";
@@ -161,9 +162,9 @@ std::vector<Entity> Terrain::initial_entities(contracts::ChunkPos pos, std::int6
              e.position == e.wall().object.center(false));
         const bool mansion = (e.kind == EntityKind::vindicator || e.kind == EntityKind::evoker ||
                                e.kind == EntityKind::allay) && e.matches_kind() && e.mob().persistent;
-        const bool admitted = mansion || city || elder || chest_cart || (household ? e.seeded && e.has_active_kind(contracts::portal_rules)
-            : e.kind == EntityKind::end_crystal || e.kind == EntityKind::witch || e.kind == EntityKind::cat ||
-              (e.kind == EntityKind::drowned && e.matches_kind() && e.zombie().persistent));
+        const bool admitted = complete || mansion || city || elder || chest_cart ||
+            e.kind == EntityKind::end_crystal || e.kind == EntityKind::witch || e.kind == EntityKind::cat ||
+            (e.kind == EntityKind::drowned && e.matches_kind() && e.zombie().persistent);
         if (!admitted || !e.matches_kind() || e.id.value || e.uuid != entity::Uuid{} || e.last_tick || e.returns || e.tick_count ||
             !contracts::within_border(e.position) || !shape_.contains_position_y(e.position.y) ||
             contracts::chunk_of(contracts::block_of(e.position)) != pos ||
