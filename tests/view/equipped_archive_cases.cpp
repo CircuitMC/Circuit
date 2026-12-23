@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
+#include "../support/density_pack.hpp"
+#include "../../src/server/density_preset.hpp"
 #include "../../src/server/anvil_equipped.hpp"
 #include "../../src/server/server_data.hpp"
 #include "../../src/gameplay/patrol_captain.hpp"
@@ -478,6 +480,24 @@ CIRCUIT_TEST("ancient cities have the pieces of recorded official cities and pas
             }
             require(digest == city.digest, "pieces of a recorded city");
         }
+    }
+}
+
+CIRCUIT_TEST("a deep dark world loads the built-in ores and structures") {
+    // Built-in diamond and redstone ores start 80 and 32 blocks below the world.
+    for (const auto release : {"java-1.21.4","java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(release,portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        DensityPack pack;
+        pack.files.erase(pack.plains);
+        pack.replace(pack.preset,"minecraft:plains","minecraft:deep_dark");
+        pack.replace(pack.settings,R"("size_vertical":2)",R"("size_vertical":1)");
+        pack.files[pack.shape] = R"({"type":"minecraft:y_clamped_gradient","from_y":-64,"to_y":160,"from_value":1,"to_value":-1})";
+        pack.save();
+        const auto data = server::load_server_data(bundle,{jar,{pack.root.string()}}).value();
+        const auto world = server::read_spatial_preset(bundle,*data.packs,"lab:hollow",5,true,ClimateTies::column,true);
+        require(world && (*world)->structures(), world ? "structures" : world.error());
     }
 }
 
