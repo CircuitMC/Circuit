@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/sim/portal_spawn_cases.cpp",
+  "status": "passing",
+  "description": "Zombified piglins of 980 portal blocks over 1200 ticks on each difficulty: the chance per random tick, place and cooldown. Circuit's chance is the recorded ratio; single draws are not compared."
+}

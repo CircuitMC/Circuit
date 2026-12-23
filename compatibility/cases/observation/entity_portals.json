@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/sim/entity_travel_cases.cpp",
+  "status": "passing",
+  "description": "Entities through End portals in both directions, gateways with an exact exit, vehicles with two riders, leads whose ends travel or stay, and cooldowns in and out of a portal. The expected values are those of recordings of both official servers."
+}

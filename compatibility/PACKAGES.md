@@ -162,7 +162,7 @@ Rider graph, mount and dismount, region ownership of stacks, passenger packets.
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V19.passengers_and_leashes` Passengers and leashes | C6 | missing | missing | MB2 |
+| `V19.passengers_and_leashes` Passengers and leashes | C6 | partial | partial | MB2 |
 | `V21.minecarts` Minecarts of every kind | C3 | partial | partial | EF8, PL5 |
 
 ### EF7 Projectile kinds
@@ -507,7 +507,7 @@ Evidence prerequisites: WG1 (flat Nether for recordings), CD1.
 | --- | --- | --- | --- | --- |
 | `V05.other_dimensions` The Nether, the End and custom dimensions with dimension-scoped state | C2 | partial | partial | WG1 |
 | `V05.ticket_types` Vanilla ticket types (player, forced, portal, spawn, post-teleport and others) | C2 | partial | partial | EF7, WG4, MB5 |
-| `V10.entity_travel` Players and entities changing dimension | C7 | missing | missing | — |
+| `V10.entity_travel` Players and entities changing dimension | C7 | partial | partial | — |
 | `V12.water` Water flow, sources and washing away | C5 | partial | partial | — |
 | `V12.lava` Lava flow and lava-water interactions | C5 | partial | partial | — |
 
@@ -521,8 +521,8 @@ Evidence prerequisites: EF2 (entities), EF6 (riders), WG1.
 | --- | --- | --- | --- | --- |
 | `V04.tags` Tag synchronization and evaluation | C1 | partial | partial | VIEW1, NET1, BL2, CD3 |
 | `V05.ticket_types` Vanilla ticket types (player, forced, portal, spawn, post-teleport and others) | C2 | partial | partial | EF7, WG3, MB5 |
-| `V10.nether_portals` Nether portal creation, search, scaling and arrival | C7 | missing | missing | — |
-| `V10.end_portals` End portals, strongholds and End gateways | C7 | missing | missing | WG9 |
+| `V10.nether_portals` Nether portal creation, search, scaling and arrival | C7 | partial | partial | — |
+| `V10.end_portals` End portals, strongholds and End gateways | C7 | partial | partial | WG9 |
 | `V12.fire` Fire spread, burning and extinguishing | C5 | partial | partial | EF8, EF9, BL3 |
 | `V18.chunk_loaders` Chunk loaders | C7 | missing | missing | — |
 | `V18.gravity_block_machines` Gravity-block machines and duplication | C4 | partial | partial | — |
@@ -575,7 +575,7 @@ Structure templates, jigsaw assembly, structure sets, procedural structures, str
 | `V09.structures` Structures and jigsaw placement | C7 | missing | missing | — |
 | `V09.structure_loot` Structure loot and archaeology | C5 | missing | missing | BL4 |
 | `V09.structure_templates` Structure templates and structure blocks | C9 | missing | missing | CD5 |
-| `V10.end_portals` End portals, strongholds and End gateways | C7 | missing | missing | WG4 |
+| `V10.end_portals` End portals, strongholds and End gateways | C7 | partial | partial | WG4 |
 
 ### MB1 Behavior framework and navigation
 
@@ -593,7 +593,7 @@ Passive animals, breeding, taming, tempting, shearing, milking, leads, mounts an
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V12.buckets` Filling and emptying buckets | C5 | partial | partial | BL3 |
-| `V19.passengers_and_leashes` Passengers and leashes | C6 | missing | missing | EF6 |
+| `V19.passengers_and_leashes` Passengers and leashes | C6 | partial | partial | EF6 |
 | `V20.experience_orbs` Experience orbs | C6 | partial | partial | PL7 |
 | `V21.riding` Riding and mount controls | C6 | missing | missing | PL5 |
 | `V21.happy_ghast_harness` Happy Ghast harnesses and leash changes | C8 | not_applicable | missing | — |
