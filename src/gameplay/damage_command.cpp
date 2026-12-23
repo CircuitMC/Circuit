@@ -5,6 +5,7 @@
 #include "statistics.hpp"
 #include "zombie_combat.hpp"
 #include "world_operation.hpp"
+#include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/damage.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
@@ -23,6 +24,7 @@ struct Origin {
     player::LivingSource actor{};
     EntityId body{}; // of an actor that is not a player
     std::optional<Vec3> from{};
+    std::string_view direct{"minecraft:player"}; // the kind that touches the victim
 };
 
 std::optional<Origin> origin(RuleContext& ctx, const DamageAction& op) {
@@ -39,7 +41,10 @@ std::optional<Origin> origin(RuleContext& ctx, const DamageAction& op) {
         if (cause) {
             result.actor = player::LivingSource::mob(body->uuid, entity_kind_name(body->kind));
             result.body = body->id;
-        } else result.from = body->position;
+        } else {
+            result.from = body->position;
+            result.direct = entity_kind_name(body->kind);
+        }
         return true;
     };
     if (op.direct && (!read(*op.direct, false) || !read(op.cause ? *op.cause : *op.direct, true))) return {};
@@ -64,7 +69,9 @@ Planned hurt_user(RuleContext& ctx, const DamageAction& op, const PlayerInventor
         if (source.actor.id != entity::Uuid{}) announce(ctx, live.avatar->position, cause, source);
         player::hit(ctx, live, *live.avatar, cause, amount, false, cause == Harm::fall ? named_fall : 0, {}, {}, source.actor);
         live.profile.enter();
-        if (live.avatar->living.dead) ctx.remove_dead_player(key);
+        if (!live.avatar->living.dead) return;
+        player_death(ctx, key, *live.avatar);
+        ctx.remove_dead_player(key);
     };
     return plan;
 }
@@ -126,14 +133,23 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         if (environment(wound.source) == Environment::named || source.actor.id != entity::Uuid{})
             announce(ctx, old->position, cause, source);
         const bool fresh = !hurting(*old);
+        const auto before = health(*old);
+        const auto feet = old->position;
         if (source.actor.human) remember_player(*ctx.entity(id));
         animal::wound(ctx, id, wound, amount);
         auto* live = ctx.entity(id);
         if (!live) return;
         if (fresh && source.from) shove(*live, *source.from);
         const PlayerKey killer{source.actor.id.high, source.actor.id.low};
-        if (source.actor.human && health(*live) <= 0 && ctx.presence_of(killer))
-            statistics::defeat(ctx, ctx.player(killer), entity_kind_name(live->kind), live->uuid.text());
+        if (!source.actor.human || !ctx.presence_of(killer) || before <= 0) return;
+        const auto taken = std::max(0.f, before - health(*live));
+        const bool lethal = health(*live) <= 0;
+        if (lethal) statistics::defeat(ctx, ctx.player(killer), entity_kind_name(live->kind), live->uuid.text());
+        if (taken > 0 || lethal)
+            ctx.attack_credit(killer, {.trigger = "minecraft:player_hurt_entity", .type = entity_kind_name(live->kind),
+                                       .at = block_of(feet), .target = feet, .direct = source.direct,
+                                       .damage = player::damage_type(cause),
+                                       .dealt = amount, .taken = taken}, lethal);
     };
     return plan;
 }
