@@ -47,7 +47,9 @@ void steer(Entity& e, Vec3 next, bool early) {
     const double dx = d.aim.x-next.x, dz = d.aim.z-next.z;
     const double dist = std::sqrt(dx*dx + dz*dz);
     const auto range = early ? double(static_cast<float>(dist)) : dist;
-    const auto bearing = early ? measured_bearing<true>(dx,dz) : std::atan2(dz,dx);
+    // The older release holds the bearing in single precision. Rounded so,
+    // recorded flights are reproduced to the last bit.
+    const auto bearing = early ? double(static_cast<float>(measured_bearing<true>(dx,dz))) : std::atan2(dz,dx);
     // The first observation is still at the launch position. Each update
     // applies the previous motion before bending toward the destination.
     double horizontal = speed + .0025*(range-speed);
