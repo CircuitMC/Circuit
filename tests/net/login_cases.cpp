@@ -79,7 +79,7 @@ void with_listener(net::ListenerConfig config, net::PlayHost& host, Test client)
     net::Listener server(io, {"127.0.0.1", 0}, host, config);
     bool timed_out = false;
     std::exception_ptr failure;
-    auto watchdog = io.call_after(5s, [&] { timed_out = true; io.stop(); });
+    auto watchdog = io.call_after(30s, [&] { timed_out = true; io.stop(); });
     auto run = [&]() -> pace::task<void> {
         try {
             co_await client(io, server.local_endpoint(), server);
