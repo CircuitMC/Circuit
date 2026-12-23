@@ -125,7 +125,7 @@ CIRCUIT_TEST("writes to a shared section leave its other owners alone") {
             "the first change separates them and drops the cursor");
     std::vector<std::pair<std::uint32_t, BlockState>> found;
     live.write(4095, blocks::lever(), drop);
-    live.diff(image, [&](std::uint32_t i, BlockState state) { found.emplace_back(i, state); });
+    live.diff(image, [&](std::uint32_t i) { found.emplace_back(i, live.view().at(i)); });
     require(found == std::vector<std::pair<std::uint32_t, BlockState>>{{7, blocks::air()}, {4095, blocks::lever()}},
             "only the changed cells differ");
     drops = 0;

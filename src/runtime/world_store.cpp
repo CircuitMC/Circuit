@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "world_store.hpp"
 #include "../gameplay/nether_travel.hpp"
+#include <bit>
 #include <format>
+#include <tuple>
 
 #ifdef CIRCUIT_BENCH_RESOURCES
 #include "../../tools/bench/resources.hpp"
@@ -746,7 +748,7 @@ void ColumnStore::publish(Tick now, Published& out) {
             if (!modified_.contains(pos)) require_marked(pos, now);
     }
     auto& feed = out.feed;
-    const auto blocks = feed.blocks.size(), block_entities = feed.block_entities.size(),
+    const auto block_entities = feed.block_entities.size(),
                entities = feed.entities.size(), chunks = feed.chunks.size(), dirty = out.dirty.columns.size();
     for (const auto pos : inhabited_) {
         if (modified_.contains(pos)) continue;
@@ -758,13 +760,13 @@ void ColumnStore::publish(Tick now, Published& out) {
     inhabited_.clear();
     for (const auto pos : modified_) compare(pos, now, out);
     modified_.clear();
+    report_edits(feed);
 
     // The touched columns come in no order. Each list names a thing once,
     // also an entity that moved from one column to another.
     const auto order = [](auto& list, std::size_t from, auto key) {
         std::ranges::sort(list.begin() + static_cast<std::ptrdiff_t>(from), list.end(), {}, key);
     };
-    order(feed.blocks, blocks, &ChangeFeed::Block::pos);
     order(feed.block_entities, block_entities, std::identity{});
     order(feed.entities, entities, std::identity{});
     feed.entities.erase(std::unique(feed.entities.begin() + static_cast<std::ptrdiff_t>(entities), feed.entities.end()),
@@ -772,6 +774,33 @@ void ColumnStore::publish(Tick now, Published& out) {
     order(feed.chunks, chunks, std::identity{});
     order(out.dirty.columns, dirty, std::identity{});
     std::ranges::sort(stepped_, {}, &gameplay::EntityHeader::id);
+}
+
+// Newly loaded columns change millions of cells. Take the sections of one
+// chunk X together and walk their rows by X, Y and Z instead of sorting.
+void ColumnStore::report_edits(ChangeFeed& feed) {
+    std::ranges::sort(edits_, {}, [](const Edit& e) { return std::tuple{e.pos.x, e.y, e.pos.z}; });
+    std::size_t count = feed.blocks.size();
+    for (const auto& e : edits_)
+        for (const auto row : e.rows) count += static_cast<std::size_t>(std::popcount(row));
+    feed.blocks.reserve(count);
+    for (auto group = edits_.begin(); group != edits_.end();) {
+        const auto end = std::find_if_not(group, edits_.end(), [x = group->pos.x](const Edit& e) { return e.pos.x == x; });
+        for (int x = 0; x < 16; ++x)
+            for (auto layer = group; layer != end;) {
+                const auto next = std::find_if_not(layer, end, [y = layer->y](const Edit& e) { return e.y == y; });
+                for (int y = 0; y < 16; ++y)
+                    for (auto e = layer; e != next; ++e)
+                        for (auto row = e->rows[x << 4 | y]; row; row &= row - 1) {
+                            const int z = std::countr_zero(row);
+                            feed.blocks.push_back({dimension_, {e->pos.x * 16 + x, e->y * 16 + y, e->pos.z * 16 + z},
+                                                   e->cells.view().at(contracts::section_local_index({x, y, z}))});
+                        }
+                layer = next;
+            }
+        group = end;
+    }
+    edits_.clear();
 }
 
 void ColumnStore::compare(ChunkPos pos, Tick now, Published& out) {
@@ -809,12 +838,15 @@ void ColumnStore::compare(ChunkPos pos, Tick now, Published& out) {
                 if (!next) next = &air;
                 if (next->shares(*old)) continue;
                 out.work.blocks += 4096;
-                const auto origin = contracts::chunk_origin(pos, y * 16);
-                next->diff(*old, [&](std::uint32_t i, gameplay::BlockState state) {
-                    out.feed.blocks.push_back({dimension_,
-                        {origin.x + int(i & 15), origin.y + int(i >> 8), origin.z + int((i >> 4) & 15)}, state});
-                    visible = dirty = true;
+                Edit edit{pos, y, *next};
+                bool changed = false;
+                next->diff(*old, [&](std::uint32_t i) {
+                    edit.rows[(i & 15) << 4 | i >> 8] |= static_cast<std::uint16_t>(1u << ((i >> 4) & 15));
+                    changed = true;
                 });
+                if (!changed) continue;
+                visible = dirty = true;
+                edits_.push_back(std::move(edit));
             }
             image.blocks = column->blocks;
             image.generated = column->generated;

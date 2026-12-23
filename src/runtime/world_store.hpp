@@ -76,7 +76,7 @@ public:
     // Both read the same arrays. Equal sections may still be stored apart.
     [[nodiscard]] bool shares(const Section& other) const noexcept { return words_ == other.words_; }
 
-    // Reports out(index, state) for each cell that differs from `before`.
+    // Calls out(index) for each cell that differs from `before`.
     template <class Out>
     void diff(const Section& before, Out out) const {
         if (shares(before)) return;
@@ -88,7 +88,7 @@ public:
         for (std::uint32_t first = 0, word = 0; first < cells; first += step, ++word) {
             if (aligned && words_[word] == before.words_[word]) continue;
             for (auto i = first; i < std::min(cells, first + step); ++i)
-                if (const auto state = now.at(i); state != old.at(i)) out(i, state);
+                if (now.at(i) != old.at(i)) out(i);
         }
     }
 
@@ -325,7 +325,15 @@ private:
         bool generated{};
         std::vector<std::pair<contracts::BlockPos, std::uint8_t>> pistons; // moving, by position
     };
+    // The changed cells of one section: bit z of rows[x << 4 | y].
+    struct Edit {
+        contracts::ChunkPos pos;
+        std::int32_t y;
+        Section cells;
+        std::array<std::uint16_t, 256> rows{};
+    };
     bool tracked_{}, audit_{};
+    std::vector<Edit> edits_; // of the publish in progress
     std::unordered_set<contracts::ChunkPos> modified_;
     std::vector<contracts::ChunkPos> inhabited_;
     std::unordered_map<contracts::ChunkPos, Image> images_;
@@ -335,6 +343,7 @@ private:
     [[nodiscard]] Image image_of(contracts::ChunkPos pos, contracts::Tick now) const;
     void require_marked(contracts::ChunkPos pos, contracts::Tick now) const;
     void compare(contracts::ChunkPos pos, contracts::Tick now, Published& out);
+    void report_edits(ChangeFeed& feed);
     [[nodiscard]] const Section* section_of(const Sections& own, bool generated, std::int32_t y) const;
     void share(contracts::ChunkPos pos, const ColumnStore& live, const Sections& own, bool generated);
     void append_blocks(gameplay::LevelDump& level) const;
