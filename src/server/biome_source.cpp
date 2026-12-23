@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "biome_source.hpp"
+#include "climate_order.hpp"
 #include "density_json.hpp"
 #include "registries.hpp"
 #include "spatial_density.hpp"
@@ -9,6 +10,8 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <numbers>
+#include <numeric>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -42,9 +45,26 @@ BiomeSource::Interval range(const Json& a) {
     return {lo, hi};
 }
 
-auto checkerboard(BiomeSource source, int height) {
-    const auto shift = (source.scale + 2) % 32;
-    return [shift, height, slots = std::move(source.slots)](contracts::ChunkPos pos, bool window) {
+BiomeSource::Parameters climate_parameters(const Json& point) {
+    if (point.kind() != Json::Kind::object || point.members().size() != 7) unsupported("climate parameters");
+    BiomeSource::Parameters region;
+    for (std::size_t i = 0; i < BiomeSource::axes.size(); ++i)
+        region.axes[i] = range(field(point, BiomeSource::axes[i]));
+    region.offset = static_cast<float>(number(point, "offset", 0, 1));
+    return region;
+}
+
+struct Checkerboard {
+    int shift, height;
+    std::vector<std::uint8_t> slots;
+
+    std::uint8_t cell(contracts::BlockPos p) const {
+        const int n = static_cast<int>(slots.size());
+        const int square = ((p.x >> 2) >> shift) + ((p.z >> 2) >> shift);
+        return slots[(square % n + n) % n];
+    }
+
+    Field::Cells operator()(contracts::ChunkPos pos, bool window) const {
         const int margin = window ? 1 : 0;
         const int side = 4 + 2 * margin;
         const std::size_t plane = side * side;
@@ -60,7 +80,11 @@ auto checkerboard(BiomeSource source, int height) {
         for (std::size_t i = plane; i < values.size(); i += plane)
             std::copy_n(values.begin(), plane, values.begin() + static_cast<std::ptrdiff_t>(i));
         return values;
-    };
+    }
+};
+
+Checkerboard checkerboard(BiomeSource source, int height) {
+    return {(source.scale + 2) % 32, height, std::move(source.slots)};
 }
 
 // Express the squared distance in units of the climate grid. Compute
@@ -72,11 +96,79 @@ double coordinate(float v) {
     return std::trunc(static_cast<double>(scaled));
 }
 
+// The palette order belongs to this source. The five names always come
+// from the selected release, independently of any serialized biome IDs.
+constexpr std::array end_names{"minecraft:the_end", "minecraft:small_end_islands", "minecraft:end_barrens",
+                               "minecraft:end_midlands", "minecraft:end_highlands"};
+
+struct EndBiomes {
+    SpatialDensity erosion;
+    int bottom, height;
+
+    std::uint8_t cell(contracts::BlockPos p) const {
+        const auto c = contracts::chunk_of(p);
+        if (std::int64_t{c.x} * c.x + std::int64_t{c.z} * c.z <= 64 * 64) return 0;
+        std::vector<double> work;
+        return outer(erosion.point(c.x * 16 + 8, p.y, c.z * 16 + 8, work));
+    }
+
+    static std::uint8_t outer(double value) {
+        if (value > .25) return 4;
+        if (value >= -.0625) return 3;
+        if (value >= -.21875) return 2;
+        return 1;
+    }
+
+    Field::Cells operator()(contracts::ChunkPos pos, bool window) const {
+        const int margin = window ? 1 : 0;
+        const int side = 4 + 2 * margin;
+        Field::Cells result((height / 4) * side * side);
+        std::vector<double> work;
+        // The central disk includes its rim. All 16 cells in a layer
+        // share the value at the centre of their own chunk. Border cells
+        // therefore sample the neighbouring centre, even before it loads.
+        for (int dz = -margin; dz <= margin; ++dz) for (int dx = -margin; dx <= margin; ++dx) {
+            const std::int64_t cx = pos.x + dx, cz = pos.z + dz;
+            if (cx * cx + cz * cz <= 64 * 64) continue;
+            const int x = static_cast<int>(cx * 16 + 8), z = static_cast<int>(cz * 16 + 8);
+            const int first_x = dx < 0 ? 0 : dx > 0 ? 5 : margin;
+            const int first_z = dz < 0 ? 0 : dz > 0 ? 5 : margin;
+            for (int y = 0; y < height / 4; ++y) {
+                const auto slot = outer(erosion.point(x, bottom + 4 * y, z, work));
+                for (int row = first_z; row < first_z + (dz ? 1 : 4); ++row)
+                    std::fill_n(result.begin() + (y * side + row) * side + first_x, dx ? 1 : 4, slot);
+            }
+        }
+        return result;
+    }
+};
+
 struct Region {
     std::array<double, 6> low, high;
     double cost;
     std::uint8_t slot;
 };
+
+Region quantized(const BiomeSource::Parameters& p, std::uint8_t slot = 0) {
+    Region r{};
+    r.slot = slot;
+    const auto penalty = coordinate(p.offset);
+    r.cost = penalty * penalty;
+    for (std::size_t a = 0; a < p.axes.size(); ++a) {
+        r.low[a] = coordinate(p.axes[a].lo);
+        r.high[a] = coordinate(p.axes[a].hi);
+    }
+    return r;
+}
+
+double cost(const Region& r, const std::array<double, 6>& point, double limit) {
+    double value = r.cost;
+    for (std::size_t a = 0; a < point.size() && value <= limit; ++a) {
+        const double delta = point[a] - std::clamp(point[a], r.low[a], r.high[a]);
+        value += delta * delta;
+    }
+    return value;
+}
 
 struct Climate {
     struct Axis {
@@ -89,30 +181,125 @@ struct Climate {
 
     gameplay::ClimateTies ties;
 
-    // Distances are exact on the quantized grid for ordinary climate
-    // samples. Keep the winning region, not just its palette entry.
+    // A branch encloses all parameter intervals below it. The distance
+    // to this box plus the least offset penalty is a lower bound, even
+    // when the nearest edges belong to different regions.
+    struct Branch {
+        Region bounds;
+        std::size_t first, last;
+        std::size_t right{};
+    };
+    std::vector<Branch> branches;
+    std::vector<std::size_t> order;
+
+    void order_report() {
+        std::vector<climate::Bounds> boxes(regions.size());
+        for (std::size_t i = 0; i < regions.size(); ++i) {
+            const auto& r = regions[i];
+            for (std::size_t a = 0; a < r.low.size(); ++a) {
+                boxes[i].lo[a] = static_cast<int>(r.low[a]);
+                boxes[i].hi[a] = static_cast<int>(r.high[a]);
+            }
+            boxes[i].lo.back() = boxes[i].hi.back() = static_cast<int>(std::sqrt(r.cost));
+        }
+        std::vector<Region> packed;
+        packed.reserve(regions.size());
+        for (auto i : climate::report_order(boxes)) packed.push_back(regions[i]);
+        regions.swap(packed);
+    }
+
+    void index() {
+        if (regions.size() <= 16) return;
+        order.resize(regions.size());
+        std::iota(order.begin(), order.end(), std::size_t{});
+        const auto build = [&](auto&& self, std::size_t first, std::size_t last) -> void {
+            auto box = regions[order[first]];
+            auto low = box.low, high = box.high;
+            for (std::size_t a = 0; a < low.size(); ++a) low[a] = high[a] = box.low[a] + box.high[a];
+            for (auto i = first + 1; i < last; ++i) {
+                const auto& r = regions[order[i]];
+                box.cost = std::min(box.cost, r.cost);
+                for (std::size_t a = 0; a < low.size(); ++a) {
+                    box.low[a] = std::min(box.low[a], r.low[a]);
+                    box.high[a] = std::max(box.high[a], r.high[a]);
+                    const double mid = r.low[a] + r.high[a];
+                    low[a] = std::min(low[a], mid);
+                    high[a] = std::max(high[a], mid);
+                }
+            }
+            const auto node = branches.size();
+            branches.push_back({box, first, last});
+            if (last - first <= 8) return;
+            std::size_t axis{};
+            for (std::size_t a = 1; a < low.size(); ++a)
+                if (high[a] - low[a] > high[axis] - low[axis]) axis = a;
+            const auto centre = [&](std::size_t i) { return regions[i].low[axis] + regions[i].high[axis]; };
+            const auto split = first + (last - first) / 2;
+            std::nth_element(order.begin() + first, order.begin() + split, order.begin() + last,
+                [&](auto a, auto b) { return centre(a) != centre(b) ? centre(a) < centre(b) : a < b; });
+            self(self, first, split);
+            branches[node].right = branches.size();
+            self(self, split, last);
+        };
+        build(build, 0, regions.size());
+    }
+
     const Region* nearest(const std::array<double, 6>& point, const Region* previous, bool& tied) const {
-        auto best = std::numeric_limits<double>::infinity();
+        double best = std::numeric_limits<double>::infinity();
+        const auto distance = [&](const Region& r) { return cost(r, point, best); };
+        if (previous) best = distance(*previous);
         const Region* winner = nullptr;
         tied = false;
-        for (const auto& r : regions) {
-            if (r.cost > best) continue;
-            auto d = r.cost;
-            for (std::size_t a = 0; a < point.size(); ++a) {
-                const double delta = point[a] - std::clamp(point[a], r.low[a], r.high[a]);
-                d += delta * delta;
-                if (d > best) break;
-            }
-            if (d < best) {
+        const auto consider = [&](const Region& r) {
+            const auto d = distance(r);
+            if (d > best) return;
+            if (!winner || d < best) {
                 best = d;
                 winner = &r;
                 tied = false;
-            } else if (d == best) {
+            } else {
+                // Keep source priority, or the preceding region on
+                // a column tie, independently of the order of traversal.
                 tied = true;
-                if (&r == previous) winner = &r;
+                if (&r == previous || (winner != previous && &r < winner)) winner = &r;
             }
+        };
+        if (branches.empty()) {
+            for (const auto& r : regions) consider(r);
+            return winner;
         }
+        const auto search = [&](auto&& self, std::size_t at) -> void {
+            const auto& node = branches[at];
+            if (!node.right) {
+                for (auto i = node.first; i < node.last; ++i) consider(regions[order[i]]);
+                return;
+            }
+            auto near = at + 1, far = node.right;
+            auto a = distance(branches[near].bounds), b = distance(branches[far].bounds);
+            if (b < a) {
+                std::swap(near, far);
+                std::swap(a, b);
+            }
+            if (a <= best) self(self, near);
+            if (b <= best) self(self, far);
+        };
+        search(search, 0);
         return winner;
+    }
+
+    std::optional<std::uint8_t> cell(contracts::BlockPos p) const {
+        std::array<double, 6> point;
+        std::vector<double> work;
+        for (std::size_t i = 0; i < axes.size(); ++i) {
+            const auto& axis = axes[i];
+            if (axis.function && !axis.function->direct_quart()) return {};
+            point[i] = axis.function
+                ? coordinate(static_cast<float>(axis.function->point(p.x, p.y, p.z, work))) : axis.value;
+        }
+        bool tied{};
+        const auto* winner = nearest(point, nullptr, tied);
+        if (tied && ties == gameplay::ClimateTies::column) return {};
+        return winner->slot;
     }
 
     Field::Cells operator()(contracts::ChunkPos pos, bool window) const {
@@ -168,10 +355,50 @@ struct Climate {
         return result;
     }
 };
+// Search in block space. Climate is sampled on the four-block lattice at
+// sea-independent Y=0 with the depth channel fixed at zero. A strict
+// improvement is required so ties retain the earlier candidate.
+contracts::ChunkPos spawn_chunk(const Climate& climate, const std::vector<Region>& targets) {
+    std::vector<double> work;
+    const auto score = [&](int x, int z) {
+        std::array<double, 6> point{};
+        for (std::size_t i = 0; i < point.size(); ++i) {
+            if (channels[i] == "depth") continue;
+            const auto& axis = climate.axes[i];
+            point[i] = axis.function
+                ? coordinate(static_cast<float>(axis.function->point(x & ~3, 0, z & ~3, work))) : axis.value;
+        }
+        double distance = std::numeric_limits<double>::infinity();
+        for (const auto& t : targets) distance = std::min(distance, cost(t, point, distance));
+        return std::pair{distance, x * x + z * z};
+    };
+    contracts::BlockPos best{};
+    auto rank = score(0, 0);
+    if (rank.first == 0.) return {};
+    // A broad survey selects the centre of the finer search. Each ring
+    // uses a nearly constant arc length and starts on the positive Z axis.
+    const auto rings = [&](int count, int step) {
+        const auto origin = best;
+        for (int ring = 1; ring <= count; ++ring) {
+            const int radius = step * ring;
+            for (float angle = 0.f; angle <= 2.f * std::numbers::pi_v<float>; angle += 1.f / ring) {
+                const int x = origin.x + static_cast<int>(std::sin(angle) * radius);
+                const int z = origin.z + static_cast<int>(std::cos(angle) * radius);
+                if (const auto current = score(x, z); current < rank) {
+                    best = {x, 0, z};
+                    rank = current;
+                }
+            }
+        }
+    };
+    rings(4, 512);
+    rings(16, 32);
+    return contracts::chunk_of(best);
+}
 } // namespace
 
 std::expected<BiomeSource, std::string> BiomeSource::parse(
-    const contracts::VersionBundle& bundle, const auth::Json& source) {
+    const contracts::VersionBundle& bundle, const auth::Json& source, const data::DataPacks* packs) {
     try {
         BiomeSource result;
         const auto* registries = synced_registries(bundle.schema.registries);
@@ -193,8 +420,25 @@ std::expected<BiomeSource, std::string> BiomeSource::parse(
             add(text(source, "biome"));
             return result;
         }
-        const auto& list = field(source, "biomes");
-        if (list.kind() != Json::Kind::array || list.items().empty() || list.items().size() > 512)
+        if (type == "minecraft:the_end") {
+            if (source.members().size() != 1) unsupported("end biome source");
+            result.kind = Kind::end;
+            for (auto name : end_names) add(name);
+            return result;
+        }
+        std::optional<Json> report;
+        if (type == "minecraft:multi_noise" && source.find("preset")) {
+            if (source.members().size() != 2) unsupported("multi-noise fields");
+            result.preset = text(source, "preset");
+            const auto* bytes = packs ? packs->biome_parameters(bundle, result.preset) : nullptr;
+            if (!bytes) unsupported("multi-noise preset requires the matching biome reports");
+            auto decoded = Json::parse(*bytes);
+            if (!decoded || decoded->kind() != Json::Kind::object || decoded->members().size() != 1)
+                unsupported("biome report");
+            report.emplace(std::move(*decoded));
+        }
+        const auto& list = field(report ? *report : source, "biomes");
+        if (list.kind() != Json::Kind::array || list.items().empty() || list.items().size() > (report ? 8192u : 512u))
             unsupported("biome list");
         if (type == "minecraft:checkerboard") {
             result.kind = Kind::checkerboard;
@@ -210,11 +454,7 @@ std::expected<BiomeSource, std::string> BiomeSource::parse(
             for (const auto& item : list.items()) {
                 if (item.kind() != Json::Kind::object || item.members().size() != 2) unsupported("climate entry");
                 add(text(item, "biome"));
-                const auto& point = object(item, "parameters", 7);
-                Parameters region;
-                for (std::size_t i = 0; i < axes.size(); ++i) region.axes[i] = range(field(point, axes[i]));
-                region.offset = static_cast<float>(number(point, "offset", 0, 1));
-                result.parameters.push_back(region);
+                result.parameters.push_back(climate_parameters(field(item, "parameters")));
             }
         } else unsupported("biome source type");
         return result;
@@ -226,52 +466,74 @@ std::expected<BiomeSource, std::string> BiomeSource::parse(
 std::expected<BiomeMap, std::string> compile_biomes(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, const auth::Json& source,
     const auth::Json& router, std::uint64_t seed, int cell_width, int cell_height,
-    gameplay::ClimateTies ties) {
+    gameplay::ClimateTies ties, NoiseRandom mode, bool builtin_settings, const Json* spawn_targets) {
     try {
-        auto profile = BiomeSource::parse(bundle, source);
+        auto profile = BiomeSource::parse(bundle, source, &packs);
         if (!profile) return std::unexpected(profile.error());
+        std::vector<Region> targets;
+        std::optional<contracts::ChunkPos> origin;
+        if (spawn_targets) {
+            if (!bundle.rules || bundle.rules->id != contracts::portal_rules ||
+                spawn_targets->kind() != Json::Kind::array || spawn_targets->items().size() > 512)
+                unsupported("spawn_target list");
+            for (const auto& point : spawn_targets->items()) targets.push_back(quantized(climate_parameters(point)));
+            origin.emplace();
+        }
         const auto make_map = [&](auto sample) -> std::expected<BiomeMap, std::string> {
             const auto shared = std::make_shared<const decltype(sample)>(std::move(sample));
             auto field = Field::create(bundle, seed, profile->names,
                 [shared](contracts::ChunkPos pos) { return (*shared)(pos, false); },
-                profile->kind == BiomeSource::Kind::climate ? ties : gameplay::ClimateTies::declaration);
+                profile->kind == BiomeSource::Kind::climate ? ties : gameplay::ClimateTies::declaration,
+                [shared](contracts::BlockPos p) { return shared->cell(p); });
             if (!field) return std::unexpected(field.error());
             return BiomeMap{std::move(*field), [shared](contracts::ChunkPos pos) {
                 constexpr auto edge = contracts::world_border / 16;
                 if (pos.x < -edge || pos.x >= edge || pos.z < -edge || pos.z >= edge)
                     throw std::out_of_range("biome window outside the overworld border");
                 return (*shared)(pos, true);
-            }};
+            }, origin};
         };
-        if (profile->kind != BiomeSource::Kind::climate) {
-            for (const auto key : channels) integer(router, key, 0, 0);
+        if (profile->kind == BiomeSource::Kind::end) {
+            if (!targets.empty()) unsupported("End biome source with spawn targets");
+            for (const auto key : channels) if (key != "erosion") integer(router, key, 0, 0);
+            auto erosion = SpatialDensity::compile(field(router, "erosion"), definitions(packs, "worldgen/density_function"),
+                                                   definitions(packs, "worldgen/noise"), std::bit_cast<std::int64_t>(seed),
+                                                   bundle.world, cell_width, cell_height, mode);
+            if (!erosion) return std::unexpected(erosion.error());
+            return make_map(EndBiomes{std::move(*erosion), bundle.world.min_y, bundle.world.height});
+        }
+        if (profile->kind != BiomeSource::Kind::climate && targets.empty()) {
+            // A fixed biome can share a verified settings file with a
+            // climate source. The fixed reader never samples these fields.
+            if (!builtin_settings)
+                for (const auto key : channels) integer(router, key, 0, 0);
             return make_map(checkerboard(*profile, bundle.world.height));
         }
         Climate sampler{};
         sampler.ties = ties;
         sampler.height = bundle.world.height;
-        for (std::size_t i = 0; i < profile->parameters.size(); ++i) {
-            const auto& p = profile->parameters[i];
-            auto& r = sampler.regions.emplace_back();
-            r.slot = profile->slots[i];
-            const double penalty = coordinate(p.offset);
-            r.cost = penalty * penalty;
-            for (std::size_t a = 0; a < p.axes.size(); ++a) {
-                r.low[a] = coordinate(p.axes[a].lo);
-                r.high[a] = coordinate(p.axes[a].hi);
-            }
-        }
+        for (std::size_t i = 0; i < profile->parameters.size(); ++i)
+            sampler.regions.push_back(quantized(profile->parameters[i], profile->slots[i]));
+        // The two legacy climate streams belong to the noise settings.
+        // Custom biome intervals use the same fields as a named table.
+        if (builtin_settings && mode == NoiseRandom::legacy)
+            mode = NoiseRandom::nether_climate;
         const auto& functions = definitions(packs, "worldgen/density_function");
         const auto& noises = definitions(packs, "worldgen/noise");
         for (std::size_t i = 0; i < channels.size(); ++i) {
             const auto& expr = field(router, channels[i]);
             auto graph = SpatialDensity::compile(expr, functions, noises, std::bit_cast<std::int64_t>(seed),
-                                                  bundle.world, cell_width, cell_height);
+                                                  bundle.world, cell_width, cell_height, mode);
             if (!graph) return std::unexpected(graph.error());
             if (expr.kind() == Json::Kind::number)
                 sampler.axes[i].value = coordinate(static_cast<float>(expr.as_number()));
             else sampler.axes[i].function.emplace(std::move(*graph));
         }
+        if (!targets.empty()) origin = spawn_chunk(sampler, targets);
+        if (profile->kind != BiomeSource::Kind::climate)
+            return make_map(checkerboard(*profile, bundle.world.height));
+        if (!profile->preset.empty() && ties == gameplay::ClimateTies::column) sampler.order_report();
+        sampler.index();
         return make_map(std::move(sampler));
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());

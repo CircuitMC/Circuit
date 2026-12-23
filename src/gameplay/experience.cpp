@@ -49,24 +49,52 @@ void give_points(PlayerInventory& player, std::int32_t points) noexcept {
     if (const auto next = after_points(&player, points)) next->apply(player);
 }
 
-void give_levels(PlayerInventory& player, std::int32_t levels) noexcept {
-    player.xp_level = static_cast<std::int32_t>(std::clamp<std::int64_t>(std::int64_t{player.xp_level} + levels, INT_MIN, INT_MAX));
-    if (player.xp_level < 0) {
-        player.xp_level = 0;
-        player.xp_progress = 0.0f;
-        player.xp_total = 0;
+namespace {
+void adjust_levels(Balance& next, std::int32_t levels) noexcept {
+    const auto sum = std::int64_t{next.level} + levels;
+    if (sum < 0) next = {};
+    else next.level = static_cast<std::int32_t>(std::min<std::int64_t>(sum, INT_MAX));
+}
+
+float progress_at(std::int32_t level, std::int32_t points) noexcept {
+    const auto need = static_cast<float>(needed(level));
+    return std::clamp(static_cast<float>(points) / need, 0.0f, (need - 1.0f) / need);
+}
+} // namespace
+
+std::optional<Balance> command_balance(const PlayerInventory* player, const contracts::ChangeExperience& c) noexcept {
+    if (c.set && c.amount < 0) return {};
+    if (!c.levels && !c.set) return after_points(player, c.amount);
+    Balance next{};
+    if (player) next = {player->xp_level, player->xp_total, player->xp_progress};
+    if (c.levels && c.set) next.level = c.amount;
+    else if (c.levels) adjust_levels(next, c.amount);
+    else {
+        if (next.level > last_point_level || c.amount >= needed(next.level)) return {};
+        next.progress = progress_at(next.level, c.amount);
     }
+    return next;
+}
+
+void give_levels(PlayerInventory& player, std::int32_t levels) noexcept {
+    Balance next{player.xp_level, player.xp_total, player.xp_progress};
+    adjust_levels(next, levels);
+    next.apply(player);
 }
 
 void set_points(PlayerInventory& player, std::int32_t points) noexcept {
     if (player.xp_level < 0 || player.xp_level > last_point_level) return;
-    const auto need = static_cast<float>(needed(player.xp_level));
-    player.xp_progress = std::clamp(static_cast<float>(points) / need, 0.0f, (need - 1.0f) / need);
+    player.xp_progress = progress_at(player.xp_level, points);
 }
 
 std::int32_t enchantment_seed(const PlayerInventory& player) noexcept {
     if (player.xp_seed != 0) return player.xp_seed;
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(Rng::derive({player.player.hi, player.player.lo, 0x5850534545440000ULL}).next()));
+}
+
+std::int32_t enchantment_seed(const PlayerInventory& player, const contracts::VersionBundle& bundle) noexcept {
+    if (bundle.rules && bundle.rules->id == contracts::portal_rules) return player.xp_seed;
+    return enchantment_seed(player);
 }
 
 } // namespace circuit::gameplay::experience

@@ -32,6 +32,7 @@ struct Weather {
 
     // Whether clients see rain.
     [[nodiscard]] bool rain_visible() const noexcept { return rain_level > 0.2f; }
+    [[nodiscard]] bool thunder_visible() const noexcept { return thunder_level * rain_level > .9f; }
     bool operator==(const Weather&) const = default;
 };
 

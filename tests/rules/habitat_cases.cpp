@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/gameplay/passive_spawn.hpp"
+#include "../../src/gameplay/spawn_population.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include "rule_stub.hpp"
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <set>
 
 namespace {
 using namespace circuit::test;
@@ -76,5 +79,79 @@ CIRCUIT_TEST("grass placement never loads an adjacent column or borrows light fr
         view.soil = blocks::stone();
         require(!grass_site(view, p, {}), "wrong support");
     }
+}
+
+CIRCUIT_TEST("monster spawning shares the area calculation and keeps separate local limits") {
+    using namespace circuit::gameplay::spawning;
+    std::array players{Presence{{1, 1}, {8., -60, 8.}}, Presence{{2, 2}, {8., 128, 8.}}};
+    require(population_limit(players, 70) == 70, "one shared square");
+    players[1].position.x += 16 * 8;
+    require(population_limit(players, 70) == 102, "overlapping squares round down only once");
+    Census shared(players, 70);
+    for (int i = 0; i < 70; ++i) shared.add({0, 0});
+    require(!shared.full() && !shared.open({0, 0}) && shared.open({1, 0}),
+            "the second player is exactly 128 from the first cell and covers the next");
+    for (int i = 0; i < 32; ++i) shared.add({8, 0});
+    require(shared.full(), "global cap despite remaining local capacity");
+    players[1].position.x += 16 * 9;
+    require(population_limit(players, 70) == 140, "disjoint players");
+    players[1].spectator = true;
+    require(population_limit(players, 70) == 70, "observer adds no capacity");
+    players[0].spectator = true;
+    require(Census(players, 70).full(), "no spawning area");
+}
+
+CIRCUIT_TEST("monster spawning population agrees with explicit square unions on overlapping player layouts") {
+    using circuit::gameplay::spawning::population_limit;
+    const auto verify = [](std::vector<Presence> players) {
+        std::set<ChunkPos> union_of_cells;
+        for (const auto& p : players) {
+            if (p.spectator || !circuit::contracts::within_border(p.position)) continue;
+            const auto start = circuit::contracts::chunk_of(circuit::contracts::block_of(p.position));
+            for (int x = -8; x <= 8; ++x)
+                for (int z = -8; z <= 8; ++z)
+                    union_of_cells.insert({start.x + x, start.z + z});
+        }
+        for (auto cap : {10u, 70u}) {
+            const auto expected = union_of_cells.size() * cap / 289;
+            require(population_limit(players, cap) == expected, "one rounding after the full union");
+            std::ranges::reverse(players);
+            require(population_limit(players, cap) == expected, "independent of input order");
+        }
+    };
+    verify({});
+    verify({{{1, 1}, {-.5, 0., .5}, true}, {{2, 2}, {3e7, 10., .5}}});
+    verify({{{1, 1}, {-3e7, 0., -3e7}}, {{2, 2}, {3e7 - .5, 10., 3e7 - .5}}});
+    for (const int step : {0, 1, 2, 5, 8, 14, 16, 17, 18, 60}) {
+        std::vector<Presence> players;
+        for (int i = 0; i < 29; ++i) {
+            const auto x = ((i * 3) % 9 - 4) * step;
+            const auto z = ((i * 5) % 7 - 3) * step;
+            const auto key = static_cast<std::uint64_t>(i + 1);
+            players.push_back({{key, 7}, {x * 16. - .5, -60., z * 16. + .5}, i % 6 == 1});
+            if (i % 5 == 0) players.push_back({{key, 9}, {x * 16. - 1.5, 170., z * 16. + 4.5}});
+        }
+        verify(players);
+    }
+}
+
+
+CIRCUIT_TEST("spawn density follows actual source positions across costs and category boundaries") {
+    using namespace circuit::gameplay;
+    using Cost = BiomePopulation::Cost;
+    spawning::Potential field;
+    const Cost charged{"minecraft:skeleton", EntityKind::skeleton, 2., 1.1};
+    const BlockPos origin{-1, 60, -1};
+    field.add({2, 64, -1}, 2.5);
+    require(field.permits(origin, charged), "three-dimensional separation");
+    field.add({-1, 60, 4}, .5);
+    require(!field.permits(origin, charged), "additional source exceeds budget");
+    require(!field.permits({-1, 60, 4}, charged), "a coincident positive charge excludes the site");
+    require(field.permits({-1, 60, 4}, {"minecraft:cow", EntityKind::cow, 0., 0.}), "uncharged type");
+    BiomePopulation table;
+    table.costs.push_back(charged);
+    spawning::Potential pair;
+    require(pair.reserve(origin, EntityKind::skeleton, &table) && !pair.reserve({1, 60, -1}, EntityKind::skeleton, &table)
+            && pair.reserve({3, 60, -1}, EntityKind::skeleton, &table), "rejected spawns never consume density");
 }
 } // namespace

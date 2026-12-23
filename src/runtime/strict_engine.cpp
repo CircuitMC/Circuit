@@ -166,9 +166,21 @@ public:
         require_complete();
         return world_.storage_updates;
     }
+    std::span<const PlacementUpdate> placement_updates() const override {
+        require_complete();
+        return world_.placement_updates;
+    }
     gameplay::ScoreSnapshot score_snapshot() const override {
         require_complete();
         return world_.current.scores;
+    }
+    std::span<const ScoreRelease> score_releases() const override {
+        require_complete();
+        return world_.score_releases;
+    }
+    const BlockEffects& block_effects() const override {
+        require_complete();
+        return world_.block_effects;
     }
     std::span<const ScoreUpdate> score_updates() const override {
         require_complete();
@@ -178,7 +190,7 @@ public:
         require_complete();
         const auto& state = world_.current;
         return {state.weather, state.day_time, gameplay::game_rule_value(bundle_, state.game_rules, "doDaylightCycle") != 0,
-                state.default_game_mode};
+                state.default_game_mode, state.world_spawn};
     }
     const gameplay::MapData* map(std::int32_t id) const override {
         require_complete();
@@ -231,6 +243,18 @@ public:
             return std::nullopt;
         return gameplay::Motion::unpack(it->second.motion);
     }
+    const gameplay::BiomeWeather* overworld_weather(std::string_view biome) const override {
+        require_complete();
+        return world_.overworld_weather(biome);
+    }
+    std::optional<std::int32_t> overworld_sea_level() const override {
+        require_complete();
+        return world_.overworld_sea_level();
+    }
+    std::string_view biome_at(DimensionId id, BlockPos pos) const override {
+        require_complete();
+        return world_.biome_at(id, pos);
+    }
     contracts::Result<BlockState> block(DimensionId id, BlockPos pos) const override {
         require_complete();
         if (!bundle_.shape(id).contains_y(pos.y)) return std::unexpected(ErrorCode::out_of_bounds);
@@ -248,20 +272,97 @@ public:
         require_complete();
         return inventory(world_.current, key);
     }
+    const contracts::DispensedEquipment* dispensed_equipment(contracts::OrderKey key) const override {
+        const auto& fitted = world_.fitted;
+        const auto it = fitted.find(key);
+        return it == fitted.end() ? nullptr : &it->second;
+    }
+    const contracts::ItemStack* granted_item(contracts::OrderKey key) const override {
+        const auto& granted = world_.granted;
+        const auto it = granted.find(key);
+        return it == granted.end() ? nullptr : &it->second;
+    }
+    std::span<const gameplay::Criterion> criteria() const override { return world_.criteria; }
+    std::span<const gameplay::CartStep> cart_path(contracts::DimensionId level,
+                                                  contracts::EntityId id) const override {
+        const auto& paths = world_.cart_paths;
+        const auto it = paths.find({level, id});
+        if (it == paths.end()) return {};
+        return it->second;
+    }
+    const gameplay::food::Protection* death_protection(contracts::OrderKey key) const override {
+        const auto it = world_.protections.find(key);
+        return it == world_.protections.end() ? nullptr : &it->second;
+    }
     std::optional<Entity> appearance(DimensionId level, EntityId id) const override {
         require_complete();
         const auto it = world_.appearances.find({level, id});
         if (it == world_.appearances.end()) return std::nullopt;
         return it->second;
     }
+    const gameplay::RaidState* raids() const override {
+        require_complete();
+        return &world_.current.raids;
+    }
+    std::optional<DragonBar> dragon_bar() const override {
+        require_complete();
+        const auto& fight = world_.current.end_fight;
+        if (!fight || fight->killed || !fight->dragon) return {};
+        const auto& end = world_.level(DimensionId::the_end);
+        const auto show = [&](const Entity* actor) -> std::optional<DragonBar> {
+            if (!actor || actor->kind != gameplay::EntityKind::ender_dragon || actor->returns ||
+                actor->uuid != *fight->dragon || !end.store.generation(contracts::chunk_of(contracts::block_of(actor->position))))
+                return {};
+            return DragonBar{actor->uuid, actor->dragon().health / 200.f, !fight->audience_clock};
+        };
+        if (const auto found = end.shooters.find(*fight->dragon); found != end.shooters.end())
+            return show(end.find(found->second));
+        return {};
+    }
     std::optional<Entity> entity(DimensionId id, EntityId key) const override {
         require_complete();
         if (auto* e = world_.level(id).find(key)) return *e;
         return std::nullopt;
     }
+    bool visit_loaded_entities(DimensionId id, const std::function<void(const Entity&)>& visit) const override {
+        require_complete();
+        if (!visit || !contracts::valid_dimension(static_cast<std::uint8_t>(id))) return false;
+        auto& level = world_.level(id);
+        // Border columns also support reads. Entity ticking alone omits
+        // them, and by_id also contains entities in suspended columns.
+        for (const auto& [pos, levels] : level.loaded) {
+            const auto* column = level.store.payload(pos);
+            if (!column) continue;
+            for (const auto& entity : column->entities)
+                if (!entity->returns) visit(*entity);
+        }
+        return true;
+    }
     std::pair<std::uint8_t, std::uint8_t> light(DimensionId id, BlockPos pos) const override {
         require_complete();
         return world_.sample(id, pos);
+    }
+
+    const gameplay::StructureProgram* structure_program(DimensionId dimension) const override {
+        require_complete();
+        if (dimension > DimensionId::the_end) return nullptr;
+        return world_.structure_programs[static_cast<std::size_t>(dimension)].get();
+    }
+
+    const gameplay::StructureOrigins& structure_origins(DimensionId dimension) const override {
+        require_complete();
+        if (dimension > DimensionId::the_end) throw std::out_of_range("structure directory dimension");
+        return world_.level(dimension).store.structure_origins();
+    }
+
+    std::optional<gameplay::ColumnStructures> structure_index(ChunkKey key) const override {
+        require_complete();
+        if (key.dimension > DimensionId::the_end) return std::nullopt;
+        const auto& store = world_.level(key.dimension).store;
+        if (const auto* c = store.record(key.pos)) return c->structures;
+        const auto& pending = store.pending_structures();
+        if (const auto it = pending.find(key.pos); it != pending.end()) return it->second.structures();
+        return std::nullopt;
     }
 
     std::optional<ColumnSnapshot> column(ChunkKey key) const override {

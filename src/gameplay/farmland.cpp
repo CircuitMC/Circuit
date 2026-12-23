@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "precipitation.hpp"
 #include <algorithm>
 #include <array>
 #include <string_view>
@@ -18,8 +19,8 @@
 // - in a random tick farmland with water up to four blocks away and one
 //   above is wet (moisture 7); else it dries a step, and dry farmland turns to
 //   dirt unless a crop or stem stands on it (random_ticks).
-// Not modeled: rain wetting it, trampling, entities on farmland pushed up
-// when it turns.
+// Rain can supply the moisture directly. A roof blocks it. Snowfall
+// does not water tilled soil.
 namespace circuit::gameplay::detail {
 
 bool is_farmland(BlockState s) {
@@ -73,6 +74,7 @@ bool cactus_hurts(RuleContext& ctx, EntityId id) {
                 const auto block = s.is(BlockType::other) ? registry::block_of(s.registry_state()) : std::nullopt;
                 if (block && registry::game_name(*block) == "cactus") ++hits;
             }
+    if (hits && item_resists(ctx, e->item().stack, "minecraft:cactus")) return false;
     return hurt_item(ctx, id, hits);
 }
 
@@ -89,7 +91,7 @@ void farmland_shape_update(RuleContext& ctx, BlockPos pos, Direction d) {
 }
 
 void farmland_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
-    bool wet = false;
+    bool wet = climate::rain_at(ctx, pos.relative(Direction::up));
     for (int dx = -4; dx <= 4 && !wet; ++dx)
         for (int dy = 0; dy <= 1 && !wet; ++dy)
             for (int dz = -4; dz <= 4 && !wet; ++dz) {

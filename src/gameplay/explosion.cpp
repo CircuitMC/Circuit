@@ -1,5 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/entity_bounds.hpp>
 #include "internal.hpp"
+#include "wall_mount.hpp"
+#include "hive.hpp"
+#include "sensor.hpp"
+#include "creeper_hit.hpp"
+#include "wither.hpp"
+#include "cart.hpp"
+#include "fireball_actor.hpp"
+#include "wind_charge.hpp"
+#include "bell.hpp"
+#include "splash_contact.hpp"
+#include "end_arena.hpp"
+#include "dragon_hit.hpp"
+#include <stdexcept>
 #include "player_internal.hpp"
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -79,7 +93,7 @@ struct PosHash {
 bool empty_cell(BlockState s) { return s.is_air(); }
 
 // The cells the rays reach, in the order first reached.
-std::vector<BlockPos> reached(RuleContext& ctx, Vec3 center, float power, bool flooded) {
+std::vector<BlockPos> reached(RuleContext& ctx, Vec3 center, float power, bool flooded, bool protect_rails, bool wind, bool blue) {
     return ctx.random_draws([&](LevelRandom& random) {
         std::vector<BlockPos> out;
         std::unordered_set<BlockPos, PosHash> seen;
@@ -101,8 +115,21 @@ std::vector<BlockPos> reached(RuleContext& ctx, Vec3 center, float power, bool f
                         if (!ctx.world().contains_y(p.y)) break;
                         const auto s = ctx.block(p);
                         if (s.is_unloaded()) break;
-                        if (!empty_cell(s)) intensity -= (blast_resistance(s) + 0.3f) * 0.3f;
-                        if (intensity > 0.0f && seen.insert(p).second) out.push_back(p);
+                        // Only a primed TNT cart preserves the rail and its
+                        // supporting cell. Neither shields the surrounding blocks.
+                        const auto above = p.relative(contracts::Direction::up);
+                        const bool safe = protect_rails && (s.is(BlockType::rail) ||
+                            (ctx.world().contains_y(above.y) && ctx.block(above).is(BlockType::rail)));
+                        if (wind && !empty_cell(s)) {
+                            // A wind pulse passes through ordinary material.
+                            // Indestructible barriers still terminate the ray.
+                            if (blast_resistance(s) >= 3600000.f) break;
+                        } else if (!empty_cell(s)) {
+                            float material = safe ? 0.f : blast_resistance(s);
+                            if (blue && wither::can_break(s)) material = std::min(.8f, material);
+                            intensity -= (material + .3f) * .3f;
+                        }
+                        if (!safe && intensity > 0.0f && seen.insert(p).second) out.push_back(p);
                         x += dx * 0.30000001192092896;
                         y += dy * 0.30000001192092896;
                         z += dz * 0.30000001192092896;
@@ -203,27 +230,126 @@ double eye_height(const Entity& e) {
     return static_cast<double>(height * 0.85f);
 }
 
+// The first eligible death consumes the charged explosion's single
+// head drop. Strays, bogged and drowned do not consume this allowance.
+bool drop_head(RuleContext& ctx, const Entity& victim) {
+    std::uint16_t item{};
+    switch (victim.kind) {
+    case EntityKind::zombie: item = items::zombie_head; break;
+    case EntityKind::skeleton: item = items::skeleton_skull; break;
+    case EntityKind::wither_skeleton: item = items::wither_skeleton_skull; break;
+    case EntityKind::creeper: item = items::creeper_head; break;
+    default: return false;
+    }
+    const float health = victim.kind == EntityKind::creeper ? victim.creeper().health : victim.undead().health;
+    if (health || !ctx.game_rule("doMobLoot")) return false;
+    if (!ctx.final_ids() || !ctx.can_spawn_linked(1)) throw std::overflow_error("no space for a charged kill drop");
+    auto local = own_random(victim);
+    Entity head;
+    head.position = victim.position;
+    head.item().stack = {item, 1};
+    head.item().pickup_delay = 10;
+    head.item().fire = ctx.bundle().protocol == 769 ? -1 : 0;
+    head.item().rotation.yaw = local.next_float() * 360.f;
+    head.velocity = {local.next_double() * .2 - .1, .2, local.next_double() * .2 - .1};
+    keep_random(head, local);
+    record_spawn(ctx, ctx.spawn_entity(head), head);
+    return true;
+}
+
+double blast_eye(const Entity& e) {
+    using enum EntityKind;
+    if (e.zombie_family()) return e.zombie().eyes();
+    if (e.skeleton_family()) return *entity_eye_height(e);
+    if (e.kind == endermite) return .13f;
+    if (!animal_species(e.kind)) return eye_height(e);
+    const bool baby = e.animal().timers.age < 0;
+    switch (e.kind) {
+    case cow: return baby ? .665f : 1.3f;
+    case pig: return baby ? .3825f : .765f;
+    case sheep: return baby ? .6175f : 1.235f;
+    case chicken: return baby ? .2975f : .644f;
+    default: return eye_height(e);
+    }
+}
+
 // Entities within twice the power: hurt and pushed.
-void hurt_entities(RuleContext& ctx, Vec3 center, float power) {
+void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, const Entity* detonator,
+                   contracts::PlayerKey owner, EntityId initiator, float gust) {
+    const bool creeper = detonator && detonator->kind == EntityKind::creeper;
+    bool charged = creeper && detonator->creeper().powered;
+    const bool cast = detonator && (detonator->kind == EntityKind::fireball || detonator->kind == EntityKind::wither_skull) &&
+                      fireball_actor(ctx, detonator->fireball().owner, center).living();
+    const bool wither = detonator && detonator->kind == EntityKind::wither;
+    const auto source = (creeper || wither || cast || initiator.value || owner != contracts::PlayerKey{}) ? "minecraft:player_explosion" :
+                        respawn ? "minecraft:bad_respawn_point" : "minecraft:explosion";
     const double reach = static_cast<double>(power) * 2.0;
     const physics::Aabb area{std::floor(center.x - reach - 1.0), std::floor(center.y - reach - 1.0), std::floor(center.z - reach - 1.0),
                              std::floor(center.x + reach + 1.0), std::floor(center.y + reach + 1.0), std::floor(center.z + reach + 1.0)};
     for (const auto id : entities_in_section_order(ctx, entities_intersecting(ctx, area))) {
         auto* e = ctx.entity(id);
-        if (!e) continue;
+        if (!e || (detonator && id == detonator->id)) continue;
         const Vec3 at = e->position;
         const double distance = std::sqrt((at.x - center.x) * (at.x - center.x) + (at.y - center.y) * (at.y - center.y)
                                           + (at.z - center.z) * (at.z - center.z))
                               / reach;
         if (distance > 1.0) continue;
+        const bool wind = gust > 0 || (detonator && detonator->wind_charge());
+        if (wind && (e->wind_charge() || e->kind == EntityKind::end_crystal ||
+                     e->kind == EntityKind::area_effect_cloud || e->kind == EntityKind::ender_dragon)) continue;
+        if (e->exhibition()) continue;
+        if (e->hanging()) {
+            if (!wind) walls::strike(ctx,id,false,true);
+            continue;
+        }
+        if (e->kind == EntityKind::end_crystal) {
+            // Blast damage removes other crystals without propagating
+            // another blast. It never consumes a protected crystal.
+            if (!e->crystal().invulnerable) {
+                const auto crystal = *e;
+                ctx.record(TraceKind::entity_removed, contracts::block_of(at), id.value,
+                           static_cast<std::uint64_t>(RemovalReason::exploded));
+                ctx.remove_entity(id);
+                arena::broken(ctx, crystal, owner);
+            }
+            continue;
+        }
         // Primed TNT is pushed away from its feet, everything else from its eyes.
-        Vec3 direction{at.x - center.x, (e->kind == EntityKind::primed_tnt ? at.y : at.y + eye_height(*e)) - center.y, at.z - center.z};
+        Vec3 direction{at.x - center.x, (e->kind == EntityKind::primed_tnt ? at.y : at.y + (detonator || wind ? blast_eye(*e) : eye_height(*e))) - center.y, at.z - center.z};
         const double length = std::sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
         if (length == 0.0) continue;
         direction = {direction.x / length, direction.y / length, direction.z / length};
         const double impact = (1.0 - distance) * static_cast<double>(exposure(ctx, center, entity_box(*e)));
+        if (wind) {
+            // Wind moves a body without inflicting radial damage, even
+            // when the travelling charge already struck it directly.
+            const auto push = impact * (gust > 0 ? gust : detonator->kind == EntityKind::wind_charge ? 1.22f : 1.f);
+            const Vec3 v{e->velocity.x + direction.x * push, e->velocity.y + direction.y * push,
+                         e->velocity.z + direction.z * push};
+            if (valid_velocity(v)) e->velocity = v;
+            continue;
+        }
         const auto damage = static_cast<float>((impact * impact + impact) / 2.0 * 7.0 * reach + 1.0);
-        if ((e->kind == EntityKind::item && e->item().stack.item != items::nether_star) || e->kind == EntityKind::experience_orb) {
+        if (e->kind == EntityKind::ender_dragon) {
+            damage_dragon(ctx, id, damage, false, DragonImpact::explosion, owner, detonator ? detonator->id : EntityId{});
+            continue;
+        }
+        if ((e->kind == EntityKind::minecart || e->kind == EntityKind::boat) && ctx.bundle().rules->id == contracts::portal_rules) {
+            cart::damage(ctx, id, damage, cart::Impact::explosion);
+            e = ctx.entity(id);
+            if (!e) continue;
+        }
+        if (detonator && hit_blast_creature(ctx, *e, *detonator, damage, owner, initiator)) {
+            // Death orbs and stacks can invalidate the current reference.
+            e = ctx.entity(id);
+            if (!e) continue;
+            if (charged && drop_head(ctx, *e)) {
+                charged = false;
+                e = ctx.entity(id);
+                if (!e) continue;
+            }
+        }
+        if ((e->kind == EntityKind::item && !item_resists(ctx, e->item().stack, source)) || e->kind == EntityKind::experience_orb) {
             // Items and experience orbs have 5 health, kept in whole points;
             // the explosion destroys one left with none.
             e->health() = static_cast<std::int32_t>(static_cast<float>(e->health()) - damage);
@@ -244,7 +370,8 @@ struct Push {
 
 // Players are keyed independently of entities. Take a copy of the
 // presences before any lethal hit removes a victim from the live level.
-std::vector<Push> hurt_players(RuleContext& ctx, Vec3 center, double reach) {
+std::vector<Push> hurt_players(RuleContext& ctx, Vec3 center, double reach, const Entity* detonator,
+                               contracts::PlayerKey owner, bool rebuilding, EntityId initiator, float gust) {
     std::vector<Push> pushes;
     for (const auto& p : ctx.presences()) {
         if (p.spectator) continue;
@@ -262,8 +389,11 @@ std::vector<Push> hurt_players(RuleContext& ctx, Vec3 center, double reach) {
         const double impact = (1 - range) * exposure(ctx, center, box);
         const auto attrs = player::attributes(inv, ctx.data());
         const auto resistance = attributes::value(attrs[static_cast<unsigned>(attributes::Attribute::explosion_knockback_resistance)]);
-        const double speed = impact * (1 - resistance);
+        const bool wind = gust > 0 || (detonator && detonator->wind_charge());
+        const double speed = impact * (1 - resistance) *
+            (gust > 0 ? gust : wind && detonator->kind == EntityKind::wind_charge ? 1.22f : 1.f);
         pushes.push_back({p.player, {x / length * speed, eye / length * speed, z / length * speed}});
+        if (wind) continue;
 
         // Difficulty scales the raw amount before armor, cooldown and
         // absorption. Even a completely shielded target takes one point
@@ -275,7 +405,12 @@ std::vector<Push> hurt_players(RuleContext& ctx, Vec3 center, double reach) {
         case 3: amount *= 1.5f; break;
         default: break;
         }
-        const auto hit = player::hit(ctx, inv, avatar, Harm::bad_respawn_point, amount, false, 0, contracts::block_of(center));
+        if (detonator) {
+            hit_player_blast(ctx, inv, *detonator, amount, pushes.back().impulse, owner, initiator);
+            continue;
+        }
+        const auto cause = rebuilding ? Harm::explosion : Harm::bad_respawn_point;
+        const auto hit = player::hit(ctx, inv, avatar, cause, amount, false, 0, contracts::block_of(center));
         if (hit.lethal) {
             player_death(ctx, p.player, avatar);
             ctx.remove_dead_player(p.player);
@@ -302,19 +437,87 @@ void add_drop(std::vector<Drop>& drops, ItemStack stack, BlockPos pos) {
     }
     if (!stack.empty()) drops.push_back({std::move(stack), pos});
 }
-void detonate(RuleContext& ctx, Vec3 center, float power, bool respawn, bool flooded) {
+void wind_action(RuleContext& ctx, EntityId id, BlockPos p) {
+    const auto s = ctx.block(p);
+    if (s.is(BlockType::lever)) {
+        set_block(ctx, p, s.with_flag(!s.flag()));
+        notify_neighbors(ctx, p);
+        notify_neighbors(ctx, p.relative(lever_attachment(s)), std::nullopt, s);
+        vibration::block(ctx, s.flag() ? vibration::Event::block_deactivate : vibration::Event::block_activate, p);
+    } else if (s.is(BlockType::button) && !s.flag()) {
+        press_button(ctx, p, s);
+        vibration::block(ctx, vibration::Event::block_activate, p);
+    } else if (is_opening(s.type()) && opens_by_hand(s) && !s.extra()) {
+        if (s.is(BlockType::door) && upper_half(s)) return;
+        use_opening(ctx, p, s, s.facing(), {});
+    } else if (s.is(BlockType::other)) {
+        if (bell::present(s)) {
+            bell::ring(ctx, p, Direction::north);
+            return;
+        }
+        const auto block = registry::block_of(s.registry_state());
+        if (!block) return;
+        const auto name = registry::game_name(*block);
+        if (!name.ends_with("candle") && !name.ends_with("candle_cake")) return;
+        extinguish_splash(ctx, p);
+        if (ctx.block(p) == s) return;
+        vibration::block(ctx, vibration::Event::block_change, p);
+    } else return;
+    ctx.record(id.value ? TraceKind::wind_block : TraceKind::weapon_wind_block, p, id.value, s.raw());
+}
+
+void detonate(RuleContext& ctx, Vec3 center, float power, bool respawn, bool flooded, const Entity* detonator = nullptr,
+              contracts::PlayerKey owner = {}, bool rebuilding = false, bool keep_blocks = false,
+              EntityId initiator = {}, float gust = 0) {
+    vibration::offer(ctx, {vibration::Event::explode, center, detonator ? detonator->uuid : entity::Uuid{}});
     const auto cell = contracts::block_of(center);
+    const bool skull = detonator && detonator->kind == EntityKind::wither_skull;
+    const bool minecart = detonator && detonator->kind == EntityKind::minecart;
     const auto emit = [&] {
+        if (gust > 0)
+            ctx.record(TraceKind::weapon_burst, cell, owner.hi, owner.lo);
+        else if (minecart)
+            ctx.record(TraceKind::cart_blast_source, cell, detonator->id.value, std::bit_cast<std::uint32_t>(power), 1);
+        else if (detonator && detonator->wind_charge())
+            ctx.record(TraceKind::wind_burst, cell, detonator->id.value, detonator->kind == EntityKind::breeze_wind_charge);
+        else if (skull || (detonator && detonator->kind == EntityKind::fireball))
+            ctx.record(TraceKind::fireball_detonation, cell, detonator->id.value, skull ? 1 : detonator->fireball().power,
+                       ctx.game_rule("mobGriefing") != 0);
+        else if (detonator) record_blast_source(ctx, *detonator, cell, owner);
         ctx.record(TraceKind::explosion, cell, contracts::double_bits(center.x), contracts::double_bits(center.y),
                    contracts::double_bits(center.z));
     };
-    if (!respawn) emit();
-    auto cells = reached(ctx, center, power, flooded);
-    hurt_entities(ctx, center, power);
-    if (respawn) {
+    if (!respawn && !detonator && !rebuilding && !gust) emit();
+    if (detonator && !power) {
+        emit();
+        return;
+    }
+    const bool crystal = detonator && detonator->kind == EntityKind::end_crystal;
+    const bool breaks = !keep_blocks && (!detonator || crystal || minecart || ctx.game_rule("mobGriefing"));
+    const auto protect_rails = minecart &&
+        std::get<contracts::ExplosiveCart>(detonator->minecart().load->device).fuse >= 0;
+    const bool wind = gust > 0 || (detonator && detonator->wind_charge());
+    const bool trigger = gust > 0 || (wind && (detonator->kind == EntityKind::wind_charge || ctx.game_rule("mobGriefing")));
+    const bool blue = skull && detonator->fireball().power;
+    auto cells = (breaks || trigger) ? reached(ctx, center, power, flooded, protect_rails, wind, blue) :
+                                        std::vector<BlockPos>{};
+    const auto shuffle = [&] {
+        cells = hash_order(cells, cells.size());
+        ctx.random_draws([&](LevelRandom& random) {
+            for (auto i = static_cast<std::int32_t>(cells.size()); i > 1; --i)
+                std::swap(cells[static_cast<std::size_t>(i - 1)], cells[static_cast<std::size_t>(random.next_int(i))]);
+            return 0;
+        });
+    };
+    hurt_entities(ctx, center, power, respawn, detonator, owner, initiator, gust);
+    if (respawn || detonator || rebuilding || gust > 0) {
         // Emit the damage before the explosion packet. Keep each
         // recipient and velocity adjacent even when the hit killed them.
-        const auto pushes = hurt_players(ctx, center, 2.0 * power);
+        const auto pushes = hurt_players(ctx, center, 2.0 * power, detonator, owner, rebuilding, initiator, gust);
+        if (trigger) {
+            shuffle();
+            for (const auto p : cells) wind_action(ctx, detonator ? detonator->id : EntityId{}, p);
+        }
         emit();
         for (const auto& [key, v] : pushes) {
             ctx.record(TraceKind::player_blast, cell, key.hi, key.lo);
@@ -322,12 +525,12 @@ void detonate(RuleContext& ctx, Vec3 center, float power, bool respawn, bool flo
                        contracts::double_bits(v.z));
         }
     }
-    cells = hash_order(cells, cells.size());
-    ctx.random_draws([&](LevelRandom& random) {
-        for (auto i = static_cast<std::int32_t>(cells.size()); i > 1; --i)
-            std::swap(cells[static_cast<std::size_t>(i - 1)], cells[static_cast<std::size_t>(random.next_int(i))]);
-        return 0;
-    });
+    if (!breaks) return;
+    const bool decay = minecart ? ctx.game_rule("tntExplosionDropDecay") :
+                       crystal ? ctx.game_rule("blockExplosionDropDecay") :
+                       detonator && ctx.game_rule("mobExplosionDropDecay");
+    shuffle();
+    const bool ignite_after = respawn || (detonator && detonator->kind == EntityKind::fireball);
     std::vector<Drop> drops;
     for (const auto p : cells) {
         const auto s = ctx.block(p);
@@ -337,19 +540,112 @@ void detonate(RuleContext& ctx, Vec3 center, float power, bool respawn, bool flo
             prime_by_explosion(ctx, p);
             continue;
         }
+        if (ctx.bundle().rules->id == contracts::portal_rules && hive_block(s))
+            hives::broken(ctx,p,s);
         // Stacks of none are not compared yet in explosions: they drop nothing.
         // Primed TNT is the explosion's entity: snow drops its snowballs (snow_explosion).
-        for (auto& stack : block_drops(ctx, p, s, {}, true, true))
+        for (auto& stack : block_drops(ctx, p, s, {}, true, true)) {
+            if (decay && power > 1.f && stack.count) {
+                stack.count = ctx.random_draws([&](LevelRandom& random) {
+                    std::uint8_t kept{};
+                    for (unsigned i = 0; i < stack.count; ++i)
+                        if (random.next_float() <= 1.f / power) ++kept;
+                    return kept;
+                });
+            }
             if (stack.count > 0) add_drop(drops, std::move(stack), p);
+        }
         set_block(ctx, p, blocks::air());
     }
     for (auto& d : drops) pop_resource(ctx, d.pos, std::move(d.stack));
-    if (respawn) {
+    if (ignite_after) {
         for (const auto p : cells)
             if (!ctx.random_int(3)) ignite_blast_cell(ctx, p);
     }
 }
 } // namespace
+
+void record_blast_source(RuleContext& ctx, const Entity& source, BlockPos at, contracts::PlayerKey owner,
+                         EntityId initiator) {
+    if (source.kind == EntityKind::minecart) {
+        if (owner == contracts::PlayerKey{})
+            ctx.record(TraceKind::cart_blast_source, at, source.id.value, initiator.value);
+        else ctx.record(TraceKind::player_cart_blast_source, at, source.id.value, owner.hi, owner.lo);
+    } else if (source.kind == EntityKind::end_crystal)
+        ctx.record(TraceKind::crystal_blast_source, at, source.id.value, owner.hi, owner.lo);
+    else if (source.kind == EntityKind::fireball || source.kind == EntityKind::wither_skull)
+        record_fireball_source(ctx, source, source.position, true);
+    else if (source.kind == EntityKind::wither)
+        ctx.record(TraceKind::wither_blast_source, at, source.id.value, 7, ctx.game_rule("mobGriefing") != 0);
+    else record_creeper_source(ctx, source, at);
+}
+
+std::optional<bool> hit_decoration(RuleContext& ctx, EntityId target, contracts::PlayerKey owner) {
+    const auto* gem = ctx.peek_entity(target);
+    if (!gem || (!gem->hanging() && gem->kind != EntityKind::end_crystal)) return {};
+    const auto* player = owner == contracts::PlayerKey{} ? nullptr : ctx.peek_player(owner);
+    const bool creative = player && player->avatar && player->avatar->game_mode == 1;
+    if (gem->hanging()) return walls::strike(ctx,target,creative);
+    if (!creative && gem->crystal().invulnerable) return false;
+    destroy_crystal(ctx, *gem, owner, creative);
+    return true;
+}
+
+void destroy_crystal(RuleContext& ctx, const Entity& target, contracts::PlayerKey owner, bool creative) {
+    if (target.kind != EntityKind::end_crystal || (target.crystal().invulnerable && !creative)) return;
+    // The entity disappears before damage, including the blast packets.
+    // Keep the original identity and exact feet throughout the operation.
+    const auto source = target;
+    const auto cell = contracts::block_of(source.position);
+    ctx.record(TraceKind::crystal_detonation, cell, source.id.value, owner.hi, owner.lo);
+    ctx.record(TraceKind::entity_removed, cell, source.id.value, static_cast<std::uint64_t>(RemovalReason::exploded));
+    ctx.remove_entity(source.id);
+    detonate(ctx, source.position, 6.f, false, false, &source, owner);
+    arena::broken(ctx, source, owner);
+}
+
+void arena::rebuild_explosion(RuleContext& ctx, Vec3 center) {
+    detonate(ctx, center, 5.f, false, false, nullptr, {}, true);
+}
+
+void arena::ritual_explosion(RuleContext& ctx, const Entity& gem) {
+    const auto cell = contracts::block_of(gem.position);
+    ctx.record(TraceKind::crystal_detonation, cell, gem.id.value);
+    ctx.record(TraceKind::entity_removed, cell, gem.id.value, static_cast<std::uint64_t>(RemovalReason::exploded));
+    ctx.remove_entity(gem.id);
+    detonate(ctx, gem.position, 6.f, false, false, &gem, {}, false, true);
+}
+
+void enchanted_wind(RuleContext& ctx, contracts::PlayerKey owner, Vec3 center, float radius, float strength) {
+    if (radius > 0 && radius <= 32 && strength > 0 && std::isfinite(strength))
+        detonate(ctx, center, radius, false, false, nullptr, owner, false, true, {}, strength);
+}
+
+void wind_pressure(RuleContext& ctx, const Entity& source, Vec3 center) {
+    const float power = source.kind == EntityKind::wind_charge ? 1.2f : 3.f;
+    detonate(ctx, center, power, false, false, &source, {}, false, true);
+}
+
+void detonate_fireball(RuleContext& ctx, const Entity& source, contracts::PlayerKey owner) {
+    const auto power = source.kind == EntityKind::wither_skull ? 1.f : static_cast<float>(source.fireball().power);
+    detonate(ctx, source.position, power, false, false, &source, owner);
+}
+
+void cart::blast(RuleContext& ctx, const Entity& source, float power, contracts::PlayerKey owner, EntityId initiator) {
+    detonate(ctx, source.position, power, false, false, &source, owner, false, false, initiator);
+}
+
+void detonate_wither(RuleContext& ctx, const Entity& source) {
+    auto origin = source;
+    origin.position.y += 3.5f * .85f;
+    detonate(ctx, origin.position, 7.f, false, false, &origin);
+    if (!source.mob().silent)
+        ctx.record(TraceKind::wither_spawn, contracts::block_of(source.position), source.id.value);
+}
+
+void detonate_creeper(RuleContext& ctx, const Entity& source) {
+    detonate(ctx, source.position, static_cast<float>(blast_power(source)), false, false, &source);
+}
 
 void explode(RuleContext& ctx, Vec3 center, float power) {
     detonate(ctx, center, power, false, false);

@@ -11,7 +11,9 @@ class IdentityIndex {
 public:
     explicit IdentityIndex(const gameplay::WorldDump& state);
     [[nodiscard]] Uuid world_namespace() const { return namespace_; }
-    [[nodiscard]] bool entity_occupied(Uuid uuid) const { return entities_.contains(uuid); }
+    [[nodiscard]] bool entity_occupied(Uuid uuid) const {
+        return entities_.contains(uuid) || mob_owners_.contains(uuid);
+    }
     // Reserve player references from the tick boundary and commands in
     // admission order. No transient reservation carries into another tick.
     void begin(const gameplay::WorldDump& state);
@@ -25,7 +27,9 @@ public:
 
 private:
     Uuid namespace_;
-    std::set<Uuid> entities_, players_;
+    // A projectile retains its shooter after the mob itself disappears.
+    // Refresh references with the player set at the same tick boundary.
+    std::set<Uuid> entities_, players_, mob_owners_;
 };
 
 } // namespace circuit::entity

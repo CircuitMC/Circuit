@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "player_spawn.hpp"
 #include "internal.hpp"
+#include "statistics.hpp"
 #include <circuit/gameplay/item_ids.hpp>
 #include <algorithm>
 #include <cmath>
@@ -124,9 +125,13 @@ void occupied(RuleContext& ctx, BlockPos pos, bool value) {
 }
 
 void begin_sleep(RuleContext& ctx, PlayerKey key, BlockPos head, BlockPos foot) {
-    auto& a = ctx.player(key).avatar.value();
+    auto& inv = ctx.player(key);
+    statistics::award(ctx, inv, "minecraft:sleep_in_bed");
+    statistics::reset(ctx, inv, "minecraft:time_since_rest");
+    auto& a = inv.avatar.value();
     a.sleeping_at = head;
     a.sleep_timer = 0;
+    a.clear_motion();
     a.position = {head.x + .5, head.y + .6875, head.z + .5};
     a.fall_distance = 0;
     a.on_ground = a.sprinting = false;
@@ -143,6 +148,12 @@ bool near_bed(Vec3 at, BlockPos p) {
            std::abs(at.z - (p.z + 0.5)) <= 3;
 }
 } // namespace
+
+std::optional<BlockState> charged_anchor(BlockState state) {
+    const int fuel = charges(state);
+    if (fuel < 0 || fuel >= 4) return {};
+    return with_charge(state, fuel + 1);
+}
 
 std::optional<SpawnPlan> plan_spawn_block(RuleContext& ctx, const PlayerUse& c, const PlayerInventory& inventory,
                                           BlockState clicked) {
@@ -172,7 +183,15 @@ std::optional<SpawnPlan> plan_spawn_block(RuleContext& ctx, const PlayerUse& c, 
                 explode_respawn_block(ctx, head);
             }};
         std::uint64_t warning{};
-        if (pillow->occupied) warning = spawn_feedback::occupied;
+        if (pillow->occupied) {
+            for (const auto id : ctx.entities_in_cell(head)) {
+                const auto* actor = ctx.peek_entity(id);
+                if (actor && actor->kind == EntityKind::villager && actor->resident().sleeping &&
+                    actor->resident().home && actor->resident().home->position == head)
+                    return SpawnPlan{[&ctx, id] { villager_bed(ctx, id, false); }};
+            }
+            warning = spawn_feedback::occupied;
+        }
         else if (!near_bed(a.position, head) && !near_bed(a.position, foot)) warning = spawn_feedback::too_far;
         else {
             for (const auto p : {foot, head}) {
@@ -318,6 +337,44 @@ bool finish_night(RuleContext& ctx, const std::map<PlayerKey, Presence>& players
     return true;
 }
 
+// Villagers use the same two occupied bits as players. A wake-up can
+// relocate the actor across a column boundary. Do not keep a reference
+// to the old actor beyond the relocation.
+bool villager_bed(RuleContext& ctx, EntityId id, bool entering) {
+    auto* actor = ctx.entity(id);
+    if (!actor || actor->kind != EntityKind::villager) return false;
+    auto& v = actor->edit_resident();
+    if (entering == v.sleeping || !v.home || v.home->dimension != ctx.dimension()) return false;
+    const auto head = v.home->position;
+    const auto pillow = bed(ctx.block(head));
+    const auto now = static_cast<std::int64_t>(ctx.now());
+    Vec3 destination = actor->position;
+    if (pillow && pillow->head) {
+        const auto foot = head.relative(opposite(pillow->facing));
+        const auto other = bed(ctx.block(foot));
+        const bool whole = other && !other->head && other->facing == pillow->facing;
+        if (entering && (!whole || pillow->occupied || other->occupied ||
+                         !ctx.chunk_generation(chunk_of(head)) || ctx.vehicle_of(id).value)) return false;
+        if (entering) {
+            destination = {head.x + .5, head.y + .5625, head.z + .5};
+            actor->velocity = {};
+            v.last_slept = now;
+        } else if (actor->mob().health > 0.f) {
+            SpawnSearch search{ctx, head};
+            const auto spot = search.bedside(pillow->facing, std::remainder(actor->mob().yaw, 360.f));
+            destination = spot ? spot->position : Vec3{head.x + .5, head.y + 1.1, head.z + .5};
+            if (spot) actor->mob().yaw = actor->mob().head_yaw = spot->yaw;
+        }
+        occupied(ctx, head, entering);
+        if (whole) occupied(ctx, foot, entering);
+    } else if (entering) return false;
+    if (!entering) v.last_woken = now;
+    v.sleeping = entering;
+    actor->mob().pitch = 0;
+    if (actor->position != destination && within_border(destination) &&
+        ctx.chunk_generation(chunk_of(block_of(destination)))) ctx.relocate_entity(id, destination);
+    return true;
+}
 void leave_bed(RuleContext& ctx, PlayerKey key, PlayerAvatar& a, WakeReason reason) {
     if (!a.sleeping_at) return;
     const auto head = *a.sleeping_at;
@@ -364,7 +421,7 @@ bool sync_bed_position(RuleContext& ctx, const CommandBody& body, std::map<Playe
     if (!p || !p->avatar || !p->avatar->sleeping_at) return false;
     auto it = players.find(click->player);
     if (it == players.end() || it->second.position == p->avatar->position) return false;
-    it->second.position = p->avatar->position;
+    ctx.relocate_player(click->player, p->avatar->position);
     return true;
 }
 

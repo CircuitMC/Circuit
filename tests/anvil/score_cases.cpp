@@ -28,7 +28,7 @@ struct Temp {
     }
 };
 
-CIRCUIT_TEST("Anvil safeguards native scores and refuses unconverted saved records under v15 only") {
+CIRCUIT_TEST("Anvil imports scores, display slots and teams under v15 and refuses malformed global data") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
         const auto& previous = **BundleRegistry::select_for_replay(id, player_rules);
@@ -85,15 +85,31 @@ CIRCUIT_TEST("Anvil safeguards native scores and refuses unconverted saved recor
         reject();
         Scoreboard board;
         require(board.create("A").has_value(), "empty definition");
+        require(board.set({"x", "A"}, 0) && board.set({"#fake", "A"}, -123) &&
+                board.display(1, "A") && board.display(2, "A") && board.render("A", true),
+                "displayed objective and explicit zero");
+        auto image = board.image();
+        auto& team = image.teams["amber"];
+        team.display.text = "Yellow Team";
+        team.prefix = {"[A] ", "gold", 1, 1};
+        team.suffix.text = " +1";
+        team.color = 6;
+        team.collision = 2;
+        team.visibility = 2;
+        team.deaths = 3;
+        team.friendly_fire = team.see_invisible = false;
+        team.members = {"alice", "unseen"};
+        world.scores = ScoreSnapshot(image);
         const auto target = temp.root / "out";
-        for (int i = 0; i != 2; ++i) {
-            world.scores = ScoreSnapshot(board.image());
-            for (auto* version : {&bundle, &previous}) {
-                const auto result = anvil::export_world(world, *version, target, {.expected_entity_namespace = ns});
-                require(!result && result.error().contains("scoreboard") && !fs::exists(target), "no partial export");
-            }
-            require(board.set({"x", "A"}, 0).has_value(), "explicit zero");
-        }
+        const auto old = anvil::export_world(world, previous, target, {.expected_entity_namespace = ns});
+        require(!old && old.error().contains("scoreboard") && !fs::exists(target), "no partial legacy export");
+        require(anvil::export_world(world, bundle, target, {.expected_entity_namespace = ns}).has_value(),
+                "export a global v15 board");
+        const auto back = anvil::import_world(target, bundle, {.entity_namespace = ns});
+        require(back && back->state.scores.image().teams == image.teams, "exact offline team state");
+        const auto fresh = Scoreboard::restore(back->state.scores.image());
+        require(fresh && fresh->objectives() == board.objectives() && fresh->slots() == board.slots() &&
+                fresh->membership("alice") == "amber", "logical rows, empty scores and repeated display");
     }
 }
 } // namespace

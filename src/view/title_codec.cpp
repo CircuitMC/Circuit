@@ -23,6 +23,27 @@ Bytes Wire::title_times(std::int32_t fade_in, std::int32_t stay, std::int32_t fa
     return packet(id_->title_times, fields);
 }
 
+Bytes Wire::show_dialog(std::int32_t index) const {
+    if (id_->show_dialog < 0 || index < 0 || index == INT32_MAX)
+        throw std::invalid_argument("invalid dialog reference");
+    protocol::Writer fields;
+    fields.varint(index + 1);
+    return packet(id_->show_dialog, fields);
+}
+
+Bytes Wire::show_dialog(const protocol::nbt::Tag& definition) const {
+    if (id_->show_dialog < 0 || definition.type() != protocol::nbt::TagType::compound)
+        throw std::invalid_argument("invalid inline dialog");
+    protocol::Writer fields;
+    fields.varint(0);
+    protocol::nbt::write_network(fields, definition);
+    return packet(id_->show_dialog, fields);
+}
+
+Bytes Wire::clear_dialog() const {
+    if (id_->clear_dialog < 0) throw std::invalid_argument("unsupported dialog");
+    return packet(id_->clear_dialog, protocol::Writer{});
+}
 Bytes Wire::clear_titles(bool reset_times) const {
     protocol::Writer fields;
     fields.boolean(reset_times);

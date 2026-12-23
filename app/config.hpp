@@ -3,6 +3,7 @@
 #include "../src/net/resource_pack.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/flat.hpp>
+#include <circuit/gameplay/structure_settings.hpp>
 #include <circuit/data/packs.hpp>
 #include <circuit/entity/uuid.hpp>
 #include <filesystem>
@@ -15,6 +16,8 @@ namespace circuit::app {
 struct Config {
     std::string address{"127.0.0.1"}, version{"java-1.21.8"}, motd{"A Circuit server"};
     std::uint16_t port{25565};
+    bool enable_query{};
+    std::uint16_t query_port{25565};
     bool offline{}, player_rules{}, allow_local_commands{}, hide_online_players{};
     std::uint8_t view{6}, simulation{4}, game_mode{}, difficulty{1};
     std::int32_t players{20}, compression{256}, pause_seconds{60};
@@ -35,6 +38,7 @@ struct Config {
     std::string flat_biome{"minecraft:plains"};
     std::optional<gameplay::VoidPreset> void_preset{};
     bool allow_flight{};
+    bool command_blocks{};
 
     // Keep the raw properties independent so the order in the file is immaterial.
     struct ClientPack {
@@ -43,6 +47,13 @@ struct Config {
         [[nodiscard]] std::optional<net::ResourcePackOffer> resolve() const;
     };
     ClientPack client_pack{};
+    bool accepts_transfers{};
+    bool enforce_secure_profile{true};
+    std::optional<bool> whitelist{};
+    std::optional<std::int32_t> idle_minutes{};
+    bool enforce_whitelist{};
+    std::uint8_t op_level{4};
+    std::string bug_report_link{};
     bool omit_pristine_columns{};
     bool use_v15{};
     bool force_game_mode{};
@@ -50,8 +61,15 @@ struct Config {
     std::string density_preset{};
     // Absent adopts the saved mode. Explicit values must match it.
     std::optional<bool> passive_spawning{};
+    std::optional<bool> spawn_monsters{};
+    std::optional<bool> spawn_water_ambient{};
+    std::optional<bool> bonus_chest{};
+    std::optional<bool> generate_structures{};
+    std::vector<std::string> structure_sets{};
+    bool scalar_structure_set{};
 
     void set(std::string_view key, const std::string& value);
+    [[nodiscard]] bool preset_source(std::string_view name) const;
     [[nodiscard]] const contracts::VersionBundle& bundle() const;
 };
 

@@ -90,4 +90,26 @@ CIRCUIT_TEST("noise resources bound the octave array, names, indices, magnitudes
         require(caught, "coordinate outside the supported sampling range");
     }
 }
+
+CIRCUIT_TEST("legacy random positions use the requested sampler and do not share a cursor") {
+    using circuit::server::NoiseRandom;
+    using circuit::server::PositionalRandom;
+    constexpr std::int64_t seed = -890051039;
+    constexpr int x = -29999878, y = 47, z = 22131;
+    constexpr auto legacy = NoiseRandom::legacy;
+    // Draws from java.util.Random at a position where the X product wraps.
+    const PositionalRandom sites(seed, "aquifer", legacy);
+    auto a = sites.sequence(x, y, z);
+    require(a.next_int(10) == 7 && a.next_int(9) == 1 && a.next_int(10) == 2, "bounded site coordinates");
+    auto b = PositionalRandom(seed, "minecraft:aquifer", legacy).sequence(x, y, z);
+    require(b.next_int(10) == 7 && a.next_double() == 0x1.ea80f8746021p-5 &&
+            a.next_float() == 0x1.01da5ap-1f, "mixed draws retain the original stream");
+    require(PositionalRandom(seed, legacy).column(x, z) == 0x1.d9a3b8a676d6bp-1 &&
+            PositionalRandom(seed, "lab:layers", legacy).sample(x, y, z) == 0x1.8e177cp-2f, "root and named positions");
+    const auto modern = noise(seed, "lab:ridge", ridge).value();
+    const auto explicit_modern = TerrainNoise::compile(seed, "lab:ridge", Json::parse(ridge).value(), NoiseRandom::modern).value();
+    const auto old = TerrainNoise::compile(seed, "lab:ridge", Json::parse(ridge).value(), legacy).value();
+    require(modern.sample(x, y, z) == explicit_modern.sample(x, y, z) &&
+            modern.sample(x, y, z) != old.sample(x, y, z), "a field retains its own random source");
+}
 } // namespace

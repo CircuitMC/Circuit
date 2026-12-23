@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "calendar.hpp"
+#include "entity_target.hpp"
+#include "function_reply.hpp"
 #include "score_command.hpp"
+#include <circuit/contracts/command_storage.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <circuit/contracts/version.hpp>
+#include <circuit/protocol/nbt.hpp>
+#include <circuit/runtime/block_program.hpp>
 #include <expected>
 #include <functional>
 #include <map>
@@ -12,21 +17,42 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
 
 namespace circuit::data { class DataPacks; }
+namespace circuit::gameplay { struct BlockEntity; struct Entity; struct GameData; struct PlayerInventory; }
 namespace circuit::protocol { struct ComponentContext; }
 namespace circuit::runtime { class Engine; }
 
 namespace circuit::server {
 
+namespace storage_syntax { struct Instruction; }
 struct ItemMatcher;
+class Wire;
 struct ItemSlots;
 
 std::vector<std::string_view> command_words(std::string_view text);
 bool enqueue_placement(std::span<const std::string_view> args, contracts::BlockPos origin,
                        const contracts::VersionBundle& bundle, contracts::CommandQueue& queue,
                        contracts::DimensionId level = contracts::DimensionId::overworld);
+
+struct StructureAnswer {
+    std::string label;
+    contracts::BlockPos coordinates;
+    std::int32_t distance{};
+};
+
+// A direct data get resolves its target and value before assigning the
+// result. Hand only this selected value to the synchronous reply formatter.
+struct DataAnswer {
+    std::variant<std::string, contracts::BlockPos, contracts::PlayerKey, EntityTarget> subject;
+    protocol::nbt::Tag value;
+    std::string path, field;
+    std::optional<std::string> scale;
+    std::int32_t result{};
+};
 
 struct CommandSource {
     contracts::BlockPos origin;
@@ -56,15 +82,94 @@ struct CommandSource {
         std::string name{};
         bool silent{};
         std::optional<contracts::BlockPos> position{};
+        std::string_view registry{};
+        std::optional<std::pair<int, int>> limit{};
     };
     ItemError* item_error{};
     const protocol::ComponentContext* components{};
+    // A synchronous projection of command storage, including admitted
+    // writes from this session. Missing keys yield an empty compound.
+    std::function<std::optional<protocol::nbt::Tag>(std::string_view)> read_storage{};
+    // A projection supplies a complete top-level field or a proven
+    // absence. An unavailable field rejects both forms of the guard.
+    [[nodiscard]] bool entity_reads_ready(const contracts::CommandQueue&) const;
+    using DataField = std::optional<protocol::nbt::Tag>;
+    std::function<DataField(contracts::PlayerKey, std::string_view)> read_player{};
+    std::function<DataField(const gameplay::Entity&, std::string_view)> read_entity{};
+    std::function<DataField(const gameplay::BlockEntity&, contracts::BlockPos, std::string_view)> read_block{};
+    // A direct score command followed by stored results needs a separate
+    // reply boundary before the silent marker for the final assignment.
+    std::size_t score_reply_slots{2};
+    // Build a private projection for one call. The returned command is
+    // immutable and has the proposed admission only if the whole plan
+    // succeeds. A no-op consumes no admission. Discard the projection
+    // on failure and never let it outlive the session's source.
+    using StorageWrite = std::expected<std::optional<contracts::CommandStorage>, std::string>;
+    std::function<StorageWrite(std::string_view id, std::string_view path,
+                               protocol::nbt::Tag value, std::uint64_t admission)> store_numeric{};
+    // Reserve a single private response against the caller's draft. No
+    // callback publishes anything before the whole group is accepted.
+    std::function<bool(const DataAnswer&)> answer_data{};
+    std::size_t placement_reply_slots{4096};
+    bool pending_placement_scores{}, pending_placement_storage{};
+    // The command result and the retained value are independent. A
+    // failed write can leave an intermediate collection behind.
+    struct StorageOutcome {
+        std::int32_t count{};
+        std::optional<contracts::CommandStorage> write{};
+    };
+    using StorageAttempt = std::expected<StorageOutcome, std::string>;
+    std::function<StorageAttempt(const storage_syntax::Instruction&, DataField input,
+                                 std::uint64_t admission, bool reply)> modify_storage{};
+    // Borrowed during planning. A sealed inventory cannot be inspected
+    // unless its active table is available to both the plan and executor.
+    const gameplay::GameData* inventory_data{};
+    // Like data reads, a successful locate reserves its response before
+    // the surrounding group (including any stores) can be submitted.
+    std::function<bool(const StructureAnswer&)> answer_structure{};
+    // A command block has a settled center, a rotation and no executor.
+    // It cannot acquire the first online player as its source.
+    bool block_source{};
+    const Wire* summon_wire{};
+    // Copy a settled inventory into the private command plan. No
+    // player mutation is published before the whole plan succeeds.
+    struct InventoryAccess {
+        bool give{}, clear{}, replace{}, read_container{}, write_container{}, loot{};
+    } inventory_access{};
+    std::function<bool(contracts::PlayerKey, gameplay::PlayerInventory&)> open_inventory{};
+    std::optional<EntityTarget> vehicle{};
+    float vehicle_yaw{};
+    // Available only on an authorized v15 command path.
+    bool settings{};
+    std::optional<std::uint8_t> difficulty{};
+    std::function<bool(std::int32_t)> spawn_radius_fits{};
+    std::optional<contracts::ChunkPos> world_spawn_column{};
+    bool allow_default_mode{};
+    bool force_game_mode{};
+    bool allow_spawnpoint{}, allow_experience{};
+    bool allow_modes{}, allow_effects{}, allow_kill{};
+    bool allow_transport{};
+    // Messages borrow the active codec during planning. Only a command
+    // block or command cart supplies a custom fallback name.
+    std::function<const Wire&()> message_wire{};
+    const contracts::CommandMemory* message_author{};
 };
 
 struct CommandReport {
-    enum class Reply { function, placement, passed, failed, skipped, calendar, score, score_read, group } reply{};
+    enum class Reply { function, placement, stored_placement, passed, failed, skipped, calendar, score, score_read, group, data } reply{};
     std::string function;
     std::size_t writes{}, admissions{}, steps{}, skipped{};
+    struct Setting {
+        std::variant<contracts::SetGameRule, contracts::SetDifficulty, contracts::SetDefaultGameMode> value;
+        bool query{}, success{}, visible{};
+        std::uint64_t admission{};
+    };
+    std::vector<Setting> settings{};
+    std::optional<contracts::SetWorldSpawn> world_spawn{};
+    bool show_world_spawn{};
+    // Project accepted changes for later input in this publication.
+    std::vector<contracts::PlayerMode> modes{};
+    std::vector<contracts::PlayerEffect> effects{};
     struct Clock {
         std::uint64_t admission{}; // zero for a query
         CalendarResult result;
@@ -80,14 +185,69 @@ struct CommandReport {
     std::size_t reads{};
     // Direct execute only. Nested writes share one silent marker.
     std::size_t score_receipts{1}, score_sources{1};
-    // Terminal inventory conditions produce separate replies for
+    // Terminal inventory, entity and data tests produce separate replies for
     // successful branches, in execution order.
     struct ItemTest {
         bool unless{};
         std::vector<int> counts;
     };
     std::optional<ItemTest> items{};
+    // Area comparisons can succeed with a zero count. A plain
+    // predicate has no count. A fork with no surviving source is silent.
+    struct ConditionalReply {
+        bool passed{};
+        std::optional<int> count{};
+    };
+    std::optional<std::vector<ConditionalReply>> conditions{};
+    bool reads_storage{};
+    // The last mutation of the direct score command, when its feedback
+    // precedes a separate batch of assignments from execute store.
+    std::uint64_t direct_score{};
+    struct Placement {
+        enum class Mode { direct, fork, silent };
+        std::uint64_t admission{};
+        contracts::StoredPlacement command;
+        Mode mode{};
+        FunctionReply function{};
+        contracts::DimensionId dimension{};
+    };
+    std::vector<Placement> placements;
+    struct FunctionResult {
+        std::string name;
+        bool success;
+        std::int32_t value;
+    };
+    // A function that reaches its end without returning emits no value.
+    // Entries are per called member, before any tag aggregation.
+    std::vector<FunctionResult> returns{};
+    std::vector<std::string> scheduled{};
+    // A source failure precedes scheduling. A named failure belongs
+    // to one member of an already scheduled call or tag.
+    struct FunctionFailure {
+        std::string member, key;
+        std::vector<std::string> arguments{};
+    };
+    std::optional<FunctionFailure> function_failure{};
+    bool expanded_function{};
+    bool silent_return{};
+    // In-world calls are staged with ordinary writes. Each terminal
+    // execution frame contributes at most one success even when a fill
+    // writes hundreds of cells or a callback also stores the result.
+    struct BlockBranch {
+        std::size_t admissions{};
+        std::optional<bool> success;
+    };
+    runtime::BlockEffects notifications;
+    std::vector<BlockBranch> block_branches;
+    std::size_t block_tests{};
+
 };
+
+// Zero recipients is an ordinary command failure. A missing result
+// rejects the whole plan before any queue admission or delivery.
+[[nodiscard]] std::optional<std::int32_t> prepare_message(
+    const CommandSource&, const ScoreSource&, const std::optional<EntityTarget>&,
+    std::string_view, runtime::BlockEffects&);
 
 class Functions {
 public:

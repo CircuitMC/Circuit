@@ -4,8 +4,10 @@
 #include "command_feedback.hpp"
 #include "command_help.hpp"
 #include "data_command.hpp"
+#include "entity_data.hpp"
 #include "storage_command.hpp"
 #include "../server/command_target.hpp"
+#include "../server/functions.hpp"
 #include <stdexcept>
 
 namespace circuit::view {
@@ -14,7 +16,7 @@ using namespace contracts;
 
 void Sessions::data_storage(Player& sender, std::string_view text, std::span<const std::string_view> words,
                             const server::CommandSource& source, net::Outbox& out) {
-    if (!scores_ || !config_.allow_local_commands || !config_.command_help) return;
+    if (!scores_ || permission(sender) < 2 || !config_.command_help) return;
     const auto lookup = [&](std::span<const std::string_view> origin, std::string_view key)
         -> std::expected<Tag, CommandError> {
         const auto fail = [](std::string reason) { return std::unexpected(CommandError{translated(std::move(reason))}); };
@@ -36,22 +38,32 @@ void Sessions::data_storage(Player& sender, std::string_view text, std::span<con
             if (!root) return unavailable();
             return std::move(*root);
         }
-        if (key.empty() || !player_data_commands(*config_.command_help)) return unavailable();
+        if (!player_data_commands(*config_.command_help)) return unavailable();
         const auto target = origin[1];
+        if (entity_data_commands(*config_.command_help)) {
+            auto actor = resolve_data_entity(target, sender.position, source, commands_, tables_);
+            if (actor) {
+                if (!*actor) return fail("argument.entity.notfound.entity");
+                auto root = entity_data_source(**actor, key, bundle_, tables_, wire_, palette());
+                if (!root) return unavailable();
+                return std::move(*root);
+            }
+            using Error = server::EntityTargetError;
+            if (actor.error() == Error::too_many)
+                return std::unexpected(CommandError{translated("argument.entity.toomany"), 0});
+            if (actor.error() != Error::not_applicable) return unavailable();
+        }
+        if (key.empty()) return unavailable();
         if (target.starts_with('@') && !server::valid_player_selector(target, false) &&
             server::valid_player_selector(target, true))
             return std::unexpected(CommandError{translated("argument.entity.toomany"), 0});
         auto* player = command_target(sender, target);
-        if (!player || !offline_roster(*player)) return fail("argument.entity.notfound.entity");
+        if (!player || !current_roster(*player)) return fail("argument.entity.notfound.entity");
         const auto inventory = command_inventory(*player, engine);
         const auto& client = clients_.at(player->id);
         if (!inventory || client.window || inventory->drag_stage || inventory->viewing) return unavailable();
-        // Storage-only writes cannot change a published avatar. Anything
-        // outside the queue still needs a complete publication first.
-        const bool settled = source.settled && commands_.next_admission() >= *source.settled &&
-            commands_.next_admission() - *source.settled == commands_.size() &&
-            commands_.all_pending([](auto, const auto& body, auto) { return std::holds_alternative<CommandStorage>(body); }) &&
-            !client.moving && !client.correction && !player->awaiting_position;
+        const bool settled = entity_reads_ready(source, commands_) && !client.moving &&
+                             !client.correction && !player->awaiting_position;
         auto root = player_data_source(*inventory, player->held, settled, key, tables_, wire_);
         if (!root && settled)
             return std::unexpected(CommandError{translated("arguments.nbtpath.nothing_found", strings({key}))});
@@ -61,18 +73,17 @@ void Sessions::data_storage(Player& sender, std::string_view text, std::span<con
 
     const auto busy = [&] { score_reply(sender.id, out, "Storage command capacity exceeded", true); };
     if (score_requests_.size() >= score_reply_limit) return busy();
+    if (placement_storage_) {
+        if (words.size() < 3 || words[1] != "get")
+            return score_reply(sender.id, out, "Placement results are pending. Retry after publication.", true);
+        if (storage_bytes_ + text.size() > gameplay::CommandStore::max_bytes) return busy();
+        storage_bytes_ += text.size();
+        return read_hud(sender.id, StorageRead{std::string(text)}, out);
+    }
     const bool modern = bundle_.protocol == 772;
     const auto& values = pending_storage_ ? *pending_storage_ : storage_;
     auto answer = storage_command(text, words, modern, values, lookup);
-    StorageReply reply;
-    if (answer) reply.message = wire_.system_chat(answer->message);
-    else if (answer.error().reason.type() == TagType::string)
-        reply.message = wire_.system_chat(protocol::nbt::colored_text(answer.error().reason.text(), "red"));
-    else {
-        const auto feedback = diagnostic(text, answer.error(), modern);
-        reply.message = wire_.system_chat(feedback.message);
-        if (feedback.context) reply.context = wire_.system_chat(*feedback.context);
-    }
+    auto reply = storage_message(text, answer);
 
     // Bound queued replies and the retained immutable values of every
     // admission, including a frozen prefix that has already been sent.
@@ -94,6 +105,33 @@ void Sessions::data_storage(Player& sender, std::string_view text, std::span<con
     }
     storage_bytes_ += reply.size();
     read_hud(sender.id, std::move(reply), out);
+}
+
+Sessions::StorageReply Sessions::storage_message(
+    std::string_view text, const std::expected<StorageAnswer, command_feedback::CommandError>& answer) const {
+    const bool modern = bundle_.protocol == 772;
+    StorageReply reply;
+    if (answer) reply.message = wire_.system_chat(answer->message);
+    else if (answer.error().reason.type() == TagType::string)
+        reply.message = wire_.system_chat(protocol::nbt::colored_text(answer.error().reason.text(), "red"));
+    else {
+        const auto feedback = diagnostic(text, answer.error(), modern);
+        reply.message = wire_.system_chat(feedback.message);
+        if (feedback.context) reply.context = wire_.system_chat(*feedback.context);
+    }
+    return reply;
+}
+
+void Sessions::read_storage(std::optional<net::ConnId> peer, const StorageRead& read, net::Outbox& out) {
+    storage_bytes_ -= read.text.size();
+    if (!peer || !players_.contains(*peer)) return;
+    const auto words = server::command_words(read.text);
+    if (words.size() < 3 || words[0] != "data" || words[1] != "get" || words[2] != "storage")
+        throw std::logic_error("unexpected deferred storage command");
+    const auto result = storage_command(read.text, words, bundle_.protocol == 772, storage_, {});
+    const auto reply = storage_message(read.text, result);
+    out.send(*peer, reply.message);
+    if (!reply.context.empty()) out.send(*peer, reply.context);
 }
 
 void Sessions::storage_commit(const runtime::StorageUpdate& update) {

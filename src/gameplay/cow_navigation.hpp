@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "cow_pairing.hpp"
+#include "creature_drag.hpp"
 #include "ground_path.hpp"
 #include <circuit/gameplay/animal_motion.hpp>
 #include <expected>
@@ -31,6 +32,7 @@ struct CowMotion {
     std::optional<contracts::BlockPos> waypoint{};
     AnimalMotionEffects effects{};
     bool no_gravity{};
+    CreatureDrag contact{};
     bool operator==(const CowMotion&) const = default;
 };
 

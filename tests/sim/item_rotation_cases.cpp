@@ -196,6 +196,65 @@ CIRCUIT_TEST("item rotation follows the persistent drop across a column and logi
     }
 }
 
+CIRCUIT_TEST("a cross-column item merge retains only the receiving thrower through reverse reload") {
+    // Frozen official drops were placed across X = 192. A larger
+    // anonymous stack never acquires the source of a smaller one.
+    struct Pair {
+        std::uint8_t left, right;
+        unsigned a, b, owner_a, owner_b;
+    };
+    constexpr Pair cases[]{
+        {1, 3, 4, 5, 0, 0}, {3, 1, 4, 5, 0, 0}, {2, 2, 4, 5, 0, 0},
+        {3, 2, 0, 5, 0, 0}, {1, 4, 4, 0, 0, 0}, {2, 3, 4, 5, 4, 4},
+        {1, 3, 4, 4, 4, 5}, {4, 1, 4, 4, 4, 0}, {40, 39, 4, 5, 0, 0},
+        {33, 31, 4, 5, 0, 0}, {1, 1, 5, 4, 0, 0}, {5, 1, 99, 5, 0, 0}
+    };
+    for (const auto id : versions) for (const auto& pair : cases) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        auto engine = restore_engine(bundle, 7, initial());
+        Admissions admit;
+        engine->advance(admit({ticket(1, {}, 1)}));
+        engine->advance(admit({SpawnItem{{15.832, 32, 4}, {}, {items::stone, pair.left}, 13, 0, true, true},
+                               SpawnItem{{16.168, 32, 4}, {}, {items::stone, pair.right}, 27, 0, true, true}}));
+        auto start = engine->dump();
+        auto& drops = start.level(ow).entities;
+        require(drops.size() == 2, "both items exist before the first merge");
+        const auto set = [&](std::size_t index, unsigned actor, unsigned recipient) {
+            auto& e = drops.at(index);
+            if (actor) require(e.set_item_thrower(circuit::entity::Uuid{13, actor}), "thrower");
+            if (recipient) require(e.set_item_owner(PlayerKey{13, recipient}), "recipient");
+        };
+        set(0, pair.a, pair.owner_a);
+        set(1, pair.b, pair.owner_b);
+        engine = restore_engine(bundle, 7, start);
+        auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, {}, &start);
+        const auto step = [&](std::vector<CommandBody> commands) {
+            const auto input = admit(std::move(commands));
+            engine->advance(input);
+            oracle->advance(input);
+            require(engine->dump() == oracle->dump() && engine->trace() == oracle->trace() &&
+                    engine->persistence() == oracle->persistence(), "same cold and active merge history");
+        };
+        step({RemoveTicket{1}});
+        engine = restore_engine(bundle, 7, engine->dump());
+        step({ticket(2, {1, 0}, 0)});
+        step({ticket(3, {}, 0)});
+        for (int i = 0; i < 41; ++i) step({});
+        const auto saved = engine->dump();
+        const auto& survivors = saved.overworld().entities;
+        const bool merge = pair.left + pair.right <= 64 && pair.owner_a == pair.owner_b;
+        require(survivors.size() == (merge ? 1u : 2u), "only recipient and capacity constrain merging");
+        for (const auto& e : survivors) {
+            const auto& held = e.uuid == drops[0].uuid ? drops[0] : drops[1];
+            require(e.uuid == held.uuid && e.item_thrower() == held.item_thrower() && e.item_owner() == held.item_owner(),
+                    "retain the receiving actor, including an absent source");
+            if (merge) require(e.item().stack.count == pair.left + pair.right &&
+                               held.item().stack.count == std::max(pair.left, pair.right), "larger receives the whole item");
+            else require(e.item().stack == held.item().stack, "a rejected merge keeps both counts");
+        }
+    }
+}
+
 CIRCUIT_TEST("item rotation survives a merge on the retained entity for both stack orders and ties") {
     for (auto id : versions) for (std::uint8_t count : {1, 2, 3}) for (bool summoned : {false, true}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, summoned ? player_rules : identity_rules);

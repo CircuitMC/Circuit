@@ -62,18 +62,38 @@ struct Consumable {
 struct ApplyEffects {
     std::vector<std::pair<std::uint8_t, effects::Level>> effects;
     float probability{1.0f};
+    bool operator==(const ApplyEffects&) const = default;
 };
 struct RemoveEffects {
     std::vector<std::uint8_t> effects;
+    bool operator==(const RemoveEffects&) const = default;
 };
-struct ClearEffects {};
+struct ClearEffects {
+    bool operator==(const ClearEffects&) const = default;
+};
 struct Teleport {
     float diameter{16.0f};
+    bool operator==(const Teleport&) const = default;
 };
 struct PlaySound {
     std::vector<std::byte> sound;
+    bool operator==(const PlaySound&) const = default;
 };
 using Action = std::variant<ApplyEffects, RemoveEffects, ClearEffects, Teleport, PlaySound>;
+
+// Transient state of one successful protection, addressed by the event
+// key. Actions omit failed chance rolls. One landing per teleport action
+// distinguishes a failed attempt from a completed move.
+struct Protection {
+    contracts::Vec3 origin;
+    std::vector<Action> actions;
+    std::vector<std::optional<contracts::Vec3>> landings;
+    std::vector<effects::Effect> prior;
+    // Failed collision probes are visible to the affected player. The
+    // outer index matches landings. Each trial returns to the prior spot.
+    std::vector<std::vector<contracts::Vec3>> rejected{};
+    bool operator==(const Protection&) const = default;
+};
 
 // Resolved for one use of one stack. Saturation is the amount added.
 // Zero nutrition does not mean the food component was absent. Only the
@@ -92,6 +112,13 @@ struct Use {
     std::span<const Chance> effects;
     Special special{};
     std::vector<Action> actions;
+    // The stack's resolved effects run before defaults and explicit actions.
+    // An engaged empty group suppresses the legacy callback (e.g. an
+    // ominous bottle with its amplifier removed). The chance is always 1.
+    std::optional<ApplyEffects> component_effects;
+    // Instant potion effects bypass the ordinary timed-effect update.
+    // Stew and explicit consume actions keep the latter even for healing.
+    bool instant_potion{};
 };
 
 [[nodiscard]] inline bool modified(const contracts::ComponentPatch& patch) noexcept {
@@ -108,6 +135,9 @@ struct Use {
 
 // The consumable an item is, if any.
 const Consumable* of(std::uint16_t item);
+// The stack-aware path also accounts for effects added to other foods,
+// removals of native components and a drink's duration scale in 772.
+[[nodiscard]] bool modified(const contracts::ItemStack& stack);
 // What an item leaves when consumed, if anything.
 std::optional<std::uint16_t> remainder(std::uint16_t item);
 // Whether a use of `ticks` makes its sound in a tick that leaves it `left`
@@ -116,5 +146,8 @@ std::optional<std::uint16_t> remainder(std::uint16_t item);
 // (client/eat: 7 sounds in 32 ticks, 4 in 16, 8 in 40, one in a use let go
 // after 10 ticks and two in one switched away from after 16).
 bool use_sound(std::int32_t ticks, std::int32_t left) noexcept;
+
+// The unmodified totem's ordered actions on both supported releases.
+[[nodiscard]] std::vector<Action> totem();
 
 } // namespace circuit::gameplay::food

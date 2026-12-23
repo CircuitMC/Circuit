@@ -87,14 +87,24 @@ CIRCUIT_TEST("woodland height sampling agrees with full biome volumes across eve
             for (int base : {0, 1, 15, 118, 127, 193, 298, 367, 383}) {
                 for (int i = 0; i < 256; ++i) heights[i] = (base + 17 * i) % shape.height;
                 const auto at = server::height_biomes(pos, shape, seed, window, heights);
-                for (int i = 0; i < 256; ++i)
+                for (int i = 0; i < 256; ++i) {
                     require(at[i] == full[256 * heights[i] + i], "nearest site and vertical clamps");
+                    require(server::block_biome(pos, shape, seed, window, i % 16, shape.min_y + heights[i], i / 16) == at[i],
+                            "one placement uses the same zoomed biome as a full layer");
+                }
             }
             heights.back() = 384;
             bool rejected = false;
             try { (void)server::height_biomes(pos, shape, seed, window, heights); }
             catch (const std::invalid_argument&) { rejected = true; }
             require(rejected, "reject a height above the last block");
+            for (const auto& [x, y, z] : std::array<std::array<int, 3>, 6>{{
+                    {-1, 0, 0}, {16, 0, 0}, {0, 0, -1}, {0, 0, 16}, {0, -65, 0}, {0, 320, 0}}}) {
+                rejected = false;
+                try { (void)server::block_biome(pos, shape, seed, window, x, y, z); }
+                catch (const std::invalid_argument&) { rejected = true; }
+                require(rejected, "reject a candidate outside the column");
+            }
         }
     }
 }

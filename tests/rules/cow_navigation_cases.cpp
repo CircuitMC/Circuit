@@ -507,6 +507,51 @@ CIRCUIT_TEST("a sheep following wheat holds its jump bearing until it resumes gr
 }
 
 
+CIRCUIT_TEST("creature air consumes pending displacement after steering and before gravity") {
+    using circuit::gameplay::CreatureDrag;
+    constexpr auto species = AnimalSpecies::cow;
+    const auto terrain = arena();
+    for (auto contact : {CreatureDrag::sweet_berry_bush, CreatureDrag::powder_snow, CreatureDrag::cobweb}) {
+        const float horizontal = contact == CreatureDrag::sweet_berry_bush ? .8f :
+                                 contact == CreatureDrag::powder_snow ? .9f : .25f;
+        const float vertical = contact == CreatureDrag::sweet_berry_bush ? .75f :
+                               contact == CreatureDrag::powder_snow ? 1.5f : .05f;
+        CowMotion body{{-3.5, -56, .5}, {.25 * .91f, .125 * .98f, -.125 * .91f}, false};
+        body.contact = contact;
+        const auto moved = coast_cow(terrain, body, species);
+        const Vec3 expected{body.position.x + body.velocity.x * horizontal,
+                            body.position.y + body.velocity.y * vertical,
+                            body.position.z + body.velocity.z * horizontal};
+        require(moved && moved->position == expected && moved->velocity == Vec3{0., -.08 * .98f, 0.} &&
+                moved->contact == CreatureDrag::none, "consume once and apply the current gravity");
+        body.velocity = {0, -.0784, 0};
+        body.grounded = true;
+        const auto walk = follow_food(terrain, body, {3.5, -56, .5}, WalkingInput::direct, species);
+        require(walk && walk->position.x == body.position.x + .0625 * horizontal && walk->grounded &&
+                walk->velocity == Vec3{0., -.08 * .98f, 0.}, "the full steering impulse is constrained");
+    }
+}
+
+CIRCUIT_TEST("creature air applies supported frost before the visible movement multipliers") {
+    using circuit::gameplay::AnimalMotionEffects;
+    namespace effects = circuit::gameplay::effects;
+    namespace attributes = circuit::gameplay::attributes;
+    const std::vector<effects::Effect> active{{0, {{1, 100}}}, {1, {{1, 100}}}, {7, {{0, 40}}}};
+    const auto cold = AnimalMotionEffects::read(active, 0, 137);
+    const auto modifier = cold.frost_modifier();
+    require(modifier && modifier->id == "powder_snow" && modifier->operation == attributes::Operation::add_value &&
+            modifier->amount == -.04892857000231743, "captured movement modifier after two ticks of thaw");
+    const auto base = static_cast<double>(.23f) + modifier->amount;
+    const auto expected = base * (1. + cold.speed_modifier()->amount) * (1. + cold.slowness_modifier()->amount);
+    const auto warm = AnimalMotionEffects::read(active);
+    require(cold.movement_speed(.23f, 1.1) == static_cast<float>(expected * 1.1) &&
+            cold.safe_fall_distance() == warm.safe_fall_distance() && cold.jump_velocity() == warm.jump_velocity(),
+            "additive movement change has no effect on jumping");
+    require(AnimalMotionEffects::read(active, 0, INT32_MIN) == warm &&
+            AnimalMotionEffects::read(active, 0, INT32_MAX).frost_modifier()->amount == -.05f,
+            "the level used by attributes is bounded even for imported counts");
+}
+
 CIRCUIT_TEST("animal movement effects combine before rounding all four adult food speeds") {
     using circuit::gameplay::AnimalMotionEffects;
     using enum AnimalSpecies;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include "block_tools.hpp"
+#include <circuit/gameplay/level_random.hpp>
 #include <algorithm>
 #include <array>
 #include <optional>
@@ -138,6 +139,85 @@ void grow_amethyst(RuleContext& ctx, BlockPos pos) {
     set_block(ctx, at, BlockState::registered(registry::state_of(*block, props).value()));
 }
 } // namespace
+
+bool lightning_rod(BlockState s) {
+    if (!s.is(BlockType::other)) return false;
+    const auto id = registry::block_of(s.registry_state());
+    return id && registry::block(*id).name == "lightning_rod";
+}
+
+namespace {
+Direction rod_direction(BlockState state) {
+    const auto facing = value_of(state, "facing");
+    for (auto d : contracts::all_directions)
+        if (side_name(d) == facing) return d;
+    return Direction::up;
+}
+
+void rod_power(RuleContext& ctx, BlockPos pos, BlockState state, bool powered) {
+    const auto behind = contracts::opposite(rod_direction(state));
+    if (set_block(ctx, pos, with(state, "powered", powered ? "true" : "false")))
+        notify_neighbors(ctx, pos.relative(behind));
+}
+
+// Return whether a discharge can travel through this cell. Unweathered
+// metal conducts too. Waxed blocks retain their coat and stop the walk.
+bool clean_copper(RuleContext& ctx, BlockPos pos, bool full) {
+    if (!ctx.world().contains_y(pos.y) || !contracts::within_border(pos)) return false;
+    const auto initial = ctx.block(pos);
+    auto state = initial;
+    while (const auto tool = copper_tool(ctx.bundle(), state, false)) {
+        if (tool->action != contracts::ToolUse::scrape) return false;
+        state = tool->state;
+        if (!full) break;
+    }
+    if (state == initial && !copper_tool(ctx.bundle(), state, true)) return false;
+    if (state != initial) set_block(ctx, pos, state);
+    return true;
+}
+} // namespace
+
+std::uint8_t rod_signal(BlockState state, std::optional<Direction> strong) {
+    if (!lightning_rod(state) || value_of(state, "powered") != "true") return 0;
+    return !strong || contracts::opposite(rod_direction(state)) == *strong ? 15 : 0;
+}
+
+void reset_rod(RuleContext& ctx, BlockPos pos, BlockState state) {
+    if (rod_signal(state, std::nullopt)) rod_power(ctx, pos, state, false);
+}
+
+void strike_copper(RuleContext& ctx, BlockPos pos, LevelRandom& random) {
+    if (!ctx.world().contains_y(pos.y) || !contracts::within_border(pos)) return;
+    if (const auto state = ctx.block(pos); lightning_rod(state)) {
+        const auto d = rod_direction(state);
+        if (!rod_signal(state, std::nullopt)) rod_power(ctx, pos, state, true);
+        schedule(ctx, TickList::block, pos, BlockType::other, 8, 0);
+        const unsigned axis = d == Direction::up || d == Direction::down ? 1 :
+                              d == Direction::north || d == Direction::south ? 2 : 0;
+        ctx.record(contracts::TraceKind::lightning_sparks, pos, axis);
+        pos = pos.relative(contracts::opposite(d));
+    }
+    if (!clean_copper(ctx, pos, true)) return;
+    // Each walk starts at the struck block, including for a horizontal rod.
+    const int walks = 3 + random.next_int(3);
+    for (int i = 0; i < walks; ++i) {
+        auto origin = pos;
+        const int steps = 1 + random.next_int(8);
+        for (int j = 0; j < steps; ++j) {
+            bool found = false;
+            for (int k = 0; k < 10; ++k) {
+                const BlockPos p{origin.x + random.next_int(3) - 1, origin.y + random.next_int(3) - 1,
+                                 origin.z + random.next_int(3) - 1};
+                if (!clean_copper(ctx, p, false)) continue;
+                ctx.record(contracts::TraceKind::lightning_sparks, p, 3);
+                origin = p;
+                found = true;
+                break;
+            }
+            if (!found) break;
+        }
+    }
+}
 
 std::optional<ToolChange> copper_tool(const contracts::VersionBundle& bundle, BlockState state, bool wax) {
     using contracts::ToolUse;

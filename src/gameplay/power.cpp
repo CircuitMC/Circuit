@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "sensor.hpp"
 // Redstone power of circuit-reference-rules-v6, as documented and observed in
 // target-version traces (strong_power, weak_power, dust_shape):
 // - Sources give power to their neighbors. Some also power one block strongly:
@@ -12,6 +13,8 @@
 //   the block below it and the blocks it points into; such a weakly powered
 //   conductor powers components next to it, but not dust.
 #include "internal.hpp"
+#include "tripwire.hpp"
+#include "jukebox_use.hpp"
 #include <algorithm>
 
 namespace circuit::gameplay::detail {
@@ -113,20 +116,29 @@ bool can_survive(RuleContext& ctx, BlockPos pos, BlockState s) {
     }
 }
 
-std::uint8_t emitted(RuleContext& ctx, BlockPos pos, BlockState s, Direction toward, bool wires) {
+std::int32_t emitted(RuleContext& ctx, BlockPos pos, BlockState s, Direction toward, bool wires) {
     switch (s.type()) {
     case BlockType::lever: case BlockType::button: return s.flag() ? 15 : 0;
     case BlockType::redstone_torch: case BlockType::redstone_wall_torch:
         return s.flag() && toward != attachment(s) ? 15 : 0;
     case BlockType::redstone_block: return 15;
     case BlockType::pressure_plate: case BlockType::weighted_plate: return plate_output(s);
+    case BlockType::other:
+        if (ctx.bundle().rules->id == contracts::portal_rules && jukebox_record(s)) {
+            const auto* be = ctx.peek_block_entity(pos);
+            return be && be->playing() ? 15 : 0;
+        }
+        if (ctx.bundle().rules->id == contracts::portal_rules && hooks::hook(s)) return hooks::signal(s, std::nullopt);
+        if (ctx.bundle().rules->id == contracts::portal_rules && vibration::sensor(s))
+            return vibration::output(s, toward);
+        return rod_signal(s, std::nullopt);
     case BlockType::target: case BlockType::daylight_detector: return s.level();
     case BlockType::rail: return s.variant() == static_cast<std::uint8_t>(blocks::RailKind::detector) && s.flag() ? 15 : 0;
     case BlockType::repeater: return s.flag() && toward == s.facing() ? 15 : 0;
     case BlockType::comparator: {
         if (!s.flag() || toward != s.facing()) return 0;
         const auto* be = ctx.peek_block_entity(pos);
-        return be ? be->signal : 0;
+        return be ? std::max(0, be->signal) : 0;
     }
     case BlockType::observer: return s.flag() && toward == contracts::opposite(s.facing()) ? 15 : 0;
     // A powered lectern (a page just turned) powers every neighbor.
@@ -143,11 +155,16 @@ std::uint8_t emitted(RuleContext& ctx, BlockPos pos, BlockState s, Direction tow
     }
 }
 
-std::uint8_t direct(RuleContext& ctx, BlockPos pos, BlockState s, Direction toward, bool wires) {
+std::int32_t direct(RuleContext& ctx, BlockPos pos, BlockState s, Direction toward, bool wires) {
     switch (s.type()) {
     case BlockType::lever: case BlockType::button: return s.flag() && toward == attachment(s) ? 15 : 0;
     case BlockType::redstone_torch: case BlockType::redstone_wall_torch: return s.flag() && toward == Direction::up ? 15 : 0;
     case BlockType::pressure_plate: case BlockType::weighted_plate: return toward == Direction::down ? plate_output(s) : 0;
+    case BlockType::other:
+        if (ctx.bundle().rules->id == contracts::portal_rules && hooks::hook(s)) return hooks::signal(s, toward);
+        if (ctx.bundle().rules->id == contracts::portal_rules && vibration::sensor(s))
+            return toward == Direction::down ? vibration::output(s, toward) : 0;
+        return rod_signal(s, toward);
     case BlockType::rail: return toward == Direction::down ? emitted(ctx, pos, s, toward, wires) : 0;
     // ... and the block below it strongly (lectern_pages).
     case BlockType::lectern: return s.flag() && toward == Direction::down ? 15 : 0;
@@ -158,8 +175,8 @@ std::uint8_t direct(RuleContext& ctx, BlockPos pos, BlockState s, Direction towa
     }
 }
 
-std::uint8_t strong_into(RuleContext& ctx, BlockPos pos, bool wires) {
-    std::uint8_t best = 0;
+std::int32_t strong_into(RuleContext& ctx, BlockPos pos, bool wires) {
+    std::int32_t best = 0;
     for (const auto d : {Direction::down, Direction::up, Direction::north, Direction::south, Direction::west, Direction::east}) {
         const auto n = pos.relative(d);
         best = std::max(best, direct(ctx, n, ctx.block(n), contracts::opposite(d), wires));
@@ -168,7 +185,7 @@ std::uint8_t strong_into(RuleContext& ctx, BlockPos pos, bool wires) {
     return best;
 }
 
-std::uint8_t signal_from(RuleContext& ctx, BlockPos from, Direction toward, bool wires) {
+std::int32_t signal_from(RuleContext& ctx, BlockPos from, Direction toward, bool wires) {
     const auto s = ctx.block(from);
     auto power = emitted(ctx, from, s, toward, wires);
     if (power < 15 && is_conductor(s)) power = std::max(power, strong_into(ctx, from, wires));
@@ -178,8 +195,11 @@ std::uint8_t signal_from(RuleContext& ctx, BlockPos from, Direction toward, bool
 std::uint8_t best_neighbor_signal(RuleContext& ctx, BlockPos pos, bool wires) {
     std::uint8_t best = 0;
     for (const auto d : {Direction::down, Direction::up, Direction::north, Direction::south, Direction::west, Direction::east}) {
-        best = std::max(best, signal_from(ctx, pos.relative(d), contracts::opposite(d), wires));
-        if (best >= 15) break;
+        // This path feeds block states such as dust with a bounded
+        // power property. Diodes read the source directly instead.
+        const auto incoming = signal_from(ctx, pos.relative(d), contracts::opposite(d), wires);
+        if (incoming >= 15) return 15;
+        if (incoming > best) best = static_cast<std::uint8_t>(incoming);
     }
     return best;
 }

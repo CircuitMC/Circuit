@@ -28,7 +28,26 @@ int check_window(contracts::ChunkPos pos, contracts::WorldShape shape, std::span
         throw std::invalid_argument("invalid biome window");
     return shape.height / 4;
 }
+
+std::uint8_t zoom(contracts::ChunkPos pos, contracts::WorldShape shape, std::int64_t seed,
+                  std::span<const std::uint8_t> window, int layers, int x, int y, int z) {
+    const int gx = x / 4, gy = (y + 2) / 4 - 1, gz = z / 4;
+    const auto sample = [&](int dx, int dy, int dz) {
+        const auto row_at = std::clamp(gy + dy, 0, layers - 1) * plane + (gz + dz) * row;
+        return site(seed, pos.x * 4 + gx + dx - 1, shape.min_y / 4 + gy + dy,
+                    pos.z * 4 + gz + dz - 1, window[row_at + gx + dx]);
+    };
+    return nearest(sample, (x % 4) * .25, ((y + 2) % 4) * .25, (z % 4) * .25);
+}
 } // namespace
+
+std::uint8_t block_biome(contracts::ChunkPos pos, contracts::WorldShape shape, std::int64_t seed,
+                         std::span<const std::uint8_t> window, int x, int y, int z) {
+    const auto layers = check_window(pos, shape, window);
+    if (x < 0 || x >= 16 || z < 0 || z >= 16 || !shape.contains_y(y))
+        throw std::invalid_argument("position outside biome window");
+    return zoom(pos, shape, seed, window, layers, x + 2, y - shape.min_y, z + 2);
+}
 
 std::vector<std::uint8_t> block_biomes(contracts::ChunkPos pos, contracts::WorldShape shape,
                                        std::int64_t hashed_seed, std::span<const std::uint8_t> window) {
@@ -77,13 +96,7 @@ std::array<std::uint8_t, 256> height_biomes(
         const int y = heights[i];
         if (y >= shape.height) throw std::invalid_argument("height outside biome window");
         const int x = (i & 15) + 2, z = (i >> 4) + 2;
-        const int gx = x / 4, gy = (y + 2) / 4 - 1, gz = z / 4;
-        const auto sample = [&](int dx, int dy, int dz) {
-            const auto row_at = std::clamp(gy + dy, 0, layers - 1) * plane + (gz + dz) * row;
-            return site(seed, pos.x * 4 + gx + dx - 1, shape.min_y / 4 + gy + dy,
-                        pos.z * 4 + gz + dz - 1, window[row_at + gx + dx]);
-        };
-        result[i] = nearest(sample, (x % 4) * .25, ((y + 2) % 4) * .25, (z % 4) * .25);
+        result[i] = zoom(pos, shape, seed, window, layers, x, y, z);
     }
     return result;
 }

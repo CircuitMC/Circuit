@@ -10,6 +10,7 @@ container_position(std::span<const std::string_view> position, const CommandSour
 struct ContainerSlot {
     contracts::BlockPos position{};
     contracts::ItemStack stack{};
+    std::optional<contracts::ResolveLoot> opens{};
 };
 // Resolve a committed container before preparing any writes. Destinations
 // have a narrower set of supported block types than sources.

@@ -24,7 +24,10 @@
 // bundle's public tables alone.
 namespace circuit::server {
 
+namespace dialog { struct Pack; }
+
 struct ServerData {
+    std::shared_ptr<const dialog::Pack> dialogs;
     std::optional<data::DataPacks> packs;
     std::vector<RegistryEntries> registries;          // sent by name to clients with the vanilla pack
     std::vector<NumberedTags> tags;                   // sent with them

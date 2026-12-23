@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "chunks.hpp"
 #include "spawner.hpp"
+#include "pot_data.hpp"
+#include "campfire_data.hpp"
+#include "trial_data.hpp"
+#include "../server/sign_data.hpp"
+#include "../server/banner_io.hpp"
+#include "../server/sensor_data.hpp"
+#include "../server/registries.hpp"
 #include <circuit/gameplay/light.hpp>
 #include <algorithm>
 #include <bit>
@@ -100,7 +107,8 @@ struct Heightmaps {
 ChunkView::ChunkView(const contracts::VersionBundle& bundle, const std::vector<server::RegistryEntries>* standard,
                      std::string_view flat_biome, bool void_preset, gameplay::BiomeField::Handle biomes, bool stored_biomes,
                      bool current_projection)
-    : bundle_(bundle), wire_(bundle.protocol), palette_(make_palette(bundle)),
+    : bundle_(bundle), wire_(bundle.protocol, standard ? server::component_context(bundle, *standard)
+                                                     : server::component_context(bundle)), palette_(make_palette(bundle)),
       direct_bits_(std::bit_width(static_cast<unsigned>(protocol::ContentTables::for_protocol(bundle.protocol)->state_count() - 1))) {
     const auto* canonical = server::synced_registries(bundle.schema.registries);
     if (!canonical || !server::registry_index(*canonical, biome_registry, flat_biome))
@@ -144,11 +152,17 @@ ChunkView::ChunkView(const contracts::VersionBundle& bundle, const std::vector<s
     if (biomes) {
         if (biomes->release() != bundle.id || void_preset || overworld_)
             throw std::invalid_argument("view: inconsistent biome source");
-        for (const auto& name : biomes->palette()) {
-            const auto id = server::registry_index(*standard, biome_registry, name);
-            if (!id || !server::registry_index(*canonical, biome_registry, name))
-                throw std::invalid_argument("view: unresolved terrain biome");
-            biome_ids_.push_back(*id);
+        for (const auto level : contracts::level_order) {
+            const auto field = gameplay::BiomeField::select(biomes, level);
+            if (!field) continue;
+            if (level != contracts::DimensionId::overworld && !dimensions)
+                throw std::invalid_argument("view: secondary terrain requires v15");
+            for (const auto& name : field->palette()) {
+                const auto id = server::registry_index(*standard, biome_registry, name);
+                if (!id || !server::registry_index(*canonical, biome_registry, name))
+                    throw std::invalid_argument("view: unresolved terrain biome");
+                biome_ids_[std::to_underlying(level)].push_back(*id);
+            }
         }
         biomes_ = std::move(biomes);
     }
@@ -225,10 +239,10 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
         }
         palette = saved;
         cells = column.biomes.cells();
-    } else if (biomes_ && column.key.dimension == contracts::DimensionId::overworld) {
-        generated = biomes_->column(column.key.pos);
+    } else if (const auto field = gameplay::BiomeField::select(biomes_, column.key.dimension)) {
+        generated = field->column(column.key.pos);
         cells = generated;
-        palette = biome_ids_;
+        palette = biome_ids_[std::to_underlying(column.key.dimension)];
     }
     if (!palette.empty() && (palette.size() != 1 || !cells.empty()) && cells.size() != column.sections.size() * 64)
         throw std::invalid_argument("view: biome height mismatch");
@@ -278,15 +292,68 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
     // A new watcher receives the current block entity in the column,
     // without an extra incremental update or a replay of earlier effects.
     if (bundle_.rules && contracts::has_player_rules(bundle_.rules->id) && !column.block_entities.empty()) {
+        std::map<contracts::BlockPos, protocol::nbt::Tag> banners;
+        if (current_v15_) for (const auto& [pos, block] : column.block_entities) {
+            if (block.saved.empty()) continue;
+            if (auto flag = server::banners::data(block.saved, wire_.protocol())) banners.emplace(pos, std::move(*flag));
+        }
         const auto count = std::ranges::count_if(column.block_entities, [&](const auto& entry) {
-            return entry.second.kind == gameplay::BlockType::beacon || (current_v15_ && entry.second.spawner);
+            return banners.contains(entry.first) || entry.second.kind == gameplay::BlockType::beacon || (current_v15_ && (entry.second.spawner || entry.second.pot_sherds ||
+                entry.second.campfire || entry.second.sign || entry.second.conduit || entry.second.gateway || entry.second.trial || entry.second.treasure));
         });
         out.varint(static_cast<std::int32_t>(count));
         for (const auto& [pos, block] : column.block_entities) {
+            if (const auto it = banners.find(pos); it != banners.end()) {
+                out.u8(static_cast<std::uint8_t>(((pos.x & 15) << 4) | (pos.z & 15)))
+                   .i16(static_cast<std::int16_t>(pos.y)).varint(20);
+                protocol::nbt::write_network(out, it->second);
+                continue;
+            }
             const bool cage = current_v15_ && block.spawner;
-            if (!cage && block.kind != gameplay::BlockType::beacon) continue;
+            const bool decorated = current_v15_ && block.pot_sherds;
+            const bool campfire = current_v15_ && block.campfire;
+            const bool sign = current_v15_ && block.sign;
+            const bool core = current_v15_ && block.conduit;
+            const bool gateway = current_v15_ && block.gateway;
+            if (current_v15_ && block.treasure) {
+                out.u8(static_cast<std::uint8_t>(((pos.x & 15) << 4) | (pos.z & 15)))
+                    .i16(static_cast<std::int16_t>(pos.y)).varint(40);
+                protocol::nbt::write_network(out, excavation_data(block.treasure, wire_).value_or(protocol::nbt::Tag::compound()));
+                continue;
+            }
+            if (current_v15_ && block.trial) {
+                const auto index = static_cast<std::size_t>((pos.y - column.min_y) / 16);
+                const auto& section = column.sections.at(index);
+                if (!section) throw std::logic_error("missing trial section");
+                const auto state = section->at(contracts::section_local_index(pos));
+                out.u8(static_cast<std::uint8_t>(((pos.x & 15) << 4) | (pos.z & 15)))
+                    .i16(static_cast<std::int16_t>(pos.y)).varint(block.trial.spawner() ? 43 : 44);
+                protocol::nbt::write_network(out, trial_data(block.trial, state, wire_));
+                continue;
+            }
+            if (!core && !gateway && !sign && !cage && !decorated && !campfire && block.kind != gameplay::BlockType::beacon) continue;
             const auto local = static_cast<std::uint8_t>(((pos.x & 15) << 4) | (pos.z & 15));
-            out.u8(local).i16(static_cast<std::int16_t>(pos.y)).varint(cage ? 9 : 15);
+            out.u8(local).i16(static_cast<std::int16_t>(pos.y))
+                .varint(core ? 26 : gateway ? 22 : sign ? (block.sign->hanging ? 8 : 7) : campfire ? 33 : decorated ? 41 : cage ? 9 : 15);
+            if (core) {
+                protocol::nbt::write_network(out, server::conduit_data(*block.conduit, wire_.protocol()));
+                continue;
+            } else if (gateway) {
+                protocol::nbt::write_network(out, server::gateway_data(*block.gateway, wire_.protocol()));
+                continue;
+            }
+            if (sign) {
+                protocol::nbt::write_network(out, server::sign_data(*block.sign, wire_.protocol()));
+                continue;
+            }
+            if (campfire) {
+                protocol::nbt::write_network(out, campfire_data(block.slots, wire_).value_or(protocol::nbt::Tag::compound()));
+                continue;
+            }
+            if (decorated) {
+                protocol::nbt::write_network(out, pot_data(block, wire_).value_or(protocol::nbt::Tag::compound()));
+                continue;
+            }
             if (cage) {
                 protocol::nbt::write_network(out, spawner_data(*block.spawner));
                 continue;

@@ -5,6 +5,17 @@
 using namespace circuit::contracts;
 using circuit::test::require;
 
+CIRCUIT_TEST("event identifiers retain their high byte without renumbering the original records") {
+    static_assert(static_cast<unsigned>(TraceKind::command_applied) == 1);
+    static_assert(static_cast<unsigned>(TraceKind::dragon_phase) == 222);
+    constexpr auto upper = static_cast<TraceKind>(257);
+    static_assert(static_cast<unsigned>(upper) == 257);
+    const TraceRecord old{{2, Phase::commands, 3, 4}, TraceKind::command_applied, {}, 7};
+    auto next = old;
+    next.kind = upper;
+    require(next != old && first_divergence({&old, 1}, {&next, 1}) == 0, "the full event number participates in equality");
+}
+
 CIRCUIT_TEST("the love trace names the target and its level without changing the level event record") {
     static_assert(static_cast<unsigned>(TraceKind::level_event) == 27);
     static_assert(static_cast<unsigned>(TraceKind::player_hurt) == 36);

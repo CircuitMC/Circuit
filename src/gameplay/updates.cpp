@@ -1,5 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "explorer_chart.hpp"
+#include "pale_heart.hpp"
+#include "hive.hpp"
+#include "command_tick.hpp"
+#include <circuit/gameplay/trial_cell.hpp>
+#include "sensor.hpp"
+#include "shrieker.hpp"
+#include "catalyst.hpp"
+#include "campfire_use.hpp"
+#include "sign_use.hpp"
+#include "scaffolding.hpp"
+#include "pottery.hpp"
+#include "bell.hpp"
 #include "internal.hpp"
+#include <circuit/gameplay/copper_bulb.hpp>
+#include "mob_blocks.hpp"
+#include "tripwire.hpp"
+#include "sponge.hpp"
+#include <circuit/gameplay/bonus_chest.hpp>
+#include "jukebox_use.hpp"
+#include "cake.hpp"
 #include <algorithm>
 #include <array>
 
@@ -7,10 +27,22 @@ namespace circuit::gameplay {
 using namespace detail;
 
 bool set_block(RuleContext& ctx, BlockPos pos, BlockState next) {
+    return detail::place_by_player(ctx, pos, next, {});
+}
+
+bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, contracts::PlayerKey builder) {
     const auto prev = ctx.block(pos);
     if (prev.is_unloaded() || next.is_unloaded() || prev == next) return false;
     const bool replaced = !same_block(prev, next);
     std::vector<contracts::ItemStack> contents;
+    const auto take = [&](const BlockEntity& box, std::size_t capacity) {
+        LootCharts charts;
+        RewardContext env;
+        charts.bind(env, ctx, pos);
+        auto items = bonus_contents(ctx.data(), box.loot, capacity, &env);
+        charts.publish(ctx);
+        return items;
+    };
     std::vector<std::pair<std::string, std::int32_t>> cooked;
     contracts::ItemStack book;
     if (replaced && has_block_entity(prev.type())) {
@@ -18,7 +50,7 @@ bool set_block(RuleContext& ctx, BlockPos pos, BlockState next) {
         // the server encodes them; else they drop as a chest's.
         if (is_container(prev.type()) && !(prev.is(BlockType::shulker_box) && shulker_keeps_contents(ctx)))
             if (const auto* be = ctx.peek_block_entity(pos)) {
-                contents = be->slots;
+                contents = be->loot ? take(*be, be->slots.size()) : be->slots;
                 cooked = be->recipes_used;
             }
         if (prev.is(BlockType::lectern))
@@ -26,7 +58,16 @@ bool set_block(RuleContext& ctx, BlockPos pos, BlockState next) {
         if (prev.is(BlockType::beacon)) beacon_removed(ctx, pos);
         ctx.remove_block_entity(pos);
     } else if (replaced && prev.is(BlockType::other) && ctx.peek_block_entity(pos)) {
-        ctx.remove_block_entity(pos); // the saved data of a block without rules goes with it
+        if (ctx.bundle().rules->id == contracts::portal_rules && heart_block(prev))
+            hearts::remove(ctx,pos,false);
+        if (ctx.bundle().rules->id == contracts::portal_rules && vibration::shrieker(prev))
+            shriek::removed(ctx, pos, prev, false);
+        if (ctx.bundle().rules->id == contracts::portal_rules && jukebox_record(prev))
+            music::clear(ctx, pos, true);
+        const auto* be = ctx.peek_block_entity(pos);
+        if (be->pot_sherds && be->loot) contents = take(*be, 1);
+        else if (be->campfire || (be->pot_sherds && !be->slots.front().empty())) contents = be->slots;
+        ctx.remove_block_entity(pos);
     }
     ctx.write_block(pos, next);
     ctx.record(TraceKind::block_changed, pos, prev.raw(), next.raw());
@@ -42,8 +83,68 @@ bool set_block(RuleContext& ctx, BlockPos pos, BlockState next) {
         on_removed(ctx, pos, prev);
     }
     if (replaced && has_block_entity(next.type())) ctx.create_block_entity(pos, next.type());
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && heart_block(next) &&
+             ctx.available_block_entity_order()) {
+        ctx.create_block_entity(pos, BlockType::other);
+        ctx.block_entity(pos)->heart.edit();
+    }
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && hive_block(next) &&
+             ctx.available_block_entity_order()) {
+        ctx.create_block_entity(pos, BlockType::other);
+        ctx.block_entity(pos)->hive.edit();
+    }
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && brushable(next) &&
+             ctx.available_block_entity_order()) {
+        ctx.create_block_entity(pos, BlockType::other);
+        ctx.block_entity(pos)->treasure = contracts::Brushable{contracts::Excavation{}};
+    }
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && trial_cell::block(next) &&
+             ctx.available_block_entity_order()) {
+        ctx.create_block_entity(pos, BlockType::other);
+        ctx.block_entity(pos)->trial = trial_cell::empty(trial_cell::kind(next));
+    }
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && command_cell::mode(next) &&
+             ctx.available_block_entity_order()) command_cell::create(ctx, pos, next);
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && gateway::block(next) &&
+             ctx.available_block_entity_order()) {
+        ctx.create_block_entity(pos, BlockType::other);
+        ctx.block_entity(pos)->gateway.emplace();
+    }
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && conduit::block(next) &&
+             ctx.available_block_entity_order()) {
+        ctx.create_block_entity(pos, BlockType::other);
+        ctx.block_entity(pos)->conduit = conduit::Record::idle();
+    }
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && catalyst::block(next) &&
+             ctx.available_block_entity_order()) catalysts::create(ctx, pos);
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && vibration::shrieker(next) &&
+             ctx.available_block_entity_order()) shriek::create(ctx, pos);
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && jukebox_record(next) == false &&
+             ctx.available_block_entity_order()) music::create(ctx, pos);
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && is_decorated_pot(next) &&
+             ctx.available_block_entity_order()) pottery::create(ctx, pos);
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && vibration::sensor(next) &&
+             ctx.available_block_entity_order()) vibration::create(ctx, pos, next);
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && is_sign(next) &&
+             ctx.available_block_entity_order()) signs::create(ctx, pos);
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && is_campfire(next) &&
+             ctx.available_block_entity_order()) camp::create(ctx, pos);
+    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && bell::present(next) &&
+             ctx.available_block_entity_order()) ctx.create_block_entity(pos, BlockType::other);
+    if (replaced && next.is(BlockType::other) && ctx.bundle().rules->id == contracts::portal_rules &&
+        assemble_golem(ctx, pos, next, builder)) return true;
     on_placed(ctx, pos, next, prev);
     notify_neighbors(ctx, pos, std::nullopt, prev);
+    if (ctx.bundle().rules->id == contracts::portal_rules && vibration::sensor(prev) &&
+        (replaced || !vibration::sensor(next))) {
+        if (vibration::read(prev).power) notify_neighbors(ctx, pos.relative(Direction::down), std::nullopt, prev);
+        container_changed(ctx, pos);
+    }
+    // A comparator can also read a cake through a neighboring conductor.
+    if ((prev.is(BlockType::other) || next.is(BlockType::other)) && ctx.bundle().rules->id == contracts::portal_rules &&
+        (cake::signal(prev) != cake::signal(next) || bulb::signal(prev) != bulb::signal(next) ||
+         (replaced && (command_cell::mode(prev) || heart_block(prev) || jukebox_record(prev) || is_decorated_pot(prev)))))
+        container_changed(ctx, pos);
     shape_updates(ctx, pos, prev, next);
     return true;
 }
@@ -161,6 +262,8 @@ void set_block_quiet(RuleContext& ctx, BlockPos pos, BlockState next) {
 void destroy_block(RuleContext& ctx, BlockPos pos) {
     const auto s = ctx.block(pos);
     if (s.is_air() || s.is_unloaded()) return;
+    if (ctx.bundle().rules->id == contracts::portal_rules && vibration::shrieker(s))
+        shriek::removed(ctx, pos, s, true);
     // Drops first, then the block goes with full updates, leaving its water
     // when waterlogged.
     drop_items(ctx, pos, s);
@@ -215,12 +318,34 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
         if (*d == contracts::opposite(s.facing()) && !head_has_base(ctx, target, s)) set_block(ctx, target, blocks::air());
         break;
     case BlockType::other:
-        if (is_bubble_column(s) || is_bubble_base(s)) bubble_shape_update(ctx, target, s, *d);
-        else if (falls(s)) schedule_fall(ctx, target);
+        if (ctx.bundle().rules->id == contracts::portal_rules && (hooks::hook(s) || hooks::strand(s)))
+            hooks::shape(ctx, target, s, *d);
+        else if (ctx.bundle().rules->id == contracts::portal_rules && heart_block(s))
+            hearts::shape(ctx,target,s);
+        else if (ctx.bundle().rules->id == contracts::portal_rules && hearts::resin(s))
+            hearts::support(ctx,target,s);
+        else if (ctx.bundle().rules->id == contracts::portal_rules && hive_block(s) &&
+                 (is_fire(ctx.block(from)) || is_soul_fire(ctx.block(from))))
+            hives::broken(ctx,target,s);
+        else if (ctx.bundle().rules->id == contracts::portal_rules && catalysts::vein(s))
+            catalysts::support(ctx, target, s, *d);
+        else if (ctx.bundle().rules->id == contracts::portal_rules && is_sign(s))
+            signs::support_change(ctx, target, s, *d);
+        else if (ctx.bundle().rules->id == contracts::portal_rules && scaffold::present(s))
+            schedule(ctx, TickList::block, target, s.type(), 1, 0);
+        else if (ctx.bundle().rules->id == contracts::portal_rules && bell::present(s))
+            bell::adjust(ctx, target, s, *d);
+        else if (*d == Direction::down && ctx.bundle().rules->id == contracts::portal_rules && is_campfire(s))
+            camp::adjust(ctx, target, s);
+        else if (is_bubble_column(s) || is_bubble_base(s)) bubble_shape_update(ctx, target, s, *d);
+        else if (falls(s) || (ctx.bundle().rules->id == contracts::portal_rules && brushable(s)))
+            schedule_fall(ctx, target);
         else if (is_connector(s)) connector_shape_update(ctx, target, s, *d);
         else if (is_stairs(s)) stairs_shape_update(ctx, target, s, *d);
         else if (is_attached_stem(s) && attached_stem_shape_update(ctx, target, s, *d)) {}
         else if (is_bamboo(s) && bamboo_shape_update(ctx, target, s, *d)) {}
+        else if (*d == Direction::down && ctx.bundle().rules->id == contracts::portal_rules &&
+                 cake::signal(s) && !cake::supported(ctx, target, s)) destroy_block(ctx, target);
         else if (needs_support(s)) support_shape_update(ctx, target, s, *d);
         else if (is_farmland(s)) farmland_shape_update(ctx, target, *d);
         else if (is_fire(s) || is_soul_fire(s)) fire_shape_update(ctx, target, s);
@@ -277,10 +402,33 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
         if (!same_block(previous, state)) rail_placed(ctx, pos);
         break;
     case BlockType::other:
+        if (ctx.bundle().rules->id == contracts::portal_rules && nests::pending(state)) {
+            if (!same_block(previous, state)) nests::arm(ctx, pos, state);
+            break;
+        }
+        if (ctx.bundle().rules->id == contracts::portal_rules && bulb::present(state)) {
+            if (!same_block(previous, state)) bulb::update(ctx, pos, state);
+            break;
+        }
+        if (ctx.bundle().rules->id == contracts::portal_rules && heart_block(state)) {
+            if (!same_block(state,previous)) hearts::shape(ctx,pos,state);
+            break;
+        }
+        if (ctx.bundle().rules->id == contracts::portal_rules && scaffold::present(state)) {
+            if (!same_block(previous, state)) schedule(ctx, TickList::block, pos, state.type(), 1, 0);
+            break;
+        }
+        if (ctx.bundle().rules->id == contracts::portal_rules && hooks::strand(state) && !same_block(previous, state)) {
+            hooks::placed(ctx, pos, state);
+            break;
+        }
+        if (ctx.bundle().rules->id == contracts::portal_rules && !same_block(state, previous))
+            sponge::update(ctx, pos, state, true);
         // Every change of lava hardens it or schedules its next fluid tick.
         if (is_lava(state)) lava_changed(ctx, pos, state);
         else if (is_bubble_base(state)) schedule(ctx, TickList::block, pos, state.type(), 20, 0);
-        else if (falls(state)) schedule_fall(ctx, pos);
+        else if (falls(state) || (ctx.bundle().rules->id == contracts::portal_rules &&
+                                  brushable(state) && !same_block(state, previous))) schedule_fall(ctx, pos);
         // TNT placed or moved in where redstone reaches it is primed.
         else if (is_tnt(state) && !is_tnt(previous)) check_tnt(ctx, pos);
         else if (is_fire(state) || is_soul_fire(state)) fire_placed(ctx, pos, state, previous);
@@ -316,16 +464,23 @@ void on_removed(RuleContext& ctx, BlockPos pos, BlockState previous) {
     case BlockType::pressure_plate: case BlockType::weighted_plate: plate_removed(ctx, pos, previous); break;
     case BlockType::redstone_torch: case BlockType::redstone_wall_torch: torch_updates(ctx, pos, previous); break;
     case BlockType::rail: rail_removed(ctx, pos, previous); break;
+    case BlockType::other:
+        if (ctx.bundle().rules->id == contracts::portal_rules) hooks::removed(ctx, pos, previous);
+        break;
     default: break;
     }
 }
 
 void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, BlockState cause) {
     const auto s = ctx.block(target);
+    if (ctx.bundle().rules->id == contracts::portal_rules && from.y < target.y && nests::pending(s)) {
+        nests::neighbor(ctx, target, s);
+        return;
+    }
     switch (s.type()) {
     case BlockType::redstone_wire:
         if (!can_survive(ctx, target, s)) destroy_block(ctx, target);
-        else update_wire(ctx, target);
+        else update_wire(ctx, target, direction_to(from, target));
         break;
     case BlockType::repeater:
         if (!can_survive(ctx, target, s)) break_unsupported(ctx, target, s);
@@ -350,6 +505,12 @@ void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, Block
         else if (is_tnt(s)) check_tnt(ctx, target);
         else if (is_big_dripleaf(s)) dripleaf_neighbor_changed(ctx, target, s);
         else if (is_frosted_ice(s)) frosted_ice_neighbor_changed(ctx, target, cause);
+        else if (ctx.bundle().rules->id == contracts::portal_rules) {
+            if (bell::present(s)) bell::power(ctx, target, s);
+            else if (command_cell::mode(s)) command_cell::neighbor(ctx, target, s);
+            else if (bulb::present(s)) bulb::update(ctx, target, s);
+            else sponge::update(ctx, target, s, false);
+        }
         break;
     default: break;
     }

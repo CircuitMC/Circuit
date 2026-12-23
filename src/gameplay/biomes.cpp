@@ -10,7 +10,7 @@ namespace circuit::gameplay {
 
 std::expected<BiomeField::Handle, std::string> BiomeField::create(
     const contracts::VersionBundle& bundle, std::uint64_t seed, std::span<const std::string> names, Sample sample,
-    ClimateTies ties) {
+    ClimateTies ties, Point point) {
     if ((ties != ClimateTies::declaration && ties != ClimateTies::column) ||
         !sample || names.empty() || names.size() > 256 ||
         bundle.world.height <= 0 || bundle.world.height > 384 ||
@@ -30,6 +30,7 @@ std::expected<BiomeField::Handle, std::string> BiomeField::create(
         field->names_.push_back(name);
     }
     field->sample_ = std::move(sample);
+    field->point_ = std::move(point);
     return field;
 }
 
@@ -46,6 +47,23 @@ BiomeField::Cells BiomeField::column(contracts::ChunkPos pos) const {
     if (cells.size() != static_cast<std::size_t>(shape_.height) * 4 || std::ranges::max(cells) >= names_.size())
         throw std::invalid_argument("invalid biome column");
     return cells;
+}
+
+std::uint8_t BiomeField::cell(contracts::ChunkPos pos, std::size_t index) const {
+    constexpr auto edge = contracts::world_border / 16;
+    if (pos.x < -edge || pos.x >= edge || pos.z < -edge || pos.z >= edge ||
+        index >= static_cast<std::size_t>(shape_.height) * 4)
+        throw std::out_of_range("biome cell outside its field");
+    if (point_) {
+        const auto i = static_cast<int>(index);
+        const contracts::BlockPos at{pos.x * 16 + 4 * (i % 4), shape_.min_y + 4 * (i / 16),
+                                      pos.z * 16 + 4 * (i / 4 % 4)};
+        if (const auto slot = point_(at)) {
+            if (*slot >= names_.size()) throw std::invalid_argument("invalid biome cell");
+            return *slot;
+        }
+    }
+    return column(pos)[index];
 }
 
 std::size_t ColumnBiomes::cell_count(contracts::DimensionId dimension) noexcept {

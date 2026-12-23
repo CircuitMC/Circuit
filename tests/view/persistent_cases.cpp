@@ -1274,6 +1274,66 @@ CIRCUIT_TEST("play actions defer early survival break finishes and respect cance
     }
 }
 
+CIRCUIT_TEST("explorer charts bind an item marker, translation and color in both protocols") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto& codec = *protocol::ComponentCodec::for_protocol(b.protocol);
+        protocol::Writer name;
+        protocol::nbt::write_network(name, protocol::nbt::Tag::string("Flag"));
+        // Ceiling maps at the origin on both targets. The two tones
+        // appear in different proportions at each power-of-two stride.
+        constexpr int stone[]{6223, 1512, 354, 76, 15};
+        constexpr int dirt[]{6218, 1513, 343, 81, 18};
+        for (int scale = 0; scale <= 4; ++scale) {
+            const auto r = 64 >> scale;
+            int stones{}, soil{};
+            for (int z = -r; z < r; ++z) for (int x = -r; x < r; ++x) {
+                const auto square = x*x + z*z;
+                if (square >= r*r || (square > (r-2)*(r-2) && ((x+z)&1) == 0)) continue;
+                const auto color = gameplay::ceiling_pixel(x*(1<<scale), z*(1<<scale));
+                stones += color == 45;
+                soil += color == 41;
+            }
+            require(stones == stone[scale] && soil == dirt[scale], "Nether map colors and stride");
+        }
+        require(gameplay::ceiling_pixel(-9,-10) == 45 && gameplay::ceiling_pixel(-11,24) == 41 &&
+                gameplay::ceiling_pixel(34,51) == 45, "signed ceiling coordinates");
+        for (const auto& [time, direction] : std::array<std::pair<int,int>, 8>{{
+                 {9,0}, {10,3}, {29,13}, {229,1}, {6000,3}, {12010,15}, {238500,14}, {1300400,12}}})
+            require(gameplay::ceiling_heading(time) == direction, "Nether map direction");
+        const gameplay::MapMarker flags[]{{24, 1, 5, 8, Blob(name.take())}, {15, 3, 5, 8}};
+        const auto frame = server::Wire(b.protocol).map_item_data(0, 0, false, std::span(flags), {});
+        protocol::Reader input(frame);
+        require(input.varint().has_value() && input.varint() == 0 && input.u8() == 0 && input.boolean() == false &&
+                input.boolean() == true && input.varint() == 2 && input.varint() == 24 && input.u8() == 1 &&
+                input.u8() == 5 && input.u8() == 8 && input.boolean() == true, "red banner on map");
+        const auto label = protocol::nbt::read_network(input);
+        require(label && label->text() == "Flag" && input.varint() == 15 && input.u8() == 3 &&
+                input.u8() == 5 && input.u8() == 8 && input.boolean() == false && input.u8() == 0 &&
+                !input.remaining(), "network text followed by unlabeled lime pin");
+        const auto item = codec.explorer_map(71, 12741452, "filled_map.trial_chambers", {-29, 0, 51},
+                                             "minecraft:trial_chambers", {});
+        require(item && codec.varint_of(*item, "map_id") == 71 && item->added().size() == 4, "complete chart");
+        const auto pins = codec.map_points(*item);
+        require(pins.size() == 1 && pins[0].key == "+" && pins[0].type == "minecraft:trial_chambers" &&
+                pins[0].x == -29 && pins[0].z == 51 && pins[0].rotation == 180, "one target");
+        const auto type = gameplay::decoration_type(pins.front().type);
+        gameplay::MapData map;
+        require(type == 34 && gameplay::positioned_marker(map, *type, -29, 51, 180) ==
+                gameplay::MapMarker{34, -57, 102, 8}, "asymmetric half pixel rounding");
+        require(!gameplay::positioned_marker(map, *type, 66, 51, 180) &&
+                !gameplay::decoration_type("test:mansion"), "no distant or foreign structure markers");
+        map.scale = 2;
+        map.x_center = map.z_center = 192;
+        require(!gameplay::player_marker_on(map, 6000, .5, 0), "too far for ordinary tracking");
+        map.unlimited_tracking = true;
+        require(gameplay::player_marker_on(map, 6000, .5, 0) == gameplay::MapMarker{7, 127, -95, 0},
+                "explorer maps retain a far-away edge marker");
+        map.tracking_position = false;
+        require(!gameplay::player_marker_on(map, 192, 192, 0), "tracking disabled");
+    }
+}
+
 CIRCUIT_TEST("play actions keep the map snapshot when a player moves a filled map to the cursor and back") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);

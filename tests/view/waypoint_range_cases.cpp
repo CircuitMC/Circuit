@@ -56,6 +56,59 @@ struct Range {
     Frames take(net::ConnId id) { return h.selected(id, indices[id], {locator_packet}); }
 };
 
+CIRCUIT_TEST("locator edits replace a marker at rest and honor both halves of the range") {
+    Range w;
+    auto& wire = w.h.wire;
+    const auto guest = w.join(4);
+    (void)w.take(guest);
+    (void)w.take(w.h.id);
+    const LocatorIcon icon{"", -5588020};
+    for (int i = 0; i < 2; ++i) {
+        w.h.command("waypoint modify @s color hex abc");
+        w.tick();
+        require(w.take(guest) == Frames{wire.untrack_player(alice), wire.player_waypoint(alice, {0, 0, 0}, false, icon)},
+                "even a repeated color removes and reintroduces the marker");
+        require(w.take(w.h.id).empty(), "no self marker after a command");
+    }
+    w.h.command("attribute Bob waypoint_receive_range base set 4");
+    w.tick();
+    require(w.take(guest).empty(), "same position remains inside the radius");
+    w.move("4.5 0 0.5");
+    require(w.take(guest) == Frames{wire.untrack_player(alice)}, "range excludes equality");
+    w.move("4.4 0 0.5");
+    require(w.take(guest) == Frames{wire.player_waypoint(alice, {4, 0, 0}, false, icon)},
+            "sub-block crossing restores the same block position");
+    w.h.command("attribute Alice waypoint_transmit_range base set 0");
+    w.tick();
+    require(w.take(guest) == Frames{wire.untrack_player(alice)}, "sender can disable its marker");
+    w.h.command("attribute Alice waypoint_transmit_range base reset");
+    w.tick();
+    require(w.take(guest) == Frames{wire.player_waypoint(alice, {4, 0, 0}, false, icon)},
+            "range reset retains icon");
+}
+
+CIRCUIT_TEST("a living waypoint is tracked independently of the ordinary player roster") {
+    Range w;
+    w.h.command("summon cow 4 0 4 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}");
+    w.tick();
+    require(w.take(w.h.id).empty(), "living actors have zero default transmit range");
+    const auto state = w.h.engine->dump();
+    const auto& entities = state.overworld().entities;
+    require(entities.size() == 1 && entities.front().kind == EntityKind::cow, "one persistent cow");
+    const auto& cow = entities.front();
+    const protocol::Uuid who{cow.uuid.high, cow.uuid.low};
+    const auto& wire = w.h.wire;
+    w.h.command("attribute @e[type=cow,limit=1] waypoint_transmit_range base set 32");
+    w.tick();
+    require(w.take(w.h.id) == Frames{wire.player_waypoint(who, {4, 0, 4}, false)}, "range enables a new source");
+    w.h.command("waypoint modify @e[type=cow,limit=1] style set demo:star");
+    w.tick();
+    require(w.take(w.h.id) == Frames{wire.untrack_player(who),
+            wire.player_waypoint(who, {4, 0, 4}, false, LocatorIcon{"demo:star"})}, "inline actor icon");
+    w.h.command("attribute @e[type=cow,limit=1] waypoint_transmit_range base reset");
+    w.tick();
+    require(w.take(w.h.id) == Frames{wire.untrack_player(who)}, "actor resets to its own default of zero");
+}
 CIRCUIT_TEST("locator precision depends on each receiver and excludes the outer corners") {
     Range w;
     auto& wire = w.h.wire;

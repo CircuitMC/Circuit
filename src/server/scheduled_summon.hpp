@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/contracts/commands.hpp>
+#include <circuit/contracts/version.hpp>
+#include <memory>
+#include <string_view>
+
+namespace circuit::server {
+class Wire;
+struct PreparedSummon {
+    contracts::BlockPos block{};
+    std::shared_ptr<const contracts::CommandBody> body;
+};
+
+// Parse against the resolved execute frame. Nothing in the returned
+// command borrows a view of the command line or a live wire codec.
+[[nodiscard]] PreparedSummon prepare_summon(const contracts::VersionBundle&, const Wire&,
+    std::string_view line, contracts::DimensionId, contracts::Vec3 source);
+} // namespace circuit::server

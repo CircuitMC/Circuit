@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "flat_tree.hpp"
 #include <circuit/gameplay/block_registry.hpp>
+#include <circuit/gameplay/tree_providers.hpp>
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -11,9 +12,8 @@ namespace {
 // Only the provider and placement combinations compiled by the pack
 // reader. Never infer a tree's schema from a suffix alone.
 bool tree_blocks(const FlatTree& t) {
-    const auto wood = t.log == "minecraft:oak_log" || t.log == "minecraft:birch_log";
-    const auto leaves = t.leaves == "minecraft:oak_leaves" || t.leaves == "minecraft:birch_leaves";
-    return wood && leaves;
+    return tree_providers::accepts(tree_providers::log_names, t.log) &&
+           tree_providers::accepts(tree_providers::leaf_names, t.leaves);
 }
 } // namespace
 

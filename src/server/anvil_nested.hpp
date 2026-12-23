@@ -5,7 +5,10 @@
 
 namespace circuit::server::anvil::nested {
 
-enum class Layout { indexed, dense, single };
+enum class Layout { indexed, dense, single, charged };
+[[nodiscard]] constexpr std::size_t list_limit(Layout form) {
+    return form == Layout::charged ? protocol::ComponentCodec::max_nested_stacks : 256;
+}
 [[nodiscard]] std::optional<Layout> layout(std::string_view key);
 
 // A single top-level component patch shares these limits across all branches.
@@ -13,7 +16,7 @@ enum class Layout { indexed, dense, single };
 // not turn a short list of compounds into unbounded work.
 inline constexpr std::size_t max_bytes = 1u << 20; // ComponentPatch replay limit
 struct Budget {
-    std::size_t slots{4096};
+    std::size_t slots{protocol::ComponentCodec::max_nested_stacks};
     std::size_t bytes{max_bytes};
     bool used{};
 };

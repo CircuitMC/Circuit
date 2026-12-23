@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/game_data.hpp>
+#include <set>
+#include "../gameplay/boat.hpp"
 #include <circuit/gameplay/animal_bounds.hpp>
+#include <circuit/gameplay/bonus_chest.hpp>
 #include <circuit/gameplay/avatars.hpp>
 #include "../gameplay/entity_turn.hpp"
 #include "strict_world.hpp"
@@ -45,7 +49,7 @@ void validate_entity(const Entity& e, const contracts::WorldShape& shape, const 
     if (!e.id.value || e.id.value >= state.next_entity_id) invalid("entity id");
     if (e.returns && e.returns <= state.time) invalid("entity return");
     if (!contracts::within_border(e.position)) invalid("entity position");
-    if (e.position.y < floor || e.position.y >= ceiling) invalid("entity height");
+    if (e.position.y < floor || e.position.y >= ceiling + e.rocket_ascent()) invalid("entity height");
     if (gameplay::animal_species(e.kind) && (e.last_tick > state.time || !gameplay::valid_animal_height(e, shape)))
         invalid("stationary animal tick or position");
     if (!gameplay::valid_velocity(e.velocity)) invalid("entity velocity");
@@ -86,7 +90,18 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
       next_tick(state.next_suborder), next_block_entity(state.next_block_entity_order), last_active(state.last_active) {
     const auto& shape = bundle.shape(state.dimension);
     std::set<std::uint64_t> suborders;
+    auto room = gameplay::PendingStructureColumn::max_total;
+    if (state.pending_structures.size() > gameplay::PendingStructureColumn::max_columns)
+        invalid("too many unfinished structure columns");
+    for (const auto& [pos, entry] : state.pending_structures) {
+        if (bundle.rules->id != contracts::portal_rules || !entry.accepts(bundle.protocol, state.dimension, pos) ||
+            entry.bytes().size() > room) invalid("invalid pending structure");
+        room -= entry.bytes().size();
+    }
     for (const auto& c : state.chunks) {
+        if (c.structures && (bundle.rules->id != contracts::portal_rules ||
+                             !c.structures.accepts(bundle.protocol, state.dimension, c.pos)))
+            invalid("invalid or inactive structures");
         if (c.inhabited_time < 0 || (c.inhabited_time && bundle.rules->id != contracts::portal_rules))
             invalid("invalid or inactive inhabited time");
         if (c.level != gameplay::ChunkLevel::unloaded) {
@@ -97,6 +112,17 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
         if (auto* data = store.payload(c.pos)) {
             for (auto& e : data->entities) {
                 by_id.emplace(e->id, e.get());
+                if (const auto rider = e->jockey(); rider.value && !riders.emplace(rider, e->id).second)
+                    invalid("duplicate mounted rider");
+                if (e->is_vehicle())
+                    for (const auto& seat : e->vehicle_ride().read().seats)
+                        if (seat.creature.value && !riders.emplace(seat.creature, e->id).second)
+                            invalid("duplicate boat passenger");
+                if (e->kind == gameplay::EntityKind::warden) wardens.insert(e->id);
+                if (e->kind == gameplay::EntityKind::fishing_bobber &&
+                    !lines.emplace(e->fishing().owner, e->id).second) invalid("duplicate fishing line");
+                if (gameplay::indexed_actor(*e) && e->uuid != entity::Uuid{} &&
+                    !shooters.emplace(e->uuid, e->id).second) invalid("duplicate shooter identity");
                 if (e->kind == gameplay::EntityKind::ender_pearl) pearls.insert(e->id);
             }
         }
@@ -111,9 +137,16 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
     for (const auto& [pos, entries] : store.awaiting_first_load())
         for (const auto& e : entries) {
             if (e->kind == gameplay::EntityKind::endermite) invalid("endermite without terrain");
+            if (e->kind == gameplay::EntityKind::fishing_bobber) invalid("fishing line without terrain");
+            if (e->uses_mob_payload()) invalid("ground mob without terrain");
+            if (e->spider_family()) invalid("spider without terrain");
+            if (e->kind == gameplay::EntityKind::creeper) invalid("creeper without terrain");
+            if (e->fish_family()) invalid("fish without terrain");
+            if (e->undead_family()) invalid("zombie without terrain");
             if (gameplay::animal_species(e->kind)) invalid("stationary animal without terrain");
             if (e->command_summoned_item()) invalid("command item without terrain");
             if (e->item_owner()) invalid("item recipient without terrain");
+            if (e->item_thrower()) invalid("item thrower without terrain");
             if (e->has_item_portal_state()) invalid("portal item without terrain");
             by_id.emplace(e->id, e.get());
             if (e->kind == gameplay::EntityKind::ender_pearl) pearls.insert(e->id);
@@ -127,7 +160,8 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
 
 StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t world_seed,
                          const EngineOptions& options, const WorldDump* initial)
-    : RuleContext(bundle, options.data.get()),
+    : RuleContext(bundle, options.data.get()), store_number(options.store_number), block_interpreter(options.block_interpreter),
+      structure_programs(options.structure_programs),
       live_columns(options.chunk_lifecycle == ChunkLifecycle::live), spatial(options.terrain),
       void_start_platform(options.void_start_platform),
       overworld_spawn(options.overworld_spawn), overworld_spawn_angle(options.overworld_spawn_angle),
@@ -136,14 +170,25 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
       seed(world_seed),
       sequence_seed(options.sequence_seed.value_or(static_cast<std::int64_t>(seed))), packs(options.data) {
     if (!bundle.rules) throw std::invalid_argument("strict: bundle has no executable rules");
-    if (native_plains_habitat && (bundle.rules->id != contracts::portal_rules || spatial || options.flat_tree ||
-                                   void_start_platform || (!options.overworld_floor_y && options.flat_layers.empty())))
-        invalid("natural spawning requires a v15 fixed plains generator");
+    if (native_plains_habitat && (bundle.rules->id != contracts::portal_rules || options.flat_tree || void_start_platform ||
+        (spatial ? !spatial->has_population() : !options.overworld_floor_y && options.flat_layers.empty())))
+        invalid("natural spawning requires v15 plains or biome population tables");
     if (!std::isfinite(overworld_spawn_angle)) invalid("non-finite overworld spawn angle");
     if (!contracts::within_border(overworld_spawn)) invalid("overworld spawn outside the border");
     if (spatial && (!spatial->matches(bundle, seed) || options.overworld_floor_y || !options.flat_layers.empty() ||
                     options.flat_tree || void_start_platform))
         invalid("overworld terrain does not match the selected world");
+    for (const auto level : contracts::level_order) {
+        const auto& pass = structure_programs[static_cast<std::size_t>(level)];
+        const auto* field = spatial ? spatial->select(level) : nullptr;
+        if (field && field->structures() && field->structures() != pass)
+            invalid("missing or replaced structure stage");
+        if (pass && (bundle.rules->id != contracts::portal_rules || void_start_platform || options.flat_tree ||
+                     (spatial ? !field : level != DimensionId::overworld ||
+                                           (!options.overworld_floor_y && options.flat_layers.empty())) ||
+                     !pass->matches_terrain(field) || !pass->matches(bundle, seed, level)))
+            invalid("structure pass does not match this world");
+    }
     if (void_start_platform && (options.overworld_floor_y || !options.flat_layers.empty()))
         invalid("conflicting overworld generators");
     std::vector<std::pair<std::int32_t, BlockState>> terrain;
@@ -193,6 +238,7 @@ void StrictWorld::restore(const WorldDump& state) {
             if (!gameplay::detail::active_in_level(e, bundle().rules->id, level.dimension, native_plains_habitat)) invalid("invalid or inactive entity kind");
             if (e.has_breeding_activity() && state.started > state.time) invalid("future breeding startup");
             if (e.item_owner() && e.last_tick > state.time) invalid("future item recipient tick");
+            if (e.item_thrower() && e.last_tick > state.time) invalid("future item thrower tick");
             if (e.has_item_portal_state()) {
                 if (bundle().rules->id != contracts::portal_rules) invalid("item portal state is not active");
                 if (e.last_tick > state.time || !e.item().portal.accepts(level.dimension)) invalid("invalid item portal state");
@@ -200,14 +246,26 @@ void StrictWorld::restore(const WorldDump& state) {
         }
     if (!state.valid_saved_pearls(bundle())) invalid("invalid saved pearl");
     const bool extended_players = bundle().rules->id == contracts::portal_rules;
+    if (state.spawn_monsters && !extended_players) invalid("monster spawning requires v15");
+    if (state.traders != gameplay::TraderSchedule{} && (!state.traders.valid() || !extended_players))
+        invalid("invalid wandering trader schedule");
+    if (state.insomnia_delay && (!state.spawn_monsters || state.insomnia_delay > 2380)) invalid("invalid insomnia countdown");
+    if (state.patrol_delay && (!state.spawn_monsters || state.patrol_delay > 13199)) invalid("invalid patrol countdown");
+    if (!state.raids.empty() && (!extended_players || !state.raids.valid())) invalid("invalid raid state");
+    if (state.spawn_water_ambient && !extended_players) invalid("water ambient spawning requires v15");
     if (state.default_game_mode && (!extended_players || *state.default_game_mode > 3)) invalid("default game mode");
+    if (state.end_fight && (!extended_players || !state.end_fight->valid())) invalid("End fight");
     if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id), extended_players, extended_players)) invalid("player avatar");
+    if (bundle().protocol != 772)
+        for (const auto& row : state.players)
+            if (row.avatar && row.avatar->locator.read().active()) invalid("unsupported locator");
+    if (!gameplay::detail::boats::valid_links(state)) invalid("boat passengers");
     if (contracts::persistent_rules(bundle().rules->id)) {
         identities.emplace(state);
         header.entity_namespace = identities->world_namespace();
     } else if (state.has_entity_identity()) invalid("persistent entity identities require newer rules");
     for (const auto& [key, value] : state.game_rules)
-        if (!gameplay::check_game_rule(bundle(), {key, value})) invalid("game rule");
+        if (!gameplay::check_game_rule(bundle(), {key, value}, packs && packs->minecart_improvements)) invalid("game rule");
     if (state.day_time < 0 || state.difficulty > contracts::max_difficulty || !gameplay::valid_weather(state.weather))
         invalid("world settings");
     header.time = state.time;
@@ -233,7 +291,20 @@ void StrictWorld::restore(const WorldDump& state) {
     header.game_rules = state.game_rules;
     header.day_time = state.day_time;
     header.difficulty = state.difficulty;
+    if (state.command_blocks && !extended_players) invalid("command block setting");
+    if (state.forced_modes && !state.command_blocks) invalid("forced command modes");
+    header.command_blocks = state.command_blocks;
+    header.forced_modes = state.forced_modes;
+    if (state.world_spawn && (!extended_players || !state.world_spawn->valid())) invalid("overworld spawn");
+    header.world_spawn = state.world_spawn;
     header.default_game_mode = state.default_game_mode;
+    header.spawn_monsters = state.spawn_monsters;
+    header.traders = state.traders;
+    header.insomnia_delay = state.insomnia_delay;
+    header.patrol_delay = state.patrol_delay;
+    header.raids = state.raids;
+    header.spawn_water_ambient = state.spawn_water_ambient;
+    header.end_fight = state.end_fight;
     header.weather = state.weather;
     header.sequence_settings = state.sequence_settings;
     header.last_map_id = state.last_map_id;
@@ -248,22 +319,62 @@ void StrictWorld::restore(const WorldDump& state) {
         last = id;
         const auto& shape = bundle().shape(id);
         if (l.random > gameplay::LevelRandom::mask) invalid("level random");
-        for (const auto& p : l.presences)
+        for (const auto& p : l.presences) {
+            if (p.arrival && !extended_players) invalid("section order requires v15");
             if (!present.insert(p.player).second) invalid("duplicate presence");
+        }
         for (const auto& e : l.entities) {
             validate_entity(e, shape, state);
+            if (!e.supports_leash(bundle(), shape)) invalid("unsupported leash");
+            if (!e.supports_locator(bundle())) invalid("unsupported locator");
             if (!e.supports_animal_variant(bundle()) || !e.supports_animal_attacker(bundle()) ||
                 !e.supports_animal_effect_profile(bundle()) || !e.supports_animal_traits(bundle()) ||
                 !e.supports_animal_name(bundle()) ||
                 !e.supports_egg(bundle()) ||
                 (e.kind == gameplay::EntityKind::egg && (!e.seeded || e.last_tick > state.time)))
                 invalid("invalid player egg");
-            if (!e.supports_endermite(bundle()) ||
+            if (!e.supports_breeze(bundle()) || !e.supports_equipped(bundle()) ||
+                !e.supports_hut_resident(bundle()) ||
+                !e.supports_fire_mob(bundle()) || !e.supports_enderman(bundle()) || !e.supports_endermite(bundle()) ||
                 (e.kind == gameplay::EntityKind::endermite && (!e.seeded || e.last_tick > state.time)))
                 invalid("invalid endermite");
+            if (!e.supports_trident(bundle()) ||
+                (e.kind == gameplay::EntityKind::trident && (!e.seeded || e.last_tick > state.time)))
+                invalid("invalid trident");
+            if (!e.supports_cart(bundle())) invalid("invalid minecart");
+            if ((e.kind == gameplay::EntityKind::minecart || e.kind == gameplay::EntityKind::boat) &&
+                e.vehicle_load() && e.vehicle_load()->loot &&
+                !gameplay::can_open_vehicle(packs.get(), e.vehicle_load()->loot))
+                invalid("sealed vehicle requires its loot table");
+            if (!e.supports_ominous_item(bundle()) || !e.supports_hanging(bundle()) || !e.supports_exhibit(bundle()) || !e.supports_eye(bundle()) ||
+                ((e.kind == gameplay::EntityKind::ominous_item_spawner || e.kind == gameplay::EntityKind::eye_of_ender || e.exhibition() || e.hanging() || e.kind == gameplay::EntityKind::evoker_fangs) && (!e.seeded || e.last_tick > state.time)))
+                invalid("invalid ominous item");
+            if (!e.supports_fireball(bundle()) ||
+                (e.directional_projectile() && (!e.seeded || e.last_tick > state.time)))
+                invalid("invalid fireball");
+            if (!e.supports_rocket(bundle()) ||
+                (e.kind == gameplay::EntityKind::firework_rocket && (!e.seeded || e.last_tick > state.time)))
+                invalid("invalid firework rocket");
+            if (e.kind == gameplay::EntityKind::fishing_bobber &&
+                (bundle().rules->id != contracts::portal_rules || !e.seeded || e.last_tick > state.time ||
+                 e.fishing().target.value >= state.next_entity_id)) invalid("invalid fishing line");
+            if (e.uses_mob_payload() && (!e.seeded || e.last_tick > state.time))
+                invalid("invalid ground mob");
+            if (e.spider_family() && (!e.seeded || e.last_tick > state.time))
+                invalid("invalid spider");
+            if (e.kind == gameplay::EntityKind::creeper && (!e.seeded || e.last_tick > state.time))
+                invalid("invalid creeper");
+            if (!e.supports_fish(bundle()) ||
+                (e.fish_family() && (!e.seeded || e.last_tick > state.time)))
+                invalid("invalid fish");
+            if (!e.supports_zombie(bundle()) || !e.supports_skeleton(bundle()) ||
+                (e.undead_family() && (!e.seeded || e.last_tick > state.time)))
+                invalid("invalid zombie");
             if (!e.supports_pearl(bundle()) ||
                 (e.kind == gameplay::EntityKind::ender_pearl && (!e.seeded || e.last_tick > state.time)))
                 invalid("invalid player ender pearl");
+            if (!e.supports_crossbow(bundle(), state.next_entity_id)) invalid("invalid crossbow shot");
+            if (!e.supports_snowball(bundle())) invalid("invalid snowball");
             if (!e.supports_splash(bundle()) ||
                 (e.kind == gameplay::EntityKind::splash && (!e.seeded || e.last_tick > state.time)))
                 invalid("invalid player splash potion");
@@ -277,9 +388,17 @@ void StrictWorld::restore(const WorldDump& state) {
         }
         std::set<BlockPos> positions;
         if (!l.pending_hoppers_have_blocks()) invalid("missing hopper block");
+        if (!l.valid_bound_inventories(false, false)) invalid("invalid bound block inventory");
         if (!l.valid_spawners(false, false)) invalid("invalid configured spawner");
         for (const auto& [pos, be] : l.block_entities) {
             if (!positions.insert(pos).second) invalid("duplicate block entity");
+            if (be.loot && (bundle().rules->id != contracts::portal_rules ||
+                (!be.components.empty() && be.components.protocol() != bundle().protocol)))
+                invalid("inactive loot chest or incompatible components");
+            if (be.loot && !gameplay::can_open_loot(packs.get(), be.loot))
+                invalid("sealed inventory requires its loot table");
+            if (be.bound_inventory() && (bundle().rules->id != contracts::portal_rules || !be.bound_protocol(bundle().protocol)))
+                invalid("inactive or incompatible bound inventory");
             if (be.spawner && bundle().rules->id != contracts::portal_rules) invalid("inactive spawner");
             if (!be.valid_cooldown(contracts::has_player_rules(bundle().rules->id))) invalid("block entity cooldown");
         }
@@ -297,12 +416,23 @@ void StrictWorld::restore(const WorldDump& state) {
     for (const auto& t : state.tickets)
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(t.dimension)) || !tickets.restore(t, bundle().limits))
             invalid("ticket");
-    for (const auto& p : state.players)
-        if (!valid_inventory(p) || !inventories.emplace(p.player, p).second) invalid("player inventory");
+    std::set<contracts::EntityId> customers;
+    for (const auto& p : state.players) {
+        if (!p.valid_merchant(bundle()) || (p.merchant.read().open() &&
+            !customers.insert(p.merchant.read().target).second)) invalid("invalid merchant session");
+        if (!p.statistics.empty() && (bundle().rules->id != contracts::portal_rules || p.player == contracts::PlayerKey{} ||
+                                      !p.statistics.valid(bundle().protocol)))
+            invalid("incompatible player statistics");
+        if (!p.profile.empty() && (bundle().rules->id != contracts::portal_rules || !p.valid_profile()))
+            invalid("incompatible player profile");
+        if (!p.knowledge.empty() && (bundle().rules->id != contracts::portal_rules || p.player == contracts::PlayerKey{}))
+            invalid("incompatible player knowledge");
+        if (!p.valid_extra_equipment(bundle()) || !valid_inventory(p) || !inventories.emplace(p.player, p).second) invalid("player inventory");
+    }
     if (state.last_map_id < -1) invalid("last map id");
     for (const auto& m : state.maps)
         if (m.id < 0 || m.id > state.last_map_id || m.scale > gameplay::max_map_scale ||
-            !contracts::valid_dimension(static_cast<std::uint8_t>(m.dimension)) || m.colors.size() != gameplay::map_pixels ||
+            !contracts::valid_dimension(static_cast<std::uint8_t>(m.dimension)) || !m.valid_markers() || m.colors.size() != gameplay::map_pixels ||
             !maps.emplace(m.id, m).second) invalid("map");
 }
 

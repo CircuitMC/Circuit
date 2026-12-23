@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "inventory_line.hpp"
 #include "avatar.hpp"
 #include "command_error.hpp"
+#include "command_point.hpp"
 #include "data_command.hpp"
 #include "command_feedback.hpp"
 #include "../server/command_target.hpp"
+#include "entity_data.hpp"
 #include "../server/server_data.hpp"
 #include "../server/container_command.hpp"
 #include "../server/item_predicate.hpp"
@@ -55,7 +58,7 @@ struct ClearRequest {
 
 std::expected<ClearRequest, CommandError> parse_clear(std::string_view text, Fields args, bool modern,
                                                       const protocol::ContentTables& tables,
-                                                      const server::ServerData* data, const protocol::ComponentContext* context) {
+                                                      const data::DataPacks* packs, const protocol::ComponentContext* context) {
     const auto at = [&](std::size_t i) -> std::size_t { return args[i].data() - text.data(); };
     const auto unexpected = [&](std::size_t i) {
         return std::unexpected(CommandError{translated("command.unknown.argument"), i});
@@ -80,7 +83,7 @@ std::expected<ClearRequest, CommandError> parse_clear(std::string_view text, Fie
         auto message = translated(std::string(error.key), error.name.empty() ? Tag{} : strings({error.name}));
         return std::unexpected(CommandError{std::move(message), at(2) + error.offset});
     }
-    const auto filter = predicate->bind(data && data->packs ? &*data->packs : nullptr, context);
+    const auto filter = predicate->bind(packs, context);
     if (!filter)
         return std::unexpected(CommandError{translated("arguments.item.tag.unknown", strings({predicate->tag})),
                                             at(2) + consumed});
@@ -132,14 +135,6 @@ std::expected<Quantity, CommandError> read_item(std::string_view text, std::size
     }
     return Quantity{std::move(parsed->stack), count};
 }
-
-struct Replacement {
-    Slot destination;
-    ItemStack stack{};
-    std::string_view source{};
-    Slot origin{};
-    Fields block{}, target{};
-};
 
 std::expected<Replacement, CommandError> parse(std::string_view text, Fields args, bool modern,
                                                const protocol::ContentTables& tables, const server::Wire* wire,
@@ -287,10 +282,47 @@ Tag item_label(const ItemStack& stack, bool modern, const protocol::ContentTable
 }
 } // namespace
 
+std::optional<Replacement> replacement_line(std::string_view line, Fields args, const server::Wire& wire,
+                                            bool read_container, bool write_container) {
+    const auto* tables = protocol::ContentTables::for_protocol(wire.protocol());
+    if (!tables) return {};
+    auto parsed = parse(line, args, wire.protocol() == 772, *tables, &wire, read_container, write_container);
+    if (!parsed) return {};
+    return std::move(*parsed);
+}
+
+std::optional<InventoryLine> inventory_line(std::string_view line, const server::Wire& wire, const data::DataPacks* packs) {
+    const auto args = server::command_words(line);
+    const auto* tables = protocol::ContentTables::for_protocol(wire.protocol());
+    if (!tables || args.empty()) return {};
+    if (args.front() == "give" && args.size() >= 3) {
+        auto item = read_item(line, args[2].data() - line.data(), INT32_MAX, *tables, wire);
+        if (!item || item->count > 100 * (item->stack.empty() ? 1 : items::max_stack(item->stack))) return {};
+        if (!item->stack.empty()) item->stack.count = 1;
+        return InventoryLine{std::move(item->stack), {}, item->count};
+    }
+    if (args.front() == "clear") {
+        auto filter = parse_clear(line, args, wire.protocol() == 772, *tables, packs, &wire.component_context());
+        if (filter) return InventoryLine{{}, std::move(filter->matcher), filter->limit};
+    }
+    return {};
+}
+
 void Sessions::replace_slot(const Player& player, std::uint8_t slot, const ItemStack& stack) {
-    const auto admission = commands_.admit(SetPlayerSlot{player.key(), slot, stack}, player.dimension).value();
+    const bool extra = slot >= extra_equipment_first;
+    const bool ender = slot >= ender_first && slot < ender_first + ender_slots;
+    const auto admission = commands_.admit(SetPlayerSlot{player.key(), slot, stack, extra, ender}, player.dimension).value();
     actions_.emplace(admission, Action{.id = player.id, .replace_slot = slot});
-    if (config_.tool_seed) {
+    if (extra) {
+        auto& client = clients_.at(player.id);
+        auto& old = client.hands(admission).extra_equipment.at(slot - extra_equipment_first);
+        if (client.avatar && !stack.empty() && !old.same_kind(stack)) {
+            auto& change = client.avatar->equipment_uses[admission];
+            change.target = slot;
+            change.changes.push_back({slot, old, stack});
+        }
+        old = stack;
+    } else if (!ender && config_.tool_seed) {
         auto& client = clients_.at(player.id);
         client.hands(admission).slots[slot] = stack;
         if (slot >= hotbar_first) client.pending_wear.slots[slot - hotbar_first] = {};
@@ -307,7 +339,7 @@ void Sessions::refresh_result(net::ConnId id, net::Outbox& out) {
 
 void Sessions::clear_command(Player& sender, std::string_view text, Fields args,
                              const runtime::Engine& engine, net::Outbox& out) {
-    if (!config_.allow_local_commands || !offline_roster(sender) || illegal_chat_text(text)) return;
+    if (permission(sender) < 2 || !current_roster(sender) || illegal_chat_text(text)) return;
     const bool modern = bundle_.protocol == 772;
     const auto fail = [&](const CommandError& error) {
         const auto reply = diagnostic(text, error, modern);
@@ -317,7 +349,7 @@ void Sessions::clear_command(Player& sender, std::string_view text, Fields args,
     const auto unavailable = [&](std::string message) {
         out.send(sender.id, wire_.system_chat(protocol::nbt::colored_text(std::move(message), "red")));
     };
-    const auto filter = parse_clear(text, args, modern, tables_, config_.data.get(),
+    const auto filter = parse_clear(text, args, modern, tables_, config_.data && config_.data->packs ? &*config_.data->packs : nullptr,
                                     bundle_.rules->id == portal_rules ? &wire_.component_context() : nullptr);
     if (!filter) return fail(filter.error());
     const std::string_view token = args.size() == 1 ? "@s" : args[1];
@@ -337,7 +369,7 @@ void Sessions::clear_command(Player& sender, std::string_view text, Fields args,
     for (auto key : targets) {
         const auto id = online_.at({key.hi, key.lo});
         const auto& player = players_.at(id);
-        if (!offline_roster(player)) return fail({translated("argument.entity.notfound.player")});
+        if (!current_roster(player)) return fail({translated("argument.entity.notfound.player")});
         const auto inventory = command_inventory(player, engine);
         if (!inventory) return unavailable("Player inventory is not yet available.");
         if (inventory->drag_stage || inventory->viewing || clients_.at(id).window ||
@@ -349,10 +381,12 @@ void Sessions::clear_command(Player& sender, std::string_view text, Fields args,
         // A positive limit applies separately to every target. Inventory
         // order starts with the hotbar, unlike the player's menu slots.
         int remaining = filter->limit;
-        for (int slot = 0; slot <= 40; ++slot) {
+        const bool extra = modern && avatars() && bundle_.rules->id == portal_rules;
+        for (int slot = 0; slot <= (extra ? 42 : 40); ++slot) {
             const auto index = static_cast<std::uint8_t>(slot < 9 ? hotbar_first + slot :
-                                slot < 36 ? slot : slot < 40 ? 44 - slot : offhand_slot);
-            const auto& stack = inventory->slots[index];
+                                slot < 36 ? slot : slot < 40 ? 44 - slot :
+                                slot == 40 ? offhand_slot : extra_equipment_first + slot - 41);
+            const auto& stack = slot > 40 ? inventory->extra_equipment[slot - 41] : inventory->slots[index];
             if (!filter->matcher.matches(stack)) continue;
             if (!filter->limit) {
                 total += stack.count;
@@ -405,9 +439,88 @@ void Sessions::clear_command(Player& sender, std::string_view text, Fields args,
     player_notices_.push_back(std::move(notice));
 }
 
+void Sessions::loot_command(Player& sender, std::string_view text, Fields args, net::Outbox& out) {
+    if (permission(sender) < 2 || !current_roster(sender) || illegal_chat_text(text) ||
+        !config_.data || !config_.data->game || bundle_.rules->id != portal_rules) return;
+    const auto fail = [&](CommandError error) {
+        const auto reply = diagnostic(text, error, bundle_.protocol == 772);
+        out.send(sender.id, wire_.system_chat(reply.message));
+        if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
+    };
+    const auto wrong = [&](std::size_t index) {
+        if (index >= args.size()) return fail({translated("command.unknown.command"), text.size()});
+        fail({translated("command.unknown.argument"), static_cast<std::size_t>(args[index].data() - text.data())});
+    };
+    using Mode = LootGrant::Mode;
+    LootGrant body{sender.key()};
+    if (args.size() < 2) return wrong(1);
+    std::size_t i = 2;
+    if (args[1] == "give") {
+        if (args.size() <= i) return wrong(i);
+        body.mode = Mode::give;
+        const auto group = args[i++];
+        body.recipients = server::select_command_audience(group, sender.key(), command_roster(group), selector_scores(group));
+        if (body.recipients.empty()) return fail({translated("argument.entity.notfound.player")});
+        for (const auto key : body.recipients) {
+            const auto& recipient = players_.at(online_.at({key.hi, key.lo}));
+            if (!current_roster(recipient) || recipient.dimension != sender.dimension)
+                return fail({translated("argument.entity.notfound.player")});
+        }
+    } else if (args[1] == "spawn" || args[1] == "insert") {
+        body.mode = args[1] == "spawn" ? Mode::spawn : Mode::insert;
+        const auto point = command_point(args.subspan(i), sender.position, sender.yaw, sender.pitch, body.mode == Mode::spawn);
+        if (!point || !within_border(*point) || point->y < -30'000'000 || point->y >= 30'000'000) return wrong(i);
+        body.destination = *point;
+        i += 3;
+    } else return wrong(1);
+    if (i >= args.size() || args[i] != "loot") return wrong(i);
+    ++i;
+    if (args.size() != i + 1) return wrong(std::min(i + 1, args.size()));
+    auto id = args[i];
+    if (id.starts_with(':')) id.remove_prefix(1);
+    auto& table = body.tables.emplace_back(id.contains(':') ? std::string(id) : "minecraft:" + std::string(id));
+    if (!valid_storage_id(table)) return wrong(i);
+    if (!config_.data->game->reward_tables.contains(table)) {
+        return fail({translated("argument.resource_or_id.no_such_element", strings({table, "minecraft:loot_table"})),
+                     static_cast<std::size_t>(args[i].data() - text.data())});
+    }
+    if (!body.valid() || !commands_.can_admit(1)) return fail({Tag::string("Cannot queue loot command.")});
+    Action request{sender.id};
+    request.loot_reply = body.mode;
+    if (body.mode == Mode::insert) request.loot_at = block_of(body.destination);
+    admit(std::move(body), std::move(request));
+}
+
+Tag loot_success(std::uint32_t count, const ItemStack& single, const protocol::ContentTables& tables,
+                 const server::Wire& wire) {
+    const bool modern = wire.protocol() == 772;
+    if (count != 1) return numeric_arguments("commands.drop.success.multiple", {static_cast<int>(count)}, modern);
+    if (single.empty()) throw std::logic_error("empty loot result stack");
+    auto arguments = Tag::list(TagType::compound);
+    arguments.push(wrapped(Tag::int_(single.count)));
+    arguments.push(item_label(single, modern, tables, &wire));
+    return translated("commands.drop.success.single", std::move(arguments));
+}
+
+void Sessions::loot_reply(net::ConnId sender, const TraceRecord* result, const runtime::Engine& engine,
+                          std::optional<BlockPos> target, net::Outbox& out) {
+    const bool modern = bundle_.protocol == 772;
+    Tag message;
+    if (!result) {
+        if (target) message = red_line(numeric_arguments("commands.item.target.not_a_container",
+                                                       {target->x, target->y, target->z}, modern));
+        else message = red_line(translated("commands.generic.failed"));
+    } else if (result->a == 1) {
+        const auto* item = engine.granted_item(result->key);
+        if (!item || item->empty() || item->count != result->c) throw std::logic_error("missing loot result stack");
+        message = loot_success(1, *item, tables_, wire_);
+    } else message = loot_success(static_cast<std::uint32_t>(result->a), {}, tables_, wire_);
+    out.send(sender, wire_.system_chat(message));
+}
+
 void Sessions::give_command(Player& sender, std::string_view text, Fields args,
                             const runtime::Engine& engine, net::Outbox& out) {
-    if (!config_.allow_local_commands || !offline_roster(sender) || illegal_chat_text(text)) return;
+    if (permission(sender) < 2 || !current_roster(sender) || illegal_chat_text(text)) return;
     const bool modern = bundle_.protocol == 772;
     const auto fail = [&](const CommandError& error) {
         const auto response = diagnostic(text, error, modern);
@@ -445,7 +558,7 @@ void Sessions::give_command(Player& sender, std::string_view text, Fields args,
     for (auto key : targets) {
         const auto id = online_.at({key.hi, key.lo});
         const auto& player = players_.at(id);
-        if (!offline_roster(player)) return missing();
+        if (!current_roster(player)) return missing();
         if (stack.empty()) continue;
         auto inventory = command_inventory(player, engine);
         if (!inventory || player.held >= 9 || clients_.at(id).window || inventory->viewing ||
@@ -499,7 +612,7 @@ void Sessions::give_command(Player& sender, std::string_view text, Fields args,
 
 void Sessions::item_command(Player& sender, std::string_view text, Fields args,
                             const runtime::Engine& engine, net::Outbox& out) {
-    if (!config_.allow_local_commands || !offline_roster(sender) || illegal_chat_text(text)) return;
+    if (permission(sender) < 2 || !current_roster(sender) || illegal_chat_text(text)) return;
     const bool modern = bundle_.protocol == 772;
     const auto fail = [&](const CommandError& error) {
         const auto response = diagnostic(text, error, modern);
@@ -517,7 +630,7 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
             block_of(sender.position), bundle_, {}, game_rules_, engine, 0,
             !prefix_ && published_ == engine.time() ? std::optional{settled_admission_} : std::nullopt,
             peer.correction || peer.moving || peer.awaiting_resume || sender.awaiting_position,
-            sender.dimension, nullptr, {config_.allow_local_commands, sender.profile.name, roster}};
+            sender.dimension, nullptr, {permission(sender) >= 2, sender.profile.name, roster}};
     };
     if (args.front() == "data") {
         if (args.size() >= 3 && args[2] == "storage" && config_.command_help &&
@@ -528,11 +641,24 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
         if (args.size() >= 4 && args[1] == "get" && args[2] == "entity" &&
             config_.command_help && player_data_commands(*config_.command_help)) {
             const auto target = args[3];
+            if (entity_data_commands(*config_.command_help)) {
+                auto actor = resolve_data_entity(target, sender.position, command_source({}), commands_, tables_);
+                if (actor) {
+                    if (!*actor) return fail({translated("argument.entity.notfound.entity")});
+                    auto reply = entity_data_query(args.subspan(4), **actor, bundle_, tables_, wire_, palette());
+                    out.send(sender.id, wire_.system_chat(reply));
+                    return;
+                }
+                using Error = server::EntityTargetError;
+                if (actor.error() == Error::too_many) return fail({translated("argument.entity.toomany"), 0});
+                if (actor.error() == Error::unavailable) return unavailable("Entity data is not yet available.");
+                if (actor.error() == Error::invalid) return unavailable("Unsupported entity selector.");
+            }
             if (target.starts_with('@') && !server::valid_player_selector(target, false) &&
                 server::valid_player_selector(target, true))
                 return fail({translated("argument.entity.toomany"), 0});
             auto* player = command_target(sender, target);
-            if (!player || !offline_roster(*player)) return fail({translated("argument.entity.notfound.entity")});
+            if (!player || !current_roster(*player)) return fail({translated("argument.entity.notfound.entity")});
             const auto inventory = command_inventory(*player, engine);
             const auto& client = clients_.at(player->id);
             if (!inventory || client.window || inventory->drag_stage || inventory->viewing)
@@ -569,7 +695,8 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
     };
     const auto busy = [&] { return unavailable("Player inventory is not yet available."); };
 
-    const auto context = command_source(roster);
+    auto context = command_source(roster);
+    if (config_.data) context.inventory_data = config_.data->game.get();
     const auto block_error = [&](const server::CommandSource::ItemError& error, int slot) {
         if (error.key.empty()) return unavailable("Block position or inventory is unavailable.");
         const auto key = std::string(error.key);
@@ -582,14 +709,16 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
     // Take a single committed copy before admitting a write, even when
     // the same slot occurs on both sides.
     auto& stack = request->stack;
+    std::optional<ResolveLoot> opens;
     if (!request->block.empty()) {
         const auto slot = request->origin.number;
         auto copied = server::resolve_container_slot(request->block, slot, context, commands_, false);
         if (!copied) return block_error(copied.error(), slot);
         stack = std::move(copied->stack);
+        opens = copied->opens;
     } else if (!request->source.empty()) {
         auto* source = command_target(sender, request->source);
-        if (!source || !offline_roster(*source)) return missing();
+        if (!source || !current_roster(*source)) return missing();
         if (!ready(*source)) return busy();
         const auto inv = command_inventory(*source, engine);
         if (!inv || inv->drag_stage || inv->viewing) return busy();
@@ -617,29 +746,38 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
         for (auto value : {pos.x, pos.y, pos.z}) arguments.push(wrapped(Tag::int_(value)));
         arguments.push(item_label(stack, modern, tables_, wire));
         auto reply = wire_.system_chat(translated("commands.item.block.set.success", std::move(arguments)));
-        const auto id = commands_.admit(InsertItem{pos, static_cast<std::uint8_t>(slot), stack, true}, sender.dimension);
-        if (!id) return unavailable("Cannot queue the container change.");
-        player_notices_.push_back({*id, *id, sender.id, std::move(reply), PlayerNotice::Kind::item});
+        const auto first = commands_.next_admission();
+        const InsertItem write{pos, static_cast<std::uint8_t>(slot), stack, true};
+        if (opens && opens->pos != pos) {
+            // The source read and the destination assignment are one
+            // admission group. A same-chest write opens its own source.
+            if (!commands_.can_admit(2)) return unavailable("Command queue is full.");
+            auto staged = commands_;
+            if (!staged.admit(*opens, sender.dimension) || !staged.admit(write, sender.dimension))
+                return unavailable("Cannot queue the container change.");
+            commands_ = std::move(staged);
+        } else if (!commands_.admit(write, sender.dimension)) return unavailable("Cannot queue the container change.");
+        player_notices_.push_back({first, commands_.next_admission() - 1, sender.id, std::move(reply), PlayerNotice::Kind::item});
         return;
     }
 
     const auto player = [&](PlayerKey key) -> const Player& { return players_.at(online_.at({key.hi, key.lo})); };
     for (const auto key : targets) {
         const auto& target = player(key);
-        if (!offline_roster(target)) return missing();
+        if (!current_roster(target)) return missing();
         if (!ready(target)) return busy();
     }
     const auto slot = request->destination;
-    if (slot.number >= 200 && slot.number < 200 + ender_slots)
-        return unavailable("Cannot replace items in an ender chest.");
+    if (slot.number >= 200 && slot.number < 200 + ender_slots && bundle_.rules->id != portal_rules)
+        return unavailable("Ender chest writes require v15.");
     const auto single = targets.size() == 1;
     auto arguments = Tag::list(TagType::compound);
-    if (!slot.index(0) || !slot.allows(stack)) {
+    if (!slot.index(0) || !slot.allows(stack) || (slot.extra && (!avatars() || bundle_.rules->id != portal_rules))) {
         arguments.push(item_label(stack, modern, tables_, wire));
         arguments.push(wrapped(Tag::int_(slot.number)));
         return fail({translated("commands.item.target.no_changed.known_item", std::move(arguments))});
     }
-    if (!commands_.can_admit(targets.size())) return unavailable("Command queue is full.");
+    if (!commands_.can_admit(targets.size() + opens.has_value())) return unavailable("Command queue is full.");
     arguments.push(single ? display_name(player(targets.front()), modern) :
                             wrapped(Tag::int_(static_cast<int>(targets.size()))));
     arguments.push(item_label(stack, modern, tables_, wire));
@@ -648,6 +786,7 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
     reply.set("translate", Tag::string(single ? "commands.item.entity.set.success.single" :
                                                  "commands.item.entity.set.success.multiple"));
     const auto first = commands_.next_admission();
+    if (opens && !commands_.admit(*opens, sender.dimension)) return unavailable("Cannot open the source inventory.");
     for (const auto key : targets) {
         const auto& target = player(key);
         replace_slot(target, *slot.index(target.held), stack);

@@ -263,7 +263,8 @@ std::expected<std::optional<WorldDirectory::Manifest>, std::string> WorldDirecto
 
 std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& name, const std::string& sha, bool& unsupported,
                                                            detail::ColumnIndex& columns, std::set<std::string>& damaged,
-                                                           const TerrainLoader& terrain) const {
+                                                           const TerrainLoader& terrain,
+                                                           const StructureLoader& structures) const {
     columns.clear();
     const auto data = fs_.read_file(root_ / name);
     if (!data) return std::unexpected(data.error());
@@ -279,7 +280,7 @@ std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& n
     }
     const auto file = *parse_checkpoint(name);
     auto c = indexed ? detail::load_columns(fs_, root_, file.generation, *data, expected_namespace_ ? expected : detail::legacy_format,
-                                             columns, unsupported, damaged, terrain)
+                                             columns, unsupported, damaged, terrain, structures)
                      : detail::decode_header(*data, {}, true, &unsupported);
     if (c && c->state.entity_namespace != expected_namespace_) {
         unsupported = true;
@@ -434,12 +435,14 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
     return {};
 }
 
-std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover(const TerrainLoader& terrain) {
+std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover(
+    const TerrainLoader& terrain, const StructureLoader& structures) {
     std::lock_guard lock(mutex_);
-    return recover_locked(terrain);
+    return recover_locked(terrain, structures);
 }
 
-std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_locked(const TerrainLoader& terrain) {
+std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_locked(
+    const TerrainLoader& terrain, const StructureLoader& structures) {
     const auto warning = finish_preparation();
     if (auto ok = acquire(); !ok) return std::unexpected(ok.error());
     // Until recovery succeeds, neither an old writer nor a checkpoint may
@@ -469,14 +472,14 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     // Never roll an explicitly upgraded world back to a legacy checkpoint.
     bool unsupported = false;
     detail::ColumnIndex columns;
-    auto base = load(m.checkpoint, m.checkpoint_sha, unsupported, columns, damaged, terrain);
+    auto base = load(m.checkpoint, m.checkpoint_sha, unsupported, columns, damaged, terrain, structures);
     if (unsupported) return std::unexpected(base.error());
     bool fallback = false;
     if (!base) {
         r.notes.push_back(std::format("current checkpoint unusable: {}", base.error()));
         damaged.insert(m.checkpoint);
         if (m.previous.empty()) return std::unexpected(std::format("no usable checkpoint: {}", base.error()));
-        base = load(m.previous, m.previous_sha, unsupported, columns, damaged, terrain);
+        base = load(m.previous, m.previous_sha, unsupported, columns, damaged, terrain, structures);
         if (!base) return std::unexpected(std::format("no usable checkpoint: {}", base.error()));
         r.notes.push_back(std::format("continuing from the previous checkpoint {}", m.previous));
         fallback = true;

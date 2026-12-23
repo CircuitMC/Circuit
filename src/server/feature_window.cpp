@@ -1,0 +1,478 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "feature_program.hpp"
+#include "feature_trees.hpp"
+#include "biome_zoom.hpp"
+#include "density_json.hpp"
+#include <circuit/gameplay/block_registry.hpp>
+#include <circuit/gameplay/world_types.hpp>
+#include <circuit/gameplay/physics.hpp>
+#include <circuit/protocol/codec.hpp>
+#include <algorithm>
+#include <mutex>
+
+namespace circuit::server::features {
+namespace {
+using namespace density_json;
+namespace registry = gameplay::registry;
+
+Block converted(std::uint32_t raw) {
+    if (auto type = gameplay::physics::modeled_state_of(raw)) return *type;
+    return Block::registered(raw);
+}
+
+bool in_world(Chunk pos) {
+    constexpr int edge = contracts::world_border / 16;
+    return pos.x >= -edge && pos.x < edge && pos.z >= -edge && pos.z < edge;
+}
+
+bool soft(std::string_view name) {
+    return name == "short_grass" || name == "tall_grass" || name == "fern" || name == "large_fern" ||
+           name == "snow" || name == "vine" || name == "dead_bush" || name == "bush" ||
+           name == "seagrass" || name == "tall_seagrass" || name == "fire" || name == "soul_fire" ||
+           name == "glow_lichen" || name == "hanging_roots" || name == "leaf_litter" || name == "pale_hanging_moss";
+}
+
+} // namespace
+
+Slot Materials::add(Block block, bool generated) {
+    const auto raw = gameplay::physics::registry_state_of(block);
+    const auto key = raw ? registry::block_of(*raw) : std::nullopt;
+    if (!key || (!generated && !registry::block_entity_type(*raw).empty()))
+        unsupported("feature material requires an object");
+    objects |= !registry::block_entity_type(*raw).empty();
+    const auto it = std::ranges::find(states, block);
+    if (it != states.end()) return static_cast<Slot>(it - states.begin());
+    if (states.size() == Terrain::material_limit)
+        unsupported("feature material or palette capacity");
+    const auto name = registry::game_name(*key);
+    const Slot id = static_cast<Slot>(states.size());
+    const bool water = block.is(gameplay::BlockType::water) || gameplay::waterlogged_block(block) ||
+                       name == "bubble_column" || name == "seagrass" || name == "tall_seagrass" ||
+                       name == "kelp" || name == "kelp_plant";
+    const bool solid = registry::motion_blocking(*raw) && name != "water" && name != "lava" &&
+                       name != "bubble_column" && name != "seagrass" && name != "tall_seagrass" &&
+                       name != "kelp" && name != "kelp_plant";
+    slots.push_back({block, *raw, name, block.is_air(), water, gameplay::is_lava(block), solid,
+                 name.ends_with("_leaves"), block.is_air() || soft(name) || name == "water" || name == "lava"});
+    states.push_back(block);
+    return id;
+}
+
+Slot Materials::add(std::string_view release, std::string_view name, std::span<const registry::Property> properties) {
+    const auto key = registry::find_block(release, name);
+    const auto raw = key ? registry::state_of(*key, properties) : std::nullopt;
+    if (!raw) unsupported("unknown feature state");
+    return add(converted(*raw));
+}
+
+Slot Materials::special(std::string_view release, std::string_view name, std::span<const registry::Property> properties) {
+    const auto key = registry::find_block(release, name);
+    const auto raw = key ? registry::state_of(*key, properties) : std::nullopt;
+    if (!raw || registry::block_entity_type(*raw).empty()) unsupported("unavailable object material");
+    return add(converted(*raw), true);
+}
+
+Slot Materials::add(std::string_view release, const Json& data) {
+    const auto& name = text(data, "Name");
+    std::vector<registry::Property> properties;
+    const auto* props = data.find("Properties");
+    if (data.members().size() != (props ? 2u : 1u)) unsupported("feature block state");
+    if (props) {
+        if (props->kind() != Kind::object || props->members().size() > 32) unsupported("feature properties");
+        for (const auto& entry : props->members())
+            properties.emplace_back(entry.first, text(*props, entry.first));
+    }
+    return add(release, name, properties);
+}
+
+Slot Materials::alter(Slot value, std::string_view key, std::string_view property) {
+    const auto raw = slots[value].raw;
+    auto props = registry::properties(raw);
+    auto match = std::ranges::find(props, key, &registry::Property::first);
+    if (match == props.end()) unsupported("missing generated property");
+    match->second = property;
+    const auto changed = registry::state_of(*registry::block_of(raw), props);
+    if (!changed) unsupported("invalid generated property");
+    return add(converted(*changed));
+}
+
+int Window::tile(Chunk pos) const {
+    const int x = pos.x - source.x, z = pos.z - source.z;
+    return x < -1 || x > 1 || z < -1 || z > 1 || !in_world(pos) ? -1 : (z + 1) * 3 + x + 1;
+}
+
+void Window::consume() {
+    if (--remaining_ < 0) throw std::invalid_argument("decoration exceeded its per-source operation limit");
+}
+
+int Window::cell(Site site) const {
+    return (site.y - plan.shape.min_y) * 256 + (site.z & 15) * 16 + (site.x & 15);
+}
+
+bool Window::inside(Site p) const {
+    return plan.shape.contains_y(p.y) && tile(contracts::chunk_of(p)) >= 0;
+}
+
+Window::Window(const Program& program, Chunk center, Terrain::Cells initial)
+    : plan(program), source(center) {
+    if (initial.size() != static_cast<std::size_t>(plan.shape.height) * 256)
+        throw std::invalid_argument("wrong number of flat structure cells");
+    tiles_[4].cells = std::move(initial);
+}
+
+Terrain::Cells& Window::column(Chunk pos, int index) {
+    auto& cells = tiles_[index].cells;
+    if (cells.empty()) {
+        if (!plan.ground) throw std::logic_error("flat piece crossed its owner column");
+        cells = plan.ground->column(pos);
+    }
+    return cells;
+}
+
+Slot Window::get(Site pos) {
+    const auto chunk = contracts::chunk_of(pos);
+    const int i = tile(chunk);
+    if (!plan.shape.contains_y(pos.y) || i < 0) return 0;
+    return column(chunk, i)[cell(pos)];
+}
+
+const Material& Window::at(Site pos) { return plan.materials[get(pos)]; }
+
+bool Window::put(Site pos, Slot slot, bool fluid) {
+    const auto chunk = contracts::chunk_of(pos);
+    const int i = tile(chunk);
+    if (i < 0 || !plan.shape.contains_y(pos.y)) return false;
+    const int offset = cell(pos);
+    auto& current = column(chunk, i)[offset];
+    if (current == slot && !fluid) return false;
+    consume();
+    current = slot;
+    changes_[i].push_back({offset, slot, fluid});
+    return true;
+}
+
+bool Window::stamp(Site pos, Slot slot) {
+    if (!inside(pos)) return false;
+    const auto chunk = contracts::chunk_of(pos);
+    const int i = tile(chunk);
+    const int offset = cell(pos);
+    consume();
+    column(chunk, i)[offset] = slot;
+    changes_[i].push_back({offset, slot, Change::structural});
+    return true;
+}
+
+void Window::resident(gameplay::Entity actor) {
+    if (!plan.residents || !contracts::within_border(actor.position) ||
+        !plan.shape.contains_position_y(actor.position.y) || !inside(contracts::block_of(actor.position)))
+        throw std::invalid_argument("feature entity outside decoration window");
+    if (changes_.residents.size() >= 4096) throw std::invalid_argument("too many generated residents");
+    consume();
+    changes_.residents.emplace_back(std::make_shared<const gameplay::Entity>(std::move(actor)));
+}
+
+bool Window::install(Site pos, Slot slot, gameplay::BlockEntity value) {
+    if (!inside(pos)) return false;
+    if (changes_.objects.size() >= 4096) throw std::invalid_argument("too many generated objects");
+    const auto& material = plan.materials[slot];
+    if (!material.block.is(value.kind) || registry::block_entity_type(material.raw).empty())
+        throw std::invalid_argument("wrong block for generated object");
+    consume();
+    const auto chunk = contracts::chunk_of(pos);
+    const int index = tile(chunk);
+    const int offset = cell(pos);
+    column(chunk, index)[offset] = slot;
+    changes_[index].push_back({offset, slot, static_cast<std::uint16_t>(2 + changes_.objects.size())});
+    changes_.objects.emplace_back(std::make_shared<const gameplay::BlockEntity>(std::move(value)));
+    return true;
+}
+
+int Window::top(Site pos, Surface surface) {
+    const auto chunk = contracts::chunk_of(pos);
+    const int i = tile(chunk);
+    if (i < 0) return plan.shape.min_y;
+    const auto& data = column(chunk, i);
+    int p = (pos.z & 15) * 16 + (pos.x & 15) + (plan.shape.height - 1) * 256;
+    for (int y = plan.shape.height; y > 0; --y, p -= 256) {
+        const auto& m = plan.materials[data[p]];
+        if (m.air) continue;
+        if (surface == Surface::world ||
+            (surface == Surface::ocean ? m.solid :
+             (m.solid || m.fluid()) && (surface == Surface::motion || !m.leaves)))
+            return plan.shape.min_y + y;
+    }
+    return plan.shape.min_y;
+}
+
+Slot Window::biome(Site pos) {
+    if (!plan.biomes.field) return 0;
+    const auto chunk = contracts::chunk_of(pos);
+    const int index = tile(chunk);
+    if (index < 0) return 0;
+    auto& window = tiles_[index].biomes;
+    if (window.empty()) window = plan.biomes.window(chunk);
+    const int y = std::clamp(pos.y, plan.shape.min_y, plan.shape.min_y + plan.shape.height - 1);
+    return block_biome(chunk, plan.shape, plan.hash, window, pos.x & 15, y, pos.z & 15);
+}
+
+bool Window::active(const Mask& mask) {
+    if (!plan.biomes.field) return mask.test(0);
+    if (mask.count() == plan.biomes.field->palette().size()) return true;
+    for (int i = 0; i < 9; ++i) {
+        const Chunk chunk{source.x + i % 3 - 1, source.z + i / 3 - 1};
+        if (!in_world(chunk)) continue;
+        auto& ids = tiles_[i].included;
+        if (!ids) {
+            ids.emplace();
+            for (Slot id : plan.biomes.field->column(chunk)) ids->set(id);
+        }
+        if ((*ids & mask).any()) return true;
+    }
+    return false;
+}
+
+Json Compiler::resource(std::string_view type, const std::string& name) const {
+    const auto* files = packs.resources(type);
+    if (!files || !protocol::valid_identifier(name) || name.size() > 256) unsupported(type);
+    const auto found = files->find(name);
+    if (found == files->end() || found->second.size() > 256 * 1024) unsupported(name);
+    const auto parsed = Json::parse(found->second);
+    if (!parsed || parsed->kind() != Kind::object) unsupported(name);
+    return *parsed;
+}
+
+namespace {
+// Cache complete proposals by source. The key never depends on which
+// target first asked for them. Shared ownership survives eviction, and
+// a miss does not hold the lock while reading another generation stage.
+class Pass {
+    struct Cached {
+        Chunk key;
+        std::shared_ptr<const Edits> edits;
+    };
+    mutable std::array<Cached, 64> cache_{};
+    mutable std::mutex mutex_;
+    Program plan_;
+
+    std::shared_ptr<const Edits> proposals(Chunk src) const {
+        auto& item = cache_[(src.x & 7) + 8 * (src.z & 7)];
+        {
+            const std::lock_guard lock(mutex_);
+            if (item.edits && item.key == src) return item.edits;
+        }
+        Window window(plan_, src);
+        for (const auto& entry : plan_.placements) {
+            if (!window.active(entry.active)) continue;
+            Stream rng{gameplay::decoration::stream(plan_.seed, plan_.factors, src.x, src.z, entry.step, entry.index)};
+            entry.action(window, contracts::chunk_origin(src, plan_.shape.min_y), rng);
+        }
+        auto result = std::make_shared<const Edits>(window.finish());
+        const std::lock_guard lock(mutex_);
+        item = {src, result};
+        return result;
+    }
+public:
+    explicit Pass(Program plan) : plan_(std::move(plan)) {}
+    void fluids(Chunk dest, Terrain::FluidUpdates& out) const {
+        const auto base = contracts::chunk_origin(dest, plan_.shape.min_y);
+        for (int i = 0; i < 9; ++i) {
+            const Chunk source{dest.x + i % 3 - 1, dest.z + i / 3 - 1};
+            if (!in_world(source)) continue;
+            const auto edits = proposals(source);
+            for (const auto& change : (*edits)[8 - i]) {
+                if (change.detail != 1) continue;
+                const auto n = change.cell;
+                const Site site{base.x + n % 16, base.y + n / 256, base.z + n / 16 % 16};
+                out.push_back({site, plan_.materials[change.state].block});
+            }
+        }
+    }
+    void residents(Chunk dest, std::vector<gameplay::Entity>& out, std::int64_t day_time) const {
+        for (int i = 0; i < 9; ++i) {
+            const Chunk source{dest.x + i % 3 - 1, dest.z + i / 3 - 1};
+            if (!in_world(source)) continue;
+            const auto edits = proposals(source);
+            for (const auto& body : edits->residents) {
+                if (contracts::chunk_of(contracts::block_of(body->position)) != dest) continue;
+                auto& actor = out.emplace_back(*body);
+                if (plan_.at_birth) plan_.at_birth(actor, day_time);
+            }
+        }
+    }
+    void objects(Chunk dest, Terrain::BlockEntities& out) const {
+        const auto base = contracts::chunk_origin(dest, plan_.shape.min_y);
+        for (int i = 0; i < 9; ++i) {
+            const Chunk source{dest.x + i % 3 - 1, dest.z + i / 3 - 1};
+            if (!in_world(source)) continue;
+            const auto edits = proposals(source);
+            if (out.empty() && edits->objects.empty()) continue;
+            for (const auto& change : (*edits)[8 - i]) {
+                const auto n = change.cell;
+                const Site site{base.x + n % 16, base.y + n / 256, base.z + (n / 16) % 16};
+                if (plan_.materials[change.state].leaves && change.detail != Change::structural) continue;
+                if (change.detail < 2 || change.detail == Change::structural) out.erase(site);
+                else out.insert_or_assign(site, *edits->objects.at(change.detail - 2));
+            }
+        }
+    }
+    // Replay every destination in absolute source order, including the
+    // neighbouring strip used to find a leaf's nearest supporting log.
+    // The strip is built from proposals, never another generated column.
+    template<class Visit>
+    void visit(Chunk dest, Visit apply) const {
+        for (int i = 0; i < 9; ++i) {
+            const Chunk source{dest.x + i % 3 - 1, dest.z + i / 3 - 1};
+            if (!in_world(source)) continue;
+            const auto edits = proposals(source);
+            for (const auto& change : (*edits)[8 - i]) apply(change);
+        }
+    }
+
+    bool place(Slot& before, const Change& change) const {
+        const auto& table = plan_.materials;
+        const auto after = change.state;
+        if (change.detail != Change::structural && table[after].leaves &&
+            (table.logs[before] || !trees::clear(table[before]))) return false;
+        before = after;
+        return true;
+    }
+
+    void distances(Chunk dest, Terrain::Cells& cells, int low, int high) const {
+        constexpr int reach = 6;
+        constexpr int pad = reach + 1;
+        constexpr int width = 16 + pad * 2;
+        constexpr int layer = width * width;
+        constexpr std::array steps{1, -1, width, -width, layer, -layer};
+        const int first = std::max(0, low - reach);
+        const int last = std::min(plan_.shape.height - 1, high + reach);
+        const int size = layer * (last - first + 3);
+        const auto index = [first](int x, int y, int z) {
+            return (y - first + 1) * layer + (z + pad) * width + x + pad;
+        };
+        std::vector<Slot> halo(size);
+        const auto& materials = plan_.materials;
+        std::vector<int> queue;
+        for (int dz = -1; dz <= 1; ++dz)
+            for (int dx = -1; dx <= 1; ++dx) {
+                const Chunk other{dest.x + dx, dest.z + dz};
+                if (!in_world(other)) continue;
+                if (!dx && !dz) {
+                    for (int y = first; y <= last; ++y)
+                        for (int z = 0; z < 16; ++z)
+                            std::copy_n(cells.begin() + y * 256 + z * 16, 16, halo.begin() + index(0, y, z));
+                    continue;
+                }
+                const auto x0 = std::max(dx * 16, -reach), z0 = std::max(dz * 16, -reach);
+                const auto x1 = std::min(dx * 16 + 16, 16 + reach), z1 = std::min(dz * 16 + 16, 16 + reach);
+                if (plan_.wooded_ground) {
+                    const auto original = plan_.ground->column(other);
+                    for (int y = first; y <= last; ++y)
+                        for (int z = z0; z < z1; ++z)
+                            std::copy_n(original.begin() + y * 256 + (z & 15) * 16 + (x0 & 15), x1 - x0,
+                                        halo.begin() + index(x0, y, z));
+                }
+                visit(other, [&](const Change& change) {
+                    const int y = change.cell / 256;
+                    if (y < first || y > last) return;
+                    const int x = dx * 16 + (change.cell & 15), z = dz * 16 + ((change.cell >> 4) & 15);
+                    if (x >= x0 && x < x1 && z >= z0 && z < z1)
+                        place(halo[index(x, y, z)], change);
+                });
+            }
+        // The unoccupied one-cell shell terminates propagation on all
+        // six sides. Discover each leaf exactly once, by increasing cost.
+        std::vector<std::uint8_t> distance(size, 7);
+        for (int i = layer; i < size - layer; ++i) {
+            if (materials.logs[halo[i]]) {
+                queue.push_back(i);
+                distance[i] = 0;
+            }
+        }
+        for (std::size_t q = 0; q < queue.size(); ++q) {
+            const auto i = queue[q];
+            if (distance[i] == reach) continue;
+            for (const auto step : steps) {
+                const int next = i + step;
+                if (distance[next] != 7 || !materials[halo[next]].leaves) continue;
+                distance[next] = distance[i] + 1;
+                queue.push_back(next);
+            }
+        }
+        for (int y = low; y <= high; ++y)
+            for (int z = 0; z < 16; ++z)
+                for (int x = 0; x < 16; ++x) {
+                    auto& value = cells[y * 256 + z * 16 + x];
+                    if (!materials[value].leaves) continue;
+                    if (const auto it = materials.distance.find(value); it != materials.distance.end())
+                        value = it->second[distance[index(x, y, z)]];
+                }
+    }
+
+    Terrain::Cells column(Chunk dest) const {
+        auto cells = plan_.ground->column(dest);
+        int low = plan_.shape.height, high = -1;
+        visit(dest, [&](const Change& change) {
+            if (!place(cells[change.cell], change)) return;
+            if (plan_.materials[change.state].leaves) {
+                low = std::min(low, change.cell / 256);
+                high = std::max(high, change.cell / 256);
+            }
+        });
+        if (low <= high && !plan_.materials.distance.empty()) distances(dest, cells, low, high);
+        return cells;
+    }
+};
+} // namespace
+
+Program prepare_features(const contracts::VersionBundle& bundle, const Terrain::Handle& ground,
+                         const BiomeMap& biomes, std::uint64_t seed) {
+    Program plan;
+    plan.release = bundle.schema.content_release;
+    plan.seed = seed;
+    plan.shape = bundle.world;
+    plan.factors = gameplay::decoration::weights(seed);
+    plan.biomes = biomes;
+    plan.hash = hashed_world_seed(seed);
+    for (auto state : ground->palette()) {
+        const auto slot = plan.materials.add(state, true);
+        const auto& m = plan.materials[slot];
+        if (m.name.ends_with("_log") || m.name.ends_with("_wood")) plan.materials.logs.set(slot);
+        plan.wooded_ground |= m.leaves || plan.materials.logs[slot];
+    }
+    return plan;
+}
+
+Terrain::Handle apply_features(const contracts::VersionBundle& bundle, Terrain::Handle ground, Program plan) {
+    if (plan.placements.empty()) return ground;
+    plan.ground = Terrain::cache_columns(ground, 8 * 1024 * 1024);
+    auto states = std::move(plan.materials.states);
+    const bool springs = plan.springs, objects = plan.materials.objects, residents = plan.residents;
+    auto pass = std::make_shared<Pass>(std::move(plan));
+    Terrain::InitialEntities actors;
+    if (residents) actors = [pass](Chunk p, std::vector<gameplay::Entity>& out, std::int64_t day_time) {
+        pass->residents(p, out, day_time);
+    };
+    Terrain::InitialBlocks boxes;
+    if (objects) boxes = [pass](Chunk p, Terrain::BlockEntities& out) { pass->objects(p, out); };
+    Terrain::InitialFluids updates;
+    if (springs) updates = [pass](Chunk p, Terrain::FluidUpdates& out) { pass->fluids(p, out); };
+    return Terrain::with_features(bundle, std::move(ground), std::move(states),
+                                  [pass](Chunk p) { return pass->column(p); }, std::move(updates), std::move(boxes), std::move(actors));
+}
+Terrain::Handle decorate(const contracts::VersionBundle& bundle, const data::DataPacks& packs, Terrain::Handle ground,
+                         const BiomeMap& biomes, const Schedule& lists, unsigned first, unsigned last, std::uint64_t seed) {
+    if (first > last || last > lists.size()) unsupported("decoration stage range");
+    auto plan = prepare_features(bundle,ground,biomes,seed);
+    Compiler compiler{bundle, packs, plan};
+    for (unsigned step = first; step < last; ++step) {
+        unsigned index{};
+        for (auto& entry : feature_order(lists[step])) {
+            auto selected = compiler.resource("worldgen/placed_feature", entry.id);
+            auto action = compiler.placed(selected, entry.biomes);
+            plan.placements.push_back({step, index++, entry.biomes, std::move(action)});
+        }
+    }
+    return apply_features(bundle,std::move(ground),std::move(plan));
+}
+
+} // namespace circuit::server::features

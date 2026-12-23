@@ -103,6 +103,37 @@ CIRCUIT_TEST("server config bounds generator settings while allowing escaped JSO
     reject(type + generator(R"({"layers":[[[[null]]]]})"));
 }
 
+CIRCUIT_TEST("built-in noise selection requires v15, the vanilla pack and both biome reports") {
+    const std::string player = "entity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\nplayer-rules=v15\n";
+    const std::string jar = "vanilla-server-jar=worldgen.jar\n";
+    const std::string reports = "biome-reports=generated/reports\n";
+    for (auto name : {"minecraft:normal", "minecraft:large_biomes", "minecraft:amplified"}) {
+        const auto selection = std::string("level-type=") + name + '\n';
+        const auto settings = selection + player + jar + reports;
+        for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+            auto config = app::parse_config(settings + "generate-structures=false\n");
+            config.version = game;
+            require(config.bundle().rules->id == contracts::portal_rules && config.density_preset == name &&
+                    config.preset_source(name), "explicit type and resources are bound at selection");
+        }
+        reject(selection + player + jar);
+        reject(selection + player + reports);
+        reject(selection + jar + reports);
+        reject(settings + "data-pack=local\n");
+        reject(settings + "floor-y=5\n");
+        for (const std::string flag : {"", "trade_rebalance", "redstone_experiments", "minecart_improvements"}) {
+            const auto choice = flag.empty() ? settings : settings + "builtin-pack=" + flag + "\n";
+            auto c = app::parse_config(choice + "generate-structures=true\n");
+            require(c.bundle().rules->id == contracts::portal_rules && c.preset_source(name) && c.generate_structures == true,
+                    "built-in structures use the selected original archive");
+            reject(choice + "data-pack=local\n");
+        }
+        reject(settings + "builtin-pack=other\n");
+        reject(settings + generator(grass));
+    }
+    reject("level-type=minecraft:overworld\n" + player + jar + reports);
+}
+
 CIRCUIT_TEST("server config rejects ambiguous terrain and unsupported generator options") {
     const auto settings = generator(grass);
     reject(type);

@@ -7,6 +7,8 @@
 #include <span>
 
 namespace circuit::gameplay::animal {
+[[nodiscard]] std::uint8_t collar_color(std::uint8_t, std::uint8_t, std::uint64_t& state, const GameData*);
+
 
 // A proposal owns all changed fields. No borrowed reference can become
 // stale while the entities it creates are being inserted.
@@ -15,6 +17,7 @@ struct Birth {
     AnimalPayload partner_after;
     Entity calf{EntityKind::cow};
     std::optional<Entity> orb{};
+    std::optional<contracts::PlayerKey> breeder{};
 };
 
 struct CowUpdate {
@@ -40,6 +43,7 @@ enum class CowError { invalid, unsupported, duplicate, unavailable, exhausted };
 // Damage can be applied by a projectile root before or after this
 // animal's turn. Neither call advances the animal's tick.
 [[nodiscard]] bool accepts_arrow(const Entity&) noexcept;
+[[nodiscard]] bool sting_creature(RuleContext&, const Entity& pufferfish, EntityId victim);
 void hit_snowball_animal(RuleContext&, const Entity& ball, EntityId victim, contracts::Vec3 impact);
 [[nodiscard]] bool hit_arrow_animal(RuleContext&, const Entity& arrow, EntityId victim, contracts::Vec3 impact, int damage);
 

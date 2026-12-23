@@ -24,7 +24,7 @@ bool Sessions::can_commit_teleports() const {
 // Match the same complete command sequence before draining and again
 // after the engine has accepted it. No second queue or ticket index.
 bool Sessions::teleport_group(std::span<const Command> admitted) const {
-    if (!avatars() || !config_.allow_local_commands || config_.chunk_projection != ChunkProjection::current ||
+    if (!avatars() || (!config_.allow_local_commands && !config_.access) || config_.chunk_projection != ChunkProjection::current ||
         ticking_.rate != 20 || ticking_.frozen || ticking_.steps || !published_ || *published_ == UINT64_MAX ||
         prefix_ || actions_.empty() || !reports_.empty()) return false;
 

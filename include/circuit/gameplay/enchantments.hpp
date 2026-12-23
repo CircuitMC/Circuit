@@ -46,8 +46,8 @@ struct AttributeEffect {
 };
 // The damage a requirement is tested against: its type, whether it is
 // direct (a melee attack is: its direct source is the entity causing it),
-// the type of the entity it reaches (the requirement's `this`; Circuit's
-// damage reaches players alone) and of the entities causing and dealing it
+// the type of the entity it reaches (the requirement's `this`) and of
+// the entities causing and dealing it
 // (`attacker` and `direct_attacker`; empty for none); for a post-attack
 // effect, the enchantment's level and the draws of its random chances (a
 // uniform draw in [0, 1) each; none elsewhere).
@@ -170,6 +170,18 @@ struct RepairEffect {
 // whether it stays on in an armor slot (minecraft:prevent_armor_change, the
 // curse of binding) and whether it vanishes at its holder's death
 // (minecraft:prevent_equipment_drop, the curse of vanishing).
+struct SoulSpeed {
+    AttributeEffect speed{}, efficiency{};
+    std::vector<std::string> surfaces;
+    float damage_chance{}, sound_chance{};
+    std::uint8_t interval{};
+};
+
+struct WindBurst {
+    LevelValue knockback;
+    float radius{}, minimum_fall{};
+};
+
 struct Effects {
     std::uint8_t slots{};
     std::vector<AttributeEffect> attributes;
@@ -177,14 +189,21 @@ struct Effects {
     std::vector<std::optional<DamageRequirement>> immunity;
     std::vector<ValueEffect> damage;
     std::vector<ValueEffect> knockback;
+    std::vector<ValueEffect> smash_per_block;
+    std::vector<ValueEffect> armor_effectiveness;
     std::vector<PostAttackEffect> post_attack;
     std::vector<ItemDamageEffect> item_damage;
     std::vector<RepairEffect> repair_with_xp;
+    // Radius of the conditional water replacement disk around the feet.
+    std::optional<LevelValue> ice_radius{};
+    std::optional<SoulSpeed> soul{};
+    std::optional<WindBurst> burst{};
     bool prevent_armor_change{};
     bool prevent_equipment_drop{};
     bool empty() const noexcept {
-        return attributes.empty() && protection.empty() && immunity.empty() && damage.empty() && knockback.empty() && post_attack.empty()
-               && item_damage.empty() && repair_with_xp.empty() && !prevent_armor_change && !prevent_equipment_drop;
+        return attributes.empty() && protection.empty() && immunity.empty() && damage.empty() && knockback.empty()
+               && smash_per_block.empty() && armor_effectiveness.empty() && post_attack.empty()
+               && item_damage.empty() && repair_with_xp.empty() && !prevent_armor_change && !prevent_equipment_drop && !ice_radius && !soul && !burst;
     }
 };
 

@@ -67,12 +67,12 @@ bool can_survive(RuleContext& ctx, BlockPos pos, BlockState s);
 // Power the block at `pos` gives its neighbor in direction `toward`, and the
 // strong power it gives the block it powers through (`direct`). With `wires`
 // false, dust gives nothing: dust is not powered through blocks by dust.
-std::uint8_t emitted(RuleContext& ctx, BlockPos pos, BlockState s, Direction toward, bool wires);
-std::uint8_t direct(RuleContext& ctx, BlockPos pos, BlockState s, Direction toward, bool wires);
-std::uint8_t strong_into(RuleContext& ctx, BlockPos pos, bool wires);
+std::int32_t emitted(RuleContext& ctx, BlockPos pos, BlockState s, Direction toward, bool wires);
+std::int32_t direct(RuleContext& ctx, BlockPos pos, BlockState s, Direction toward, bool wires);
+std::int32_t strong_into(RuleContext& ctx, BlockPos pos, bool wires);
 // Power a component reads from the block at `from` in direction `toward`: what
 // the block gives, or for a conductor what it receives strongly.
-std::uint8_t signal_from(RuleContext& ctx, BlockPos from, Direction toward, bool wires = true);
+std::int32_t signal_from(RuleContext& ctx, BlockPos from, Direction toward, bool wires = true);
 std::uint8_t best_neighbor_signal(RuleContext& ctx, BlockPos pos, bool wires);
 bool has_neighbor_signal(RuleContext& ctx, BlockPos pos);
 
@@ -96,6 +96,8 @@ bool snow_replaced(std::uint32_t block, BlockState s, Direction face, bool click
 // A snow layer of one layer: any block a player places replaces it.
 bool single_snow_layer(BlockState s);
 std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block, const contracts::PlayerUse& c, BlockPos target);
+std::optional<BlockState> item_placement(RuleContext& ctx, BlockState initial, const contracts::ComponentPatch& patch,
+                                         bool empty_entity = false, contracts::apiary::Record* hive = nullptr);
 // The other block a placed block brings: a tall flower's upper half above
 // it, a bed's head ahead of its foot.
 std::optional<std::pair<BlockPos, BlockState>> second_part(BlockState placed, BlockPos pos);
@@ -113,7 +115,9 @@ ItemStack add_to_player(RuleContext& ctx, PlayerInventory& inv, ItemStack stack,
 ItemStack add_unrecorded(PlayerInventory& inv, ItemStack stack, std::uint8_t selected);
 bool player_has_room(const PlayerInventory& inv, ItemStack stack, std::uint8_t selected);
 // Container menus (menus.cpp).
-contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const contracts::ContainerClick& c);
+contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const contracts::ContainerClick& c,
+                                                  contracts::EntityId seller = {});
+void check_merchant(RuleContext&, const PlayerInventory&, bool departure = false);
 contracts::Result<std::function<void()>> plan_close(RuleContext& ctx, const contracts::CloseContainer& c);
 contracts::Result<std::function<void()>> plan_button(RuleContext& ctx, const contracts::ContainerButton& c);
 contracts::Result<std::function<void()>> plan_set_beacon(RuleContext& ctx, const contracts::SetBeacon& c);
@@ -146,6 +150,11 @@ struct GridRecipe {
 GridRecipe grid_recipe(const GameData& data, const recipes::Grid& grid, std::int32_t placed = -1, const MapLookup& maps = {});
 // The context's maps as a lookup, for map extending (in a level's phases
 // only for the region holding its random; see RuleContext::peek_map).
+[[nodiscard]] std::optional<std::uint8_t> banner_block(BlockState state);
+[[nodiscard]] std::optional<MapBanner> map_banner(RuleContext& ctx, contracts::BlockPos pos);
+[[nodiscard]] bool can_pin(const MapData&, const MapBanner&);
+void pin_banner(MapData&, MapBanner);
+
 inline MapLookup map_lookup(RuleContext& ctx) {
     return [&ctx](std::int32_t id) { return ctx.peek_map(id); };
 }
@@ -165,11 +174,11 @@ void wire_removed(RuleContext& ctx, BlockPos pos, BlockState previous);
 // A player's use: a cross becomes a dot and a dot a cross.
 void toggle_wire(RuleContext& ctx, BlockPos pos, BlockState s);
 // Input of a diode from behind, reading dust there whatever its shape.
-std::uint8_t diode_input(RuleContext& ctx, BlockPos pos, BlockState s);
+std::int32_t diode_input(RuleContext& ctx, BlockPos pos, BlockState s);
 bool schedule(RuleContext& ctx, TickList list, BlockPos pos, BlockType block, std::uint32_t delay, std::int8_t priority);
 bool queue_block_event(RuleContext& ctx, const BlockEvent& event);
 
-void update_wire(RuleContext& ctx, BlockPos pos);
+void update_wire(RuleContext& ctx, BlockPos pos, std::optional<Direction> entry = std::nullopt);
 // True when the block in front of a repeater or comparator is another diode
 // that does not face back into it.
 bool feeds_diode(RuleContext& ctx, BlockPos pos, BlockState state);
@@ -216,7 +225,7 @@ void tick_target(RuleContext& ctx, BlockPos pos, BlockState s);
 // A neighbor update from `from`: opens or closes it to match the power.
 void check_opening(RuleContext& ctx, BlockPos pos, BlockPos from);
 // Used by hand by a player facing `player` (horizontal).
-void use_opening(RuleContext& ctx, BlockPos pos, BlockState s, Direction player);
+void use_opening(RuleContext& ctx, BlockPos pos, BlockState s, Direction player, contracts::PlayerKey actor);
 // A shape update from `d`: a door half follows or loses its other half, a
 // fence gate notices walls at its sides.
 void opening_shape_update(RuleContext& ctx, BlockPos pos, Direction d);
@@ -251,6 +260,8 @@ void drop_contents(RuleContext& ctx, BlockPos pos, const std::vector<ItemStack>&
 // keep after drawing from it.
 LevelRandom own_random(const Entity& e);
 void keep_random(Entity& e, const LevelRandom& r);
+Vec3 projectile_velocity(LevelRandom&, float horizontal, float vertical, float speed, float lift = 0.f);
+void projectile_sound(RuleContext&, contracts::TraceKind, EntityId, Vec3, float);
 void arrow_impact_sound(RuleContext& ctx, const Entity& arrow, contracts::Vec3 at);
 // A nonzero outward direction selects the launch hemisphere for a
 // bottle on 1.21.8. The caller has checked the available identities.
@@ -261,9 +272,9 @@ void drop_experience(RuleContext& ctx, BlockPos pos, BlockState destroyed, const
 // Records a spawned entity: entity_spawned (b: its stack, c: its kind), then
 // entity_spawn_position and entity_spawn_velocity with their exact values.
 void record_spawn(RuleContext& ctx, EntityId id, const Entity& e);
-// Spawns an item a player dropped.
+// Only a direct player throw has a thrower. Death and automatic overflow use the default.
 void spawn_dropped(RuleContext& ctx, BlockPos cell, contracts::Vec3 position, contracts::Vec3 velocity, ItemStack stack,
-                   std::uint16_t pickup_delay);
+                   std::uint16_t pickup_delay, contracts::PlayerKey thrower = {});
 // The block at `p`, or the block a moving piston there carries once its move
 // is complete (its shape by then).
 BlockState as_settled(RuleContext& ctx, BlockPos p);
@@ -295,6 +306,10 @@ bool rail_supported(RuleContext& ctx, BlockPos pos);
 std::uint16_t rail_item(BlockState s);
 // An entity in a detector rail's cell: an unpowered one looks for minecarts.
 void detector_entity_inside(RuleContext& ctx, BlockPos pos, BlockState s);
+// An intermediate occupied cell may no longer intersect the body at
+// the final position committed to the section index.
+void detector_crossed(RuleContext&, BlockPos);
+void slope_step(RuleContext&, const Entity&, BlockPos support, contracts::Vec3&, contracts::Vec3, contracts::Vec3&);
 // A rail's scheduled tick: a powered detector rail looks again.
 void tick_rail(RuleContext& ctx, BlockPos pos, BlockState s);
 bool is_detector_rail(BlockState s) noexcept;
@@ -354,6 +369,19 @@ void farmland_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 // above on a shape update from it.
 bool is_snowy_dirt(BlockState s);
 void snowy_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);
+namespace nests {
+bool stack(BlockState);
+BlockState add(BlockState);
+bool pending(BlockState);
+bool surface(RuleContext&, BlockPos);
+void neighbor(RuleContext&, BlockPos, BlockState);
+void arm(RuleContext&, BlockPos, BlockState);
+void tick(RuleContext&, BlockPos, BlockState);
+void turtles(RuleContext&, BlockPos, BlockState);
+} // namespace nests
+bool is_dried_ghast(BlockState s);
+void dried_ghast_random_tick(RuleContext&, BlockPos, BlockState);
+void tick_dried_ghast(RuleContext&, BlockPos, BlockState);
 bool is_frosted_ice(BlockState s);
 // A neighbor update from the block `cause`: frosted ice melts by frosted ice.
 void frosted_ice_neighbor_changed(RuleContext& ctx, BlockPos pos, BlockState cause);
@@ -409,6 +437,7 @@ int fire_contact(RuleContext& ctx, const physics::Aabb& entity);
 bool in_lava(RuleContext& ctx, const physics::Aabb& entity, double* depth = nullptr);
 // Netherite items and ancient debris: fire and lava leave them alone.
 bool fire_resistant(const ItemStack& stack);
+bool item_resists(const RuleContext& ctx, const ItemStack& stack, std::string_view damage_type);
 
 // ---- big dripleaves tilting (dripleaf.cpp) ----
 bool is_big_dripleaf(BlockState s);
@@ -434,7 +463,7 @@ BlockState tuned_note_block(RuleContext& ctx, BlockPos pos, BlockState s);
 // A neighbor update: sets it to the power around it, playing on a rise.
 void check_note_block(RuleContext& ctx, BlockPos pos, BlockState s);
 // Used: the next note, played.
-void use_note_block(RuleContext& ctx, BlockPos pos, BlockState s);
+void use_note_block(RuleContext& ctx, BlockPos pos, BlockState s, contracts::PlayerKey actor);
 // A shape update from `d`: from above or below, the instrument.
 void note_block_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);
 // Its block event: the sound's draw.
@@ -511,21 +540,22 @@ void bookshelf_slot_changed(RuleContext& ctx, BlockPos pos, std::size_t slot);
 std::optional<std::size_t> bookshelf_slot_at(BlockState s, Direction face, float x, float y, float z);
 bool use_bookshelf(RuleContext& ctx, PlayerInventory& inv, BlockPos pos, std::size_t slot, std::uint8_t hand, bool survival);
 
-// ---- shulker boxes (shulker.cpp) ----
+// ---- container placement and shulker boxes (shulker.cpp) ----
 // A shulker box item's color (nullopt for other items); whether an item is
 // a shulker box (which shulker boxes refuse); the item a box drops (its
 // contents and name kept, when the server encodes them); whether they are
-// kept; a placed box filled from its item; and whether its lid can rise.
+// kept; a placed container filled from its item; and whether a lid can rise.
 std::optional<std::uint8_t> shulker_box_color(std::uint16_t item);
 bool is_shulker_box_item(std::uint16_t item);
 ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s);
 bool shulker_keeps_contents(RuleContext& ctx);
-struct ShulkerContents {
+struct ContainerContents {
     std::vector<ItemStack> slots;
     contracts::ComponentPatch components;
 };
-std::optional<ShulkerContents> prepare_shulker_box(RuleContext& ctx, const ItemStack& item);
-void fill_shulker_box(RuleContext& ctx, BlockPos pos, const ShulkerContents& contents);
+bool has_block_payload(const contracts::ComponentPatch& patch) noexcept;
+std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemStack& item, BlockType kind);
+void fill_container(RuleContext& ctx, BlockPos pos, const ContainerContents& contents);
 bool lid_can_rise(RuleContext& ctx, BlockPos pos, BlockState s);
 
 // ---- composters (composter.cpp) ----
@@ -613,6 +643,7 @@ bool hopper_takes_item(RuleContext& ctx, BlockPos hopper, EntityId item);
 // Falling blocks (falling.cpp): whether a block can be replaced by one that
 // lands (and so falls into it), whether a block falls, the check two ticks
 // after it is placed or changes, the block tick, and the entity's tick.
+BlockState dusted(BlockState brushable, std::uint8_t stage);
 bool falls(BlockState s);
 void schedule_fall(RuleContext& ctx, BlockPos pos);
 void tick_falling_block(RuleContext& ctx, BlockPos pos, BlockState s);
@@ -620,6 +651,7 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e);
 
 // Primed TNT (tnt.cpp): whether a block is TNT, what a TNT block does when
 // placed or updated (redstone ignites it), and the entity's tick.
+bool tnt_explodes(RuleContext& ctx);
 bool is_tnt(BlockState s);
 // The state a placed TNT item becomes (not lit).
 std::optional<BlockState> tnt_block(RuleContext& ctx);
@@ -639,12 +671,26 @@ bool prime_dispensed(RuleContext& ctx, BlockPos pos);
 // Arrows and snowballs (projectile.cpp).
 void run_arrow(RuleContext& ctx, EntityId id, Entity& e);
 void run_throwable(RuleContext& ctx, EntityId id, Entity& e);
+void run_firework(RuleContext& ctx, EntityId id, Entity& e);
+void run_trident(RuleContext& ctx, EntityId id, Entity& e);
+void run_lightning(RuleContext& ctx, EntityId id, Entity& e);
+void strike_creature(RuleContext& ctx, EntityId target, EntityId lightning);
+bool lightning_rod(BlockState s);
+std::uint8_t rod_signal(BlockState s, std::optional<Direction> strong);
+void reset_rod(RuleContext& ctx, BlockPos pos, BlockState state);
+void strike_copper(RuleContext& ctx, BlockPos pos, LevelRandom& random);
+bool channeling_sky(RuleContext& ctx, BlockPos pos);
+EntityId spawn_lightning(RuleContext& ctx, contracts::Vec3 position, bool summoned, bool visual = false);
 void run_primed_tnt(RuleContext& ctx, EntityId id, Entity& e);
 
 // Explosions (explosion.cpp): one of `power` centered at `center`.
 void explode(RuleContext& ctx, contracts::Vec3 center, float power);
 void explode_respawn_block(RuleContext& ctx, BlockPos source, bool flooded = false);
 void ignite_blast_cell(RuleContext& ctx, BlockPos pos);
+void crystal_fire(RuleContext&, BlockPos);
+void tick_end_crystal(RuleContext&, EntityId, Entity&);
+void run_ender_dragon(RuleContext&, EntityId, Entity&);
+contracts::Result<std::function<void()>> plan_end_crystal(RuleContext&, const contracts::PlayerUse&, BlockState);
 // Only for forces, in chunk section order and then by entry order.
 // Excludes stationary animals. Use entities_intersecting for read-only queries.
 std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids);
@@ -721,7 +767,7 @@ void insert_eye(RuleContext& ctx, BlockPos at, BlockState clicked);
 
 void check_comparator(RuleContext& ctx, BlockPos pos);
 // The output a comparator computes now from its inputs and mode.
-std::uint8_t comparator_output(RuleContext& ctx, BlockPos pos, BlockState s);
+std::int32_t comparator_output(RuleContext& ctx, BlockPos pos, BlockState s);
 void tick_comparator(RuleContext& ctx, BlockPos pos, BlockState state);
 // Recomputes the output at once (mode changes do not wait for the delay).
 void refresh_comparator(RuleContext& ctx, BlockPos pos, BlockState state);
@@ -738,16 +784,26 @@ void tick_bubble_column(RuleContext& ctx, BlockPos pos, BlockState s);
 // emptied into a cell (whether it took it); what an empty bucket takes from
 // a cell (the bucket it fills); a player's use of a bucket along their view.
 std::optional<BlockState> with_water(BlockState s, bool wet);
+// Plan an automatic use without changing the cell or taking an item.
+bool accepts_bucket(BlockState state, bool lava);
+bool breaks_for_water(BlockState state);
+std::optional<std::uint16_t> filled_bucket(BlockState state);
 bool pour_fluid(RuleContext& ctx, BlockPos pos, bool lava);
 std::optional<std::uint16_t> take_fluid(RuleContext& ctx, BlockPos pos);
 contracts::Result<std::function<void()>> plan_pearl(RuleContext&, const contracts::PlayerPearl&, const AvatarPoses*);
+contracts::Result<std::function<void()>> plan_wind_charge(RuleContext&, const contracts::PlayerWindCharge&, const AvatarPoses*);
+contracts::Result<std::function<void()>> plan_lingering(RuleContext&, const contracts::PlayerLingering&, const AvatarPoses*);
 contracts::Result<std::function<void()>> plan_splash(RuleContext&, const contracts::PlayerSplash&, const AvatarPoses*);
 contracts::Result<std::function<void()>> plan_bottle(RuleContext&, const contracts::PlayerBottle&, const AvatarPoses*);
 contracts::Result<std::function<void()>> plan_egg(RuleContext&, const contracts::PlayerEgg&, const AvatarPoses*);
 contracts::Result<std::function<void()>> plan_snowball(RuleContext&, const contracts::PlayerSnowball&, const AvatarPoses*);
 contracts::Result<std::function<void()>> plan_bow(RuleContext&, const contracts::PlayerBow&, const AvatarPoses*);
+contracts::Result<std::function<void()>> plan_crossbow(RuleContext&, const contracts::PlayerCrossbow&, const AvatarPoses*);
 contracts::Result<std::function<void()>> plan_arrow_pickup(RuleContext&, const contracts::PickUp&, const Entity&);
 // An egg can act on a block, a source under the crosshair or a matching parent.
+std::optional<contracts::ComponentPatch> animal_item_name(const ItemStack&, int protocol, bool configured_egg = false);
+contracts::Result<std::function<void()>> plan_name_tag(RuleContext&, contracts::PlayerKey, std::uint8_t slot,
+                                                       const Entity&, const ItemStack&, bool creative);
 contracts::Result<std::function<void()>> plan_spawn_egg(RuleContext&, const contracts::PlayerUse&, BlockState);
 contracts::Result<std::function<void()>> plan_spawn_egg(RuleContext&, const contracts::PlayerUseItem&, BlockPos);
 contracts::Result<std::function<void()>> plan_spawn_offspring(RuleContext&, contracts::PlayerKey, std::uint8_t slot,
@@ -788,7 +844,7 @@ void dripstone_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 bool is_cauldron(BlockState s);
 void tick_cauldron(RuleContext& ctx, BlockPos pos, BlockState s);
 // A block turned into a falling block entity where it is (falling.cpp).
-void spawn_falling_block(RuleContext& ctx, BlockPos pos, BlockState s);
+void spawn_falling_block(RuleContext& ctx, BlockPos pos, BlockState s, BlockState replacement = blocks::air());
 // Leaves' distance and decay (leaves.cpp).
 bool is_leaves(BlockState s);
 void leaves_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);

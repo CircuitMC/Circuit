@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include "../../src/server/banner_io.hpp"
+#include <circuit/gameplay/player.hpp>
+#include <cmath>
 #include "../support/engine_under_test.hpp"
 #include <circuit/contracts/vessel_use.hpp>
 #include <circuit/gameplay/game_data.hpp>
@@ -186,11 +189,85 @@ CIRCUIT_TEST("cauldron washing preserves custom components and uses the loaded d
         auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
         data->recipe_book.reset();
         const auto& codec = *protocol::ComponentCodec::for_protocol(bundle.protocol);
+        {
+            const auto patch = data->game->enchanted({{"minecraft:frost_walker",1}});
+            require(patch.has_value(), "Frost Walker is registered");
+            Basin ice(version, nullptr, data);
+            const BlockPos edge{2,-1,2}, outside{3,-1,0}, covered{1,-1,2};
+            ice.tick({place(edge, blocks::water_source()), place(outside, blocks::water_source()),
+                      place(covered, blocks::water_source()), place(covered.relative(Direction::up), blocks::stone()),
+                      SetPlayerSlot{player, 8, {items::diamond_boots, 1, 0, *patch}},
+                      PlayerMove{player, spawn, 0, 0, true, false}});
+            const auto frozen = [&](BlockPos at) {
+                const auto raw = ice.engine->block(DimensionId::overworld, at);
+                if (!raw || !raw->is(BlockType::other)) return false;
+                const auto key = registry::block_of(raw->registry_state());
+                return key && registry::game_name(*key) == "frosted_ice";
+            };
+            require(frozen(edge) && !frozen(outside) && !frozen(covered),
+                    "open water inside the equipped disk, strict boundary, cover");
+            ice.tick({place(edge, blocks::water_source())});
+            require(!frozen(edge), "stationary boots do not freeze a replacement");
+            ice.tick({PlayerMove{player, {1.5,0.,.5}, 0, 0, true, false}});
+            require(frozen(edge) && frozen(outside) && !frozen(covered), "new foot cell reapplies the disk");
+        }
+        {
+            const auto patch = data->game->enchanted({{"minecraft:soul_speed",3}});
+            require(patch.has_value(), "Soul Speed is registered");
+            Basin runner(version, nullptr, data);
+            const auto surface = registry::find_block(bundle.schema.content_release, "soul_soil").value();
+            runner.tick({place({1,-1,0}, BlockState::registered(registry::block(surface).default_state)),
+                         SetPlayerSlot{player, 8, {items::diamond_boots, 1, 0, *patch}},
+                         PlayerMove{player, {1.5,0.,.5}, 0, 0, true, false}});
+            auto active = [&] { return runner.engine->player(player)->avatar->footsteps.traction; };
+            require(active(), "crossing onto soul soil");
+            const auto mobility = [&](double speed, double efficiency) {
+                const auto value = gameplay::player::attributes(*runner.engine->player(player), data->game.get());
+                const auto level = [&](gameplay::attributes::Attribute attr) {
+                    return gameplay::attributes::value(value[static_cast<std::size_t>(attr)]);
+                };
+                require(std::abs(level(gameplay::attributes::Attribute::movement_speed) - speed) < 1.e-7 &&
+                        level(gameplay::attributes::Attribute::movement_efficiency) == efficiency,
+                        "Soul Speed modifiers follow equipment and terrain");
+            };
+            mobility(.1615, 1);
+            runner.tick({PlayerMove{player, {2.5,1.,.5}, 0, 0, false, false}});
+            require(active(), "speed persists through the jump");
+            mobility(.1615, 1);
+            runner.tick({PlayerMove{player, {3.5,0.,.5}, 0, 0, true, false}});
+            require(!active(), "normal ground ends the boost");
+            mobility(.1, 0);
+        }
         const auto plain = named(items::red_banner, 1, "family", 0, bundle.protocol);
         auto one = plain;
         one.components = codec.with_banner_layer(plain.components, 0, 0, data->components).value();
         auto two = one;
         two.components = codec.with_banner_layer(one.components, 38, 15, data->components).value();
+        const auto clean = data->game->place_banner({});
+        require(clean.has_value(), "plain banner saves");
+        const auto tag = server::banners::data(*clean, bundle.protocol);
+        require(tag && tag->keys().size() == (bundle.protocol == 772 ? 1U : 0U) &&
+                bool(tag->find("components")) == (bundle.protocol == 772), "blank banner update per release");
+        {
+            Basin banner(version, nullptr, data);
+            banner.tick({place(tap, blocks::stone()), SetPlayerSlot{player, hotbar_first, two}});
+            banner.click();
+            banner.tick();
+            const auto target = tap.relative(Direction::up);
+            const auto placed = banner.engine->block_entity(DimensionId::overworld, target);
+            require(placed && *placed && !(**placed).saved.empty() &&
+                    banner.engine->player(player)->slots[hotbar_first].empty(), "named patterned banner placed");
+            const auto& saved = (**placed).saved;
+            const auto block = server::banners::data(saved, bundle.protocol, target);
+            require(block && block->find("CustomName") && block->find("patterns") &&
+                    block->find("patterns")->items().size() == 2 &&
+                    data->game->collect_banner(saved) == two.components, "banner name and patterns survive the round trip");
+            const auto label = data->game->banner_label(saved);
+            require(!label.empty() && std::ranges::equal(label.bytes(), plain.components.added().front().value),
+                    "map pin uses release-neutral network text");
+            banner.tick({place(tap, blocks::air())});
+            require(banner.engine->block(DimensionId::overworld, target)->is_air(), "loss of support breaks the banner");
+        }
         for (const bool creative : {false, true}) {
             Basin b(version, nullptr, data, creative ? 1 : 0);
             const auto check = [&](VesselUse action, std::uint8_t slot = hotbar_first) {

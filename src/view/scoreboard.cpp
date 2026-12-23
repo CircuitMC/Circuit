@@ -7,6 +7,22 @@ std::vector<protocol::Bytes> ScoreWire::snapshot(const Scoreboard& board) const 
     // A definition must precede any reference. An objective occupying several
     // slots still gets only one definition and one copy of its scores.
     std::vector<protocol::Bytes> result;
+    for (const auto& [name, group] : board.teams()) {
+        // Bound a packet even for a full roster of long holder names.
+        // Send the first set with the definition and append later sets.
+        constexpr std::size_t limit = 2048;
+        std::vector<std::string_view> batch;
+        bool first = true;
+        for (const auto& member : group.members) {
+            if (batch.size() == limit) {
+                result.push_back(first ? team(name, group, false, batch) : members(name, batch, true));
+                first = false;
+                batch.clear();
+            }
+            batch.push_back(member);
+        }
+        result.push_back(first ? team(name, group, false, batch) : members(name, batch, true));
+    }
     const auto& slots = board.slots();
     const auto holders = board.holders();
     for (std::size_t i = 0; i < slots.size(); ++i) {
@@ -21,7 +37,7 @@ std::vector<protocol::Bytes> ScoreWire::snapshot(const Scoreboard& board) const 
         const auto& scores = board.objectives().at(name).scores;
         for (const auto& holder : holders)
             if (const auto it = scores.find(holder); it != scores.end())
-                result.push_back(score({holder, name}, it->second));
+                result.push_back(score({holder, name}, it->second, &board));
     }
     return result;
 }

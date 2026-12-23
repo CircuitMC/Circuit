@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/wire.hpp"
 #include "../../src/view/title.hpp"
+#include "../../src/server/dialog.hpp"
+#include "../../src/view/command_help.hpp"
 #include "avatar_fixture.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -94,6 +96,105 @@ void title_feedback(Host& h, const Bytes& bytes, std::string_view key, std::stri
             in.boolean() == false && !in.remaining(), "interactive target and no overlay");
 }
 
+CIRCUIT_TEST("dialog holders use the selected registry order and preserve inline network NBT") {
+    using namespace server::dialog;
+    const std::vector<server::RegistryEntries> entries{
+        {"minecraft:dialog", {"minecraft:custom_options", "minecraft:quick_actions", "minecraft:server_links"}}};
+    const Registry registry{entries};
+    server::Wire wire(772);
+    const auto mixed = parse(registry, R"({type:"notice",title:["a",{text:"b"}]})");
+    require(mixed.has_value(), "literal head with sibling components");
+    const auto* title = std::get<Tag>(*mixed).find("title");
+    require(title && title->find("text") && title->find("text")->text() == "a" && title->find("extra") &&
+            title->find("extra")->items().size() == 1 && title->find("extra")->items().front().text() == "b",
+            "the head remains a compound after attaching the suffix");
+    const auto quick = parse(registry, "quick_actions");
+    require(quick && std::get<int>(*quick) == 1 && matches(wire.show_dialog(1), 0x85, "0102") &&
+            matches(wire.clear_dialog(), 0x84, "01"), "reference is one-based on the wire only");
+    require(!parse(registry, "missing"), "unknown registry entry rejected");
+    const auto notice = parse(registry, R"({type:"notice",title:{text:"Notice"},pause:true})");
+    require(notice && matches(wire.show_dialog(std::get<Tag>(*notice)), 0x85,
+        "01000a0800057469746c6500064e6f746963650800047479706500106d696e6563726166743a6e6f7469636500"),
+        "observed 772 inline notice with defaults omitted");
+    const auto item = parse(registry, R"({type:"notice",title:"Items",body:[{type:"item",item:{id:"apple",count:2}}]})");
+    require(item && matches(wire.show_dialog(std::get<Tag>(*item)), 0x85,
+        "01000a0a0004626f64790a00046974656d030005636f756e74000000020800026964000f6d696e6563726166743a6170706c6500"
+        "08000474797065000e6d696e6563726166743a6974656d000800057469746c6500054974656d730800047479706500106d696e65"
+        "63726166743a6e6f7469636500"), "observed single-item body and count");
+    const auto input = parse(registry, R"({type:"notice",title:"Input",inputs:[{type:"number_range",key:"a",label:"A",start:10,end:0,initial:5,step:1},{type:"single_option",key:"é",label:"B",options:["one","two"]}]})");
+    require(input.has_value(), "descending ranges and Unicode field names");
+    const auto& fields = std::get<Tag>(*input).find("inputs")->items();
+    require(fields.size() == 2 && fields[0].find("step")->type() == protocol::nbt::TagType::float_ &&
+            fields[1].find("options")->items()[0].find("id")->text() == "one", "range floats and option objects");
+    for (auto invalid : {
+        R"({type:"confirmation",title:"Missing no",yes:{label:"Yes"}})",
+        R"({type:"multi_action",title:"Empty",actions:[]})",
+        R"({type:"notice",title:"Paused",after_action:"none"})",
+        R"({type:"notice",title:"Items",body:{type:"item",item:{id:"apple",count:65}}})",
+        R"({type:"notice",title:"A",inputs:[{type:"single_option",key:"a",label:"A",options:[{id:"a",initial:true},{id:"b",initial:true}]}]})",
+        R"({type:"dialog_list",title:"Missing",dialogs:["missing"]})"})
+        require(!parse(registry, invalid), "invalid definitions do not reach packet encoding");
+}
+
+CIRCUIT_TEST("transfer uses a quoted host, bounds the port and routes only the selected peers") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(game, player_rules, nullptr, 0, true, {}, false, 2);
+        const auto menu = view::operator_menu(h.bundle, {}, true, false, {.transfer = true});
+        const auto help = view::command_usage(*menu.help, "transfer");
+        require(help && *help == std::vector<std::string>{"/transfer <hostname> [<port>]"}, "observed optional port");
+        h.join();
+        auto bob = h.network.connect(h.bundle.protocol);
+        h.network.admit({bob, {protocol::Uuid{8, 9}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(bob->id(), h.play("accept_teleportation").varint(1).take());
+        h.tick();
+        std::size_t read{};
+        h.selected({});
+        h.selected(bob->id(), read, {});
+        const auto before = h.queue.next_admission();
+        h.command("transfer play.invalid");
+        h.command("transfer play.invalid 0");
+        h.command("transfer play.invalid 65536");
+        h.command("transfer play.invalid 8080 nobody");
+        h.command(R"(transfer "play.invalid" 2333 Bob)");
+        h.command("transfer play.invalid 1 @a");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        const auto id = h.packet("transfer");
+        const auto self = h.selected({id});
+        const auto other = h.selected(bob->id(), read, {id});
+        require(self.size() == 2 && matches(self[0], 0x7a, "0c706c61792e696e76616c6964ddc701") &&
+                matches(self[1], 0x7a, "0c706c61792e696e76616c696401"), "default port and all players");
+        require(other.size() == 2 && matches(other[0], 0x7a, "0c706c61792e696e76616c69649d12") &&
+                other[1] == self[1], "quoted host, named recipient and shared packet");
+        require(h.queue.next_admission() == before, "routing has no world side effects");
+    }
+}
+
+CIRCUIT_TEST("dialog commands are advertised only on 772 and separate screen updates from issuer feedback") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(game, player_rules, nullptr, 0, true);
+        const auto menu = view::operator_menu(h.bundle, {}, true, false, {.dialogs = true});
+        const auto usage = view::command_usage(*menu.help, "dialog");
+        if (h.bundle.protocol == 769) {
+            require(!usage, "no dialog parser in 769");
+            continue;
+        }
+        require(usage && *usage == std::vector<std::string>{
+            "/dialog show <targets> <dialog>", "/dialog clear <targets>"}, "distinct show and clear argument trees");
+        h.join();
+        h.selected({});
+        const auto before = h.queue.next_admission();
+        h.command(R"(dialog show @s {type:"notice",title:"Notice"})");
+        h.command("dialog clear @s");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        const auto packets = h.selected({h.packet("show_dialog"), h.packet("clear_dialog"), h.packet("system_chat")});
+        require(packets.size() == 4 && packets[2] == h.wire.clear_dialog(), "each screen change precedes feedback");
+        title_feedback(h, packets[1], "commands.dialog.show.single", "Alice");
+        title_feedback(h, packets[3], "commands.dialog.clear.single", "Alice");
+        require(!h.queue.size() && before == h.queue.next_admission(), "dialogs do not mutate the simulation");
+    }
+}
 CIRCUIT_TEST("titles delivered to one player preserve order and send the issuer separate feedback") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Host h(game, player_rules, nullptr, 0, true, {}, false, 3);

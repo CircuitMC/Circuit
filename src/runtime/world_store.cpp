@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/entity_clock.hpp>
 #include "world_store.hpp"
 #include "../gameplay/nether_travel.hpp"
+#include "../gameplay/storm.hpp"
 
 #ifdef CIRCUIT_BENCH_RESOURCES
 #include "../../tools/bench/resources.hpp"
@@ -207,18 +209,32 @@ ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial, 
     : shape_(shape), dimension_(initial.dimension) {
     if (shape.min_y % 16 || shape.height <= 0 || shape.height % 16 || shape.min_y > INT32_MAX - shape.height)
         throw std::invalid_argument("invalid section range");
+    if (mode == Import::all) {
+        pending_structures_ = initial.pending_structures;
+        if (pending_structures_.size() > gameplay::PendingStructureColumn::max_columns)
+            throw std::invalid_argument("too many unfinished columns");
+        for (const auto& [pos, data] : pending_structures_) {
+            if (data.bytes().size() > gameplay::PendingStructureColumn::max_total - pending_bytes_)
+                throw std::invalid_argument("excessive unfinished column bytes");
+            pending_bytes_ += data.bytes().size();
+            if (!data.structures().starts().empty()) structure_origins_.emplace(pos, data.structures());
+        }
+    }
     columns_.reserve(initial.chunks.size());
     for (const auto& record : initial.chunks) {
         visit(record.pos);
         constexpr auto bound = contracts::world_border / 16;
         if (record.pos.x < -bound || record.pos.x >= bound || record.pos.z < -bound || record.pos.z >= bound)
             throw std::invalid_argument("column outside world border");
+        if (pending_structures_.contains(record.pos)) throw std::invalid_argument("duplicate pending column");
         if (!record.biomes.accepts(dimension_)) throw std::invalid_argument("biomes for another dimension");
         if (record.level != gameplay::status_of(record.load)) throw std::invalid_argument("inconsistent load level");
         auto [it, inserted] = columns_.try_emplace(record.pos);
         if (!inserted) throw std::invalid_argument("duplicate column");
         auto& stored = it->second.record;
         stored = record;
+        if (mode == Import::all && !record.structures.starts().empty())
+            structure_origins_.emplace(record.pos, record.structures);
         if (stored.level == ChunkLevel::unloaded) stored.load = stored.simulation = contracts::unloaded_level;
     }
     for (const auto& [pos, raw] : initial.blocks) {
@@ -298,6 +314,34 @@ ColumnStore::Payload& ColumnStore::ensure_payload(ChunkPos pos) {
     return column.data();
 }
 
+std::vector<BlockPos> ColumnStore::lightning_rods(ChunkPos low, ChunkPos high) const {
+    return find_blocks(low, high, gameplay::detail::lightning_rod);
+}
+
+std::vector<BlockPos> ColumnStore::find_blocks(ChunkPos low, ChunkPos high,
+                                              bool (*matches)(gameplay::BlockState)) const {
+    std::vector<BlockPos> found;
+    for (int x = low.x; x <= high.x; ++x) for (int z = low.z; z <= high.z; ++z) {
+        const ChunkPos pos{x, z};
+        const auto* column = loaded(pos);
+        if (!column) continue;
+        const auto inspect = [&](const Entry& entry) {
+            // Test live palette slots first. Skip sections with no matching cells.
+            if (!entry.section.includes_if(matches)) return;
+            const auto origin = contracts::chunk_origin(pos, entry.y * 16);
+            const auto view = entry.section.view();
+            for (std::uint32_t i = 0; i != 4096; ++i)
+                if (matches(view.at(i)))
+                    found.push_back({origin.x + int(i & 15), origin.y + int(i >> 8), origin.z + int((i >> 4) & 15)});
+        };
+        if (column->generated)
+            for (const auto& entry : flat_.entries)
+                if (!column->blocks.find(entry.y)) inspect(entry);
+        for (const auto& entry : column->blocks.entries) inspect(entry);
+    }
+    return found;
+}
+
 void ColumnStore::find_portal(gameplay::detail::PortalSearch& search) const {
     using contracts::Direction;
     const auto east = gameplay::detail::nether_portal(Direction::east);
@@ -329,6 +373,27 @@ void ColumnStore::find_portal(gameplay::detail::PortalSearch& search) const {
                 if (!column.blocks.find(entry.y)) inspect(entry);
         for (const auto& entry : column.blocks.entries) inspect(entry);
     }
+}
+
+std::optional<std::int32_t> ColumnStore::column_top(std::int32_t x, std::int32_t z) const {
+    const BlockPos base{x, shape_.min_y, z};
+    if (!contracts::within_border(base)) return {};
+    const auto* column = loaded(contracts::chunk_of(base));
+    if (!column) return {};
+    // Both lists are sorted by section height. A private section always
+    // shadows a shared one at the same height, including after a clear.
+    auto own = column->blocks.entries.rbegin();
+    auto shared = column->generated ? flat_.entries.rbegin() : flat_.entries.rend();
+    while (own != column->blocks.entries.rend() || shared != flat_.entries.rend()) {
+        const bool local = shared == flat_.entries.rend() ||
+                           (own != column->blocks.entries.rend() && own->y >= shared->y);
+        const auto& entry = local ? *own++ : *shared++;
+        if (local && shared != flat_.entries.rend() && shared->y == entry.y) ++shared;
+        const auto view = entry.section.view();
+        for (int y = entry.y * 16 + 15; y >= entry.y * 16; --y)
+            if (!view.at(contracts::section_local_index({x, y, z})).is_air()) return y;
+    }
+    return shape_.min_y - 1;
 }
 
 const Section* ColumnStore::readable(BlockPos pos) const {
@@ -431,26 +496,73 @@ std::vector<ScheduledTick> ColumnStore::drain(TickList list, Tick now, std::size
     return due;
 }
 
+bool ColumnStore::claim_map_target(const contracts::VersionBundle& bundle,
+                                   const gameplay::StructureProgram& source, const gameplay::MapTarget& target) {
+    const auto pos = target.origin;
+    if (const auto c = columns_.find(pos); c != columns_.end()) {
+        auto next = c->second.record.structures.claim(bundle, target);
+        if (!next) return false;
+        c->second.record.structures = std::move(*next);
+        structure_origins_.insert_or_assign(pos, c->second.record.structures);
+    } else {
+        if (!source.claim_pending(bundle, target, pending_structures_, pending_bytes_)) return false;
+        structure_origins_.insert_or_assign(pos, pending_structures_.at(pos).structures());
+    }
+    touch(pos);
+    return true;
+}
+
+std::optional<std::size_t> ColumnStore::pending_after(
+    ChunkPos pos, const gameplay::StructureBirth& birth) const {
+    for (const auto& [key, value] : birth.origins)
+        if (columns_.contains(key)) return {};
+    for (const auto& [key, change] : birth.adjustments) {
+        const auto it = structure_origins_.find(key);
+        if (!change.after || it == structure_origins_.end() || it->second != change.before) return {};
+        if (const auto old = pending_structures_.find(key); old != pending_structures_.end()) {
+            if (old->second.structures() != change.before || change.pending.structures() != change.after ||
+                change.pending.bytes().size() != old->second.bytes().size()) return {};
+        } else if (const auto* full = record(key); !full || full->structures != change.before ||
+                   !change.pending.bytes().empty()) return {};
+    }
+    return birth.pending_size(pos, pending_structures_, pending_bytes_);
+}
+
 void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick now,
                              const std::function<void()>& drop_cursor, bool live_columns,
-                             const gameplay::Terrain* terrain, gameplay::Terrain::FluidUpdates* pending) {
+                             const gameplay::Terrain* terrain, gameplay::Terrain::FluidUpdates* pending,
+                             std::uint64_t* next_order, gameplay::StructureBirth* birth) {
     if (pending) pending->clear();
     visit(pos);
     const auto next = gameplay::status_of(levels.load);
     auto it = columns_.find(pos);
     if (it == columns_.end()) {
         if (next == ChunkLevel::unloaded) return;
+        if (!birth && pending_structures_.contains(pos))
+            throw std::runtime_error("unfinished structure column requires its generation stage");
+        const auto bytes = birth ? pending_after(pos, *birth) : std::optional{pending_bytes_};
+        if (!bytes) throw std::logic_error("invalid structure transition");
         Sections fresh;
+        gameplay::Terrain::BlockEntities objects;
+        if (birth && !birth->objects.empty()) {
+            if (terrain || !next_order || birth->objects.size() > UINT64_MAX - *next_order)
+                throw std::logic_error("strict: incompatible structure objects or exhausted order");
+            for (const auto& [point,device] : birth->objects) objects.emplace(point,device.initial());
+        }
         if (terrain) {
             // Finish every section before making the new column visible.
             // The source has checked all palette slots and the full height.
-            if (dimension_ != contracts::DimensionId::overworld || !flat_.entries.empty())
+            const auto shape = terrain->shape();
+            if (shape.min_y != shape_.min_y || shape.height != shape_.height || !flat_.entries.empty())
                 throw std::logic_error("unexpected spatial terrain source");
             const auto columns = terrain->column(pos, pending);
+            objects = terrain->initial_blocks(pos, columns);
+            if (!objects.empty() && (!next_order || objects.size() > UINT64_MAX - *next_order))
+                throw std::overflow_error("strict: exhausted generated block entity order");
             const auto palette = terrain->palette();
             for (int dy = 0; dy < shape_.sections(); ++dy) {
                 const auto* cells = columns.data() + dy * 4096;
-                const auto* at = std::find_if(cells, cells + 4096, [](std::uint8_t slot) { return slot != 0; });
+                const auto* at = std::find_if(cells, cells + 4096, [](gameplay::Terrain::MaterialId slot) { return slot != 0; });
                 if (at == cells + 4096) continue;
                 auto* section = fresh.find_or_create((shape_.min_y >> 4) + dy, true);
                 for (; at < cells + 4096; ++at)
@@ -460,7 +572,31 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
         touch(pos);
         auto& column = columns_.try_emplace(pos).first->second;
         column.blocks = std::move(fresh);
+        for (auto& [p, object] : objects) {
+            object.order = (*next_order)++;
+            column.data().block_entities.emplace_back(p, std::make_unique<gameplay::BlockEntity>(std::move(object)));
+        }
         column.record = {pos, 0, next, levels.load, levels.simulation};
+        if (birth) {
+            // Replacing a stage record must also replace the sparse origin
+            // view. It may now carry references that were absent at starts.
+            pending_structures_.erase(pos);
+            if (!birth->index.starts().empty()) structure_origins_.insert_or_assign(pos, birth->index);
+            else structure_origins_.erase(pos);
+            column.record.structures = std::move(birth->index);
+            for (const auto& [key, origin] : birth->origins)
+                structure_origins_.emplace(key, origin.structures());
+            pending_structures_.merge(birth->origins);
+            for (auto& [key, change] : birth->adjustments) {
+                structure_origins_.at(key) = change.after;
+                if (!change.pending.bytes().empty()) pending_structures_.at(key) = std::move(change.pending);
+                else {
+                    touch(key);
+                    columns_.at(key).record.structures = std::move(change.after);
+                }
+            }
+            pending_bytes_ = *bytes;
+        }
         column.generated = !flat_.entries.empty();
         if (auto waiting = awaiting_.extract(pos)) column.data().entities = std::move(waiting.mapped());
         return;
@@ -483,7 +619,7 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
             if (!column.payload->entities.empty()) returning_.insert(pos);
         }
         record = {pos, generation->value, next, levels.load, levels.simulation, 0, now + gameplay::reload_resume,
-                  record.biomes, record.inhabited_time};
+                  record.biomes, record.inhabited_time, record.structures};
         resumes_.emplace(record.resumes, pos);
         return;
     }
@@ -497,7 +633,7 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
         if (column.payload)
             for (auto& entity : column.payload->entities) entity->returns = 0;
         record = {pos, record.generation, next, contracts::unloaded_level, contracts::unloaded_level, live_columns ? now : now + 1, 0,
-                  record.biomes, record.inhabited_time};
+                  record.biomes, record.inhabited_time, record.structures};
     } else {
         record.level = next;
         record.load = levels.load;
@@ -506,7 +642,7 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
     }
 }
 
-void ColumnStore::return_entities(Tick now, std::uint64_t& next_id,
+void ColumnStore::return_entities(const contracts::VersionBundle& bundle, Tick now, std::uint64_t& next_id,
                                   const std::function<void(contracts::EntityId, const gameplay::Entity&)>& observe) {
     std::vector<std::pair<ChunkPos, gameplay::Entity*>> due;
     for (auto pos : returning_) {
@@ -522,7 +658,21 @@ void ColumnStore::return_entities(Tick now, std::uint64_t& next_id,
         const auto old = entity.id;
         entity.id = {next_id++};
         entity.returns = 0;
-        entity.tick_count = 0;
+        gameplay::restart_entity_clock(entity, bundle);
+        if (entity.undead_family()) entity.undead().activity.idle_ticks = 0;
+        else if (entity.kind == gameplay::EntityKind::endermite) entity.endermite().activity.idle_ticks = 0;
+        else if (entity.kind == gameplay::EntityKind::creeper) {
+            // Only a true unload gives this identity a fresh running ID.
+            // Hot checkpoint recovery retains the in-progress countdown.
+            auto& creeper = entity.creeper();
+            creeper.swell = 0;
+            creeper.swell_dir = -1;
+            creeper.activity.idle_ticks = 0;
+        } else if (entity.fish_family()) {
+            entity.fish().activity = {};
+            entity.fish().idle_ticks = 0;
+        }
+        entity.contact = {};
         observe(old, entity);
     }
     if (!returning_.empty()) std::erase_if(returning_, [&](ChunkPos pos) {
@@ -559,12 +709,14 @@ void ColumnStore::append_column(LevelDump& level, ChunkPos pos, Tick now) const 
 }
 
 void ColumnStore::append_to(LevelDump& level, Tick now) const {
+    level.pending_structures = pending_structures_;
     level.chunks.reserve(level.chunks.size() + columns_.size());
     for (const auto& [pos, entries] : awaiting_) append_column(level, pos, now);
     for (const auto& [pos, column] : columns_) append_column(level, pos, now);
 }
 
 void ColumnStore::refresh(LevelDump& dst, const LevelDump& previous, Tick now) const {
+    dst.pending_structures = pending_structures_;
     // Both ends of a move are touched. Remove the old payload by its
     // previous owner before reading the new payload, even across unloads.
     const auto retain = [&](auto& target, const auto& source, auto column) {

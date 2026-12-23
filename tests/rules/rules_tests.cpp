@@ -44,6 +44,12 @@ using D = Direction;
 namespace {
 const VersionBundle& bundle() { return **BundleRegistry::select_for_simulation("java-1.21.8"); }
 
+// The mock workstation codecs share the component patch with real item
+// damage and unbreakability. Reserve distinct keys for the test payloads.
+namespace standin {
+constexpr std::uint16_t levels = 65001, stored = 65002, cost = 65003, name = 65004;
+}
+
 struct Sim {
     explicit Sim(const VersionBundle& b = bundle(), std::uint64_t seed = 7, std::uint8_t radius = 2,
                  std::shared_ptr<const circuit::gameplay::GameData> data = {})
@@ -6615,11 +6621,10 @@ int main() {
         using circuit::contracts::ContainerClick;
         using circuit::contracts::SetPlayerSlot;
         using Levels = std::vector<std::pair<std::uint32_t, std::int32_t>>;
-        // Stand-ins for the server's encoding: type 1 the enchantments, 2 the
-        // stored ones, 3 the repair cost, one byte per id and level.
+        // Fixture lists use one byte per enchantment ID and level.
         const auto patch = [](const Levels& plain, const Levels& stored, std::int32_t cost) {
             std::vector<ComponentPatch::Added> added;
-            for (const auto& [type, list] : {std::pair{std::uint16_t{1}, plain}, std::pair{std::uint16_t{2}, stored}}) {
+            for (const auto& [type, list] : {std::pair{standin::levels, plain}, std::pair{standin::stored, stored}}) {
                 if (list.empty()) continue;
                 std::vector<std::byte> bytes;
                 for (const auto& [id, level] : list) {
@@ -6628,13 +6633,13 @@ int main() {
                 }
                 added.push_back({type, bytes});
             }
-            if (cost > 0) added.push_back({3, {static_cast<std::byte>(cost)}});
+            if (cost > 0) added.push_back({standin::cost, {static_cast<std::byte>(cost)}});
             return added.empty() ? ComponentPatch{} : ComponentPatch::make(772, std::move(added), {}, {});
         };
         const auto read = [](const ComponentPatch& p, bool stored) {
             Levels out;
             for (const auto& a : p.added())
-                if (a.type == (stored ? 2 : 1))
+                if (a.type == (stored ? standin::stored : standin::levels))
                     for (std::size_t k = 0; k + 1 < a.value.size(); k += 2)
                         out.emplace_back(static_cast<std::uint32_t>(a.value[k]), static_cast<std::int32_t>(a.value[k + 1]));
             return out;
@@ -6687,9 +6692,6 @@ int main() {
         using circuit::contracts::RenameItem;
         using circuit::contracts::SetPlayerSlot;
         using Levels = std::vector<std::pair<std::uint32_t, std::int32_t>>;
-        // Stand-ins for the server's encoding: type 1 the enchantments, 2 the
-        // stored ones (one byte per id and level), 3 the repair cost, 4 the
-        // custom name (its bytes).
         struct Parts {
             Levels plain{}, stored{};
             std::int32_t cost{};
@@ -6697,7 +6699,7 @@ int main() {
         };
         const auto make = [](const Parts& parts) {
             std::vector<ComponentPatch::Added> added;
-            for (const auto& [type, list] : {std::pair{std::uint16_t{1}, parts.plain}, std::pair{std::uint16_t{2}, parts.stored}}) {
+            for (const auto& [type, list] : {std::pair{standin::levels, parts.plain}, std::pair{standin::stored, parts.stored}}) {
                 if (list.empty()) continue;
                 std::vector<std::byte> bytes;
                 for (const auto& [id, level] : list) {
@@ -6706,23 +6708,23 @@ int main() {
                 }
                 added.push_back({type, bytes});
             }
-            if (parts.cost > 0) added.push_back({3, {static_cast<std::byte>(parts.cost)}});
+            if (parts.cost > 0) added.push_back({standin::cost, {static_cast<std::byte>(parts.cost)}});
             if (parts.name) {
                 std::vector<std::byte> bytes;
                 for (const auto ch : *parts.name) bytes.push_back(static_cast<std::byte>(ch));
-                added.push_back({4, bytes});
+                added.push_back({standin::name, bytes});
             }
             return added.empty() ? ComponentPatch{} : ComponentPatch::make(772, std::move(added), {}, {});
         };
         const auto parts_of = [](const ComponentPatch& p) {
             Parts out;
             for (const auto& a : p.added()) {
-                if (a.type == 1 || a.type == 2)
+                if (a.type == standin::levels || a.type == standin::stored)
                     for (std::size_t k = 0; k + 1 < a.value.size(); k += 2)
-                        (a.type == 1 ? out.plain : out.stored)
+                        (a.type == standin::levels ? out.plain : out.stored)
                             .emplace_back(static_cast<std::uint32_t>(a.value[k]), static_cast<std::int32_t>(a.value[k + 1]));
-                if (a.type == 3) out.cost = static_cast<std::int32_t>(a.value[0]);
-                if (a.type == 4) {
+                if (a.type == standin::cost) out.cost = static_cast<std::int32_t>(a.value[0]);
+                if (a.type == standin::name) {
                     out.name.emplace();
                     for (const auto b : a.value) *out.name += static_cast<char>(b);
                 }

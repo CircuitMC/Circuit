@@ -28,7 +28,9 @@ Tag identifier(const Sessions::Player& player) {
 } // namespace
 
 void Sessions::directory_command(const Player& sender, std::string_view text, net::Outbox& out) const {
-    if (!config_.allow_local_commands || !config_.command_help || command_feedback::illegal_chat_text(text)) return;
+    const auto& filtered = config_.permission_help.at(permission(sender));
+    const auto& help = filtered ? filtered : config_.command_help;
+    if ((!config_.allow_local_commands && !config_.access) || !help || command_feedback::illegal_chat_text(text)) return;
     const bool modern = bundle_.protocol == 772;
     const auto fail = [&](std::string key, std::optional<std::size_t> cursor = {}) {
         using namespace command_feedback;
@@ -39,7 +41,7 @@ void Sessions::directory_command(const Player& sender, std::string_view text, ne
     if (text == "list " || text == "help ") return fail("command.unknown.argument", 4);
     if (text == "help" || text.starts_with("help ")) {
         const auto path = text.size() > 4 ? text.substr(5) : std::string_view{};
-        const auto lines = command_usage(*config_.command_help, path);
+        const auto lines = command_usage(*help, path);
         if (!lines) return fail("commands.help.failed");
         for (const auto& line : *lines) out.send(sender.id, wire_.system_chat(Tag::string(line)));
         return;

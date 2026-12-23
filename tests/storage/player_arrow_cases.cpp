@@ -5,6 +5,7 @@
 #include "memory_fs.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/codec.hpp>
+#include <circuit/protocol/components.hpp>
 #include <circuit/storage/world_directory.hpp>
 #include <limits>
 #include <set>
@@ -227,6 +228,297 @@ CIRCUIT_TEST("carried arrow ammunition uses marker 93 and never downgrades in a 
         require(!storage::decode_checkpoint(encode_header(c, redundant)), "redundant marker rejected");
     }
 }
+CIRCUIT_TEST("crossbow marker 127 preserves the weapon, projectile and both classes of pierced targets") {
+    for (const auto id : releases) {
+        auto c = arrows(id);
+        auto& level = c.state.level(ow);
+        level.chunks.pop_back();
+        level.entities.pop_back();
+        auto& arrow = level.entities.back().arrow();
+        auto& tip = arrow.shot.emplace(shot);
+        const auto old = storage::encode_checkpoint(c);
+        const auto legacy = saving_format(c).value();
+        const auto protocol = BundleRegistry::select_for_replay(id, portal_rules).value()->protocol;
+        const auto patch = [](int release) {
+            return ComponentPatch::make(release, {{0, {std::byte{10}, std::byte{0}}}}, {}, {});
+        };
+        tip.weapon = {items::crossbow, 1, 127, patch(protocol)};
+        tip.pierce = 3;
+        tip.pierced = {{1}};
+        tip.pierced_players = {{18, 19}, {26, 27}};
+        const auto plain = storage::encode_checkpoint(c);
+        require(plain.at(11) == std::byte{127} && plain.at(15) == std::byte{90} &&
+                storage::decode_checkpoint(plain).value() == c, "default ammo has no separate ammunition marker");
+        tip.projectile = {items::stone, 1, 0, patch(protocol)};
+        const auto encoded = storage::encode_checkpoint(c);
+        require(encoded.at(11) == std::byte{127} && encoded.at(15) == std::byte{93} &&
+                storage::decode_checkpoint(encoded).value() == c, "preloaded non-arrow keeps its item and components");
+        const auto column = encode_column(level, 55);
+        require(decode_column(column, left, 55) == level, "mixed projectiles in a cold column");
+        bool rejected{};
+        try { (void)encode_header(c, legacy); }
+        catch (const std::invalid_argument&) { rejected = true; }
+        require(rejected, "old header cannot silently discard the weapon");
+        // An earlier victim can already have been removed from this column.
+        tip.pierced = {{3}};
+        require(storage::decode_checkpoint(storage::encode_checkpoint(c)).value() == c, "past target need not be present");
+        tip.pierced = {{1}};
+        const auto valid = tip;
+        const auto sum = digest(c.state);
+        for (int trial = 0; trial < 9; ++trial) {
+            tip = valid;
+            switch (trial) {
+            case 0: tip.weapon.item = items::bow; break;
+            case 1: tip.weapon.components = patch(protocol == 769 ? 772 : 769); break;
+            case 2: tip.pierce = 2; break;
+            case 3: tip.pierced = {{2}}; break;
+            case 4: tip.pierced = {{c.state.next_entity_id}}; break;
+            case 5: tip.pierced_players.back() = tip.pierced_players.front(); break;
+            case 6: tip.pierced_players.front() = {}; break;
+            case 7: tip.weapon = {}; break;
+            case 8: tip.projectile.count = 2; break;
+            }
+            require(!saving_format(c), "invalid crossbow history rejected before writing");
+            require(digest(c.state) != sum, "the changed field participates in the digest");
+        }
+        tip = valid;
+        arrow.in_ground = true;
+        require(!saving_format(c), "embedded arrows retain no piercing state");
+        arrow.in_ground = false;
+        tip = shot;
+        require(storage::encode_checkpoint(c) == old, "old arrow bytes unchanged");
+        auto redundant = legacy;
+        redundant.crossbows = true;
+        require(!storage::decode_checkpoint(encode_header(c, redundant)), "redundant marker rejected");
+    }
+}
+CIRCUIT_TEST("arrow marker 130 preserves bow stacks and detached impacts without changing earlier shot records") {
+    for (const auto id : releases) {
+        auto c = arrows(id);
+        auto& level = c.state.level(ow);
+        level.chunks.pop_back();
+        level.entities.pop_back();
+        auto& a = level.entities.back().arrow();
+        auto& tip = a.shot.emplace(shot);
+        const auto old = storage::encode_checkpoint(c);
+        const auto old_sum = digest(c.state);
+        const auto previous = saving_format(c).value();
+        auto redundant = previous;
+        redundant.arrow_origins = true;
+        require(!storage::decode_checkpoint(encode_header(c, redundant)), "unused marker 130");
+        tip.weapon = {items::bow, 1, 383};
+        tip.has_origin = true;
+        tip.launched = true;
+        tip.critical = false;
+        tip.last_impact = blocks::stone();
+        const auto bytes = storage::encode_checkpoint(c);
+        const auto sum = digest(c.state);
+        const auto read = storage::decode_checkpoint(bytes).value();
+        require(bytes.at(11) == std::byte{130} && bytes.at(15) == std::byte{90} &&
+                read == c && storage::encode_checkpoint(read) == bytes && digest(read.state) == sum &&
+                sum != old_sum, "pre-break bow and previous impact, no crossbow marker");
+        bool rejected{};
+        try { (void)encode_header(c, previous); }
+        catch (const std::invalid_argument&) { rejected = true; }
+        require(rejected, "unmarked writes must not drop bow history");
+        const auto valid = tip;
+        tip.weapon.damage = 382;
+        require(digest(c.state) != sum, "bow wear participates in the digest");
+        tip = valid;
+        tip.extinguished = true;
+        require(!saving_format(c), "a burning arrow cannot be extinguished at the same time");
+        a.fire = 0;
+        if (BundleRegistry::select_for_replay(id, portal_rules).value()->protocol == 769) {
+            const auto quenched = storage::encode_checkpoint(c);
+            require(storage::decode_checkpoint(quenched) == c, "1.21.4 distinguishes extinguished from unlit");
+        } else {
+            require(!saving_format(c), "1.21.8 has one unlit state");
+        }
+        a.fire = 4;
+        tip = valid;
+        tip.last_impact = {};
+        require(digest(c.state) != sum, "a detached arrow remembers what it hit");
+        for (const auto block : {blocks::void_air(), blocks::cave_air(), BlockState::unloaded_sentinel()}) {
+            tip.last_impact = block;
+            require(!saving_format(c), "only the absent field can represent no impact");
+        }
+        tip = valid;
+        tip.has_origin = false;
+        require(!saving_format(c), "legacy shots carry no bow or impact");
+        tip = valid;
+        tip.launched = false;
+        require(!saving_format(c), "an arrow cannot hit a wall before firing");
+        tip = valid;
+        tip.weapon.count = 2;
+        require(!saving_format(c), "unmodified bows cannot stack");
+        tip = valid;
+        c.rules_id = player_rules;
+        require(!saving_format(c), "v14 cannot write bow history");
+        c.rules_id = portal_rules;
+        tip = shot;
+        require(storage::encode_checkpoint(c) == old && digest(c.state) == old_sum, "legacy shot restored byte for byte");
+    }
+}
+
+CIRCUIT_TEST("arrow columns reject mixed weapon flags, extra history bits and encoded air impacts") {
+    for (const auto id : releases) {
+        auto c = arrows(id);
+        auto& level = c.state.level(ow);
+        level.chunks.pop_back();
+        level.entities.pop_back();
+        auto& a = level.entities.back().arrow();
+        auto& tip = a.shot.emplace(shot);
+        tip.has_origin = tip.launched = true;
+        tip.critical = false;
+        tip.last_impact = blocks::stone();
+        for (const bool crossbow : {false, true}) {
+            const auto item = crossbow ? items::crossbow : items::bow;
+            tip.weapon = {item, 1, 27};
+            const auto column = encode_column(level, 55);
+            require(column.at(11) == std::byte{130} && column.at(15) == std::byte(crossbow ? 127 : 90) &&
+                    decode_column(column, left, 55) == level, "marker 127 is specific to crossbows");
+            const auto end = std::ranges::search(column, protocol::as_bytes("ticks"));
+            require(!end.empty() && end.begin() - column.begin() > 42, "shot before ticks");
+            const auto impact = static_cast<std::size_t>(end.begin() - column.begin()) - 5;
+            const auto stack_size = 5 + [] {
+                std::vector<std::byte> scratch;
+                circuit::contracts::write_patch(scratch, {});
+                return scratch.size();
+            }();
+            const auto weapon = impact - stack_size - (crossbow ? 4 : 0);
+            const auto history = crossbow ? impact - 1 : weapon - 1;
+            const auto start = weapon - (crossbow ? 28 : 29);
+            require(column.at(start) == std::byte(crossbow ? 107 : 75) &&
+                    column.at(history) == std::byte{3} && column.at(weapon) == std::byte(item >> 8) &&
+                    column.at(weapon + 1) == std::byte(item & 255), "shot flags, history and weapon offset");
+            for (int trial = 0; trial < 7; ++trial) {
+                auto damaged = column;
+                const auto other = crossbow ? items::bow : items::crossbow;
+                switch (trial) {
+                case 0: damaged.at(start) ^= std::byte{32}; break;
+                case 1: damaged.at(start) ^= std::byte{64}; break;
+                case 2: damaged.at(history) |= std::byte{8}; break;
+                case 3: std::fill_n(damaged.begin() + impact, 4, std::byte{}); break;
+                case 4: std::fill_n(damaged.begin() + impact, 4, std::byte{255}); break;
+                case 5:
+                    damaged.at(weapon) = std::byte(other >> 8);
+                    damaged.at(weapon + 1) = std::byte(other & 255);
+                    break;
+                case 6: damaged.at(11) = std::byte{127}; break;
+                }
+                require(!decode_column(damaged, left, 55), "invalid 127/130 combination or state");
+            }
+        }
+        tip = shot;
+        tip.weapon = {items::crossbow, 1, 27};
+        const auto legacy = storage::encode_checkpoint(c);
+        const auto legacy_sum = digest(c.state);
+        tip.has_origin = tip.launched = true;
+        a.in_ground = true;
+        a.life = 1;
+        tip.pierce = 2;
+        require(decode_column(encode_column(level, 55), left, 55) == level, "a block covering an arrow does not consume piercing");
+        tip.last_impact = blocks::stone();
+        require(!saving_format(c), "a direct impact consumes piercing");
+        tip.last_impact = {};
+        tip.has_origin = tip.launched = false;
+        tip.pierce = 0;
+        a.in_ground = false;
+        a.life = 0;
+        require(storage::encode_checkpoint(c) == legacy && digest(c.state) == legacy_sum, "unmarked 127 record stays intact");
+    }
+}
+
+CIRCUIT_TEST("marker 137 preserves a skeleton arrow's random damage and discriminates shared UUID storage") {
+    for (auto id : releases) {
+        auto c = arrows(id);
+        auto& level = c.state.level(ow);
+        level.entities.pop_back();
+        level.chunks.pop_back();
+        auto& player = level.entities.front();
+        auto& normal = player.arrow().shot.emplace(shot);
+        normal.weapon = {items::bow, 1, 32};
+        normal.has_origin = normal.launched = true;
+        const auto original = storage::encode_checkpoint(c);
+        const auto old_format = saving_format(c).value();
+        require(original.at(11) == std::byte{130} && !old_format.mob_arrows && !player.set_arrow_damage(2.0),
+                "ordinary arrows keep the old format");
+        auto redundant = old_format;
+        redundant.mob_arrows = true;
+        require(!storage::decode_checkpoint(encode_header(c, redundant)), "no redundant marker");
+        constexpr circuit::entity::Uuid launcher{0x90209020aa551234ULL, 0x00112233dd88abcdULL};
+        auto& e = level.entities.back();
+        auto& mob = e.arrow().shot.emplace();
+        mob.set_mob_owner(launcher);
+        mob.pickup_disabled = true;
+        mob.has_origin = true;
+        mob.weapon = {items::bow, 1, 91};
+        require(mob.mob_owner() == launcher && mob.player_owner() == PlayerKey{} &&
+                normal.mob_owner() == circuit::entity::Uuid{} && normal.player_owner() == shot.owner,
+                "owner lookups never cross identity domains");
+        const auto base = digest(c.state);
+        constexpr double damage = 2.0627759286389193;
+        require(e.arrow_damage() == 2.0 && e.set_arrow_damage(damage) && digest(c.state) != base, "rolled shot in digest");
+        const auto expected = e;
+        require(e.set_projectile_tags(circuit::gameplay::EntityTags::make({"a", "b"}).value()) &&
+                e.arrow_damage() == damage && e.set_projectile_tags({}) && e == expected,
+                "editing retained tags leaves the damage intact");
+        for (auto bad : {-1.0, -0.0, 1024.125, std::numeric_limits<double>::infinity(),
+                         std::numeric_limits<double>::quiet_NaN()})
+            require(!e.set_arrow_damage(bad) && e == expected, "reject invalid damage atomically");
+        require(e.set_arrow_damage(0.) && e.set_arrow_damage(1024.) && e.set_arrow_damage(damage), "inclusive bounds");
+        const auto full = storage::encode_checkpoint(c);
+        require(full.at(11) == std::byte{137} && full.at(15) == std::byte{130} &&
+                full.at(19) == std::byte{90} && storage::decode_checkpoint(full) == c,
+                "mixed player and mob arrows in one snapshot");
+        bool unmarked{};
+        try { (void)encode_header(c, old_format); }
+        catch (const std::invalid_argument&) { unmarked = true; }
+        require(unmarked, "the legacy writer cannot drop the shooter type");
+        const auto raw = encode_column(level, 55);
+        require(raw.at(11) == std::byte{137} && decode_column(raw, left, 55) == level, "one column with both kinds");
+        const auto body = protocol::Writer{}.u8(16).u8(1).f64(damage).take();
+        const auto match = std::ranges::search(raw, body);
+        require(!match.empty(), "history, launcher and double in order");
+        const auto start = static_cast<std::size_t>(match.begin() - raw.begin());
+        for (auto n : {0, 2, 255}) {
+            auto bad = raw;
+            bad.at(start + 1) = std::byte(n);
+            require(!decode_column(bad, left, 55), "bad launcher kind or missing damage");
+        }
+        for (auto n : {-0., -5., 1025., std::numeric_limits<double>::infinity(),
+                       std::numeric_limits<double>::quiet_NaN()}) {
+            auto bad = raw;
+            const auto bytes = protocol::Writer{}.f64(n).take();
+            std::ranges::copy(bytes, bad.begin() + static_cast<std::ptrdiff_t>(start + 2));
+            require(!decode_column(bad, left, 55), "corrupt double on disk");
+        }
+        const auto valid = mob;
+        mob.ownerless = true;
+        require(!saving_format(c), "ambiguous owner");
+        mob = valid;
+        mob.pickup_disabled = false;
+        require(!saving_format(c), "mob arrow cannot enter player inventory");
+        mob = valid;
+        mob.set_mob_owner(e.uuid);
+        require(!saving_format(c), "no projectile can be its own shooter");
+        mob = valid;
+        mob.set_mob_owner({});
+        require(!saving_format(c), "zero mob UUID");
+        mob = valid;
+        mob.weapon = {items::crossbow, 1};
+        require(!saving_format(c), "only bow-wielding mobs");
+        mob = valid;
+        mob.mob = false;
+        mob.pickup_disabled = false;
+        require(!saving_format(c), "a rolled value may not leak into a player record");
+        mob = valid;
+        require(e.set_arrow_damage(2.0), "reset to default");
+        e.arrow().shot.reset();
+        require(storage::encode_checkpoint(c) == original, "removing the mob shot restores the exact old bytes");
+    }
+}
+
 CIRCUIT_TEST("a saved player snowball retains its owner and custom stack in a mixed projectile column") {
     for (const auto id : releases) {
         auto c = arrows(id);
@@ -402,6 +694,41 @@ CIRCUIT_TEST("thrown eggs require the matching version, seeded stream and comple
         ball = original;
         require(storage::encode_checkpoint(c) == legacy && encode_column(level, 55) == unmarked,
                 "old projectile records stay byte-identical");
+    }
+}
+
+CIRCUIT_TEST("lingering projectile markers retain ownership without widening older splash records") {
+    for (const auto id : releases) {
+        auto c = arrows(id);
+        auto& level = c.state.level(ow);
+        level.chunks.pop_back();
+        level.entities.pop_back();
+        auto& body = level.entities.back();
+        body.set_kind(EntityKind::splash);
+        auto& flight = body.splash().thrown.emplace(SnowballThrow{shot.owner, 0.f, 85.f, false, {items::splash_potion, 1}});
+        const auto old = encode_column(level, 55);
+        require(old.at(11) == std::byte{111}, "plain splash marker");
+        flight.projectile.item = items::lingering_potion;
+        body.splash().lingering = true;
+        flight.launched = true;
+        const auto launched = encode_column(level, 55);
+        require(launched.at(11) == std::byte{204} && launched.at(15) == std::byte{111} &&
+                decode_column(launched, left, 55) == level &&
+                storage::decode_checkpoint(storage::encode_checkpoint(c)) == c, "new launch and marker");
+        flight.launched = false;
+        const auto pending = encode_column(level, 55);
+        const auto different = std::ranges::mismatch(pending, launched);
+        require(different.in1 != pending.end() && *different.in1 == std::byte{66} &&
+                *different.in2 == std::byte{74}, "explicit launch bit");
+        const auto at = static_cast<std::size_t>(different.in1 - pending.begin());
+        for (unsigned flags : {2U, 10U, 70U, 82U, 98U, 194U}) {
+            auto bad = pending;
+            bad.at(at) = std::byte(flags);
+            require(!decode_column(bad, left, 55), "conflicting source, marker or item");
+        }
+        body.splash().lingering = false;
+        flight.projectile.item = items::splash_potion;
+        require(encode_column(level, 55) == old, "removing the dose restores the old stream exactly");
     }
 }
 
@@ -882,6 +1209,513 @@ CIRCUIT_TEST("offline pearls stay in the player header across untouched column g
         owner.avatar.emplace();
         owner.pearls.clear();
         require(storage::encode_checkpoint(c) == baseline, "unmarked players remain byte-identical");
+    }
+}
+
+CIRCUIT_TEST("endermite traits round-trip in an occupied column with names and signed lifetime") {
+    for (const auto id : releases) for (const auto host : {ow, DimensionId::the_nether, DimensionId::the_end}) {
+        auto c = arrows(id);
+        auto& level = c.state.level(ow);
+        level.dimension = host;
+        level.chunks.pop_back();
+        level.entities.pop_back();
+        const ChunkKey home{host, left.pos};
+        auto& e = level.entities.back();
+        e.set_kind(EntityKind::endermite);
+        const auto idle = storage::encode_checkpoint(c);
+        require(idle.at(11) == std::byte{107}, "the original idle layout");
+        require(e.set_animal_name({}, true), "visible without a name");
+        e.endermite().activity.arrow_fire = 119;
+        const auto prior = saving_format(c).value();
+        const auto old = storage::encode_checkpoint(c);
+        const auto old_column = encode_column(level, 55);
+        require(prior.wire() == 120 && !prior.endermite_traits, "a display alone needs no new flags");
+        require(e.set_endermite_traits({true, true, true, true, 8, -2, -0.}), "full set including signed zero");
+        const auto bytes = storage::encode_checkpoint(c);
+        const auto row = encode_column(level, 55);
+        const auto restored = storage::decode_checkpoint(bytes);
+        require(bytes.at(11) == std::byte{121} && bytes.at(15) == std::byte{120} && restored == c &&
+                storage::encode_checkpoint(*restored) == bytes && digest(restored->state) == digest(c.state) &&
+                row.size() == old_column.size() + 18 && decode_column(row, home, 55) == level,
+                "all fields survive alongside the fire and display");
+        bool refused{};
+        try { (void)encode_header(c, prior); } catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "an older header cannot conceal the traits");
+        const auto pattern = protocol::Writer().u8(127).f64(-0.).u8(8).i32(-2).take();
+        const auto field = std::ranges::search(row, pattern);
+        require(!field.empty(), "canonical order and signed bits");
+        const auto at = field.begin() - row.begin();
+        const auto reject = [&](auto damage) {
+            auto bad = row;
+            damage(bad);
+            require(!decode_column(bad, home, 55), "a corrupt trait record cannot enter a cold column");
+        };
+        reject([&](auto& b) { b.at(at) = std::byte{255}; });
+        reject([&](auto& b) { b.at(at) = std::byte{111}; });
+        reject([&](auto& b) { std::fill_n(b.begin() + at + 1, 8, std::byte{255}); });
+        reject([&](auto& b) { b.at(at + 9) = std::byte{0}; });
+        reject([&](auto& b) { b.at(at + 9) = std::byte{11}; });
+        reject([&](auto& b) { std::fill_n(b.begin() + at + 10, 4, std::byte{}); });
+        reject([&](auto& b) { b.erase(b.begin() + at + 13); });
+        reject([&](auto& b) { b.erase(b.begin() + 8, b.begin() + 12); });
+        reject([&](auto& b) { b.insert(b.begin() + 8, row.begin() + 8, row.begin() + 12); });
+        const Path root = "/mite-traits";
+        MemoryFilesystem fs;
+        std::set<std::string> damaged;
+        ColumnIndex found;
+        bool unsupported{};
+        const auto all = stage_columns(fs, root, 1, c, {}, nullptr, damaged).value();
+        const std::set<ChunkKey> none;
+        const auto next = stage_columns(fs, root, 1, c, all.columns, &none, damaged).value();
+        require(next.columns == all.columns && load_columns(fs, root, 1, next.bytes, 55, found, unsupported, damaged) == c &&
+                !unsupported && found == all.columns, "reuse the original cold column");
+        for (const auto age : {INT32_MIN, -1, 0, 2399, 2400, INT32_MAX}) {
+            e.endermite().set_lifetime(age);
+            require(e.endermite().saved_lifetime() == age && storage::decode_checkpoint(storage::encode_checkpoint(c)) == c &&
+                    decode_column(encode_column(level, 55), home, 55) == level, "signed lifetime boundary");
+        }
+        require(e.set_endermite_traits({}) && storage::encode_checkpoint(c) == old &&
+                encode_column(level, 55) == old_column, "restore the exact previous bytes");
+        e.endermite().activity = {};
+        require(e.set_animal_name({}, false) && storage::encode_checkpoint(c) == idle, "restore marker 107");
+    }
+}
+
+CIRCUIT_TEST("firework checkpoint 128 keeps the rolled fuse and validates the star list on each boundary") {
+    for (auto id : releases) {
+        auto c = arrows(id);
+        auto& level = c.state.level(ow);
+        level.entities.front().arrow().shot = shot;
+        auto& e = level.entities.back();
+        e.set_kind(EntityKind::firework_rocket);
+        auto& r = e.rocket();
+        const auto version = BundleRegistry::select_for_replay(id, portal_rules).value()->protocol;
+        const auto payload = [](int code, bool truncated = false) {
+            const auto key = *protocol::ComponentCodec::for_protocol(code)->type_id("fireworks");
+            auto value = protocol::Writer{}.varint(255).varint(1).varint(4).varint(1).i32(4321)
+                                            .varint(0).boolean(true).boolean(false).take();
+            if (truncated) value.pop_back();
+            return ComponentPatch::make(code, {{key, std::move(value)}}, {}, {});
+        };
+        r = {shot.owner, {items::firework_rocket, 99, 0, payload(version)}, true, true, -0.f, 90.f, 2571, 2571, 1};
+        const auto packed = storage::encode_checkpoint(c);
+        require(packed.at(11) == std::byte{128} && packed.at(15) == std::byte{90}, "separate markers");
+        const auto restored = storage::decode_checkpoint(packed);
+        require(restored == c && storage::encode_checkpoint(*restored) == packed &&
+                digest(restored->state) == digest(c.state), "full entry, high flight, signed heading and original fuse");
+        LevelDump column;
+        column.dimension = ow;
+        column.chunks.push_back(level.chunks.back());
+        column.entities.push_back(e);
+        auto raw = encode_column(column, 55);
+        require(raw.at(11) == std::byte{128} && decode_column(raw, right, 55) == column, "independent rocket column");
+        const auto prefix = protocol::Writer{}.uuid({shot.owner.hi, shot.owner.lo}).boolean(true).boolean(true)
+                                    .f32(-0.f).f32(90.f).i32(2571).i32(2571).u16(1).take();
+        const auto at = std::ranges::search(raw, prefix);
+        require(!at.empty(), "rocket fields");
+        at.end()[-1] = std::byte{0};
+        require(!decode_column(raw, right, 55), "star count cannot be edited independently of the stack");
+        const auto original = r;
+        const auto reject = [&](auto edit) {
+            edit(r);
+            require(!saving_format(c), "unsafe rocket record");
+            r = original;
+        };
+        reject([](auto& x) { ++x.life; });
+        reject([](auto& x) { x.life = -1; });
+        reject([](auto& x) { ++x.lifetime; });
+        reject([](auto& x) { x.explosions = 0; });
+        reject([](auto& x) { x.explosions = 257; });
+        reject([](auto& x) { x.projectile.item = items::arrow; });
+        reject([](auto& x) { x.projectile.count = 0; });
+        reject([](auto& x) { x.pitch = std::numeric_limits<float>::quiet_NaN(); });
+        reject([&](auto& x) { x.projectile.components = payload(version == 769 ? 772 : 769); });
+        reject([&](auto& x) { x.projectile.components = payload(version, true); });
+        reject([](auto& x) { x.projectile.components = {}; });
+        r = {{}, {items::firework_rocket, 1}, true, true, 0, 45, 0, 26, 0};
+        require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c, "unowned dispenser rocket");
+        c.rules_id = player_rules;
+        require(!saving_format(c), "fireworks require v15");
+    }
+}
+CIRCUIT_TEST("marker 134 retains independent projectile tags alongside ownerless arrow history") {
+    using circuit::gameplay::EntityTags;
+    for (const auto id : releases) {
+        auto c = arrows(id);
+        auto& level = c.state.level(ow);
+        auto& e = level.entities.back();
+        auto& a = e.arrow();
+        auto& origin = a.shot.emplace();
+        origin.has_origin = origin.ownerless = origin.pickup_disabled = true;
+        origin.projectile = {items::spectral_arrow, 1};
+        a.spectral_duration = -1;
+        const auto original = storage::encode_checkpoint(c);
+        const auto previous = digest(c.state);
+        require(original.at(11) == std::byte{130}, "no labels on a weaponless spectral arrow");
+        const auto labels = EntityTags::make({"xy", "zz"}).value();
+        require(e.set_projectile_tags(labels) && e.projectile_tags() == labels && digest(c.state) != previous,
+                "tags affect the world identity");
+        const auto packed = storage::encode_checkpoint(c);
+        require(packed.at(11) == std::byte{134} && packed.at(15) == std::byte{130} &&
+                storage::decode_checkpoint(packed) == c, "history and tags compose with untagged arrows");
+        auto duplicate = e;
+        require(duplicate.set_projectile_tags(EntityTags::make({"zz", "xy"}).value()) &&
+                duplicate != e && e.projectile_tags() == labels, "ordered labels remain independent on a copy");
+        Entity cow(EntityKind::cow);
+        require(!cow.set_projectile_tags(labels), "unrelated records cannot silently take projectile labels");
+        LevelDump column;
+        column.dimension = ow;
+        column.chunks.push_back(level.chunks.back());
+        column.entities.push_back(e);
+        const auto raw = encode_column(column, 55);
+        require(raw.at(11) == std::byte{134} && decode_column(raw, right, 55) == column,
+                "the column can be decoded independently");
+        const auto needle = protocol::Writer{}.varint(2).string("xy").string("zz").take();
+        const auto at = std::ranges::search(raw, needle);
+        require(!at.empty(), "two ordered tags");
+        const auto pos = static_cast<std::size_t>(at.begin() - raw.begin());
+        for (unsigned fault = 0; fault < 4; ++fault) {
+            auto bad = raw;
+            switch (fault) {
+            case 0: bad.at(pos + 5) = bad.at(pos + 2); bad.at(pos + 6) = bad.at(pos + 3); break;
+            case 1: bad.at(pos + 2) = std::byte{0xff}; break;
+            case 2: bad.at(pos) = std::byte{}; break;
+            case 3: bad.erase(bad.begin() + 8, bad.begin() + 12); break;
+            }
+            require(!decode_column(bad, right, 55), "duplicate, malformed, inconsistent or unmarked tags");
+        }
+        const auto reject = [&](auto change) {
+            auto bad = c;
+            change(bad.state.level(ow).entities.back().arrow());
+            require(!saving_format(bad), "invalid owner, impact, duration or pickup combination");
+        };
+        reject([](auto& x) { x.shot->owner = shot.owner; });
+        reject([](auto& x) { x.shot->creative_only = true; });
+        reject([](auto& x) { x.shot->has_origin = false; });
+        reject([](auto& x) { x.shot->projectile = {}; });
+        reject([](auto& x) { x.spectral_duration = -2; });
+        reject([](auto& x) {
+            x.shot->launched = x.shot->recorded_air = true;
+            x.shot->last_impact = blocks::stone();
+        });
+        c.rules_id = player_rules;
+        require(!saving_format(c), "older rules cannot use tagged projectile histories");
+        c.rules_id = portal_rules;
+        require(e.set_projectile_tags({}) && storage::encode_checkpoint(c) == original && digest(c.state) == previous,
+                "dropping the final label restores the previous marker and state");
+        auto marked = saving_format(c).value();
+        marked.projectile_tags = true;
+        require(!storage::decode_checkpoint(encode_header(c, marked)), "unused label marker is noncanonical");
+    }
+}
+CIRCUIT_TEST("marker 135 distinguishes summoned throws from a missing player and never grants a pearl ticket") {
+    using circuit::gameplay::EntityTags;
+    for (const auto id : releases) {
+        for (auto kind : {EntityKind::snowball, EntityKind::egg, EntityKind::experience_bottle, EntityKind::ender_pearl}) {
+            auto c = arrows(id);
+            auto& level = c.state.level(ow);
+            level.entities.pop_back();
+            level.chunks.pop_back();
+            auto& e = level.entities.back();
+            e.set_kind(kind);
+            auto& flight = (kind == EntityKind::snowball ? e.snowball().thrown :
+                            kind == EntityKind::egg ? e.egg().thrown :
+                            kind == EntityKind::experience_bottle ? e.experience_bottle().thrown :
+                            e.ender_pearl().thrown).emplace(SnowballThrow{shot.owner, -0.f, 27.75f, false});
+            const auto owned = flight;
+            const auto legacy = storage::encode_checkpoint(c);
+            const auto old = encode_column(level, 55);
+            const auto prior = digest(c.state);
+            auto redundant = saving_format(c).value();
+            redundant.ownerless_throws = true;
+            require(!storage::decode_checkpoint(encode_header(c, redundant)), "an owned throw does not need marker 135");
+            flight.owner = {};
+            require(!saving_format(c), "missing player identity");
+            flight.ownerless = true;
+            const auto before = digest(c.state);
+            const auto fresh = storage::encode_checkpoint(c);
+            require(fresh.at(11) == std::byte{135} && before != prior && storage::decode_checkpoint(fresh) == c,
+                    "an explicit ownerless throw before launch");
+            flight.left_owner = true;
+            const auto departed = storage::encode_checkpoint(c);
+            require(departed != fresh && storage::decode_checkpoint(departed) == c,
+                    "the two ownerless flags are independent before the first advance");
+            flight.launched = true;
+            require(digest(c.state) != before, "launch state affects the digest");
+            const auto raw = encode_column(level, 55);
+            require(raw.at(11) == std::byte{135} && raw.size() + 12 == old.size() && decode_column(raw, left, 55) == level,
+                    "the marker adds four bytes and the absent owner saves sixteen");
+            const bool pearl = kind == EntityKind::ender_pearl;
+            const auto flags = kind == EntityKind::snowball ? 27 : 13;
+            const auto prefix = protocol::Writer{}.u8(static_cast<std::uint8_t>(flags)).f32(-0.f).f32(27.75f).take();
+            const auto field = std::ranges::search(raw, prefix);
+            require(!field.empty(), "throw flags immediately precede the two angles");
+            const auto pos = static_cast<std::size_t>(field.begin() - raw.begin());
+            const auto corrupt = [&](auto change) {
+                auto copy = raw;
+                change(copy);
+                require(!decode_column(copy, left, 55), "inconsistent throw marker, flags or pearl renewal");
+            };
+            corrupt([](auto& row) { row.erase(row.begin() + 8, row.begin() + 12); });
+            corrupt([&](auto& row) { row.at(pos) |= std::byte{64}; });
+            if (kind != EntityKind::snowball)
+                corrupt([&](auto& row) { row.at(pos) |= std::byte{32}; });
+            corrupt([&](auto& row) {
+                row.at(pos) &= kind == EntityKind::snowball ? std::byte{239} : std::byte{247};
+                row.at(pos) |= kind == EntityKind::snowball ? std::byte{32} : std::byte{16};
+            });
+            if (pearl) {
+                corrupt([&](auto& row) { row.at(pos + 9) = std::byte{1}; });
+                e.ender_pearl().ticket_delay = 1;
+                require(!saving_format(c), "an ownerless pearl cannot be a ticket source");
+                e.ender_pearl().ticket_delay = 0;
+            }
+            require(e.set_projectile_tags(EntityTags::make({"named"}).value()), "projectile tag");
+            const auto mixed = storage::encode_checkpoint(c);
+            require(mixed.at(11) == std::byte{135} && mixed.at(15) == std::byte{134} &&
+                    storage::decode_checkpoint(mixed) == c, "ordered tag and owner markers compose");
+            require(e.set_projectile_tags({}), "remove tag");
+            flight.owner = shot.owner;
+            require(!saving_format(c), "an ownerless throw excludes a player key");
+            flight.ownerless = false;
+            require(!saving_format(c), "legacy player records have no separate launch bit");
+            flight = owned;
+            require(storage::encode_checkpoint(c) == legacy && encode_column(level, 55) == old && digest(c.state) == prior,
+                    "unmodified player shots have their original bytes and digest");
+        }
+    }
+}
+CIRCUIT_TEST("arrow data and spectral duration use independent high bits under marker 130") {
+    const auto custom = [](int protocol) {
+        return ComponentPatch::make(protocol, {{0, {std::byte{10}, std::byte{1}, std::byte{}, std::byte{1},
+                                                    std::byte{120}, std::byte{1}, std::byte{}}}}, {}, {});
+    };
+    auto c = arrows("java-1.21.8");
+    auto& level = c.state.level(ow);
+    level.entities.pop_back();
+    level.chunks.pop_back();
+    auto& e = level.entities.back();
+    auto& a = e.arrow();
+    auto& shot = a.shot.emplace();
+    shot.has_origin = shot.ownerless = true;
+    shot.projectile = {items::spectral_arrow, 1, 0, custom(772)};
+    a.spectral_duration = 4427;
+    const auto direct = encode_column(level, 55);
+    const auto before = digest(c.state);
+    shot.copies_data = true;
+    const auto mirrored = encode_column(level, 55);
+    require(mirrored.size() == direct.size() && digest(c.state) != before &&
+            decode_column(mirrored, left, 55) == level &&
+            storage::decode_checkpoint(storage::encode_checkpoint(c)) == c, "one source for the two copies");
+    auto changed = std::ranges::mismatch(direct, mirrored);
+    require(changed.in1 != direct.end() && *changed.in1 == std::byte{81} && *changed.in2 == std::byte{209} &&
+            std::equal(changed.in1 + 1, direct.end(), changed.in2 + 1), "only the shot flags differ");
+    const auto history = protocol::Writer{}.u8(168).i32(4427).take();
+    require(!std::ranges::search(mirrored, history).empty(), "the independent duration bit remains present");
+    auto bad = mirrored;
+    bad.at(static_cast<std::size_t>(changed.in1 - direct.begin())) &= std::byte{191};
+    require(!decode_column(bad, left, 55), "copied data cannot outlive its launch record");
+    require(!e.set_arrow_data(custom(772)), "cannot add a second data source");
+    shot.projectile.components = custom(769);
+    require(!saving_format(c), "no actor copy on the earlier release");
+    shot.projectile.components = {};
+    require(!saving_format(c), "the copied compound must be present");
+    a.spectral_duration = 200;
+    shot.projectile = {};
+    shot.copies_data = false;
+    require(!e.set_arrow_data(custom(769)) && e.set_arrow_data(custom(772)), "only the current detached compound");
+    require(e.set_projectile_tags(circuit::gameplay::EntityTags::make({"faded"}).value()), "retain tags as well");
+    const auto detached = storage::encode_checkpoint(c);
+    const auto column = encode_column(level, 55);
+    require(storage::decode_checkpoint(detached) == c && decode_column(column, left, 55) == level &&
+            e.arrow_data() == custom(772), "the original cold record needs no carried ammunition");
+    const auto bytes = e.arrow_data().added().front().value;
+    const auto locate = std::ranges::search(column, bytes);
+    require(!locate.empty(), "one standalone compound");
+    auto broken = column;
+    broken.at(static_cast<std::size_t>(locate.begin() - column.begin()) + 1) = std::byte{255};
+    require(!decode_column(broken, left, 55), "reject noncanonical NBT before opening the column");
+    shot.projectile = {items::spectral_arrow, 1};
+    require(!saving_format(c), "a detached compound cannot shadow ammunition");
+}
+
+CIRCUIT_TEST("marker 135 keeps the whole unowned splash potion in the 111 layout") {
+    for (const auto id : releases) {
+        auto c = arrows(id);
+        auto& level = c.state.level(ow);
+        level.entities.pop_back();
+        level.chunks.pop_back();
+        auto& e = level.entities.back();
+        e.set_kind(EntityKind::splash);
+        e.splash().in_water = true;
+        auto& flight = e.splash().thrown.emplace(SnowballThrow{shot.owner, 12.5f, -7.25f, false,
+                                                               {items::splash_potion, 1}});
+        const auto old = encode_column(level, 55);
+        const auto owned = digest(c.state);
+        flight.owner = {};
+        flight.ownerless = true;
+        const auto fresh = storage::encode_checkpoint(c);
+        require(fresh.at(11) == std::byte{135} && fresh.at(15) == std::byte{111} &&
+                digest(c.state) != owned && storage::decode_checkpoint(fresh) == c,
+                "one unowned potion can select the marker without a second throwable");
+        const auto before = digest(c.state);
+        flight.launched = flight.left_owner = true;
+        const auto raw = encode_column(level, 55);
+        require(raw.size() + 12 == old.size() && digest(c.state) != before && decode_column(raw, left, 55) == level,
+                "preserve launch, separation, water drag and the mandatory stack without a UUID");
+        const auto prefix = protocol::Writer{}.u8(15).f32(12.5f).f32(-7.25f).take();
+        const auto hit = std::ranges::search(raw, prefix);
+        require(!hit.empty(), "unowned splash flags immediately precede the angles");
+        auto early = raw;
+        early.at(static_cast<std::size_t>(hit.begin() - raw.begin())) = std::byte{7};
+        const auto departed = decode_column(early, left, 55);
+        require(departed && departed->entities.back().splash().thrown->left_owner &&
+                !departed->entities.back().splash().thrown->launched, "departure before launch is explicit");
+        for (const auto flags : {11, 13, 23, 47}) {
+            auto copy = raw;
+            copy.at(static_cast<std::size_t>(hit.begin() - raw.begin())) = std::byte(flags);
+            require(!decode_column(copy, left, 55), "reject a missing launch, owner, potion or unknown flag");
+        }
+        auto copy = raw;
+        copy.erase(copy.begin() + 8, copy.begin() + 12);
+        require(!decode_column(copy, left, 55), "111 by itself does not permit an absent owner");
+        flight.projectile = {};
+        require(!saving_format(c), "even a plain potion needs one complete carried item");
+    }
+}
+
+CIRCUIT_TEST("marker 135 records Fire zero on an already launched 769 summon until it advances") {
+    for (auto kind : {EntityKind::snowball, EntityKind::egg, EntityKind::experience_bottle,
+                      EntityKind::ender_pearl, EntityKind::splash}) {
+        auto c = arrows("java-1.21.4");
+        auto& level = c.state.level(ow);
+        level.entities.pop_back();
+        level.chunks.pop_back();
+        auto& e = level.entities.back();
+        e.set_kind(kind);
+        auto& flight = (kind == EntityKind::snowball ? e.snowball().thrown :
+                        kind == EntityKind::egg ? e.egg().thrown :
+                        kind == EntityKind::experience_bottle ? e.experience_bottle().thrown :
+                        kind == EntityKind::splash ? e.splash().thrown : e.ender_pearl().thrown).emplace();
+        if (kind == EntityKind::splash) flight.projectile = {items::splash_potion, 1};
+        flight.ownerless = flight.launched = flight.left_owner = true;
+        const auto initial = encode_column(level, 55);
+        const auto normal = digest(c.state);
+        flight.extinguished = true;
+        const auto special = encode_column(level, 55);
+        const auto different = std::ranges::mismatch(initial, special);
+        const auto mask = kind == EntityKind::snowball ? std::byte{32} : std::byte{16};
+        require(initial.size() == special.size() && different.in1 != initial.end() &&
+                (*different.in1 ^ *different.in2) == mask &&
+                std::equal(different.in1 + 1, initial.end(), different.in2 + 1),
+                "only the zero fire bit changes on the column");
+        require(decode_column(special, left, 55) == level && digest(c.state) != normal &&
+                storage::decode_checkpoint(storage::encode_checkpoint(c)) == c, "distinct launch state");
+        c.bundle_id = "java-1.21.8";
+        require(!saving_format(c), "the newer release already defaults to zero fire");
+        c.bundle_id = "java-1.21.4";
+        flight.launched = flight.left_owner = false;
+        require(!saving_format(c), "no redundant bit before launch");
+        flight.ownerless = false;
+        flight.owner = shot.owner;
+        require(!saving_format(c), "no new bit on a player throw");
+        flight.owner = {};
+        flight.ownerless = flight.launched = flight.left_owner = true;
+        flight.extinguished = false;
+        require(initial == encode_column(level, 55) && digest(c.state) == normal, "ordinary flight bytes are stable");
+    }
+}
+
+CIRCUIT_TEST("marker 139 keeps independent rocket clocks and unowned arrow damage without changing older records") {
+    for (auto id : releases) {
+        auto c = arrows(id);
+        auto& level = c.state.level(ow);
+        level.entities.pop_back();
+        level.chunks.pop_back();
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        auto& a = level.entities.front();
+        auto& shot = a.arrow().shot.emplace();
+        shot.has_origin = shot.ownerless = shot.left_owner = true;
+        shot.pickup_disabled = true;
+        auto& f = level.entities.back();
+        f.set_kind(EntityKind::firework_rocket);
+        auto& r = f.rocket();
+        r.projectile = {items::firework_rocket, 3};
+        r.life = 7;
+        r.lifetime = 31;
+        r.angled = true;
+        const auto old = storage::encode_checkpoint(c);
+        const auto layout = saving_format(c).value();
+        const auto sum = digest(c.state);
+        require(!layout.launch_data && old.at(11) == std::byte{130} && r.flight(bundle.protocol).launched,
+                "ordinary rocket age still implies launch");
+        auto extra = layout;
+        extra.launch_data = true;
+        require(!storage::decode_checkpoint(encode_header(c, extra)), "no marker without matching data");
+        require(a.set_arrow_damage(14.125), "explicit damage");
+        const auto damage_sum = digest(c.state);
+        require(damage_sum != sum && saving_format(c)->launch_data, "nondefault damage alone needs the marker");
+        r.set_flight(bundle.protocol, {3127, false});
+        require(shot.ownerless && !shot.launched && shot.left_owner && r.launch && digest(c.state) != damage_sum,
+                "both clocks are independent and in the digest");
+        const auto bytes = storage::encode_checkpoint(c);
+        const auto decoded = storage::decode_checkpoint(bytes);
+        require(bytes.at(11) == std::byte{139} && bytes.at(15) == std::byte{130} &&
+                decoded == c && storage::encode_checkpoint(*decoded) == bytes &&
+                digest(decoded->state) == digest(c.state), "round-trip with the preceding arrow marker");
+        const auto column = encode_column(level, 55);
+        require(column.at(11) == std::byte{139} && decode_column(column, left, 55) == level &&
+                !decode_column(column, left, 54), "only a v15 column");
+        MemoryFilesystem fs;
+        ColumnIndex found;
+        std::set<std::string> damaged;
+        bool unsupported{};
+        const Path root = "/summon-flight";
+        const auto all = stage_columns(fs, root, 1, c, {}, nullptr, damaged).value();
+        require(load_columns(fs, root, 1, all.bytes, 55, found, unsupported, damaged) == c &&
+                !unsupported && found == all.columns, "cold columns recover all launch fields");
+        const auto damage = protocol::Writer{}.u8(1).f64(14.125).take();
+        const auto clock = protocol::Writer{}.u16(items::firework_rocket).u8(3).u16(0).i32(0).u8(1).i16(3127).take();
+        const auto hit = std::ranges::search(column, damage);
+        const auto start = std::ranges::search(column, clock);
+        require(!hit.empty() && !start.empty(), "find both extensions");
+        for (auto value : {2., -0., -1., 1025., std::numeric_limits<double>::infinity(),
+                           std::numeric_limits<double>::quiet_NaN()}) {
+            auto invalid = column;
+            const auto replacement = protocol::Writer{}.f64(value).take();
+            std::ranges::copy(replacement, invalid.begin() + (hit.begin() - column.begin()) + 1);
+            require(!decode_column(invalid, left, 55), "noncanonical or corrupt damage");
+        }
+        for (auto value : {0, 2, 4, 255}) {
+            auto invalid = column;
+            invalid.at(static_cast<std::size_t>(start.end() - column.begin() - 3)) = std::byte(value);
+            require(!decode_column(invalid, left, 55), "conflicting launch bits");
+        }
+        auto bad = column;
+        bad.erase(bad.begin() + 8, bad.begin() + 12);
+        require(!decode_column(bad, left, 55), "missing marker");
+        bad = column;
+        bad.at(11) = std::byte{137};
+        require(!decode_column(bad, left, 55), "mob damage cannot masquerade as command damage");
+        require(a.set_arrow_damage(2.) && saving_format(c)->launch_data, "rocket alone keeps the marker");
+        r.owner = {41, 2};
+        require(!saving_format(c), "a player rocket cannot use a summon override");
+        r.owner = {};
+        r.set_flight(bundle.protocol, {-1, false});
+        require(bool(saving_format(c)) == (bundle.protocol == 769), "versioned fire sentinel");
+        r.life = r.lifetime = 0;
+        r.set_flight(bundle.protocol, {0, false});
+        require(r.launch && storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,
+                "the next turn expires a zero fuse");
+        r.life = 7;
+        r.lifetime = 31;
+        r.launch.reset();
+        const auto inferred = r.flight(bundle.protocol);
+        r.launch = inferred;
+        require(!saving_format(c), "redundant launch state");
+        r.set_flight(bundle.protocol, inferred);
+        require(!r.launch && digest(c.state) == sum && storage::encode_checkpoint(c) == old,
+                "discarding both exceptions restores the previous bytes");
     }
 }
 } // namespace

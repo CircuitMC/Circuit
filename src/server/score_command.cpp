@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "score_command.hpp"
-#include <circuit/auth/json.hpp>
+#include "entity_target.hpp"
+#include "anvil_scores.hpp"
+#include "../view/title.hpp"
+#include "score_criterion.hpp"
+#include <circuit/protocol/content.hpp>
 #include <algorithm>
 #include <charconv>
 #include <utility>
@@ -54,20 +58,41 @@ std::optional<std::size_t> slot(Text name) {
     return it - std::begin(slots);
 }
 
-std::optional<std::string> component(Text text) {
-    // The common literal subset of the two component grammars.
-    const auto parsed = auth::Json::parse(text, 2);
+using Control = contracts::ScoreControl;
+using Action = Control::Action;
+using Format = contracts::ScoreFormat;
+using Label = contracts::BossTitle;
+
+std::optional<Label> component(Text text, bool modern) {
+    const auto parsed = view::command_component(text, 0, modern);
     if (!parsed) return {};
-    if (parsed->kind() == auth::Json::Kind::string) return parsed->as_string();
-    if (parsed->kind() == auth::Json::Kind::object && parsed->members().size() == 1)
-        if (const auto* value = parsed->string("text")) return *value;
+    return anvil::score_data::title(*parsed, true);
+}
+
+std::optional<Format> number_format(Words fields, bool modern) {
+    if (fields.rest.empty()) return Format{};
+    const auto kind = fields.take();
+    if (kind == "blank" && fields.rest.empty()) return Format{Format::Kind::blank};
+    if (kind == "fixed") {
+        if (auto label = component(fields.rest, modern)) return Format{Format::Kind::fixed, std::move(*label)};
+    } else if (kind == "styled") {
+        const auto style = fields.rest;
+        if (!style.starts_with('{') || !style.ends_with('}')) return {};
+        const auto contents = style.substr(1, style.size() - 2);
+        // Parse style fields with the version's component grammar.
+        std::string wrapped = R"({"text":"")";
+        if (!contents.empty()) wrapped.append(",").append(contents);
+        auto value = component(wrapped.append("}"), modern);
+        if (value && value->text.empty()) return Format{Format::Kind::styled, std::move(*value)};
+    }
     return {};
 }
 
 using Parsed = std::expected<ScoreRequest, ScoreError>;
 using Mutation = contracts::ScoreMutation;
 
-Parsed objectives(Words fields) {
+Parsed objectives(Words fields, int protocol_id) {
+    const bool modern = protocol_id == 772;
     const auto verb = fields.take();
     const std::string id(fields.take());
     if (verb == "list" && id.empty()) return ScoreQuery{ScoreQuery::objectives};
@@ -83,18 +108,32 @@ Parsed objectives(Words fields) {
     }
     if (!Scoreboard::valid_objective(id)) return std::unexpected(invalid_name);
     if (verb == "remove" && fields.rest.empty()) return Mutation{Mutation::Remove{id}};
-    if (verb == "add" && fields.take() == "dummy") {
-        if (fields.rest.empty()) return Mutation{Mutation::Create{id, id}};
-        const auto display = component(fields.rest);
-        if (!display || !Scoreboard::valid_display(*display)) return std::unexpected(invalid_text);
-        return Mutation{Mutation::Create{id, *display}};
+    if (verb == "add") {
+        const auto criterion = fields.take();
+        if (!valid_criterion(criterion, protocol_id)) return std::unexpected(syntax);
+        Mutation::Create def{id, id, std::string(criterion)};
+        if (!fields.rest.empty()) {
+            auto title = component(fields.rest, modern);
+            if (!title) return std::unexpected(invalid_text);
+            def.display = std::exchange(title->text, {});
+            def.style = std::move(*title);
+        }
+        return Mutation{std::move(def)};
     }
     if (verb == "modify") {
         const auto kind = fields.take();
         if (kind == "displayname") {
-            const auto display = component(fields.rest);
-            if (!display || !Scoreboard::valid_display(*display)) return std::unexpected(invalid_text);
-            return Mutation{Mutation::Rename{id, *display}};
+            auto label = component(fields.rest, modern);
+            if (!label) return std::unexpected(invalid_text);
+            if (!label->present && label->color.empty()) return Mutation{Mutation::Rename{id, std::move(label->text)}};
+            return Mutation{Control{Action::title, id, {}, 0, {}, std::move(label)}};
+        }
+        if (kind == "displayautoupdate" && (fields.rest == "true" || fields.rest == "false"))
+            return Mutation{Control{Action::automatic, id, {}, fields.rest == "true"}};
+        if (kind == "numberformat") {
+            auto format = number_format(fields, modern);
+            if (!format) return std::unexpected(invalid_text);
+            return Mutation{Control{Action::format, id, {}, 0, std::move(*format)}};
         }
         if (kind == "rendertype" && (fields.rest == "integer" || fields.rest == "hearts"))
             return Mutation{Mutation::Render{id, fields.rest == "hearts"}};
@@ -105,21 +144,43 @@ Parsed objectives(Words fields) {
 struct Binding {
     bool syntax_only{};
     std::vector<Text> targets{}, sources{};
+    const protocol::ContentTables* tables{};
+    std::vector<std::string> wildcard{};
+    bool selector(Text token, bool multiple) const {
+        return valid_player_selector(token, multiple) ||
+               (tables && validate_entity_target(token, *tables, multiple, true));
+    }
 };
 
 Parsed players(Words fields, ScoreSource source, Binding* batch) {
     const auto verb = fields.take();
     if (verb == "list" && fields.rest.empty()) return ScoreQuery{ScoreQuery::holders};
     const auto resolve = [&](Text token, bool multiple, bool operand = false) -> Text {
+        if (token == "*" && batch && multiple) {
+            if (batch->syntax_only) return "_";
+            if (!source.scores || !source.scores->holder_count() || source.scores->holder_count() > max_score_targets)
+                return {};
+            if (batch->wildcard.empty()) batch->wildcard = source.scores->holders();
+            auto& selected = operand ? batch->sources : batch->targets;
+            for (const auto& key : batch->wildcard) selected.push_back(key);
+            return selected.front();
+        }
         if (!token.starts_with('@') || token == "@s") return resolve_score_holder(token, source);
         if (!batch) return {};
-        if (batch->syntax_only) return valid_player_selector(token, multiple) ? Text{"_"} : Text{};
+        if (batch->syntax_only) return batch->selector(token, multiple) ? Text{"_"} : Text{};
         if (!multiple) return resolve_score_holder(token, source);
         auto& selected = operand ? batch->sources : batch->targets;
+        if (source.entities) {
+            if (auto names = (*source.entities)(token, true)) {
+                selected = std::move(*names);
+                return selected.empty() ? Text{} : selected.front();
+            }
+        }
         selected = select_player_names(token, source.player, source.online, true, source.allow_position,
                                              source.origin, source.scores, source.dimension);
         return selected.empty() ? Text{} : selected.front();
     };
+    const auto display = verb == "display" ? fields.take() : Text{};
     const auto token = fields.take();
     const auto holder = resolve(token, verb != "list" && verb != "get");
     if (!Scoreboard::valid_holder(holder)) return std::unexpected(invalid_name);
@@ -129,6 +190,23 @@ Parsed players(Words fields, ScoreSource source, Binding* batch) {
     if (!Scoreboard::valid_objective(objective)) return std::unexpected(invalid_name);
     if (verb == "reset" && fields.rest.empty())
         return Mutation{Mutation::Reset{std::string(holder), std::string(objective)}};
+    if (verb == "enable" && fields.rest.empty())
+        return Mutation{Control{Action::enable, std::string(objective), std::string(holder)}};
+    if (verb == "display") {
+        Control control{Action::name, std::string(objective), std::string(holder)};
+        if (display == "numberformat") {
+            auto format = number_format(fields, source.protocol == 772);
+            if (!format) return std::unexpected(invalid_text);
+            control.action = Action::row_format;
+            control.format = std::move(*format);
+        } else if (display == "name") {
+            if (!fields.rest.empty()) {
+                control.display = component(fields.rest, source.protocol == 772);
+                if (!control.display) return std::unexpected(invalid_text);
+            }
+        } else return std::unexpected(syntax);
+        return Mutation{std::move(control)};
+    }
     if (verb == "get" && fields.rest.empty())
         return ScoreQuery{ScoreQuery::get, std::string(holder), std::string(objective)};
     if (verb == "operation") {
@@ -140,8 +218,13 @@ Parsed players(Words fields, ScoreSource source, Binding* batch) {
         // A faulting operation creates zero records for the current pair.
         // Do not guess where a multi-pair operation would stop.
         if (*op == ScoreOperation::divide || *op == ScoreOperation::modulo) {
-            for (const auto name : {token, source_token})
-                if (name.starts_with('@') && !valid_player_selector(name, false)) return std::unexpected(syntax);
+            for (const auto name : {token, source_token}) {
+                if (name == "*") return std::unexpected(syntax);
+                if (!name.starts_with('@') || valid_player_selector(name, false)) continue;
+                if (batch && batch->syntax_only && batch->selector(name, false)) continue;
+                const auto single = source.entities ? (*source.entities)(name, false) : std::nullopt;
+                if (!single || single->size() != 1) return std::unexpected(syntax);
+            }
         }
         if (!Scoreboard::valid_holder(from) || !Scoreboard::valid_objective(other)) return std::unexpected(invalid_name);
         return Mutation{Mutation::Operate{{holder, objective}, *op, {from, other}}};
@@ -162,9 +245,24 @@ Parsed parse(Text command, ScoreSource source, Binding* batch) {
     if (command.size() > 1024 || std::ranges::any_of(command, [](unsigned char c) { return c < 32 || c == 127; }))
         return std::unexpected(syntax);
     Words fields{command};
-    if (fields.take() != "scoreboard") return std::unexpected(syntax);
+    const auto root = fields.take();
+    if (root == "trigger") {
+        if (source.player.empty()) return std::unexpected(denied);
+        Control use{Action::trigger, std::string(fields.take()), std::string(source.player)};
+        if (!fields.rest.empty()) {
+            const auto kind = fields.take();
+            if (kind != "add" && kind != "set") return std::unexpected(syntax);
+            use.action = kind == "add" ? Action::add : Action::set;
+            const auto* end = fields.rest.data() + fields.rest.size();
+            const auto [ptr, ec] = std::from_chars(fields.rest.data(), end, use.number);
+            if (ec != std::errc{} || ptr != end) return std::unexpected(syntax);
+        }
+        if (!use.valid()) return std::unexpected(invalid_name);
+        return Mutation{std::move(use)};
+    }
+    if (root != "scoreboard") return std::unexpected(syntax);
     const auto branch = fields.take();
-    if (branch == "objectives") return objectives(fields);
+    if (branch == "objectives") return objectives(fields, source.protocol);
     if (branch == "players") return players(fields, source, batch);
     return std::unexpected(syntax);
 }
@@ -178,6 +276,11 @@ Mutation retarget(const Mutation& mutation, Text name) {
         return {M::Add{{name, add->key.objective()}, add->delta}};
     if (const auto* reset = std::get_if<M::Reset>(&mutation.write))
         return {M::Reset{std::string(name), reset->objective}};
+    if (const auto* control = std::get_if<Control>(&mutation.write)) {
+        auto copy = *control;
+        copy.holder = name;
+        return {std::move(copy)};
+    }
     const auto& op = std::get<M::Operate>(mutation.write);
     return {M::Operate{{name, op.target.objective()}, op.op, op.source}};
 }
@@ -185,6 +288,9 @@ Mutation retarget(const Mutation& mutation, Text name) {
 
 std::string_view resolve_score_holder(Text token, ScoreSource source) {
     if (!source.allowed) return {};
+    if (source.entities && token.starts_with('@')) {
+        if (auto names = (*source.entities)(token, false)) return names->size() == 1 ? names->front() : Text{};
+    }
     if (token == "@s") return source.player;
     if (token.starts_with('@')) {
         const auto names = select_player_names(token, source.player, source.online, false, source.allow_position,
@@ -200,11 +306,13 @@ Parsed parse_score_command(Text command, ScoreSource source) {
 }
 
 namespace {
-Parsed check_score_statement(Text command) {
+Parsed check_score_statement(Text command, const protocol::ContentTables* tables = nullptr) {
     // Only the grammar matters while reading a pack. Never persist the
     // placeholder used for syntax validation in a function or replay.
-    Binding syntax{true, {}};
-    return parse(command, {true, "_"}, &syntax);
+    Binding syntax{true, {}, {}, tables};
+    ScoreSource source{true, "_"};
+    if (tables) source.protocol = tables->protocol();
+    return parse(command, source, &syntax);
 }
 } // namespace
 
@@ -213,8 +321,8 @@ bool valid_score_write(Text command) {
     return request && std::holds_alternative<Mutation>(*request);
 }
 
-bool valid_score_statement(Text command) {
-    return check_score_statement(command).has_value();
+bool valid_score_statement(Text command, const protocol::ContentTables* tables) {
+    return check_score_statement(command, tables).has_value();
 }
 
 std::expected<ScoreBatch, ScoreError> parse_score_batch(Text command, ScoreSource source) {
@@ -247,6 +355,10 @@ std::expected<ScoreBatch, ScoreError> parse_score_batch(Text command, ScoreSourc
 bool fits_score_group(const Scoreboard& board, const ScoreWrites& writes, std::uint64_t pending) {
     const auto& group = writes.entries;
     if (group.empty() || !writes.sources || group.size() % writes.sources) return false;
+    if (std::holds_alternative<contracts::TeamWrite>(group.front().write))
+        return writes.sources == 1 && std::ranges::all_of(group, [](const auto& entry) {
+            return std::holds_alternative<contracts::TeamWrite>(entry.write);
+        });
     if (group.size() == 1 || std::holds_alternative<Mutation::Reset>(group.front().write)) return true;
     // A prior operation may have created two entries even on failure.
     // Include uncommitted entries after a frozen queue drains.
@@ -267,7 +379,10 @@ bool fits_score_group(const Scoreboard& board, const ScoreWrites& writes, std::u
         const auto& write = group[i].write;
         if (const auto* set = std::get_if<Mutation::Set>(&write)) count(set->key);
         else if (const auto* add = std::get_if<Mutation::Add>(&write)) count(add->key);
-        else count(std::get<Mutation::Operate>(write).target);
+        else if (const auto* control = std::get_if<Control>(&write)) {
+            if (board.get({control->holder, control->objective}) == std::unexpected(ScoreError::missing_score))
+                missing.emplace_back(control->holder, control->objective);
+        } else count(std::get<Mutation::Operate>(write).target);
     }
     if (op)
         for (std::size_t j = 0; j < writes.sources; ++j)
@@ -278,6 +393,13 @@ bool fits_score_group(const Scoreboard& board, const ScoreWrites& writes, std::u
 
 ScoreResult score_query_result(const Scoreboard& board, const ScoreQuery& query) {
     switch (query.kind) {
+    case ScoreQuery::team_list:
+        return static_cast<std::int32_t>(board.teams().size());
+    case ScoreQuery::team_roster: {
+        const auto team = board.teams().find(query.objective);
+        if (team == board.teams().end()) return std::unexpected(ScoreError::unknown_objective);
+        return static_cast<std::int32_t>(team->second.members.size());
+    }
     case ScoreQuery::get:
         return board.get({query.holder, query.objective});
     case ScoreQuery::objectives:
@@ -295,6 +417,16 @@ ScoreResult score_query_result(const Scoreboard& board, const ScoreQuery& query)
 Reply score_query(const Scoreboard& board, const ScoreQuery& query) {
     ScoreReply out;
     switch (query.kind) {
+    case ScoreQuery::team_list:
+        for (const auto& [name, _] : board.teams()) out.names.push_back(name);
+        break;
+    case ScoreQuery::team_roster: {
+        const auto team = board.teams().find(query.objective);
+        if (team == board.teams().end()) return std::unexpected(ScoreError::unknown_objective);
+        const auto& members = team->second.members;
+        out.names.assign(members.begin(), members.end());
+        break;
+    }
     case ScoreQuery::get:
         return reply(board.get({query.holder, query.objective}));
     case ScoreQuery::objectives:

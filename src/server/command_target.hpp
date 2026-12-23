@@ -12,6 +12,8 @@
 namespace circuit::gameplay { class Scoreboard; }
 
 namespace circuit::server {
+struct RecipeBook;
+struct PlayerBook;
 
 // Shared by command conditions and selector ranges. Both bounds are
 // inclusive. The optional is empty for malformed or reversed input.
@@ -35,6 +37,8 @@ struct CommandPlayer {
     std::optional<std::int32_t> xp_level{}; // last published level, absent while unresolved
     contracts::DimensionId dimension{contracts::DimensionId::overworld};
     bool adventure{}; // the command source's rules allow adventure selectors
+    const RecipeBook* advancement_data{};
+    const PlayerBook* advancements{};
 };
 
 // Client hints cover syntax only. Spelling strings have static lifetime.

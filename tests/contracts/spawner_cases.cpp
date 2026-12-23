@@ -72,4 +72,56 @@ CIRCUIT_TEST("single-species spawner work is bounded before consuming an admissi
     require(queue.admit(set).value() == 1, "first valid cage");
 }
 
+CIRCUIT_TEST("spawner targets never reinterpret an animal or a reserved code as a mob") {
+    for (unsigned raw = 0; raw <= 255; ++raw) {
+        PassiveSpawner old{static_cast<AnimalSpecies>(raw)};
+        PassiveSpawner mob{static_cast<SpawnerMob>(raw)};
+        require(old.valid() == (raw >= 1 && raw <= 4) && mob.valid() == (raw >= 5 && raw <= 32),
+                "the two code ranges are disjoint");
+        if (mob.valid()) require(mob.code() == raw && mob.extended(), "stable mob code");
+        if (old.valid()) require(old.code() == raw && !old.extended(), "original species code");
+        mob.species = AnimalSpecies::cow;
+        require(mob.valid() == (raw == 0), "a mob discriminator cannot accompany a farm animal");
+    }
+}
+
+CIRCUIT_TEST("spawner mob tag 125 preserves the old cage layout and rejects mismatched tags") {
+    TickInput input{83, {{7, SetBlock{{0, -59, 0}, 1741, Generation{21}, true}}}};
+    auto& set = std::get<SetBlock>(input.commands.front().body);
+    set.spawner.emplace(AnimalSpecies::cow, -1, 15, 20, 11, 6, 16, 3);
+    const auto old = encode_tick_input(input);
+    const auto pos = old.size() - 15;
+    require(old.at(20) == std::byte{81} && old.at(pos) == std::byte{2}, "the previous unsigned type byte");
+    set.spawner->species = {};
+    for (unsigned code = 5; code <= 32; ++code) {
+        set.spawner->mob = static_cast<SpawnerMob>(code);
+        auto expected = old;
+        expected.at(20) = std::byte{125};
+        expected.at(pos) = static_cast<std::byte>(code);
+        require(encode_tick_input(input) == expected && decode_tick_input(expected) == input, "only tag and target change");
+        for (auto release : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(release, portal_rules);
+            ReplayLog log{release, std::string(portal_rules), 83, {input}, std::string(bundle.rules->block_registry)};
+            require(decode_replay(encode_replay(log).value()) == log, "both v15 bundles");
+            log.rules_id = player_rules;
+            require(!encode_replay(log) && !supports_extensions(input.commands, player_rules), "v14 rejects mob cages");
+        }
+        expected.at(20) = std::byte{81};
+        require(!decode_tick_input(expected), "no reinterpretation through the earlier tag");
+    }
+    auto bytes = encode_tick_input(input);
+    for (std::size_t size = pos; size < bytes.size(); ++size)
+        require(!decode_tick_input(std::span(bytes).first(size)), "incomplete tag 125");
+    for (unsigned code : {0u, 1u, 4u, 33u, 255u}) {
+        bytes.at(pos) = static_cast<std::byte>(code);
+        require(!decode_tick_input(bytes), "unallocated and old targets cannot use tag 125");
+    }
+    CommandQueue queue;
+    require(!queue.admit(set, DimensionId::the_nether), "only the overworld host is supported");
+    StoredPlacement stored{{}, {}, 1741, false, set.spawner, {{false, std::vector<ScoreKey>{{"A", "B"}}}}};
+    require(!queue.admit(stored), "stored and conditional placements keep their passive-only field");
+    set.spawner->species = AnimalSpecies::pig;
+    require(!queue.admit(set) && !encode_tick_input(input, {}), "no dual targets at admission");
+}
+
 } // namespace

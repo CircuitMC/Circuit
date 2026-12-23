@@ -44,7 +44,8 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
 std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const Path& root, std::uint64_t generation,
                                                    std::span<const std::byte> bytes, std::int32_t format, ColumnIndex& columns,
                                                    bool& unsupported, std::set<std::string>& damaged,
-                                                   const TerrainLoader& terrain = {});
+                                                   const TerrainLoader& terrain = {},
+                                                   const StructureLoader& structures = {});
 std::string column_name(std::string_view sha);
 
 } // namespace circuit::storage::detail

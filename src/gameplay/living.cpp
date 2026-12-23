@@ -3,6 +3,7 @@
 #include <circuit/gameplay/living.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <circuit/gameplay/player.hpp>
+#include "item_wear.hpp"
 #include "player_internal.hpp"
 #include <algorithm>
 #include <cmath>
@@ -45,6 +46,21 @@ constexpr DamageType types[] = {
     {{}, true, true, false},             // arrow
     {"fallDamage", false, true, false},   // ender pearl
     {{}, true, true, false},             // mob attack
+    {{}, true, true, false},             // fireworks
+    {{}, true, true, false},             // trident
+    {{}, true, true, false},             // lightning bolt
+    {{}, false, true, false},            // flying into a wall
+    {{}, true, true, false},             // explosion caused by a living entity
+    {{}, true, true, false},             // explosion without a living owner
+    {{}, false, true, false},            // sonic boom
+    {"fireDamage", true, true, true},    // fireball
+    {"fireDamage", true, true, true},    // fireball without a living owner
+    {{}, false, true, false},            // instant damage from dragon breath
+    {{}, true, true, false},             // wind charge contact
+    {{}, true, true, false},             // llama spit
+    {{}, true, true, false},             // wither skull
+    {{}, true, true, false},             // mob projectile
+    {{}, false, true, false},            // guardian indirect magic
 };
 static_assert(std::size(types) == harm_count);
 
@@ -121,12 +137,21 @@ std::optional<std::int32_t> amplifier(const LivingState& s, std::uint8_t id) {
     return it->levels.front().amplifier;
 }
 
+// A spectral arrow with Duration=0 still gives one visible effect entry
+// on impact. It expires on the next living turn without a duration pulse.
+static bool transient_glow(std::uint8_t id, const effects::Level& level) noexcept {
+    static const auto glow = effects::id("glowing").value();
+    return id == glow && level == effects::Level{};
+}
+
 bool valid_effects(const std::vector<effects::Effect>& list) {
     if (list.size() > effects::count) return false;
     int previous = -1;
     for (const auto& effect : list) {
         if (effect.id >= effects::count || effect.id <= previous || effect.levels.empty() ||
-            effect.levels.size() > 256 || effect.levels.front().duration == 0) return false;
+            effect.levels.size() > 256) return false;
+        if (!effect.levels.front().duration &&
+            (effect.levels.size() != 1 || !transient_glow(effect.id, effect.levels.front()))) return false;
         previous = effect.id;
         int higher = 256;
         for (const auto& level : effect.levels) {
@@ -148,6 +173,29 @@ bool valid(const LivingState& s) {
 }
 
 bool valid(const PlayerAvatar& p) {
+    if (!(p.stride.distance >= 0 && p.stride.distance < 0x1p30f) || std::signbit(p.stride.distance) ||
+        p.stride.next < 1 || p.stride.next > static_cast<std::int32_t>(p.stride.distance) + 1) return false;
+    const auto v = p.recent_motion;
+    if (!(v.x * v.x + v.y * v.y + v.z * v.z <= 100.0)) return false;
+    if (p.glide) {
+        const auto m = p.glide->motion;
+        if (p.glide->wear_ticks >= 20 || !(m.x * m.x + m.y * m.y + m.z * m.z <= 100.0)) return false;
+    }
+    const auto boost = p.spin_motion;
+    if (!(p.vertical_motion >= -4. && p.vertical_motion <= 0.)) return false;
+    // Bound the impulse independently of the pre-existing fall.
+    const auto y = boost.y - p.vertical_motion;
+    if (boost != contracts::Vec3{} &&
+        (p.spin_ticks != 20 || !(boost.x * boost.x + y * y + boost.z * boost.z <= 193. * 193.)))
+        return false;
+    if (p.spin_ticks) {
+        const auto& held = p.spin_weapon;
+        const auto version = held.components.protocol();
+        if (p.spin_slot < contracts::hotbar_first || p.spin_slot > contracts::offhand_slot ||
+            p.spin_ticks > 20 || held.item != items::trident ||
+            (!held.components.empty() && version != 769 && version != 772) || !item_wear::fits(held, version))
+            return false;
+    } else if (p.spin_slot || p.spin_weapon != contracts::ItemStack{}) return false;
     if (!p.portal.valid(p.dimension)) return false;
     if (p.awaiting_credits && (p.dimension != contracts::DimensionId::the_end || p.living.dead || p.portal.active() || p.seen_credits))
         return false;
@@ -184,10 +232,11 @@ bool valid(const PlayerAvatar& p) {
 }
 
 bool give(LivingState& s, std::uint8_t id, effects::Level level) {
-    if (s.dead || id >= effects::count || !level_valid(level) || !level.duration) return false;
+    if (s.dead || id >= effects::count || !level_valid(level) || (!level.duration && !transient_glow(id, level)))
+        return false;
     auto it = std::ranges::lower_bound(s.effects, id, {}, &Effect::id);
     if (it == s.effects.end() || it->id != id) it = s.effects.insert(it, Effect{id, {level}});
-    else if (!effects::give(*it, level)) return false;
+    else if (!level.duration || !effects::give(*it, level)) return false;
     started(s, *it);
     return true;
 }
@@ -203,6 +252,24 @@ void heal(LivingState& s, float amount) {
 std::string_view damage_rule(Harm harm) noexcept {
     const auto index = static_cast<unsigned>(harm);
     return index < harm_count ? types[index].game_rule : std::string_view{};
+}
+
+std::int32_t damage_units(float amount) noexcept {
+    if (!(amount > 0) || !(amount < std::numeric_limits<float>::max())) return 0;
+    constexpr auto limit = std::numeric_limits<std::int32_t>::max();
+    // The product rounds as binary32 before the integer conversion.
+    if (amount >= static_cast<float>(limit) / 10.f) return limit;
+    return static_cast<std::int32_t>(std::floor(static_cast<double>(amount * 10.f) + .5));
+}
+
+void DamageStatistics::include(const DamageStatistics& other) noexcept {
+    const auto plus = [](std::int32_t a, std::int32_t b) {
+        return static_cast<std::int32_t>(std::clamp<std::int64_t>(std::int64_t{a} + b, 0,
+                                         std::numeric_limits<std::int32_t>::max()));
+    };
+    taken = plus(taken, other.taken);
+    absorbed = plus(absorbed, other.absorbed);
+    resisted = plus(resisted, other.resisted);
 }
 
 Hit hurt(LivingState& s, Harm harm, float amount, const Equipment& items, Defense defense) {
@@ -226,11 +293,16 @@ Hit hurt(LivingState& s, Harm harm, float amount, const Equipment& items, Defens
     if (type.armor) {
         const auto armor = static_cast<float>(std::floor(attribute(s, Attribute::armor, items)));
         const auto toughness = static_cast<float>(attribute(s, Attribute::armor_toughness, items));
-        applied = damage::after_armor(applied, armor, toughness);
+        applied = damage::after_armor(applied, armor, toughness, defense.armor_adjustment);
     }
+    float resisted{};
     if (type.resistance) {
-        if (const auto level = amplifier(s, resistance)) applied = damage::after_resistance(applied, *level);
-        applied = damage::after_enchantments(applied, defense.protection);
+        if (const auto level = amplifier(s, resistance)) {
+            const auto previous = applied;
+            applied = damage::after_resistance(applied, *level);
+            resisted = previous - applied;
+        }
+        if (harm != Harm::sonic_boom) applied = damage::after_enchantments(applied, defense.protection);
     }
     const float absorbed = std::min(s.absorption, applied);
     s.absorption -= absorbed;
@@ -238,7 +310,9 @@ Hit hurt(LivingState& s, Harm harm, float amount, const Equipment& items, Defens
     const float before = s.health;
     s.health = std::max(0.0f, before - applied);
     s.dead = s.health == 0;
-    return {true, fresh, s.dead, before - s.health, absorbed, applied > 0 && type.armor ? 0.1f : 0.0f, wear, type.fire};
+    const auto stats = harm == Harm::kill ? DamageStatistics{} :
+        DamageStatistics{damage_units(applied), damage_units(absorbed), damage_units(resisted)};
+    return {true, fresh, s.dead, before - s.health, absorbed, applied > 0 && type.armor ? 0.1f : 0.0f, wear, type.fire, stats};
 }
 
 void begin_tick(LivingState& s) {
@@ -268,6 +342,7 @@ EffectTick tick_effects(LivingState& s, Defense magic, Defense wither) {
             };
             const auto harm = [&](Harm cause, float amount) {
                 const auto result = hurt(s, cause, amount, {}, cause == Harm::wither ? wither : magic);
+                out.statistics.include(result.statistics);
                 if (result.fresh) out.fresh = cause;
                 if (result.lethal) out.death = cause;
             };
@@ -316,11 +391,16 @@ Attributes attributes(const PlayerInventory& inv, const GameData* data, const co
     for (std::size_t i = 0; i < result.size(); ++i)
         result[i] = living::instance_of(p.living, static_cast<attr::Attribute>(i), equipped, p.game_mode == 1, p.sprinting);
     enchanted(data, inv, p, [&](std::size_t slot, const enchantments::Effects& effects, std::int32_t level) {
-        for (const auto& effect : effects.attributes) {
+        const auto add = [&](const enchantments::AttributeEffect& effect) {
             auto& mods = result[static_cast<std::size_t>(effect.attribute)].modifiers;
             const auto& name = effect.ids[slot];
             std::erase_if(mods, [&](const attr::Modifier& m) { return m.id == name; });
             mods.push_back({name, effect.amount.at(level), effect.operation});
+        };
+        for (const auto& effect : effects.attributes) add(effect);
+        if (effects.soul && p.footsteps.traction && level == p.footsteps.soul) {
+            add(effects.soul->speed);
+            add(effects.soul->efficiency);
         }
     }, hand);
     return result;

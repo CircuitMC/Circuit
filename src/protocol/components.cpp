@@ -3,16 +3,19 @@
 #include "block_item_data.hpp"
 #include "equippable.hpp"
 #include "food_components.hpp"
+#include "fireworks.hpp"
 #include "instrument.hpp"
 #include <circuit/contracts/instrument.hpp>
 #include <circuit/contracts/equippable.hpp>
 #include <circuit/auth/json.hpp>
 #include <circuit/protocol/components.hpp>
+#include <circuit/protocol/content.hpp>
 #include <circuit/protocol/nbt.hpp>
 #include <circuit/protocol/nbt_list.hpp>
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <cstring>
 #include <format>
 #include <string>
@@ -46,6 +49,19 @@ bool entity_fields(std::string_view key, const nbt::Tag& tag) {
 }
 
 const ComponentSchema& schema_of(const void* p) { return *static_cast<const ComponentSchema*>(p); }
+
+// 1.21.8 names twelve patterns. Their wire ids use the low two
+// bytes of a tropical fish variant, not the enum's ordinal.
+struct FishPattern {
+    std::int32_t id;
+    std::string_view key;
+};
+constexpr FishPattern fish_patterns[]{
+    {0, "kob"}, {256, "sunstreak"}, {512, "snooper"}, {768, "dasher"}, {1024, "brinely"}, {1280, "spotty"},
+    {1, "flopper"}, {257, "stripey"}, {513, "glitter"}, {769, "blockfish"}, {1025, "betty"}, {1281, "clayfish"}
+};
+constexpr std::string_view salmon_sizes[]{"small", "medium", "large"};
+constexpr std::string_view axolotl_variants[]{"lucy", "wild", "gold", "cyan", "blue"};
 
 // Reads one value of a schema node and writes its canonical form, checking
 // registry ids, enumerations and mapped values on the way.
@@ -375,6 +391,11 @@ private:
         if (!size && s_.protocol == 772 && name == "data_component_predicate_type" && (id == 0 || id == 4))
             return true;
         if (!size || *size == 0) return fail(std::format("refers to the {} registry, which this server does not synchronize", name));
+        if (s_.protocol == 772 && name == "enum:tropical_fish_pattern") {
+            if (*size == std::size(fish_patterns) &&
+                std::ranges::find(fish_patterns, id, &FishPattern::id) != std::end(fish_patterns)) return true;
+            return fail(std::format("invalid tropical fish pattern {}", id));
+        }
         if (id < 0 || id >= *size) return fail(std::format("{} id {} outside the registry", name, id));
         return true;
     }
@@ -526,7 +547,10 @@ std::optional<std::int32_t> dye_id(std::string_view name) {
     return std::nullopt;
 }
 
-enum class Named { none, trim, banner_patterns, base_color, enchantments, text_769, lore_769, dye_769, unbreakable_769 };
+enum class Named {
+    none, trim, banner_patterns, base_color, enchantments, text_769, lore_769, dye_769, unbreakable_769,
+    axolotl_variant, salmon_size, fish_pattern
+};
 Named named_form(const ComponentSchema& s, std::uint16_t type) {
     const std::string_view name = schema_string(s.components[type].name);
     if (name == "enchantments" || name == "stored_enchantments") return Named::enchantments;
@@ -540,6 +564,12 @@ Named named_form(const ComponentSchema& s, std::uint16_t type) {
     if (name == "trim") return Named::trim;
     if (name == "banner_patterns") return Named::banner_patterns;
     if (name == "base_color") return Named::base_color;
+    if (s.protocol == 772) {
+        if (name == "axolotl/variant") return Named::axolotl_variant;
+        if (name == "salmon/size") return Named::salmon_size;
+        if (name == "tropical_fish/pattern") return Named::fish_pattern;
+        if (name == "tropical_fish/base_color" || name == "tropical_fish/pattern_color") return Named::base_color;
+    }
     return Named::none;
 }
 
@@ -680,9 +710,99 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
     const auto& s = schema_of(schema_);
     if (type >= s.component_count) return std::unexpected("unknown component type");
     const std::string name = std::format("item component minecraft:{}", schema_string(s.components[type].name));
+    if (type_name(type) == "tooltip_display") {
+        Reader reader(value);
+        const auto hide = reader.boolean();
+        const auto count = reader.varint();
+        if (!hide || !count || *count < 0 || static_cast<std::size_t>(*count) > type_count())
+            return std::unexpected(name + " has an invalid component list");
+        auto result = Tag::compound();
+        if (*hide) result.set("hide_tooltip", Tag::boolean(true));
+        auto hidden = Tag::list(TagType::string);
+        std::vector<bool> seen(type_count());
+        Writer canonical;
+        canonical.boolean(*hide).varint(*count);
+        for (int i = 0; i < *count; ++i) {
+            const auto id = reader.varint();
+            if (!id || *id < 0 || static_cast<std::size_t>(*id) >= seen.size() || seen[*id])
+                return std::unexpected(name + " has a duplicate or unknown hidden component");
+            seen[*id] = true;
+            canonical.varint(*id);
+            hidden.push(Tag::string(std::format("minecraft:{}", type_name(static_cast<std::uint16_t>(*id)))));
+        }
+        if (reader.remaining() || !std::ranges::equal(canonical.bytes(), value))
+            return std::unexpected(name + " has a noncanonical encoding");
+        if (*count) result.set("hidden_components", std::move(hidden));
+        return result;
+    }
+    if (type_name(type) == "pot_decorations") {
+        const auto* table = ContentTables::for_protocol(protocol());
+        Reader reader(value);
+        if (!table || reader.varint() != 4) return std::unexpected(name + ": missing faces");
+        Tag result = Tag::list(TagType::string);
+        Writer canonical;
+        canonical.varint(4);
+        for (int i = 0; i < 4; ++i) {
+            const auto id = reader.varint();
+            if (!id || *id <= 0) return std::unexpected(name + ": invalid item");
+            const auto key = table->item_name(*id);
+            if (!key) return std::unexpected(name + ": unknown item");
+            result.push(Tag::string(std::string(*key)));
+            canonical.varint(*id);
+        }
+        if (reader.remaining() || !std::ranges::equal(canonical.bytes(), value))
+            return std::unexpected(name + ": noncanonical decoration list");
+        return result;
+    }
+    if (type_name(type) == "jukebox_playable") {
+        // The saved form references a registered song by name. Only
+        // the older release also stores a tooltip flag on this component.
+        Reader reader(value);
+        const auto holder = reader.boolean();
+        const auto id = reader.varint();
+        if (!holder || !*holder || !id || *id <= 0 || !ctx.name_of)
+            return std::unexpected(name + ": expected a registered song");
+        const auto key = ctx.name_of("jukebox_song", static_cast<std::uint32_t>(*id - 1));
+        if (!key) return std::unexpected(name + ": unknown song");
+        auto song = Tag::string(std::string(*key));
+        Writer canonical;
+        canonical.boolean(true).varint(*id);
+        if (protocol() == 769) {
+            const auto show = reader.boolean();
+            if (!show) return std::unexpected(name + ": missing tooltip flag");
+            canonical.boolean(*show);
+            auto saved = Tag::compound();
+            saved.set("song", std::move(song));
+            if (!*show) saved.set("show_in_tooltip", Tag::boolean(false));
+            song = std::move(saved);
+        }
+        if (reader.remaining() || !std::ranges::equal(canonical.bytes(), value))
+            return std::unexpected(name + ": invalid song reference");
+        return song;
+    }
+    if (type_name(type) == "damage_resistant") {
+        Reader reader(value);
+        const auto tag = reader.identifier();
+        if (!tag || !tag->contains(':') || tag->starts_with(':') || reader.remaining() ||
+            !std::ranges::equal(Writer{}.string(*tag).bytes(), value))
+            return std::unexpected(name + ": invalid damage type tag");
+        auto out = nbt::Tag::compound();
+        out.set("types", nbt::Tag::string("#" + *tag));
+        return out;
+    }
+    if (type_name(type) == "fireworks" || type_name(type) == "firework_explosion") {
+        auto saved = detail::save_firework(protocol(), type_name(type), value);
+        if (!saved) return std::unexpected(name + ": invalid or unsupported value");
+        return std::move(*saved);
+    }
     if (type_name(type) == "instrument" || type_name(type) == "use_cooldown") {
         auto saved = type_name(type) == "instrument" ? detail::save_instrument(protocol(), value, ctx)
                                                       : detail::save_use_cooldown(value);
+        if (!saved) return std::unexpected(name + ": invalid or unsupported value");
+        return std::move(*saved);
+    }
+    if (type_name(type) == "death_protection") {
+        auto saved = detail::save_death_protection(protocol(), value, ctx);
         if (!saved) return std::unexpected(name + ": invalid or unsupported value");
         return std::move(*saved);
     }
@@ -767,6 +887,23 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
             list.push(std::move(layer));
         }
         return done(std::move(list));
+    }
+    case Named::fish_pattern: {
+        const auto id = r.varint();
+        if (!id) return failed("missing tropical fish pattern");
+        const auto pattern = std::ranges::find(fish_patterns, *id, &FishPattern::id);
+        if (pattern == std::end(fish_patterns)) return failed("unknown tropical fish pattern");
+        return done(nbt::Tag::string(std::string(pattern->key)));
+    }
+    case Named::axolotl_variant: {
+        const auto id = r.varint();
+        if (!id || *id < 0 || std::cmp_greater_equal(*id, std::size(axolotl_variants))) return failed("invalid axolotl variant");
+        return done(nbt::Tag::string(std::string(axolotl_variants[*id])));
+    }
+    case Named::salmon_size: {
+        const auto id = r.varint();
+        if (!id || *id < 0 || std::cmp_greater_equal(*id, std::size(salmon_sizes))) return failed("invalid salmon size");
+        return done(nbt::Tag::string(std::string(salmon_sizes[*id])));
     }
     case Named::base_color: {
         const auto color = r.varint();
@@ -865,9 +1002,74 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
     const std::string name = std::format("item component minecraft:{}", schema_string(s.components[type].name));
     Writer w;
     const auto bad = [&] { return std::unexpected(name + " with an invalid value"); };
+    if (type_name(type) == "tooltip_display") {
+        if (value.type() != TagType::compound) return bad();
+        const auto* hide = value.find("hide_tooltip");
+        const auto* list = value.find("hidden_components");
+        if (value.keys().size() != (hide ? 1U : 0U) + (list ? 1U : 0U) ||
+            (hide && (hide->type() != TagType::byte_ || (hide->integer() != 0 && hide->integer() != 1))) ||
+            (list && (list->type() != TagType::list || list->items().size() > type_count() ||
+                      (list->element() != TagType::string && list->element() != TagType::end)))) return bad();
+        w.boolean(hide && hide->integer()).varint(list ? static_cast<std::int32_t>(list->items().size()) : 0);
+        std::vector<bool> seen(type_count());
+        if (list) for (const auto& entry : list->items()) {
+            const auto id = type_id(entry.text());
+            if (!id || seen[*id]) return bad();
+            seen[*id] = true;
+            w.varint(*id);
+        }
+        return canonical_value(type, w.bytes(), ctx);
+    }
+    if (type_name(type) == "pot_decorations") {
+        if (value.type() != TagType::list || value.items().size() > 4 ||
+            (value.element() != TagType::string && value.element() != TagType::end)) return bad();
+        const auto* table = ContentTables::for_protocol(protocol());
+        if (!table) return bad();
+        w.varint(4);
+        for (std::size_t i = 0; i < 4; ++i) {
+            const auto item = table->item_id(i < value.items().size() ? value.items()[i].text() : "minecraft:brick");
+            if (!item || *item <= 0) return bad();
+            w.varint(*item);
+        }
+        return canonical_value(type, w.bytes(), ctx);
+    }
+    if (type_name(type) == "jukebox_playable") {
+        const auto* song = &value;
+        bool tooltip = true;
+        if (protocol() == 769) {
+            const auto show = tooltip_769(value, "song");
+            if (!show) return bad();
+            tooltip = *show;
+            song = value.find("song");
+        }
+        if (!song || song->type() != TagType::string || !ctx.id_of) return bad();
+        const auto id = ctx.id_of("jukebox_song", song->text());
+        if (!id || *id >= std::numeric_limits<std::int32_t>::max()) return bad();
+        w.boolean(true).varint(static_cast<std::int32_t>(*id + 1));
+        if (protocol() == 769) w.boolean(tooltip);
+        return canonical_value(type, w.bytes(), ctx);
+    }
+    if (type_name(type) == "damage_resistant") {
+        const auto* field = value.find("types");
+        if (value.type() != nbt::TagType::compound || value.keys().size() != 1 || !field ||
+            field->type() != nbt::TagType::string || !field->text().starts_with('#')) return bad();
+        const auto tag = std::string_view(field->text()).substr(1);
+        if (!valid_identifier(tag) || tag.starts_with(':') || !tag.contains(':')) return bad();
+        return canonical_value(type, w.string(tag).bytes(), ctx);
+    }
+    if (type_name(type) == "fireworks" || type_name(type) == "firework_explosion") {
+        auto encoded = detail::load_firework(protocol(), type_name(type), value);
+        if (!encoded) return bad();
+        return canonical_value(type, *encoded, ctx);
+    }
     if (type_name(type) == "instrument" || type_name(type) == "use_cooldown") {
         auto encoded = type_name(type) == "instrument" ? detail::load_instrument(protocol(), value, ctx)
                                                         : detail::load_use_cooldown(value);
+        if (!encoded) return bad();
+        return canonical_value(type, *encoded, ctx);
+    }
+    if (type_name(type) == "death_protection") {
+        auto encoded = detail::load_death_protection(protocol(), value, ctx);
         if (!encoded) return bad();
         return canonical_value(type, *encoded, ctx);
     }
@@ -945,6 +1147,27 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
             if (!p || !c || layer.keys().size() != 2) return bad();
             w.varint(*p).varint(*c);
         }
+        return canonical_value(type, w.bytes(), ctx);
+    }
+    case Named::fish_pattern: {
+        if (value.type() != nbt::TagType::string) return bad();
+        const auto pattern = std::ranges::find(fish_patterns, value.text(), &FishPattern::key);
+        if (pattern == std::end(fish_patterns)) return bad();
+        w.varint(pattern->id);
+        return canonical_value(type, w.bytes(), ctx);
+    }
+    case Named::axolotl_variant: {
+        if (value.type() != nbt::TagType::string) return bad();
+        const auto it = std::ranges::find(axolotl_variants, value.text());
+        if (it == std::end(axolotl_variants)) return bad();
+        w.varint(static_cast<std::int32_t>(it - std::begin(axolotl_variants)));
+        return canonical_value(type, w.bytes(), ctx);
+    }
+    case Named::salmon_size: {
+        if (value.type() != nbt::TagType::string) return bad();
+        const auto it = std::ranges::find(salmon_sizes, value.text());
+        if (it == std::end(salmon_sizes)) return bad();
+        w.varint(static_cast<std::int32_t>(it - std::begin(salmon_sizes)));
         return canonical_value(type, w.bytes(), ctx);
     }
     case Named::base_color: {
@@ -1531,12 +1754,13 @@ std::int32_t ComponentCodec::book_pages_of(const contracts::ComponentPatch& patc
 std::expected<std::vector<contracts::ItemStack>, std::string> ComponentCodec::container_of(
     const contracts::ComponentPatch& patch, const ComponentContext& ctx,
     const std::function<std::optional<std::uint16_t>(std::int32_t)>& item_of, JoinDamage join, StackList list) const {
-    const bool dense = list == StackList::bundle;
-    const auto type = type_id(dense ? "bundle_contents" : "container");
+    const bool charged = list == StackList::charged_projectiles;
+    const bool dense = list != StackList::container;
+    const auto type = type_id(charged ? "charged_projectiles" : dense ? "bundle_contents" : "container");
     std::vector<contracts::ItemStack> out;
     if (patch.empty()) return out;
     if (!type || patch.protocol() != protocol()) return std::unexpected("container: incompatible patch protocol");
-    if (dense && std::ranges::find(patch.removed(), *type) != patch.removed().end())
+    if (list == StackList::bundle && std::ranges::find(patch.removed(), *type) != patch.removed().end())
         return std::unexpected("bundle: component removed");
     for (const auto& a : patch.added()) {
         if (a.type != *type) continue;
@@ -1544,12 +1768,13 @@ std::expected<std::vector<contracts::ItemStack>, std::string> ComponentCodec::co
         // and its components (client/shulker: both versions).
         Reader r(a.value);
         const auto n = r.varint();
-        if (!n || *n < 0 || *n > 256) return std::unexpected("container: invalid slot count");
+        if (!n || *n < 0 || static_cast<std::size_t>(*n) > (charged ? max_nested_stacks : 256))
+            return std::unexpected("container: invalid slot count");
         for (std::int32_t k = 0; k < *n; ++k) {
             const auto count = r.varint();
             if (!count || *count < 0 || *count > 99) return std::unexpected("container: invalid count");
             if (*count == 0) {
-                if (dense) return std::unexpected("bundle: empty stack");
+                if (dense) return std::unexpected("stack list: empty stack");
                 out.emplace_back();
                 continue;
             }
@@ -1580,20 +1805,21 @@ std::expected<std::vector<contracts::ItemStack>, std::string> ComponentCodec::co
 std::expected<contracts::ComponentPatch, std::string> ComponentCodec::with_container(
     const contracts::ComponentPatch& base, std::span<const contracts::ItemStack> stacks, const ComponentContext& ctx,
     const std::function<std::optional<std::int32_t>(std::uint16_t)>& wire_of, SplitDamage split, StackList list) const {
-    const bool dense = list == StackList::bundle;
-    const auto type = type_id(dense ? "bundle_contents" : "container");
+    const bool charged = list == StackList::charged_projectiles;
+    const bool dense = list != StackList::container;
+    const auto type = type_id(charged ? "charged_projectiles" : dense ? "bundle_contents" : "container");
     if (!type) return std::unexpected("no container component");
     if (!base.empty() && base.protocol() != protocol()) return std::unexpected("container: incompatible base protocol");
     std::vector<contracts::ComponentPatch::Added> added;
     for (const auto& a : base.added())
         if (a.type != *type) added.push_back(a);
-    if (dense && std::ranges::find(base.removed(), *type) != base.removed().end())
+    if (list == StackList::bundle && std::ranges::find(base.removed(), *type) != base.removed().end())
         return std::unexpected("bundle: component removed");
     if (dense && std::ranges::any_of(stacks, [](const auto& stack) { return stack.empty() || stack.count > 99; }))
-        return std::unexpected("bundle: invalid stack");
+        return std::unexpected("stack list: invalid stack");
     std::size_t last = stacks.size();
     while (last > 0 && stacks[last - 1].empty()) --last;
-    if (last > 256) return std::unexpected("container: too many slots");
+    if (last > (charged ? max_nested_stacks : 256)) return std::unexpected("container: too many slots");
     if (last > 0) {
         Writer w;
         w.varint(static_cast<std::int32_t>(last));
@@ -1648,7 +1874,8 @@ namespace {
 // Both call sites decode the same potion layout. The historical effects
 // projection skips hidden levels and ignores the display suffix. Arrows
 // need the complete component and cannot represent a hidden chain.
-std::optional<ComponentCodec::PotionContents> read_potion(Reader& r, bool strict) {
+std::optional<ComponentCodec::PotionContents> read_potion(Reader& r, bool strict,
+                                                          ComponentCodec::PotionUse use = ComponentCodec::PotionUse::projectile) {
     ComponentCodec::PotionContents out;
     const auto has = r.boolean();
     if (!has) return {};
@@ -1677,7 +1904,8 @@ std::optional<ComponentCodec::PotionContents> read_potion(Reader& r, bool strict
             const auto icon = r.boolean();
             const auto hidden = r.boolean();
             if (!amplifier || !duration || !ambient || !particles || !icon || !hidden) return {};
-            if (strict && (*amplifier < 0 || *amplifier > 255 || *duration <= 0 || *hidden)) return {};
+            if (strict && (*amplifier < 0 || *amplifier > 255 || *hidden ||
+                           (use == ComponentCodec::PotionUse::projectile && *duration <= 0))) return {};
             if (first) out.effects.push_back({*id, *amplifier, *duration, *ambient, *particles, *icon});
             if (!*hidden) break;
         }
@@ -1696,7 +1924,8 @@ std::optional<ComponentCodec::PotionContents> read_potion(Reader& r, bool strict
 }
 } // namespace
 
-std::optional<ComponentCodec::PotionContents> ComponentCodec::potion_contents_of(const contracts::ComponentPatch& patch) const {
+std::optional<ComponentCodec::PotionContents> ComponentCodec::potion_contents_of(
+    const contracts::ComponentPatch& patch, PotionUse use) const {
     if (patch.empty()) return PotionContents{};
     const auto type = type_id("potion_contents");
     if (patch.protocol() != protocol() || !type) return {};
@@ -1705,7 +1934,7 @@ std::optional<ComponentCodec::PotionContents> ComponentCodec::potion_contents_of
         const auto checked = canonical_value(*type, a.value, {});
         if (!checked || *checked != a.value) return {};
         Reader r(a.value);
-        return read_potion(r, true);
+        return read_potion(r, true, use);
     }
     return PotionContents{};
 }
@@ -1773,6 +2002,69 @@ std::expected<contracts::ComponentPatch, std::string> ComponentCodec::with_potio
     return contracts::ComponentPatch::make(protocol(), std::move(added), std::move(removed), base.typed());
 }
 
+
+std::vector<ComponentCodec::MapPoint> ComponentCodec::map_points(const contracts::ComponentPatch& patch) const {
+    using enum nbt::TagType;
+    std::vector<MapPoint> out;
+    const auto type = type_id("map_decorations");
+    if (patch.empty() || patch.protocol() != protocol() || !type) return out;
+    auto number = [](const nbt::Tag* field) -> std::optional<double> {
+        if (!field) return {};
+        switch (field->type()) {
+        case int_: case byte_: case short_: case long_: return static_cast<double>(field->integer());
+        case float_: case double_: if (std::isfinite(field->real())) return field->real(); break;
+        default: break;
+        }
+        return {};
+    };
+    for (const auto& a : patch.added()) {
+        if (a.type != *type) continue;
+        Reader r(a.value);
+        const auto root = nbt::read_network(r);
+        if (!root || r.remaining() || root->type() != compound) return {};
+        for (std::size_t i = 0; i < root->items().size(); ++i) {
+            const auto& data = root->items()[i];
+            const auto* name = data.find("type");
+            const auto x = number(data.find("x")), z = number(data.find("z"));
+            const auto rotation = number(data.find("rotation"));
+            if (!name || name->type() != string || !x || !z || !rotation) continue;
+            out.push_back({root->keys()[i], name->text(), *x, *z, static_cast<float>(std::fmod(*rotation, 360.))});
+        }
+    }
+    return out;
+}
+
+std::optional<contracts::ComponentPatch> ComponentCodec::explorer_map(
+    std::int32_t id, std::int32_t color, std::string_view label, contracts::BlockPos site,
+    std::string_view decoration, const ComponentContext& ctx) const {
+    if (id < 0 || !contracts::within_border(site) || decoration.empty()) return {};
+    using nbt::Tag;
+    std::vector<contracts::ComponentPatch::Added> added;
+    const auto put = [&](std::string_view key, const Writer& w) {
+        const auto type = type_id(key);
+        if (!type) return false;
+        auto value = canonical_value(*type, w.bytes(), ctx);
+        if (!value) return false;
+        added.push_back({*type, std::move(*value)});
+        return true;
+    };
+    Writer title, markers;
+    auto text = Tag::compound();
+    text.set("translate", Tag::string(std::string(label)));
+    nbt::write_network(title, text);
+    auto point = Tag::compound();
+    point.set("type", Tag::string(std::string(decoration)));
+    point.set("x", Tag::double_(site.x));
+    point.set("z", Tag::double_(site.z));
+    point.set("rotation", Tag::float_(180.f));
+    auto pins = Tag::compound();
+    pins.set("+", std::move(point));
+    nbt::write_network(markers, pins);
+    if (!put("map_id", Writer{}.varint(id)) || (color >= 0 && !put("map_color", Writer{}.i32(color))) ||
+        (!label.empty() && !put("item_name", title)) || !put("map_decorations", markers)) return {};
+    std::ranges::sort(added, {}, &contracts::ComponentPatch::Added::type);
+    return contracts::ComponentPatch::make(protocol(), std::move(added), {}, {});
+}
 
 std::optional<std::int32_t> ComponentCodec::varint_of(const contracts::ComponentPatch& patch, std::string_view component) const {
     const auto type = type_id(component);

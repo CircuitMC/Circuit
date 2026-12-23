@@ -10,10 +10,13 @@ inline void assign_attacker(Entity& target, AnimalAttacker source) {
 }
 
 // The caller has already awarded credit and cleared it on a fatal hit.
-// Only 1.21.8 can return a player reference after loading the animal.
-inline void remember_attacker(Entity& target, contracts::PlayerKey owner, bool modern) {
+// Both versions keep the attacker while the victim is active. Only
+// 1.21.8 can recover this reference on a genuine chunk reload.
+inline void remember_attacker(Entity& target, contracts::PlayerKey owner, const contracts::VersionBundle& bundle) {
     AnimalAttacker source;
-    if (modern && owner != contracts::PlayerKey{}) {
+    const bool live_769 = bundle.protocol == 769 && bundle.rules && bundle.rules->id == contracts::portal_rules;
+    if ((bundle.protocol == 772 || live_769) && owner != contracts::PlayerKey{}) {
+        source.live_769 = live_769;
         source.owner = owner;
         source.player = source.mob = true;
         source.player_stamp = source.mob_stamp = static_cast<std::int32_t>(target.tick_count);
@@ -37,7 +40,10 @@ inline AnimalAttacker advance_attacker(const Entity& target) {
         source.mob = false;
         source.mob_stamp = static_cast<std::int32_t>(target.tick_count);
     }
-    if (!source.player && !source.mob) source.owner = {};
+    if (!source.player && !source.mob) {
+        source.owner = {};
+        source.live_769 = false;
+    }
     return source;
 }
 

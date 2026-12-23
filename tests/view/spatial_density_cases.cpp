@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/server/density_json.hpp"
 #include "../../src/server/spatial_density.hpp"
+#include <circuit/data/packs.hpp>
 #include "../../src/server/terrain_noise.hpp"
 #include "../support/check.hpp"
 #include <algorithm>
@@ -117,7 +119,8 @@ CIRCUIT_TEST("two dimensional caches preserve named horizontal samples and verti
 
 CIRCUIT_TEST("a spatial graph cannot hide invalid resources behind a dead branch or multiply reference work") {
     for (auto arg : {"false", "null", R"({"type":"noise","xz_scale":1,"y_scale":0,"noise":"lab:none"})",
-                     R"({"type":"noise","xz_scale":1025,"y_scale":0,"noise":"lab:ridge"})",
+                     R"({"type":"noise","xz_scale":1000001,"y_scale":0,"noise":"lab:ridge"})",
+                     R"({"type":"noise","xz_scale":0,"y_scale":-1000001,"noise":"lab:ridge"})",
                      R"({"type":"min","argument1":1,"argument2":1,"extra":0})",
                      R"({"type":"range_choice","input":1,"min_inclusive":0,"max_exclusive":2,
                           "when_in_range":1,"when_out_of_range":"lab:missing"})", R"("bad/../key")"})
@@ -362,5 +365,69 @@ CIRCUIT_TEST("old blended noise validates scales and cannot be treated as consta
     bad("multiplier\":8", "multiplier\":0.99");
     bad("multiplier\":8", "multiplier\":8.1");
     bad("multiplier\":8", "multiplier\":1,\"extra\":0");
+}
+
+
+CIRCUIT_TEST("spatial noise accepts high frequencies without aliasing distinct spline ordinates") {
+    const auto field = profile(R"({"type":"noise","xz_scale":1000000,"y_scale":-2048.5,"noise":"lab:plates"})").value();
+    const auto noise = server::TerrainNoise::compile(835017, "lab:plates", auth::Json::parse(resources.at("lab:plates")).value()).value();
+    std::vector<double> work;
+    for (const int x : {-29999983, -17, 0, 37, 29999983}) {
+        for (const int y : {-64, 0, 319}) {
+            const double expected = noise.sample(x * 1.e6, y * -2048.5, x * -1.e6);
+            require(field.point(x, y, -x, work) == expected, "wrap each octave at the scaled coordinate");
+        }
+    }
+
+    // Count every parsed ordinate against the input budget, but allow
+    // repeated literals to share a register after the float conversion.
+    auto spline = [](bool distinct) {
+        std::string text = R"({"type":"spline","spline":{"coordinate":)" + height + R"(,"points":[)";
+        for (int i = 0; i < 600; ++i) {
+            if (i) text += ',';
+            text += R"({"location":)" + std::to_string(i - 300) + R"(,"derivative":0,"value":)" +
+                    std::to_string(distinct ? i : i % 3) + "}";
+        }
+        return text + "]}}";
+    };
+    const auto compact = profile(spline(false)).value();
+    require(compact.point(0, -64, 0, work) == 1.5 && compact.point(0, 319, 0, work) == 1.5,
+            "piecewise cubic interpolation across repeated values");
+    require(!profile(spline(true)), "bounded register budget still rejects distinct literals");
+    const auto signed_zeros = profile(R"({"type":"range_choice","input":1,"min_inclusive":0,"max_exclusive":1,
+                                         "when_in_range":0.0,"when_out_of_range":-0.0})").value();
+    require(std::signbit(signed_zeros.point(0, 0, 0, work)), "literal sign survives interning");
+}
+
+CIRCUIT_TEST("all named noise settings in each supplied server pack have executable spatial density channels") {
+    for (const int version : {769, 772}) {
+        const auto* jar = test::official_jar(version == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto& bundle = **contracts::BundleRegistry::select_for_simulation(version == 769 ? "java-1.21.4" : "java-1.21.8");
+        const auto pack = data::DataPacks::load(bundle, {jar, {}}, {}).value();
+        const auto* functions = pack.resources("worldgen/density_function");
+        const auto* noises = pack.resources("worldgen/noise");
+        const auto* settings = pack.resources("worldgen/noise_settings");
+        require(functions && noises && settings && settings->size() == 7, "complete built-in noise registries");
+        using namespace server::density_json;
+        for (const auto& [id, bytes] : *settings) {
+            const auto entry = Json::parse(bytes).value();
+            const auto& noise = object(entry, "noise", 4);
+            const contracts::WorldShape shape{integer(noise, "min_y", -2048, 2048), integer(noise, "height", 16, 384)};
+            const auto width = 4 * integer(noise, "size_horizontal", 1, 4);
+            const auto step = 4 * integer(noise, "size_vertical", 1, 4);
+            const auto mode = field(entry, "legacy_random_source").as_bool() ? server::NoiseRandom::legacy
+                                                                            : server::NoiseRandom::modern;
+            for (const auto& [channel, expr] : object(entry, "noise_router", 15).members()) {
+                auto graph = SpatialDensity::compile(expr, *functions, *noises, 41, shape, width, step, mode);
+                require(graph.has_value(), id + "/" + channel);
+                std::vector<double> work;
+                const double initial = graph->point(-193, shape.min_y, 144, work);
+                const double other = graph->point(77, shape.min_y + shape.height - 1, -93, work);
+                require(std::isfinite(initial) && std::isfinite(other) && graph->point(-193, shape.min_y, 144, work) == initial,
+                        "repeatable samples through every channel");
+            }
+        }
+    }
 }
 } // namespace

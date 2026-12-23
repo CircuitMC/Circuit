@@ -25,12 +25,14 @@ struct Service {
     MemoryOutbox out{net};
 
     explicit Service(const char* version, std::size_t capacity = 64, std::uint8_t cap = 3, std::uint8_t sim = 2,
-                     int limit = 2, bool hide = false)
+                     int limit = 2, bool hide = false, bool verified_only = false, bool query = false)
         : bundle(**BundleRegistry::select_for_simulation(version)), queue(capacity),
           sessions(bundle, [&] {
               view::Sessions::Config c{limit, cap, sim, 64, 1000,
                                        [](const net::Identity& p) { return p.name == "alice" ? west : east; }};
               c.hide_online_players = hide;
+              c.query_enabled = query;
+              c.verified_only = verified_only;
               return c;
           }(), queue),
           wire(bundle.protocol) {}
@@ -65,6 +67,25 @@ struct Batch final : net::Inbox {
     net::InboundBatch take_batch() override { return std::exchange(next, {}); }
 };
 } // namespace
+
+CIRCUIT_TEST("verified-only admission rejects unverified peers before assigning tickets or resolving duplicates") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Service s(version, 64, 3, 2, 2, false, true);
+        const auto a = s.join(alice).peer->id();
+        const auto b = s.join(bob).peer->id();
+        auto denied = s.net.connect(s.bundle.protocol);
+        s.net.admit({denied, {alice.uuid.text(), alice.name, false, {}}, "en_us", 2, 127, 1});
+        s.sessions.take(s.net, s.out, ignore);
+        s.out.flush();
+        const auto* player = s.sessions.find(a);
+        require(player && player->verified && player->profile.properties.size() == 2 &&
+                !s.sessions.find(b) && !s.sessions.find(denied->id()) && s.queue.size() == 2,
+                "only the verified player receives tickets");
+        require(s.net.delivered(b).kicked == "Unverified player profile" &&
+                s.net.delivered(denied->id()).kicked == "Unverified player profile" &&
+                !s.net.delivered(a).kicked, "a rejected duplicate cannot displace an admitted peer");
+    }
+}
 
 CIRCUIT_TEST("play sessions send the initial view before chunks and continue batches during a freeze") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
@@ -383,6 +404,25 @@ CIRCUIT_TEST("server listing refreshes consent on a monotonic clock during a fre
         const auto timed_out = poll(41s);
         require(timed_out && !timed_out->online && timed_out->sample.empty() &&
                 !s.sessions.find(id) && !poll(1h), "clear on timeout and keep an empty sample idle");
+    }
+}
+
+CIRCUIT_TEST("full Query obeys hidden names and revocations on the next publication") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool hide : {false, true}) {
+        Service s(version, 64, 3, 2, 2, hide, false, true);
+        auto now = view::Sessions::Clock::time_point{};
+        std::mt19937 random(7);
+        auto id = s.join(alice, true).peer->id();
+        s.join(bob);
+        s.sessions.take(s.net, s.out, ignore, now);
+        s.out.flush();
+        auto before = s.sessions.refresh_listing(random, now);
+        require(before && before->online == 2 && before->query_names.size() == (hide ? 0u : 1u) &&
+                (hide || before->query_names.front() == alice.name), "consent and global privacy");
+        s.net.receive(id, s.settings(2, false));
+        s.sessions.take(s.net, s.out, ignore, now);
+        auto after = s.sessions.refresh_listing(random, now);
+        require(after && after->online == 2 && after->query_names.empty(), "revocation clears Query immediately");
     }
 }
 

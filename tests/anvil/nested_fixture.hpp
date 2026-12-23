@@ -47,9 +47,25 @@ struct Items {
             writer.varint(item.count);
             if (item.empty()) continue;
             writer.varint(tables.item_id(items::info(item.item)->name).value());
-            codec.write(writer, item.damage ? std::optional<std::int32_t>(item.damage) : std::nullopt, item.components);
+            const auto parts = items::split_damage(item).value();
+            codec.write(writer, parts.damage, parts.rest);
         }
         return attach(name, key, writer.bytes());
+    }
+
+    ItemStack charged() const {
+        std::vector<ItemStack> shots(257, parse("arrow"));
+        shots[0].count = 99;
+        shots[1] = parse("tipped_arrow[potion_contents=harming,intangible_projectile={}]");
+        shots[2] = parse("stone");
+        shots[2].count = 9;
+        shots[3] = parse("firework_rocket");
+        shots[4] = parse("firework_rocket[fireworks={flight_duration:255,explosions:[{shape:burst,colors:[I;1,-1],"
+                         "fade_colors:[5,6],has_trail:true}]},intangible_projectile={}]");
+        shots[4].count = 2;
+        shots[5] = parse("firework_rocket[!fireworks]");
+        shots.back() = parse("spectral_arrow[intangible_projectile={}]");
+        return inside("crossbow", "charged_projectiles", std::move(shots));
     }
 
     ItemStack box() const {

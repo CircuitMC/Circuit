@@ -3,6 +3,7 @@
 #include "../../src/server/item_argument.hpp"
 #include "../../src/server/wire.hpp"
 #include "../../src/view/data_command.hpp"
+#include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/world_types.hpp>
 
 namespace circuit::test {
@@ -17,6 +18,45 @@ std::string plain(const Tag& part) {
     if (const auto* extra = part.find("extra"))
         for (const auto& child : extra->items()) out += plain(child);
     return out;
+}
+
+CIRCUIT_TEST("data can inspect a repaired stack that an item command cannot create or copy") {
+    for (int version : {769, 772}) {
+        const server::Wire wire(version);
+        const auto& codec = wire.components();
+        const auto& tables = *protocol::ContentTables::for_protocol(version);
+        const auto& context = wire.component_context();
+        const auto patch = contracts::ComponentPatch::make(
+            version, {{2, {std::byte{20}}}}, {}, {.max_stack_size = {}, .max_damage = 20});
+        const contracts::ItemStack stone{gameplay::items::stone, 1, 16, patch};
+        const auto query = [&](const contracts::ItemStack& stack, std::string_view path) {
+            gameplay::PlayerInventory player;
+            player.slots[contracts::hotbar_first] = stack;
+            const auto result = view::player_data_query(std::span(&path, 1), player, 0, true,
+                protocol::nbt::colored_text("Bob", "white"), tables, wire);
+            require(result.find("translate") && result.find("translate")->text() == "commands.data.entity.query" &&
+                    result.find("with"), path);
+            return plain(result.find("with")->items().back());
+        };
+        const auto description = query(stone, "SelectedItem");
+        require(description.contains(R"("minecraft:damage": 16)") &&
+                description.contains(R"("minecraft:max_damage": 20)") && !description.contains("max_stack_size"),
+                "the data command reports only components the crafter retained");
+        require(!server::item_components(stone, tables, codec, context) &&
+                !server::item_argument("stone[max_damage=20,damage=16]", tables, codec, context),
+                "inspection does not change creation or copy constraints");
+        protocol::Writer writer;
+        writer.varint(1).varint(1).varint(tables.item_id("minecraft:stone").value());
+        codec.write(writer, 16, patch);
+        const auto container = codec.type_id("container").value();
+        const auto box = contracts::ComponentPatch::make(version, {{container, writer.take()}}, {}, {});
+        const contracts::ItemStack outer{gameplay::items::shulker_box, 1, 0, box};
+        require(query(outer, R"(SelectedItem.components."minecraft:container"[0].item.components."minecraft:damage")") == "16",
+                "read a nested result by index");
+        require(!server::item_components(outer, tables, codec, context) &&
+                !server::item_argument("shulker_box[container=[{slot:0,item:{id:stone,components:{max_damage:20,damage:16}}}]]",
+                                       tables, codec, context), "nested command values stay strict");
+    }
 }
 
 CIRCUIT_TEST("data queries display nested item lists, typed arrays and fractional values without shortening the result") {
@@ -41,6 +81,13 @@ CIRCUIT_TEST("data queries display nested item lists, typed arrays and fractiona
         const auto arrays = query("stone[use_remainder={id:stone,components:{custom_data:{s:[1,2,3],hello:3}}}]", "SelectedItem");
         require(arrays.contains(version == 769 ? "{s: [I; 1, 2, 3], hello: 3}" : "{s: [1, 2, 3], hello: 3}"),
                 "observed field and array order");
+        const auto huge = query("stone[food={nutrition:2,saturation:1e100d}]", "SelectedItem");
+        require(huge.contains("saturation: Infinityf"), "a saturation Float outside the finite range");
+        const auto drink = query("stone[consumable={animation:drink,sound:'minecraft:entity.generic.drink',"
+                                 "has_consume_particles:false}]", "SelectedItem");
+        if (version == 769)
+            require(drink.contains(R"({sound: "minecraft:entity.generic.drink", has_consume_particles: 0b, animation: "drink"})"),
+                    "legacy compact map retains the order of the freshly encoded fields");
         const auto floats = query("stone[equippable={slot:head},custom_data={value:3f}]", "SelectedItem");
         require(floats.contains(R"("minecraft:equippable": {slot: "head"}, "minecraft:custom_data": {value: 3.0f})"),
                 "component order and original numeric type");

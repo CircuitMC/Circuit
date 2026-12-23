@@ -104,7 +104,7 @@ struct Response {
     std::size_t cursor{};
     std::optional<Head> head;
 
-    std::optional<Result> advance(bool eof) {
+    std::optional<Body> advance(bool eof) {
         if (raw.size() > max_response) return invalid;
         if (!head) {
             const auto end = raw.find("\r\n\r\n", cursor);
@@ -123,7 +123,7 @@ struct Response {
         if (!head->chunked) {
             const auto body = std::string_view(raw).substr(cursor);
             if (head->length && body.size() > *head->length) return invalid;
-            if (head->length == body.size() || (eof && !head->length)) return profile(body);
+            if (head->length == body.size() || (eof && !head->length)) return std::string(body);
         } else {
             // Accept plain hex chunks. Reject extensions, trailers and
             // ambiguous framing rather than guessing the end of a profile.
@@ -142,7 +142,7 @@ struct Response {
                 cursor = line + 4 + size;
                 if (!size) {
                     if (cursor != raw.size()) return invalid;
-                    return profile(decoded);
+                    return std::move(decoded);
                 }
             }
         }
@@ -152,17 +152,20 @@ struct Response {
 };
 } // namespace
 
-pace::task<Result> read_response(pace::tls::stream& stream, std::string_view name) {
+Result session_profile(std::string_view body, std::string_view name) {
+    auto result = profile(body);
+    if (result && !equal_ascii(result->name, name)) return invalid;
+    return result;
+}
+
+pace::task<Body> read_body(pace::tls::stream& stream) {
     Response response;
     std::array<char, 8192> buffer{};
     for (std::size_t i = 0; i <= max_response; ++i) {
         if (i && i % 16 == 0) co_await stream.context().yield();
         const auto count = co_await stream.read_some(pace::as_writable_bytes(buffer));
         response.raw.append(buffer.data(), count);
-        if (auto result = response.advance(!count)) {
-            if (*result && !equal_ascii((*result)->name, name)) co_return invalid;
-            co_return std::move(*result);
-        }
+        if (auto result = response.advance(!count)) co_return std::move(*result);
     }
     co_return invalid;
 }

@@ -174,6 +174,26 @@ CIRCUIT_TEST("reactor listeners exclusively bind their endpoints and recover fro
     });
 }
 
+CIRCUIT_TEST("secure chat is advertised by verified listeners on both releases") {
+    for (const auto version : {769, 772}) {
+        const auto release = version == 769 ? "1.21.4" : "1.21.8";
+        net::ListenerConfig config{.version = std::format("java-{}", release), .max_players = 4};
+        config.verify_session = [](const auth::login_request&) -> pace::task<std::expected<net::Identity, auth::error>> {
+            co_return std::unexpected(auth::error::unavailable);
+        };
+        config.secure_chat = true;
+        loopback(config, [&](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
+            auto socket = co_await pace::tcp::connect(endpoint);
+            const auto query = Writer().raw(handshake(version)).raw(request()).take();
+            co_await socket.write_all(query);
+            const auto json = std::format(
+                R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":4,"online":0,"sample":[]}},)"
+                R"("description":{{"text":"A Circuit server"}},"enforcesSecureChat":true}})", release, version);
+            co_await expect_reply(socket, protocol::encode_frame(Writer().varint(0).string(json).bytes()));
+        });
+    }
+}
+
 CIRCUIT_TEST("status advertises the configured release and echoes a signed ping on both versions") {
     for (const auto version : {769, 772}) {
         const auto release = version == 769 ? "1.21.4" : "1.21.8";

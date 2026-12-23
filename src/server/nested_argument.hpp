@@ -19,7 +19,11 @@ struct Components {
     const protocol::ComponentContext& context;
     ItemFilter* filter{};
     anvil::nested::Budget budget{};
+    bool inspect_existing{};
 
+    // One nonempty equipment item. Missing count means one. An explicit
+    // count must be integral and fit the item after applying its patch.
+    [[nodiscard]] std::optional<contracts::ItemStack> stack(const protocol::nbt::Tag&);
     [[nodiscard]] std::optional<protocol::Bytes> encode(anvil::nested::Layout, const protocol::nbt::Tag&);
     [[nodiscard]] std::optional<protocol::nbt::Tag> describe(anvil::nested::Layout, const protocol::Bytes&);
 

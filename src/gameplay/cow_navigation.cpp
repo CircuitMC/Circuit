@@ -174,14 +174,15 @@ move_body(const GroundView& terrain, CowMotion body, Vec3 speed, AnimalSpecies s
     const auto feet = body.position;
     const auto size = dimensions(species, 0);
     if (!size) return std::unexpected(NavigationError::invalid);
-    const auto moved = displacement(terrain, feet, speed, *size, falling);
+    const auto step = creature_displacement(std::exchange(body.contact, CreatureDrag::none), speed);
+    const auto moved = displacement(terrain, feet, step, *size, falling);
     if (!moved) return std::unexpected(moved.error());
     const float drag = body.grounded ? 0.91F * 0.6F : 0.91F;
     body.position = {feet.x + moved->x, feet.y + moved->y, feet.z + moved->z};
-    body.grounded = moved->y != speed.y && speed.y < 0;
-    body.velocity = {moved->x == speed.x ? speed.x * drag : 0.,
-                     ((moved->y == speed.y ? speed.y : 0.) - (body.no_gravity ? 0. : 0.08)) * 0.98F,
-                     moved->z == speed.z ? speed.z * drag : 0.};
+    body.grounded = moved->y != step.y && step.y < 0;
+    body.velocity = {moved->x == step.x ? speed.x * drag : 0.,
+                     ((moved->y == step.y ? speed.y : 0.) - (body.no_gravity ? 0. : 0.08)) * 0.98F,
+                     moved->z == step.z ? speed.z * drag : 0.};
     if (species == AnimalSpecies::chicken && !body.grounded && body.velocity.y < 0) body.velocity.y *= 0.6;
     return body;
 }

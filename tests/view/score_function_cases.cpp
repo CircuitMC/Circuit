@@ -205,5 +205,126 @@ CIRCUIT_TEST("score conditions require a single live operand and do not substitu
     }
 }
 
+
+CIRCUIT_TEST("score stores bind targets at each modifier and preflight all assignments in order") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        const server::Functions functions;
+        server::Scoreboard board;
+        for (auto objective : {"out", "ok", "sample"}) require(board.create(objective).has_value(), objective);
+        require(board.set({"Alice", "sample"}, -7) && board.set({"bob", "sample"}, 3) &&
+                board.set({"zero", "sample"}, 0), "three distinct source values");
+        const auto published = board.image();
+        const std::array online{server::CommandPlayer{{1, 1}, "Alice", {.5, 0, .5}, 1},
+                                server::CommandPlayer{{1, 2}, "bob", {4.5, 0, .5}, 0}};
+        const std::map<std::string, std::int32_t> rules;
+        server::CommandSource source{{}, h.bundle, {}, rules, *h.engine, 0, 1, false, level,
+                                     &board, {true, "Alice", online}};
+        const auto run = [&](const std::string& cmd) {
+            CommandQueue queue;
+            const auto result = functions.execute(cmd, source, queue);
+            require(result && result->admissions == queue.size() &&
+                    (!queue.size() || result->last_score == queue.size()), cmd);
+            auto next = board;
+            for (const auto& input : queue.drain()) (void)next.apply(std::get<ScoreMutation>(input.body));
+            require(board.image() == published, "planning does not touch published scores");
+            return next;
+        };
+        const auto pair = [&](std::string_view suffix, int value, bool ok) {
+            const auto cmd = std::format("execute store result score T out store success score T ok {}", suffix);
+            const auto result = run(cmd);
+            require(result.get({"T", "out"}) == value && result.get({"T", "ok"}) == int{ok}, cmd);
+        };
+        pair("run scoreboard players get @s sample", -7, true);
+        pair("run scoreboard players get zero sample", 0, true);
+        pair("run scoreboard players get absent sample", 0, false);
+        pair("run scoreboard players operation bob sample /= zero sample", 0, false);
+        pair("if entity @a", 2, true);
+        pair("unless entity @a", 0, false);
+        pair("unless entity @a[name=absent]", 1, true);
+        pair("if score @s sample matches -7", 1, true);
+        pair("run execute if score @s sample matches -6", 0, false);
+        pair("run scoreboard players set @a sample 21", 42, true);
+        pair("run scoreboard players add @a sample 3", 2, true);
+        pair("run scoreboard players add @a sample 2147483647", -6, true);
+        const auto all = run("execute store result score @a out run scoreboard players get @s sample");
+        require(all.get({"Alice", "out"}) == -7 && all.get({"bob", "out"}) == -7, "one leaf, two targets");
+        const auto forks = run("execute as @a store result score @s out store success score @s ok "
+                               "run scoreboard players get @s sample");
+        require(forks.get({"Alice", "out"}) == -7 && forks.get({"bob", "out"}) == 3 &&
+                forks.get({"Alice", "ok"}) == 1 && forks.get({"bob", "ok"}) == 1, "each actor reads its own value");
+        const auto cross = run("execute store result score @s out as bob store success score @s ok "
+                               "run scoreboard players get @s sample");
+        require(cross.get({"Alice", "out"}) == 3 && cross.get({"bob", "ok"}) == 1 &&
+                !cross.get({"Alice", "ok"}) && !cross.get({"bob", "out"}), "a later actor cannot retarget the first store");
+        require(run("execute store result score T out store success score T out if entity @a").get({"T", "out"}) == 1 &&
+                run("execute store success score T out store result score T out if entity @a").get({"T", "out"}) == 2,
+                "later stores into the same objective win");
+        const auto reject = [&](std::string_view cmd, std::size_t capacity = 32, std::uint64_t first = 1) {
+            CommandQueue queue(capacity, first);
+            require(!functions.execute(cmd, source, queue) && queue.next_admission() == first && !queue.size(), cmd);
+        };
+        constexpr auto direct = "execute store success score @s ok run scoreboard players add @s sample 2";
+        reject(direct, 1);
+        reject(direct, 3, INT64_MAX - 1);
+        reject("execute store result score @a out run scoreboard players get @s sample", 1);
+        for (auto cmd : {"execute store result score @s out", "execute store foo score @s out if entity @s",
+                         "execute store result score T unknown if entity @s", "execute store result score T bad:name if entity @s",
+                         "execute store result score * out if entity @s", "execute store success storage p:q key int 1 if entity @s",
+                         "execute if entity @a[name=absent] store unknown score @s out if entity @s",
+                         "execute store result score @a[name=absent] out run scoreboard players add @s sample 7",
+                         "execute store result score @s out run scoreboard objectives remove out",
+                         "execute store result score @s out run setblock 0 0 0 missing:block"})
+            reject(cmd);
+        constexpr auto place = "execute store result score @s out run setblock 0 0 0 glass";
+        reject(place, 0);
+        reject(place, 1, INT64_MAX);
+        source.sender.allowed = false;
+        reject(place);
+        source.sender.allowed = true;
+        source.placement_reply_slots = 0;
+        reject(place);
+        source.placement_reply_slots = 2;
+        {
+            CommandQueue queue;
+            auto result = functions.execute(place, source, queue);
+            require(result && result->reply == Reply::stored_placement && result->placements.size() == 1 &&
+                    result->admissions == 1 && result->writes == 1, "one command carries its own callback");
+            const auto writes = queue.drain();
+            require(writes.size() == 1 && std::get<StoredPlacement>(writes[0].body) ==
+                    result->placements.front().command && result->placements.front().admission == writes[0].admission,
+                    "placement receipt cannot be associated with a different command");
+        }
+        {
+            CommandQueue queue;
+            const auto result = functions.execute(
+                "execute store result score @s out run fill 1 5 0 30000000 5 0 glass", source, queue);
+            require(result && result->writes == 1 && queue.size() == 1 && result->placements.size() == 1 &&
+                    result->placements.front().command.volume() == 30'000'000,
+                    "a failed endpoint check is one admission with its real extent");
+        }
+        reject("execute store result score @s out run fill -2147483648 5 0 2147483647 5 0 glass");
+        reject("execute store result score @s out run fill 1 -2147483648 0 1 2147483647 0 glass");
+        source.score_reply_slots = 1;
+        reject(direct);
+        source.score_reply_slots = 2;
+        source.score_reply_available = false;
+        reject(direct);
+        source.score_reply_available = true;
+        source.pending_scores = true;
+        reject(direct);
+        source.pending_scores = false;
+        source.sender.allowed = false;
+        reject(direct);
+        source.sender.allowed = true;
+        CommandQueue pending;
+        pending.admit(ScoreMutation{ScoreMutation::Set{{"Alice", "sample"}, 1}}).value();
+        require(!functions.execute(direct, source, pending) && pending.size() == 1, "published and pending scores cannot mix");
+        Host old(version, player_rules);
+        const server::CommandSource previous{{}, old.bundle, {}, rules, *old.engine, 0, 1, false, level,
+                                              &board, {true, "Alice", online}};
+        require(!functions.execute(direct, previous, old.queue) && !old.queue.size(), "earlier rule sets keep their grammar");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

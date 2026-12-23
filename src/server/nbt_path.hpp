@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/protocol/nbt.hpp>
+#include <cstddef>
+#include <expected>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace circuit::server::nbt_path {
+using protocol::nbt::Tag;
+
+// Compiled functions can outlive the original command text. Each step owns
+// its key and records the byte offset for a missing-path diagnostic.
+struct Step {
+    enum Kind { field, index, all, filter } kind;
+    std::size_t prefix;
+    std::string key{};
+    int position{};
+    Tag pattern{};
+};
+using Path = std::vector<Step>;
+using Values = std::vector<Tag>;
+
+// Parse one path up to the first space outside a quoted key or filter.
+// On success the last step gives the number of bytes consumed.
+[[nodiscard]] std::optional<Path> parse(std::string_view text);
+[[nodiscard]] bool array(const Tag& value);
+[[nodiscard]] bool selected(const Step&, const Tag&, std::size_t index, std::size_t length);
+
+// A positive error offset identifies the first empty result. Zero denotes
+// a resource limit, which cannot satisfy a negative condition.
+[[nodiscard]] std::expected<Values, std::size_t> select(Tag root, std::span<const Step> path);
+} // namespace circuit::server::nbt_path

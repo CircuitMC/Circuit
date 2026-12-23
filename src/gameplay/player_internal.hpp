@@ -21,8 +21,26 @@ void enchanted(const GameData* data, const PlayerInventory& inv, const PlayerAva
     }
 }
 
+// The immediate projectile, the attacker and a damage predicate's
+// entity type are distinct. Only a resolved living source sets a clock.
+struct LivingSource {
+    entity::Uuid id{};
+    bool human{};
+    std::string_view kind{};
+    float armor_adjustment{};
+    bool smash{};
+
+    static LivingSource player(contracts::PlayerKey key) noexcept { return {{key.hi, key.lo}, true}; }
+    static LivingSource mob(entity::Uuid id, std::string_view kind = {}) noexcept { return {id, false, kind}; }
+    static LivingSource shooter(RuleContext& ctx, contracts::PlayerKey key) {
+        if (key != contracts::PlayerKey{} && ctx.presence_of(key)) return player(key);
+        return {};
+    }
+};
+
 living::Hit hit(RuleContext&, PlayerInventory&, PlayerAvatar&, Harm, float amount, bool direct = false, double fall_distance = 0,
-                std::optional<contracts::BlockPos> source = {});
+                std::optional<contracts::BlockPos> source = {}, std::string_view projectile_owner = {},
+                LivingSource actor = {});
 void damage_slot(RuleContext&, PlayerInventory&, std::uint8_t slot, std::int32_t amount);
 std::int32_t wear(RuleContext&, const contracts::ItemStack&, std::int32_t amount);
 bool can_crit(RuleContext&, const PlayerAvatar&);

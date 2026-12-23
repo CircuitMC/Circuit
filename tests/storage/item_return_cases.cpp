@@ -341,6 +341,76 @@ CIRCUIT_TEST("an item pickup recipient is canonical, private and independent of 
     }
 }
 
+CIRCUIT_TEST("item throwers use marker 156 independently of pickup rights in native and split checkpoints") {
+    for (auto id : releases) {
+        auto c = sample(id);
+        auto& l = c.state.level(end_level);
+        auto& drop = l.entities.front();
+        const auto old = storage::encode_checkpoint(c);
+        const auto original = saving_format(c).value();
+        auto forced = original;
+        forced.item_throwers = true;
+        require(!storage::decode_checkpoint(encode_header(c, forced)), "no unused origin marker");
+        const circuit::entity::Uuid source{0x89abcdef01234567ULL, 0x8123abcd563210ffULL};
+        const circuit::contracts::PlayerKey owner{44, 5};
+        const auto prior = digest(c.state);
+        MemoryFilesystem fs;
+        std::set<std::string> damaged;
+        const std::set<ChunkKey> none, dirty{left};
+        const auto stage = [&](const ColumnIndex& previous, const std::set<ChunkKey>* changes) {
+            return stage_columns(fs, root, 1, c, previous, changes, damaged).value();
+        };
+        const auto initial = stage({}, nullptr);
+        require(drop.set_item_thrower(source) && !drop.item_owner() && digest(c.state) != prior, "origin is not ownership");
+        const auto bytes = storage::encode_checkpoint(c);
+        require(bytes.at(11) == std::byte{156} && bytes.at(15) == old.at(11) &&
+                storage::decode_checkpoint(bytes) == c, "thrower without owner");
+        bool refused{};
+        try { (void)encode_header(c, original); }
+        catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "writer must not discard a thrower");
+        auto legacy = encode_header(c, saving_format(c).value());
+        auto rules = std::ranges::search(legacy, protocol::as_bytes(portal_rules));
+        require(!rules.empty(), "rules");
+        rules.end()[-1] = std::byte{'4'};
+        require(!decode_header(reseal(legacy), {}, true), "reject pre-v15 origin");
+        const auto content = [&](const storage::detail::Generation& generation, bool stale = false) {
+            bool unsupported{};
+            ColumnIndex index;
+            auto got = load_columns(fs, root, 1, generation.bytes, 55, index, unsupported, damaged);
+            if (stale) require(!got && unsupported && got.error().contains("item thrower marker"), "stale column rejected");
+            else require(got && !unsupported && *got == c && index == generation.columns, "canonical cold restore");
+        };
+        content(stage(initial.columns, &none), true);
+        auto first = stage(initial.columns, &dirty);
+        content(first);
+        require(drop.set_item_owner(owner) && drop.item_thrower() == source, "assign distinct owner later");
+        const auto both = stage(first.columns, &dirty);
+        content(both);
+        content(stage(both.columns, &none));
+        require(both.columns.at(right) == initial.columns.at(right) && both.columns.at(left) != first.columns.at(left),
+                "the unchanged column keeps its old layout");
+        auto packed = storage::encode_checkpoint(c);
+        require(packed.at(11) == std::byte{156} && packed.at(15) == std::byte{96} &&
+                storage::decode_checkpoint(packed) == c, "independent marker order");
+        protocol::Writer key;
+        key.uuid({owner.hi, owner.lo}).boolean(true).uuid({source.high, source.low});
+        auto where = std::ranges::search(packed, key.bytes());
+        require(!where.empty(), "pickup UUID precedes optional thrower UUID");
+        auto bad = packed;
+        bad[static_cast<std::size_t>(where.begin() - packed.begin()) + 16] = std::byte{2};
+        require(!storage::decode_checkpoint(reseal(bad)), "strict thrower presence bit");
+        std::fill(where.end() - 16, where.end(), std::byte{});
+        require(!storage::decode_checkpoint(reseal(packed)), "nonempty thrower required");
+        require(drop.set_item_thrower({}) && drop.item_owner() == owner && drop.set_item_owner({}), "clear independently");
+        content(stage(both.columns, &none), true);
+        const auto final = stage(both.columns, &dirty);
+        content(final);
+        require(final.columns == initial.columns && final.bytes == initial.bytes &&
+                storage::encode_checkpoint(c) == old && digest(c.state) == prior, "old bytes and digest restored");
+    }
+}
+
 CIRCUIT_TEST("an item pickup recipient survives selective cold saves with an unchanged neighbouring column") {
     for (auto id : releases) {
         auto c = sample(id);

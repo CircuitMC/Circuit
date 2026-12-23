@@ -126,6 +126,25 @@ CIRCUIT_TEST("view use distinguishes a ray from a missing click at every history
     reject([](auto& r) { r.hit = BlockHit{}; });
 }
 
+CIRCUIT_TEST("knot commands have no transient id and preserve the exact fence and interaction") {
+    for (const std::uint8_t flags : {0, 1, 2, 4, 5}) {
+        PlayerUseAnimal input{{7,19}, {}, 0, true, bool(flags & 1), {}, BlockPos{-2, 64, 18},
+                              flags == 2, bool(flags & 4)};
+        auto bytes = record(253, {7,0,0,0,0,0,0,0, 19,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,
+                                  254,255,255,255, 64,0,0,0, 18,0,0,0, flags});
+        TickInput one{1, {{1, input}}};
+        require(encode_tick_input(one) == bytes && decode_tick_input(bytes) == one, "knot action and signed cell");
+        for (std::size_t n = 46; n < bytes.size(); ++n)
+            require(!decode_tick_input(std::span(bytes).first(n)), "truncated cell or action");
+        bytes.back() = std::byte{3};
+        require(!decode_tick_input(bytes), "punch is distinct from secondary use");
+        bytes.back() = std::byte{8};
+        require(!decode_tick_input(bytes), "reserved bit");
+        input.target = {4};
+        require(!valid_player_extension(input, DimensionId::overworld), "a body and a knot are mutually exclusive");
+    }
+}
+
 CIRCUIT_TEST("automatic animal interaction keeps its own tag and exactly one target and hand") {
     for (std::uint8_t hand : {0, 1}) {
         const PlayerUseAnimal use{{7, 19}, {1}, hand, true};
@@ -441,6 +460,371 @@ CIRCUIT_TEST("reserved wear streams retain zero and preserve legacy use break an
     use.wear_stream.reset();
     const auto legacy = encode_tick_input({1, {{1, use}}});
     require(!decode_tick_input(legacy), "legacy malformed angles still reach the reader");
+}
+
+CIRCUIT_TEST("firework launch intent is distinct from ordinary block use even with zero wear seed") {
+    PlayerUse use;
+    use.player = {1, 2};
+    use.slot = 36;
+    use.survival = true;
+    use.reach = 1;
+    use.launch_only = true;
+    const auto plain = record(105, {1,0,0,0,0,0,0,0, 2,0,0,0,0,0,0,0, 36, 0,0,0,0, 0,0,0,0, 0,0,0,0,
+                                    0,2,2,0,1,1,0, 0,0,0,63, 0,0,0,63, 0,0,0,63, 0,0,0,0});
+    for (bool cooling : {false, true}) for (bool stream : {false, true}) {
+        use.cooling = cooling;
+        use.wear_stream = stream ? std::optional<std::uint64_t>{0} : std::nullopt;
+        auto bytes = plain;
+        bytes.push_back(std::byte((stream ? 1 : 0) | (cooling ? 2 : 0)));
+        if (stream) bytes.resize(bytes.size() + 8);
+        const TickInput one{1, {{1, use}}};
+        require(player_extension(use) && encode_tick_input(one) == bytes && decode_tick_input(bytes) == one,
+                "launch intent, optional wear seed and cooling round trip together");
+        require(!decode_tick_input(bytes, {}, true, true, true, false), "no launch in historical tick records");
+        for (std::size_t i = plain.size(); i < bytes.size(); ++i)
+            require(!decode_tick_input(std::span{bytes}.first(i)), "truncated flags or wear stream");
+        auto broken = bytes;
+        broken[plain.size()] |= std::byte{4};
+        require(!decode_tick_input(broken), "reserved launch flag");
+        broken = bytes;
+        broken[38] = std::byte{35};
+        require(!decode_tick_input(broken), "only the hotbar or offhand can launch");
+        for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& current = **BundleRegistry::select_for_replay(version, portal_rules);
+            ReplayLog log{version, std::string(portal_rules), 17, {one}, std::string(current.rules->block_registry)};
+            require(decode_replay(encode_replay(log).value()) == log && check_replay_rules(log, current), "v15");
+            log.rules_id = player_rules;
+            const auto& earlier = **BundleRegistry::select_for_replay(version, player_rules);
+            require(encode_replay(log) == std::unexpected(ErrorCode::rules_mismatch) &&
+                    check_replay_rules(log, earlier) == std::unexpected(ErrorCode::unsupported), "no downgrade");
+        }
+    }
+    use.wear_stream.reset();
+    use.cooling = false;
+    use.spared = true;
+    malformed(use);
+    use.spared = false;
+    use.player = {};
+    malformed(use);
+}
+
+CIRCUIT_TEST("played horn tag 147 binds a player and an equipped hand") {
+    for (std::uint8_t slot : {36, 44, 45}) {
+        TickInput sample{1, {{1, PlayerHorn{{3, 7}, slot}}}};
+        auto bytes = encode_tick_input(sample);
+        require(bytes.at(20) == std::byte{147} && decode_tick_input(bytes) == sample, "horn");
+        require(!decode_tick_input(bytes, {}, true, true, true, false), "old rule set");
+        bytes.back() = std::byte{46};
+        require(!decode_tick_input(bytes), "cursor");
+        bytes.pop_back();
+        require(!decode_tick_input(bytes), "missing hand");
+    }
+    malformed(PlayerHorn{{}, hotbar_first});
+    malformed(PlayerHorn{{3, 7}, 20});
+}
+
+CIRCUIT_TEST("sign interactions and the four submitted lines have separate v15 records") {
+    PlayerUse use{};
+    use.player = {73, 48};
+    use.slot = hotbar_first;
+    use.reach = 3;
+    for (bool placing : {false, true}) {
+        use.sign_only = !placing;
+        use.place_sign_only = placing;
+        TickInput sample{1, {{1, use}}};
+        auto bytes = encode_tick_input(sample);
+        require(bytes[20] == std::byte{145} && bytes.back() == std::byte(placing ? 4 : 0) &&
+                decode_tick_input(bytes) == sample, "sign operation");
+        require(!decode_tick_input(bytes, {}, true, true, true, false), "v14 rejects the sign operation");
+        bytes.back() |= std::byte{8};
+        require(!decode_tick_input(bytes), "reserved sign flag");
+    }
+    use.sign_only = true;
+    malformed(use);
+    PlayerSignUpdate update{{9, 12}, {11, -61, 3}, true, {"uno", "", "three", "four"}};
+    TickInput input{1, {{1, update}}};
+    auto bytes = encode_tick_input(input);
+    require(bytes[20] == std::byte{146} && decode_tick_input(bytes) == input, "four lines");
+    require(!decode_tick_input(bytes, {}, true, true, true, false), "no sign data in old records");
+    bytes.pop_back();
+    require(!decode_tick_input(bytes), "partial sign");
+    update.lines[0].assign(385, 'x');
+    malformed(update);
+    update.lines[0].assign(1, char(0xc0));
+    malformed(update);
+}
+
+CIRCUIT_TEST("scaffolding tag 141 accepts only the ordinary restricted flags") {
+    PlayerUse use{};
+    use.player = {7, 9};
+    use.slot = hotbar_first;
+    use.reach = 3;
+    use.face = Direction::up;
+    use.survival = true;
+    use.sponge_only = true;
+    auto expected = encode_tick_input(TickInput{1, {{1, use}}});
+    auto tag = std::ranges::find(expected, std::byte{137});
+    require(tag != expected.end(), "sponge control");
+    use.scaffold_only = true;
+    malformed(use);
+    use.sponge_only = false;
+    const TickInput input{1, {{1, use}}};
+    *tag = std::byte{141};
+    require(encode_tick_input(input) == expected && decode_tick_input(expected) == input, "the operation is explicit");
+    require(!decode_tick_input(expected, {}, true, true, true, false), "v14 rejects the new operation");
+    for (bool sneaking : {false, true}) {
+        use.sneaking = sneaking;
+        for (bool inside : {false, true}) {
+            use.scaffold_inside = inside;
+            TickInput sample{1, {{1, use}}};
+            auto encoded = encode_tick_input(sample);
+            require(encoded.back() == std::byte(inside ? 4 : 0) && decode_tick_input(encoded) == sample,
+                    "the client inside bit is independent of the secondary action");
+            require(!decode_tick_input(encoded, {}, true, true, true, false), "no inside bit on old rules");
+            encoded.back() |= std::byte{8};
+            require(!decode_tick_input(encoded), "other flags reserved");
+        }
+    }
+    use.scaffold_only = false;
+    malformed(use);
+    use.sponge_only = true;
+    malformed(use);
+}
+
+CIRCUIT_TEST("restricted placement 167 pins one item without changing older block inputs") {
+    PlayerUse use{};
+    use.player = {18, 22};
+    use.slot = offhand_slot;
+    use.face = Direction::up;
+    use.horizontal = Direction::west;
+    use.reach = use.free = 3;
+    use.survival = true;
+    use.wear_stream = 0x1020304;
+    use.cooling = true;
+    use.launch_only = true;
+    const auto firework = encode_tick_input(TickInput{1, {{1, use}}});
+    require(firework.at(20) == std::byte{105}, "preexisting restricted hand tag");
+    use.place_item = 0x121;
+    malformed(use);
+    use.launch_only = false;
+    auto bytes = firework;
+    bytes[20] = std::byte{167};
+    bytes.insert(bytes.end(), {std::byte{0x21}, std::byte{1}});
+    const TickInput one{1, {{1, use}}};
+    require(encode_tick_input(one) == bytes && decode_tick_input(bytes) == one,
+            "a nonzero little endian item id follows the wear stream");
+    require(!decode_tick_input(bytes, {}, true, true, true, false), "old rules decline restricted placement");
+    auto bad = bytes;
+    bad[bad.size() - 11] |= std::byte{4};
+    require(!decode_tick_input(bad), "the reserved bit cannot borrow another action");
+    bad = bytes;
+    bad.back() = bad[bad.size() - 2] = std::byte{};
+    require(!decode_tick_input(bad), "no unbound item");
+    bytes.pop_back();
+    require(!decode_tick_input(bytes), "item id is required in full");
+    use.cooling = false;
+    use.wear_stream.reset();
+    use.slot = hotbar_first;
+    use.mount_bell_only = true;
+    malformed(use);
+    use.mount_bell_only = false;
+    use.place_item = 0;
+    auto unrestricted = encode_tick_input(TickInput{1, {{1, use}}});
+    require(unrestricted.at(20) != std::byte{167}, "normal uses keep the original encoding");
+}
+
+CIRCUIT_TEST("campfire insertion and placement use tag 140 with a distinct placement bit") {
+    for (bool mounting : {false, true}) {
+        PlayerUse use{};
+        use.player = {9, 7};
+        use.slot = offhand_slot;
+        use.face = Direction::west;
+        use.reach = 3;
+        use.survival = true;
+        use.ring_bell_only = !mounting;
+        use.mount_bell_only = mounting;
+        auto expected = encode_tick_input(TickInput{1, {{1, use}}});
+        auto tag = std::ranges::find(expected, std::byte{138});
+        require(tag != expected.end() && expected.back() == (mounting ? std::byte{4} : std::byte{}),
+                "the existing bell flag stays independent");
+        use.cook_only = !mounting;
+        use.place_campfire_only = mounting;
+        malformed(use);
+        use.ring_bell_only = use.mount_bell_only = false;
+        const TickInput input{1, {{1, use}}};
+        const auto encoded = encode_tick_input(input);
+        *tag = std::byte{140};
+        require(encoded == expected && decode_tick_input(encoded) == input, "the two action forms are distinct");
+        require(!decode_tick_input(encoded, {}, true, true, true, false), "old rules cannot accept this tag");
+        expected.back() |= std::byte{8};
+        require(!decode_tick_input(expected), "no other high flags");
+        use.cook_only = use.place_campfire_only = true;
+        malformed(use);
+    }
+}
+
+CIRCUIT_TEST("sponge and bell inputs 137 and 138 preserve the older restricted use payload") {
+    for (int kind : {0, 1, 2}) {
+        PlayerUse use{};
+        use.player = {8, 7};
+        use.slot = hotbar_first;
+        use.face = Direction::west;
+        use.reach = 3;
+        use.survival = true;
+        use.cooling = true;
+        use.decorated_pot_only = true;
+        auto expected = encode_tick_input(TickInput{1, {{1, use}}});
+        use.sponge_only = kind == 0;
+        use.ring_bell_only = kind == 1;
+        use.mount_bell_only = kind == 2;
+        malformed(use);
+        use.decorated_pot_only = false;
+        const TickInput input{1, {{1, use}}};
+        const auto encoded = encode_tick_input(input);
+        auto tag = std::ranges::find(expected, std::byte{134});
+        require(tag != expected.end() && expected.back() == std::byte{2}, "the control carries its cooldown bit");
+        expected.back() |= kind == 2 ? std::byte{4} : std::byte{};
+        *tag = kind == 0 ? std::byte{137} : std::byte{138};
+        require(encoded == expected && decode_tick_input(encoded) == input, "distinct intended actions");
+        require(!decode_tick_input(encoded, {}, true, true, true, false), "old reader rejects both tags");
+        expected.back() |= kind == 0 ? std::byte{4} : std::byte{8};
+        require(!decode_tick_input(expected), "reject reserved flag bits");
+        use.sponge_only = use.mount_bell_only = true;
+        malformed(use);
+    }
+}
+
+CIRCUIT_TEST("decorated pot use has its own v15 replay tag and cannot request a second action") {
+    PlayerUse use;
+    use.player = {5, 9};
+    use.slot = offhand_slot;
+    use.face = Direction::west;
+    use.reach = 3;
+    use.survival = true;
+    use.wear_stream = 0;
+    use.tripwire_only = true;
+    auto expected = encode_tick_input(TickInput{1, {{1, use}}});
+    use.decorated_pot_only = true;
+    malformed(use);
+    use.tripwire_only = false;
+    const TickInput input{1, {{1, use}}};
+    auto encoded = encode_tick_input(input);
+    const auto tag = std::ranges::find(expected, std::byte{133});
+    require(tag != expected.end(), "tripwire tag");
+    *tag = std::byte{134};
+    require(encoded == expected && decode_tick_input(encoded) == input, "only the tag changes");
+    require(!decode_tick_input(encoded, {}, true, true, true, false), "old replay rejects decorated pot use");
+    encoded.pop_back();
+    require(!decode_tick_input(encoded), "truncated decorated pot use");
+    use.flower_pot_only = true;
+    malformed(use);
+    use.flower_pot_only = false;
+    use.launch_only = true;
+    malformed(use);
+}
+
+CIRCUIT_TEST("tripwire placement has an exclusive v15 discriminant and the restricted use payload") {
+    PlayerUse use;
+    use.player = {5, 9};
+    use.slot = offhand_slot;
+    use.face = Direction::west;
+    use.reach = 3;
+    use.survival = true;
+    use.wear_stream = 0;
+    use.flower_pot_only = true;
+    auto expected = encode_tick_input(TickInput{1, {{1, use}}});
+    use.tripwire_only = true;
+    malformed(use);
+    use.flower_pot_only = false;
+    const TickInput input{1, {{1, use}}};
+    auto encoded = encode_tick_input(input);
+    const auto tag = std::ranges::find(expected, std::byte{132});
+    require(tag != expected.end(), "flower pot tag");
+    *tag = std::byte{133};
+    require(encoded == expected && decode_tick_input(encoded) == input, "only the tag changes");
+    require(!decode_tick_input(encoded, {}, true, true, true, false), "old replay cannot wrap a wire placement");
+    encoded.pop_back();
+    require(!decode_tick_input(encoded), "truncated tripwire placement");
+    use.jukebox_only = true;
+    malformed(use);
+    use.jukebox_only = false;
+    use.launch_only = true;
+    malformed(use);
+}
+
+CIRCUIT_TEST("flower pot replay 132 excludes launch and jukebox flags and leaves tag 129 unchanged") {
+    PlayerUse use;
+    use.player = {3, 5};
+    use.slot = offhand_slot;
+    use.survival = true;
+    use.jukebox_only = true;
+    use.cooling = true;
+    use.wear_stream = 0;
+    const auto music = encode_tick_input(TickInput{1, {{1, use}}});
+    use.flower_pot_only = true;
+    malformed(use);
+    use.jukebox_only = false;
+    const TickInput input{1, {{1, use}}};
+    auto encoded = encode_tick_input(input);
+    auto expected = music;
+    auto tag = std::ranges::find(expected, std::byte{129});
+    require(tag != expected.end(), "jukebox discriminant");
+    *tag = std::byte{132};
+    require(encoded == expected && decode_tick_input(encoded) == input, "only the discriminant changes");
+    require(!decode_tick_input(encoded, {}, true, true, true, false), "old encoding excludes pot intent");
+    encoded.pop_back();
+    require(!decode_tick_input(encoded), "truncated wear stream");
+    use.launch_only = true;
+    malformed(use);
+}
+
+CIRCUIT_TEST("restricted jukebox use keeps the exact hand, cooling and optional stream") {
+    PlayerUse use;
+    use.player = {1, 2};
+    use.slot = 36;
+    use.survival = true;
+    use.reach = 1;
+    use.jukebox_only = true;
+    const auto plain = record(129, {1,0,0,0,0,0,0,0, 2,0,0,0,0,0,0,0, 36, 0,0,0,0, 0,0,0,0, 0,0,0,0,
+                                    0,2,2,0,1,1,0, 0,0,0,63, 0,0,0,63, 0,0,0,63, 0,0,0,0});
+    for (bool cooling : {false, true}) for (bool stream : {false, true}) {
+        use.cooling = cooling;
+        use.wear_stream = stream ? std::optional<std::uint64_t>{0} : std::nullopt;
+        auto bytes = plain;
+        bytes.push_back(std::byte((stream ? 1 : 0) | (cooling ? 2 : 0)));
+        if (stream) bytes.resize(bytes.size() + 8);
+        const TickInput one{1, {{1, use}}};
+        require(player_extension(use) && encode_tick_input(one) == bytes && decode_tick_input(bytes) == one,
+                "jukebox call intent, optional wear seed and cooling round trip together");
+        require(!decode_tick_input(bytes, {}, true, true, true, false), "no jukebox call in historical tick records");
+        for (std::size_t i = plain.size(); i < bytes.size(); ++i)
+            require(!decode_tick_input(std::span{bytes}.first(i)), "truncated flags or wear stream");
+        auto broken = bytes;
+        broken[plain.size()] |= std::byte{4};
+        require(!decode_tick_input(broken), "reserved jukebox call flag");
+        broken = bytes;
+        broken[38] = std::byte{35};
+        require(!decode_tick_input(broken), "only the hotbar or offhand can interact");
+        for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& current = **BundleRegistry::select_for_replay(version, portal_rules);
+            ReplayLog log{version, std::string(portal_rules), 17, {one}, std::string(current.rules->block_registry)};
+            require(decode_replay(encode_replay(log).value()) == log && check_replay_rules(log, current), "v15");
+            log.rules_id = player_rules;
+            const auto& earlier = **BundleRegistry::select_for_replay(version, player_rules);
+            require(encode_replay(log) == std::unexpected(ErrorCode::rules_mismatch) &&
+                    check_replay_rules(log, earlier) == std::unexpected(ErrorCode::unsupported), "no downgrade");
+        }
+    }
+    use.wear_stream.reset();
+    use.cooling = false;
+    use.launch_only = true;
+    malformed(use);
+    use.launch_only = false;
+    use.spared = true;
+    malformed(use);
+    use.spared = false;
+    use.player = {};
+    malformed(use);
 }
 
 CIRCUIT_TEST("shared cooldown block inputs retain the old use and wear tags and require the current player rules") {

@@ -203,10 +203,10 @@ Result Projection::project(const Json& node, Kind kind) const {
                        optional("spawners", omitted), optional("spawn_costs", omitted), optional("creature_spawn_probability", omitted)});
     case ambience:
         return fields({optional("dry_foliage_color", modern ? integer : absent), optional("grass_color_modifier", text),
-                       list("music", track, true), {"music_volume", real}, {"sky_color", integer}, optional("ambient_sound", identifier),
+                       list("music", track, true), optional("music_volume", real), {"sky_color", integer}, optional("ambient_sound", identifier),
                        optional("grass_color", integer), optional("additions_sound", additions), optional("foliage_color", integer),
                        optional("particle", particle), {"water_fog_color", integer}, {"fog_color", integer}, {"water_color", integer},
-                       {"mood_sound", mood}});
+                       optional("mood_sound", mood)});
     case track: return fields({{"data", music}, {"weight", integer}});
     case music: return fields({{"replace_current_music", boolean}, {"max_delay", integer}, {"sound", identifier}, {"min_delay", integer}});
     case mood: return fields({{"tick_delay", integer}, {"offset", precise}, {"sound", identifier}, {"block_search_extent", integer}});

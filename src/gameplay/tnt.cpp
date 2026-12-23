@@ -34,11 +34,6 @@ const std::vector<bool>& tnt_blocks() {
     return out;
 }
 
-// Whether TNT may be primed: always in 1.21.4, which has no tntExplodes.
-bool tnt_explodes(RuleContext& ctx) {
-    return ctx.bundle().schema.game_rule("tntExplodes") == nullptr || ctx.game_rule("tntExplodes") != 0;
-}
-
 // Primed TNT at a cell's bottom center, launched 0.2 up and 0.02 sideways
 // in a direction from the level random.
 Entity primed_at(RuleContext& ctx, BlockPos pos) {
@@ -59,6 +54,11 @@ void prime(RuleContext& ctx, BlockPos pos) {
     set_block(ctx, pos, blocks::air());
 }
 } // namespace
+
+// Whether TNT may be primed: always in 1.21.4, which has no tntExplodes.
+bool tnt_explodes(RuleContext& ctx) {
+    return ctx.bundle().schema.game_rule("tntExplodes") == nullptr || ctx.game_rule("tntExplodes") != 0;
+}
 
 std::optional<BlockState> tnt_block(RuleContext& ctx) {
     const auto block = registry::find_block(ctx.bundle().schema.content_release, "tnt");

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "scaffolding.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <array>
 #include <cmath>
@@ -87,6 +88,7 @@ ItemStack item_of(BlockState s) {
 // Drops a falling block's item at its position, launched as every new item
 // is (from the level random), collectable after 10 ticks.
 void drop(RuleContext& ctx, const Entity& e) {
+    if (e.falling().cancel_drop || !e.falling().drop_item) return;
     const auto stack = item_of(e.falling().carried);
     if (stack.empty()) return;
     const double vx = ctx.random_double() * 0.2 - 0.1;
@@ -97,29 +99,67 @@ void drop(RuleContext& ctx, const Entity& e) {
 } // namespace
 
 
+BlockState dusted(BlockState s, std::uint8_t stage) {
+    const auto block = registry::block_of(s.registry_state());
+    const std::array<registry::Property, 1> values{{{"dusted", std::to_string(stage)}}};
+    return BlockState::registered(registry::state_of(*block, values).value());
+}
+
 bool falls(BlockState s) { return gravity_of(s) != Gravity::none; }
 
 void schedule_fall(RuleContext& ctx, BlockPos pos) { schedule(ctx, TickList::block, pos, BlockType::other, 2, 0); }
 
 void tick_falling_block(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (!falls(s) || pos.y < ctx.world().min_y) return;
+    const bool fragile = ctx.bundle().rules->id == contracts::portal_rules && brushable(s);
+    if ((!fragile && !falls(s)) || pos.y < ctx.world().min_y) return;
+    if (fragile) {
+        // A partial excavation also needs to check its support. Keep the
+        // two-tick gravity cadence even during a long brush cooldown.
+        const auto* be = ctx.peek_block_entity(pos);
+        if (be && !be->treasure) return;
+        if (be && be->treasure->strokes) {
+            auto e = *be->treasure;
+            if (ctx.now() >= e.decay) {
+                e.strokes = e.strokes > 2 ? e.strokes - 2 : 0;
+                if (e.strokes) e.decay = ctx.now() + 4;
+                else {
+                    e.face.reset();
+                    e.decay = e.ready = 0;
+                }
+                ctx.block_entity(pos)->treasure = contracts::Brushable{e};
+                const auto next = dusted(s, e.dust());
+                if (s != next) {
+                    set_block(ctx, pos, next);
+                    if (ctx.block(pos) != next) return;
+                    s = next;
+                }
+            }
+        }
+    }
     // Below the world there is nothing (void air), which a block falls into.
     const auto under = pos.relative(Direction::down);
     if (ctx.world().contains_y(under.y)) {
         const auto below = ctx.block(under);
-        if (below.is_unloaded() || !block_replaceable(below)) return;
+        if (below.is_unloaded() || !block_replaceable(below)) {
+            if (fragile) {
+                const auto* be = ctx.peek_block_entity(pos);
+                if (be && be->treasure && be->treasure->strokes) schedule_fall(ctx, pos);
+            }
+            return;
+        }
     }
     spawn_falling_block(ctx, pos, s);
 }
 
-void spawn_falling_block(RuleContext& ctx, BlockPos pos, BlockState s) {
+void spawn_falling_block(RuleContext& ctx, BlockPos pos, BlockState s, BlockState replacement) {
     // The entity exists before the block goes (its id comes first); the
     // official servers report the block change, then the new entity.
     Entity e{EntityKind::falling_block};
     e.position = {static_cast<double>(pos.x) + 0.5, static_cast<double>(pos.y), static_cast<double>(pos.z) + 0.5};
     e.falling().carried = s;
+    e.falling().cancel_drop = ctx.bundle().rules->id == contracts::portal_rules && brushable(s);
     const auto id = ctx.spawn_entity(e);
-    set_block(ctx, pos, blocks::air());
+    set_block(ctx, pos, replacement);
     record_spawn(ctx, id, e);
 }
 
@@ -156,7 +196,7 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     const auto cell = contracts::block_of(p);
     const auto here = ctx.block(cell);
     const bool in_water = gravity_of(e.falling().carried) == Gravity::concrete_powder && here.is(BlockType::water);
-    const auto carried = e.falling().carried;
+    auto carried = e.falling().carried;
     const auto fall_time = e.falling().fall_time;
     e.velocity = v;
     if (p != start) {
@@ -183,6 +223,11 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
         self->velocity = {self->velocity.x * 0.98, self->velocity.y * 0.98, self->velocity.z * 0.98};
         return;
     }
+    if (self->falling().cancel_drop) {
+        remove(RemovalReason::despawned);
+        if (brushable(carried)) ctx.record(TraceKind::brush_shatter, cell, carried.raw());
+        return;
+    }
     if (gone) {
         remove(RemovalReason::despawned);
         return;
@@ -199,6 +244,10 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
         if (registry::block(*block).name == "snow")
             for (const auto& [key, value] : registry::properties(here.registry_state()))
                 if (key == "layers" && value != "1") fits = false;
+    }
+    if (fits && ctx.bundle().rules->id == contracts::portal_rules && scaffold::present(carried)) {
+        if (auto state = scaffold::landing(ctx, cell, carried, here)) carried = *state;
+        else fits = false;
     }
     // Pointed dripstone lands only where it stands (dripstone_shapes).
     if (fits && is_pointed_dripstone(carried) && !dripstone_supported(ctx, cell, carried)) fits = false;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "../oracle/oracle_engine.hpp"
+#include <circuit/gameplay/spawner.hpp>
 #include <algorithm>
 #include <span>
 
@@ -209,6 +210,38 @@ CIRCUIT_TEST("a cage animal is visible before the level effect and receives stat
             h.tick();
             h.both({h.action()});
         }
+}
+
+CIRCUIT_TEST("mob spawners announce each hostile birth before the matching cage smoke and entity event") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Cages h(version, runtime::strict_engine_factory());
+        h.tick({SetDifficulty{2}, SetGameRule{"doDaylightCycle", 0}, SetDayTime{18000}});
+        h.drain();
+        auto write = profile(AnimalSpecies::cow, 1);
+        require(gameplay::set_spawner_target(*write.spawner, EntityKind::creeper), "creeper profile");
+        h.tick({write});
+        h.both(h.update("minecraft:creeper", 0));
+        const std::vector<int> channels{h.packet("add_entity"), h.packet("level_event"), h.packet("entity_event")};
+        bool observed{};
+        for (int n = 0; n < 24 && !observed; ++n) {
+            h.tick();
+            const auto frames = h.selected(channels);
+            require(frames == h.selected(h.bob, h.cursor, channels), "both viewers track the same ids");
+            if (frames.empty()) continue;
+            require(frames.size() % 3 == 0 && frames.size() <= 9, "one effect pair per creature");
+            for (std::size_t i = 0; i < frames.size(); i += 3) {
+                auto spawn = protocol::open_packet(frames.at(i)).value();
+                require(spawn.id == h.packet("add_entity"), "entity arrives first");
+                const int id = spawn.fields.varint().value();
+                require(frames[i + 1] == h.wire.level_event(2004, at, 0) &&
+                        frames[i + 2] == h.wire.entity_event(id, 20), "correct position and runtime id");
+            }
+            observed = true;
+        }
+        require(observed, "night placement on an open column");
+        h.tick();
+        h.both({h.action()});
+    }
 }
 
 CIRCUIT_TEST("first-generation cameras keep their existing block stream without cage notifications") {

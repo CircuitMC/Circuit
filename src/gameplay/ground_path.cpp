@@ -58,15 +58,23 @@ struct Survey {
         }
         return {};
     }
+
+    std::optional<BlockPos> edge(BlockPos from, int dx, int dz, GroundLimits rules) {
+        const bool diagonal = dx && dz;
+        const BlockPos next{from.x + dx, from.y, from.z + dz};
+        if (diagonal && (!stand({next.x, from.y, from.z}) || !stand({from.x, from.y, next.z}))) return {};
+        const auto step = adjacent(from, next, rules);
+        if (!step || (diagonal && step->y != from.y)) return {};
+        return step;
+    }
 };
 
 struct Trail {
     BlockPos parent;
     int cost;
 };
-} // namespace
 
-GroundPath ground_path(const GroundView& map, GroundLimits rules, BlockPos start, BlockPos goal) {
+std::optional<Survey> survey(const GroundView& map, GroundLimits rules, BlockPos start, BlockPos goal) {
     const auto [width, height] = rules.body;
     const auto top = static_cast<std::int64_t>(map.world.min_y) + map.world.height;
     if (!map.read || !map.available || map.world.height <= 0 ||
@@ -75,7 +83,25 @@ GroundPath ground_path(const GroundView& map, GroundLimits rules, BlockPos start
         !map.world.contains_y(start.y) || !map.world.contains_y(goal.y) ||
         !(width > 0 && width <= 3 && height > 0 && height <= 4) ||
         rules.climb > 1 || rules.drop > 3 || !rules.budget || !rules.radius) return {};
-    Survey terrain{map, width > 1 ? 1 : 0, static_cast<int>(std::ceil(height))};
+    return Survey{map, width > 1 ? 1 : 0, static_cast<int>(std::ceil(height))};
+}
+} // namespace
+
+std::optional<BlockPos> ground_step(const GroundView& map, GroundLimits rules, BlockPos start, int dx, int dz) {
+    if (dx < -1 || dx > 1 || dz < -1 || dz > 1 || (!dx && !dz)) return {};
+    auto terrain = survey(map, rules, start, start);
+    if (!terrain || !terrain->stand(start)) return {};
+    const auto step = terrain->edge(start, dx, dz, rules);
+    if (!step) return {};
+    const auto cost = (dx && dz ? 14 : 10) + 10 * std::abs(step->y - start.y);
+    if (rules.travel && cost > 10 * rules.travel) return {};
+    return step;
+}
+
+GroundPath ground_path(const GroundView& map, GroundLimits rules, BlockPos start, BlockPos goal) {
+    auto proposal = survey(map, rules, start, goal);
+    if (!proposal) return {};
+    auto& terrain = *proposal;
     if (!terrain.stand(start)) return {terrain.missing ? PathEnd::incomplete : PathEnd::blocked};
 
     // Bounded octile movement with a vertical penalty. Stable tie breaks
@@ -117,9 +143,8 @@ GroundPath ground_path(const GroundView& map, GroundLimits rules, BlockPos start
             const bool diagonal = dx && dz;
             const auto across = cost + (diagonal ? 14 : 10);
             if (across > max_cost) continue;
-            if (diagonal && (!terrain.stand({next.x, p.y, p.z}) || !terrain.stand({p.x, p.y, next.z}))) continue;
-            auto step = terrain.adjacent(p, next, rules);
-            if (!step || (diagonal && step->y != p.y)) continue;
+            const auto step = terrain.edge(p, dx, dz, rules);
+            if (!step) continue;
             const auto next_cost = across + 10 * std::abs(step->y - p.y);
             if (next_cost > max_cost) continue;
             auto [it, inserted] = paths.try_emplace(*step, Trail{p, next_cost});

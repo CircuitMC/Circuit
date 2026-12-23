@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "pottery.hpp"
 #include "internal.hpp"
+#include "statistics.hpp"
+#include "mob_blocks.hpp"
+#include "tripwire.hpp"
+#include <circuit/gameplay/flower_pot.hpp>
+#include "cake.hpp"
 #include <algorithm>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/survival.hpp>
 #include <array>
+#include <stdexcept>
 #include <string_view>
 
 namespace circuit::gameplay::detail {
@@ -124,10 +131,56 @@ std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState de
         out.push_back({items::wheat_seeds, 1});
         return out;
     }
+    // Called after the survival break, or before an explosion removes
+    // the cell. A bare hand can release a silverfish even without a tool.
+    if (destroyed.is(BlockType::other) && ctx.bundle().rules->id == contracts::portal_rules &&
+        release_silverfish(ctx, pos, destroyed, tool, exploded)) return {};
     // An explosion needs no tool (stone gives cobblestone).
     if (!exploded && !harvests(destroyed, tool, ctx.data())) return {};
     if (destroyed.is(BlockType::other)) {
+        if (ctx.bundle().rules->id == contracts::portal_rules && brushable(destroyed)) return {};
+        if (ctx.bundle().rules->id == contracts::portal_rules && is_banner(destroyed)) {
+            if (!ctx.game_rule("doTileDrops")) return {};
+            const auto dye = banner_block(destroyed);
+            if (!dye) return {};
+            const auto item = items::by_name("minecraft:" + std::string(banner_color(*dye)) + "_banner");
+            if (!item) return {};
+            ItemStack result{*item, 1};
+            const auto* be = ctx.peek_block_entity(pos);
+            if (const auto* data = ctx.data(); be && !be->saved.empty() && data && data->collect_banner)
+                if (auto patch = data->collect_banner(be->saved)) result.components = std::move(*patch);
+            return {std::move(result)};
+        }
+        if (ctx.bundle().rules->id == contracts::portal_rules && is_decorated_pot(destroyed))
+            return pottery::drops(ctx, pos, destroyed);
+        const auto candles = ctx.bundle().rules->id == contracts::portal_rules ? cake::candles(destroyed) : std::nullopt;
+        if (candles && !ctx.game_rule("doTileDrops")) return {};
         if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity)) return std::move(*drops);
+        if (candles) return {*candles};
+        if (ctx.bundle().rules->id == contracts::portal_rules && ctx.game_rule("doTileDrops")) {
+            if (hooks::strand(destroyed)) return {{items::string, 1}};
+            if (hooks::hook(destroyed)) return {{items::tripwire_hook, 1}};
+            if (const auto id = registry::block_of(destroyed.registry_state())) {
+                const auto name = registry::game_name(*id);
+                if (name.ends_with("_hanging_sign")) {
+                    auto item = std::string("minecraft:") + std::string(name);
+                    if (const auto at = item.find("wall_"); at != std::string::npos) item.erase(at, 5);
+                    if (auto id = items::by_name(item)) return {{*id, 1}};
+                }
+                if (name == "scaffolding") return {{items::scaffolding, 1}};
+                if (name == "bell") return {{items::bell, 1}};
+                if (name == "conduit") return {{items::conduit, 1}};
+                if (name == "sponge") return {{items::sponge, 1}};
+                if (name == "wet_sponge") return {{items::wet_sponge, 1}};
+            }
+        }
+        if (ctx.bundle().rules->id == contracts::portal_rules)
+            if (const auto plant = flower_pot::contents(destroyed)) {
+                if (!ctx.game_rule("doTileDrops")) return {};
+                std::vector<ItemStack> result{{items::flower_pot, 1}};
+                if (*plant) result.push_back({*plant, 1});
+                return result;
+            }
         // Without a table the rules evaluate (no data packs, or one they do not
         // compile yet), blocks that need support drop as their rules say.
         if (const auto own = supported_drop(destroyed)) return {*own};
@@ -177,7 +230,13 @@ void drop_experience(RuleContext& ctx, BlockPos pos, BlockState destroyed, const
         std::string_view block;
         std::int32_t low, high;
     };
-    static constexpr std::array<Range, 18> ranges{{
+    if (name == "creaking_heart") {
+        if (ctx.bundle().rules->id != contracts::portal_rules) return;
+        const auto props = registry::properties(destroyed.registry_state());
+        if (!std::ranges::any_of(props,[](const auto& p){return p.first == "natural" && p.second == "true";})) return;
+    }
+    static constexpr std::array<Range, 19> ranges{{
+        {"creaking_heart",20,24},
         {"coal_ore", 0, 2}, {"deepslate_coal_ore", 0, 2}, {"diamond_ore", 3, 7}, {"deepslate_diamond_ore", 3, 7},
         {"emerald_ore", 3, 7}, {"deepslate_emerald_ore", 3, 7}, {"lapis_ore", 2, 5}, {"deepslate_lapis_ore", 2, 5},
         {"redstone_ore", 1, 5}, {"deepslate_redstone_ore", 1, 5}, {"nether_quartz_ore", 2, 5}, {"nether_gold_ore", 0, 1},
@@ -234,14 +293,24 @@ void drop_contents(RuleContext& ctx, BlockPos pos, const std::vector<ItemStack>&
 }
 
 void spawn_dropped(RuleContext& ctx, BlockPos cell, contracts::Vec3 position, contracts::Vec3 velocity, ItemStack stack,
-                   std::uint16_t pickup_delay) {
+                   std::uint16_t pickup_delay, contracts::PlayerKey thrower) {
     (void)cell;
     Entity e;
     e.position = position;
     e.velocity = velocity;
     e.item().stack = stack;
     e.item().pickup_delay = pickup_delay;
+    if (thrower != contracts::PlayerKey{} && ctx.bundle().rules->id == contracts::portal_rules &&
+        !e.set_item_thrower(entity::Uuid{thrower.hi, thrower.lo}))
+        throw std::logic_error("invalid item thrower");
     record_spawn(ctx, ctx.spawn_entity(e), e);
+    // Only an intentional throw carries the thrower. Death, container
+    // overflow and other automatic drops have no such statistic.
+    if (thrower != contracts::PlayerKey{} && ctx.bundle().rules->id == contracts::portal_rules) {
+        auto& inv = ctx.player(thrower);
+        statistics::item(ctx, inv, statistics::dropped, stack.item, stack.count);
+        statistics::award(ctx, inv, "minecraft:drop");
+    }
 }
 
 void record_spawn(RuleContext& ctx, EntityId id, const Entity& e) {

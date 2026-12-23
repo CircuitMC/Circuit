@@ -20,7 +20,11 @@ std::optional<BlockState> terrain(const contracts::VersionBundle& bundle, std::s
     const auto block = registry::block(*id);
     const auto state = block.default_state;
     const auto result = BlockState::registered(state);
-    if (name == "minecraft:grass_block") return result; // Existing grassy presets use the default snowy=false.
+    // These substrates have an unambiguous default state. Snowy surfaces
+    // start uncovered, roots use their default axis and mud keeps its
+    // reduced collision height. None needs a scheduled installation tick.
+    if (name == "minecraft:grass_block" || name == "minecraft:mycelium" || name == "minecraft:podzol" ||
+        name == "minecraft:mud" || name == "minecraft:muddy_mangrove_roots") return result;
 
     // Restrict general layers to single-state, opaque cubes. Generation
     // installs rows directly, without scheduling any placement effects.

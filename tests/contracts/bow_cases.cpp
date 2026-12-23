@@ -2,6 +2,7 @@
 #include "../support/check.hpp"
 #include <circuit/contracts/replay.hpp>
 #include <circuit/contracts/version.hpp>
+#include <algorithm>
 #include <limits>
 
 namespace {
@@ -222,6 +223,121 @@ CIRCUIT_TEST("splash potion input has a distinct v15 replay tag and leaves other
         require(decode_replay(encode_replay(log).value()) == log, "both release histories accept the throw");
         log.rules_id = player_rules;
         require(!supports_extensions(frame.commands, player_rules) && !encode_replay(log), "reject before v15");
+    }
+}
+
+
+CIRCUIT_TEST("crossbow replay distinguishes a completed charge from firing and preserves the bow tag") {
+    constexpr PlayerKey user{31, 403};
+    CommandQueue q;
+    for (const auto& invalid : {PlayerCrossbow{{}, 36}, PlayerCrossbow{user, 35}, PlayerCrossbow{user, 46},
+                                PlayerCrossbow{user, 44, 10, 361}, PlayerCrossbow{user, 36, 0, 0, -91},
+                                PlayerCrossbow{user, 36, 1, std::numeric_limits<float>::quiet_NaN()},
+                                PlayerCrossbow{user, 36, 0, 0, std::numeric_limits<float>::infinity()}})
+        require(!q.admit(invalid), "reject invalid crossbow hand or aim before admission");
+    const PlayerCrossbow load{user, offhand_slot, 65535, 360, -90, UINT64_MAX};
+    require(!q.admit(load, static_cast<DimensionId>(255)) && q.admit(load, DimensionId::the_nether) == 1,
+            "only an admissible level spends an admission");
+    TickInput tick{1, q.drain()};
+    auto bytes = encode_tick_input(tick);
+    require(bytes.size() == 57 && bytes[20] == std::byte{104} && bytes[38] == std::byte{45} &&
+            decode_tick_input(bytes) == tick, "dedicated crossbow opcode");
+    for (std::size_t n = 0; n < bytes.size(); ++n)
+        require(!decode_tick_input(std::span(bytes).first(n)), "no partial weapon input");
+    bytes[20] = std::byte{85};
+    const auto prior = decode_tick_input(bytes).value();
+    require(std::get<PlayerBow>(prior.commands.at(0).body) ==
+            PlayerBow{user, offhand_slot, 65535, 360, -90, UINT64_MAX}, "ordinary bow layout is unchanged");
+    bytes[20] = std::byte{104};
+    bytes[38] = std::byte{35};
+    require(!decode_tick_input(bytes), "recheck crossbow hand on decode");
+    tick.commands.emplace_back(2, PlayerCrossbow{user, hotbar_first, 0, -180, 45, 123}, DimensionId::the_end);
+    for (auto release : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(release, portal_rules);
+        ReplayLog log{release, std::string(portal_rules), 19, {tick}, std::string(b.rules->block_registry)};
+        require(decode_replay(encode_replay(log).value()) == log, "both release histories retain charge and shot");
+        log.rules_id = player_rules;
+        require(!encode_replay(log) && !supports_extensions(tick.commands, player_rules), "reject under older rules");
+    }
+}
+
+CIRCUIT_TEST("a frozen player spin tick replays on its original level with an independent player identity") {
+    constexpr PlayerKey user{45, 911};
+    CommandQueue q;
+    require(!q.admit(PlayerSpinTick{}) && !q.admit(PlayerSpinTick{user}, static_cast<DimensionId>(255)),
+            "a spin tick needs a player and an active dimension");
+    require(q.admit(PlayerSpinTick{user}, DimensionId::the_nether) == 1, "admission after rejection");
+    TickInput input{1, q.drain()};
+    auto bytes = encode_tick_input(input);
+    require(bytes.size() == 38 && bytes.at(20) == std::byte{109} && decode_tick_input(bytes) == input,
+            "the spin tick carries only the player after the command header");
+    for (std::size_t n = 0; n < bytes.size(); ++n)
+        require(!decode_tick_input(std::span(bytes).first(n)), "reject truncated spin tick");
+    std::fill(bytes.begin() + 22, bytes.end(), std::byte{});
+    require(!decode_tick_input(bytes), "reject a missing player");
+    input.commands.emplace_back(2, PlayerTrident{user, offhand_slot, 18, 180, -15, 5}, DimensionId::overworld);
+    input.commands.emplace_back(3, PlayerSpinTick{user}, DimensionId::overworld);
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(game, portal_rules);
+        ReplayLog log{game, std::string(portal_rules), 9, {input}, std::string(b.rules->block_registry)};
+        require(decode_replay(encode_replay(log).value()) == log, "tag 109 stays distinct from tag 108");
+        auto& list = log.ticks.front().commands;
+        list.erase(list.begin() + 1, list.end());
+        log.rules_id = player_rules;
+        require(!encode_replay(log), "older rules cannot represent a frozen spin tick");
+    }
+}
+
+CIRCUIT_TEST("trident release preserves both hands, held duration and stream independently of other weapons") {
+    constexpr PlayerKey user{45, 911};
+    CommandQueue q;
+    for (const auto& bad : {PlayerTrident{{}, hotbar_first}, PlayerTrident{user, 35}, PlayerTrident{user, 46},
+                            PlayerTrident{user, 44, 10, -361}, PlayerTrident{user, 36, 10, 0, 91},
+                            PlayerTrident{user, 36, 0, std::numeric_limits<float>::quiet_NaN()}})
+        require(!q.admit(bad), "invalid release cannot consume an admission");
+    const PlayerTrident release{user, offhand_slot, 65535, -360, 90, UINT64_MAX};
+    require(!q.admit(release, static_cast<DimensionId>(255)) && q.admit(release, DimensionId::the_end) == 1,
+            "admit a valid held input after a rejected level");
+    TickInput input{1, q.drain()};
+    auto bytes = encode_tick_input(input);
+    require(bytes.size() == 57 && bytes.at(20) == std::byte{108} && decode_tick_input(bytes) == input,
+            "one complete versioned trident input");
+    for (std::size_t n = 0; n < bytes.size(); ++n)
+        require(!decode_tick_input(std::span(bytes).first(n)), "reject truncated spear records");
+    bytes[38] = std::byte{46};
+    require(!decode_tick_input(bytes), "check hand after decoding");
+    input.commands.emplace_back(2, PlayerTrident{user, hotbar_first, 9, 180, -45, 0}, DimensionId::overworld);
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(game, portal_rules);
+        ReplayLog log{game, std::string(portal_rules), 9, {input}, std::string(b.rules->block_registry)};
+        require(decode_replay(encode_replay(log).value()) == log, "preserve early release and a zero stream");
+        log.rules_id = player_rules;
+        require(!encode_replay(log), "older rules cannot represent a trident launch");
+    }
+}
+
+CIRCUIT_TEST("a frozen player turn is distinct from a spin and cannot be imported under old avatar rules") {
+    constexpr PlayerKey key{33, 17};
+    CommandQueue queue;
+    require(!queue.admit(PlayerFrozenTick{}) && !queue.admit(PlayerFrozenTick{key}, static_cast<DimensionId>(255)),
+            "reject an anonymous turn or an absent level");
+    require(queue.admit(PlayerFrozenTick{key}, DimensionId::overworld) == 1, "valid frozen clock");
+    TickInput input{1, queue.drain()};
+    auto bytes = encode_tick_input(input);
+    require(bytes.size() == 38 && bytes.at(20) == std::byte{117} && decode_tick_input(bytes) == input,
+            "one 128-bit player identity, with ordering supplied by admission");
+    for (std::size_t n = 0; n < bytes.size(); ++n)
+        require(!decode_tick_input(std::span(bytes).first(n)), "reject truncated player turn");
+    std::fill(bytes.begin() + 22, bytes.end(), std::byte{});
+    require(!decode_tick_input(bytes), "reject a missing player");
+    input.commands.emplace_back(2, PlayerSpinTick{key}, DimensionId::overworld);
+    input.commands.emplace_back(3, PlayerFrozenTick{key}, DimensionId::overworld);
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(game, portal_rules);
+        ReplayLog log{game, std::string(portal_rules), 9, {input}, std::string(b.rules->block_registry)};
+        require(decode_replay(encode_replay(log).value()) == log, "two turns and one spin retain their admission order");
+        log.rules_id = player_rules;
+        require(!encode_replay(log), "the early rule set has no persisted player clock");
     }
 }
 } // namespace

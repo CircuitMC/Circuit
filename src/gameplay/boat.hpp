@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include "internal.hpp"
+#include <circuit/gameplay/items.hpp>
+
+namespace circuit::gameplay::detail::boats {
+using Plan = contracts::Result<std::function<void()>>;
+
+// The two halves use the boat variant order in contracts/boat.hpp.
+inline constexpr std::array<std::uint16_t, 20> hull_items{
+    items::oak_boat, items::spruce_boat, items::birch_boat, items::jungle_boat, items::acacia_boat,
+    items::cherry_boat, items::dark_oak_boat, items::mangrove_boat, items::pale_oak_boat, items::bamboo_raft,
+    items::oak_chest_boat, items::spruce_chest_boat, items::birch_chest_boat, items::jungle_chest_boat,
+    items::acacia_chest_boat, items::cherry_chest_boat, items::dark_oak_chest_boat, items::mangrove_chest_boat,
+    items::pale_oak_chest_boat, items::bamboo_chest_raft};
+
+[[nodiscard]] constexpr bool item(std::uint16_t id) noexcept {
+    for (auto type : hull_items) if (id == type) return true;
+    return false;
+}
+[[nodiscard]] inline std::uint16_t drop_item(const BoatPayload& hull) {
+    return hull_items.at(hull.variant + (hull.chest() ? boat_types.size() : 0U));
+}
+
+[[nodiscard]] bool from_item(Entity&, const ItemStack&, int protocol);
+[[nodiscard]] Plan summon(RuleContext&, const contracts::SummonEntity&);
+[[nodiscard]] Plan interact(RuleContext&, const contracts::PlayerBoat&);
+[[nodiscard]] std::optional<contracts::Vec3> aim(RuleContext&, contracts::Vec3 eye, float yaw,
+                                                 float pitch, double reach);
+[[nodiscard]] bool valid_links(const WorldDump&);
+[[nodiscard]] bool valid_parked(const PlayerInventory&);
+
+void removed(RuleContext&, EntityId);
+void detach(RuleContext&, contracts::PlayerKey, bool dismount = false);
+void constrain(PlayerAvatar&, float boat_yaw);
+void follow(RuleContext&, EntityId passenger);
+void passengers(RuleContext&, EntityId, bool underwater, bool land);
+void rail_seat(RuleContext&, EntityId, bool eject);
+[[nodiscard]] contracts::Vec3 rail_passenger(const Entity&, EntityKind);
+} // namespace circuit::gameplay::detail::boats

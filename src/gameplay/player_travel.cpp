@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "boat.hpp"
 #include "player_travel.hpp"
 #include "internal.hpp"
 #include "player_internal.hpp"
@@ -68,7 +69,7 @@ std::optional<PlayerTrip> player_portal_turn(RuleContext& ctx, contracts::Player
                                               PlayerAvatar& a, player::Pose pose, BlockPos spawn) {
     auto& portal = a.portal;
     if (portal.cooldown) --portal.cooldown;
-    if (a.game_mode == 3) {
+    if (a.game_mode == 3 || a.vehicle.value) {
         portal.charge = 0;
         portal.nether_entry.reset();
         portal.end_entry = false;
@@ -143,7 +144,13 @@ bool resolve_player_return(RuleContext& ctx, PlayerTrip& trip) {
 }
 
 Presence land_player(RuleContext& ctx, const PlayerTrip& trip, float spawn_angle) {
-    auto& a = ctx.player(trip.key).avatar.value();
+    auto& inv = ctx.player(trip.key);
+    auto& a = inv.avatar.value();
+    if (a.dimension != trip.destination) {
+        inv.profile.enter();
+        if (trip.destination == DimensionId::the_nether) inv.profile.entered_nether = a.position;
+        else inv.profile.entered_nether.reset();
+    }
     if (trip.gate) {
         const auto& gate = *trip.gate;
         const auto to = gate_exit(ctx, gate);
@@ -165,6 +172,7 @@ Presence land_player(RuleContext& ctx, const PlayerTrip& trip, float spawn_angle
     }
     a.on_ground = false;
     a.fall_distance = 0;
+    a.clear_motion();
     a.dimension = trip.destination;
     a.portal = {};
     a.portal.cooldown = cooldown;
@@ -187,6 +195,7 @@ std::optional<contracts::DimensionId> pearl_source(RuleContext& ctx, contracts::
 }
 
 void leave_for_pearl(RuleContext& ctx, contracts::PlayerKey key) {
+    boats::detach(ctx, key);
     // The container belongs to the source world. Return the cursor
     // there so a full inventory drops the overflow in the right level.
     auto drop = ctx.player(key).avatar->position;
@@ -219,9 +228,16 @@ void spawn_endermite(RuleContext& ctx, EntityId pearl, const PlayerAvatar& owner
 } // namespace
 
 void arrive_by_pearl(RuleContext& ctx, contracts::PlayerKey key, Vec3 to, EntityId id) {
+    boats::detach(ctx, key);
     auto& inv = ctx.player(key);
     auto& a = *inv.avatar;
     spawn_endermite(ctx, id, a);
+    inv.profile.enter();
+    if (a.dimension != ctx.dimension()) {
+        if (ctx.dimension() == DimensionId::the_nether) inv.profile.entered_nether = a.position;
+        else inv.profile.entered_nether.reset();
+    }
+    a.clear_motion();
     a.position = to;
     a.dimension = ctx.dimension();
     a.fall_distance = 0.;

@@ -5,7 +5,11 @@
 // the seeding of each draw fitted to both official servers' windows through
 // a protocol client).
 #include "internal.hpp"
+#include "statistics.hpp"
+#include "fishing_loot.hpp"
+#include <circuit/gameplay/reward_loot.hpp>
 #include "level_cost.hpp"
+#include <circuit/contracts/workstation.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/experience.hpp>
 #include <circuit/gameplay/game_data.hpp>
@@ -96,7 +100,9 @@ bool excludes(const GameData& data, std::uint32_t a, std::uint32_t b) {
 // holds it; one picked by weight, then more while a draw below 50 is not
 // above the cost, each without those that conflict with the last, the cost
 // halving each time.
-Levels selected(const GameData& data, LevelRandom& r, const ItemStack& item, std::int32_t ench, std::int32_t cost) {
+template<typename Random>
+Levels selected(const GameData& data, Random& r, const ItemStack& item, std::int32_t ench, std::int32_t cost,
+                std::span<const GameData::TableEnchantment> options) {
     Levels out;
     if (ench <= 0) return out;
     cost += 1 + r.next_int(ench / 4 + 1) + r.next_int(ench / 4 + 1);
@@ -108,7 +114,7 @@ Levels selected(const GameData& data, LevelRandom& r, const ItemStack& item, std
         std::int32_t level, weight;
     };
     std::vector<Candidate> available;
-    for (const auto& e : data.table_enchantments) {
+    for (const auto& e : options) {
         if (item.item != items::book && !std::ranges::binary_search(e.primary, item.item)) continue;
         for (auto level = e.max_level; level >= 1; --level)
             if (cost >= e.min_cost.first + e.min_cost.second * (level - 1) && cost <= e.max_cost.first + e.max_cost.second * (level - 1)) {
@@ -145,7 +151,7 @@ Levels selected(const GameData& data, LevelRandom& r, const ItemStack& item, std
 // its enchantments, of which a book keeps all but one drawn at random.
 Levels offered(const GameData& data, LevelRandom& r, const ItemStack& item, std::int32_t seed, int slot, std::int32_t cost) {
     r.set_seed(static_cast<std::int32_t>(static_cast<std::uint32_t>(seed) + static_cast<std::uint32_t>(slot)));
-    auto list = selected(data, r, item, enchantability(item.item), cost);
+    auto list = selected(data, r, item, enchantability(item.item), cost, data.table_enchantments);
     if (item.item == items::book && list.size() > 1) list.erase(list.begin() + r.next_int(static_cast<std::int32_t>(list.size())));
     return list;
 }
@@ -156,11 +162,32 @@ bool enchantable(const GameData& data, const ItemStack& s) {
 
 } // namespace
 
+bool enchant_fishing_loot(const GameData& data, LevelRandom& random, ItemStack& stack, std::int32_t cost) {
+    if (cost < 1) return false;
+    RewardRandom draws{random};
+    const bool success = enchant_reward(data, draws, stack, cost, data.fishing.enchantments);
+    random = draws.level;
+    return success;
+}
+
+bool enchant_reward(const GameData& data, RewardRandom& random, ItemStack& stack, std::int32_t cost,
+                    std::span<const GameData::TableEnchantment> options) {
+    if (!data.with_enchantments || options.empty() || cost < 0 || cost > 255) return false;
+    // A loot roll keeps all selected enchantments, including those on a book.
+    const auto list = selected(data, random, stack, enchantability(stack.item), cost, options);
+    const bool book = stack.item == items::book;
+    const auto patch = data.with_enchantments(stack.components, book, list, false, 0);
+    if (!patch) return false;
+    stack.components = *patch;
+    if (book) stack.item = items::enchanted_book;
+    return true;
+}
+
 void set_enchant_offers(RuleContext& ctx, PlayerInventory& inv, BlockPos table) {
     const auto* data = ctx.data();
     std::array<std::int32_t, 3> costs{}, clues{-1, -1, -1}, levels{-1, -1, -1};
     if (data && enchantable(*data, inv.enchant[0])) {
-        const auto seed = experience::enchantment_seed(inv);
+        const auto seed = experience::enchantment_seed(inv, ctx.bundle());
         const auto shelves = bookshelves(ctx, *data, table);
         LevelRandom r(seed);
         for (int k = 0; k < 3; ++k) {
@@ -194,7 +221,8 @@ void enchant_by_offer(RuleContext& ctx, PlayerInventory& inv, BlockPos table, st
     const auto cost = inv.enchant_costs[static_cast<std::size_t>(offer)];
     if (cost <= 0 || item.empty() || ((inv.xp_level < price || inv.xp_level < cost) && !creative)) return;
     LevelRandom r;
-    const auto list = offered(*data, r, item, experience::enchantment_seed(inv), offer, cost);
+    const auto seed = experience::enchantment_seed(inv, ctx.bundle());
+    const auto list = offered(*data, r, item, seed, offer, cost);
     if (list.empty()) return;
     auto made = item;
     const bool book = item.item == items::book;
@@ -208,7 +236,7 @@ void enchant_by_offer(RuleContext& ctx, PlayerInventory& inv, BlockPos table, st
     // servers draw it at random).
     spend_levels(ctx, inv, table, price);
     inv.xp_seed = static_cast<std::int32_t>(static_cast<std::uint32_t>(
-        Rng::derive({static_cast<std::uint64_t>(static_cast<std::uint32_t>(experience::enchantment_seed(inv))), ctx.now(), inv.player.hi, inv.player.lo})
+        Rng::derive({static_cast<std::uint64_t>(static_cast<std::uint32_t>(seed)), ctx.now(), inv.player.hi, inv.player.lo})
             .next()));
     if (!creative) {
         auto& used = inv.enchant[1];
@@ -217,6 +245,17 @@ void enchant_by_offer(RuleContext& ctx, PlayerInventory& inv, BlockPos table, st
         record_slot(ctx, inv, contracts::enchant_first + 1);
     }
     set_enchant_offers(ctx, inv, table);
+    if (ctx.bundle().rules->id == contracts::portal_rules) {
+        statistics::award(ctx, inv, "minecraft:enchant_item");
+        // The pitch varies even across repetitions of the same world
+        // seed and inputs. Use a private draw after payment so neither
+        // the next offer nor a later world draw depends on feedback.
+        auto sound = Rng::derive({0x454e4348414e54ULL, ctx.now(), inv.player.hi, inv.player.lo,
+                                  static_cast<std::uint32_t>(seed), static_cast<std::uint32_t>(offer)});
+        const float pitch = .9f + .1f * (static_cast<float>(sound.next() >> 40) / 0x1p24f);
+        ctx.record(TraceKind::workstation_use, table, inv.player.hi, inv.player.lo,
+                   contracts::WorkstationEvent{contracts::WorkstationUse::enchant, pitch}.payload());
+    }
 }
 
 } // namespace circuit::gameplay::detail

@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/contracts/commands.hpp>
+#include <circuit/gameplay/command_cell.hpp>
+#include <functional>
+#include <map>
+
+namespace circuit::gameplay {
+class RuleContext;
+class Scoreboard;
+class CommandStore;
+}
+
+namespace circuit::runtime {
+
+// Transient effects generated after the last admission in the tick.
+// A frozen command prefix never contains a scheduled command.
+struct BlockMessage {
+    bool broadcast{};
+    std::vector<contracts::PlayerKey> audience{};
+    std::vector<std::byte> packet{}, minimal{};
+    bool operator==(const BlockMessage&) const = default;
+};
+
+struct TransportEffect {
+    contracts::PlayerTransport request;
+    contracts::Vec3 from;
+    contracts::DimensionId source{}, destination{};
+    bool operator==(const TransportEffect&) const = default;
+};
+
+struct BlockEffects {
+    std::vector<BlockMessage> messages;
+    std::vector<contracts::SetGameRule> rules;
+    std::optional<std::uint8_t> difficulty;
+    std::vector<contracts::PlayerMode> modes{};
+    std::vector<TransportEffect> transports{};
+    std::size_t bytes{};
+    bool operator==(const BlockEffects&) const = default;
+    bool append_messages(BlockEffects staged) {
+        if (staged.bytes > (8u << 20) - bytes || staged.messages.size() > 4096 - messages.size()) return false;
+        messages.reserve(messages.size() + staged.messages.size());
+        for (auto& message : staged.messages) messages.push_back(std::move(message));
+        bytes += staged.bytes;
+        return true;
+    }
+    bool send(BlockMessage message) {
+        constexpr std::size_t limit = 8u << 20;
+        const auto cost = message.packet.size() + message.minimal.size() + message.audience.size() * sizeof(contracts::PlayerKey);
+        if (cost > limit - bytes || messages.size() >= 4096) return false;
+        bytes += cost;
+        messages.push_back(std::move(message));
+        return true;
+    }
+};
+
+// Synchronous, borrowed for one block command. Reads and effects take
+// place at its position in the scheduled root. No connection, console
+// or admission queue is exposed to the command source.
+struct BlockSource {
+    struct Result {
+        bool success{};
+        std::int32_t value{};
+    };
+    gameplay::RuleContext& world;
+    contracts::BlockPos pos;
+    const std::map<std::string, std::int32_t>& rules;
+    const gameplay::Scoreboard& scores;
+    const gameplay::CommandStore& storage;
+    const std::int64_t& day_time;
+    BlockEffects& effects;
+    std::function<Result(const contracts::Command&)> apply;
+    contracts::EntityId vehicle{}; // zero for a stationary command block
+};
+
+using BlockInterpreter = std::function<gameplay::command_cell::Reply(BlockSource&, const contracts::CommandMemory&)>;
+} // namespace circuit::runtime

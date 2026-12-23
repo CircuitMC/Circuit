@@ -15,6 +15,7 @@
 // of the hit face the hit was, for 20 ticks after an arrow and 8 after
 // another projectile; hits while it waits are ignored.
 #include "internal.hpp"
+#include "tripwire.hpp"
 #include "plate_internal.hpp"
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
@@ -30,14 +31,16 @@ Aabb sensor(BlockPos pos) {
     return Aabb{px, 0.0, px, 1.0 - px, 0.25, 1.0 - px}.move(pos.x, pos.y, pos.z);
 }
 
-bool senses_endermite(RuleContext& ctx, const Entity& e) {
+bool senses_creature(RuleContext& ctx, const Entity& e) {
     // A dying body still counted on a newly placed weighted plate.
     // The sensor loses that body when its death turn removes it.
-    return e.kind == EntityKind::endermite && !e.returns && e.has_active_kind(ctx.bundle().rules->id);
+    return (e.kind == EntityKind::endermite || e.has_ground_body() || e.undead_family() || e.fish_family()) &&
+           !e.returns && e.has_active_kind(ctx.bundle().rules->id);
 }
 
 bool senses(RuleContext& ctx, BlockState plate, const Entity& e) {
-    if (e.kind == EntityKind::endermite) return senses_endermite(ctx, e);
+    if (e.kind == EntityKind::endermite || e.has_ground_body() || e.undead_family() || e.fish_family())
+        return senses_creature(ctx, e);
     if (ctx.bundle().rules->id == contracts::portal_rules && animal_species(e.kind))
         return can_contact_animal(e, ctx.bundle().rules->id, ctx.dimension());
     return plate.is(BlockType::weighted_plate) || plate.variant() < static_cast<std::uint8_t>(blocks::ButtonKind::stone);
@@ -97,7 +100,7 @@ void plate_removed(RuleContext& ctx, BlockPos pos, BlockState previous) {
     if (output(previous) > 0) plate_updates(ctx, pos, previous);
 }
 
-// A living turn checks just plates. Do not apply projectile or vehicle
+// A living turn checks plates and strings. Do not apply projectile or vehicle
 // interactions. Take a value snapshot before any neighbor notification.
 static void press_plates(RuleContext& ctx, Aabb box) {
     const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
@@ -105,14 +108,18 @@ static void press_plates(RuleContext& ctx, Aabb box) {
         for (auto y = cell(box.min_y); y <= cell(box.max_y); ++y)
             for (auto x = cell(box.min_x); x <= cell(box.max_x); ++x) {
                 const BlockPos pos{x, y, z};
-                if (!in_world(ctx.world(), pos) || !sensor(pos).intersects(box)) continue;
+                if (!in_world(ctx.world(), pos)) continue;
+                const bool on_plate = sensor(pos).intersects(box);
+                if (!on_plate && (ctx.bundle().rules->id != contracts::portal_rules || box.min_y >= y + .5)) continue;
                 const auto s = ctx.block(pos);
-                if (is_plate(s.type()) && output(s) == 0) check_plate(ctx, pos, s);
+                if (on_plate && is_plate(s.type()) && output(s) == 0) check_plate(ctx, pos, s);
+                else if (ctx.bundle().rules->id == contracts::portal_rules && hooks::strand(s))
+                    hooks::touch(ctx, pos, s, box);
             }
 }
 
 void check_animal_plates(RuleContext& ctx, const Entity& e) {
-    if (senses_endermite(ctx, e) || can_contact_animal(e, ctx.bundle().rules->id, ctx.dimension()))
+    if (senses_creature(ctx, e) || can_contact_animal(e, ctx.bundle().rules->id, ctx.dimension()))
         press_plates(ctx, entity_box(e));
 }
 
@@ -129,6 +136,8 @@ void entity_inside(RuleContext& ctx, const Entity& entity) {
                 const BlockPos pos{x, y, z};
                 const auto s = ctx.block(pos);
                 if (is_plate(s.type()) && output(s) == 0) check_plate(ctx, pos, s);
+                else if (ctx.bundle().rules->id == contracts::portal_rules && hooks::strand(s))
+                    hooks::touch(ctx, pos, s, box);
                 else if (s.is(BlockType::button)) entity_at_button(ctx, pos, s);
                 else if (s.is(BlockType::rail)) detector_entity_inside(ctx, pos, s);
                 else if (is_big_dripleaf(s)) dripleaf_entity_inside(ctx, pos, s, entity);

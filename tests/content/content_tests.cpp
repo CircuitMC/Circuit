@@ -294,7 +294,7 @@ int main() {
         std::filesystem::remove(root / "data/minecraft/dialog/custom_options.json");
         std::ofstream(root / "data/minecraft/dialog/new_dialog.json") << "{}";
         const auto added = server::load_server_data(bundle, {{}, {root}});
-        require(!added && added.error().contains("new_dialog"), "unknown dialog definitions cannot be sent by name");
+        require(!added && added.error().contains("new_dialog"), "malformed new dialogs cannot be sent by name or with data");
         std::filesystem::remove_all(root);
     });
 

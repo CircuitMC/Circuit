@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "catalyst.hpp"
 #include "animal_attacker.hpp"
 #include "animal_resistance.hpp"
 #include "endermite.hpp"
@@ -7,175 +8,20 @@
 #include <circuit/contracts/animal_health.hpp>
 #include <circuit/gameplay/damage.hpp>
 #include <circuit/gameplay/animal_motion.hpp>
-#include "block_ray.hpp"
-#include "entity_bearing.hpp"
-#include "ground_path.hpp"
+#include "hostile.hpp"
 #include "internal.hpp"
 #include <circuit/contracts/game_mode.hpp>
-#include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
 #include <cmath>
-#include <limits>
-#include <numbers>
 #include <stdexcept>
 
 namespace circuit::gameplay::detail {
 namespace {
 using contracts::Vec3;
 
-animal::GroundView walking_surface(RuleContext& ctx) {
-    using animal::GroundCell;
-    return {ctx.world(), [&ctx](contracts::ChunkPos chunk) { return ctx.chunk_generation(chunk).has_value(); },
-            [&ctx](BlockPos p) {
-                const auto state = ctx.block(p);
-                if (state.is_unloaded()) return GroundCell::unknown;
-                if (state.is_air() || is_plate(state.type())) return GroundCell::open;
-                const auto boxes = physics::collision_boxes(state, ctx.bundle().schema.content_release);
-                if (boxes.size() == 1) {
-                    const auto& b = boxes.front();
-                    if (b.min_x == 0 && b.min_y == 0 && b.min_z == 0 &&
-                        b.max_x == 1 && b.max_y == 1 && b.max_z == 1) return GroundCell::solid;
-                }
-                return GroundCell::barrier;
-            }};
-}
-
-void pursue_player(RuleContext& ctx, Entity& e, Vec3& speed) {
-    auto& m = e.endermite();
-    auto& a = m.activity;
-    const auto target = ctx.presence_of(a.target);
-    if (!target || !e.on_ground) return;
-    const auto from = contracts::block_of(e.position);
-    const auto goal = contracts::block_of(target->position);
-    if (from == goal) {
-        a.waypoint = 0;
-        return;
-    }
-    // Limit dry-ground routing to nearby, already loaded support.
-    const auto map = walking_surface(ctx);
-    const auto& size = *entity_descriptor(e.kind);
-    const animal::GroundLimits limits{{static_cast<float>(size.width), static_cast<float>(size.height)}, 1, 3, 16, 384};
-    BlockPos step{};
-    if (a.waypoint) {
-        const auto code = a.waypoint - 1;
-        step = {from.x + code % 3 - 1, from.y, from.z + code / 3 - 1};
-        if (step == from || animal::ground_path(map, limits, from, step).end != animal::PathEnd::reached)
-            a.waypoint = 0;
-    }
-    if (!a.waypoint) {
-        const auto path = animal::ground_path(map, limits, from, goal);
-        if (path.nodes.size() < 2) return;
-        step = path.nodes[1];
-        if (step.y == from.y)
-            a.waypoint = static_cast<std::uint8_t>((step.z - from.z + 1) * 3 + step.x - from.x + 2);
-    }
-    const double dx = step.x + .5 - e.position.x, dz = step.z + .5 - e.position.z;
-    constexpr double degrees = 180.f / std::numbers::pi_v<float>;
-    const auto desired = static_cast<float>(entity_bearing(dx, dz) * degrees) - 90.f;
-    auto delta = std::fmod(desired - m.yaw, 360.f);
-    if (delta >= 180) delta -= 360;
-    if (delta < -180) delta += 360;
-    m.yaw = std::fmod(m.yaw + std::clamp(delta, -90.f, 90.f), 360.f);
-    if (m.yaw < 0) m.yaw += 360;
-    const float angle = m.yaw * (std::numbers::pi_v<float> / 180.f);
-    // Subtracting the previous speed from each straight approach gives
-    // .06125 on 769 and .0625 on 772. The speed attribute is .25 on both.
-    const auto effects = AnimalMotionEffects::read(e.animal_effects());
-    const auto attribute = effects.movement_speed(.25f);
-    const float forward = std::min(1.f, ctx.bundle().protocol == 769 ? attribute * .98f : attribute);
-    const double thrust = static_cast<double>(forward) * attribute;
-    speed.x -= thrust * table_sin(angle);
-    speed.z += thrust * table_cos(angle);
-    if (step.y > from.y && dx * dx + dz * dz < 1.) speed.y = effects.jump_velocity();
-}
-
 bool persistent_endermite(const Entity& e) {
     return e.endermite().traits.persistent || e.animal_display().persistent;
-}
-
-bool sense_endermite(RuleContext& ctx, Entity& e) {
-    auto& m = e.endermite();
-    auto& a = m.activity;
-    if (a.attack_delay) --a.attack_delay;
-    const auto square = [](double x) { return x * x; };
-    double nearest = std::numeric_limits<double>::infinity();
-    double best = square(16.);
-    std::optional<Presence> focus;
-    bool seen{};
-    const auto eye = [&](const Presence& p) {
-        const auto pose = ctx.player_pose(p.player);
-        return Vec3{p.position.x, p.position.y + (pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f), p.position.z};
-    };
-    // The measured pitch on a nine-block level approach corresponds to
-    // an eye about .13 above the feet. A solid glass wall cuts the ray.
-    const Vec3 start{e.position.x, e.position.y + .13f, e.position.z};
-    for (const auto& p : ctx.presences()) {
-        if (p.spectator) continue;
-        const double distance = square(p.position.x - e.position.x) + square(p.position.y - e.position.y) +
-                                square(p.position.z - e.position.z);
-        nearest = std::min(nearest, distance);
-        if (m.traits.no_ai) continue;
-        if (distance > best || (a.target != contracts::PlayerKey{} && p.player != a.target)) continue;
-        const auto* inv = ctx.peek_player(p.player);
-        if (!inv || !inv->avatar) continue;
-        const auto& player = *inv->avatar;
-        if (!survival_like(player.game_mode) || player.dimension != ctx.dimension() || player.living.dead ||
-            player.living.health <= 0 || player.awaiting_credits || player.position != p.position) continue;
-        const bool clear = !detail::first_block(ctx, start, eye(p), detail::RayPurpose::item);
-        if (!clear && a.target == contracts::PlayerKey{}) continue;
-        if (focus && distance == best && p.player > focus->player) continue;
-        focus = p;
-        seen = clear;
-        best = distance;
-    }
-    const bool persistent = persistent_endermite(e);
-    if (!persistent && std::isfinite(nearest) && nearest > square(128.)) return false;
-    if (persistent || nearest <= square(32.)) a.idle_ticks = 0;
-    else if (std::isfinite(nearest) && a.idle_ticks < 601) ++a.idle_ticks;
-    if (!focus || (!seen && a.unseen == 60)) {
-        a.target = {};
-        a.unseen = a.waypoint = a.search_delay = 0;
-        return true;
-    }
-    if (a.target == contracts::PlayerKey{}) {
-        // Acquisition varied across identical trials. Circuit samples the
-        // saved private stream and never advances the level's random.
-        if (a.search_delay) {
-            --a.search_delay;
-            return true;
-        }
-        auto random = detail::own_random(e);
-        const bool acquire = random.next_int(10) == 0;
-        detail::keep_random(e, random);
-        if (!acquire) {
-            a.search_delay = 1;
-            return true;
-        }
-        a.target = focus->player;
-    }
-    if (!seen) {
-        ++a.unseen;
-        return true;
-    }
-    a.unseen = 0;
-    const auto to = eye(*focus);
-    const double dx = to.x - start.x, dz = to.z - start.z;
-    m.head_yaw = detail::arrow_angle(dx, dz) - 90.f;
-    m.pitch = std::clamp(-detail::arrow_angle(std::hypot(dx, dz), to.y - start.y), -30.f, 30.f);
-    // With the player at X=1.5, both releases hit at 2.8282856634137614
-    // and miss at the next double. Expand each horizontal face after
-    // applying the observed single-precision widths of both bodies.
-    constexpr double reach = 0.8282856485126004;
-    if (!a.attack_delay) {
-        const auto shape = player::body({}, ctx.player_pose(focus->player));
-        const auto box = physics::box_at(focus->position, static_cast<float>(shape.max_x - shape.min_x),
-                                         static_cast<float>(shape.max_y - shape.min_y));
-        if (!detail::entity_box(e).inflate(reach, 0, reach).intersects(box)) return true;
-        a.attack_delay = 20;
-        detail::endermite_bite(ctx, e, focus->player);
-    }
-    return true;
 }
 
 void advance_magic(RuleContext& ctx, Entity& e) {
@@ -199,13 +45,13 @@ void advance_magic(RuleContext& ctx, Entity& e) {
                             m.activity = {.arrow_fire = m.activity.arrow_fire};
                             m.player_credit = 0;
                         }
-                        m.activity.last_hit = 1;
+                        note_hostile_hit(m.activity, 1);
                         if (!prior) begin_endermite_hurt(m);
                         const auto source = it->id == 19 ? contracts::animal_arrow_event::wither : 0U;
                         arrow_sound_origin(ctx, e, e.position, !after, prior != 0, source | resistance_flag(e));
                         ctx.record(TraceKind::animal_magic_hurt, contracts::block_of(e.position), e.id.value,
                                    contracts::encode_animal_health(after), contracts::encode_animal_health(before));
-                        if (drop) award_experience(ctx, e.position, 3);
+                        if (!after && !catalysts::absorb(ctx, e.position, 3) && drop) award_experience(ctx, e.position, 3);
                     }
                 }
             }
@@ -237,34 +83,36 @@ void land_endermite(RuleContext& ctx, EntityId id, double distance) {
         m.activity = {.arrow_fire = m.activity.arrow_fire};
         m.player_credit = 0;
     }
-    m.activity.last_hit = static_cast<float>(std::min(8., points));
+    note_hostile_hit(m.activity, static_cast<float>(std::min(8., points)));
     remember_impact(body, static_cast<float>(points));
     ctx.record(TraceKind::animal_fall_hurt, contracts::block_of(body.position), id.value,
                fall_health(body, after), contracts::encode_animal_health(before));
-    if (reward) award_experience(ctx, body.position, 3);
+    if (!after && !catalysts::absorb(ctx, body.position, 3) && reward) award_experience(ctx, body.position, 3);
 }
 
 } // namespace
 
 bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& projectile,
-                   contracts::PlayerKey owner, Vec3 impact, int amount) {
+                   contracts::PlayerKey owner, Vec3 impact, float amount, BlastImpact blast) {
     auto body = target;
     auto& m = body.endermite();
     const bool guarded = m.hurt_time != 0;
     const float prior = guarded ? prior_impact(body) : 0.f;
     // A thrown egg, snowball or pearl makes a zero-point wound. A later
     // arrow can still add damage during those ten protection ticks.
-    const auto loss = static_cast<float>(std::min(amount, 8));
+    const auto loss = std::min(amount, 8.f);
     if (guarded && amount <= prior) return false;
     const auto before = m.health;
     m.health = std::max(0.f, before - animal_damage(body, amount - prior));
-    const auto v = projectile.velocity;
-    if (!guarded) {
-        begin_endermite_hurt(m);
+    const auto v = impact_direction(projectile, body, !guarded);
+    if (!guarded) begin_endermite_hurt(m);
+    if (!guarded && !blast.radial && projectile.kind != EntityKind::creeper && projectile.kind != EntityKind::end_crystal) {
         const auto speed = body.velocity;
         const auto force = damage::knock({speed.x, speed.y, speed.z}, .4f, v.x, v.z, body.on_ground);
         body.velocity = {force.x, force.y, force.z};
+        if (projectile.kind == EntityKind::iron_golem) body.velocity.y += .4;
     }
+    if (projectile.kind == EntityKind::small_fireball && m.activity.arrow_fire < 100) m.activity.arrow_fire = 100;
     if (projectile.kind == EntityKind::arrow) {
         const auto& arrow = projectile.arrow();
         if (arrow.fire > 0 && m.activity.arrow_fire < 100) m.activity.arrow_fire = 100;
@@ -290,9 +138,9 @@ bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& project
             m.activity.unseen = m.activity.search_delay = m.activity.waypoint = 0;
         }
     }
-    m.activity.last_hit = loss;
-    remember_impact(body, static_cast<float>(amount));
-    if (live) remember_attacker(body, owner, ctx.bundle().protocol == 772);
+    note_hostile_hit(m.activity, loss);
+    remember_impact(body, amount);
+    if (live) remember_attacker(body, owner, ctx.bundle());
     if (!valid_velocity(body.velocity) || entity_payload_fault(body)) return false;
     const bool drops = !m.health && rewarded && ctx.game_rule("doMobLoot");
     if (drops && (!ctx.final_ids() || !ctx.can_spawn_linked(1))) return false;
@@ -301,14 +149,15 @@ bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& project
     remember_impact(active, body.animal_effect_profile().high_hit);
     assign_attacker(active, body.animal_attacker());
     active.velocity = body.velocity;
-    arrow_sound_origin(ctx, body, body.position, !m.health, guarded, amount > 0 ? resistance_flag(body) : 0U);
-    const bool splash = projectile.kind == EntityKind::splash;
-    ctx.record(splash ? TraceKind::player_splash_source : TraceKind::player_arrow_source,
-               contracts::block_of(impact), owner.hi, owner.lo, projectile.id.value);
+    active.own_random = body.own_random;
+    arrow_sound_origin(ctx, body, body.position, !m.health, guarded, amount > 0 ? resistance_flag(body) : 0U, &projectile);
+    const bool splash = magic_impact(projectile);
+    const bool pierced = projectile.kind == EntityKind::arrow && projectile.arrow().shot && projectile.arrow().shot->piercing();
+    record_mob_or_projectile(ctx, body, projectile, impact, owner, pierced, blast);
     ctx.record(splash ? TraceKind::animal_splash_hurt : TraceKind::endermite_projectile_hurt,
                contracts::block_of(body.position), body.id.value,
                contracts::encode_animal_health(m.health), contracts::encode_animal_health(before));
-    if (drops) award_experience(ctx, body.position, 3);
+    if (!m.health && !catalysts::absorb(ctx, body.position, 3) && drops) award_experience(ctx, body.position, 3);
     return true;
 }
 
@@ -337,67 +186,14 @@ void run_endermite(RuleContext& ctx, EntityId id, Entity& e) {
         remove(RemovalReason::hurt);
         return;
     }
-    // In the observed free fall the first turn changes the velocity but
-    // leaves the feet at the birth position. Landing clips before gravity.
     if (!m.traits.no_ai) m.pitch = 0;
-    auto p = e.position;
-    if (m.health && !sense_endermite(ctx, e)) {
+    const HostileProfile profile{.4f, .3f, .25f, .13f, 16., 2.f, m.traits.no_ai, m.traits.no_gravity, keep};
+    const bool alive = m.health > 0.f;
+    if (alive && !sense_hostile(ctx, e, profile)) {
         remove(RemovalReason::despawned);
         return;
     }
-    // Both releases keep NoAI creatures at their current feet. The
-    // older release still damps stored motion with double precision.
-    if (m.traits.no_ai) {
-        if (ctx.bundle().protocol == 769) {
-            e.velocity.x *= .98;
-            e.velocity.y *= .98;
-            e.velocity.z *= .98;
-        }
-        return;
-    }
-    auto v = e.velocity;
-    if (std::abs(v.x) < .003) v.x = 0;
-    if (std::abs(v.y) < .003) v.y = 0;
-    if (std::abs(v.z) < .003) v.z = 0;
-    if (m.health && m.activity.target != contracts::PlayerKey{} && !m.activity.unseen)
-        pursue_player(ctx, e, v);
-    const auto under = contracts::block_of(Vec3{p.x, p.y - .5000001, p.z});
-    const auto drag = e.on_ground && ctx.world().contains_y(under.y) ? slipperiness(ctx.block(under)) * .91f : .91f;
-    const auto& size = *entity_descriptor(e.kind);
-    Vec3 moved{};
-    const auto opening = e.on_ground ? 0. : e.fall_distance;
-    e.on_ground = detail::move_entity(ctx, p, v, size.width, size.height, &e, &moved);
-    if (e.on_ground) e.fall_distance = 0;
-    else if (moved.y < 0) {
-        // Both releases count each downward step as a float. Only the
-        // older one rounds the running sum after every addition.
-        e.fall_distance += static_cast<float>(-moved.y);
-        if (ctx.bundle().rules->falls != contracts::FallDistance::with_landing)
-            e.fall_distance = static_cast<float>(e.fall_distance);
-    }
-    e.velocity = {v.x * drag, (v.y - (m.traits.no_gravity ? 0. : .08)) * .98f, v.z * drag};
-    if (contracts::block_of(p) != contracts::block_of(e.position)) m.activity.waypoint = 0;
-    const bool landing = e.on_ground && opening > 0;
-    if (p == e.position) {
-        if (landing) land_endermite(ctx, id, opening);
-        return;
-    }
-    const auto from = contracts::chunk_of(contracts::block_of(e.position));
-    const auto to = contracts::chunk_of(contracts::block_of(p));
-    if (from != to) {
-        if (!contracts::within_border(p) || !ctx.chunk_generation(to)) {
-            e.velocity.x = e.velocity.z = 0;
-            p.x = e.position.x;
-            p.z = e.position.z;
-        } else {
-            ctx.record(TraceKind::entity_changed_chunk, contracts::block_of(p), id.value,
-                       contracts::pack_chunk(from), contracts::pack_chunk(to));
-        }
-    }
-    const bool last = ctx.bundle().rules->falls == contracts::FallDistance::with_landing;
-    const auto distance = opening + (last && moved.y < 0 ? static_cast<float>(-moved.y) : 0.f);
-    ctx.relocate_entity(id, p);
-    if (landing) land_endermite(ctx, id, distance);
+    if (const auto distance = walk_hostile(ctx, id, profile, alive)) land_endermite(ctx, id, *distance);
 }
 
 } // namespace circuit::gameplay::detail

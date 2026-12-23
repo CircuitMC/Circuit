@@ -6,6 +6,14 @@
 // protocol pages and compared with the official server through a protocol
 // client).
 #include "internal.hpp"
+#include <circuit/gameplay/merchant.hpp>
+#include "cart.hpp"
+#include "mount.hpp"
+#include "statistics.hpp"
+#include <circuit/gameplay/bonus_chest.hpp>
+#include "bundle.hpp"
+#include "item_wear.hpp"
+#include <circuit/contracts/workstation.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/wool.hpp>
@@ -106,7 +114,7 @@ bool smith_takes(const RuleContext& ctx, std::size_t slot, std::uint16_t item) {
 // Whether a grindstone's input takes an item: one that wears, or holds
 // enchantments.
 bool grinds(const RuleContext& ctx, const ItemStack& s) {
-    if (items::max_damage(s) > 0) return true;
+    if (item_wear::limit(s)) return true;
     const auto* data = ctx.data();
     return data && data->enchantments_of
         && (!data->enchantments_of(s.components, false).empty() || !data->enchantments_of(s.components, true).empty());
@@ -124,11 +132,12 @@ ItemStack ground(const GameData& data, const ItemStack& a, const ItemStack& b) {
     ItemStack made;
     std::vector<const ItemStack*> inputs;
     if (!a.empty() && !b.empty()) {
-        const int most = items::max_damage(a);
+        const int most = item_wear::limit(a);
         if (a.item != b.item || most <= 0 || items::max_stack(a) > 1) return {};
         made = a;
         made.count = 1;
-        made.damage = static_cast<std::uint16_t>(std::max(most - ((most - a.damage) + (most - b.damage) + most * 5 / 100), 0));
+        const int damage = most - ((most - a.damage) + (most - b.damage) + most * 5 / 100);
+        if (!items::set_damage(made, damage)) return {};
         inputs = {&a, &b};
     } else {
         const auto& only = a.empty() ? b : a;
@@ -285,7 +294,9 @@ void set_cartography_result(RuleContext& ctx, PlayerInventory& inv) {
 // One menu: a list of slots, each a container slot or a player slot.
 class Menu {
 public:
-    Menu(RuleContext& ctx, PlayerInventory& inv, std::vector<BlockPos> parts, bool creative) : ctx_(ctx), inv_(inv), creative_(creative) {
+    Menu(RuleContext& ctx, PlayerInventory& inv, std::vector<BlockPos> parts, bool creative,
+         EntityId cart = {}, EntityId seller = {})
+        : ctx_(ctx), inv_(inv), creative_(creative), cart_(cart), seller_(seller) {
         table_ = parts.size() == 1 && is_crafting_table(ctx.block(parts[0]));
         cutter_ = parts.size() == 1 && is_stonecutter(ctx.block(parts[0]));
         smith_ = parts.size() == 1 && is_smithing_table(ctx.block(parts[0]));
@@ -297,7 +308,14 @@ public:
         beacon_ = parts.size() == 1 && ctx.block(parts[0]).is(BlockType::beacon);
         const bool ender = parts.size() == 1 && ctx.block(parts[0]).is(BlockType::ender_chest);
         if (parts.size() == 1) block_ = parts[0];
-        if (ender) {
+        if (seller_.value) {
+            for (std::uint8_t i = 0; i < 3; ++i) slots_.push_back({{}, i, true});
+        } else if (cart_.value) {
+            const auto* entity = ctx.peek_entity(cart_);
+            mount_ = mounts::mount(entity->kind);
+            const auto size = mount_ ? mounts::slots(*entity) : entity->vehicle_load()->slots.size();
+            for (std::uint8_t i = 0; i < size; ++i) slots_.push_back({{}, i, true});
+        } else if (ender) {
             // An ender chest's window holds the player's ender inventory, and
             // works as a chest's.
             for (std::uint8_t i = 0; i < contracts::ender_slots; ++i)
@@ -330,12 +348,13 @@ public:
                 slots_.push_back({{}, static_cast<std::uint8_t>(contracts::cutter_first + i), false});
         } else {
             for (const auto p : parts) {
+                open_bonus(ctx, p);
                 const auto* be = ctx.peek_block_entity(p);
                 for (std::size_t i = 0; be && i < be->slots.size(); ++i) slots_.push_back({p, static_cast<std::uint8_t>(i), true});
             }
         }
         container_size_ = slots_.size();
-        own_ = parts.empty();
+        own_ = parts.empty() && !cart_.value && !seller_.value;
         furnace_ = parts.size() == 1 && ctx.block(parts[0]).is(BlockType::furnace);
         crafter_ = parts.size() == 1 && ctx.block(parts[0]).is(BlockType::crafter);
         brewing_ = parts.size() == 1 && ctx.block(parts[0]).is(BlockType::brewing_stand);
@@ -355,6 +374,15 @@ public:
     [[nodiscard]] ItemStack get(std::size_t i) const {
         const auto& s = slots_[i];
         if (!s.container) return player_slot(inv_, s.index);
+        if (seller_.value) {
+            const auto& session = inv_.merchant.read();
+            if (i < 2) return session.payment[i];
+            const auto& state = ctx_.peek_entity(seller_)->resident();
+            const auto match = merchant::exchange(state, session);
+            return match ? state.profile.offers[match->recipe].sell : ItemStack{};
+        }
+        if (mount_) return mounts::equipped(*ctx_.peek_entity(cart_), s.index);
+        if (cart_.value) return ctx_.peek_entity(cart_)->vehicle_load()->slots[s.index];
         const auto* be = ctx_.peek_block_entity(s.pos);
         return be ? be->slots[s.index] : ItemStack{};
     }
@@ -384,6 +412,21 @@ public:
             }
             return;
         }
+        if (seller_.value) {
+            if (i >= 2) throw std::logic_error("writing the merchant preview");
+            inv_.merchant.edit().payment[i] = std::move(stack);
+            return;
+        }
+        if (mount_) return mounts::equip(ctx_, *ctx_.entity(cart_), s.index, stack);
+        if (cart_.value) {
+            const auto* before = ctx_.peek_entity(cart_);
+            auto data = *before->vehicle_load();
+            if (data.slots[s.index] == stack) return;
+            cart::changed(ctx_, cart_, contracts::block_of(before->position), s.index, data.slots[s.index], stack);
+            data.slots[s.index] = stack;
+            ctx_.entity(cart_)->vehicle_load() = CartRecord(std::move(data));
+            return;
+        }
         auto* be = ctx_.block_entity(s.pos);
         if (!be || be->slots[s.index] == stack) return;
         const auto before = be->slots[s.index];
@@ -391,7 +434,10 @@ public:
         ctx_.record(TraceKind::inventory_changed, s.pos, s.index, contracts::pack_stack(before), contracts::pack_stack(stack));
         if (furnace_ && s.index == 0) furnace_input_set(ctx_, s.pos, before);
         // Taking from a furnace's result gives its experience.
-        if (furnace_ && s.index == 2 && stack.count < before.count) furnace_result_taken(ctx_, s.pos, inv_.player);
+        if (furnace_ && s.index == 2 && stack.count < before.count) {
+            statistics::item(ctx_, inv_, statistics::crafted, before.item, before.count - stack.count);
+            furnace_result_taken(ctx_, s.pos, inv_.player);
+        }
         for (const auto part : container_parts(ctx_, s.pos)) container_changed(ctx_, part);
     }
     void set_cursor(ItemStack stack) {
@@ -404,11 +450,12 @@ public:
     // The crafting result of the own window or a crafting table: taking
     // from it crafts (see click_result); nothing is placed in it.
     [[nodiscard]] bool result(std::size_t i) const {
-        return ((own_ || table_) && i == 0) || (cutter_ && i == 1) || ((smith_ || loom_) && i == 3) || ((grind_ || anvil_ || cartography_) && i == 2);
+        return ((own_ || table_) && i == 0) || (cutter_ && i == 1) || ((smith_ || loom_) && i == 3) || ((grind_ || anvil_ || cartography_ || seller_.value) && i == 2);
     }
     [[nodiscard]] std::size_t result_slot() const { return smith_ || loom_ ? 3 : grind_ || anvil_ || cartography_ ? 2 : cutter_ ? 1 : 0; }
     [[nodiscard]] bool may_place(std::size_t i, ItemStack stack) const {
         if (result(i)) return false;
+        if (mount_ && i < 2) return mounts::fits(ctx_.peek_entity(cart_)->kind, slots_[i].index, stack);
         if (own_ && i >= 5 && i <= 8) return armor_slot(stack.item) == i;
         // A furnace's result slot takes nothing; its fuel slot fuels and buckets.
         if (furnace_ && i == 2) return false;
@@ -438,14 +485,14 @@ public:
         // A piece whose enchantment keeps it on (the curse of binding) stays
         // in its armor slot outside creative mode: no click takes it, swaps it
         // or collects it (client/ench_curses).
-        if (own_ && i >= 5 && i <= 8 && !creative_) {
+        if (((own_ && i >= 5 && i <= 8) || (mount_ && i < 2)) && !creative_) {
             const auto* data = ctx_.data();
             if (data && data->enchanted_with(get(i).components, &enchantments::Effects::prevent_armor_change)) return false;
         }
         return true;
     }
     [[nodiscard]] int max_stack(std::size_t i, ItemStack stack) const {
-        if (own_ && i >= 5 && i <= 8) return 1;
+        if ((own_ && i >= 5 && i <= 8) || (mount_ && i < 2)) return 1;
         if (furnace_ && i == 1 && stack.item == items::bucket) return 1;
         if (brewing_ && i < 3) return 1;
         if (enchant_ && i == 0) return 1;
@@ -502,7 +549,21 @@ public:
         if (stack.empty()) return {};
         const auto original = stack;
         bool moved = false;
-        if (furnace_) {
+        if (mount_) {
+            const auto start = slots_.size() - 36;
+            const auto hotbar = start + 27;
+            if (i < start) moved = move_into(stack, start, slots_.size(), true);
+            else if (get(1).empty() && may_place(1, stack)) moved = move_into(stack, 1, 2, false);
+            else if (get(0).empty() && may_place(0, stack)) moved = move_into(stack, 0, 1, false);
+            else if (start > 2 && move_into(stack, 2, start, false)) moved = true;
+            else if (i < hotbar) moved = move_into(stack, hotbar, slots_.size(), false);
+            else moved = move_into(stack, start, hotbar, false);
+        } else if (seller_.value) {
+            if (i < 2) moved = move_into(stack, 3, 39, false);
+            else if (i == 2) return {};
+            else if (i < 30) moved = move_into(stack, 30, 39, false);
+            else moved = move_into(stack, 3, 30, false);
+        } else if (furnace_) {
             // The result goes to the inventory from the hotbar's end; the
             // input and fuel to the inventory from its start; from the
             // inventory what the furnace cooks goes into its input, a fuel
@@ -658,6 +719,12 @@ public:
         }
         if (!moved) return {};
         set(i, stack);
+        // A quick-move that empties a furnace output also records the
+        // empty remainder. Preserve an imported nonzero value.
+        if (furnace_ && i == 2 && stack.empty() && ctx_.bundle().rules->id == contracts::portal_rules &&
+            !inv_.statistics.group(statistics::crafted).contains("minecraft:air") &&
+            !inv_.statistics.set(ctx_.bundle().protocol, statistics::crafted, "minecraft:air", 0))
+            throw std::logic_error("invalid furnace statistic");
         if (stack.count == original.count) return {};
         return original;
     }
@@ -726,9 +793,11 @@ public:
     [[nodiscard]] bool grid_changed() const { return grid_changed_; }
     // The window slots of the main inventory and the hotbar.
     [[nodiscard]] std::size_t inventory_first() const {
+        if (cart_.value || seller_.value) return container_size_;
         return smith_ || loom_ ? 4 : grind_ || anvil_ || cartography_ ? 3 : cutter_ || enchant_ ? 2 : beacon_ ? 1 : table_ ? 10 : 9;
     }
     [[nodiscard]] std::size_t inventory_end() const {
+        if (cart_.value || seller_.value) return container_size_ + 36;
         return smith_ || loom_ ? 40 : grind_ || anvil_ || cartography_ ? 39 : cutter_ || enchant_ ? 38 : beacon_ ? 37 : table_ ? 46 : 45;
     }
     [[nodiscard]] PlayerInventory& inventory() const { return inv_; }
@@ -759,12 +828,15 @@ private:
     bool brewing_{};
     bool shulker_{};
     bool creative_{};
+    EntityId cart_{}, seller_{};
+    bool mount_{};
     std::optional<BlockPos> block_;
 };
 
-void throw_item(RuleContext& ctx, const contracts::Vec3& position, const contracts::Vec3& velocity, ItemStack stack) {
+void throw_item(RuleContext& ctx, const contracts::Vec3& position, const contracts::Vec3& velocity, ItemStack stack,
+                contracts::PlayerKey thrower = {}) {
     if (stack.empty()) return;
-    spawn_dropped(ctx, contracts::block_of(position), position, velocity, stack, 40);
+    spawn_dropped(ctx, contracts::block_of(position), position, velocity, stack, 40, thrower);
 }
 
 bool same_kind_fits(ItemStack slot, ItemStack stack, bool size_matters) {
@@ -860,8 +932,7 @@ void use_smith(RuleContext& ctx, PlayerInventory& inv) {
     set_smith_result(ctx, inv);
 }
 
-// A grindstone's result was taken: both inputs are used up (the
-// experience it gives is not modeled).
+// Taking a grindstone result uses both inputs and may yield experience.
 void use_grind(RuleContext& ctx, PlayerInventory& inv, std::optional<BlockPos> at) {
     // Experience at the grindstone's center: of the minimum costs i of the
     // inputs' enchantments that were not curses, ceil(i / 2) and a level
@@ -929,6 +1000,23 @@ void record_recipe_used(RuleContext& ctx, const Menu& menu, PlayerInventory& inv
     if (!data) return;
     const auto record = [&](std::uint64_t kind, std::size_t index) {
         ctx.record(TraceKind::recipe_used, {}, inv.player.hi, inv.player.lo, kind << 32 | index);
+        if (ctx.bundle().rules->id != contracts::portal_rules) return;
+        Criterion fact{"minecraft:recipe_crafted"};
+        if (kind == 3) {
+            fact.id = data->smithing[index].id;
+            for (std::size_t i = 0; i < 3; ++i) if (!inv.smith[i].empty()) fact.ingredients.push_back(inv.smith[i]);
+        } else if (kind == 2) {
+            fact.id = data->stonecutting[index].id;
+            fact.ingredients.push_back(inv.cutter[0]);
+        } else {
+            fact.id = data->crafting[index].id;
+            const auto grid = menu.grid();
+            for (std::size_t i = 1; i <= grid.size(); ++i) {
+                const auto& part = player_slot(inv, grid.record(i));
+                if (!part.empty()) fact.ingredients.push_back(part);
+            }
+        }
+        ctx.credit(inv.player, std::move(fact));
     };
     if (menu.smith()) {
         const auto fits = [](const std::optional<recipes::Ingredient>& i, const ItemStack& s) {
@@ -972,15 +1060,40 @@ void click_result(RuleContext& ctx, Menu& menu, const contracts::ContainerClick&
     auto& inv = menu.inventory();
     if (menu.anvil() && !anvil_result_takeable(inv, c.creative)) return;
     const auto made_now = [&] { return menu.get(menu.result_slot()); };
+    // One shift-click or repeated throw can take a whole stack. The
+    // cutter, loom and cartography table sound once for the operation.
+    bool sounded = false;
+    const auto report = [&](contracts::WorkstationUse use, bool once = false) {
+        if (!c.container || ctx.bundle().rules->id != contracts::portal_rules || (once && sounded)) return;
+        ctx.record(TraceKind::workstation_use, *c.container, inv.player.hi, inv.player.lo,
+                   contracts::WorkstationEvent{use}.payload());
+        sounded = true;
+    };
     const auto use = [&] {
+        using Cue = contracts::WorkstationUse;
+        if (menu.own() || menu.table()) {
+            const auto made = made_now();
+            statistics::item(ctx, inv, statistics::crafted, made.item, made.count);
+        }
         record_recipe_used(ctx, menu, inv);
-        if (menu.smith()) use_smith(ctx, inv);
-        else if (menu.grind()) use_grind(ctx, inv, c.container);
-        else if (menu.anvil()) use_anvil(ctx, inv, c.container, c.creative);
-        else if (menu.loom()) use_loom(ctx, inv);
-        else if (menu.cartography()) use_cartography(ctx, inv);
-        else if (menu.cutter()) use_cutter(ctx, inv);
-        else use_grid(ctx, inv, menu.grid(), c);
+        if (menu.smith()) {
+            use_smith(ctx, inv);
+            report(Cue::smith);
+        } else if (menu.grind()) {
+            use_grind(ctx, inv, c.container);
+            report(Cue::grind);
+        } else if (menu.anvil()) {
+            use_anvil(ctx, inv, c.container, c.creative);
+        } else if (menu.loom()) {
+            use_loom(ctx, inv);
+            report(Cue::weave, true);
+        } else if (menu.cartography()) {
+            use_cartography(ctx, inv);
+            report(Cue::map, true);
+        } else if (menu.cutter()) {
+            use_cutter(ctx, inv);
+            report(Cue::cut, true);
+        } else use_grid(ctx, inv, menu.grid(), c);
     };
     // A marked map becomes the new map it makes as it is taken: a cartography
     // table's, and in a crafting grid an extended map (a marked map another
@@ -1032,7 +1145,7 @@ void click_result(RuleContext& ctx, Menu& menu, const contracts::ContainerClick&
     case 4: { // thrown; with button 1, again while the result stays the same item
         if (!menu.cursor().empty()) return;
         for (auto made = made_now(); !made.empty() && made.item == result.item; made = made_now()) {
-            throw_item(ctx, c.drop_position, c.drop_velocity, taken(made, marked()));
+            throw_item(ctx, c.drop_position, c.drop_velocity, taken(made, marked()), c.player);
             use();
             if (c.button != 1) return;
         }
@@ -1080,6 +1193,41 @@ contracts::Result<std::vector<BlockPos>> menu_parts(RuleContext& ctx, std::optio
 }
 
 namespace {
+// Handle bundles before the normal swap or split. A primary click packs
+// either way, with the cursor bag taking priority when both are bags.
+// Extraction requires an empty destination and a secondary click.
+bool bundle_click(RuleContext& ctx, Menu& menu, const contracts::ContainerClick& c,
+                  std::size_t i, const ItemStack& slot, const ItemStack& cursor, bool primary) {
+    if (ctx.bundle().rules->id != contracts::portal_rules || c.mode != 0) return false;
+    const bool selected = c.bundle_index != -1;
+    const bool carried = bundles::enabled(cursor);
+    if (selected && (!cursor.empty() || !bundles::enabled(slot))) return true;
+    if (!carried && !bundles::enabled(slot)) return false;
+    const auto& bag = carried ? cursor : slot;
+    const auto& other = carried ? slot : cursor;
+    if (primary == other.empty()) return false;
+    if (!slot.empty() && !menu.may_pickup(i)) return true;
+    if (!carried && !menu.may_place(i, slot)) return true;
+    const auto result = bundle::edit(ctx, bag, other, c.bundle_index);
+    if (!result) return true;
+    if (result->action != contracts::BundleUse::failed) {
+        if (carried) {
+            if (primary) {
+                menu.take(i, slot.count - result->other.count);
+            } else {
+                if (!menu.may_place(i, result->other) || result->other.count > menu.max_stack(i, result->other)) return true;
+                menu.set(i, result->other);
+            }
+            menu.set_cursor(result->bag);
+        } else {
+            menu.set(i, result->bag);
+            menu.set_cursor(result->other);
+        }
+    }
+    bundle::feedback(ctx, c.player, result->action);
+    return true;
+}
+
 void pickup(RuleContext& ctx, Menu& menu, const contracts::ContainerClick& c, std::int16_t slot, std::uint8_t button) {
     const bool primary = button == 0;
     if (slot == outside) {
@@ -1087,13 +1235,13 @@ void pickup(RuleContext& ctx, Menu& menu, const contracts::ContainerClick& c, st
         if (carried.empty()) return;
         if (primary) {
             menu.set_cursor({});
-            throw_item(ctx, c.drop_position, c.drop_velocity, carried);
+            throw_item(ctx, c.drop_position, c.drop_velocity, carried, c.player);
         } else {
             auto one = carried;
             one.count = 1;
             carried.count = static_cast<std::uint8_t>(carried.count - 1);
             menu.set_cursor(carried);
-            throw_item(ctx, c.drop_position, c.drop_velocity, one);
+            throw_item(ctx, c.drop_position, c.drop_velocity, one, c.player);
         }
         return;
     }
@@ -1101,6 +1249,7 @@ void pickup(RuleContext& ctx, Menu& menu, const contracts::ContainerClick& c, st
     const auto i = static_cast<std::size_t>(slot);
     const auto in_slot = menu.get(i);
     auto carried = menu.cursor();
+    if (bundle_click(ctx, menu, c, i, in_slot, carried, primary)) return;
     if (in_slot.empty()) {
         if (!carried.empty()) menu.set_cursor(menu.insert(i, carried, primary ? carried.count : 1));
         return;
@@ -1123,7 +1272,16 @@ void pickup(RuleContext& ctx, Menu& menu, const contracts::ContainerClick& c, st
 }
 } // namespace
 
-contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const contracts::ContainerClick& c) {
+contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const contracts::ContainerClick& c,
+                                                  contracts::EntityId seller) {
+    const auto* owner = ctx.peek_player(c.player);
+    if ((owner ? owner->merchant.read().target : EntityId{}) != seller ||
+        (seller.value && (c.cart.value || c.container || !ctx.peek_entity(seller) ||
+                          !ctx.peek_entity(seller)->merchant_actor())))
+        return std::unexpected(contracts::ErrorCode::not_usable);
+    if (c.cart.value && (c.container || (!cart::accessible(ctx, c.player, c.cart, false, c.creative) &&
+                                          !mounts::accessible(ctx, c.player, c.cart, c.creative))))
+        return std::unexpected(contracts::ErrorCode::not_usable);
     // A lectern's window has one slot, its book: a click takes it onto the
     // cursor, a number key into an empty hotbar slot, a throw out of the
     // window (client/lectern); nothing else moves it.
@@ -1150,9 +1308,9 @@ contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const cont
     auto parts = menu_parts(ctx, c.container);
     if (!parts) return std::unexpected(parts.error());
     if (c.mode > 6) return std::unexpected(contracts::ErrorCode::invalid_argument);
-    return [&ctx, c, parts = std::move(*parts)] {
+    return [&ctx, c, seller, parts = std::move(*parts)] {
         auto& inv = ctx.player(c.player);
-        Menu menu(ctx, inv, parts, c.creative);
+        Menu menu(ctx, inv, parts, c.creative, c.cart, seller);
         if (c.slot != outside && !menu.valid(c.slot) && !(c.mode == 5 && (c.button & 3) != 1)) return;
         // The grid's result follows a click that changed the grid, and only
         // such a click: a recipe the player no longer knows makes it until
@@ -1238,7 +1396,8 @@ contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const cont
             return;
         }
         if (c.slot >= 0 && menu.result(static_cast<std::size_t>(c.slot)) && c.mode != 3 && c.mode != 6) {
-            click_result(ctx, menu, c);
+            // A trade must validate and debit both inputs atomically.
+            if (!seller.value) click_result(ctx, menu, c);
             return;
         }
         switch (c.mode) {
@@ -1316,11 +1475,11 @@ contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const cont
             const auto i = static_cast<std::size_t>(c.slot);
             const int count = c.button == 0 ? 1 : menu.get(i).count;
             auto thrown = menu.take(i, count);
-            throw_item(ctx, c.drop_position, c.drop_velocity, thrown);
+            throw_item(ctx, c.drop_position, c.drop_velocity, thrown, c.player);
             if (c.button == 1)
                 while (!thrown.empty() && menu.get(i).same_kind(thrown)) {
                     thrown = menu.take(i, count);
-                    throw_item(ctx, c.drop_position, c.drop_velocity, thrown);
+                    throw_item(ctx, c.drop_position, c.drop_velocity, thrown, c.player);
                 }
             break;
         }
@@ -1617,7 +1776,26 @@ contracts::Result<std::function<void()>> plan_place_recipe(RuleContext& ctx, con
 }
 
 contracts::Result<std::function<void()>> plan_close(RuleContext& ctx, const contracts::CloseContainer& c) {
-    (void)ctx;
+    if (const auto* inv = ctx.peek_player(c.player); inv && inv->merchant.read().open() && (c.container || c.cart.value))
+        return std::unexpected(contracts::ErrorCode::not_usable);
+    // A broken cart or one that rolled out of range still has to return
+    // the cursor. The cart itself is never written by a close command.
+    if (c.cart.value) {
+        const auto* player = ctx.peek_player(c.player);
+        if (ctx.bundle().rules->id != contracts::portal_rules || !player || !player->avatar ||
+            c.container || c.drop || player->viewing)
+            return std::unexpected(contracts::ErrorCode::not_usable);
+        return [&ctx, c] {
+            auto& inv = ctx.player(c.player);
+            reset_drag(inv);
+            if (inv.cursor.empty()) return;
+            const auto held = inv.cursor;
+            inv.cursor = {};
+            record_slot(ctx, inv, player_slots);
+            const auto rest = add_to_player(ctx, inv, held, contracts::hotbar_first);
+            throw_item(ctx, c.drop_position, c.drop_velocity, rest);
+        };
+    }
     return [&ctx, c] {
         auto& inv = ctx.player(c.player);
         reset_drag(inv);
@@ -1638,6 +1816,17 @@ contracts::Result<std::function<void()>> plan_close(RuleContext& ctx, const cont
             throw_item(ctx, c.drop_position, c.drop_velocity, put_back(carried));
         };
         if (c.drop) carried_out();
+        if (const auto& session = inv.merchant.read(); session.open()) {
+            // A customer can outlive the villager or the loaded column.
+            // Refund the actual inputs, never the projected third slot.
+            const auto* merchant = ctx.peek_entity(session.target);
+            const auto cell = contracts::block_of(merchant ? merchant->position : c.drop_position);
+            const auto id = session.target;
+            for (auto slot : session.payment)
+                if (!slot.empty()) throw_item(ctx, c.drop_position, c.drop_velocity, put_back(std::move(slot)));
+            inv.merchant = {};
+            ctx.record(TraceKind::merchant_closed, cell, c.player.hi, c.player.lo, id.value);
+        }
         for (const auto grid : {own_grid, table_grid})
             for (std::size_t k = 1; k <= grid.size(); ++k) {
                 auto& slot = player_slot(inv, grid.record(k));
@@ -1724,6 +1913,8 @@ contracts::Result<std::function<void()>> plan_death(RuleContext& ctx, const cont
         for (std::uint8_t s = 9; s < contracts::hotbar_first; ++s) order.push_back(s);
         for (std::uint8_t s = 8; s >= 5; --s) order.push_back(s);
         order.push_back(contracts::offhand_slot);
+        for (std::uint8_t i = 0; i < inv.extra_equipment.size(); ++i)
+            if (!inv.extra_equipment[i].empty()) order.push_back(contracts::extra_equipment_first + i);
         std::size_t n = 0;
         // A stack whose enchantment makes it vanish (the curse of vanishing;
         // not one stored in a book or carried inside a shulker box or bundle)
@@ -1734,7 +1925,8 @@ contracts::Result<std::function<void()>> plan_death(RuleContext& ctx, const cont
             return data && data->enchanted_with(stack.components, &enchantments::Effects::prevent_equipment_drop);
         };
         for (const auto s : order) {
-            auto& slot = inv.slots[s];
+            auto& slot = s >= contracts::extra_equipment_first
+                ? inv.extra_equipment[s - contracts::extra_equipment_first] : inv.slots[s];
             if (slot.empty()) continue;
             const auto stack = slot;
             slot = {};

@@ -16,11 +16,15 @@ double arrow_margin(const RuleContext& ctx, const Entity& arrow) noexcept {
 }
 
 std::optional<double> arrow_intersection(const Entity& arrow, physics::Aabb target, double margin) noexcept {
+    return segment_entry(arrow.position, arrow.velocity, target, margin);
+}
+
+std::optional<double> segment_entry(Vec3 origin, Vec3 delta, physics::Aabb target, double margin) noexcept {
     // Only entering faces count. An arrow already inside has no such
     // crossing on this segment. Allow edge roundoff on the other axes.
     constexpr double tolerance = 1e-7;
-    const auto [x, y, z] = arrow.position;
-    const auto [dx, dy, dz] = arrow.velocity;
+    const auto [x, y, z] = origin;
+    const auto [dx, dy, dz] = delta;
     const std::array p{x, y, z}, v{dx, dy, dz};
     const std::array lo{target.min_x - margin, target.min_y - margin, target.min_z - margin};
     const std::array hi{target.max_x + margin, target.max_y + margin, target.max_z + margin};
@@ -47,7 +51,11 @@ int roll_arrow_damage(Entity& arrow) {
     const auto [x, y, z] = arrow.velocity;
     const auto speed = static_cast<float>(std::sqrt(x * x + y * y + z * z));
     const float scale = shot.power ? 2.5f + shot.power * 0.5f : 2.0f;
-    const auto base = static_cast<int>(std::ceil(speed * scale));
+    // Skeletons roll a base and summons can specify it. Keep float
+    // multiplication for historic player and dispenser records.
+    const auto base = shot.mob || (shot.ownerless && arrow.arrow_damage() != 2.)
+                        ? static_cast<int>(std::ceil(speed * (arrow.arrow_damage() + (scale - 2.f))))
+                        : static_cast<int>(std::ceil(speed * scale));
     if (!shot.critical) return base;
     auto rng = own_random(arrow);
     const auto bonus = rng.next_int(base / 2 + 2);

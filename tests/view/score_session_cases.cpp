@@ -63,6 +63,30 @@ CIRCUIT_TEST("live score commands publish the committed prefix to their requeste
     }
 }
 
+CIRCUIT_TEST("entity removals interleave with writes to old UUID holders in one HUD publication") {
+    using M = ScoreMutation;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host host(version, portal_rules, nullptr, 0, true);
+        host.join();
+        host.tick();
+        host.tick({SpawnItem{{3.5, 6., 3.5}, {}, {items::stone, 1}}, SpawnItem{{9.5, 6., 4.5}, {}, {items::coal, 1}},
+                   M{M::Create{"S", ""}}, M{M::Display{1, "S"}}});
+        const auto first = host.engine->appearance(avatar::level, {1})->uuid.text();
+        const auto second = host.engine->appearance(avatar::level, {2})->uuid.text();
+        packets(host);
+        host.tick({M{M::Set{{first, "S"}, 3}}, RemoveEntity{{1}}, M{M::Add{{first, "S"}, 1}},
+                   M{M::Set{{second, "S"}, 3}}, RemoveEntity{{2}}, M{M::Add{{second, "S"}, 7}}});
+        const server::ScoreWire wire(host.bundle.protocol);
+        const Frames expected{wire.score({first, "S"}, 3), wire.reset(first, {}), wire.score({first, "S"}, 1),
+                              wire.score({second, "S"}, 3), wire.reset(second, {}), wire.score({second, "S"}, 7)};
+        require(packets(host) == expected, "same UUID can acquire a new score after death");
+        host.command("scoreboard players get " + first + " S");
+        host.tick();
+        require(host.selected({host.packet("system_chat")}) ==
+                Frames{host.wire.system_chat(protocol::nbt::text(first + " has 1 [S]"))}, "the live HUD kept the later row");
+    }
+}
+
 CIRCUIT_TEST("score responses belong to a connection generation while the mutation survives its departure") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host host(version, portal_rules, nullptr, 0, true);

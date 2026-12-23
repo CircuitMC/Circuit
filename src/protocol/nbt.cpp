@@ -216,6 +216,7 @@ struct Decoder {
     Reader& r;
     Limits limits;
     std::size_t start;
+    std::size_t tags{};
 
     bool over() const { return r.position_in_input() - start > limits.max_bytes; }
 
@@ -238,7 +239,8 @@ struct Decoder {
     }
 
     Decoded<Tag> payload(TagType type, std::size_t depth) {
-        if (depth > limits.max_depth) return std::unexpected(CodecError::too_large);
+        if (depth > limits.max_depth || tags == limits.max_tags) return std::unexpected(CodecError::too_large);
+        ++tags;
         if (over()) return std::unexpected(CodecError::too_large);
         const auto fail = [](CodecError e) { return std::unexpected(e); };
         switch (type) {
@@ -271,6 +273,7 @@ struct Decoder {
             const auto n = count(1);
             if (!n) return fail(n.error());
             if (*element == 0 && *n > 0) return fail(CodecError::malformed);
+            if (*n > limits.max_tags - tags) return fail(CodecError::too_large);
             auto list = Tag::list(static_cast<TagType>(*element));
             for (std::size_t i = 0; i < *n; ++i) {
                 auto item = payload(static_cast<TagType>(*element), depth + 1);
@@ -286,6 +289,7 @@ struct Decoder {
                 if (!t) return fail(t.error());
                 if (*t == 0) return c;
                 if (*t > 12) return fail(CodecError::malformed);
+                if (c.keys().size() >= limits.max_fields || tags == limits.max_tags) return fail(CodecError::too_large);
                 auto key = string();
                 if (!key) return fail(key.error());
                 auto value = payload(static_cast<TagType>(*t), depth + 1);

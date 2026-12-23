@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../gameplay/boat.hpp"
+#include "../gameplay/wall_mount.hpp"
+#include "../gameplay/player_section.hpp"
 #include "strict_world.hpp"
+#include "../gameplay/village_site.hpp"
+#include "../gameplay/monster_spawn.hpp"
 #include <circuit/gameplay/biome_zoom.hpp>
 #include <algorithm>
 #include "../gameplay/player_travel.hpp"
@@ -36,6 +41,26 @@ BlockEntity* StrictLevel::find(BlockPos pos) {
     return nullptr;
 }
 
+std::vector<BlockPos> StrictWorld::vibration_listeners(BlockPos at) {
+    std::vector<BlockPos> out;
+    const auto center = chunk_of(at);
+    auto& store = active().store;
+    for (int x = center.x - 1; x <= center.x + 1; ++x)
+        for (int z = center.z - 1; z <= center.z + 1; ++z) {
+            const ChunkPos column{x, z};
+            if (!store.generation(column)) continue;
+            const auto* data = store.payload(column);
+            if (!data) continue;
+            for (const auto& [p, block] : data->block_entities) {
+                if (!block->sensor && !block->shrieker && !block->catalyst) continue;
+                if (std::abs(std::int64_t(p.y) - at.y) <= 16 && std::abs(std::int64_t(p.x) - at.x) <= 16 &&
+                    std::abs(std::int64_t(p.z) - at.z) <= 16) out.push_back(p);
+            }
+        }
+    std::ranges::sort(out);
+    return out;
+}
+
 void StrictWorld::root(Phase next, std::uint64_t index) {
     phase = next;
     phase_level = dimension();
@@ -60,27 +85,46 @@ std::uint32_t StrictWorld::record(contracts::TraceKind kind, BlockPos pos, std::
     return sequence++;
 }
 
+void StrictWorld::attach_equipment(contracts::DispensedEquipment worn) {
+    fitted.emplace(records.back().key, std::move(worn));
+}
+void StrictWorld::attach_loot(contracts::ItemStack item) {
+    granted.emplace(records.back().key, std::move(item));
+}
+
+void StrictWorld::attach_protection(gameplay::food::Protection activation) {
+    protections.emplace(records.back().key, std::move(activation));
+}
+
 std::string_view StrictWorld::biome_at(BlockPos pos) const {
-    if (!contracts::within_border(pos) || !world().contains_y(pos.y)) return {};
+    return biome_at(dimension(), pos);
+}
+
+std::string_view StrictWorld::biome_at(DimensionId id, BlockPos pos) const {
+    const auto& shape = bundle().shape(id);
+    if (!contracts::within_border(pos) || !shape.contains_y(pos.y)) return {};
     const auto q = gameplay::biome_zoom::sample(biome_seed, pos);
     const ChunkPos chunk{q.x >> 2, q.z >> 2};
-    const auto y = std::clamp(q.y - world().min_y / 4, 0, world().height / 4 - 1);
+    const auto y = std::clamp(q.y - shape.min_y / 4, 0, shape.height / 4 - 1);
     const auto index = static_cast<std::size_t>(16 * y + 4 * (q.z & 3) + (q.x & 3));
 #ifdef CIRCUIT_BENCH_RESOURCES
-    if (auto* r = bench::Resources::active) r->request({dimension(), chunk}, r->reads);
+    if (auto* r = bench::Resources::active) r->request({id, chunk}, r->reads);
 #endif
     // The selected quart can belong to a neighboring column. Inspect
     // its saved palette even when its block payload is not ticking.
-    if (const auto* saved = active().store.record(chunk); saved && saved->biomes) {
+    if (const auto* saved = level(id).store.record(chunk); saved && saved->biomes) {
         const auto cells = saved->biomes.cells();
         return saved->biomes.palette()[cells.empty() ? 0 : cells[index]];
     }
-    if (dimension() == DimensionId::the_nether) return "minecraft:nether_wastes";
-    if (dimension() == DimensionId::the_end) return "minecraft:the_end";
-    if (!spatial || !spatial->biomes()) return flat_biome;
+    const auto* profile = spatial ? spatial->select(id) : nullptr;
+    if (!profile || !profile->biomes()) {
+        if (id == DimensionId::the_nether) return "minecraft:nether_wastes";
+        if (id == DimensionId::the_end) return "minecraft:the_end";
+        return flat_biome;
+    }
     if (!contracts::within_border(BlockPos{chunk.x * 16, 0, chunk.z * 16})) return {};
-    const auto& source = spatial->biomes();
-    return source->palette()[source->column(chunk)[index]];
+    const auto& source = profile->biomes();
+    return source->palette()[source->cell(chunk, index)];
 }
 
 BlockState StrictWorld::load_block(BlockPos pos) {
@@ -117,6 +161,12 @@ std::uint8_t StrictWorld::light(BlockPos pos) {
 }
 std::uint8_t StrictWorld::sky_light(BlockPos pos) { return sample(dimension(), pos).second; }
 std::uint8_t StrictWorld::block_light(BlockPos pos) { return sample(dimension(), pos).first; }
+bool StrictWorld::spawn_light_ready(ChunkPos pos) const {
+    const auto& source = light_source(dimension());
+    const auto previous = [&](ChunkPos p) { return source.loaded(p); };
+    const auto loaded = [&](ChunkPos p) { return active().loaded.contains(p); };
+    return loaded(pos) && gameplay::spawning::has_spawn_light(pos, previous, loaded);
+}
 
 bool StrictWorld::player_near(ChunkPos chunk) { return gameplay::player_near(active().players, chunk); }
 
@@ -242,17 +292,40 @@ std::vector<EntityId> StrictWorld::entities_in_cells(BlockPos low, BlockPos high
     return result;
 }
 
+std::vector<EntityId> StrictWorld::warden_listeners(BlockPos low, BlockPos high) {
+    std::vector<EntityId> result;
+    const auto& level = active();
+    for (const auto id : level.wardens) {
+        const auto* e = level.find(id);
+        if (!e) continue;
+        const auto p = block_of(e->position);
+        if (p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y && p.z >= low.z && p.z <= high.z)
+            result.push_back(id);
+    }
+    return result;
+}
+
 EntityId StrictWorld::spawn_entity(const Entity& prototype) {
+    return enter_entity(prototype, false);
+}
+
+EntityId StrictWorld::enter_entity(const Entity& prototype, bool returning) {
     if (header.next_entity_id == UINT64_MAX) throw std::overflow_error("strict: entity ids exhausted");
     auto& lv = active();
     const auto c = owner(prototype);
     auto& entries = lv.store.entities(c);
     auto& e = *entries.emplace_back(std::make_unique<Entity>(prototype));
     e.assign_spawn_id({header.next_entity_id});
-    if (identities) e.uuid = identities->birth(e.id);
+    gameplay::detail::order_mob(lv.players, lv.section_occupants(), e, e.position, true);
+    if (identities && !returning) e.uuid = identities->birth(e.id);
     appearances.emplace(std::pair{dimension(), e.id}, e);
     ++header.next_entity_id;
     lv.by_id.emplace(e.id, &e);
+    if (e.kind == gameplay::EntityKind::warden) lv.wardens.insert(e.id);
+    if (e.kind == gameplay::EntityKind::fishing_bobber &&
+        !lv.lines.emplace(e.fishing().owner, e.id).second) throw std::logic_error("strict: duplicate fishing line");
+    if (gameplay::indexed_actor(e) && e.uuid != entity::Uuid{} &&
+        !lv.shooters.emplace(e.uuid, e.id).second) throw std::logic_error("strict: duplicate shooter identity");
     if (e.kind == gameplay::EntityKind::ender_pearl) lv.pearls.insert(e.id);
     lv.update_activity(c);
     return e.id;
@@ -275,6 +348,7 @@ void StrictWorld::relocate_entity(EntityId id, contracts::Vec3 position) {
         lv.update_activity(to);
     }
     lv.store.touch(to);
+    gameplay::detail::order_mob(lv.players, lv.section_occupants(), *e, position);
     e->position = position;
 }
 
@@ -283,11 +357,25 @@ void StrictWorld::remove_entity(EntityId id) {
 }
 
 void StrictWorld::detach_entity(EntityId id, bool release_uuid) {
+    if (release_uuid) gameplay::detail::walls::removed(*this, id);
+    gameplay::detail::boats::removed(*this, id);
     auto& lv = active();
     auto node = lv.by_id.extract(id);
     if (!node) return;
-    if (identities && release_uuid) identities->remove(node.mapped()->uuid);
+    if (release_uuid) {
+        const auto uuid = node.mapped()->uuid;
+        if (identities) identities->remove(uuid);
+        if (scoreboard.forget_entity(uuid)) {
+            const auto preceding = score_updates.size() + boss_updates.size() +
+                                   storage_updates.size() + placement_updates.size();
+            score_releases.emplace_back(preceding, uuid);
+        }
+    }
+    if (node.mapped()->kind == gameplay::EntityKind::warden) lv.wardens.erase(id);
     if (node.mapped()->kind == gameplay::EntityKind::ender_pearl) lv.pearls.erase(id);
+    if (node.mapped()->kind == gameplay::EntityKind::fishing_bobber)
+        lv.lines.erase(node.mapped()->fishing().owner);
+    if (gameplay::indexed_actor(*node.mapped())) lv.shooters.erase(node.mapped()->uuid);
     const auto c = owner(*node.mapped());
     auto& entries = lv.store.entities(c);
     std::erase_if(entries, [id](const auto& e) { return e->id == id; });
@@ -303,6 +391,11 @@ PlayerInventory& StrictWorld::player(PlayerKey key) {
 }
 
 const MapData* StrictWorld::peek_map(std::int32_t id) { return lookup(maps, id); }
+
+void StrictWorld::track_frame(std::int32_t id, gameplay::MapFrame frame, bool remove) {
+    if (auto* chart = lookup(maps, id); chart && chart->dimension == dimension())
+        chart->track_frame(frame, remove);
+}
 
 MapData* StrictWorld::map(std::int32_t id) {
     if (phase != Phase::commands) throw std::logic_error("strict: map edit outside commands");
@@ -331,6 +424,42 @@ std::optional<std::uint8_t> StrictWorld::raised_shield(PlayerKey key) const {
     return pending ? pending->poses.get(key).guard : std::nullopt;
 }
 
+void StrictWorld::disable_guard(PlayerKey key) {
+    if (pending) pending->poses.disable_guard(key);
+}
+
+bool StrictWorld::transport_player(const contracts::PlayerTransport& move, DimensionId target) {
+    if (!pending || block_effects.transports.size() >= 4096 ||
+        !contracts::valid_dimension(static_cast<std::uint8_t>(target))) return false;
+    const auto* inv = peek_player(move.player);
+    if (!inv || !inv->avatar) return false;
+    const auto source = inv->avatar->dimension;
+    auto& old = level(source);
+    auto& next = level(target);
+    auto player = old.players.find(move.player);
+    if (player == old.players.end() || (source != target && next.players.contains(move.player))) return false;
+    const auto from = player->second.position;
+    const auto active_level = dimension();
+    enter(source);
+    const bool ok = gameplay::apply_transport(*this, move, target, pending->poses, pending->hands);
+    enter(active_level);
+    if (!ok) return false;
+    if (move.mode == contracts::PlayerTransport::Mode::teleport) {
+        if (source != target) {
+            auto arrival = next.players.insert(old.players.extract(player));
+            if (!arrival.inserted) throw std::logic_error("duplicate command arrival");
+            player = arrival.position;
+            old.random_order.reset();
+        }
+        gameplay::detail::move_presence(next.players, next.section_occupants(), player->second,
+                                        move.position, source != target);
+        next.random_order.reset();
+        next.last_active = now();
+    }
+    block_effects.transports.push_back({move, from, source, target});
+    return true;
+}
+
 bool StrictWorld::land_pearl(PlayerKey key, contracts::Vec3 to, EntityId id) {
     const auto source = gameplay::detail::pearl_source(*this, key, to, id);
     if (!source) return false;
@@ -349,11 +478,28 @@ bool StrictWorld::land_pearl(PlayerKey key, contracts::Vec3 to, EntityId id) {
         it = moved.position;
         old.random_order.reset();
     }
-    it->second.position = to;
+    gameplay::detail::move_presence(next.players, next.section_occupants(), it->second, to, *source != dest);
     next.random_order.reset();
     next.last_active = header.time;
     gameplay::detail::arrive_by_pearl(*this, key, to, id);
     return true;
+}
+
+void StrictWorld::spectator_status(PlayerKey key, bool spectator) {
+    auto& lv = active();
+    auto& presence = lv.players.at(key);
+    if (presence.spectator != spectator) {
+        presence.spectator = spectator;
+        lv.random_order.reset();
+    }
+}
+
+void StrictWorld::relocate_player(PlayerKey key, contracts::Vec3 to) {
+    auto& lv = active();
+    if (auto it = lv.players.find(key); it != lv.players.end()) {
+        gameplay::detail::move_presence(lv.players, lv.section_occupants(), it->second, to);
+        lv.random_order.reset();
+    }
 }
 
 void StrictWorld::remove_dead_player(PlayerKey key) {
@@ -371,12 +517,19 @@ std::vector<Presence> StrictWorld::presences() {
     return players;
 }
 
+std::vector<BlockPos> StrictWorld::lightning_rods(ChunkPos low, ChunkPos high) const {
+    return active().store.lightning_rods(low, high);
+}
+
+std::vector<BlockPos> StrictWorld::village_sites(ChunkPos low, ChunkPos high) const {
+    return active().store.find_blocks(low, high, gameplay::detail::village::point_of_interest);
+}
+
 std::optional<std::int32_t> StrictWorld::column_top(std::int32_t x, std::int32_t z) {
-    const BlockPos base{x, world().min_y, z};
-    if (!gameplay::in_world(world(), base) || !chunk_generation(chunk_of(base))) return std::nullopt;
-    for (int y = base.y + world().height - 1; y >= base.y; --y)
-        if (!block({x, y, z}).is_air()) return y;
-    return base.y - 1;
+#ifdef CIRCUIT_BENCH_RESOURCES
+    if (auto* r = bench::Resources::active) r->request({dimension(), contracts::chunk_of({x, 0, z})}, r->reads);
+#endif
+    return active().store.column_top(x, z);
 }
 
 gameplay::RandomSequence& StrictWorld::random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) {

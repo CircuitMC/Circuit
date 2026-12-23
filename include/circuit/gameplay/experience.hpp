@@ -30,6 +30,9 @@ struct Balance {
     void apply(PlayerInventory& player) const noexcept;
 };
 [[nodiscard]] std::optional<Balance> after_points(const PlayerInventory* player, std::int32_t points) noexcept;
+// Shared by command preflight and the tick owner, including a level
+// change that retains fractional progress at its new denominator.
+[[nodiscard]] std::optional<Balance> command_balance(const PlayerInventory*, const contracts::ChangeExperience&) noexcept;
 
 // Gives a player experience points: the progress grows by the points over
 // what the level needs, in single precision; each whole level carries what
@@ -56,10 +59,9 @@ constexpr std::int32_t level_reached(std::int32_t before, std::int32_t after, bo
     return next <= after ? static_cast<std::int32_t>(next) : 0;
 }
 
-// The player's enchantment seed, which an enchanting table's offers draw
-// from: its own once enchanting changed it (`xp_seed`), else one Circuit
-// derives from the player (the official servers draw a new player's at
-// random).
+// Earlier replay rules derive an initial seed from the player key.
+// In v15 the persisted signed value is authoritative, including zero.
 std::int32_t enchantment_seed(const PlayerInventory& player) noexcept;
+std::int32_t enchantment_seed(const PlayerInventory& player, const contracts::VersionBundle& bundle) noexcept;
 
 } // namespace circuit::gameplay::experience

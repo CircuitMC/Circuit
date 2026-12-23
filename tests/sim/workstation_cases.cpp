@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../oracle/oracle_engine.hpp"
+#include "../support/check.hpp"
+#include "../support/scenario.hpp"
+#include <circuit/contracts/workstation.hpp>
+#include <circuit/gameplay/game_data.hpp>
+#include <circuit/gameplay/items.hpp>
+#include <circuit/runtime/strict.hpp>
+
+namespace circuit::test {
+namespace {
+constexpr BlockPos bench{3, 2, 1};
+constexpr PlayerKey maker{5, 11};
+
+ContainerClick shift_result(std::int16_t slot, bool creative = false) {
+    return {maker, bench, slot, 0, 1, creative, {}, {}};
+}
+
+struct Workshop {
+    const VersionBundle& bundle;
+    std::unique_ptr<runtime::Engine> strict, reference;
+    Admissions admissions;
+    std::vector<WorkstationEvent> cues;
+
+    Workshop(const char* version, std::string_view rules) : bundle(**BundleRegistry::select_for_replay(version, rules)) {
+        auto data = std::make_shared<GameData>();
+        data->stonecutting.push_back({"test:slabs", {{items::stone}}, {items::stone_slab, 2}});
+        data->repair_materials[items::iron_pickaxe] = {items::iron_ingot};
+        data->repair_cost_of = [](const ComponentPatch&) { return 0; };
+        data->enchantments_of = [](const ComponentPatch&, bool) {
+            return std::vector<std::pair<std::uint32_t, std::int32_t>>{};
+        };
+        data->with_enchantments = [](const ComponentPatch& patch, bool, const auto&, bool, std::int32_t) { return patch; };
+        data->with_custom_name = [](const ComponentPatch& patch, const auto&) { return patch; };
+        WorldDump seed;
+        seed.next_entity_id = 1;
+        seed.entity_namespace = entity::Uuid{3, 55};
+        runtime::EngineOptions options;
+        options.data = std::move(data);
+        strict = runtime::strict_engine_factory()(bundle, 79, options, &seed);
+        reference = oracle::oracle_engine_factory()(bundle, 79, options, &seed);
+        step({ticket(8, {}, 0)});
+        step({place({3, 1, 1}, blocks::stone())});
+    }
+
+    void step(std::vector<CommandBody> input) {
+        const auto actions = admissions(std::move(input));
+        strict->advance(actions);
+        reference->advance(actions);
+        require(strict->dump() == reference->dump() && strict->trace() == reference->trace() &&
+                strict->events() == reference->events() && strict->changes() == reference->changes() &&
+                strict->persistence() == reference->persistence(), "same workshop, inventory, trace and changes");
+        cues.clear();
+        for (const auto& e : strict->events()) {
+            if (e.kind != TraceKind::workstation_use) continue;
+            require(e.pos == bench && e.dimension == DimensionId::overworld &&
+                    PlayerKey{e.a, e.b} == maker && workstation_data(e).has_value(), "station, player and payload");
+            cues.push_back(*workstation_data(e));
+        }
+    }
+    PlayerInventory state() const { return strict->player(maker).value(); }
+};
+
+CIRCUIT_TEST("workstation feedback follows a take and excludes rejected inventory moves and legacy commands") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto rules : {portal_rules, player_rules}) {
+            Workshop w(version, rules);
+            w.step({place(bench, registry_block("stonecutter")), SetPlayerSlot{maker, 9, {items::stone, 3}},
+                    shift_result(1), shift_result(2), ContainerButton{maker, bench, 0}});
+            require(w.cues.empty() && w.state().cutter[1] == ItemStack{items::stone_slab, 2}, "selection is silent");
+            std::vector<CommandBody> fill;
+            for (std::uint8_t i = 9; i <= 44; ++i) fill.push_back(SetPlayerSlot{maker, i, {items::dirt, 64}});
+            fill.push_back(shift_result(1));
+            w.step(std::move(fill));
+            require(w.cues.empty() && w.state().cutter[0].count == 3, "no room leaves every input in place");
+            w.step({SetPlayerSlot{maker, 44, {}}, shift_result(1), shift_result(1)});
+            require(w.state().slots[44] == ItemStack{items::stone_slab, 6} && w.state().cutter[0].empty(),
+                    "one click makes all three, the next has no result");
+            if (rules == portal_rules)
+                require(w.cues == std::vector{WorkstationEvent{WorkstationUse::cut}}, "one cutter cue");
+            else
+                require(w.cues.empty(), "prior replay rules do not acquire menu cues");
+        }
+    }
+}
+
+CIRCUIT_TEST("workstation anvil feedback distinguishes a refused repair, a creative repair and final wear") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Workshop w(version, portal_rules);
+        const auto load = [&] {
+            w.step({SetPlayerSlot{maker, 9, {items::iron_pickaxe, 1, 1}}, SetPlayerSlot{maker, 10, {items::iron_ingot, 1}},
+                    shift_result(3), shift_result(4)});
+            require(w.cues.empty() && w.state().anvil_cost == 1, "repair preview");
+        };
+        w.step({place(bench, registry_block("damaged_anvil"))});
+        load();
+        w.step({shift_result(2)});
+        require(w.cues.empty() && !w.state().anvil[2].empty(), "no levels");
+        w.step({shift_result(2, true)});
+        require(w.cues == std::vector{WorkstationEvent{WorkstationUse::forge}} &&
+                w.state().anvil[2].empty() && w.state().xp_level == 0, "creative use cannot wear the anvil");
+        w.step({ChangeExperience{maker, 100, true, true}});
+        bool broken = false;
+        for (int i = 0; i < 64 && !broken; ++i) {
+            load();
+            w.step({SetPlayerSlot{maker, 44, {}}, shift_result(2)});
+            broken = w.strict->block(DimensionId::overworld, bench) == blocks::air();
+            const auto expected = broken ? WorkstationUse::break_anvil : WorkstationUse::forge;
+            require(w.cues == std::vector{WorkstationEvent{expected}} && w.state().xp_level == 99 - i,
+                    "one level and exactly one wear-dependent cue");
+        }
+        require(broken, "seeded final repair breaks the damaged anvil");
+    }
+}
+} // namespace
+} // namespace circuit::test

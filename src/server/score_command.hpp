@@ -2,7 +2,10 @@
 #pragma once
 #include "scoreboard.hpp"
 #include "command_target.hpp"
+#include <functional>
 #include <vector>
+
+namespace circuit::protocol { class ContentTables; }
 
 namespace circuit::server {
 
@@ -14,6 +17,13 @@ struct ScoreSource {
     std::optional<contracts::Vec3> origin{}; // separate from the actor after execute as or at
     const Scoreboard* scores{}; // optional committed or function-local selector snapshot
     std::optional<contracts::DimensionId> dimension{}; // origin can be in another world than the actor
+    // Only an entity-aware host can supply persistent score holders.
+    // The names remain valid for the whole parse. Nullopt delegates a
+    // player selector while an empty vector never falls back to a player.
+    using Holders = std::optional<std::vector<std::string_view>>;
+    using Resolver = std::function<Holders(std::string_view, bool multiple)>;
+    const Resolver* entities{};
+    std::int32_t protocol{769};
 };
 
 struct ScoreReply {
@@ -24,7 +34,7 @@ struct ScoreReply {
 };
 
 struct ScoreQuery {
-    enum Kind { objectives, holders, holder_scores, get } kind{};
+    enum Kind { objectives, holders, holder_scores, get, team_list, team_roster } kind{};
     std::string holder{}, objective{};
 };
 
@@ -49,7 +59,7 @@ inline constexpr std::size_t max_score_targets = 4096;
 // The caller supplies an upper bound on earlier unpublished mutations.
 [[nodiscard]] bool fits_score_group(const Scoreboard& board, const ScoreWrites& group, std::uint64_t pending);
 [[nodiscard]] bool valid_score_write(std::string_view command);
-[[nodiscard]] bool valid_score_statement(std::string_view command);
+[[nodiscard]] bool valid_score_statement(std::string_view command, const protocol::ContentTables* tables = nullptr);
 // A nested function needs only the result, never a formatted list.
 [[nodiscard]] ScoreResult score_query_result(const Scoreboard& board, const ScoreQuery& query);
 [[nodiscard]] std::string_view resolve_score_holder(std::string_view holder, ScoreSource source);

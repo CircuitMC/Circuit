@@ -658,4 +658,90 @@ CIRCUIT_TEST("empty secondary columns reject hidden payloads, invalid profiles a
         for (std::size_t tail : {1, 2, 3}) reject(Bytes(valid.begin(), valid.end() - tail));
     }
 }
+
+CIRCUIT_TEST("compact residents keep identity and ownership across waiting, crossing, mining and reversal") {
+    for (auto id : releases) {
+        auto c = initial(id, stone, portal_rules);
+        auto& level = c.state.level(ow);
+        const auto drop = [&](double x, std::uint8_t count) {
+            auto& item = level.entities.emplace_back();
+            item.id = {c.state.next_entity_id++};
+            item.uuid = {19, item.id.value};
+            item.position = {x, 2, 1};
+            item.item().stack = {items::stone, count};
+            item.item().rotation.yaw = 123.5f;
+            item.returns = x < 16 ? 10 : 0;
+        };
+        drop(15.75, 3);
+        drop(16.25, 2);
+        drop(-0.5, 1);
+        MemoryFilesystem disk;
+        const auto first = stage(disk, c, stone);
+        require(first.columns.empty() && !column_files(disk), "one waiting actor and two residents, no terrain files");
+        verify(disk, c, first, 14);
+        const auto full = stage(disk, c, {});
+        require(full.columns.size() == 2, "disabling omission restores separate columns");
+        verify(disk, c, full, 2);
+
+        auto moved = c;
+        moved.state.level(ow).entities.front().position.x = -.25;
+        const auto after = stage(disk, moved, stone);
+        require(after.columns.empty() && after.bytes != first.bytes, "a transfer changes the header only");
+        verify(disk, moved, after, 14);
+
+        const auto original = level.blocks.front();
+        level.blocks.erase(level.blocks.begin());
+        const auto mined = stage(disk, c, stone);
+        require(mined.columns.size() == 1 && mined.columns.contains(left), "the edited column owns its resident");
+        verify(disk, c, mined, 14);
+        level.blocks.insert(level.blocks.begin(), original);
+        std::set<std::string> damaged;
+        const std::set<ChunkKey> dirty{left};
+        const auto back = stage_columns(disk, root, 1, c, mined.columns, &dirty, damaged, stone).value();
+        require(back.columns.empty() && back.bytes == first.bytes, "a reverted edit needs no terrain file");
+        verify(disk, c, back, 14);
+        c.state.level(nether).chunks.push_back({right.pos, 3, ChunkLevel::unloaded, 34, 34, 1});
+        const auto wrapped = stage(disk, c, stone);
+        require(wrapped.columns.empty(), "resident and empty secondary records compose");
+        verify(disk, c, wrapped, 14);
+    }
+}
+
+CIRCUIT_TEST("compact residents require a matching header count, profile, rule set and regenerated owner") {
+    for (auto id : releases) {
+        auto c = initial(id, FlatColumns{}, portal_rules);
+        auto& e = c.state.level(ow).entities.emplace_back();
+        e.id = {c.state.next_entity_id++};
+        e.uuid = {13, 91};
+        e.position = {0.5, 2, 1};
+        e.item().stack = {items::stone, 1};
+        MemoryFilesystem disk;
+        const auto saved = stage(disk, c, FlatColumns{});
+        const auto bytes = [&](const Checkpoint& h, int version, int count) {
+            protocol::Writer w;
+            w.raw(protocol::as_bytes("CIRCGEN")).u8(14).i64(1).prefixed_bytes(encode_header(h, {55}));
+            w.u8(static_cast<std::uint8_t>(version)).varint(count).u16(0).varint(0);
+            return w.take();
+        };
+        const auto valid = bytes(c, 3, 1);
+        require(valid == saved.bytes && saved.columns.empty(), "the resident wrapper has one canonical layout");
+        verify(disk, c, saved, 14);
+        const auto reject = [&](const Bytes& data) {
+            ColumnIndex external;
+            bool unsupported{};
+            std::set<std::string> damaged;
+            require(!load_columns(disk, root, 1, data, 55, external, unsupported, damaged) &&
+                    unsupported && damaged.empty(), "never fall back past invalid resident ownership");
+        };
+        for (int inner : {0, 1, 2, 12, 14, 255}) reject(bytes(c, inner, 1));
+        for (int count : {0, 2, 262145}) reject(bytes(c, 3, count));
+        auto waiting = c;
+        waiting.state.level(ow).entities.front().position.x = 16.25;
+        reject(bytes(waiting, 3, 1));
+        auto legacy = c;
+        legacy.rules_id = player_rules;
+        reject(bytes(legacy, 3, 1));
+        for (std::size_t n = 1; n <= 6; ++n) reject(Bytes(valid.begin(), valid.end() - n));
+    }
+}
 } // namespace

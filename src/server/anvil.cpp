@@ -1,9 +1,38 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "anvil_experiment.hpp"
+#include "anvil_scores.hpp"
 #include "anvil_command_storage.hpp"
+#include "anvil_players.hpp"
+#include "cart_data.hpp"
+#include "../gameplay/boat.hpp"
+#include "../gameplay/mount.hpp"
+#include <circuit/gameplay/entity_bounds.hpp>
 #include "anvil_density.hpp"
+#include "anvil_fight.hpp"
+#include "anvil_pending.hpp"
 #include "anvil_nested.hpp"
+#include "anvil_projectiles.hpp"
 #include "anvil_animals.hpp"
+#include "anvil_locator.hpp"
+#include <circuit/gameplay/spawner.hpp>
+#include <circuit/gameplay/jukebox.hpp>
+#include <circuit/gameplay/decorated_pot.hpp>
+#include <circuit/gameplay/campfire.hpp>
+#include "sign_data.hpp"
+#include "sensor_data.hpp"
+#include "command_data.hpp"
+#include "trial_data.hpp"
+#include "excavation_data.hpp"
+#include "hive_data.hpp"
+#include "heart_data.hpp"
+#include <circuit/gameplay/trial_cell.hpp>
+#include <circuit/gameplay/bonus_chest.hpp>
+#include "anvil_fish.hpp"
+#include "anvil_enderman.hpp"
+#include "anvil_village.hpp"
+#include "anvil_undead.hpp"
+#include "anvil_equipped.hpp"
+#include "anvil_raids.hpp"
 #include "density_preset.hpp"
 #include "potion_components.hpp"
 #include "stew_components.hpp"
@@ -84,13 +113,13 @@ std::expected<void, std::string> write_file(const fs::path& p, std::span<const s
     return {};
 }
 
-enum class NbtFile { general, forced_chunks, random_sequences, flat_biomes, level, scoreboard, command_storage };
+enum class NbtFile { general, forced_chunks, raids, random_sequences, flat_biomes, level, scoreboard, command_storage, player };
 
-// Strict readers require one complete stream. Only chunks.dat requires
-// gzip. Other imports also accept zlib.
+// Strict readers require one complete stream. Player files and chunks.dat
+// require gzip. Other imports also accept zlib.
 std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const std::byte> in, std::size_t max, NbtFile file = NbtFile::general) {
     z_stream z{};
-    if (inflateInit2(&z, file == NbtFile::forced_chunks ? 15 + 16 : 15 + 32) != Z_OK) return std::unexpected("inflate init failed");
+    if (inflateInit2(&z, (file == NbtFile::forced_chunks || file == NbtFile::player) ? 15 + 16 : 15 + 32) != Z_OK) return std::unexpected("inflate init failed");
     std::vector<std::byte> out;
     std::array<std::byte, 65536> buf{};
     z.next_in = reinterpret_cast<Bytef*>(const_cast<std::byte*>(in.data()));
@@ -130,11 +159,12 @@ std::vector<std::byte> gzip(std::span<const std::byte> in) {
     return out;
 }
 
-std::expected<Tag, std::string> parse_nbt(std::span<const std::byte> data, std::size_t max_bytes, NbtFile file = NbtFile::general) {
+std::expected<Tag, std::string> parse_nbt(std::span<const std::byte> data, std::size_t max_bytes,
+                                          NbtFile file = NbtFile::general, bool unique_entity_keys = false) {
     protocol::Reader r(data);
     std::string name;
     const bool unique = file == NbtFile::random_sequences || file == NbtFile::flat_biomes || file == NbtFile::level ||
-                        file == NbtFile::scoreboard;
+                        file == NbtFile::scoreboard || file == NbtFile::raids || unique_entity_keys;
     auto tag = nbt::read_named(r, name, {.max_depth = 512, .max_bytes = max_bytes, .reject_duplicate_keys = unique});
     if (!tag || tag->type() != TagType::compound || (file != NbtFile::general && r.remaining())) return std::unexpected("malformed NBT");
     return std::move(*tag);
@@ -288,7 +318,7 @@ bool inside_world(ChunkPos pos) {
 // Only actual terrain can supply the edge, never another waiting item.
 bool waiting_item(const gameplay::Entity& e, const std::set<ChunkPos>& terrain, const contracts::WorldShape& shape,
                   std::uint64_t time) {
-    if (e.kind != gameplay::EntityKind::item || e.tick_count || e.returns || e.has_item_portal_state() || e.item_owner() ||
+    if (e.kind != gameplay::EntityKind::item || e.tick_count || e.returns || e.has_item_portal_state() || e.item_owner() || e.item_thrower() ||
         gameplay::entity_payload_fault(e) ||
         e.item().age || !gameplay::valid_velocity(e.velocity) || e.piston_tick > time || !contracts::finite(e.piston_push) ||
         std::max({std::abs(e.piston_push.x), std::abs(e.piston_push.y), std::abs(e.piston_push.z)}) > 0.51)
@@ -314,6 +344,75 @@ std::optional<entity::Uuid> source_uuid(const Tag& e, std::string_view field = "
     return entity::Uuid{half(0), half(2)};
 }
 
+// Both releases persist a knot by integer coordinates, without a
+// separate entity record. A missing UUID may resolve after its owner
+// or a different chunk loads. Do not require it in the current region.
+std::optional<gameplay::Leash> read_leash(const Tag& source, const contracts::VersionBundle& bundle) {
+    const auto* raw = source.find("leash");
+    if (!raw || !bundle.rules || bundle.rules->id != contracts::portal_rules) return {};
+    const auto location = [](const Tag& value) -> std::optional<BlockPos> {
+        if (value.type() != TagType::int_array || value.array().size() != 3) return {};
+        const auto axis = [&](unsigned i) { return static_cast<std::int32_t>(value.array()[i]); };
+        return BlockPos{axis(0), axis(1), axis(2)};
+    };
+    gameplay::Leash link;
+    if (raw->type() == TagType::compound && raw->keys().size() == 1) {
+        const auto uuid = source_uuid(*raw);
+        if (!uuid) return {};
+        link.holder = *uuid;
+    } else if (auto cell = location(*raw)) link.fence = *cell;
+    else return {};
+    if (bundle.protocol == 772) {
+        if (const auto* home = source.find("home_pos")) {
+            const bool happy = text(source, "id") == "minecraft:happy_ghast";
+            const auto* radius = child(source, "home_radius", TagType::int_);
+            if (radius && radius->integer() == (happy ? 9 : 5)) {
+                link.home = location(*home);
+                if (!link.home) return {};
+            }
+        }
+    }
+    if (!link.valid()) return {};
+    return link;
+}
+
+void write_leash(Tag& out, const gameplay::Entity& e, const contracts::VersionBundle& bundle) {
+    const auto* link = e.leash();
+    if (!link) return;
+    const auto location = [](BlockPos p) { return Tag::int_array({p.x, p.y, p.z}); };
+    if (link->fence) out.set("leash", location(*link->fence));
+    else {
+        const auto [hi, lo] = link->holder;
+        auto ref = Tag::compound();
+        ref.set("UUID", Tag::int_array({static_cast<std::int32_t>(hi >> 32), static_cast<std::int32_t>(hi),
+                                        static_cast<std::int32_t>(lo >> 32), static_cast<std::int32_t>(lo)}));
+        out.set("leash", std::move(ref));
+    }
+    if (bundle.protocol == 772 && link->home && e.kind != gameplay::EntityKind::happy_ghast &&
+        e.kind != gameplay::EntityKind::boat) {
+        out.set("home_pos", location(*link->home));
+        out.set("home_radius", Tag::int_(5));
+    }
+}
+
+// Owner is an untyped UUID. Resolve only a matching, loaded creature
+// after importing the entire dimension, independent of region order.
+using CastKey = std::pair<entity::Uuid, gameplay::EntityKind>;
+std::set<CastKey> throwers(std::span<const gameplay::Entity> actors) {
+    using enum gameplay::EntityKind;
+    std::set<CastKey> result;
+    if (std::ranges::any_of(actors, [](const auto& e) {
+            return (e.kind == splash || e.kind == snowball) && e.matches_kind() &&
+                   e.throwable_caster() != entity::Uuid{};
+        })) {
+        for (const auto& e : actors) {
+            if (e.kind == witch) result.emplace(e.uuid, splash);
+            if (e.kind == snow_golem) result.emplace(e.uuid, snowball);
+        }
+    }
+    return result;
+}
+
 // ---- region files -----------------------------------------------------------
 
 struct StoredChunk {
@@ -321,9 +420,20 @@ struct StoredChunk {
     Tag root;
 };
 
+// Both forms have already passed the bounded native reader. Re-open the
+// original compound to retain piece-specific data and unfinished terrain.
+Tag saved_structures(std::span<const std::byte> bytes) {
+    protocol::Reader in(bytes);
+    auto root = nbt::read_network(in, {64, bytes.size(), true, 262144, 1024});
+    if (!root || in.remaining() || root->type() != TagType::compound)
+        throw std::logic_error("invalid retained structure data");
+    return std::move(*root);
+}
+
 // Reads every chunk of one region file. Fails on any malformed entry.
 std::expected<std::vector<StoredChunk>, std::string> read_region(const fs::path& file, std::int32_t rx, std::int32_t rz,
-                                                                  std::size_t max_chunk_bytes, NbtFile mode) {
+                                                                  std::size_t max_chunk_bytes, NbtFile mode,
+                                                                  bool unique_entity_keys) {
     auto data = read_file(file, max_region_bytes);
     if (!data) return std::unexpected(data.error());
     const std::span<const std::byte> d(*data);
@@ -355,7 +465,7 @@ std::expected<std::vector<StoredChunk>, std::string> read_region(const fs::path&
         else if (type == 4) return std::unexpected(where + ": LZ4 compression is not supported; save the world with zlib");
         else return std::unexpected(std::format("{}: unsupported compression type {}", where, type));
         if (!raw) return std::unexpected(where + ": " + raw.error());
-        auto root = parse_nbt(*raw, max_chunk_bytes, mode);
+        auto root = parse_nbt(*raw, max_chunk_bytes, mode, unique_entity_keys);
         if (!root) return std::unexpected(where + ": " + root.error());
         out.push_back({pos, std::move(*root)});
     }
@@ -411,7 +521,8 @@ public:
     // already in network form, as a canonical patch; the damage comes apart.
     std::expected<protocol::WirePatch, std::string> patch(const Tag* components,
                                                          std::vector<contracts::ComponentPatch::Added> extra = {},
-                                                         nested::Cursor cursor = {}) const {
+                                                         nested::Cursor cursor = {},
+                                                         PotionForm potion = PotionForm::saved) const {
         nested::Budget root;
         if (!cursor.budget) cursor.budget = &root;
         auto added = std::move(extra);
@@ -430,7 +541,8 @@ public:
                 if (remove) {
                     if ((cursor.depth || layout || key == "minecraft:potion_contents" || key == "minecraft:potion_duration_scale" ||
                          key == "minecraft:suspicious_stew_effects" || key == "minecraft:instrument" ||
-                         key == "minecraft:use_cooldown" || block_predicate_key(codec_->type_name(*type)) ||
+                         key == "minecraft:use_cooldown" || key == "minecraft:damage" ||
+                         block_predicate_key(codec_->type_name(*type)) ||
                          item_metadata::accepts(codec_->type_name(*type))) &&
                         (raw.type() != TagType::compound || !raw.keys().empty()))
                         return std::unexpected(std::format("item component !{} with an invalid removal", key));
@@ -444,7 +556,7 @@ public:
                     if (!value) return std::unexpected(std::format("item component {} with an invalid value", key));
                     added.push_back({*type, std::move(*value)});
                 } else if (key == "minecraft:potion_contents" || key == "minecraft:suspicious_stew_effects") {
-                    auto value = key == "minecraft:potion_contents" ? potion_from_tag(raw, PotionForm::saved)
+                    auto value = key == "minecraft:potion_contents" ? potion_from_tag(raw, potion)
                                                                    : stew_from_tag(raw, StewForm::saved);
                     if (!value) return std::unexpected(std::format("item component {} with an invalid value", key));
                     added.push_back({*type, std::move(*value)});
@@ -460,11 +572,6 @@ public:
                     added.push_back({*type, std::move(*value)});
                 }
             }
-        }
-        if (cursor.depth && damage) {
-            const auto type = codec_->type_id("damage");
-            if (!*damage || !type || std::ranges::find(removed, *type) != removed.end())
-                return std::unexpected("unrepresentable nested item damage");
         }
         // Read back as a client's would be: canonical order and typed fields.
         protocol::Writer w;
@@ -486,11 +593,16 @@ public:
         if (!value) return std::unexpected(value.error());
         return contracts::ComponentPatch::Added{type, std::move(*value)};
     }
+    std::expected<Tag, std::string> map_name(const contracts::Blob& name) const {
+        const auto type = *codec_->type_id("custom_name");
+        return codec_->to_save(type, name.bytes(), ctx_);
+    }
     // Writes a patch back as a save-format component map; an error names a
     // component without a save form yet. custom_name goes to `name` instead
     // when given.
     std::expected<void, std::string> save(const contracts::ComponentPatch& patch, std::optional<std::int32_t> damage, Tag& out,
-                                          std::optional<Tag>* name = nullptr, nested::Cursor cursor = {}) const {
+                                          std::optional<Tag>* name = nullptr, nested::Cursor cursor = {},
+                                          PotionForm potion = PotionForm::saved) const {
         nested::Budget root;
         if (!cursor.budget) cursor.budget = &root;
         if (!patch.empty() && patch.protocol() != codec_->protocol())
@@ -523,7 +635,7 @@ public:
                 continue;
             }
             if (key == "potion_contents" || key == "suspicious_stew_effects") {
-                auto value = key == "potion_contents" ? potion_to_tag(*codec_, patch, a, PotionForm::saved)
+                auto value = key == "potion_contents" ? potion_to_tag(*codec_, patch, a, potion)
                                                         : stew_to_tag(*codec_, patch, a);
                 if (!value) return std::unexpected(std::format("item component minecraft:{} without a lossless save form", key));
                 c.set(std::format("minecraft:{}", key), std::move(*value));
@@ -547,18 +659,18 @@ public:
         const auto mapped = mapping_->item(id);
         if (!mapped) return std::unexpected("item " + id);
         const auto count = integer(item, "count").value_or(1);
-        auto patch = this->patch(item.find("components"), {}, cursor);
+        auto patch = this->patch(item.find("components"), {}, cursor, potion_form(*mapped, true));
         if (!patch) return std::unexpected(patch.error());
         const auto damage = patch->damage;
         contracts::ItemStack s{*mapped, 0, 0, std::move(patch->rest)};
         if (count < 1 || count > contracts::max_stack_size || (!cursor.loose_count && count > gameplay::items::max_stack(s)))
             return std::unexpected(std::format("item stack of {}", count));
         s.count = static_cast<std::uint8_t>(count);
-        // A custom maximum can exceed the width of the stored damage counter.
-        if (damage && (*damage < 0 || *damage > std::numeric_limits<decltype(s.damage)>::max() ||
-                       *damage > gameplay::items::max_damage(s)))
+        // Nested stacks must reproduce the same patch, including the
+        // difference between an explicit zero and an inherited zero.
+        if (!gameplay::items::assign_damage(s, codec_->protocol(), damage) ||
+            (cursor.depth && damage == 0 && gameplay::items::info(s.item)->max_damage))
             return std::unexpected("item component minecraft:damage with an invalid value");
-        s.damage = static_cast<std::uint16_t>(damage.value_or(0));
         return s;
     }
     // The "components" of an item tag for a stack; an error names a
@@ -566,8 +678,9 @@ public:
     std::expected<void, std::string> set_components(Tag& item, const contracts::ItemStack& stack,
                                                      nested::Cursor cursor = {}) const {
         Tag c;
-        const auto damage = stack.damage != 0 ? std::optional<std::int32_t>(stack.damage) : std::nullopt;
-        if (auto ok = save(stack.components, damage, c, nullptr, cursor); !ok)
+        const auto parts = gameplay::items::split_damage(stack);
+        if (!parts) return std::unexpected("item component minecraft:damage with an invalid value");
+        if (auto ok = save(parts->rest, parts->damage, c, nullptr, cursor, potion_form(stack.item, true)); !ok)
             return ok;
         if (!c.keys().empty()) item.set("components", std::move(c));
         return {};
@@ -623,6 +736,160 @@ private:
     std::unordered_map<std::string, std::optional<BlockState>> blocks_;
 };
 
+players::Items player_items(const Content& content) {
+    return {
+        [&](const Tag& item) { return content.stack(item); },
+        [&](const contracts::ItemStack& stack) -> std::expected<Tag, std::string> {
+            auto item = Tag::compound();
+            item.set("id", Tag::string(content.item_name(stack.item)));
+            item.set("count", Tag::int_(stack.count));
+            if (auto ok = content.set_components(item, stack); !ok) return std::unexpected(ok.error());
+            return item;
+        }
+    };
+}
+
+std::expected<protocol::Bytes, std::string> read_player(const fs::path& path, std::size_t max, bool compressed) {
+    auto bytes = read_file(path, std::min<std::size_t>(max, std::numeric_limits<uInt>::max()));
+    if (!bytes || !compressed) return bytes;
+    return inflate_any(*bytes, max, NbtFile::player);
+}
+
+std::expected<void, std::string>
+write_player(const fs::path& path, std::span<const std::byte> bytes, std::size_t max, bool compressed) {
+    if (!compressed) return write_file(path, bytes);
+    if (bytes.size() > std::numeric_limits<uInt>::max()) return std::unexpected("player data exceeds gzip limit");
+    const auto encoded = gzip(bytes);
+    if (encoded.size() > max) return std::unexpected("compressed player data exceeds byte limit");
+    return write_file(path, encoded);
+}
+
+projectiles::Stacks living_stacks(const Content& content) {
+    return {
+        [&](const Tag& item) -> std::optional<contracts::ItemStack> {
+            auto parsed = content.stack(item, {.loose_count = true});
+            if (!parsed) return {};
+            return std::move(*parsed);
+        },
+        [&](const contracts::ItemStack& stack) -> std::optional<Tag> {
+            auto item = Tag::compound();
+            item.set("id", Tag::string(content.item_name(stack.item)));
+            item.set("count", Tag::int_(stack.count));
+            if (!content.set_components(item, stack, {.loose_count = true})) return {};
+            return item;
+        },
+        {}, {}
+    };
+}
+
+projectiles::Stacks projectile_stacks(Content& content) {
+    auto codecs = living_stacks(content);
+    codecs.block = [&](const Tag& state) { return content.block(notation_of(state)); };
+    codecs.state = [&](BlockState state) { return state_tag(content.info(state)); };
+    return codecs;
+}
+
+// Livestock carry one text component and an independent visibility bit.
+// Use the release's component codec in both directions. In particular,
+// a 1.21.4 name has a JSON layer that a 1.21.8 string does not have.
+std::optional<Tag> saved_animal_name(const Content& content, const contracts::ComponentPatch& patch) {
+    if (patch.empty() || !gameplay::AnimalName::valid_text(patch)) return {};
+    Tag extra;
+    std::optional<Tag> name;
+    if (!content.save(patch, std::nullopt, extra, &name) || !name || !extra.keys().empty()) return {};
+    const auto check = content.custom_name(*name);
+    if (!check || *check != patch.added().front()) return {};
+    return name;
+}
+
+bool read_cart(const Content& content, gameplay::Entity& out, const Tag& source, gameplay::CartType type,
+               const contracts::VersionBundle& bundle) {
+    const auto bit = [&](std::string_view key) {
+        const auto* value = source.find(key);
+        return !value || *value == Tag::byte(0) || *value == Tag::byte(1);
+    };
+    const bool boat = out.kind == gameplay::EntityKind::boat;
+    if (!bit("HasTicked") || !bit("FlippedRotation") || !bit("OnGround")) return false;
+    for (const auto key : {"Invulnerable", "NoGravity", "Silent", "Glowing", "CustomNameVisible"})
+        if (!bit(key) || (!boat && integer(source, key).value_or(0))) return false;
+    if (!bit("CustomDisplayTile") || integer(source, "CustomDisplayTile").value_or(0) ||
+        source.find("DisplayState") || (!boat && type != gameplay::CartType::passenger && source.find("Passengers")) || source.find("Tags")) return false;
+    if (boat) {
+        auto& h = out.boat();
+        if (source.find("HasTicked") || source.find("FlippedRotation") || source.find("Type")) return false;
+        if (source.find("Rotation")) {
+            const auto angles = numbers(source, "Rotation", 2);
+            if (!angles || !std::isfinite((*angles)[0]) || !(std::abs((*angles)[1]) <= 90.)) return false;
+            h.yaw = static_cast<float>(std::fmod((*angles)[0], 360.));
+            h.fittings.pitch = static_cast<float>((*angles)[1]);
+        }
+        h.fittings.invulnerable = integer(source, "Invulnerable").value_or(0);
+        h.fittings.silent = integer(source, "Silent").value_or(0);
+        h.fittings.glowing = integer(source, "Glowing").value_or(0);
+        h.fittings.no_gravity = integer(source, "NoGravity").value_or(0);
+        h.fittings.name_visible = integer(source, "CustomNameVisible").value_or(0);
+        const auto fire = integer(source, "Fire").value_or(bundle.protocol == 769 ? -1 : 0);
+        if (fire && !(bundle.protocol == 769 && fire == -1)) return false;
+        h.fittings.fresh_fire = bundle.protocol == 769 && !fire;
+    }
+    contracts::CartSummon raw;
+    if (!cart_data::load(raw, type, source, bundle.protocol, [&](const Tag& item) {
+            return content.stack(item);
+        }, [&](const Tag& tag) -> std::optional<contracts::ComponentPatch> {
+            const auto name = content.custom_name(tag);
+            if (!name) return {};
+            auto patch = content.patch(nullptr, {*name});
+            if (!patch || patch->damage || !saved_animal_name(content, patch->rest)) return {};
+            return std::move(patch->rest);
+        })) return false;
+    if (!boat) {
+        out.minecart().flipped = integer(source, "FlippedRotation").value_or(0) != 0;
+        out.tick_count = integer(source, "HasTicked").value_or(0) != 0;
+    }
+    if (type == gameplay::CartType::passenger && raw.name.empty()) return true;
+    gameplay::CartData data;
+    data.type = type;
+    data.disabled = raw.disabled;
+    data.slots = std::move(raw.slots);
+    if (raw.loot) data.loot = {gameplay::DeferredLoot::Table::named, raw.loot->seed, std::move(raw.loot->table)};
+    data.cage = raw.cage;
+    data.device = raw.device;
+    data.name = std::move(raw.name);
+    out.vehicle_load() = gameplay::CartRecord(std::move(data));
+    return out.supports_cart(bundle);
+}
+
+std::optional<gameplay::Entity> read_animal(const Content& content, const Tag& source, auto&& read_body) {
+    const auto* name = source.find("CustomName");
+    const auto* visible = source.find("CustomNameVisible");
+    if (!name && !visible) return read_body(source);
+    if (visible && *visible != Tag::byte(1)) return {};
+    contracts::ComponentPatch text;
+    if (name) {
+        auto value = content.custom_name(*name);
+        if (!value) return {};
+        auto patch = content.patch(nullptr, {*value});
+        if (!patch || patch->damage) return {};
+        text = std::move(patch->rest);
+        // The 769 codec checks the JSON schema, duplicate keys and
+        // canonical component bytes. Key order can change on export.
+        // For 772 also compare each NBT type and ordered list element.
+        const auto saved = saved_animal_name(content, text);
+        if (!saved || text.added().front() != *value ||
+            (text.protocol() == 772 && nbt::canonical(*saved) != nbt::canonical(*name))) return {};
+    }
+    // The same closed schema checks every remaining field. In particular
+    // an imported name does not imply that a name tag made it persistent.
+    auto body = Tag::compound();
+    for (std::size_t i = 0; i < source.keys().size(); ++i) {
+        const auto& key = source.keys()[i];
+        if (key != "CustomName" && key != "CustomNameVisible") body.set(key, source.items()[i]);
+    }
+    auto actor = read_body(body);
+    if (!actor || !actor->set_animal_name(std::move(text), visible != nullptr)) return {};
+    return actor;
+}
+
 // ---- import -------------------------------------------------------------------
 
 constexpr std::string_view plains = "minecraft:plains";
@@ -652,6 +919,40 @@ bool valid_void_spawn(BlockPos ground, const contracts::WorldShape& world, const
 bool known_biome(const contracts::VersionBundle& bundle, std::string_view id) {
     const auto* registries = synced_registries(bundle.schema.registries);
     return registries && id.starts_with("minecraft:") && registry_index(*registries, "minecraft:worldgen/biome", id).has_value();
+}
+
+std::expected<void, std::string> read_structure_settings(const Tag& gen, gameplay::StructureSettings& out) {
+    if (gen.find("generate_features")) {
+        const auto* flag = child(gen, "generate_features", TagType::byte_);
+        if (!flag || (flag->integer() != 0 && flag->integer() != 1))
+            return std::unexpected("level.dat: invalid structure generation flag");
+        out.generate = flag->integer() != 0;
+    }
+    const auto* dimensions = child(gen, "dimensions", TagType::compound);
+    const auto* level = dimensions ? child(*dimensions, "minecraft:overworld", TagType::compound) : nullptr;
+    const auto* source = level ? child(*level, "generator", TagType::compound) : nullptr;
+    if (!source || text(*source, "type") != "minecraft:flat") return {};
+    const auto* settings = child(*source, "settings", TagType::compound);
+    if (!settings) return {};
+    if (!settings->find("structure_overrides")) {
+        const auto* layers = child(*settings, "layers", TagType::list);
+        // VoidPreset already carries the exact presence bit.
+        out.inherit_flat = layers && !layers->items().empty();
+        return {};
+    }
+    if (const auto* one = child(*settings, "structure_overrides", TagType::string)) {
+        out.scalar = true;
+        out.flat_sets.push_back(one->text());
+        if (!out.valid()) return std::unexpected("level.dat: invalid structure set");
+        return {};
+    }
+    const auto* ids = child(*settings, "structure_overrides", TagType::list);
+    if (!ids || ids->items().size() > gameplay::StructureSettings::max_sets ||
+        (ids->element() != TagType::string && !(ids->element() == TagType::end && ids->items().empty())))
+        return std::unexpected("level.dat: invalid structure set list");
+    for (const auto& id : ids->items()) out.flat_sets.push_back(id.text());
+    if (!out.valid()) return std::unexpected("level.dat: duplicate or invalid structure set");
+    return {};
 }
 
 // For nonempty terrain keep the legacy warning when a reader cannot
@@ -686,8 +987,8 @@ std::expected<void, std::string> read_flat_layers(const Tag& gen, const contract
         };
         if (!flat || !biome || biome->text() != empty_biome || !known_biome(bundle, biome->text()) ||
             !empty_list(layers, TagType::compound) || settings->keys().size() != (explicit_list ? 5u : 4u) ||
-            (explicit_list && !empty_list(structures, TagType::string)) ||
-            !disabled(gen, "generate_features") || !disabled(gen, "bonus_chest") ||
+            (explicit_list && report.structures.flat_sets.empty() && !empty_list(structures, TagType::string)) ||
+            (!report.structures.generate && !disabled(gen, "generate_features")) || (!report.bonus_chest && !disabled(gen, "bonus_chest")) ||
             (!platform && !disabled(*settings, "features")) || !disabled(*settings, "lakes") ||
             (gen.find("seed") && !integer(gen, "seed")))
             return std::unexpected("level.dat: unsupported empty flat generator");
@@ -703,11 +1004,14 @@ std::expected<void, std::string> read_flat_layers(const Tag& gen, const contract
         if (biome->text() != plains) return std::unexpected("level.dat: unsupported generator for a fixed non-plains biome");
         return {};
     };
-    if (settings->keys().size() != 5 || !disabled(gen, "generate_features") || !disabled(gen, "bonus_chest") ||
+    if (settings->keys().size() != (report.structures.inherit_flat ? 4u : 5u) ||
+        (!report.structures.generate && !disabled(gen, "generate_features")) || (!report.bonus_chest && !disabled(gen, "bonus_chest")) ||
         !disabled(*settings, "features") || !disabled(*settings, "lakes"))
         return unsupported();
 
-    if (!structures || !structures->items().empty() || !layers || layers->element() != TagType::compound ||
+    if ((!report.structures.inherit_flat && !report.structures.scalar &&
+         (!structures || structures->items().size() != report.structures.flat_sets.size())) ||
+        !layers || layers->element() != TagType::compound ||
         layers->items().size() > static_cast<std::size_t>(bundle.world.height - 2))
         return unsupported();
     gameplay::FlatLayers result;
@@ -929,12 +1233,12 @@ std::expected<void, std::string> check_forced_chunks(std::span<const ChunkPos> p
 // sets, emitted here in the order observed on both supported releases.
 constexpr std::string_view experiments[]{"minecart_improvements", "redstone_experiments", "trade_rebalance"};
 
-Tag pack_list(std::string_view experiment, bool enabled) {
+Tag pack_list(std::string_view experiment, bool enabled, bool builtin_noise = false) {
     auto list = Tag::list(TagType::string);
     if (enabled) {
         list.push(Tag::string("vanilla"));
         if (!experiment.empty()) list.push(Tag::string(std::string(experiment)));
-    } else if (!experiment.empty()) {
+    } else if (builtin_noise || !experiment.empty()) {
         for (const auto name : experiments)
             if (name != experiment) list.push(Tag::string(std::string(name)));
     }
@@ -994,15 +1298,21 @@ std::expected<void, std::string> check_level_experiment(
     if (!same_members(flags, feature_list(name)))
         return std::unexpected("level.dat: enabled_features conflicts with the selected experiment");
 
-    // Preserve an implicit default. No experimental rule is simulated here.
+    // Missing experimental rules inherit their defaults. Explicit values
+    // must be legal even if the importer can substitute unrelated data.
     if (const auto* rules = level.find("GameRules")) {
         if (rules->type() != TagType::compound) return std::unexpected("level.dat: invalid experimental GameRules");
         for (const auto& rule : bundle.schema.game_rules) {
             if (!rule.experimental) continue;
             const auto* value = rules->find(rule.name);
             if (!value) continue;
-            if (name != "minecart_improvements" || rule.name != "minecartMaxSpeed" || value->type() != TagType::string ||
-                value->text() != std::to_string(rule.default_value))
+            if (!gameplay::game_rule_enabled(rule, name == "minecart_improvements") || value->type() != TagType::string)
+                return std::unexpected(std::format("level.dat: unsupported experimental game rule {}", rule.name));
+            std::int32_t v{};
+            const auto& raw = value->text();
+            const auto [end, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), v);
+            if (ec != std::errc{} || end != raw.data() + raw.size() ||
+                !gameplay::check_game_rule(bundle, {std::string(rule.name), v}, true))
                 return std::unexpected(std::format("level.dat: unsupported experimental game rule {}", rule.name));
         }
     }
@@ -1012,9 +1322,9 @@ std::expected<void, std::string> check_level_experiment(
 // The disk format includes both the selected entity and the weighted
 // alternatives. This profile only represents the same single entry in
 // both places. It does not adopt a payload with extra spawn behavior.
-Tag passive_spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, const contracts::VersionBundle& bundle) {
+Tag spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, const contracts::VersionBundle& bundle) {
     auto subject = Tag::compound();
-    subject.set("id", Tag::string(std::string(gameplay::entity_kind_name(*gameplay::animal_kind(cage.species)))));
+    subject.set("id", Tag::string(std::string(gameplay::entity_kind_name(gameplay::spawner_kind(cage).value()))));
     auto data = Tag::compound();
     data.set("entity", std::move(subject));
     auto choice = Tag::compound();
@@ -1041,15 +1351,14 @@ Tag passive_spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, con
     return tag;
 }
 
-std::optional<contracts::PassiveSpawner> passive_spawner(const Tag& be, BlockPos pos, const contracts::VersionBundle& bundle) {
-    using Kind = contracts::AnimalSpecies;
+std::optional<contracts::PassiveSpawner> read_spawner(const Tag& be, BlockPos pos,
+                                                      const contracts::VersionBundle& bundle, bool mobs) {
     const auto* spawn = child(be, "SpawnData", TagType::compound);
     const auto* subject = spawn ? child(*spawn, "entity", TagType::compound) : nullptr;
     if (!subject) return {};
     const auto id = text(*subject, "id");
     contracts::PassiveSpawner cage;
-    for (auto kind : {Kind::chicken, Kind::cow, Kind::sheep, Kind::pig})
-        if (id && *id == gameplay::entity_kind_name(*gameplay::animal_kind(kind))) cage.species = kind;
+    if (!id || !gameplay::set_spawner_target(cage, *id) || (cage.extended() && !mobs)) return {};
     const auto field = [&](std::string_view key, std::int16_t& value) {
         const auto* tag = child(be, key, TagType::short_);
         if (!tag) return false;
@@ -1060,8 +1369,201 @@ std::optional<contracts::PassiveSpawner> passive_spawner(const Tag& be, BlockPos
         !field("MaxSpawnDelay", cage.max_delay) || !field("SpawnCount", cage.count) ||
         !field("MaxNearbyEntities", cage.nearby) || !field("RequiredPlayerRange", cage.activation_range) ||
         !field("SpawnRange", cage.spawn_range) || !cage.valid()) return {};
-    if (nbt::canonical(be) != nbt::canonical(passive_spawner_tag(pos, cage, bundle))) return {};
+    if (nbt::canonical(be) != nbt::canonical(spawner_tag(pos, cage, bundle))) return {};
     return cage;
+}
+
+bool end_actor_supported(const gameplay::Entity& e, const contracts::VersionBundle& bundle,
+                       contracts::DimensionId dimension) {
+    const auto& shape = bundle.shape(dimension);
+    return bundle.rules && bundle.rules->id == contracts::portal_rules &&
+           (bundle.protocol == 769 || bundle.protocol == 772) &&
+           e.id.value && e.uuid != entity::Uuid{} && e.seeded && e.own_random <= gameplay::LevelRandom::mask &&
+           contracts::within_border(e.position) && e.position.y >= shape.min_y - 131072.0 &&
+           e.position.y < shape.min_y + shape.height + 4096.0 && gameplay::valid_velocity(e.velocity) &&
+           e.fall_distance >= 0 && e.fall_distance <= shape.height + 135168.0 &&
+           (bundle.protocol != 769 || static_cast<float>(e.fall_distance) == e.fall_distance) &&
+           e.air == gameplay::damage::max_air && !e.returns && !e.frozen_ticks && !e.contact.present() &&
+           !e.piston_tick && e.piston_push == contracts::Vec3{} && !gameplay::entity_payload_fault(e);
+}
+
+Tag end_actor_id(entity::Uuid id) {
+    const auto [hi, lo] = id;
+    return Tag::int_array({static_cast<std::int32_t>(hi >> 32), static_cast<std::int32_t>(hi),
+                           static_cast<std::int32_t>(lo >> 32), static_cast<std::int32_t>(lo)});
+}
+
+Tag end_actor_tag(const gameplay::Entity& e, const contracts::VersionBundle& bundle, std::string name,
+                  float yaw, float pitch, bool invulnerable) {
+    const auto vec = [](contracts::Vec3 v) {
+        auto list = Tag::list(TagType::double_);
+        for (const auto n : {v.x, v.y, v.z}) list.push(Tag::double_(n));
+        return list;
+    };
+    auto record = Tag::compound();
+    record.set("id", Tag::string(std::move(name)));
+    record.set("UUID", end_actor_id(e.uuid));
+    record.set("Pos", vec(e.position));
+    record.set("Motion", vec(e.velocity));
+    auto rotation = Tag::list(TagType::float_);
+    rotation.push(Tag::float_(yaw));
+    rotation.push(Tag::float_(pitch));
+    record.set("Rotation", std::move(rotation));
+    record.set("OnGround", Tag::boolean(e.on_ground));
+    if (bundle.protocol == 769) record.set("FallDistance", Tag::float_(static_cast<float>(e.fall_distance)));
+    else record.set("fall_distance", Tag::double_(e.fall_distance));
+    record.set("Fire", Tag::short_(bundle.protocol == 769 && e.kind == gameplay::EntityKind::end_crystal ? -1 : 0));
+    record.set("Air", Tag::short_(gameplay::damage::max_air));
+    record.set("PortalCooldown", Tag::int_(0));
+    record.set("Invulnerable", Tag::boolean(invulnerable));
+    return record;
+}
+
+Tag crystal_tag(const gameplay::Entity& e, const contracts::VersionBundle& bundle) {
+    const auto& gem = e.crystal();
+    auto record = end_actor_tag(e, bundle, "minecraft:end_crystal", gem.yaw, gem.pitch, gem.invulnerable);
+    record.set("ShowBottom", Tag::boolean(gem.bottom));
+    if (gem.beam) record.set("beam_target", Tag::int_array({gem.beam->x, gem.beam->y, gem.beam->z}));
+    return record;
+}
+
+bool read_crystal(const Tag& record, gameplay::Entity& e, contracts::EntityId local, ChunkPos column,
+                  const contracts::VersionBundle& bundle, contracts::DimensionId dimension) {
+    const auto pos = numbers(record, "Pos", 3);
+    const auto motion = numbers(record, "Motion", 3);
+    const auto* angles = record.find("Rotation");
+    const auto rot = angles ? item_rotation(*angles) : std::nullopt;
+    if (!pos || !motion || !rot) return false;
+    e.set_kind(gameplay::EntityKind::end_crystal);
+    e.assign_spawn_id(local);
+    e.own_random = gameplay::LevelRandom(static_cast<std::int64_t>(local.value)).state();
+    e.position = {pos->at(0), pos->at(1), pos->at(2)};
+    e.velocity = {motion->at(0), motion->at(1), motion->at(2)};
+    e.on_ground = integer(record, "OnGround") == 1;
+    e.fall_distance = real(record, bundle.protocol == 769 ? "FallDistance" : "fall_distance").value_or(0);
+    auto& gem = e.crystal();
+    gem.yaw = rot->yaw;
+    gem.pitch = rot->pitch;
+    gem.bottom = integer(record, "ShowBottom") == 1;
+    gem.invulnerable = integer(record, "Invulnerable") == 1;
+    if (const auto* target = record.find("beam_target")) {
+        if (target->type() != TagType::int_array || target->array().size() != 3) return false;
+        const auto& a = target->array();
+        gem.beam = BlockPos{static_cast<int>(a[0]), static_cast<int>(a[1]), static_cast<int>(a[2])};
+    }
+    // A foreign field must not disappear silently on a cold resave.
+    return end_actor_supported(e, bundle, dimension) && contracts::chunk_of(contracts::block_of(e.position)) == column &&
+           nbt::canonical(record) == nbt::canonical(crystal_tag(e, bundle));
+}
+
+Tag dragon_tag(const gameplay::Entity& e, const contracts::VersionBundle& bundle) {
+    const auto& d = e.dragon();
+    auto record = end_actor_tag(e, bundle, "minecraft:ender_dragon", d.yaw, d.pitch, d.invulnerable);
+    record.set("DragonPhase", Tag::int_(static_cast<int>(d.phase)));
+    record.set("DragonDeathTime", Tag::int_(d.death_ticks));
+    record.set("Health", Tag::float_(d.health));
+    record.set("DeathTime", Tag::short_(0));
+    record.set("HurtTime", Tag::short_(d.hurt_time));
+    record.set("HurtByTimestamp", Tag::int_(d.hurt_stamp));
+    record.set("AbsorptionAmount", Tag::float_(0.f));
+    record.set("FallFlying", Tag::boolean(false));
+    record.set("CanPickUpLoot", Tag::boolean(false));
+    record.set("LeftHanded", Tag::boolean(d.left_handed));
+    record.set("PersistenceRequired", Tag::boolean(d.persistent));
+    if (d.no_ai) record.set("NoAI", Tag::boolean(true));
+    if (d.silent) record.set("Silent", Tag::boolean(true));
+    auto brain = Tag::compound();
+    brain.set("memories", Tag::compound());
+    record.set("Brain", std::move(brain));
+    auto attributes = Tag::list(TagType::end);
+    if (d.has_follow_bonus) {
+        const auto key = Tag::string("minecraft:random_spawn_bonus");
+        auto modifier = Tag::compound();
+        modifier.set("id", key);
+        modifier.set("amount", Tag::double_(d.follow_bonus));
+        modifier.set("operation", Tag::string("add_multiplied_base"));
+        auto modifiers = Tag::list(TagType::compound);
+        modifiers.push(std::move(modifier));
+        auto follow = Tag::compound();
+        follow.set("id", Tag::string("minecraft:follow_range"));
+        follow.set("base", Tag::double_(16.));
+        follow.set("modifiers", std::move(modifiers));
+        attributes.push(std::move(follow));
+    }
+    record.set("attributes", std::move(attributes));
+    if (bundle.protocol == 769) {
+        const auto equipment = [&](const char* items, const char* chances, int count) {
+            auto slots = Tag::list(TagType::compound);
+            auto rates = Tag::list(TagType::float_);
+            for (int i = 0; i < count; ++i) {
+                slots.push(Tag::compound());
+                rates.push(Tag::float_(d.zero_drops ? 0.f : .085f));
+            }
+            record.set(items, std::move(slots));
+            record.set(chances, std::move(rates));
+        };
+        equipment("HandItems", "HandDropChances", 2);
+        equipment("ArmorItems", "ArmorDropChances", 4);
+    } else {
+        if (d.last_player != entity::Uuid{}) {
+            record.set("last_hurt_by_player", end_actor_id(d.last_player));
+            record.set("last_hurt_by_player_memory_time", Tag::int_(d.player_memory));
+        }
+        if (d.last_mob != entity::Uuid{}) {
+            record.set("last_hurt_by_mob", end_actor_id(d.last_mob));
+            record.set("ticks_since_last_hurt_by_mob", Tag::int_(d.mob_elapsed));
+        }
+    }
+    return record;
+}
+
+bool read_dragon(const Tag& record, gameplay::Entity& e, contracts::EntityId local, ChunkPos column,
+                 const contracts::VersionBundle& bundle, contracts::DimensionId dimension) {
+    const auto pos = numbers(record, "Pos", 3);
+    const auto motion = numbers(record, "Motion", 3);
+    const auto* angles = record.find("Rotation");
+    const auto rot = angles ? item_rotation(*angles) : std::nullopt;
+    if (!pos || !motion || !rot) return false;
+    e.set_kind(gameplay::EntityKind::ender_dragon);
+    e.assign_spawn_id(local);
+    e.position = {pos->at(0), pos->at(1), pos->at(2)};
+    e.velocity = {motion->at(0), motion->at(1), motion->at(2)};
+    e.on_ground = integer(record, "OnGround") == 1;
+    e.fall_distance = real(record, bundle.protocol == 769 ? "FallDistance" : "fall_distance").value_or(0);
+    auto& d = e.dragon();
+    d.yaw = rot->yaw;
+    d.pitch = rot->pitch;
+    d.invulnerable = integer(record, "Invulnerable") == 1;
+    d.no_ai = integer(record, "NoAI") == 1;
+    d.silent = integer(record, "Silent") == 1;
+    d.persistent = integer(record, "PersistenceRequired") == 1;
+    d.left_handed = integer(record, "LeftHanded") == 1;
+    d.phase = static_cast<gameplay::DragonPhase>(integer(record, "DragonPhase").value_or(10));
+    d.death_ticks = static_cast<std::uint16_t>(integer(record, "DragonDeathTime").value_or(0));
+    d.hurt_stamp = static_cast<std::int32_t>(integer(record, "HurtByTimestamp").value_or(0));
+    d.hurt_time = static_cast<std::uint8_t>(integer(record, "HurtTime").value_or(0));
+    if (const auto* hp = child(record, "Health", TagType::float_)) d.health = static_cast<float>(hp->real());
+    if (bundle.protocol == 769) {
+        const auto* drops = child(record, "HandDropChances", TagType::list);
+        d.zero_drops = drops && !drops->items().empty() && drops->items().front().real() == 0;
+    } else {
+        d.last_player = source_uuid(record, "last_hurt_by_player").value_or(entity::Uuid{});
+        d.last_mob = source_uuid(record, "last_hurt_by_mob").value_or(entity::Uuid{});
+        d.player_memory = static_cast<std::uint8_t>(integer(record, "last_hurt_by_player_memory_time").value_or(0));
+        d.mob_elapsed = static_cast<std::uint8_t>(integer(record, "ticks_since_last_hurt_by_mob").value_or(0));
+    }
+    if (const auto* attrs = child(record, "attributes", TagType::list); attrs && !attrs->items().empty()) {
+        const auto* modifiers = child(attrs->items().front(), "modifiers", TagType::list);
+        if (!modifiers || modifiers->items().size() != 1) return false;
+        const auto bonus = real(modifiers->items().front(), "amount");
+        if (!bonus) return false;
+        d.has_follow_bonus = true;
+        d.follow_bonus = *bonus;
+    }
+    // Equality after a complete encode also rejects unknown equipment,
+    // memories, mistyped numerics, truncated counters and partial UUIDs.
+    return end_actor_supported(e, bundle, dimension) && contracts::chunk_of(contracts::block_of(e.position)) == column &&
+           nbt::canonical(record) == nbt::canonical(dragon_tag(e, bundle));
 }
 
 class Importer {
@@ -1073,9 +1575,9 @@ public:
     }
 
     std::expected<ImportResult, std::string> run(const fs::path& source) {
-        if (options_.read_passive_spawners &&
+        if (options_.active_spawners() &&
             (!options_.entity_namespace || !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
-            return std::unexpected("passive spawner import requires v15 and a world namespace");
+            return std::unexpected("configured spawner import requires v15 and a world namespace");
         if (options_.read_dimensions &&
             (!options_.entity_namespace || !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
             return std::unexpected("dimension import requires v15 and a world namespace");
@@ -1088,7 +1590,7 @@ public:
         if (auto ok = read_level(source / "level.dat"); !ok) return std::unexpected(ok.error());
         const bool storage_enabled = bundle_.rules && bundle_.rules->id == contracts::portal_rules;
         if (storage_enabled) {
-            if (auto ok = check_scoreboard(source / "data" / "scoreboard.dat"); !ok) return std::unexpected(ok.error());
+            if (auto ok = read_scoreboard(source / "data" / "scoreboard.dat"); !ok) return std::unexpected(ok.error());
             auto saved = command_data::load(source / "data", bundle_.data_version, [](const fs::path& file) {
                 const auto bytes = read_file(file, max_level_bytes);
                 if (!bytes) return bytes;
@@ -1109,12 +1611,27 @@ public:
         auto forced = read_forced_chunks(source, "data/chunks.dat");
         if (!forced) return std::unexpected(forced.error());
         report().forced_chunks = std::move(*forced);
-        if (fs::exists(source / "playerdata")) note("player data is not imported");
+        if (options_.players) {
+            if (!options_.entity_namespace || !storage_enabled)
+                return std::unexpected("player data requires v15 and a persistent world namespace");
+            auto loaded = players::load(source, bundle_, *options_.players, player_items(content_), read_player, embedded_,
+                [this](auto& player, const Tag& root) { return read_root_boat(player, root); }, &result_.state.raids);
+            if (!loaded) return std::unexpected(loaded.error());
+            if (!options_.read_dimensions && std::ranges::any_of(*loaded, [](const auto& p) {
+                    return p.avatar->dimension != contracts::DimensionId::overworld;
+                })) return std::unexpected("player outside the overworld requires dimension import");
+            report().players = loaded->size();
+            result_.state.players = std::move(*loaded);
+        } else if (fs::exists(source / "playerdata") || fs::exists(source / "advancements") || fs::exists(source / "stats")) {
+            note("player data is not imported");
+        }
         if (const auto file = source / "data" / "random_sequences.dat"; fs::exists(file))
             if (auto ok = read_sequences(file); !ok) return std::unexpected(ok.error());
+        if (storage_enabled)
+            if (auto ok = read_raids(source); !ok) return std::unexpected(ok.error());
         if (auto ok = read_maps(source / "data"); !ok) return std::unexpected(ok.error());
         if (fs::exists(source / "data"))
-            note(storage_enabled ? "saved data other than forced chunks, random sequences, maps and command storage is not imported" :
+            note(storage_enabled ? "saved data other than forced chunks, random sequences, maps, raids, scoreboards and command storage is not imported" :
                  "saved data other than forced chunks, random sequences and maps (raids, scoreboards, world border) is not imported");
         note("light and heightmaps are not imported");
         if (auto done = finish_level(); !done) return std::unexpected(done.error());
@@ -1166,6 +1683,8 @@ private:
             if (!forced) return std::unexpected(forced.error());
             for (auto pos : *forced) report().other_forced.push_back({dimension, pos});
             dimension_ = dimension;
+            if (dimension == contracts::DimensionId::the_end && bundle_.rules && bundle_.rules->id == contracts::portal_rules)
+                if (auto ok = read_raids(dir); !ok) return ok;
             if (auto ok = read_regions(dir / "region", false); !ok) return ok;
             if (auto ok = read_regions(dir / "entities", true); !ok) return ok;
             const auto file = dir / "data" / "random_sequences.dat";
@@ -1204,9 +1723,9 @@ private:
         }
     }
 
-    // The native header preserves global probing order. A scoreboard.dat
-    // conversion has no equivalent yet, even under block substitution.
-    std::expected<void, std::string> check_scoreboard(const fs::path& file) const {
+    // Anvil stores logical scores, not the native holder table. Rebuild
+    // lookup order once from the saved row order during import.
+    std::expected<void, std::string> read_scoreboard(const fs::path& file) {
         if (!fs::exists(file)) return {};
         const auto fail = [](std::string why) { return std::unexpected("data/scoreboard.dat: " + why); };
         auto bytes = read_file(file, max_level_bytes);
@@ -1219,13 +1738,9 @@ private:
         const auto* data = child(*root, "data", TagType::compound);
         if (!data || !version || version->integer() != bundle_.data_version || root->keys().size() != 2)
             return fail("unsupported saved data header");
-        for (const auto& key : data->keys()) {
-            const auto& value = *data->find(key);
-            if (key == "DisplaySlots" && value.type() == TagType::compound && value.keys().empty()) continue;
-            if ((key == "Objectives" || key == "PlayerScores" || key == "Teams") && value.type() == TagType::list &&
-                (value.element() == TagType::compound || value.element() == TagType::end) && value.items().empty()) continue;
-            return fail("nonempty or unsupported scoreboard");
-        }
+        auto loaded = score_data::read_board(*data, bundle_.protocol == 772);
+        if (!loaded) return fail(loaded.error());
+        result_.state.scores = std::move(*loaded);
         return {};
     }
 
@@ -1300,6 +1815,62 @@ private:
     // The overworld's random sequences of loot tables and the world's settings
     // for new ones (minecraft.wiki "Random sequence"). The 1.21.8 writer
     // omits true flags, while 1.21.4 writes them explicitly.
+    std::expected<void, std::string> read_raids(const fs::path& path) {
+        const auto end = dimension_ == contracts::DimensionId::the_end;
+        const auto file = path / "data" / (end ? "raids_end.dat" : "raids.dat");
+        if (!fs::exists(file)) return {};
+        if (!options_.entity_namespace) {
+            note("raid data requires persistent entity identities");
+            return {};
+        }
+        auto data = read_file(file, max_level_bytes);
+        if (!data) return std::unexpected(data.error());
+        auto raw = inflate_any(*data, max_level_bytes, NbtFile::raids);
+        if (!raw) return std::unexpected("invalid compressed raid data: " + raw.error());
+        auto root = parse_nbt(*raw, max_level_bytes, NbtFile::raids);
+        if (!root) return std::unexpected("invalid raid data: " + root.error());
+        if (integer(*root, "DataVersion") != bundle_.data_version) {
+            unsupported("raid data from another release");
+            return {};
+        }
+        const auto* fields = child(*root, "data", TagType::compound);
+        if (!fields) return std::unexpected("missing raid data");
+        auto level = raid_data::read(*fields, bundle_.protocol == 772);
+        if (!level) return std::unexpected("invalid saved raid");
+        result_.state.raids.levels[end] = std::move(*level);
+        return {};
+    }
+
+    bool link_raiders(gameplay::LevelDump& l) {
+        if (dimension_ == contracts::DimensionId::the_nether) return true;
+        auto& raids = result_.state.raids.levels[dimension_ == contracts::DimensionId::the_end];
+        for (auto& body : l.entities) {
+            std::int32_t id{}, wave{};
+            if (gameplay::raider(body.kind)) {
+                const auto& profile = std::get<contracts::RaiderData>(body.mob().equipped().profile.data);
+                id = profile.raid;
+                wave = profile.wave;
+            } else if (body.kind == gameplay::EntityKind::witch) {
+                const auto found = raiding_witches_.find(body.uuid);
+                if (found != raiding_witches_.end()) std::tie(id, wave) = found->second;
+            }
+            if (!id) continue;
+            const auto r = std::ranges::find(raids.events, id, &gameplay::Raid::id);
+            if (r == raids.events.end()) {
+                if (gameplay::raider(body.kind)) {
+                    auto& profile = std::get<contracts::RaiderData>(body.mob().edit_equipped().profile.data);
+                    profile.raid = profile.wave = 0;
+                }
+                note("cleared a raider membership whose raid is absent");
+                continue;
+            }
+            if (wave <= 0 || wave > r->groups || r->members.size() >= 65535) return false;
+            r->members.push_back({{body.uuid.high, body.uuid.low}, body.mob().health, std::uint8_t(wave)});
+        }
+        raiding_witches_.clear();
+        return result_.state.raids.valid();
+    }
+
     std::expected<void, std::string> read_sequences(const fs::path& file) {
         const auto fail = [](std::string what) { return std::unexpected("data/random_sequences.dat: " + what); };
         auto data = read_file(file, max_level_bytes);
@@ -1364,8 +1935,8 @@ private:
 
     // The maps (data/map_<id>.dat) and the last map id given (idcounts.dat),
     // as both official servers save them: fields at their defaults (scale 0,
-    // unlocked, tracking, not unlimited) are absent; banners and frames are
-    // not imported.
+    // unlocked, tracking, not unlimited) can be absent. Decode attachment
+    // positions as signed arrays and names with the version's text codec.
     std::expected<void, std::string> read_maps(const fs::path& dir) {
         const auto root_of = [&](const fs::path& file) -> std::expected<std::optional<Tag>, std::string> {
             auto data = read_file(file, max_level_bytes);
@@ -1432,6 +2003,38 @@ private:
                 if (colors->array().size() != gameplay::map_pixels) return fail("colors are not 128 by 128");
                 for (std::size_t k = 0; k < gameplay::map_pixels; ++k) map.colors[k] = static_cast<std::uint8_t>(colors->array()[k]);
             }
+            for (const std::string_view key : {"banners", "frames"}) {
+                const auto* list = d->find(key);
+                if (!list) continue;
+                if (list->type() != TagType::list || list->items().size() > gameplay::map_marker_limit)
+                    return fail("invalid map attachments");
+                for (const auto& attachment : list->items()) {
+                    const auto* pos = child(attachment, "pos", TagType::int_array);
+                    if (!pos || pos->array().size() != 3) return fail("invalid map attachment position");
+                    const BlockPos point{static_cast<std::int32_t>(pos->array()[0]),
+                                         static_cast<std::int32_t>(pos->array()[1]),
+                                         static_cast<std::int32_t>(pos->array()[2])};
+                    if (key == "banners") {
+                        const auto color = gameplay::banner_dye(text(attachment, "color").value_or(""));
+                        if (!color) return fail("invalid map banner color");
+                        gameplay::MapBanner pin{point, *color};
+                        if (const auto* name = attachment.find("name")) {
+                            auto encoded = content_.custom_name(*name);
+                            if (!encoded || encoded->value.size() > gameplay::map_name_limit)
+                                return fail("invalid map banner name");
+                            pin.label = contracts::Blob(std::move(encoded->value));
+                        }
+                        map.banners.push_back(std::move(pin));
+                    } else {
+                        const auto angle = integer(attachment, "rotation");
+                        const auto index = integer(attachment, "entity_id");
+                        if (!angle || !index || *angle < -360 || *angle > 360 || *index < INT32_MIN || *index > INT32_MAX)
+                            return fail("invalid map frame");
+                        map.frames.push_back({point, static_cast<std::int32_t>(*angle), static_cast<std::int32_t>(*index)});
+                    }
+                }
+            }
+            if (!map.valid_markers()) return fail("invalid or duplicate map markers");
             result_.state.last_map_id = std::max(result_.state.last_map_id, map.id);
             result_.state.maps.push_back(std::move(map));
         }
@@ -1450,14 +2053,24 @@ private:
         if (!root) return std::unexpected("level.dat: " + root.error());
         const auto* level = child(*root, "Data", TagType::compound);
         if (!level) return std::unexpected("level.dat has no Data compound");
+        if (options_.players) {
+            if (const auto* local = level->find("Player")) {
+                if (!options_.players->local_player)
+                    return std::unexpected("level.dat Data.Player requires an explicit local player UUID");
+                if (local->type() != TagType::compound) return std::unexpected("Data.Player is not a compound");
+                embedded_ = *local;
+            }
+        }
         const auto version = integer(*level, "DataVersion");
         if (version != bundle_.data_version)
             return std::unexpected(std::format("the world has DataVersion {}; expected {} (Java Edition {})",
                                                version ? std::to_string(*version) : "none", bundle_.data_version, bundle_.game_version));
         if (bundle_.rules && bundle_.rules->id == contracts::portal_rules)
-            if (const auto* bars = level->find("CustomBossEvents");
-                bars && (bars->type() != TagType::compound || !bars->keys().empty()))
-                return std::unexpected("level.dat: nonempty or unsupported Data.CustomBossEvents");
+            if (const auto* bars = level->find("CustomBossEvents")) {
+                auto saved = score_data::read_bars(*bars, bundle_.protocol == 772);
+                if (!saved) return std::unexpected("level.dat: Data.CustomBossEvents: " + saved.error());
+                result_.state.bossbars = std::move(*saved);
+            }
         if (auto ok = check_level_experiment(*level, bundle_, report().experiment); !ok) return ok;
         report().level_name = text(*level, "LevelName").value_or("");
         const auto time = integer(*level, "Time").value_or(0);
@@ -1467,6 +2080,25 @@ private:
         const auto day = integer(*level, "DayTime").value_or(0);
         if (day < 0) return std::unexpected("level.dat: negative day time");
         result_.state.day_time = day;
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
+            auto& timer = result_.state.traders;
+            if (const auto* delay = level->find("WanderingTraderSpawnDelay")) {
+                if (delay->type() != TagType::int_ || delay->integer() < 0)
+                    return std::unexpected("level.dat: invalid trader delay");
+                timer.delay = static_cast<std::int32_t>(delay->integer());
+            }
+            if (const auto* chance = level->find("WanderingTraderSpawnChance")) {
+                if (chance->type() != TagType::int_ || chance->integer() < 0 || chance->integer() > 100)
+                    return std::unexpected("level.dat: invalid trader chance");
+                timer.chance = static_cast<std::uint8_t>(chance->integer());
+            }
+            if (!timer.delay && !timer.chance) timer = {};
+            if (level->find("WanderingTraderId")) {
+                const auto id = source_uuid(*level,"WanderingTraderId");
+                if (!id || *id == entity::Uuid{}) return std::unexpected("level.dat: invalid trader identity");
+                timer.last = *id;
+            }
+        }
         if (bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
             if (const auto* mode = level->find("GameType")) {
                 if (mode->type() != TagType::int_ || mode->integer() < 0 || mode->integer() > 3)
@@ -1498,10 +2130,8 @@ private:
             for (std::size_t i = 0; i < rules->keys().size(); ++i) {
                 const auto& name = rules->keys()[i];
                 const auto* rule = bundle_.schema.game_rule(name);
-                // A selected experiment's rule has already been checked
-                // against its default. It is not a simulation override.
-                if (report().experiment && rule && rule->experimental) continue;
-                if (!rule || rule->experimental || rules->items()[i].type() != TagType::string) {
+                const bool minecarts = report().experiment && report().experiment->name == "minecart_improvements";
+                if (!rule || !gameplay::game_rule_enabled(*rule, minecarts) || rules->items()[i].type() != TagType::string) {
                     ++ignored;
                     continue;
                 }
@@ -1515,25 +2145,45 @@ private:
                     const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), v);
                     valid = ec == std::errc{} && end == value.data() + value.size();
                 }
-                if (!valid || !gameplay::check_game_rule(bundle_, {name, v}))
+                if (!valid || !gameplay::check_game_rule(bundle_, {name, v}, minecarts))
                     return std::unexpected(std::format("level.dat: game rule {} has the invalid value {}", name, value));
                 if (v != rule->default_value) result_.state.game_rules[name] = v;
             }
             if (ignored > 0) note(std::format("{} game rules the version does not have were ignored", ignored));
         }
         const auto* gen = child(*level, "WorldGenSettings", TagType::compound);
+        if (options_.read_structure_settings) {
+            if (bundle_.rules->id != contracts::portal_rules)
+                return std::unexpected("level.dat: structure settings require v15");
+            if (gen) {
+                if (auto ok = read_structure_settings(*gen, report().structures); !ok) return ok;
+                if (report().structures.customized() && !gen->find("dimensions"))
+                    return std::unexpected("level.dat: structure settings require a generator");
+            }
+        }
+        if (gen && gen->find("bonus_chest") && bundle_.rules->id == contracts::portal_rules) {
+            const auto* flag = child(*gen, "bonus_chest", TagType::byte_);
+            if (!flag || (flag->integer() != 0 && flag->integer() != 1))
+                return std::unexpected("level.dat: invalid bonus chest flag");
+            report().bonus_chest = flag->integer() != 0;
+        }
         if (external_) {
             const auto* packs = child(*level, "DataPacks", TagType::compound);
             const auto entry = external_->entry();
             const auto* enabled = packs ? child(*packs, "Enabled", TagType::list) : nullptr;
             if (!enabled || packs->keys().size() != 2 || *enabled != pack_list(entry, true) ||
-                !same_members(packs->find("Disabled"), pack_list(entry, false)))
-                return std::unexpected("level.dat: different external worldgen pack selection");
+                !same_members(packs->find("Disabled"), pack_list(entry, false, external_->vanilla())))
+                return std::unexpected("level.dat: different worldgen pack selection");
             const auto* seed = gen ? child(*gen, "seed", TagType::long_) : nullptr;
-            if (!seed) return std::unexpected("level.dat: missing external world seed");
+            if (!seed) return std::unexpected("level.dat: missing world generator seed");
+            if (external_->vanilla()) {
+                const auto* structures = child(*gen, "generate_features", TagType::byte_);
+                if (!structures || structures->integer() != report().structures.generate)
+                    return std::unexpected("level.dat: built-in terrain requires matching structure settings");
+            }
             report().seed = static_cast<std::uint64_t>(seed->integer());
-            if (!external_->matches_generator(report().seed, *gen))
-                return std::unexpected("level.dat: different or unsupported external generator");
+            if (!external_->matches_generator(report().seed, *gen, report().bonus_chest, report().structures))
+                return std::unexpected("level.dat: different or unsupported world generator");
             if (!child(*level, "SpawnX", TagType::int_) || !child(*level, "SpawnY", TagType::int_) ||
                 !child(*level, "SpawnZ", TagType::int_))
                 return std::unexpected("level.dat: missing external world spawn");
@@ -1542,7 +2192,13 @@ private:
             if (!source) return std::unexpected(source.error());
             biomes_ = std::move(*source);
             report().flat_layers = external_->layers();
-            note("preserved custom generator with " + entry);
+            if (external_->flat_structures()) {
+                if (!options_.read_structure_settings || !known_biome(bundle_, external_->flat_biome()))
+                    return std::unexpected("structure pack needs a supported flat biome and structure settings");
+                report().flat_biome = external_->flat_biome();
+            }
+            note(external_->vanilla() ? "preserved built-in generator " + external_->label() :
+                                       "preserved custom generator with " + entry);
         } else if (gen) {
             report().seed = static_cast<std::uint64_t>(integer(*gen, "seed").value_or(0));
             if (const auto* dimensions = child(*gen, "dimensions", TagType::compound); dimensions && options_.read_flat_biome) {
@@ -1556,16 +2212,32 @@ private:
                         return pack.type() == TagType::string && pack.text().starts_with("file/");
                     }))
                     return std::unexpected("level.dat: decorated terrain needs its explicit generator and data pack");
-                if (source && text(*source, "type") == "minecraft:noise" &&
-                    density_preset_name(text(*source, "settings").value_or("")))
-                    return std::unexpected("level.dat: a named noise generator needs its preset and data pack");
+                if (source && text(*source, "type") == "minecraft:noise") {
+                    const auto name = text(*source, "settings").value_or("");
+                    if (density_preset_name(name))
+                        return std::unexpected("level.dat: a named noise generator needs its preset and data pack");
+                    if (bundle_.rules->id == contracts::portal_rules && options_.read_dimensions &&
+                        (name == "minecraft:overworld" || name == "minecraft:large_biomes" || name == "minecraft:amplified"))
+                        return std::unexpected("level.dat: select the corresponding built-in level-type, jar and biome reports");
+                }
             }
             if (gen->find("dimensions")) {
                 if (auto ok = read_flat_layers(*gen, bundle_, options_, report()); !ok) return ok;
+                if (report().structures.customized() && report().flat_layers.empty() && !report().void_preset)
+                    return std::unexpected("level.dat: unsupported generator with structure settings");
+                if (report().bonus_chest && options_.read_flat_biome && report().flat_layers.empty() && !report().void_preset)
+                    return std::unexpected("level.dat: unsupported generator with a bonus chest");
                 if (report().flat_layers.empty() && !report().void_preset)
                     note(options_.read_flat_biome
                         ? "overworld generator settings were omitted because they do not describe supported feature-free flat layers"
                         : "overworld generator settings were omitted because they do not describe supported feature-free plains layers");
+            }
+        }
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
+            if (const auto* dragon = level->find("DragonFight")) {
+                auto fight = read_end_fight(*dragon, report().seed);
+                if (!fight) return std::unexpected(fight.error());
+                result_.state.end_fight = std::move(*fight);
             }
         }
         // Missing coordinates have defaults. A supplied coordinate must fit
@@ -1585,9 +2257,20 @@ private:
         const auto angle = spawn_angle(*level);
         if (!angle) return std::unexpected("level.dat: invalid SpawnAngle");
         report().spawn_angle = *angle;
-        if (report().void_preset &&
-            (!valid_void_spawn(report().spawn, bundle_.world, *report().void_preset) || *angle != 0.f))
-            return std::unexpected("level.dat: unsupported void spawn");
+        const bool detached_external = external_ && bundle_.rules->id == contracts::portal_rules &&
+            (!contracts::within_border(report().spawn) || !bundle_.world.contains_y(report().spawn.y) ||
+             (!external_->spatial() && !bundle_.world.contains_y(report().spawn.y + 2)));
+        const bool detached_void = report().void_preset &&
+            (!valid_void_spawn(report().spawn, bundle_.world, *report().void_preset) || *angle != 0.f);
+        if (detached_external || detached_void) {
+            // A v15 shared spawn is a command position, not a claim that
+            // the generator has a solid, playable surface at this height.
+            const contracts::SetWorldSpawn home{{*x, *feet, *z}, *angle};
+            if (!options_.read_dimensions || !home.valid())
+                return std::unexpected(detached_void ? "level.dat: unsupported void spawn" :
+                                        "level.dat: external spawn exceeds the playable bounds");
+            result_.state.world_spawn = home;
+        }
         return {};
     }
 
@@ -1601,10 +2284,14 @@ private:
         std::ranges::sort(files);
         if (std::ranges::adjacent_find(files, [](const auto& a, const auto& b) { return a.first == b.first; }) != files.end())
             return std::unexpected("duplicate region coordinates in " + dir.string());
-        const bool strict = options_.read_dimensions || options_.read_passive_spawners || external_ || report().flat_biome != plains;
+        const bool strict = options_.read_dimensions || options_.active_spawners() || external_ || report().flat_biome != plains ||
+                            (bundle_.rules && bundle_.rules->id == contracts::portal_rules);
         const auto mode = !entities && strict ? NbtFile::flat_biomes : NbtFile::general;
+        // An NBT compound cannot recover an overwritten value during
+        // substitution. Validate the entire entity record before conversion.
+        const bool unique_entity_keys = entities && bundle_.rules && bundle_.rules->id == contracts::portal_rules;
         for (const auto& [rc, path] : files) {
-            auto chunks = read_region(path, rc.first, rc.second, options_.max_chunk_bytes, mode);
+            auto chunks = read_region(path, rc.first, rc.second, options_.max_chunk_bytes, mode, unique_entity_keys);
             if (!chunks) return std::unexpected(chunks.error());
             std::ranges::sort(*chunks, {}, [](const StoredChunk& c) { return std::pair{c.pos.x, c.pos.z}; });
             for (auto& c : *chunks) {
@@ -1633,6 +2320,53 @@ private:
             unsupported(std::format("chunk of DataVersion {}", version ? std::to_string(*version) : "none"));
             return {};
         }
+        gameplay::ColumnStructures saved;
+        const bool active = bundle_.rules && bundle_.rules->id == contracts::portal_rules;
+        if (const auto* metadata = root.find("structures"); active) {
+            if (metadata && metadata->type() != TagType::compound)
+                return std::unexpected(where + ": invalid structures");
+            bool indexed = metadata && std::ranges::any_of(metadata->keys(), [&](const auto& key) {
+                const auto* entry = child(*metadata, key, TagType::compound);
+                return (key != "References" && key != "starts") || !entry || !entry->keys().empty();
+            });
+            // A partial two-key index cannot be interpreted as a complete
+            // one. Keep the historical field-specific substitution option
+            // for this case only. Invalid complete indexes remain errors.
+            if (indexed && metadata->keys().size() == 1 &&
+                (metadata->find("starts") || metadata->find("References"))) {
+                const auto& key = metadata->keys().front();
+                if (external_) return std::unexpected(where + ": incomplete structures." + key);
+                unsupported("chunk structures." + key);
+                indexed = false;
+            }
+            const bool flat = external_ && external_->flat_structures() && report().structures.generate &&
+                              dimension_ == contracts::DimensionId::overworld;
+            if (!full && (indexed || unfinished_work(root, bundle_.shape(dimension_).sections(), flat))) {
+                if (++counted_chunks_ > options_.max_chunks)
+                    return std::unexpected(std::format("more than {} chunks", options_.max_chunks));
+                auto& pending = result_.state.level(dimension_).pending_structures;
+                if (pending.size() >= gameplay::PendingStructureColumn::max_columns)
+                    return std::unexpected(where + ": too many unfinished structure columns");
+                protocol::Writer raw;
+                nbt::write_network(raw, root);
+                if (raw.bytes().size() > pending_room_)
+                    return std::unexpected(where + ": unfinished structure columns exceed byte limit");
+                auto entry = gameplay::PendingStructureColumn::read(bundle_, dimension_, c.pos, raw.bytes());
+                if (!entry) return std::unexpected(where + ": " + entry.error());
+                pending_room_ -= raw.bytes().size();
+                if (!pending.emplace(c.pos, std::move(*entry)).second)
+                    return std::unexpected(where + ": duplicate unfinished column");
+                ++stored_proto_;
+                return {};
+            }
+            if (indexed) {
+                protocol::Writer raw;
+                nbt::write_network(raw, *metadata);
+                auto parsed = gameplay::ColumnStructures::read(bundle_, dimension_, c.pos, raw.bytes());
+                if (!parsed) return std::unexpected(where + ": " + parsed.error());
+                saved = std::move(*parsed);
+            }
+        }
         // Even an unfinished neighbour can change the density of newly
         // generated columns. Substitution cannot recover that boundary.
         for (const auto* field : {"blending_data", "below_zero_retrogen"}) {
@@ -1640,7 +2374,7 @@ private:
             if (external_) return std::unexpected(where + ": legacy terrain blending in a custom generator");
             unsupported(std::format("chunk {}", field));
         }
-        if (const auto* structures = root.find("structures")) {
+        if (const auto* structures = root.find("structures"); !active && structures) {
             if (structures->type() != TagType::compound) return std::unexpected(where + ": invalid structures");
             for (const auto& key : structures->keys()) {
                 const auto* entries = child(*structures, key, TagType::compound);
@@ -1693,7 +2427,8 @@ private:
         if (options_.read_dimensions && (!primary || has_biomes || external_ || report().flat_biome != plains)) {
             const auto fallback = primary ? std::string_view{report().flat_biome} :
                 dimension_ == contracts::DimensionId::the_nether ? "minecraft:nether_wastes" : "minecraft:the_end";
-            auto parsed = import_biomes(bundle_, dimension_, c.pos, sections, fallback, primary ? biomes_ : nullptr);
+            const auto field = gameplay::BiomeField::select(biomes_, dimension_);
+            auto parsed = import_biomes(bundle_, dimension_, c.pos, sections, fallback, field);
             if (!parsed) return std::unexpected(where + ": " + parsed.error());
             saved_biomes = std::move(*parsed);
         } else if (external_ || report().flat_biome != plains) {
@@ -1706,7 +2441,7 @@ private:
         // The first load shifts only the time elapsed since import.
         result_.state.level(dimension_).chunks.push_back(
             {.pos = c.pos, .level = gameplay::ChunkLevel::unloaded, .saved_at = time_,
-             .biomes = std::move(saved_biomes), .inhabited_time = inhabited});
+             .biomes = std::move(saved_biomes), .inhabited_time = inhabited, .structures = std::move(saved)});
         if (sections)
             for (const auto& s : sections->items())
                 if (s.type() == TagType::compound)
@@ -1819,17 +2554,289 @@ private:
         const auto block = block_at(pos);
         const auto expect = [&](BlockType t) { return block && block->is(t); };
         BlockEntity out;
-        if (options_.read_passive_spawners &&
+        if (options_.active_spawners() &&
             (id == "minecraft:mob_spawner" || (block && gameplay::is_passive_spawner(*block)))) {
             if (dimension_ != contracts::DimensionId::overworld || !block || !gameplay::is_passive_spawner(*block))
-                return std::unexpected(where + ": passive spawner without an overworld spawner block");
+                return std::unexpected(where + ": configured spawner without an overworld spawner block");
             out.kind = BlockType::other;
-            out.spawner = passive_spawner(be, pos, bundle_);
-            if (!out.spawner) return std::unexpected(where + ": unsupported, incomplete or invalid passive spawner");
+            out.spawner = read_spawner(be, pos, bundle_, options_.read_mob_spawners);
+            if (!out.spawner) return std::unexpected(where + ": unsupported, incomplete or invalid configured spawner");
             if (!block_entities_.emplace(pos, std::move(out)).second)
                 return std::unexpected(where + ": duplicate spawner");
             ++report().block_entities;
             return {};
+        }
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+            (id == "minecraft:command_block" || (block && gameplay::command_cell::mode(*block)))) {
+            auto data = read_command_data(be, bundle_.protocol);
+            if (!data || !block || !gameplay::command_cell::mode(*block))
+                return std::unexpected(where + ": invalid or unmatched command block");
+            out.kind = BlockType::other;
+            out.program = contracts::CommandRecord(std::move(*data));
+            if (!block_entities_.emplace(pos, std::move(out)).second)
+                return std::unexpected(where + ": duplicate command block");
+            ++report().block_entities;
+            return {};
+        }
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+            (id == "minecraft:trial_spawner" || id == "minecraft:vault" || (block && gameplay::trial_cell::block(*block)))) {
+            if (!block || id.empty()) return std::unexpected(where + ": unmatched trial device");
+            auto cell = read_trial_cell(bundle_, be, *block, [&](const Tag& tag) -> std::optional<contracts::ItemStack> {
+                auto item = content_.stack(tag);
+                if (!item) return {};
+                return std::move(*item);
+            });
+            if (!cell) return std::unexpected(where + ": invalid trial device");
+            if (!block_entities_.emplace(pos, std::move(*cell)).second)
+                return std::unexpected(where + ": duplicate trial device");
+            ++report().block_entities;
+            return {};
+        }
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+            (id == "minecraft:conduit" || (block && gameplay::conduit::block(*block)))) {
+            auto data = read_conduit_data(be, bundle_.protocol);
+            if (!data || !block || !gameplay::conduit::block(*block))
+                return std::unexpected(where + ": invalid or unmatched conduit");
+            out.kind = BlockType::other;
+            out.conduit = gameplay::conduit::Record(std::move(*data));
+            if (!block_entities_.emplace(pos, std::move(out)).second)
+                return std::unexpected(where + ": duplicate conduit");
+            ++report().block_entities;
+            return {};
+        }
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+            (id == "minecraft:end_gateway" || (block && gameplay::gateway::block(*block)))) {
+            auto data = read_gateway_data(be, bundle_.protocol);
+            if (!data || !block || !gameplay::gateway::block(*block))
+                return std::unexpected(where + ": invalid or unmatched end gateway");
+            out.kind = BlockType::other;
+            out.gateway = std::move(*data);
+            if (!block_entities_.emplace(pos, std::move(out)).second)
+                return std::unexpected(where + ": duplicate end gateway");
+            ++report().block_entities;
+            return {};
+        }
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+            (id == "minecraft:sculk_catalyst" || (block && gameplay::catalyst::block(*block)))) {
+            auto data = read_catalyst_data(be, bundle_.protocol);
+            if (!data || !block || !gameplay::catalyst::block(*block))
+                return std::unexpected(where + ": invalid or unmatched sculk catalyst");
+            out.kind = BlockType::other;
+            out.catalyst = std::move(*data);
+            if (!block_entities_.emplace(pos, std::move(out)).second)
+                return std::unexpected(where + ": duplicate sculk catalyst");
+            ++report().block_entities;
+            return {};
+        }
+        if (block && gameplay::vibration::shrieker(*block) && bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
+            if (auto data = read_shrieker_data(be, bundle_.protocol)) {
+                BlockEntity box;
+                box.kind = BlockType::other;
+                box.shrieker = std::move(*data);
+                if (!block_entities_.emplace(pos, std::move(box)).second)
+                    return std::unexpected(where + ": duplicate shrieker");
+                ++report().block_entities;
+                return {};
+            }
+        }
+        if (block && gameplay::vibration::sensor(*block) && bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
+            if (auto data = read_sensor_data(be, bundle_.protocol, gameplay::vibration::calibrated(*block))) {
+                BlockEntity box;
+                box.kind = BlockType::other;
+                box.sensor = std::move(*data);
+                if (!block_entities_.emplace(pos, std::move(box)).second)
+                    return std::unexpected(where + ": duplicate sensor");
+                ++report().block_entities;
+                return {};
+            }
+        }
+        if (block && gameplay::is_sign(*block) && bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
+            // Styled, filtered or extended faces remain opaque. Do not
+            // grant a plain-text edit that could destroy their data.
+            if (auto sign = read_sign_data(be, bundle_.protocol, gameplay::hanging_sign(*block))) {
+                BlockEntity box;
+                box.kind = BlockType::other;
+                box.sign = std::move(*sign);
+                if (!block_entities_.emplace(pos, std::move(box)).second)
+                    return std::unexpected(where + ": duplicate sign");
+                ++report().block_entities;
+                return {};
+            }
+        }
+        if (block && gameplay::is_campfire(*block) && bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+            id == "minecraft:campfire") {
+            // Unrecognized extensions stay opaque below. Never activate a
+            // partial inventory or reinterpret an unknown cooking clock.
+            const auto record = [&]() -> std::optional<BlockEntity> {
+                for (const auto& key : be.keys()) {
+                    if (key == "id" || key == "x" || key == "y" || key == "z" || key == "components" ||
+                        key == "Items" || key == "CookingTimes" || key == "CookingTotalTimes") continue;
+                    if (key == "keepPacked" && integer(be, key) == 0) continue;
+                    return {};
+                }
+                BlockEntity box;
+                box.kind = BlockType::other;
+                box.slots.resize(4);
+                auto& times = box.campfire.emplace();
+                auto patch = content_.patch(be.find("components"));
+                if (!patch || patch->damage) return {};
+                box.components = std::move(patch->rest);
+                const auto read_clock = [&](const char* name, auto& values) {
+                    const auto* timer = be.find(name);
+                    if (!timer) return true;
+                    if (timer->type() != TagType::int_array) return false;
+                    // Both releases zero-fill a short array and ignore
+                    // entries beyond the fourth physical position.
+                    const auto n = std::min(values.size(), timer->array().size());
+                    for (std::size_t i = 0; i < n; ++i) values[i] = static_cast<std::int32_t>(timer->array()[i]);
+                    return true;
+                };
+                if (!read_clock("CookingTimes", times.progress) || !read_clock("CookingTotalTimes", times.total))
+                    return {};
+                if (const auto* list = be.find("Items")) {
+                    if (list->type() != TagType::list || list->items().size() > box.slots.size() ||
+                        (list->element() != TagType::end && list->element() != TagType::compound)) return {};
+                    for (const auto& item : list->items()) {
+                        for (const auto& key : item.keys())
+                            if (key != "id" && key != "count" && key != "Slot" && key != "components") return {};
+                        const auto slot = integer(item, "Slot");
+                        if (!slot || *slot < 0 || *slot >= 4 || !box.slots[*slot].empty() ||
+                            (item.find("count") && !integer(item, "count"))) return {};
+                        auto stack = content_.stack(item);
+                        if (!stack) return {};
+                        box.slots[*slot] = std::move(*stack);
+                    }
+                }
+                if (!box.valid_campfire() || !box.bound_protocol(bundle_.protocol)) return {};
+                return box;
+            }();
+            if (record) {
+                if (!block_entities_.emplace(pos, *record).second) return std::unexpected(where + ": duplicate campfire");
+                ++report().block_entities;
+                return {};
+            }
+        }
+        if (block && gameplay::heart_block(*block) && bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+            id == "minecraft:creaking_heart") {
+            if (auto record = read_heart(be, bundle_.protocol)) {
+                if (!block_entities_.emplace(pos, std::move(*record)).second)
+                    return std::unexpected(where + ": duplicate heart");
+                ++report().block_entities;
+                return {};
+            }
+        }
+        if (block && gameplay::hive_block(*block) && bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+            id == "minecraft:beehive") {
+            if (auto record = read_hive(be, bundle_.protocol)) {
+                if (!block_entities_.emplace(pos, std::move(*record)).second)
+                    return std::unexpected(where + ": duplicate hive");
+                ++report().block_entities;
+                return {};
+            }
+        }
+        if (block && gameplay::brushable(*block) && bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+            id == "minecraft:brushable_block") {
+            auto record = read_excavation(be, bundle_.protocol, [&](const Tag& item) { return content_.stack(item); });
+            if (record) {
+                if (!block_entities_.emplace(pos, std::move(*record)).second)
+                    return std::unexpected(where + ": duplicate brushable block");
+                ++report().block_entities;
+                return {};
+            }
+        }
+        if (block && gameplay::is_decorated_pot(*block) && bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+            id == "minecraft:decorated_pot") {
+            // Preserve unknown or unavailable tables as opaque pot data.
+            // Never expose an empty slot in their place.
+            const auto record = [&]() -> std::optional<BlockEntity> {
+                for (const auto& key : be.keys()) {
+                    if (key == "id" || key == "x" || key == "y" || key == "z" ||
+                        key == "item" || key == "sherds" || key == "components" ||
+                        key == "LootTable" || key == "LootTableSeed") continue;
+                    if (key == "keepPacked" && integer(be, key) == 0) continue;
+                    return {};
+                }
+                BlockEntity box;
+                box.kind = BlockType::other;
+                box.pot_sherds = gameplay::brick_sides;
+                box.slots.resize(1);
+                auto patch = content_.patch(be.find("components"));
+                if (!patch || patch->damage) return {};
+                box.components = std::move(patch->rest);
+                if (const auto* sides = be.find("sherds")) {
+                    if (sides->type() != TagType::list || sides->items().size() > 4 ||
+                        (sides->element() != TagType::string && sides->element() != TagType::end)) return {};
+                    for (std::size_t i = 0; i < sides->items().size(); ++i) {
+                        const auto piece = content_.item(sides->items()[i].text());
+                        if (!piece) return {};
+                        (*box.pot_sherds)[i] = *piece;
+                    }
+                }
+                if (const auto* item = be.find("item")) {
+                    if (item->type() != TagType::compound ||
+                        (item->find("count") && !integer(*item, "count"))) return {};
+                    for (const auto& key : item->keys())
+                        if (key != "id" && key != "count" && key != "components") return {};
+                    auto stack = content_.stack(*item);
+                    if (!stack) return {};
+                    box.slots.front() = std::move(*stack);
+                }
+                if (be.find("LootTable") || be.find("LootTableSeed")) {
+                    const auto table = text(be, "LootTable");
+                    const auto* seed = child(be, "LootTableSeed", TagType::long_);
+                    if (be.find("item") || !table || !seed || !seed->integer() || !options_.entity_namespace ||
+                        !box.components.empty()) return {};
+                    const auto* data = options_.loot_data;
+                    if (!data && options_.players) data = options_.players->game;
+                    box.loot = {gameplay::DeferredLoot::Table::named, seed->integer(), *table};
+                    if (!gameplay::can_open_loot(data, box.loot)) return {};
+                }
+                if (!box.valid_pot()) return {};
+                return box;
+            }();
+            if (record) {
+                if (!block_entities_.emplace(pos, *record).second) return std::unexpected(where + ": duplicate decorated pot");
+                ++report().block_entities;
+                return {};
+            }
+        }
+        if (block && gameplay::jukebox_record(*block) && bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+            id == "minecraft:jukebox") {
+            // Only a lossless slot and clock become active. Retain opaque
+            // extensions (including mismatched item/state pairs) below.
+            const auto record = [&]() -> std::optional<BlockEntity> {
+                for (const auto& key : be.keys()) {
+                    if (key == "id" || key == "x" || key == "y" || key == "z" ||
+                        key == "RecordItem" || key == "ticks_since_song_started") continue;
+                    if (key == "keepPacked" && integer(be, key) == 0) continue;
+                    if (key == "components" && child(be, key, TagType::compound) && be.find(key)->keys().empty()) continue;
+                    return {};
+                }
+                BlockEntity box;
+                box.kind = BlockType::other;
+                box.jukebox_ticks = -1;
+                box.slots.resize(1);
+                if (const auto* item = be.find("RecordItem")) {
+                    if (item->type() != TagType::compound ||
+                        (item->find("count") && integer(*item, "count") != 1)) return {};
+                    for (const auto& key : item->keys())
+                        if (key != "id" && key != "count" && key != "components") return {};
+                    auto disc = content_.stack(*item);
+                    if (!disc || disc->count != 1) return {};
+                    box.slots.front() = std::move(*disc);
+                }
+                if (const auto* elapsed = be.find("ticks_since_song_started")) {
+                    if (elapsed->type() != TagType::long_ || elapsed->integer() < 0) return {};
+                    box.jukebox_ticks = elapsed->integer();
+                }
+                if (!box.valid_jukebox() || !gameplay::jukebox_matches(*block, box)) return {};
+                return box;
+            }();
+            if (record) {
+                if (!block_entities_.emplace(pos, *record).second) return std::unexpected(where + ": duplicate jukebox");
+                ++report().block_entities;
+                return {};
+            }
         }
         if (block && block->is(BlockType::other)) {
             // A block without rules of its own keeps its block entity as saved.
@@ -1844,9 +2851,53 @@ private:
             ++report().block_entities;
             return {};
         }
-        // Loot tables and locks change what players can do: unsupported until
-        // modeled. The game writes an empty component map on every block entity.
-        for (const auto* field : {"LootTable", "lock"})
+        // The creation flag belongs to the world. A chest may have been
+        // moved, opened or removed, or the same table set independently.
+        // Never convert a sealed inventory to an empty one by substitution.
+        if (bundle_.rules->id == contracts::portal_rules && (be.find("LootTable") || be.find("LootTableSeed"))) {
+            const auto* seed = child(be, "LootTableSeed", TagType::long_);
+            const auto table = text(be, "LootTable");
+            const bool chest = expect(BlockType::chest) &&
+                id == (block->variant() == 1 ? "minecraft:trapped_chest" : "minecraft:chest");
+            const bool barrel = expect(BlockType::barrel) && id == "minecraft:barrel";
+            const bool hopper = expect(BlockType::hopper) && id == "minecraft:hopper";
+            const bool box = expect(BlockType::shulker_box) && id == "minecraft:shulker_box";
+            const bool device = expect(BlockType::dispenser) &&
+                id == (block->variant() == 1 ? "minecraft:dropper" : "minecraft:dispenser");
+            if (!options_.entity_namespace || !(chest || barrel || hopper || box || device) ||
+                !table || !seed || !seed->integer())
+                return std::unexpected(where + ": unsupported deferred loot table, seed or host");
+            for (const auto& key : be.keys()) {
+                if (key == "id" || key == "x" || key == "y" || key == "z" ||
+                    key == "LootTable" || key == "LootTableSeed" || (hopper && key == "TransferCooldown")) continue;
+                if (key == "keepPacked" && child(be, key, TagType::byte_) && !be.find(key)->integer()) continue;
+                if (key == "components" && child(be, key, TagType::compound) && be.find(key)->keys().empty()) continue;
+                return std::unexpected(where + ": unexpected field on a deferred loot chest: " + key);
+            }
+            out = {block->type(), 0, std::vector<contracts::ItemStack>(gameplay::container_size(block->type())), 0};
+            if (hopper && be.find("TransferCooldown")) {
+                const auto cooldown = integer(be, "TransferCooldown");
+                if (!cooldown || *cooldown < -1 || *cooldown > 255)
+                    return std::unexpected(where + ": invalid hopper cooldown");
+                out.cooldown = static_cast<std::int16_t>(*cooldown);
+            }
+            if (*table == gameplay::DeferredLoot::bonus_name) {
+                if (!chest || block->variant() != 0)
+                    return std::unexpected(where + ": invalid host for the bonus chest");
+                out.loot = {gameplay::DeferredLoot::Table::spawn_bonus_chest, seed->integer()};
+            } else {
+                const auto* data = options_.loot_data;
+                if (!data && options_.players) data = options_.players->game;
+                out.loot = {gameplay::DeferredLoot::Table::named, seed->integer(), *table};
+                if (!out.valid_loot() || !gameplay::can_open_loot(data, out.loot))
+                    return std::unexpected(where + ": unavailable named loot table");
+            }
+            if (!block_entities_.emplace(pos, std::move(out)).second)
+                return std::unexpected(where + ": duplicate loot chest");
+            ++report().block_entities;
+            return {};
+        }
+        for (const auto* field : {"LootTable", "LootTableSeed", "lock"})
             if (const auto* f = be.find(field); f && !(f->type() == TagType::compound && f->keys().empty()))
                 unsupported(std::format("block entity {} with {}", id, field));
         if (integer(be, "keepPacked").value_or(0) != 0) unsupported(std::format("block entity {} with keepPacked", id));
@@ -1954,7 +3005,10 @@ private:
             out.crafting_ticks = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(be, "crafting_ticks_remaining").value_or(0), 0, 6));
         } else if (id == "minecraft:comparator" && expect(BlockType::comparator)) {
             out = {BlockType::comparator, 0, {}, 0};
-            out.signal = static_cast<std::uint8_t>(std::clamp<std::int64_t>(integer(be, "OutputSignal").value_or(0), 0, 15));
+            const auto value = integer(be, "OutputSignal").value_or(0);
+            const bool wide = bundle_.rules && bundle_.rules->id == contracts::portal_rules;
+            out.signal = static_cast<std::int32_t>(wide ? std::clamp<std::int64_t>(value, INT32_MIN, INT32_MAX)
+                                                       : std::clamp<std::int64_t>(value, 0, 15));
         } else if (id == "minecraft:daylight_detector" && expect(BlockType::daylight_detector)) {
             out = {BlockType::daylight_detector, 0, {}, 0};
         } else if (id == "minecraft:piston" && expect(BlockType::moving_piston)) {
@@ -1996,13 +3050,20 @@ private:
         if (contracts::chunk_of(pos) != chunk) return std::unexpected(std::format("{}: scheduled tick outside its chunk", where));
         std::optional<BlockType> type;
         std::uint32_t target_id{};
-        // Lava, a registry block, ticks as one; the water of a waterlogged
-        // block ticks as the block.
+        // Preserve the name on disk independently of the current cell.
+        // Historical saves still use the waterlogged block as the key.
         if (fluid) {
             type = id == "minecraft:water" || id == "minecraft:flowing_water" ? std::optional(BlockType::water)
                  : id == "minecraft:lava" || id == "minecraft:flowing_lava"   ? std::optional(BlockType::other)
                                                                               : std::nullopt;
-            if (const auto here = block_at(pos); type == BlockType::water && here && gameplay::waterlogged_block(*here)) type = here->type();
+            if (type && options_.read_tick_targets) {
+                if (*type == BlockType::water)
+                    target_id = id == "minecraft:water" ? gameplay::fluid_ticks::water : gameplay::fluid_ticks::flowing_water;
+                else
+                    target_id = id == "minecraft:lava" ? gameplay::fluid_ticks::lava : gameplay::fluid_ticks::flowing_lava;
+            } else if (const auto here = block_at(pos); type == BlockType::water && here && gameplay::waterlogged_block(*here)) {
+                type = here->type();
+            }
         }
         else if (const auto state = content_.tick_state(id)) {
             if (!state->is(BlockType::other)) type = state->type();
@@ -2012,7 +3073,10 @@ private:
                     type = BlockType::other;
                     target_id = key;
                 }
-            } else if (gameplay::block_ticks_scheduled(*state)) type = BlockType::other;
+            } else if (gameplay::block_ticks_scheduled(*state) ||
+                       (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                        (gameplay::catalyst::block(*state) || gameplay::vibration::sensor(*state) || gameplay::vibration::shrieker(*state))))
+                type = BlockType::other;
         }
         if (!type) {
             unsupported(std::format("scheduled tick of {}", id));
@@ -2040,8 +3104,9 @@ private:
             const auto priority = integer(t, "p");
             if (!std::in_range<std::int32_t>(*delay) || *delay < -static_cast<std::int64_t>(time_) ||
                 (t.find("p") && (!priority || !std::in_range<std::int8_t>(*priority))))
-                return std::unexpected(std::format("{}: invalid scheduled {} delay or priority", where, leaves ? "leaf" : "registry"));
-            if (tick_keys_.contains({static_cast<int>(contracts::TickList::block), pos, *type, target_id})) {
+                return std::unexpected(std::format("{}: invalid scheduled {} delay or priority", where, fluid ? "fluid" : leaves ? "leaf" : "registry"));
+            const auto list = fluid ? contracts::TickList::fluid : contracts::TickList::block;
+            if (tick_keys_.contains({static_cast<int>(list), pos, *type, target_id})) {
                 unsupported(std::format("duplicate scheduled tick of {}", id));
                 return {};
             }
@@ -2058,22 +3123,84 @@ private:
         return {};
     }
 
-    std::expected<void, std::string> read_entities(const StoredChunk& c) {
+    std::expected<void, std::string> read_root_boat(gameplay::PlayerInventory& player, const Tag& root) {
+        const auto* hull = child(root, "Entity", TagType::compound);
+        const auto anchor = source_uuid(root, "Attach");
+        if (root.type() != TagType::compound || root.keys().size() != 2 || !player.avatar ||
+            !hull || !anchor || !options_.entity_namespace || !bundle_.rules ||
+            bundle_.rules->id != contracts::portal_rules || source_uuid(*hull) != anchor ||
+            !entities_.empty() || !passenger_links_.empty())
+            return std::unexpected("invalid RootVehicle attachment");
+        const auto id = text(*hull, "id").value_or("");
+        const bool mount = id == "minecraft:horse" || id == "minecraft:camel" || id == "minecraft:pig" ||
+                           id == "minecraft:strider" || id == "minecraft:donkey" || id == "minecraft:mule" ||
+                           id == "minecraft:skeleton_horse" || id == "minecraft:zombie_horse" ||
+                           id == "minecraft:llama" || id == "minecraft:trader_llama" ||
+                           (bundle_.protocol == 772 && id == "minecraft:happy_ghast");
+        if (!mount && id != "minecraft:minecart" && std::ranges::find(gameplay::boat_types, id) == gameplay::boat_types.end() &&
+            std::ranges::find(gameplay::chest_boat_types, id) == gameplay::chest_boat_types.end())
+            return std::unexpected("unsupported RootVehicle type");
+        const auto* passengers = hull->find("Passengers");
+        if (passengers && (passengers->type() != TagType::list || passengers->items().size() > (mount || id == "minecraft:minecart" ? 0U : 1U)))
+            return std::unexpected("too many RootVehicle passengers");
+
+        // The private attachment does not require a terrain file. Reuse
+        // the ordinary entity reader without adding a level or a ticket.
+        const auto column = contracts::chunk_of(contracts::block_of(player.avatar->position));
+        StoredChunk input{column, Tag::compound()};
+        auto list = Tag::list(TagType::compound);
+        list.push(*hull);
+        input.root.set("DataVersion", Tag::int_(bundle_.data_version));
+        input.root.set("Entities", std::move(list));
+        const auto prior = dimension_;
+        dimension_ = player.avatar->dimension;
+        auto ok = read_entities(input, true);
+        dimension_ = prior;
+        if (!ok) return ok;
+        const auto count = passengers ? passengers->items().size() : 0U;
+        if (entities_.size() != count + 1 || passenger_links_.size() != count ||
+            (mount ? !gameplay::detail::mounts::rideable(entities_.front().kind)
+                   : !entities_.front().is_vehicle()) || entities_.front().uuid != *anchor)
+            return std::unexpected("unsupported RootVehicle record");
+        auto& group = player.saved_boat;
+        group = std::exchange(entities_, {});
+        for (std::size_t index = 0; index != group.size(); ++index) group[index].id = {index + 1};
+        if (mount) {
+            gameplay::detail::mounts::set_driver(group[0], player.player);
+        } else {
+            auto& seats = group[0].vehicle_ride().edit().seats;
+            if (count) {
+                if (passenger_links_.front().first != *anchor || passenger_links_.front().second != group[1].uuid)
+                    return std::unexpected("inconsistent RootVehicle passenger");
+                seats[0].creature = group[1].id;
+            }
+            seats[count].player = player.player;
+        }
+        passenger_links_.clear();
+        if (!gameplay::detail::boats::valid_parked(player)) return std::unexpected("invalid RootVehicle pose");
+        return {};
+    }
+
+    std::expected<void, std::string> read_entities(const StoredChunk& c, bool attachment = false) {
         const auto version = integer(c.root, "DataVersion");
         const auto* list = child(c.root, "Entities", TagType::list);
         if (!list || list->items().empty()) return {};
         const auto region = terrain_slots_.find({c.pos.x >> 5, c.pos.z >> 5});
         const bool absent = region == terrain_slots_.end() || !region->second.test(slot(c.pos));
-        if (absent && ++counted_chunks_ > options_.max_chunks)
+        if (!attachment && absent && ++counted_chunks_ > options_.max_chunks)
             return std::unexpected(std::format("more than {} chunks", options_.max_chunks));
         if (version != bundle_.data_version) {
             unsupported(std::format("entity chunk of DataVersion {}", version ? std::to_string(*version) : "none"));
             return {};
         }
-        for (std::size_t i = 0; i < list->items().size(); ++i) {
-            const auto& e = list->items()[i];
+        // Passenger NBT is nested under the hull. Read it through the
+        // same strict actor codecs and resolve seats only after filtering.
+        std::vector<const Tag*> entries;
+        for (const auto& raw : list->items()) entries.push_back(&raw);
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+            const auto& raw = *entries[i];
             gameplay::Entity out;
-            const auto uuid = source_uuid(e);
+            const auto uuid = source_uuid(raw);
             if (options_.entity_namespace) {
                 // Resolve identity on the original NBT element, before
                 // filtering content or assigning fresh logical ids.
@@ -2084,28 +3211,199 @@ private:
                 const auto [it, inserted] = origins_.emplace(out.uuid, origin);
                 if (!inserted) return std::unexpected("duplicate entity UUID in " + it->second + " and " + origin);
             }
-            if (e.type() != TagType::compound) continue;
-            const auto id = text(e, "id").value_or("");
-            if (const auto species = livestock::kind(id)) {
-                // Account for the entire unsupported actor exactly once.
-                // Filtering an earlier record must not skip the next ID.
+            if (raw.type() != TagType::compound) continue;
+            const auto id = text(raw, "id").value_or("");
+            // Each actor codec still verifies its own canonical body.
+            // Factor the common nonzero cooldown out before that check.
+            std::optional<Tag> normalized;
+            if (id != "minecraft:item" && options_.entity_namespace && bundle_.rules &&
+                bundle_.rules->id == contracts::portal_rules) {
+                if (const auto* wait = raw.find("PortalCooldown")) {
+                    if (wait->type() != TagType::int_ || wait->integer() < 0 || wait->integer() > 300) {
+                        unsupported("invalid portal cooldown on " + id);
+                        continue;
+                    }
+                    if (wait->integer()) {
+                        out.gateway_wait = static_cast<std::uint16_t>(wait->integer());
+                        normalized = raw;
+                        normalized->set("PortalCooldown", Tag::int_(0));
+                    }
+                }
+            }
+            const auto& e = normalized ? *normalized : raw;
+            if (id == "minecraft:ender_dragon") {
+                const contracts::EntityId local{result_.state.next_entity_id + entities_.size()};
+                auto marker = locator::read(e, bundle_.protocol, false);
+                if (marker && options_.entity_namespace && imported_.contains(c.pos) &&
+                    read_dragon(marker->body(e), out, local, c.pos, bundle_, dimension_)) {
+                    if (marker->settings.active()) out.locator.edit() = std::move(marker->settings);
+                    out.last_tick = time_;
+                    entities_.push_back(std::move(out));
+                } else unsupported("entity " + id);
+                continue;
+            }
+            if (id == "minecraft:end_crystal") {
+                const contracts::EntityId local{result_.state.next_entity_id + entities_.size()};
+                if (options_.entity_namespace && imported_.contains(c.pos) &&
+                    read_crystal(e, out, local, c.pos, bundle_, dimension_)) {
+                    out.last_tick = time_;
+                    entities_.push_back(std::move(out));
+                } else unsupported("entity " + id);
+                continue;
+            }
+            const bool bolt = id == "minecraft:spectral_arrow" ||
+                (id == "minecraft:arrow" && (e.find("weapon") || e.find("HasBeenShot") || e.find("Tags")));
+            const bool trident = id == "minecraft:trident";
+            const bool throwable = projectiles::extended_throw(e);
+            const bool directional = id == "minecraft:fireball" || id == "minecraft:small_fireball" ||
+                                     id == "minecraft:wind_charge" || id == "minecraft:breeze_wind_charge" ||
+                                     id == "minecraft:llama_spit" || id == "minecraft:wither_skull" ||
+                                     id == "minecraft:shulker_bullet" ||
+                                     id == "minecraft:dragon_fireball" || id == "minecraft:area_effect_cloud" ||
+                                     id == "minecraft:eye_of_ender" || id == "minecraft:ominous_item_spawner" || id == "minecraft:evoker_fangs" ||
+                                     id == "minecraft:item_frame" || id == "minecraft:glow_item_frame" ||
+                                     id == "minecraft:painting" || contracts::exhibit_type(id).has_value();
+            if (bolt || trident || throwable || directional || id == "minecraft:firework_rocket") {
                 if (options_.entity_namespace && imported_.contains(c.pos)) {
                     const contracts::EntityId local{result_.state.next_entity_id + entities_.size()};
-                    if (auto animal = livestock::read(e, *species, out.uuid, local, c.pos, bundle_, dimension_)) {
+                    if (auto body = projectiles::read(e, out.uuid, source_uuid(e, "Owner"), local, c.pos,
+                                                      bundle_, dimension_, projectile_stacks(content_), true)) {
+                        body->gateway_wait = out.gateway_wait;
+                        body->last_tick = time_;
+                        entities_.push_back(std::move(*body));
+                        continue;
+                    }
+                }
+                if (directional) {
+                    unsupported("entity " + id);
+                    continue;
+                }
+                unsupported(bolt ? "owned or customized arrow" : trident ? "unsupported trident" :
+                            throwable ? "unsupported throwable" : "unsupported firework rocket");
+                continue;
+            }
+            const auto aquatic = fish::kind(id);
+            const auto monster = hostile_living::kind(id);
+            const auto resident = village::kind(id);
+            const auto corpse = undead::kind(id);
+            const auto equipped_type = equipped::kind(id);
+            if (const auto species = equipped_type ? equipped_type : resident ? resident : corpse ? corpse : monster ? monster :
+                                     aquatic ? aquatic : livestock::kind(id)) {
+                std::string_view cause = "name, namespace or unloaded terrain";
+                // Account for the entire unsupported actor exactly once.
+                // Filtering an earlier record must not skip the next ID.
+                if (options_.entity_namespace && (attachment || imported_.contains(c.pos))) {
+                    const contracts::EntityId local{result_.state.next_entity_id + entities_.size()};
+                    const auto body = [&](const Tag& tag) {
+                        if (equipped_type) return equipped::read(tag, *species, out.uuid, local, c.pos, bundle_,
+                                                                   dimension_, living_stacks(content_), cause);
+                        if (corpse) return undead::read(tag, *species, out.uuid, local, c.pos, bundle_, dimension_,
+                                                        living_stacks(content_), cause);
+                        if (resident) return village::read(tag, *species, out.uuid, local, c.pos, bundle_, dimension_,
+                                                           living_stacks(content_), cause);
+                        if (monster) return hostile_living::read(tag, *species, out.uuid, local, c.pos, bundle_, dimension_, cause);
+                        if (aquatic) return fish::read(tag, *species, out.uuid, local, c.pos, bundle_, dimension_, cause);
+                        return livestock::read(tag, *species, out.uuid, local, c.pos, bundle_, dimension_, living_stacks(content_));
+                    };
+                    // Keep the passenger in the original region list. A
+                    // pointer into the normalized cooldown copy would not
+                    // survive the next iteration.
+                    std::optional<Tag> carrier;
+                    const Tag* passenger{};
+                    std::optional<entity::Uuid> rider_uuid;
+                    if ((id == "minecraft:skeleton_horse" || id == "minecraft:ravager") && raw.find("Passengers")) {
+                        const auto* seats = child(raw, "Passengers", TagType::list);
+                        if (!seats || seats->element() != TagType::compound || seats->items().size() != 1)
+                            return std::unexpected("invalid creature seats");
+                        passenger = &seats->items().front();
+                        rider_uuid = source_uuid(*passenger);
+                        const auto name = text(*passenger, "id").value_or("");
+                        const bool beast = id == "minecraft:ravager";
+                        const auto rider_type = beast ? equipped::kind(name) : undead::kind(name);
+                        if (!rider_uuid || !rider_type || passenger->find("Passengers") ||
+                            (beast ? !gameplay::raider(*rider_type) || *rider_type == gameplay::EntityKind::ravager :
+                                     !gameplay::Entity{*rider_type}.skeleton_family()))
+                            return std::unexpected("unsupported creature rider");
+                        auto& record = carrier.emplace(Tag::compound());
+                        for (std::size_t field = 0; field < e.keys().size(); ++field) {
+                            const auto& key = e.keys()[field];
+                            if (key != "Passengers") record.set(key, e.items()[field]);
+                        }
+                    }
+                    std::optional<gameplay::Leash> leash;
+                    if (e.find("leash")) {
+                        leash = read_leash(e, bundle_);
+                        if (!leash || leash->holder == out.uuid) {
+                            unsupported("invalid leash on " + id);
+                            continue;
+                        }
+                        const bool home = leash->home && id != "minecraft:happy_ghast";
+                        const auto& input = carrier ? *carrier : e;
+                        auto record = Tag::compound();
+                        for (std::size_t field = 0; field < input.keys().size(); ++field) {
+                            const auto& name = input.keys()[field];
+                            if (name == "leash" || (home && (name == "home_pos" || name == "home_radius"))) continue;
+                            record.set(name, input.items()[field]);
+                        }
+                        carrier = std::move(record);
+                    }
+                    if (id == "minecraft:witch" && e.find("RaidId")) {
+                        const auto* raid = child(e, "RaidId", TagType::int_);
+                        const auto* wave = child(e, "Wave", TagType::int_);
+                        if (!raid || !wave || raid->integer() <= 0 || wave->integer() <= 0 || wave->integer() > 8)
+                            return std::unexpected("invalid raid membership of witch");
+                        raiding_witches_.emplace(out.uuid, std::pair{raid->integer(), wave->integer()});
+                        const auto& input = carrier ? *carrier : e;
+                        auto record = Tag::compound();
+                        for (std::size_t field = 0; field < input.keys().size(); ++field) {
+                            const auto& name = input.keys()[field];
+                            if (name != "RaidId") record.set(name, input.items()[field]);
+                        }
+                        record.set("Wave", Tag::int_(0));
+                        carrier = std::move(record);
+                    }
+                    const auto& record = carrier ? *carrier : e;
+                    auto marker = locator::read(record, bundle_.protocol, false);
+                    if (!marker) {
+                        unsupported("invalid locator on " + id);
+                        continue;
+                    }
+                    if (auto animal = read_animal(content_, marker->body(record), body)) {
+                        if (marker->settings.active()) animal->locator.edit() = std::move(marker->settings);
+                        if (!animal->supports_locator(bundle_)) {
+                            unsupported("unsupported locator on " + id);
+                            continue;
+                        }
+                        if (leash && !animal->set_leash(leash)) {
+                            unsupported("unsupported leash on " + id);
+                            continue;
+                        }
+                        if (passenger) {
+                            passenger_links_.emplace_back(out.uuid, *rider_uuid);
+                            entries.push_back(passenger);
+                        }
+                        animal->gateway_wait = out.gateway_wait;
                         animal->last_tick = time_;
                         entities_.push_back(std::move(*animal));
                         continue;
                     }
                 }
-                unsupported("entity " + id);
+                if (aquatic || monster || resident || corpse || equipped_type) unsupported(std::format("entity {} ({})", id, cause));
+                else unsupported("entity " + id);
                 continue;
             }
             const bool falling = id == "minecraft:falling_block";
             const bool tnt = id == "minecraft:tnt";
-            const bool arrow = id == "minecraft:arrow", snowball = id == "minecraft:snowball", minecart = id == "minecraft:minecart";
+            const auto cart = cart_data::type(id);
+            const bool cart_io = options_.entity_namespace && bundle_.rules && bundle_.rules->id == contracts::portal_rules;
+            const bool minecart = id == "minecraft:minecart" ||
+                (cart_io && cart != gameplay::CartType::passenger && id == cart_data::id(cart));
+            const bool arrow = id == "minecraft:arrow", snowball = id == "minecraft:snowball";
             const bool orb = id == "minecraft:experience_orb";
-            const auto boat = std::ranges::find(gameplay::boat_types, id);
-            const bool is_boat = boat != gameplay::boat_types.end();
+            const bool cargo = cart_io && std::ranges::find(gameplay::chest_boat_types, id) != gameplay::chest_boat_types.end();
+            const auto& hulls = cargo ? gameplay::chest_boat_types : gameplay::boat_types;
+            const auto boat = std::ranges::find(hulls, id);
+            const bool is_boat = boat != hulls.end();
             if (id != "minecraft:item" && !falling && !tnt && !arrow && !snowball && !minecart && !is_boat && !orb) {
                 unsupported("entity " + id);
                 continue;
@@ -2131,12 +3429,45 @@ private:
                 // Their state before this tick is not saved: a loaded boat
                 // has no state before, a minecart no water.
                 out.set_kind(minecart ? gameplay::EntityKind::minecart : gameplay::EntityKind::boat);
-                if (is_boat) out.boat().variant = static_cast<std::uint8_t>(boat - gameplay::boat_types.begin());
-                // A minecart's yaw decides what pushes it; whether it is turned
-                // against its motion is not saved.
+                if (is_boat) {
+                    if (e.find("leash")) {
+                        const auto leash = read_leash(e, bundle_);
+                        if (!cart_io || !options_.entity_namespace || !leash || leash->home || !out.set_leash(leash)) {
+                            unsupported("unsupported boat leash");
+                            continue;
+                        }
+                    }
+                    out.boat().variant = static_cast<std::uint8_t>(boat - hulls.begin());
+                    if (cart_io && !read_cart(content_, out, e, cargo ? gameplay::CartType::chest :
+                                                                     gameplay::CartType::passenger, bundle_)) {
+                        unsupported("unsupported boat cargo or fittings");
+                        continue;
+                    }
+                }
+                if (minecart && cart_io && !read_cart(content_, out, e, cart, bundle_)) {
+                    unsupported("unsupported minecart cargo, cage or display state");
+                    continue;
+                }
+                if (const auto& load = out.vehicle_load(); load && load->loot) {
+                    const auto* data = options_.loot_data;
+                    if (!data && options_.players) data = options_.players->game;
+                    if (!options_.entity_namespace || !gameplay::can_open_vehicle(data, load->loot)) {
+                        unsupported("sealed vehicle needs its loot table");
+                        continue;
+                    }
+                }
+                // The direction flag belongs to the vehicle, independently of the render angle.
                 if (minecart)
-                    if (const auto rotation = numbers(e, "Rotation", 2); rotation && std::isfinite((*rotation)[0]))
+                    if (const auto rotation = numbers(e, "Rotation", 2); rotation && std::isfinite((*rotation)[0])) {
                         out.minecart().yaw = std::fmod(static_cast<float>((*rotation)[0]), 360.0f);
+                        if (report().experiment && report().experiment->name == "minecart_improvements") {
+                            if (!std::isfinite((*rotation)[1]) || std::abs((*rotation)[1]) > 90.) {
+                                unsupported("invalid minecart pitch");
+                                continue;
+                            }
+                            out.minecart().pitch = static_cast<float>((*rotation)[1]);
+                        }
+                    }
             } else if (arrow || snowball) {
                 if (snowball && !plain_snowball(e)) {
                     unsupported("owned or customized snowball");
@@ -2177,6 +3508,10 @@ private:
                 }
                 out.set_kind(gameplay::EntityKind::falling_block);
                 out.falling().carried = *carried;
+                if (bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
+                    out.falling().cancel_drop = integer(e, "CancelDrop").value_or(0) != 0;
+                    out.falling().drop_item = integer(e, "DropItem").value_or(1) != 0;
+                }
                 out.falling().fall_time = static_cast<std::uint32_t>(std::clamp<std::int64_t>(integer(e, "Time").value_or(0), 0, INT32_MAX));
             } else {
                 auto stack = content_.stack(*item);
@@ -2194,7 +3529,14 @@ private:
                         continue;
                     }
                 }
-                if (e.find("Thrower")) unsupported("item entity with Thrower");
+                if (e.find("Thrower")) {
+                    const auto source = source_uuid(e, "Thrower");
+                    if (!options_.entity_namespace || !bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
+                        !source || !out.set_item_thrower(source)) {
+                        unsupported("item entity with invalid or inactive Thrower");
+                        continue;
+                    }
+                }
                 if (const auto* flag = e.find("NoGravity")) {
                     if (flag->type() != TagType::byte_ || (flag->integer() != 0 && flag->integer() != 1))
                         unsupported("item entity with invalid NoGravity");
@@ -2233,7 +3575,7 @@ private:
                     } else if (ticks != 0) unsupported("item entity with PortalCooldown");
                 }
             }
-            if (e.find("Passengers")) unsupported("entity passengers");
+            if (e.find("Passengers") && ((!is_boat && id != "minecraft:minecart") || !cart_io)) unsupported("entity passengers");
             // Checked before conversion: inside the border, and no further below or
             // above the world than the rules let entities fall or fly.
             out.position = {(*pos)[0], (*pos)[1], (*pos)[2]};
@@ -2248,7 +3590,7 @@ private:
                 unsupported("entity outside the imported chunks");
                 continue;
             }
-            const bool waiting = !imported_.contains(owner);
+            const bool waiting = !attachment && !imported_.contains(owner);
             const auto fall_key = bundle_.protocol == 769 ? "FallDistance" : "fall_distance";
             const auto fell = real(e, fall_key);
             if (waiting) {
@@ -2277,6 +3619,20 @@ private:
                 const auto [it, inserted] = legacy_uuids_.emplace(*uuid, waiting);
                 if (!inserted && (waiting || it->second)) return std::unexpected("duplicate waiting item UUID");
             }
+            if ((is_boat || id == "minecraft:minecart") && cart_io && raw.find("Passengers")) {
+                const auto* seats = child(raw, "Passengers", TagType::list);
+                if (!seats || seats->items().size() > (cargo || !is_boat ? 1U : 2U)) return std::unexpected("invalid boat seats");
+                for (const auto& passenger : seats->items()) {
+                    const auto identity = source_uuid(passenger);
+                    const auto type = text(passenger, "id").value_or("");
+                    if (!identity || passenger.find("Passengers") ||
+                        (!livestock::kind(type) && !hostile_living::kind(type) && !village::kind(type) &&
+                         !undead::kind(type) && !equipped::kind(type)))
+                        return std::unexpected("unsupported boat passenger");
+                    passenger_links_.emplace_back(out.uuid, *identity);
+                    entries.push_back(&passenger);
+                }
+            }
             out.on_ground = integer(e, "OnGround").value_or(0) != 0;
             out.last_tick = time_;
             entities_.push_back(out);
@@ -2290,8 +3646,110 @@ private:
         // Containers that lost their data to unsupported content still need a block entity.
         for (const auto& [pos, raw] : l.blocks) {
             const auto s = BlockState::decode(raw).value();
-            if (options_.read_passive_spawners && gameplay::is_passive_spawner(s) && !block_entities_.contains(pos))
+            if (options_.active_spawners() && gameplay::is_passive_spawner(s) && !block_entities_.contains(pos))
                 return std::unexpected("missing spawner block entity");
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                gameplay::jukebox_record(s) == false && !block_entities_.contains(pos)) {
+                auto& box = block_entities_[pos];
+                box.kind = BlockType::other;
+                box.slots.resize(1);
+                box.jukebox_ticks = -1;
+                ++created_block_entities_;
+            }
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                gameplay::command_cell::mode(s) && !block_entities_.contains(pos)) {
+                auto& box = block_entities_[pos];
+                box.kind = BlockType::other;
+                contracts::CommandMemory m;
+                m.automatic = gameplay::command_cell::mode(s) == contracts::CommandBlockMode::sequence;
+                box.program = contracts::CommandRecord(std::move(m));
+                ++created_block_entities_;
+            }
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                gameplay::trial_cell::block(s) && !block_entities_.contains(pos)) {
+                auto& box = block_entities_[pos];
+                box.kind = BlockType::other;
+                box.trial = gameplay::trial_cell::empty(gameplay::trial_cell::kind(s));
+                ++created_block_entities_;
+            }
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                gameplay::conduit::block(s) && !block_entities_.contains(pos)) {
+                auto& box = block_entities_[pos];
+                box.kind = BlockType::other;
+                box.conduit = gameplay::conduit::Record::idle();
+                ++created_block_entities_;
+            }
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                gameplay::gateway::block(s) && !block_entities_.contains(pos)) {
+                auto& box = block_entities_[pos];
+                box.kind = BlockType::other;
+                box.gateway.emplace();
+                ++created_block_entities_;
+            }
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                gameplay::catalyst::block(s) && !block_entities_.contains(pos)) {
+                auto& box = block_entities_[pos];
+                box.kind = BlockType::other;
+                box.catalyst = gameplay::catalyst::Record::idle();
+                ++created_block_entities_;
+            }
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                gameplay::vibration::shrieker(s) && !block_entities_.contains(pos)) {
+                auto& box = block_entities_[pos];
+                box.kind = BlockType::other;
+                box.shrieker = gameplay::vibration::ShriekerRecord(gameplay::vibration::Shrieker{});
+                ++created_block_entities_;
+            }
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                gameplay::vibration::sensor(s) && !block_entities_.contains(pos)) {
+                auto& box = block_entities_[pos];
+                box.kind = BlockType::other;
+                box.sensor = gameplay::vibration::SensorRecord(
+                    gameplay::vibration::Sensor{.calibrated = gameplay::vibration::calibrated(s)});
+                ++created_block_entities_;
+            }
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                gameplay::is_sign(s) && !block_entities_.contains(pos)) {
+                auto& box = block_entities_[pos];
+                box.kind = BlockType::other;
+                box.sign = gameplay::SignRecord(gameplay::SignText{.hanging = gameplay::hanging_sign(s)});
+                ++created_block_entities_;
+            }
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                gameplay::is_campfire(s) && !block_entities_.contains(pos)) {
+                auto& box = block_entities_[pos];
+                box.kind = BlockType::other;
+                box.slots.resize(4);
+                box.campfire.emplace();
+                ++created_block_entities_;
+            }
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                gameplay::is_decorated_pot(s) && !block_entities_.contains(pos)) {
+                auto& box = block_entities_[pos];
+                box.kind = BlockType::other;
+                box.slots.resize(1);
+                box.pot_sherds = gameplay::brick_sides;
+                ++created_block_entities_;
+            }
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                gameplay::heart_block(s) && !block_entities_.contains(pos)) {
+                auto& box = block_entities_[pos];
+                box.kind = BlockType::other;
+                box.heart.edit();
+                ++created_block_entities_;
+            }
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                gameplay::hive_block(s) && !block_entities_.contains(pos)) {
+                auto& box = block_entities_[pos];
+                box.kind = BlockType::other;
+                box.hive.edit();
+                ++created_block_entities_;
+            }
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                gameplay::brushable(s) && !block_entities_.contains(pos)) {
+                block_entities_.emplace(pos, buried({}, 0));
+                ++created_block_entities_;
+            }
             if (gameplay::has_block_entity(s.type()) && !block_entities_.contains(pos)) {
                 block_entities_.emplace(pos, BlockEntity{s.type(), 0, std::vector<contracts::ItemStack>(gameplay::container_size(s.type())), 0});
                 ++created_block_entities_;
@@ -2304,12 +3762,49 @@ private:
             l.block_entities.push_back({pos, std::move(be)});
         }
         l.next_block_entity_order = order;
-        if (options_.read_passive_spawners && !l.valid_spawners(false, false))
-            return std::unexpected("invalid passive spawner host");
+        if (!l.valid_bound_inventories(false, false))
+            return std::unexpected("invalid bound inventory host");
+        if (options_.active_spawners() && !l.valid_spawners(false, false))
+            return std::unexpected("invalid configured spawner host");
+        const auto casters = throwers(entities_);
+        std::erase_if(entities_, [&](const auto& e) {
+            const auto source = e.throwable_caster();
+            if (source == entity::Uuid{} || casters.contains({source, e.kind})) return false;
+            unsupported("unsupported throwable");
+            return true;
+        });
         for (auto& e : entities_) {
             e.id = contracts::EntityId{s.next_entity_id++};
             l.entities.push_back(std::move(e));
         }
+        if (!passenger_links_.empty()) {
+            std::map<entity::Uuid, gameplay::Entity*> by_uuid;
+            for (auto& e : l.entities) by_uuid.emplace(e.uuid, &e);
+            for (const auto& [boat, mob] : passenger_links_) {
+                const auto carrier = by_uuid.find(boat), passenger = by_uuid.find(mob);
+                if (carrier == by_uuid.end() || passenger == by_uuid.end())
+                    return std::unexpected("missing carrier or passenger");
+                auto& body = *carrier->second;
+                auto& rider = *passenger->second;
+                if (body.kind == gameplay::EntityKind::skeleton_horse || body.kind == gameplay::EntityKind::ravager) {
+                    if (!gameplay::detail::mounts::valid_jockey(body, rider) || body.jockey().value ||
+                        !gameplay::detail::mounts::adult(body) ||
+                        rider.position != gameplay::detail::mounts::jockey_seat(body))
+                        return std::unexpected("invalid creature rider");
+                    body.mob().edit_equipped().jockey = rider.id;
+                    continue;
+                }
+                const auto bounds = gameplay::entity_bounds(rider);
+                if (!body.is_vehicle() || rider.kind == gameplay::EntityKind::warden ||
+                    (body.kind == gameplay::EntityKind::boat && bounds.max_x - bounds.min_x >= 1.375) ||
+                    rider.position.x != body.position.x ||
+                    rider.position.z != body.position.z) return std::unexpected("invalid boat occupant");
+                auto& seats = body.vehicle_ride().edit().seats;
+                seats[seats[0].occupied() ? 1 : 0].creature = rider.id;
+            }
+            passenger_links_.clear();
+        }
+        if (!link_raiders(l)) return std::unexpected("invalid raid memberships");
         report().entities += entities_.size();
         if (l.chunks.empty() && !l.sequences.empty()) {
             // Named streams alone retain an otherwise absent level. Its
@@ -2330,6 +3825,7 @@ private:
         auto& s = result_.state;
         s.time = time_;
         gameplay::canonicalize(s);
+        if (stored_proto_ > 0) note(std::format("{} unfinished columns retained at their original generation stage", stored_proto_));
         if (proto_chunks_ > 0) note(std::format("{} chunks with incomplete generation were skipped", proto_chunks_));
         if (approximated_ > 0)
             note(std::format("{} moving-piston progress values were rounded to Circuit's model", approximated_));
@@ -2339,6 +3835,7 @@ private:
 
     const contracts::VersionBundle& bundle_;
     ImportOptions options_;
+    std::optional<Tag> embedded_;
     Content content_;
     const WorldgenSource* external_;
     gameplay::BiomeField::Handle biomes_;
@@ -2352,10 +3849,13 @@ private:
     std::set<std::string> substituted_;
     std::map<BlockPos, BlockEntity> block_entities_;
     std::vector<gameplay::Entity> entities_;
+    std::vector<std::pair<entity::Uuid, entity::Uuid>> passenger_links_;
+    std::map<entity::Uuid, std::pair<std::int32_t, std::int32_t>> raiding_witches_;
     std::map<entity::Uuid, std::string> origins_;
     std::set<std::tuple<int, BlockPos, BlockType, std::uint32_t>> tick_keys_;
     std::uint64_t next_suborder_{};
     std::size_t counted_chunks_{}, proto_chunks_{}, approximated_{}, created_block_entities_{};
+    std::size_t stored_proto_{}, pending_room_{gameplay::PendingStructureColumn::max_total};
 };
 
 // ---- export -------------------------------------------------------------------
@@ -2378,13 +3878,37 @@ public:
     std::expected<ExportReport, std::string> run(const fs::path& target) {
         if (world_.default_game_mode && (*world_.default_game_mode > 3 || !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
             return std::unexpected("Anvil default game mode requires v15 and a value from 0 to 3");
-        if (!world_.bossbars.empty()) return std::unexpected("Anvil cannot preserve global boss bars");
-        if (!world_.scores.empty()) return std::unexpected("Anvil cannot preserve a global scoreboard");
+        if (!world_.bossbars.empty() && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
+            !gameplay::BossBars{}.restore(world_.bossbars.image())))
+            return std::unexpected("invalid or inactive global boss bars");
+        if (world_.bossbars.image().order)
+            report_.notes.push_back("Anvil rebuilds boss bar iteration order from persistent keys");
+        if (!world_.scores.empty() && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
+            !gameplay::Scoreboard::restore(world_.scores.image())))
+            return std::unexpected("invalid or inactive global scoreboard");
+        if (!world_.scores.image().holders.empty())
+            report_.notes.push_back("Anvil rebuilds the scoreboard holder index from saved scores");
+        if (world_.end_fight && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
+            !world_.end_fight->valid())) return std::unexpected("Anvil cannot preserve this DragonFight");
         if (!world_.command_storage.empty() && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
             !gameplay::CommandStore{}.restore(world_.command_storage.image())))
             return std::unexpected("invalid or inactive command storage");
+        if (options_.players) {
+            if (!world_.entity_namespace || !bundle_.rules || bundle_.rules->id != contracts::portal_rules)
+                return std::unexpected("player data requires v15 and a persistent world namespace");
+            if (!options_.write_dimensions && std::ranges::any_of(world_.players, [](const auto& p) {
+                    return p.avatar && p.avatar->dimension != contracts::DimensionId::overworld;
+                })) return std::unexpected("player outside the overworld requires dimension export");
+            if (!gameplay::detail::boats::valid_links(world_)) return std::unexpected("broken live boat seat");
+            report_.players = world_.players.size();
+        } else if (!world_.players.empty()) {
+            report_.notes.emplace_back("player data is not exported");
+        }
         if (auto ok = check_dimensions(); !ok) return std::unexpected(ok.error());
         if (auto ok = validate_level(); !ok) return std::unexpected(ok.error());
+        if (world_.world_spawn && (!world_.world_spawn->valid() || !bundle_.rules ||
+                                   bundle_.rules->id != contracts::portal_rules))
+            return std::unexpected("invalid shared world spawn");
         // SpawnY counts from the player's feet, one block above the ground.
         if (!std::isfinite(options_.spawn_angle) || (options_.void_preset && options_.spawn_angle != 0.f))
             return std::unexpected("invalid SpawnAngle");
@@ -2395,7 +3919,9 @@ public:
                 (options_.floor_y != ExportOptions{}.floor_y && options_.floor_y != options_.spawn.y))
                 return std::unexpected("incompatible void preset, biome, floor or spawn");
         } else {
-            if (options_.flat_biome != plains && (options_.flat_layers.empty() || !known_biome(bundle_, options_.flat_biome)))
+            if (options_.flat_biome != plains &&
+                ((options_.flat_layers.empty() && !(external_ && external_->flat_structures())) ||
+                 !known_biome(bundle_, options_.flat_biome)))
                 return std::unexpected("a fixed non-plains biome requires explicit flat layers and a known biome ID");
             if (options_.flat_layers.empty()) {
                 if (!bundle_.world.contains_y(options_.floor_y)) return std::unexpected("floor height outside the overworld");
@@ -2465,6 +3991,7 @@ private:
                 return std::unexpected("invalid or duplicate dimension");
             std::set<ChunkPos> owners;
             for (const auto& c : level.chunks) owners.insert(c.pos);
+            for (const auto& [pos, entry] : level.pending_structures) owners.insert(pos);
             for (const auto& e : level.entities) {
                 if (!e.id.value || e.id.value >= world_.next_entity_id || !ids.insert(e.id).second)
                     return std::unexpected("invalid or duplicate entity id across dimensions");
@@ -2493,6 +4020,7 @@ private:
             const auto dir = root / (nether ? "DIM-1" : "DIM1");
             opts.flat_biome = nether ? "minecraft:nether_wastes" : "minecraft:the_end";
             Exporter child(world_, bundle_, opts, {}, nullptr, dim);
+            child.biomes_ = gameplay::BiomeField::select(biomes_, dim);
             if (auto ok = child.validate_level(); !ok) return ok;
             std::error_code ec;
             if (!fs::create_directory(dir, ec) || !fs::create_directory(dir / "region", ec) ||
@@ -2514,36 +4042,191 @@ private:
 
     std::expected<void, std::string> validate_level() const {
         if (world_.has_saved_pearls()) return std::unexpected("Anvil cannot preserve offline player pearls");
-        if (!state_.valid_spawners(false, false)) return std::unexpected("invalid passive spawner or host");
+        const auto& selection = options_.structures;
+        if (selection.customized()) {
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !world_.entity_namespace ||
+                !selection.valid())
+                return std::unexpected("structure settings require v15, valid set IDs and a world namespace");
+            if ((external_ && !external_->tree() && !external_->flat_structures() &&
+                 (selection.inherit_flat || !selection.flat_sets.empty())) ||
+                (options_.void_preset && (selection.inherit_flat ||
+                    (!selection.flat_sets.empty() && !options_.void_preset->explicit_structure_overrides))))
+                return std::unexpected("structure set list disagrees with the selected generator");
+        }
+        if (options_.bonus_chest && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !world_.entity_namespace))
+            return std::unexpected("a generated bonus chest requires v15 and a world namespace");
+        if (!world_.traders.valid()) return std::unexpected("invalid wandering trader clock");
+        if (!state_.valid_spawners(false, false)) return std::unexpected("invalid configured spawner or host");
+        if (std::ranges::any_of(state_.block_entities, [](const auto& entry) {
+                return entry.second.loot || entry.second.loot.seed;
+            }) && !state_.valid_bound_inventories(false, false))
+            return std::unexpected("invalid loot chest or host");
         for (const auto& [pos, be] : state_.block_entities) {
+            if (be.loot && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
+                            !world_.entity_namespace || !be.components.empty() ||
+                            !bundle_.shape(state_.dimension).contains_y(pos.y)))
+                return std::unexpected("unsupported deferred loot chest state or release");
             if (!be.spawner) continue;
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !world_.entity_namespace ||
                 !bundle_.shape(state_.dimension).contains_y(pos.y))
-                return std::unexpected("passive spawner export requires a v15 overworld and world namespace");
+                return std::unexpected("configured spawner export requires a v15 overworld and world namespace");
+        }
+        const bool structures = bundle_.rules && bundle_.rules->id == contracts::portal_rules;
+        auto room = gameplay::PendingStructureColumn::max_total;
+        if (state_.pending_structures.size() > gameplay::PendingStructureColumn::max_columns)
+            return std::unexpected("too many unfinished structure columns");
+        for (const auto& [pos, entry] : state_.pending_structures) {
+            if (!structures || !entry.accepts(bundle_.protocol, state_.dimension, pos) || entry.bytes().size() > room)
+                return std::unexpected("unsupported unfinished structure column");
+            room -= entry.bytes().size();
         }
         for (const auto& chunk : state_.chunks) {
+            if (state_.pending_structures.contains(chunk.pos) || (chunk.structures &&
+                (!structures || !chunk.structures.accepts(bundle_.protocol, state_.dimension, chunk.pos))))
+                return std::unexpected("inconsistent structure index or release");
             if (!inside_world(chunk.pos)) return std::unexpected("cannot export a chunk outside the world");
             if (chunk.inhabited_time < 0 || (chunk.inhabited_time && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules)))
                 return std::unexpected("invalid or inactive InhabitedTime");
         }
+        const auto casters = throwers(state_.entities);
         for (const auto& entity : state_.entities) {
-            if (gameplay::animal_species(entity.kind) && bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
+            if (!entity.supports_locator(bundle_)) return std::unexpected("unsupported entity locator");
+            if (entity.leash() && (!world_.entity_namespace || !bundle_.rules ||
+                                   bundle_.rules->id != contracts::portal_rules ||
+                                   !entity.leash_body() || !entity.leash()->valid() ||
+                                   entity.uuid == entity.leash()->holder ||
+                                   (entity.leash()->home && (bundle_.protocol != 772 || entity.kind == gameplay::EntityKind::boat))))
+                return std::unexpected("invalid or unsupported leash");
+            if (entity.gateway_cell) return std::unexpected("Anvil cannot preserve pending gateway contact");
+            if (entity.gateway_wait && (!entity.valid_transit() || !world_.entity_namespace ||
+                                         !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
+                return std::unexpected("invalid or unsupported gateway cooldown");
+            if (entity.directional_projectile() || entity.kind == gameplay::EntityKind::area_effect_cloud ||
+                entity.kind == gameplay::EntityKind::eye_of_ender || entity.kind == gameplay::EntityKind::ominous_item_spawner || entity.kind == gameplay::EntityKind::evoker_fangs ||
+                entity.hanging() || entity.exhibition()) {
+                if (!world_.entity_namespace || entity.last_tick > world_.time ||
+                    !projectiles::supported(entity, bundle_, state_.dimension))
+                    return std::unexpected("Anvil cannot preserve this fireball, cloud, evoker fangs, wall object, display, marker, interaction or ominous item spawner");
+                continue;
+            }
+            if (entity.kind == gameplay::EntityKind::trident) {
+                if (!world_.entity_namespace || entity.last_tick > world_.time ||
+                    !projectiles::supported(entity, bundle_, state_.dimension))
+                    return std::unexpected("Anvil cannot preserve this thrown trident");
+                continue;
+            }
+            if (entity.kind == gameplay::EntityKind::ender_dragon) {
+                const auto& dragon = entity.dragon();
+                if (!world_.entity_namespace || entity.last_tick > world_.time ||
+                    !end_actor_supported(entity, bundle_, state_.dimension) ||
+                    (bundle_.protocol == 769 && (dragon.last_mob != circuit::entity::Uuid{} ||
+                                                dragon.last_player != circuit::entity::Uuid{})) ||
+                    (bundle_.protocol == 772 && dragon.zero_drops))
+                    return std::unexpected("Anvil cannot preserve this Ender dragon");
+                continue;
+            }
+            if (entity.kind == gameplay::EntityKind::end_crystal) {
+                if (!world_.entity_namespace || entity.last_tick > world_.time ||
+                    !end_actor_supported(entity, bundle_, state_.dimension))
+                    return std::unexpected("Anvil cannot preserve this End crystal");
+                continue;
+            }
+            if (entity.kind == gameplay::EntityKind::firework_rocket) {
+                if (!world_.entity_namespace || entity.last_tick > world_.time ||
+                    !projectiles::supported(entity, bundle_, state_.dimension))
+                    return std::unexpected("Anvil cannot preserve this firework rocket");
+                continue;
+            }
+            if (gameplay::equipped_kind(entity.kind)) {
+                auto fields = Tag::compound();
+                if (!world_.entity_namespace || !equipped::write(fields, unseated(entity), bundle_, state_.dimension,
+                                                                 living_stacks(content_)) ||
+                    (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name())))
+                    return std::unexpected("Anvil cannot preserve equipped actor");
+                continue;
+            }
+            if (entity.village_family()) {
+                auto fields = Tag::compound();
+                if (!world_.entity_namespace || !village::write(fields, entity, bundle_, state_.dimension,
+                                                                 living_stacks(content_)) ||
+                    (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name())))
+                    return std::unexpected("Anvil cannot preserve village resident or offers");
+                continue;
+            }
+            if (entity.undead_family()) {
+                auto fields = Tag::compound();
+                if (!world_.entity_namespace || !undead::write(fields, entity, bundle_, state_.dimension,
+                                                               living_stacks(content_)) ||
+                    (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name())))
+                    return std::unexpected("Anvil cannot preserve undead creature");
+                continue;
+            }
+            if (hostile_living::supported_kind(entity)) {
+                if (!world_.entity_namespace) return std::unexpected("Anvil monsters need a persistent entity namespace");
+                if (const auto problem = hostile_living::fault(entity, bundle_, state_.dimension))
+                    return std::unexpected(std::format("Anvil cannot preserve {} ({})",
+                                                       gameplay::entity_kind_name(entity.kind), *problem));
+                if (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name()))
+                    return std::unexpected("Anvil cannot preserve this monster name");
+                continue;
+            }
+            if (entity.fish_family()) {
+                if (!world_.entity_namespace) return std::unexpected("Anvil fish need a persistent entity namespace");
+                if (const auto problem = fish::fault(entity, bundle_, state_.dimension))
+                    return std::unexpected(std::format("Anvil cannot preserve fish ({})", *problem));
+                if (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name()))
+                    return std::unexpected("Anvil cannot preserve this fish name");
+                continue;
+            }
+            if ((gameplay::animal_species(entity.kind) || entity.kind == gameplay::EntityKind::endermite) &&
+                bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
                 if (!world_.entity_namespace || !livestock::supported(entity, bundle_, state_.dimension))
                     return std::unexpected("Anvil cannot preserve this animal");
+                if (!entity.supports_animal_name(bundle_) ||
+                    (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name())))
+                    return std::unexpected("Anvil cannot preserve this animal name");
                 continue;
             }
             if (entity.kind == gameplay::EntityKind::endermite)
                 return std::unexpected("Anvil cannot preserve an endermite");
-            if (entity.kind == gameplay::EntityKind::ender_pearl)
-                return std::unexpected("Anvil cannot preserve a thrown ender pearl");
-            if (entity.kind == gameplay::EntityKind::experience_bottle)
-                return std::unexpected("Anvil cannot preserve a thrown experience bottle");
-            if (entity.kind == gameplay::EntityKind::egg)
-                return std::unexpected("Anvil cannot preserve a thrown egg");
-            if (entity.kind == gameplay::EntityKind::snowball && entity.matches_kind() && entity.snowball().thrown)
-                return std::unexpected("Anvil cannot preserve player snowball state");
-            if (entity.kind == gameplay::EntityKind::arrow && entity.matches_kind() && entity.arrow().shot)
-                return std::unexpected("Anvil cannot preserve player arrow state");
+            if (projectiles::extended_throw(entity)) {
+                if (entity.matches_kind()) {
+                    const auto source = entity.throwable_caster();
+                    if (source != entity::Uuid{} && !casters.contains({source, entity.kind}))
+                        return std::unexpected(entity.kind == gameplay::EntityKind::snowball ?
+                            "Anvil cannot identify the caster of a snowball" :
+                            "Anvil cannot identify the caster of a splash potion");
+                }
+                if (!world_.entity_namespace || entity.last_tick > world_.time ||
+                    !projectiles::supported(entity, bundle_, state_.dimension)) {
+                    if (entity.kind == gameplay::EntityKind::snowball)
+                        return std::unexpected("Anvil cannot preserve player snowball state");
+                    return std::unexpected("Anvil cannot preserve this throwable");
+                }
+                continue;
+            }
+            if (entity.kind == gameplay::EntityKind::arrow && entity.matches_kind() && entity.arrow().shot) {
+                if (!world_.entity_namespace || entity.last_tick > world_.time ||
+                    !projectiles::supported(entity, bundle_, state_.dimension))
+                    return std::unexpected("Anvil cannot preserve player arrow state");
+                continue;
+            }
+            if (!entity.projectile_tags().values().empty())
+                return std::unexpected("Anvil cannot preserve tags on a legacy projectile");
+            if (entity.kind == gameplay::EntityKind::boat && (entity.boat().extended() || entity.vehicle_ride().read().active())) {
+                if (!world_.entity_namespace || !entity.supports_cart(bundle_) || !entity.has_active_kind(contracts::portal_rules) ||
+                    (entity.boat().load && !entity.boat().load->name.empty() && !saved_animal_name(content_, entity.boat().load->name)))
+                    return std::unexpected("Anvil cannot preserve this boat load");
+                continue;
+            }
+            if (entity.kind == gameplay::EntityKind::minecart &&
+                (entity.minecart().load || entity.minecart().ride.read().active())) {
+                if (!world_.entity_namespace || !entity.supports_cart(bundle_) ||
+                    !entity.has_active_kind(contracts::portal_rules) ||
+                    (entity.minecart().load && !entity.minecart().load->name.empty() && !saved_animal_name(content_, entity.minecart().load->name)))
+                    return std::unexpected("Anvil cannot preserve this minecart load");
+                continue;
+            }
             // Among the remaining kinds only items have versioned extensions.
             const auto rules = entity.kind == gameplay::EntityKind::item && bundle_.rules
                 ? bundle_.rules->id : std::string_view{};
@@ -2557,6 +4240,9 @@ private:
             if (entity.item_owner() && (!world_.entity_namespace || rules != contracts::portal_rules ||
                                         gameplay::entity_payload_fault(entity)))
                 return std::unexpected("Anvil cannot preserve item Owner");
+            if (entity.item_thrower() && (!world_.entity_namespace || rules != contracts::portal_rules ||
+                                          gameplay::entity_payload_fault(entity)))
+                return std::unexpected("Anvil cannot preserve item Thrower");
             if (entity.command_summoned_item()) return std::unexpected("Anvil cannot preserve a command item origin");
             if (entity.gravity_free_item() && (!world_.entity_namespace || !entity.supports_item_origin(bundle_) ||
                                                !gameplay::valid_velocity(entity.velocity) || gameplay::entity_payload_fault(entity)))
@@ -2602,7 +4288,8 @@ private:
             biomes_ = std::move(*source);
             if (auto ok = external_->write_pack(dir); !ok) return ok;
             if (auto ok = external_->check_pack(bundle_, dir); !ok) return ok;
-            report_.notes.push_back("included custom generator with " + external_->entry());
+            report_.notes.push_back(external_->vanilla() ? "referenced built-in generator " + external_->label() :
+                                                           "included custom generator with " + external_->entry());
         }
         std::map<std::pair<std::int32_t, std::int32_t>, std::vector<std::pair<ChunkPos, Tag>>> regions, entity_regions;
         std::map<ChunkPos, std::vector<const std::pair<BlockPos, BlockEntity>*>> block_entities;
@@ -2622,12 +4309,58 @@ private:
             ticks[owner].push_back(&entry);
         }
         std::set<contracts::EntityId> ids;
-        auto counted = terrain.size();
+        std::size_t cold_fish{}, cold_endermen{}, cold_breezes{}, cold_fliers{}, cold_residents{}, cold_village{}, cold_undead{}, cold_equipped{}, cold_carts{}, cold_boats{}, cold_drives{}, cold_clouds{}, cold_balls{}, cold_ominous{}, cold_fangs{}, cold_wall{}, cold_eyes{}, cold_display{}, unbound_vexes{};
+        auto counted = terrain.size() + state_.pending_structures.size();
+        if (counted > ImportOptions{}.max_chunks)
+            return std::unexpected("too many terrain and structure columns for default import");
+        std::set<contracts::EntityId> attached;
+        if (options_.players) {
+            for (const auto& e : state_.entities) {
+                if (!single_player(e)) continue;
+                attached.insert(e.id);
+                if (!e.is_vehicle()) continue;
+                for (const auto& seat : e.vehicle_ride().read().seats)
+                    if (seat.creature.value) attached.insert(seat.creature);
+            }
+        }
         for (const auto& e : state_.entities) {
+            if (attached.contains(e.id)) continue;
+            if (e.fireball_family() && e.fireball().in_water) ++cold_balls;
+            if (e.kind == gameplay::EntityKind::ominous_item_spawner && e.tick_count) ++cold_ominous;
+            if (e.kind == gameplay::EntityKind::evoker_fangs && e.fangs().active) ++cold_fangs;
+            if (e.exhibition() && e.exhibit().object.transform.start) ++cold_display;
+            if (e.kind == gameplay::EntityKind::eye_of_ender && (e.tick_count || e.eye().guided)) ++cold_eyes;
+            if (e.hanging() && (e.wall().support_ticks || (bundle_.protocol == 769 &&
+                e.wall().object.item.empty() && (e.wall().object.rotation || e.wall().object.chance != 1.f)))) ++cold_wall;
+            if (e.kind == gameplay::EntityKind::area_effect_cloud && !e.area_cloud().victims.empty()) ++cold_clouds;
+            if (e.kind == gameplay::EntityKind::enderman && hostile_living::cold(e)) ++cold_endermen;
+            if (e.kind == gameplay::EntityKind::breeze && hostile_living::cold(e)) ++cold_breezes;
+            if (e.fire_mob() && hostile_living::cold(e)) ++cold_fliers;
+            if (hostile_living::resident(e.kind) && hostile_living::cold(e)) ++cold_residents;
+            if (e.village_family() && village::cold(e)) ++cold_village;
+            if (e.undead_family() && !e.village_family() && undead::cold(e)) ++cold_undead;
+            if (gameplay::equipped_kind(e.kind) && equipped::cold(e)) ++cold_equipped;
+            if (bundle_.protocol == 769 && e.kind == gameplay::EntityKind::vex &&
+                std::get<contracts::VexData>(e.mob().equipped().profile.data).owner != contracts::PlayerKey{})
+                ++unbound_vexes;
+            if (e.kind == gameplay::EntityKind::boat) {
+                const auto& b = e.boat();
+                const auto& ride = b.ride.read();
+                if (ride.paddles || ride.submerged || (b.load && (b.load->damage || b.load->hurt || b.load->reversed)))
+                    ++cold_boats;
+            }
+            if (e.kind == gameplay::EntityKind::minecart && e.minecart().load &&
+                (e.minecart().load->damage || e.minecart().load->hurt || e.minecart().load->reversed)) ++cold_carts;
+            if (e.kind == gameplay::EntityKind::minecart && e.minecart().load.type() == gameplay::CartType::furnace) {
+                const auto& drive = std::get<contracts::FurnaceCart>(e.minecart().load->device);
+                if (drive.burning || drive.push_y != 0. || std::signbit(drive.push_y)) ++cold_drives;
+            }
+            if (e.fish_family() && (e.fish().activity.present() || e.fish().idle_ticks)) ++cold_fish;
             const auto owner = contracts::chunk_of(contracts::block_of({e.position.x, 0, e.position.z}));
             const auto [it, first] = entities.try_emplace(owner);
             if (!ids.insert(e.id).second) return std::unexpected("duplicate entity id");
             if (!terrain.contains(owner)) {
+                if (state_.pending_structures.contains(owner)) return std::unexpected("entity in unfinished terrain");
                 if (!e.id.value || e.id.value >= world_.next_entity_id || !waiting_item(e, terrain, bundle_.shape(state_.dimension), world_.time))
                     return std::unexpected(std::format("entity outside the exported chunks at [{}, {}]", owner.x, owner.z));
                 if (first && ++counted > ImportOptions{}.max_chunks)
@@ -2651,6 +4384,11 @@ private:
             regions[region].emplace_back(c.pos, chunk_tag(c, blocks[c.pos], block_entities[c.pos], ticks[c.pos]));
             ++report_.chunks;
         }
+        for (const auto& [pos, entry] : state_.pending_structures)
+            regions[{pos.x >> 5, pos.z >> 5}].emplace_back(pos, saved_structures(entry.bytes()));
+        if (!state_.pending_structures.empty())
+            report_.notes.push_back(std::format("{} unfinished columns written at original generation stage",
+                                                state_.pending_structures.size()));
         for (const auto& [pos, entries] : entities)
             entity_regions[{pos.x >> 5, pos.z >> 5}].emplace_back(pos, entity_chunk_tag(pos, entries));
         if (report_.entities != state_.entities.size()) return std::unexpected("incomplete entity export");
@@ -2666,6 +4404,50 @@ private:
             if (auto ok = write_region(dir / "entities" / std::format("r.{}.{}.mca", rc.first, rc.second), chunks); !ok) return ok;
         report_.regions = regions.size();
         report_.notes.push_back("lighting is left for the game to compute");
+        if (unbound_vexes) report_.notes.push_back(
+            std::format("Java 1.21.4 Anvil omits the summoner of {} vexes", unbound_vexes));
+        if (world_.traders.interval != 1200 && &state_ == &world_.level(contracts::DimensionId::overworld))
+            report_.notes.emplace_back("The wandering trader minute restarts when the level is loaded.");
+        if (world_.insomnia_delay && &state_ == &world_.level(contracts::DimensionId::overworld))
+            report_.notes.push_back("Anvil restarts the insomnia countdown");
+        if (world_.patrol_delay && &state_ == &world_.level(contracts::DimensionId::overworld))
+            report_.notes.push_back("Anvil restarts the patrol countdown");
+        if (cold_eyes) report_.notes.push_back(
+            std::format("Anvil omits the destination, age and return decision of {} eyes of ender", cold_eyes));
+        if (cold_display) report_.notes.push_back(
+            std::format("Anvil does not persist the interpolation trigger on {} displays", cold_display));
+        if (cold_wall) report_.notes.push_back(
+            std::format("Anvil restarts attachment checks and 769 omits empty frame rotation and chance for {} wall objects", cold_wall));
+        if (cold_fangs) report_.notes.push_back(
+            std::format("Anvil stores Warmup but restarts the open animation of {} evoker fangs", cold_fangs));
+        if (cold_ominous) report_.notes.push_back(
+            std::format("Anvil restarts the original delay of {} ominous item spawners", cold_ominous));
+        if (cold_clouds) report_.notes.push_back(
+            std::format("Anvil resets the reapplication guards of {} area effect clouds", cold_clouds));
+        if (cold_balls) report_.notes.push_back(
+            std::format("Anvil resets the previous water contact of {} fireballs", cold_balls));
+        if (cold_equipped) report_.notes.push_back(
+            std::format("Anvil resets temporary movement or interaction state for {} equipped actors", cold_equipped));
+        if (cold_undead) report_.notes.push_back(
+            std::format("Anvil resets temporary undead navigation and combat state for {} creatures", cold_undead));
+        if (cold_village) report_.notes.push_back(
+            std::format("Anvil resets temporary navigation and interaction timers for {} village residents", cold_village));
+        if (cold_residents) report_.notes.push_back(
+            std::format("Anvil resets navigation, combat and courtship timers for {} cats or witches", cold_residents));
+        if (cold_breezes) report_.notes.push_back(
+            std::format("Anvil resets transient navigation, sliding and damage guards for {} breezes", cold_breezes));
+        if (cold_fliers) report_.notes.push_back(
+            std::format("Anvil resets transient flight, attack and damage guards for {} blazes or ghasts", cold_fliers));
+        if (cold_endermen) report_.notes.push_back(
+            std::format("Anvil resets transient targeting, movement and damage guards for {} endermen", cold_endermen));
+        if (cold_drives) report_.notes.push_back(
+            std::format("Anvil resets the vertical push and lit flag on load for {} furnace minecarts", cold_drives));
+        if (cold_boats) report_.notes.push_back(
+            std::format("Anvil resets temporary damage, paddling and submersion on load for {} boats", cold_boats));
+        if (cold_carts) report_.notes.push_back(
+            std::format("Anvil resets temporary damage and shaking on load for {} minecarts", cold_carts));
+        if (cold_fish) report_.notes.push_back(
+            std::format("Anvil resets navigation and idle time on load for {} fish", cold_fish));
         if (std::ranges::any_of(state_.chunks, [](const auto& c) { return bool(c.biomes); }))
             report_.notes.push_back("stored biome cells override the dimension's default source");
         else if (biomes_) report_.notes.push_back("biomes follow the selected custom generator");
@@ -2673,10 +4455,40 @@ private:
         if (auto ok = write_file(dir / "data" / "random_sequences.dat", gzip(named_nbt(sequences_tag()))); !ok) return ok;
         if (!options_.forced_chunks.empty())
             if (auto ok = write_file(dir / "data" / "chunks.dat", gzip(named_nbt(forced_chunks_tag()))); !ok) return ok;
+        if (state_.dimension != contracts::DimensionId::the_nether) {
+            const bool end = state_.dimension == contracts::DimensionId::the_end;
+            const auto& raids = world_.raids.levels[end];
+            if (!raids.empty()) {
+                if (!world_.raids.valid()) return std::unexpected("invalid raid state");
+                auto root = Tag::compound();
+                root.set("data", raid_data::write(raids, bundle_.protocol == 772));
+                root.set("DataVersion", Tag::int_(bundle_.data_version));
+                auto bytes = named_nbt(root);
+                if (bytes.size() > max_level_bytes) return std::unexpected("raid data exceeds the decoded byte limit");
+                const auto compressed = gzip(bytes);
+                if (compressed.size() > max_level_bytes) return std::unexpected("raid data exceeds the encoded byte limit");
+                if (auto ok = write_file(dir / "data" / (end ? "raids_end.dat" : "raids.dat"), compressed); !ok)
+                    return ok;
+                if (std::ranges::any_of(raids.events, [](const auto& r) { return r.spawn || r.celebration; }))
+                    report_.notes.push_back("Anvil recomputes raid spawn sites and restarts the celebration clock");
+            }
+            if (!end && !options_.players && !world_.raids.marks.empty())
+                report_.notes.push_back("raid omen positions require player export");
+        }
         if (state_.dimension != contracts::DimensionId::overworld) return {};
         if (auto ok = command_data::save(dir / "data", bundle_.data_version, world_.command_storage,
                 [](const fs::path& file, std::span<const std::byte> raw) { return write_file(file, gzip(raw)); }); !ok)
             return ok;
+        if (!world_.scores.empty()) {
+            auto root = Tag::compound();
+            root.set("data", score_data::write_board(world_.scores.image(), bundle_.protocol == 772));
+            root.set("DataVersion", Tag::int_(bundle_.data_version));
+            auto bytes = named_nbt(root);
+            if (bytes.size() > max_level_bytes) return std::unexpected("scoreboard.dat exceeds the decoded byte limit");
+            auto compressed = gzip(bytes);
+            if (compressed.size() > max_level_bytes) return std::unexpected("scoreboard.dat exceeds the compressed byte limit");
+            if (auto ok = write_file(dir / "data" / "scoreboard.dat", compressed); !ok) return ok;
+        }
         // Maps as the official servers save them, defaults left out.
         if (world_.last_map_id >= 0) {
             auto counts = Tag::compound();
@@ -2695,6 +4507,33 @@ private:
             if (map.locked) data.set("locked", Tag::boolean(true));
             if (!map.tracking_position) data.set("trackingPosition", Tag::boolean(false));
             if (map.unlimited_tracking) data.set("unlimitedTracking", Tag::boolean(true));
+            if (!map.valid_markers()) return std::unexpected("invalid map attachments");
+            if (!map.banners.empty() || bundle_.data_version == 4189) {
+                auto list = Tag::list(TagType::compound);
+                for (const auto& pin : map.banners) {
+                    auto entry = Tag::compound();
+                    entry.set("pos", Tag::int_array({pin.pos.x, pin.pos.y, pin.pos.z}));
+                    entry.set("color", Tag::string(std::string(gameplay::banner_color(pin.dye))));
+                    if (!pin.label.empty()) {
+                        auto name = content_.map_name(pin.label);
+                        if (!name) return std::unexpected(name.error());
+                        entry.set("name", std::move(*name));
+                    }
+                    list.push(std::move(entry));
+                }
+                data.set("banners", std::move(list));
+            }
+            if (!map.frames.empty() || bundle_.data_version == 4189) {
+                auto list = Tag::list(TagType::compound);
+                for (const auto& frame : map.frames) {
+                    auto entry = Tag::compound();
+                    entry.set("pos", Tag::int_array({frame.pos.x, frame.pos.y, frame.pos.z}));
+                    entry.set("rotation", Tag::int_(frame.angle));
+                    entry.set("entity_id", Tag::int_(frame.entity));
+                    list.push(std::move(entry));
+                }
+                data.set("frames", std::move(list));
+            }
             std::vector<std::int8_t> colors(map.colors.size());
             for (std::size_t k = 0; k < colors.size(); ++k) colors[k] = static_cast<std::int8_t>(map.colors[k]);
             data.set("colors", Tag::byte_array(std::move(colors)));
@@ -2703,7 +4542,18 @@ private:
             root.set("DataVersion", Tag::int_(bundle_.data_version));
             if (auto ok = write_file(dir / "data" / std::format("map_{}.dat", map.id), gzip(named_nbt(root))); !ok) return ok;
         }
-        return write_file(dir / "level.dat", gzip(named_nbt(level_tag())));
+        std::optional<Tag> embedded;
+        if (options_.players) {
+            auto ok = players::save(dir, world_.players, bundle_, *options_.players, player_items(content_),
+                                    write_player, embedded,
+                                    [this](const auto& player) { return write_root_boat(player); }, &world_.raids);
+            if (!ok) return ok;
+        }
+        auto level = named_nbt(level_tag(std::move(embedded)));
+        if (level.size() > max_level_bytes) return std::unexpected("level.dat exceeds the decoded byte limit");
+        auto packed = gzip(level);
+        if (packed.size() > max_level_bytes) return std::unexpected("level.dat exceeds the compressed byte limit");
+        return write_file(dir / "level.dat", packed);
     }
 
     Tag forced_chunks_tag() const {
@@ -2845,7 +4695,12 @@ private:
         root.set("block_entities", std::move(bes));
         auto block_ticks = Tag::list(TagType::compound), fluid_ticks = Tag::list(TagType::compound);
         std::set<std::pair<BlockPos, std::uint32_t>> checked_ticks;
-        for (const auto* t : ticks) {
+        std::set<std::pair<BlockPos, std::uint32_t>> checked_fluids;
+        // The in-memory snapshot is sorted by execution time. Anvil
+        // reconstructs the enqueue serial from the order within each list.
+        auto ordered = ticks;
+        std::ranges::stable_sort(ordered, {}, [](const auto* t) { return t->tick.suborder; });
+        for (const auto* t : ordered) {
             auto tag = Tag::compound();
             const bool fluid = t->list == contracts::TickList::fluid;
             // A precise key survives removal or replacement. Only coarse
@@ -2853,10 +4708,24 @@ private:
             const auto here = at(t->tick.pos);
             const auto key = t->tick.registry_target;
             if (!key && !fluid && here.type() != t->tick.block && t->tick.block == BlockType::other) continue;
-            const bool lava = t->tick.block == BlockType::other && gameplay::is_lava(here);
-            const bool source = lava ? gameplay::is_lava_source(here)
-                                     : !here.is(BlockType::water) || (here.level() == 0 && !here.flag()); // a waterlogged block holds a source
             if (fluid) {
+                const bool lava = key ? gameplay::fluid_ticks::is_lava(key)
+                                      : t->tick.block == BlockType::other && gameplay::is_lava(here);
+                const bool source = key ? key == gameplay::fluid_ticks::water || key == gameplay::fluid_ticks::lava
+                                  : lava ? gameplay::is_lava_source(here)
+                                         : !here.is(BlockType::water) || (here.level() == 0 && !here.flag());
+                const auto due = t->tick.due;
+                if (key && ((due > clock && due - clock > INT32_MAX) ||
+                            (due < clock && clock - due > static_cast<contracts::Tick>(INT32_MAX) + 1))) {
+                    ++refused_["fluid tick delay overflow"];
+                    continue;
+                }
+                const auto identity = lava ? (source ? gameplay::fluid_ticks::lava : gameplay::fluid_ticks::flowing_lava)
+                                           : (source ? gameplay::fluid_ticks::water : gameplay::fluid_ticks::flowing_water);
+                if (!checked_fluids.emplace(t->tick.pos, identity).second) {
+                    ++refused_["duplicate scheduled fluid tick"];
+                    continue;
+                }
                 tag.set("i", Tag::string(lava ? (source ? "minecraft:lava" : "minecraft:flowing_lava")
                                               : (source ? "minecraft:water" : "minecraft:flowing_water")));
             } else {
@@ -2890,10 +4759,13 @@ private:
         auto post = Tag::list(TagType::list);
         for (std::int32_t i = 0; i < bundle_.shape(state_.dimension).sections(); ++i) post.push(Tag::list(TagType::end));
         root.set("PostProcessing", std::move(post));
-        auto structures = Tag::compound();
-        structures.set("References", Tag::compound());
-        structures.set("starts", Tag::compound());
-        root.set("structures", std::move(structures));
+        if (chunk.structures) root.set("structures", saved_structures(chunk.structures.bytes()));
+        else {
+            auto structures = Tag::compound();
+            structures.set("References", Tag::compound());
+            structures.set("starts", Tag::compound());
+            root.set("structures", std::move(structures));
+        }
         return root;
     }
 
@@ -2945,8 +4817,191 @@ private:
         }
         return t;
     }
+    Tag inventory_items(const std::vector<contracts::ItemStack>& slots) {
+        auto list = Tag::list(TagType::compound);
+        for (std::size_t i = 0; i < slots.size(); ++i) {
+            if (slots[i].empty()) continue;
+            auto item = Tag::compound();
+            item.set("Slot", Tag::byte(static_cast<std::int8_t>(i)));
+            item.set("id", Tag::string(content_.item_name(slots[i].item)));
+            item.set("count", Tag::int_(slots[i].count));
+            components(item, slots[i]);
+            list.push(std::move(item));
+        }
+        return list;
+    }
     Tag block_entity_tag(BlockPos pos, const BlockEntity& be) {
-        if (be.spawner) return passive_spawner_tag(pos, *be.spawner, bundle_);
+        if (be.spawner) return spawner_tag(pos, *be.spawner, bundle_);
+        const auto items = [&](const auto& slots) { return inventory_items(slots); };
+        if (be.program) {
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_program() ||
+                !gameplay::command_cell::mode(at(pos))) throw std::logic_error("invalid command block");
+            return command_block_data(*be.program, bundle_.protocol, pos);
+        }
+        if (be.trial) {
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
+                !be.valid_trial() || !be.bound_protocol(bundle_.protocol)) throw std::logic_error("invalid trial device");
+            const auto codec = player_items(content_);
+            auto body = write_trial_cell(be.trial, at(pos), false, [&](const contracts::ItemStack& stack) -> std::optional<Tag> {
+                auto item = codec.save(stack);
+                if (!item) return {};
+                return std::move(*item);
+            });
+            if (!body) throw std::logic_error("cannot encode trial device");
+            if (bundle_.protocol == 772) body->set("components", Tag::compound());
+            body->set("x", Tag::int_(pos.x));
+            body->set("y", Tag::int_(pos.y));
+            body->set("z", Tag::int_(pos.z));
+            body->set("id", Tag::string(be.trial.vault() ? "minecraft:vault" : "minecraft:trial_spawner"));
+            return std::move(*body);
+        }
+        if (be.conduit) {
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_conduit() ||
+                !gameplay::conduit::block(at(pos))) throw std::logic_error("invalid conduit");
+            return conduit_data(*be.conduit, bundle_.protocol, pos);
+        }
+        if (be.gateway) {
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_gateway() ||
+                !gameplay::gateway::block(at(pos))) throw std::logic_error("invalid end gateway");
+            return gateway_data(*be.gateway, bundle_.protocol, pos);
+        }
+        if (be.catalyst) {
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_catalyst() ||
+                !gameplay::catalyst::block(at(pos))) throw std::logic_error("invalid sculk catalyst");
+            return catalyst_data(*be.catalyst, bundle_.protocol, pos);
+        }
+        if (be.shrieker) {
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_shrieker() ||
+                !gameplay::vibration::shrieker(at(pos))) throw std::logic_error("invalid shrieker state");
+            return shrieker_data(*be.shrieker, bundle_.protocol, pos);
+        }
+        if (be.sensor) {
+            const auto block = at(pos);
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_sensor() ||
+                !gameplay::vibration::sensor(block) || gameplay::vibration::calibrated(block) != be.sensor->calibrated)
+                throw std::logic_error("invalid sensor state");
+            return sensor_data(*be.sensor, bundle_.protocol, pos);
+        }
+        if (be.sign) {
+            const auto block = at(pos);
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_sign() ||
+                !gameplay::is_sign(block) || gameplay::hanging_sign(block) != be.sign->hanging)
+                throw std::logic_error("invalid sign state");
+            return sign_data(*be.sign, bundle_.protocol, pos);
+        }
+        if (be.campfire) {
+            const auto block = at(pos);
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
+                !be.valid_campfire() || !be.bound_protocol(bundle_.protocol) || !gameplay::is_campfire(block))
+                throw std::logic_error("invalid campfire state");
+            auto box = default_block_entity(block.registry_state(), bundle_.schema.content_release);
+            box.set("x", Tag::int_(pos.x));
+            box.set("y", Tag::int_(pos.y));
+            box.set("z", Tag::int_(pos.z));
+            if (!be.components.empty()) {
+                Tag extra;
+                if (auto ok = content_.save(be.components, std::nullopt, extra); !ok) ++refused_[ok.error()];
+                else box.set("components", std::move(extra));
+            }
+            auto list = items(be.slots);
+            box.set("Items", list.items().empty() ? Tag::list(TagType::end) : std::move(list));
+            const auto& times = *be.campfire;
+            box.set("CookingTimes", Tag::int_array({times.progress.begin(), times.progress.end()}));
+            box.set("CookingTotalTimes", Tag::int_array({times.total.begin(), times.total.end()}));
+            return box;
+        }
+        if (be.hive) {
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
+                !be.valid_hive() || !gameplay::hive_block(at(pos)))
+                throw std::logic_error("invalid hive");
+            auto box = hive_tag(*be.hive, bundle_.protocol);
+            box.set("x", Tag::int_(pos.x));
+            box.set("y", Tag::int_(pos.y));
+            box.set("z", Tag::int_(pos.z));
+            return box;
+        }
+        if (be.heart) {
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
+                !be.valid_heart() || !gameplay::heart_block(at(pos)))
+                throw std::logic_error("invalid heart");
+            auto box = heart_tag(*be.heart, bundle_.protocol);
+            box.set("x", Tag::int_(pos.x));
+            box.set("y", Tag::int_(pos.y));
+            box.set("z", Tag::int_(pos.z));
+            return box;
+        }
+        if (be.treasure) {
+            const auto block = at(pos);
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
+                !be.valid_treasure() || !be.bound_protocol(bundle_.protocol) || !gameplay::brushable(block))
+                throw std::logic_error("invalid brushable block state");
+            auto box = default_block_entity(block.registry_state(), bundle_.schema.content_release);
+            box.set("x", Tag::int_(pos.x));
+            box.set("y", Tag::int_(pos.y));
+            box.set("z", Tag::int_(pos.z));
+            if (!be.treasure->table.empty()) {
+                box.set("LootTable", Tag::string(be.treasure->table));
+                if (be.treasure->seed) box.set("LootTableSeed", Tag::long_(be.treasure->seed));
+            } else if (const auto& stack = be.treasure->item; !stack.empty()) {
+                auto item = Tag::compound();
+                item.set("id", Tag::string(content_.item_name(stack.item)));
+                item.set("count", Tag::int_(stack.count));
+                components(item, stack);
+                box.set("item", std::move(item));
+            }
+            return box;
+        }
+        if (be.pot_sherds) {
+            const auto block = at(pos);
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
+                !be.valid_pot() || !gameplay::is_decorated_pot(block))
+                throw std::logic_error("invalid decorated pot state");
+            auto box = default_block_entity(block.registry_state(), bundle_.schema.content_release);
+            box.set("x", Tag::int_(pos.x));
+            box.set("y", Tag::int_(pos.y));
+            box.set("z", Tag::int_(pos.z));
+            if (!be.components.empty()) {
+                Tag extra;
+                if (auto ok = content_.save(be.components, std::nullopt, extra); !ok) ++refused_[ok.error()];
+                else box.set("components", std::move(extra));
+            }
+            if (be.loot) {
+                box.set("LootTable", Tag::string(std::string(be.loot.id())));
+                box.set("LootTableSeed", Tag::long_(be.loot.seed));
+            }
+            if (*be.pot_sherds != gameplay::brick_sides) {
+                auto faces = Tag::list(TagType::string);
+                for (const auto id : *be.pot_sherds) faces.push(Tag::string(content_.item_name(id)));
+                box.set("sherds", std::move(faces));
+            }
+            if (const auto& stack = be.slots.front(); !stack.empty()) {
+                auto item = Tag::compound();
+                item.set("id", Tag::string(content_.item_name(stack.item)));
+                item.set("count", Tag::int_(stack.count));
+                components(item, stack);
+                box.set("item", std::move(item));
+            }
+            return box;
+        }
+        if (be.jukebox_ticks) {
+            const auto block = at(pos);
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
+                !be.valid_jukebox() || !gameplay::jukebox_matches(block, be))
+                throw std::logic_error("invalid jukebox state");
+            auto box = default_block_entity(block.registry_state(), bundle_.schema.content_release);
+            box.set("x", Tag::int_(pos.x));
+            box.set("y", Tag::int_(pos.y));
+            box.set("z", Tag::int_(pos.z));
+            if (const auto& disc = be.slots.front(); !disc.empty()) {
+                auto item = Tag::compound();
+                item.set("id", Tag::string(content_.item_name(disc.item)));
+                item.set("count", Tag::int_(1));
+                components(item, disc);
+                box.set("RecordItem", std::move(item));
+            }
+            if (be.playing()) box.set("ticks_since_song_started", Tag::long_(*be.jukebox_ticks));
+            return box;
+        }
         auto t = Tag::compound();
         if (be.kind == BlockType::other) {
             // Saved data of a block without rules of its own, as imported, or
@@ -2963,27 +5018,20 @@ private:
             t.set("z", Tag::int_(pos.z));
             return t;
         }
-        const auto items = [&](const std::vector<contracts::ItemStack>& slots) {
-            auto list = Tag::list(TagType::compound);
-            for (std::size_t i = 0; i < slots.size(); ++i) {
-                if (slots[i].empty()) continue;
-                auto item = Tag::compound();
-                item.set("Slot", Tag::byte(static_cast<std::int8_t>(i)));
-                item.set("id", Tag::string(content_.item_name(slots[i].item)));
-                item.set("count", Tag::int_(slots[i].count));
-                components(item, slots[i]);
-                list.push(std::move(item));
-            }
-            return list;
+        const auto inventory = [&] {
+            if (be.loot) {
+                t.set("LootTable", Tag::string(std::string(be.loot.id())));
+                t.set("LootTableSeed", Tag::long_(be.loot.seed));
+            } else t.set("Items", items(be.slots));
         };
         switch (be.kind) {
         case BlockType::chest:
             t.set("id", Tag::string(at(pos).variant() == 1 ? "minecraft:trapped_chest" : "minecraft:chest"));
-            t.set("Items", items(be.slots));
+            inventory();
             break;
         case BlockType::hopper:
             t.set("id", Tag::string("minecraft:hopper"));
-            t.set("Items", items(be.slots));
+            inventory();
             t.set("TransferCooldown", Tag::int_(be.cooldown));
             break;
         case BlockType::chiseled_bookshelf:
@@ -2993,15 +5041,15 @@ private:
             break;
         case BlockType::shulker_box:
             t.set("id", Tag::string("minecraft:shulker_box"));
-            t.set("Items", items(be.slots));
+            inventory();
             break;
         case BlockType::barrel:
             t.set("id", Tag::string("minecraft:barrel"));
-            t.set("Items", items(be.slots));
+            inventory();
             break;
         case BlockType::dispenser:
             t.set("id", Tag::string(at(pos).variant() == 1 ? "minecraft:dropper" : "minecraft:dispenser"));
-            t.set("Items", items(be.slots));
+            inventory();
             break;
         case BlockType::furnace: {
             constexpr std::array<std::string_view, 3> kinds{"minecraft:furnace", "minecraft:smoker", "minecraft:blast_furnace"};
@@ -3081,12 +5129,115 @@ private:
         return t;
     }
 
+    // Live player links are validated by the world exporter. Vanilla
+    // stores a sole rider's vehicle inside player data, once. A shared
+    // camel stays in the region without either player's transient seat.
+    static gameplay::Entity unseated(const gameplay::Entity& entity) {
+        auto copy = entity;
+        if (entity.kind == gameplay::EntityKind::pig && entity.animal().pig.read().rider != contracts::PlayerKey{})
+            gameplay::detail::mounts::set_driver(copy, {});
+        if (gameplay::equipped_kind(entity.kind) && gameplay::detail::mounts::rideable(entity.kind) &&
+            entity.mob().equipped().riders[0] != contracts::PlayerKey{})
+            copy.mob().edit_equipped().riders = {};
+        return copy;
+    }
+
+    static bool single_player(const gameplay::Entity& hull) {
+        if (gameplay::detail::mounts::rideable(hull.kind)) {
+            const auto riders = gameplay::detail::mounts::passengers(hull);
+            return riders[0] != contracts::PlayerKey{} && riders[1] == contracts::PlayerKey{};
+        }
+        if (!hull.is_vehicle()) return false;
+        return std::ranges::count_if(hull.vehicle_ride().read().seats, [](const auto& seat) {
+            return seat.player != contracts::PlayerKey{};
+        }) == 1;
+    }
+
+    std::expected<std::optional<Tag>, std::string> write_root_boat(const gameplay::PlayerInventory& player) {
+        if (!world_.entity_namespace || !player.avatar || !bundle_.rules ||
+            bundle_.rules->id != contracts::portal_rules)
+            return std::unexpected("RootVehicle requires v15 entity identity");
+        std::vector<const gameplay::Entity*> group;
+        if (!player.saved_boat.empty()) {
+            if (!gameplay::detail::boats::valid_parked(player)) return std::unexpected("invalid parked boat");
+            for (const auto& e : player.saved_boat) group.push_back(&e);
+        } else {
+            const auto& live = world_.level(player.avatar->dimension).entities;
+            const auto find = [&](contracts::EntityId id) -> const gameplay::Entity* {
+                const auto it = std::ranges::lower_bound(live, id, {}, &gameplay::Entity::id);
+                return it == live.end() || it->id != id ? nullptr : &*it;
+            };
+            const auto* boat = find(player.avatar->vehicle);
+            if (!boat || (!boat->is_vehicle() && !gameplay::detail::mounts::rideable(boat->kind)))
+                return std::unexpected("missing RootVehicle");
+            if (!single_player(*boat)) return std::nullopt;
+            group.push_back(boat);
+            if (boat->is_vehicle()) for (const auto& seat : boat->vehicle_ride().read().seats) {
+                if (!seat.creature.value) continue;
+                const auto* occupant = find(seat.creature);
+                if (!occupant) return std::unexpected("missing RootVehicle passenger");
+                group.push_back(occupant);
+            }
+        }
+        const auto pos = contracts::chunk_of(contracts::block_of(group.front()->position));
+        const auto region = entity_chunk_tag(pos, group);
+        const auto* list = child(region, "Entities", TagType::list);
+        if (!list || list->items().size() != 1) return std::unexpected("cannot encode RootVehicle");
+        const auto& body = list->items().front();
+        const auto* id = child(body, "UUID", TagType::int_array);
+        if (!id) return std::unexpected("missing RootVehicle UUID");
+        auto root = Tag::compound();
+        root.set("Attach", *id);
+        root.set("Entity", body);
+        return root;
+    }
+
     Tag entity_chunk_tag(ChunkPos pos, const std::vector<const gameplay::Entity*>& entities) {
         auto root = Tag::compound();
         root.set("DataVersion", Tag::int_(bundle_.data_version));
         root.set("Position", Tag::int_array({pos.x, pos.z}));
         auto list = Tag::list(TagType::compound);
+        std::map<contracts::EntityId, const gameplay::Entity*> nested;
+        for (const auto* body : entities) {
+            if (body->jockey().value) nested.emplace(body->jockey(), nullptr);
+            if (body->is_vehicle())
+                for (const auto& seat : body->vehicle_ride().read().seats)
+                    if (seat.creature.value) nested.emplace(seat.creature, nullptr);
+        }
+        if (!nested.empty()) {
+            for (const auto* body : entities) {
+                auto it = nested.find(body->id);
+                if (it != nested.end()) it->second = body;
+            }
+        }
         for (const auto* e : entities) {
+            if (nested.contains(e->id)) continue;
+            const auto publish = [&](Tag data) {
+                write_leash(data, *e, bundle_);
+                locator::write(data, e->locator.read());
+                if (e->gateway_wait) data.set("PortalCooldown", Tag::int_(e->gateway_wait));
+                list.push(std::move(data));
+            };
+            if (e->kind == gameplay::EntityKind::ender_dragon) {
+                publish(dragon_tag(*e, bundle_));
+                ++report_.entities;
+                continue;
+            }
+            if (e->kind == gameplay::EntityKind::end_crystal) {
+                publish(crystal_tag(*e, bundle_));
+                ++report_.entities;
+                continue;
+            }
+            if (e->directional_projectile() || e->kind == gameplay::EntityKind::area_effect_cloud ||
+                e->kind == gameplay::EntityKind::eye_of_ender || e->kind == gameplay::EntityKind::ominous_item_spawner || e->kind == gameplay::EntityKind::evoker_fangs || e->hanging() || e->exhibition() ||
+                e->kind == gameplay::EntityKind::firework_rocket || e->kind == gameplay::EntityKind::trident ||
+                projectiles::extended_throw(*e) || (e->kind == gameplay::EntityKind::arrow && e->arrow().shot)) {
+                auto body = projectiles::write(*e, bundle_, state_.dimension, projectile_stacks(content_));
+                if (!body) ++refused_["projectile"];
+                else publish(std::move(*body));
+                ++report_.entities;
+                continue;
+            }
             const auto doubles = [](std::initializer_list<double> v) {
                 auto l = Tag::list(TagType::double_);
                 for (const auto d : v) l.push(Tag::double_(d));
@@ -3100,8 +5251,11 @@ private:
             t.set("Motion", doubles({e->velocity.x, e->velocity.y, e->velocity.z}));
             const auto angles = e->kind == gameplay::EntityKind::item ? e->item().rotation : gameplay::ItemRotation{};
             auto rotation = Tag::list(TagType::float_);
-            rotation.push(Tag::float_(e->kind == gameplay::EntityKind::minecart ? e->minecart().yaw : angles.yaw));
-            rotation.push(Tag::float_(angles.pitch));
+            const bool boat = e->kind == gameplay::EntityKind::boat;
+            rotation.push(Tag::float_(boat ? e->boat().yaw :
+                                      e->kind == gameplay::EntityKind::minecart ? e->minecart().yaw : angles.yaw));
+            rotation.push(Tag::float_(boat ? e->boat().fittings.pitch :
+                                      e->kind == gameplay::EntityKind::minecart ? e->minecart().pitch : angles.pitch));
             t.set("Rotation", std::move(rotation));
             t.set("OnGround", Tag::boolean(e->on_ground));
             if (bundle_.protocol == 769) t.set("FallDistance", Tag::float_(static_cast<float>(e->fall_distance)));
@@ -3112,22 +5266,110 @@ private:
                                        static_cast<std::int32_t>(low >> 32), static_cast<std::int32_t>(low)});
             };
             const auto write_uuid = [&] { t.set("UUID", uuid_tag(hi, lo)); };
-            if (gameplay::animal_species(e->kind)) {
-                livestock::write(t, *e, bundle_);
+            if (gameplay::animal_species(e->kind) || e->kind == gameplay::EntityKind::endermite ||
+                hostile_living::supported_kind(*e) || e->fish_family() || e->village_family() || e->undead_family() ||
+                gameplay::equipped_kind(e->kind)) {
+                if (gameplay::equipped_kind(e->kind)) {
+                    if (!equipped::write(t, unseated(*e), bundle_, state_.dimension, living_stacks(content_)))
+                        throw std::logic_error("equipped actor changed during export");
+                    if (const auto id = e->jockey(); id.value) {
+                        const auto* rider = nested.at(id);
+                        if (!rider || !gameplay::detail::mounts::valid_jockey(*e, *rider)) throw std::logic_error("invalid rider");
+                        const auto one = entity_chunk_tag(pos, {rider});
+                        const auto& saved = one.find("Entities")->items();
+                        if (saved.size() != 1) throw std::logic_error("missing horse rider");
+                        t.set("Passengers", Tag::list(TagType::compound)).push(saved.front());
+                    }
+                } else if (e->village_family()) {
+                    if (!village::write(t, *e, bundle_, state_.dimension, living_stacks(content_)))
+                        throw std::logic_error("village resident changed during export");
+                } else if (e->undead_family()) {
+                    if (!undead::write(t, *e, bundle_, state_.dimension, living_stacks(content_)))
+                        throw std::logic_error("undead creature changed during export");
+                } else if (hostile_living::supported_kind(*e)) {
+                    hostile_living::write(t, *e, bundle_);
+                    if (e->kind == gameplay::EntityKind::witch && state_.dimension != contracts::DimensionId::the_nether) {
+                        const auto& level = world_.raids.levels[state_.dimension == contracts::DimensionId::the_end];
+                        const contracts::PlayerKey key{e->uuid.high, e->uuid.low};
+                        for (const auto& r : level.events) {
+                            const auto found = std::ranges::find(r.members, key, &gameplay::RaidMember::uuid);
+                            if (found == r.members.end()) continue;
+                            t.set("RaidId", Tag::int_(r.id));
+                            t.set("Wave", Tag::int_(found->wave));
+                            break;
+                        }
+                    }
+                } else if (e->fish_family()) fish::write(t, *e, bundle_);
+                else if (!livestock::write(t, *e, bundle_, living_stacks(content_))) ++refused_["animal equipment"];
+                if (!e->animal_name().empty()) {
+                    auto name = saved_animal_name(content_, e->animal_name());
+                    if (!name) ++refused_["animal name"];
+                    else t.set("CustomName", std::move(*name));
+                }
+                if (e->animal_name_visible()) t.set("CustomNameVisible", Tag::boolean(true));
                 write_uuid();
-                list.push(std::move(t));
+                publish(std::move(t));
                 ++report_.entities;
                 continue;
             }
             if (e->kind == gameplay::EntityKind::minecart || e->kind == gameplay::EntityKind::boat) {
-                // As the target versions save an empty minecart or boat.
-                if (e->kind == gameplay::EntityKind::boat) t.set("id", Tag::string(std::string(gameplay::boat_types.at(e->boat().variant))));
+                const auto cart = e->kind == gameplay::EntityKind::minecart && world_.entity_namespace &&
+                    bundle_.rules && bundle_.rules->id == contracts::portal_rules;
+                if (cart) {
+                    const auto& data = e->minecart().load;
+                    t.set("id", Tag::string(std::string(cart_data::id(data.type()))));
+                    t.set("FlippedRotation", Tag::boolean(e->minecart().flipped));
+                    t.set("HasTicked", Tag::boolean(e->tick_count != 0));
+                    if (data && !data->name.empty()) {
+                        const auto name = saved_animal_name(content_, data->name);
+                        if (!name) throw std::logic_error("invalid minecart name");
+                        t.set("CustomName", *name);
+                    }
+                    if (data.type() == gameplay::CartType::hopper) t.set("Enabled", Tag::boolean(!data->disabled));
+                    if (data && !data->slots.empty() && !data->loot) t.set("Items", inventory_items(data->slots));
+                    if (data && data->cage) cart_data::save_cage(t, *data->cage);
+                    if (data) cart_data::save_device(t, data->device, bundle_.protocol);
+                }
+                const bool boat_io = boat && world_.entity_namespace && bundle_.rules &&
+                                     bundle_.rules->id == contracts::portal_rules;
+                if (boat_io || e->kind == gameplay::EntityKind::minecart) {
+                    if (const auto& load = e->vehicle_load(); load && load->loot) {
+                        t.set("LootTable", Tag::string(load->loot.key));
+                        if (load->loot.seed) t.set("LootTableSeed", Tag::long_(load->loot.seed));
+                    }
+                }
+                if (boat) t.set("id", Tag::string(std::string(gameplay::boat_name(e->boat()))));
+                if (boat_io) {
+                    const auto& b = e->boat();
+                    const auto& h = b.fittings;
+                    if (h.no_gravity) t.set("NoGravity", Tag::boolean(true));
+                    if (h.silent) t.set("Silent", Tag::boolean(true));
+                    if (h.glowing) t.set("Glowing", Tag::boolean(true));
+                    if (h.name_visible) t.set("CustomNameVisible", Tag::boolean(true));
+                    if (b.load && !b.load->name.empty()) t.set("CustomName", *saved_animal_name(content_, b.load->name));
+                    if (b.chest() && !b.load->loot) t.set("Items", inventory_items(b.load->slots));
+                }
+                if (boat_io || cart) {
+                    auto seats = Tag::list(TagType::compound);
+                    for (const auto& seat : e->vehicle_ride().read().seats) {
+                        if (!seat.creature.value) continue;
+                        const auto* rider = nested.at(seat.creature);
+                        if (!rider || rider->is_vehicle())
+                            throw std::logic_error("invalid boat passenger");
+                        const auto one = entity_chunk_tag(pos, {rider});
+                        const auto& saved = one.find("Entities")->items();
+                        if (saved.size() != 1) throw std::logic_error("missing boat passenger");
+                        seats.push(saved.front());
+                    }
+                    if (!seats.items().empty()) t.set("Passengers", std::move(seats));
+                }
                 t.set("Air", Tag::short_(300));
-                t.set("Fire", Tag::short_(-1));
-                t.set("Invulnerable", Tag::boolean(false));
+                t.set("Fire", Tag::short_(boat_io ? (bundle_.protocol == 772 || e->boat().fittings.fresh_fire ? 0 : -1)
+                                                   : cart && (bundle_.protocol == 772 || !e->tick_count) ? 0 : -1));
+                t.set("Invulnerable", Tag::boolean(boat_io && e->boat().fittings.invulnerable));
                 t.set("PortalCooldown", Tag::int_(0));
                 write_uuid();
-                list.push(std::move(t));
+                publish(std::move(t));
                 ++report_.entities;
                 continue;
             }
@@ -3144,7 +5386,7 @@ private:
                 t.set("Invulnerable", Tag::boolean(false));
                 t.set("PortalCooldown", Tag::int_(0));
                 write_uuid();
-                list.push(std::move(t));
+                publish(std::move(t));
                 ++report_.entities;
                 continue;
             }
@@ -3166,7 +5408,7 @@ private:
                 t.set("Air", Tag::short_(300));
                 t.set("Fire", Tag::short_(static_cast<std::int16_t>(e->kind == gameplay::EntityKind::arrow && e->arrow().fire > 0 ? e->arrow().fire : -1)));
                 write_uuid();
-                list.push(std::move(t));
+                publish(std::move(t));
                 ++report_.entities;
                 continue;
             }
@@ -3179,7 +5421,7 @@ private:
                 t.set("Air", Tag::short_(300));
                 t.set("Fire", Tag::short_(-1));
                 write_uuid();
-                list.push(std::move(t));
+                publish(std::move(t));
                 ++report_.entities;
                 continue;
             }
@@ -3187,19 +5429,20 @@ private:
                 // As the target versions save a falling block of sand or gravel.
                 t.set("BlockState", state_tag(content_.info(e->falling().carried)));
                 t.set("Time", Tag::int_(static_cast<std::int32_t>(std::min<std::uint32_t>(e->falling().fall_time, INT32_MAX))));
-                t.set("DropItem", Tag::boolean(true));
+                t.set("DropItem", Tag::boolean(e->falling().drop_item));
                 t.set("HurtEntities", Tag::boolean(false));
                 t.set("FallHurtMax", Tag::int_(40));
                 t.set("FallHurtAmount", Tag::float_(0.0f));
-                t.set("CancelDrop", Tag::boolean(false));
+                t.set("CancelDrop", Tag::boolean(e->falling().cancel_drop));
                 t.set("Air", Tag::short_(300));
                 t.set("Fire", Tag::short_(-1));
                 write_uuid();
-                list.push(std::move(t));
+                publish(std::move(t));
                 ++report_.entities;
                 continue;
             }
             if (const auto owner = e->item_owner()) t.set("Owner", uuid_tag(owner->hi, owner->lo));
+            if (const auto source = e->item_thrower()) t.set("Thrower", uuid_tag(source->high, source->low));
             if (e->item().no_gravity) t.set("NoGravity", Tag::boolean(true));
             t.set("Age", Tag::short_(static_cast<std::int16_t>(std::min(e->item().age, gameplay::item_despawn_age))));
             t.set("Health", Tag::short_(static_cast<std::int16_t>(e->item().health)));
@@ -3214,15 +5457,18 @@ private:
             item.set("count", Tag::int_(e->item().stack.count));
             components(item, e->item().stack);
             t.set("Item", std::move(item));
-            list.push(std::move(t));
+            publish(std::move(t));
             ++report_.entities;
         }
         root.set("Entities", std::move(list));
         return root;
     }
 
-    Tag level_tag() const {
+    Tag level_tag(std::optional<Tag> embedded) const {
         auto data = Tag::compound();
+        if (embedded) data.set("Player", std::move(*embedded));
+        if (!world_.bossbars.empty())
+            data.set("CustomBossEvents", score_data::write_bars(world_.bossbars.image(), bundle_.protocol == 772));
         data.set("DataVersion", Tag::int_(bundle_.data_version));
         data.set("version", Tag::int_(level_dat_version));
         auto version = Tag::compound();
@@ -3234,6 +5480,12 @@ private:
         data.set("LevelName", Tag::string(options_.level_name));
         data.set("Time", Tag::long_(static_cast<std::int64_t>(world_.time)));
         data.set("DayTime", Tag::long_(world_.day_time));
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
+            const auto& timer = world_.traders;
+            data.set("WanderingTraderSpawnDelay",Tag::int_(timer.delay));
+            data.set("WanderingTraderSpawnChance",Tag::int_(timer.chance));
+            if (timer.last != entity::Uuid{}) data.set("WanderingTraderId",end_actor_id(timer.last));
+        }
         data.set("clearWeatherTime", Tag::int_(world_.weather.clear_time));
         data.set("rainTime", Tag::int_(world_.weather.rain_time));
         data.set("thunderTime", Tag::int_(world_.weather.thunder_time));
@@ -3241,11 +5493,8 @@ private:
         data.set("thundering", Tag::boolean(world_.weather.thundering));
         auto rules = Tag::compound();
         for (const auto& rule : bundle_.schema.game_rules) {
-            if (rule.experimental) {
-                if (report_.experiment && report_.experiment->name == "minecart_improvements" && rule.name == "minecartMaxSpeed")
-                    rules.set(std::string(rule.name), Tag::string(std::to_string(rule.default_value)));
+            if (!gameplay::game_rule_enabled(rule, report_.experiment && report_.experiment->name == "minecart_improvements"))
                 continue;
-            }
             const auto v = gameplay::game_rule_value(bundle_, world_.game_rules, rule.name);
             rules.set(std::string(rule.name),
                       Tag::string(rule.type == contracts::GameRuleType::boolean ? (v != 0 ? "true" : "false") : std::to_string(v)));
@@ -3256,24 +5505,21 @@ private:
         data.set("hardcore", Tag::boolean(false));
         data.set("initialized", Tag::boolean(true));
         data.set("Difficulty", Tag::byte(static_cast<std::int8_t>(world_.difficulty)));
-        data.set("SpawnX", Tag::int_(options_.spawn.x));
-        data.set("SpawnY", Tag::int_(options_.spawn.y + 1));
-        data.set("SpawnZ", Tag::int_(options_.spawn.z));
-        data.set("SpawnAngle", Tag::float_(options_.spawn_angle));
+        const auto& home = world_.world_spawn;
+        const auto feet = home ? home->position : contracts::BlockPos{options_.spawn.x, options_.spawn.y + 1, options_.spawn.z};
+        data.set("SpawnX", Tag::int_(feet.x));
+        data.set("SpawnY", Tag::int_(feet.y));
+        data.set("SpawnZ", Tag::int_(feet.z));
+        data.set("SpawnAngle", Tag::float_(home ? home->angle : options_.spawn_angle));
         auto packs = Tag::compound();
         const auto selected = external_ ? external_->entry() : report_.experiment ? report_.experiment->name : std::string{};
         packs.set("Enabled", pack_list(selected, true));
-        packs.set("Disabled", pack_list(selected, false));
+        packs.set("Disabled", pack_list(selected, false, options_.bonus_chest || (external_ && external_->vanilla())));
         data.set("DataPacks", std::move(packs));
         if (report_.experiment) data.set("enabled_features", feature_list(selected));
-        data.set("WorldGenSettings", external_ ? external_->generator(options_.seed)
+        data.set("WorldGenSettings", external_ ? external_->generator(options_.seed, options_.bonus_chest, options_.structures)
                                                 : flat_generator(bundle_.world.min_y, options_, false));
-        // The End has not been visited: the game sets the fight up when it is.
-        auto dragon = Tag::compound();
-        dragon.set("NeedsStateScanning", Tag::boolean(true));
-        dragon.set("DragonKilled", Tag::boolean(false));
-        dragon.set("PreviouslyKilled", Tag::boolean(false));
-        data.set("DragonFight", std::move(dragon));
+        data.set("DragonFight", save_end_fight(world_.end_fight));
         auto root = Tag::compound();
         root.set("Data", std::move(data));
         return root;
@@ -3440,6 +5686,9 @@ std::expected<ImportResult, std::string> import_pack_world(
     const fs::path& source, const contracts::VersionBundle& bundle, const WorldgenSource& preset,
     const ImportOptions& options) {
     try {
+        if (!preset.experiment().empty()) return std::unexpected("import requires the matching prepared experiment");
+        if (preset.has_dimensions() && !options.read_dimensions)
+            return std::unexpected("multi-dimension preset requires dimension import");
         return Importer(bundle, options, {}, &preset).run(source);
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());
@@ -3451,6 +5700,9 @@ static std::expected<ExportReport, std::string> export_checked(
     const ExportOptions& options, std::optional<ExperimentIdentity> experiment,
     const WorldgenSource* external = nullptr) {
     try {
+        for (const auto& [key, value] : state.game_rules)
+            if (!gameplay::check_game_rule(bundle, {key, value}, experiment && experiment->name == "minecart_improvements"))
+                return std::unexpected(std::format("cannot export unsupported game rule {}", key));
         if (state.has_entity_identity() || options.expected_entity_namespace) {
             if (!state.entity_namespace || state.entity_namespace != options.expected_entity_namespace)
                 return std::unexpected("persistent entity export requires the matching world namespace");
@@ -3465,14 +5717,28 @@ static std::expected<ExportReport, std::string> export_checked(
     }
 }
 
+static std::expected<ExportReport, std::string> export_generator(
+    const gameplay::WorldDump& state, const contracts::VersionBundle& bundle, const fs::path& target,
+    const WorldgenSource& preset, const ExportOptions& options, std::optional<ExperimentIdentity> experiment) {
+    if (experiment ? preset.experiment() != experiment->name : !preset.experiment().empty())
+        return std::unexpected("export requires the matching prepared experiment");
+    if (!preset.matches(bundle) || options.void_preset || !options.flat_layers.empty() ||
+        options.flat_biome != preset.flat_biome() || !preset.accepts_sets(options.structures) ||
+        (bundle.rules->id != contracts::portal_rules &&
+         (options.spawn.x || options.spawn.z || std::bit_cast<std::uint32_t>(options.spawn_angle))) ||
+        !contracts::within_border(options.spawn) || !std::isfinite(options.spawn_angle) ||
+        !bundle.world.contains_y(options.spawn.y) ||
+        ((!preset.spatial() || bundle.rules->id != contracts::portal_rules) && !bundle.world.contains_y(options.spawn.y + 2)))
+        return std::unexpected("incompatible external generator, spawn or release");
+    if (preset.has_dimensions() && !options.write_dimensions)
+        return std::unexpected("multi-dimension preset requires dimension export");
+    return export_checked(state, bundle, target, options, std::move(experiment), &preset);
+}
+
 std::expected<ExportReport, std::string> export_pack_world(
     const gameplay::WorldDump& state, const contracts::VersionBundle& bundle, const fs::path& target,
     const WorldgenSource& preset, const ExportOptions& options) {
-    if (!preset.matches(bundle) || options.void_preset || !options.flat_layers.empty() || options.flat_biome != plains ||
-        options.spawn.x || options.spawn.z || std::bit_cast<std::uint32_t>(options.spawn_angle) ||
-        !bundle.world.contains_y(options.spawn.y) || !bundle.world.contains_y(options.spawn.y + 2))
-        return std::unexpected("incompatible external generator, spawn or release");
-    return export_checked(state, bundle, target, options, {}, &preset);
+    return export_generator(state, bundle, target, preset, options, {});
 }
 
 std::expected<ExportReport, std::string> export_world(const gameplay::WorldDump& state, const contracts::VersionBundle& bundle,
@@ -3503,14 +5769,17 @@ std::expected<ExperimentIdentity, std::string> verified_experiment(const contrac
 } // namespace
 
 std::expected<ImportResult, std::string> import_experimental_world(
-    const fs::path& source, const contracts::VersionBundle& bundle, const ServerData& data, const ImportOptions& options) {
+    const fs::path& source, const contracts::VersionBundle& bundle, const ServerData& data, const ImportOptions& options, const WorldgenSource* preset) {
     if (options.components) return std::unexpected("the selected experiment supplies the component context");
     auto experiment = verified_experiment(bundle, data);
     if (!experiment) return std::unexpected(experiment.error());
     auto checked = options;
     checked.components = component_context(bundle, data.registries);
+    if (preset && (preset->experiment() != experiment->name || !preset->matches(bundle) ||
+                   (preset->has_dimensions() && !checked.read_dimensions)))
+        return std::unexpected("mismatched experiment, preset or dimensions");
     try {
-        return Importer(bundle, checked, std::move(*experiment)).run(source);
+        return Importer(bundle, checked, std::move(*experiment), preset).run(source);
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());
     }
@@ -3518,19 +5787,13 @@ std::expected<ImportResult, std::string> import_experimental_world(
 
 std::expected<ExportReport, std::string> export_experimental_world(
     const gameplay::WorldDump& state, const contracts::VersionBundle& bundle, const fs::path& target,
-    const ServerData& data, const ExportOptions& options) {
+    const ServerData& data, const ExportOptions& options, const WorldgenSource* preset) {
     if (options.components) return std::unexpected("the selected experiment supplies the component context");
     auto experiment = verified_experiment(bundle, data);
     if (!experiment) return std::unexpected(experiment.error());
-    // Only ordinary rules are stored as simulation overrides. Never
-    // replace an unsupported override with the experiment's default.
-    for (const auto& entry : state.game_rules) {
-        const auto* rule = bundle.schema.game_rule(entry.first);
-        if (!rule || rule->experimental)
-            return std::unexpected(std::format("cannot export unsupported game rule {}", entry.first));
-    }
     auto checked = options;
     checked.components = component_context(bundle, data.registries);
+    if (preset) return export_generator(state, bundle, target, *preset, checked, std::move(*experiment));
     return export_checked(state, bundle, target, checked, std::move(*experiment));
 }
 

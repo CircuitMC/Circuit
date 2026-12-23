@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/protocol/codec.hpp>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -73,6 +74,10 @@ struct Limits {
     std::size_t max_bytes{2 * 1024 * 1024};
     // Reject repeated names within a compound instead of retaining the last value.
     bool reject_duplicate_keys{};
+    // Count the root and every child tag, including each list element.
+    // Numeric array elements are covered by the byte limit instead.
+    std::size_t max_tags{std::numeric_limits<std::size_t>::max()};
+    std::size_t max_fields{std::numeric_limits<std::size_t>::max()}; // per compound
 };
 
 void write_network(Writer& w, const Tag& root);

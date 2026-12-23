@@ -1,24 +1,63 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "functions.hpp"
+#include "team_command.hpp"
+#include "scheduled_summon.hpp"
+#include "command_data.hpp"
+#include "../view/storage_path.hpp"
+#include "../view/inventory_line.hpp"
+#include "../view/command_point.hpp"
+#include <circuit/gameplay/game_data.hpp>
+#include "../view/data_command.hpp"
+#include <circuit/gameplay/player.hpp>
+#include <circuit/gameplay/experience.hpp>
+#include <circuit/gameplay/living.hpp>
+#include <circuit/gameplay/rng.hpp>
+#include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/block_result.hpp>
+#include <circuit/gameplay/command_cell.hpp>
+#include "structure_query.hpp"
+#include "function_macro.hpp"
+#include "item_argument.hpp"
 #include "container_command.hpp"
 #include "command_geometry.hpp"
 #include "item_predicate.hpp"
+#include "nbt_path.hpp"
+#include "storage_syntax.hpp"
+#include "entity_target.hpp"
+#include "registries.hpp"
+#include "trial_data.hpp"
+#include "excavation_data.hpp"
+#include "hive_data.hpp"
+#include "heart_data.hpp"
+#include "nested_argument.hpp"
+#include <circuit/server/components.hpp>
+#include <circuit/gameplay/trial_cell.hpp>
 #include "structure_template.hpp"
+#include <circuit/contracts/text.hpp>
+#include <circuit/gameplay/spawner.hpp>
+#include <circuit/gameplay/jukebox.hpp>
+#include <circuit/gameplay/decorated_pot.hpp>
+#include <circuit/gameplay/bonus_chest.hpp>
 #include <circuit/data/packs.hpp>
 #include <circuit/evidence/content.hpp>
 #include <circuit/evidence/trace_format.hpp>
+#include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/content.hpp>
 #include <circuit/runtime/engine.hpp>
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
+#include <deque>
 #include <format>
+#include <map>
 #include <optional>
 #include <ranges>
+#include <set>
 #include <utility>
 #include <variant>
 
@@ -63,14 +102,15 @@ struct Position {
     Axis x, y, z;
     std::optional<Vec3> local{};
 
-    bool parse(std::span<const std::string_view> args, const VersionBundle& bundle) {
+    bool parse(std::span<const std::string_view> args, const VersionBundle& bundle, bool defer_height = false,
+               bool defer_border = false) {
         if (args.front().starts_with('^')) {
             if (!bundle.rules || bundle.rules->id != portal_rules) return false;
             return local_axes(args, bundle, local.emplace());
         }
         return x.parse(args[0]) && y.parse(args[1]) && z.parse(args[2]) &&
-               (y.relative || bundle.world.contains_y(y.value)) &&
-               within_border(BlockPos{x.relative ? 0 : x.value, 0, z.relative ? 0 : z.value});
+               (defer_height || y.relative || bundle.world.contains_y(y.value)) &&
+               (defer_border || within_border(BlockPos{x.relative ? 0 : x.value, 0, z.relative ? 0 : z.value}));
     }
 
     unsigned relative_axes() const {
@@ -88,13 +128,18 @@ struct Box {
     std::uint32_t state;
     std::size_t volume;
     std::optional<PassiveSpawner> spawner{};
+    CommandRecord program{};
+    trial::Record device{};
+    Brushable treasure{};
+    apiary::Record hive{};
+    HeartRecord heart{};
 
     bool enqueue(CommandQueue& queue, bool placement, DimensionId level) const {
         const auto first = queue.next_admission();
         for (auto y = low.y; y <= high.y; ++y) {
             for (auto z = low.z; z <= high.z; ++z) {
                 for (auto x = low.x; x <= high.x; ++x) {
-                    if (!queue.admit(SetBlock{{x, y, z}, state, {}, placement, spawner}, level)) {
+                    if (!queue.admit(SetBlock{{x, y, z}, state, {}, placement, spawner, program, device, treasure, hive, heart}, level)) {
                         for (auto id = first; id < queue.next_admission(); ++id) queue.cancel(id);
                         return false;
                     }
@@ -110,6 +155,11 @@ struct Placement {
     std::uint32_t state{};
     bool fill{};
     std::optional<PassiveSpawner> spawner{};
+    CommandRecord program{};
+    trial::Record device{};
+    Brushable treasure{};
+    apiary::Record hive{};
+    HeartRecord heart{};
 
     std::optional<Box> resolve(BlockPos origin, const WorldShape& shape) const {
         auto a = origin, b = origin;
@@ -122,13 +172,13 @@ struct Placement {
         const BlockPos high{std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)};
         const auto volume = std::int64_t{high.x - low.x + 1} * (high.z - low.z + 1) * (high.y - low.y + 1);
         if (volume > static_cast<std::int64_t>(max_writes)) return {};
-        return Box{low, high, state, static_cast<std::size_t>(volume), spawner};
+        return Box{low, high, state, static_cast<std::size_t>(volume), spawner, program, device, treasure, hive, heart};
     }
 };
 
 // The command subset describes one unmodified species. Require the full
 // shape rather than silently discarding nested data or inferring defaults.
-std::optional<PassiveSpawner> passive_spawner(std::string_view input) {
+std::optional<PassiveSpawner> parse_spawner(std::string_view input) {
     if (!input.starts_with('{') || !input.ends_with('}')) return {};
     input.remove_prefix(1);
     input.remove_suffix(1);
@@ -150,15 +200,11 @@ std::optional<PassiveSpawner> passive_spawner(std::string_view input) {
         const auto key = field.substr(0, colon);
         auto value = field.substr(colon + 1);
         if (key == "SpawnData") {
-            constexpr std::string_view start = "{entity:{id:\"minecraft:";
+            constexpr std::string_view start = "{entity:{id:\"";
             if (entity || !value.starts_with(start) || !value.ends_with("\"}}")) return {};
             value.remove_prefix(start.size());
             value.remove_suffix(3);
-            if (value == "cow") result.species = AnimalSpecies::cow;
-            else if (value == "pig") result.species = AnimalSpecies::pig;
-            else if (value == "sheep") result.species = AnimalSpecies::sheep;
-            else if (value == "chicken") result.species = AnimalSpecies::chicken;
-            else return {};
+            if (!gameplay::set_spawner_target(result, value)) return {};
             entity = true;
         } else {
             const auto* it = std::ranges::find(fields, key, [](const auto& pair) { return pair.first; });
@@ -178,14 +224,44 @@ std::optional<PassiveSpawner> passive_spawner(std::string_view input) {
     return result;
 }
 
-std::optional<Placement> parse_placement(std::span<const std::string_view> args, const VersionBundle& bundle) {
+bool heart_id(std::string_view id) {
+    if (id.starts_with("minecraft:")) id.remove_prefix(10);
+    return id.substr(0,id.find('[')) == "creaking_heart";
+}
+
+bool hive_id(std::string_view id) {
+    if (id.starts_with("minecraft:")) id.remove_prefix(10);
+    id = id.substr(0, id.find('['));
+    return id == "beehive" || id == "bee_nest";
+}
+
+bool excavation(std::string_view id) {
+    if (id.starts_with("minecraft:")) id.remove_prefix(10);
+    id = id.substr(0, id.find('['));
+    return id == "suspicious_sand" || id == "suspicious_gravel";
+}
+
+bool trial_device(std::string_view id) {
+    if (id.starts_with("minecraft:")) id.remove_prefix(10);
+    id = id.substr(0, id.find('['));
+    return id == "trial_spawner" || id == "vault";
+}
+
+bool programmable(std::string_view id) {
+    if (id.starts_with("minecraft:")) id.remove_prefix(10);
+    id = id.substr(0, id.find('['));
+    return id == "command_block" || id == "repeating_command_block" || id == "chain_command_block";
+}
+
+std::optional<Placement> parse_placement(std::span<const std::string_view> args, const VersionBundle& bundle,
+                                         bool capture = false) {
     if (args.empty()) return {};
     Placement result;
     result.fill = args.front() == "fill";
     if ((!result.fill && args.front() != "setblock") || args.size() != (result.fill ? 8u : 5u)) return {};
-    if (!result.from.parse(args.subspan(1, 3), bundle)) return {};
+    if (!result.from.parse(args.subspan(1, 3), bundle, capture, capture)) return {};
     if (result.fill) {
-        if (!result.to.parse(args.subspan(4, 3), bundle)) return {};
+        if (!result.to.parse(args.subspan(4, 3), bundle, capture, capture)) return {};
         // A mixed absolute and relative extent depends on the caller.
         const auto span = [](Axis a, Axis b) -> std::int64_t {
             if (a.relative != b.relative) return 1;
@@ -193,9 +269,9 @@ std::optional<Placement> parse_placement(std::span<const std::string_view> args,
         };
         const auto& a = result.from;
         const auto& b = result.to;
-        // Local coordinates depend on the chosen orientation. Validate
-        // the final extent after transforming both corners in that frame.
-        if (!a.local && !b.local &&
+        // Local coordinates depend on the chosen orientation. Stored
+        // operations check the live rule after verifying the endpoints.
+        if (!capture && !a.local && !b.local &&
             std::cmp_greater(span(a.x, b.x) * span(a.y, b.y) * span(a.z, b.z), max_writes)) return {};
     } else {
         result.to = result.from;
@@ -206,12 +282,28 @@ std::optional<Placement> parse_placement(std::span<const std::string_view> args,
     if (!mapping || !tables) return {};
     const bool placement = bundle.rules && has_player_rules(bundle.rules->id);
     auto token = args.back();
+    std::optional<protocol::nbt::Tag> cell_data;
     if (const auto brace = token.find('{'); brace != token.npos) {
-        if (result.fill || !bundle.rules || bundle.rules->id != portal_rules) return {};
+        if (!bundle.rules || bundle.rules->id != portal_rules) return {};
         const auto id = token.substr(0, brace);
-        if (id != "spawner" && id != "minecraft:spawner") return {};
-        result.spawner = passive_spawner(token.substr(brace));
-        if (!result.spawner) return {};
+        if (programmable(id)) {
+            const auto data = storage_literal(token.substr(brace), bundle.protocol == 772);
+            if (!data) return {};
+            const auto bare = id.substr(0, id.find('['));
+            auto m = read_command_data(*data, bundle.protocol, true,
+                                       bare == "chain_command_block" || bare == "minecraft:chain_command_block");
+            if (!m) return {};
+            result.program = CommandRecord(std::move(*m));
+        } else if (trial_device(id) || excavation(id) || hive_id(id) || heart_id(id)) {
+            if ((result.fill && trial_device(id)) || capture) return {};
+            auto value = storage_literal(token.substr(brace), bundle.protocol == 772);
+            if (!value) return {};
+            cell_data.emplace(std::move(*value));
+        } else {
+            if (result.fill || (id != "spawner" && id != "minecraft:spawner")) return {};
+            result.spawner = parse_spawner(token.substr(brace));
+            if (!result.spawner || (capture && result.spawner->extended())) return {};
+        }
         token = id;
     }
     auto name = std::string(token);
@@ -226,7 +318,9 @@ std::optional<Placement> parse_placement(std::span<const std::string_view> args,
             "minecraft:repeater", "minecraft:sticky_piston", "minecraft:trapped_chest", "minecraft:water", "minecraft:wheat",
         };
         const auto spec = evidence::parse_state(name);
-        if (!spec || std::ranges::find(defaults, spec->id) == std::end(defaults)) return {};
+        if (!spec || (!programmable(spec->id) &&
+            !(bundle.rules->id == portal_rules && (trial_device(spec->id) || excavation(spec->id) || hive_id(spec->id) || heart_id(spec->id))) &&
+            std::ranges::find(defaults, spec->id) == std::end(defaults))) return {};
         const auto state = tables->state_id(spec->id, spec->properties);
         if (!state) return {};
         const auto full = tables->notation(*state);
@@ -234,6 +328,38 @@ std::optional<Placement> parse_placement(std::span<const std::string_view> args,
         block = mapping->block(*full);
     }
     if (!block) return {};
+    if (result.program && !gameplay::command_cell::mode(*block)) return {};
+    if (cell_data) {
+        if (!gameplay::trial_cell::block(*block) && !gameplay::brushable(*block) && !gameplay::hive_block(*block) && !gameplay::heart_block(*block)) return {};
+        const auto* codec = protocol::ComponentCodec::for_protocol(bundle.protocol);
+        if (!codec) return {};
+        std::optional<protocol::ComponentContext> context;
+        std::optional<nested_argument::Components> items;
+        const auto read = [&](const protocol::nbt::Tag& tag) {
+            if (!items) {
+                context.emplace(component_context(bundle));
+                items.emplace(nested_argument::Components{*tables, *codec, *context});
+            }
+            return items->stack(tag);
+        };
+        if (gameplay::heart_block(*block)) {
+            const auto cell = read_heart(*cell_data, bundle.protocol);
+            if (!cell) return {};
+            result.heart = cell->heart;
+        } else if (gameplay::hive_block(*block)) {
+            const auto cell = read_hive(*cell_data, bundle.protocol);
+            if (!cell) return {};
+            result.hive = cell->hive;
+        } else if (gameplay::brushable(*block)) {
+            const auto cell = read_excavation(*cell_data, bundle.protocol, read);
+            if (!cell) return {};
+            result.treasure = cell->treasure;
+        } else {
+            const auto device = read_trial_cell(bundle, *cell_data, *block, read);
+            if (!device) return {};
+            result.device = device->trial;
+        }
+    }
     result.state = block->raw();
     return result;
 }
@@ -297,15 +423,25 @@ std::expected<TemplatePlacement, std::string_view> parse_template(
     return op;
 }
 
+bool can_select(std::string_view token, bool multiple, const VersionBundle& bundle) {
+    if (valid_execution_target(token, multiple)) return true;
+    const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
+    return tables && validate_entity_target(token, *tables, multiple, true);
+}
+
+bool valid_score_target(std::string_view holder, bool multiple, const VersionBundle& bundle) {
+    return holder.starts_with('@') ? can_select(holder, multiple, bundle) : valid_score_holder(holder);
+}
+
 struct ScoreCondition {
     ScoreKey target;
     enum Test { matches, equal, less, greater, at_most, at_least } test{matches};
     std::optional<ScoreKey> other{};
     IntegerRange range{};
 
-    static std::optional<ScoreCondition> parse(std::span<const std::string_view>& args) {
-        const auto valid = [](std::string_view holder, std::string_view id) {
-            return (valid_score_holder(holder) || valid_player_selector(holder, false)) && valid_score_objective(id);
+    static std::optional<ScoreCondition> parse(std::span<const std::string_view>& args, const VersionBundle& bundle) {
+        const auto valid = [&](std::string_view holder, std::string_view id) {
+            return valid_score_target(holder, false, bundle) && valid_score_objective(id);
         };
         if (args.size() < 6 || !valid(args[2], args[3])) return {};
         ScoreCondition out{{args[2], args[3]}};
@@ -360,7 +496,10 @@ struct InventoryTest {
 
 struct EntityTest {
     std::string token;
+    bool actor;
 };
+
+enum class Relation { origin, owner, attacker, target };
 
 struct ExecutionPlayer {
     enum class Mode { as, at, positioned, rotated, facing };
@@ -458,37 +597,404 @@ struct Rotation {
     }
 };
 
+struct AreaTest {
+    Position end, destination;
+    bool masked{};
+};
+
+struct BiomeTest {
+    std::string id;
+    bool tag;
+
+    static bool registered(const VersionBundle& bundle, std::string_view id) {
+        const auto* registries = synced_registries(bundle.schema.registries);
+        return registries && registry_index(*registries, "minecraft:worldgen/biome", id).has_value();
+    }
+};
+
+struct DataTest {
+    enum class Kind { storage, block, player, entity } kind;
+    std::string id;
+    nbt_path::Path path;
+};
+
+struct FunctionTest { std::size_t id; };
 struct Condition {
     Position pos;
-    // A loaded-position check, block, dimension, score, inventory or online player test.
-    std::variant<std::monostate, evidence::StateSpec, DimensionId, ScoreCondition, EntityTest, InventoryTest> target;
+    // A loaded-position check, block, dimension, score, inventory, data or online player test.
+    std::variant<std::monostate, evidence::StateSpec, DimensionId, ScoreCondition, EntityTest,
+                 InventoryTest, DataTest, BiomeTest, AreaTest, FunctionTest> target;
     bool unless{};
 };
 
 using Ids = std::map<std::string, std::size_t>;
+
+std::optional<std::size_t> function_id(std::string_view id, const Ids& ids) {
+    const bool tag = id.starts_with('#');
+    if (tag) id.remove_prefix(1);
+    auto name = function_name(id);
+    if (tag && name) name->insert(0, "#");
+    const auto found = name ? ids.find(*name) : ids.end();
+    if (found == ids.end()) return {};
+    return found->second;
+}
 struct ScoreLine {
     std::string text;
 };
 
-using Modifier = std::variant<Position, Origin, Facing, Rotation, Anchor, Align, Condition, ExecutionPlayer, DimensionId>;
+struct StoreScore {
+    ScoreKey target;
+    bool success{};
+};
+
+std::optional<double> scale_value(std::string_view text) {
+    double scale{};
+    const auto end = text.data() + text.size();
+    const auto [last, ec] = std::from_chars(text.data(), end, scale, std::chars_format::fixed);
+    if (ec != std::errc{} || last != end || !std::isfinite(scale)) return {};
+    return scale;
+}
+
+struct DataRead {
+    DataTest test;
+    Position pos;
+    std::string path;
+    std::optional<std::string> scale;
+};
+
+// Both guard and query forms put the source type at index two. Parse
+// the selector and path once and retain owned text for compiled packs.
+std::expected<DataRead, std::string_view> parse_data(std::string_view text, std::span<const std::string_view>& args,
+                                                     const VersionBundle& bundle, CommandSource::ItemError* error,
+                                                     bool query, bool arguments = false) {
+    using Kind = DataTest::Kind;
+    if (args.size() < 4 || !bundle.rules || bundle.rules->id != portal_rules)
+        return std::unexpected("expected a data source under v15");
+    const auto head = args[2] == "block" ? 6u : 4u;
+    if (args.size() < head || (!query && args.size() == head))
+        return std::unexpected("expected a data path under v15");
+    Position pos;
+    Kind kind;
+    std::string id;
+    if (args[2] == "storage") {
+        kind = Kind::storage;
+        if (!args[3].contains(':')) id = "minecraft:";
+        else if (args[3].starts_with(':')) id = "minecraft";
+        id += args[3];
+        if (!valid_storage_id(id)) return std::unexpected("invalid storage identifier");
+    } else if (args[2] == "block") {
+        kind = Kind::block;
+        if (!pos.parse(args.subspan(3, 3), bundle))
+            return std::unexpected("invalid data position");
+    } else if (args[2] == "entity") {
+        const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
+        if (!tables) return std::unexpected("unknown entity registry");
+        id = args[3];
+        const auto entity = validate_entity_target(id, *tables, false, true);
+        if (entity) kind = Kind::entity;
+        else if (entity.error() == EntityTargetError::not_applicable && valid_execution_target(id, false))
+            kind = Kind::player;
+        else {
+            if (error && (entity.error() == EntityTargetError::too_many ||
+                (entity.error() == EntityTargetError::not_applicable && valid_execution_target(id, true))))
+                *error = {"argument.entity.toomany", args[3].data() - text.data()};
+            return std::unexpected("expected one entity");
+        }
+    } else return std::unexpected("unknown data source");
+    args = args.subspan(head);
+    DataRead read{{kind, std::move(id), {}}, pos, {}, {}};
+    if (args.empty()) {
+        if (kind == Kind::player && !arguments) return std::unexpected("a complete player record is unavailable");
+        return read;
+    }
+    const auto* first = args.front().data();
+    auto path = nbt_path::parse(text.substr(first - text.data()));
+    if (!path || (kind != Kind::storage && path->front().key.empty()))
+        return std::unexpected("invalid data path");
+    const auto length = path->back().prefix;
+    read.test.path = std::move(*path);
+    while (!args.empty() && args.front().data() < first + length) args = args.subspan(1);
+    if (query) {
+        read.path.assign(first, length);
+        if (args.size() > 1 || (!args.empty() && !scale_value(args.front())))
+            return std::unexpected("invalid data scale");
+        if (!args.empty()) read.scale = args.front();
+    }
+    return read;
+}
+
+struct BlockTarget {
+    Position position;
+    StoreBlock::Field field{};
+    StoreNumber type{};
+    double scale{};
+    bool success{};
+};
+
+struct StoreStorage {
+    StorePath path;
+    bool success;
+};
+
+// Unlike an ordinary "run", a return redirect ends the current
+// function even if the command after it selects no targets.
+struct ReturnRun {};
+struct LiteralReturn { bool success; std::int32_t value; };
+
+using Modifier = std::variant<Position, Origin, Facing, Rotation, Anchor, Align,
+                              Condition, ExecutionPlayer, Relation, DimensionId, StoreScore, StoreStorage, BlockTarget, ReturnRun>;
+bool store_modifier(const Modifier& op) {
+    return std::holds_alternative<StoreScore>(op) || std::holds_alternative<StoreStorage>(op) ||
+           std::holds_alternative<BlockTarget>(op);
+}
+
+struct StorageOperation {
+    storage_syntax::Instruction command;
+    std::optional<DataRead> input{};
+    std::optional<Position> block{};
+};
+using StorageAction = std::shared_ptr<const StorageOperation>;
+using CallInput = std::variant<protocol::nbt::Tag, DataRead>;
+using MacroLine = std::shared_ptr<const function_macro::Line>;
+
+struct BlockLine {
+    std::shared_ptr<const std::string> text;
+};
+using Setting = CommandReport::Setting;
+
+std::optional<Setting> parse_setting(std::span<const std::string_view> words, const VersionBundle& bundle,
+                                     bool minecarts) {
+    if (!bundle.rules || bundle.rules->id != portal_rules) return {};
+    if (words.front() == "gamerule") {
+        if (words.size() != 2 && words.size() != 3) return {};
+        const auto* def = bundle.schema.game_rule(words[1]);
+        if (!def || !gameplay::game_rule_enabled(*def, minecarts)) return {};
+        SetGameRule setting{std::string(words[1]), 0};
+        if (words.size() == 2) return Setting{setting, true};
+        const auto arg = words[2];
+        if (def->type == GameRuleType::boolean) {
+            if (arg != "true" && arg != "false") return {};
+            setting.value = arg == "true";
+        } else {
+            const auto* end = arg.data() + arg.size();
+            const auto [stop, ec] = std::from_chars(arg.data(), end, setting.value);
+            if (ec != std::errc{} || stop != end) return {};
+        }
+        if (!gameplay::check_game_rule(bundle, setting, minecarts)) return {};
+        return Setting{std::move(setting)};
+    }
+    if (words.front() == "difficulty" && words.size() == 1) return Setting{SetDifficulty{}, true};
+    if (words.size() != 2) return {};
+    static constexpr std::string_view levels[]{"peaceful", "easy", "normal", "hard"};
+    static constexpr std::string_view modes[]{"survival", "creative", "adventure", "spectator"};
+    const bool difficulty = words.front() == "difficulty";
+    const auto& choices = difficulty ? levels : modes;
+    const auto match = std::ranges::find(choices, words[1]);
+    if (match == std::end(choices)) return {};
+    const auto id = static_cast<std::uint8_t>(match - choices);
+    if (difficulty) return Setting{SetDifficulty{id}};
+    return Setting{SetDefaultGameMode{id}};
+}
+
+struct StatusLine {
+    std::string token;
+    std::variant<PlayerMode, PlayerEffect, PlayerHurt> change;
+    bool clear_all{};
+};
+
+std::optional<StatusLine> parse_status(std::span<const std::string_view> args, const VersionBundle& bundle) {
+    StatusLine line{};
+    if (args.front() == "gamemode") {
+        if (args.size() != 2 && args.size() != 3) return {};
+        static constexpr std::string_view names[]{"survival", "creative", "adventure", "spectator"};
+        const auto mode = std::ranges::find(names, args[1]);
+        if (mode == std::end(names)) return {};
+        const auto id = static_cast<std::uint8_t>(mode - names);
+        line.token = args.size() == 3 ? args[2] : "@s";
+        line.change = PlayerMode{{}, id, id == 2};
+    } else if (args.front() == "kill") {
+        if (args.size() > 2) return {};
+        line.token = args.size() == 2 ? args[1] : "@s";
+        line.change = PlayerHurt{{}, std::numeric_limits<float>::max(), static_cast<std::uint8_t>(gameplay::Harm::kill)};
+    } else {
+        if (args.size() < 2 || args.size() > 7) return {};
+        const bool give = args[1] == "give";
+        if (give ? args.size() < 4 : (args[1] != "clear" || args.size() > 4)) return {};
+        line.token = args.size() >= 3 ? args[2] : "@s";
+        line.clear_all = args.size() < 4;
+        PlayerEffect effect{};
+        if (!line.clear_all) {
+            const auto id = gameplay::effects::id(args[3]);
+            if (!id) return {};
+            effect.id = *id;
+        }
+        if (give) {
+            const auto number = [&](std::size_t i, int low, int high, std::int32_t& value) {
+                const auto* end = args[i].data() + args[i].size();
+                const auto [stop, ec] = std::from_chars(args[i].data(), end, value);
+                return ec == std::errc{} && stop == end && value >= low && value <= high;
+            };
+            const bool instant = gameplay::effects::instant(effect.id);
+            effect.duration = instant ? 1 : 600;
+            if (args.size() >= 5) {
+                if (args[4] == "infinite") effect.duration = gameplay::effects::infinite;
+                else if (!number(4, 1, 1'000'000, effect.duration)) return {};
+                else if (!instant) effect.duration *= 20;
+            }
+            if (args.size() >= 6 && !number(5, 0, 255, effect.amplifier)) return {};
+            if (args.size() == 7) {
+                if (args[6] != "true" && args[6] != "false") return {};
+                effect.hidden = args[6] == "true";
+            }
+        }
+        line.change = effect;
+    }
+    if (!valid_execution_target(line.token, true)) {
+        const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
+        if (args.front() == "gamemode" || !tables || !validate_entity_target(line.token, *tables, true, true, true)) return {};
+    }
+    return line;
+}
+struct ExperienceLine {
+    std::string target;
+    std::int32_t amount{};
+    bool query{}, levels{}, set{};
+};
+struct TransportLine {
+    std::string text;
+};
+struct SpawnPointLine {
+    std::string text;
+};
+
+struct LootLine {
+    LootGrant::Mode mode;
+    std::string player{}, table{};
+    std::array<std::string, 3> axes{};
+};
+struct InventoryLine {
+    std::string text;
+};
+struct SummonLine {
+    std::string text;
+};
+struct Locate {
+    std::string name;
+};
 struct Step {
     std::vector<Modifier> modifiers;
-    // A terminal test, placement, function call, calendar command or score statement.
-    std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine> action;
+    std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine, TeamLine,
+                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, BlockLine> action;
+    std::shared_ptr<const CallInput> arguments{};
 };
 
 std::expected<Step, std::string_view> parse_step(std::string_view text, std::span<const std::string_view> args,
                                                 const VersionBundle& bundle, const Ids& ids, const Templates& models,
                                                 const data::DataPacks* packs,
                                                 const protocol::ComponentContext* context,
-                                                CommandSource::ItemError* error = nullptr) {
+                                                CommandSource::ItemError* error = nullptr, bool expanded = false) {
     Step step;
     if (args.empty()) return std::unexpected("empty command");
-    if (args.front() == "execute") {
+    // A redirected execute continues with the same frame and authority.
+    // Flatten it here so all modifiers and the leaf are still validated
+    // before an empty branch can skip any part of the command.
+    std::size_t redirects{};
+    while (args.front() == "execute" || args.front() == "return") {
+        if (args.front() == "return") {
+            if (!bundle.rules || bundle.rules->id != portal_rules || args.size() < 2)
+                return std::unexpected("expected a v15 return value, fail or run command");
+            if (args[1] == "run") {
+                if (args.size() < 3 || step.modifiers.size() == max_modifiers || ++redirects > max_modifiers)
+                    return std::unexpected("expected a return command within the redirect limit");
+                step.modifiers.emplace_back(ReturnRun{});
+                args = args.subspan(2);
+                continue;
+            }
+            if (args.size() != 2) return std::unexpected("unexpected return arguments");
+            LiteralReturn result{args[1] != "fail", 0};
+            if (result.success) {
+                const auto* end = args[1].data() + args[1].size();
+                const auto [last, ec] = std::from_chars(args[1].data(), end, result.value);
+                if (ec != std::errc{} || last != end) return std::unexpected("invalid signed return value");
+            }
+            step.action = result;
+            return step;
+        }
+        if (++redirects > max_modifiers ||
+            (redirects > 1 && (!bundle.rules || bundle.rules->id != portal_rules)))
+            return std::unexpected("too many or unsupported execute redirects");
         args = args.subspan(1);
         while (!args.empty() && args.front() != "run") {
             if (step.modifiers.size() == max_modifiers) return std::unexpected("too many execute modifiers");
             const bool current = bundle.rules && bundle.rules->id == portal_rules;
+            if (args.front() == "store") {
+                if (!current || args.size() < 6 || (args[1] != "result" && args[1] != "success"))
+                    return std::unexpected("expected store result or success under v15");
+                if (args[2] == "block") {
+                    BlockTarget target{};
+                    if (args.size() < 10 || !target.position.parse(args.subspan(3, 3), bundle, true))
+                        return std::unexpected("expected store block coordinates, field, type and scale");
+                    constexpr std::string_view fields[]{"SuccessCount", "LastExecution", "TrackOutput",
+                        "UpdateLastExecution", "auto", "powered", "conditionMet", "OutputSignal"};
+                    constexpr std::string_view types[]{"byte", "short", "int", "long", "float", "double"};
+                    auto field = args[6];
+                    if (field.size() > 1 && (field.front() == '"' || field.front() == '\'') &&
+                        field.back() == field.front()) field = field.substr(1, field.size() - 2);
+                    const auto name = std::ranges::find(fields, field);
+                    const auto kind = std::ranges::find(types, args[7]);
+                    const auto scale = scale_value(args[8]);
+                    if (name == std::end(fields) || kind == std::end(types) || !scale)
+                        return std::unexpected("unsupported numeric block destination");
+                    target.field = static_cast<StoreBlock::Field>(1 + (name - fields));
+                    target.type = static_cast<StoreNumber>(1 + (kind - types));
+                    target.scale = *scale;
+                    target.success = args[1] == "success";
+                    step.modifiers.emplace_back(target);
+                    args = args.subspan(9);
+                    continue;
+                }
+                if (args[2] == "storage") {
+                    std::string id;
+                    if (!args[3].contains(':')) id = "minecraft:";
+                    else if (args[3].starts_with(':')) id = "minecraft";
+                    id += args[3];
+                    if (!valid_storage_id(id)) return std::unexpected("invalid storage identifier");
+                    const auto* first = args[4].data();
+                    const auto path = nbt_path::parse(text.substr(first - text.data()));
+                    if (!path) return std::unexpected("invalid storage path");
+                    const auto length = path->back().prefix;
+                    const bool success = args[1] == "success";
+                    args = args.subspan(5);
+                    while (!args.empty() && args.front().data() < first + length) args = args.subspan(1);
+                    if (args.size() < 3) return std::unexpected("expected storage type, scale and command");
+                    constexpr std::string_view types[]{"byte", "short", "int", "long", "float", "double"};
+                    const auto type = std::ranges::find(types, args[0]);
+                    const auto scale = scale_value(args[1]);
+                    if (type == std::end(types) || !scale) return std::unexpected("invalid storage type or scale");
+                    StorePath destination{std::move(id), std::string(first, length),
+                                          static_cast<StoreNumber>(1 + (type - types)), *scale};
+                    if (!destination.valid()) return std::unexpected("invalid storage destination");
+                    step.modifiers.emplace_back(StoreStorage{std::move(destination), success});
+                    args = args.subspan(2);
+                    continue;
+                }
+                if (args[2] != "score" || !valid_score_target(args[3], true, bundle) ||
+                    !valid_score_objective(args[4]))
+                    return std::unexpected("expected store result or success score <holders> <objective> under v15");
+                step.modifiers.emplace_back(StoreScore{{args[3], args[4]}, args[1] == "success"});
+                args = args.subspan(5);
+                continue;
+            }
+            if (args.front() == "on") {
+                if (!current || args.size() < 2) return std::unexpected("expected an execution relation under v15");
+                if (args[1] == "origin") step.modifiers.emplace_back(Relation::origin);
+                else if (args[1] == "owner") step.modifiers.emplace_back(Relation::owner);
+                else if (args[1] == "attacker") step.modifiers.emplace_back(Relation::attacker);
+                else if (args[1] == "target") step.modifiers.emplace_back(Relation::target);
+                else return std::unexpected("unsupported execution relation");
+                args = args.subspan(2);
+                continue;
+            }
             using Mode = ExecutionPlayer::Mode;
             const auto selected = [&]() -> std::optional<Mode> {
                 if (args.front() == "as") return Mode::as;
@@ -501,9 +1007,9 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             }();
             if (selected) {
                 if (*selected != Mode::as && *selected != Mode::at) args = args.subspan(1);
-                if (!current || args.size() < 2 || !valid_execution_target(args[1], true))
-                    return std::unexpected("expected an execution player under v15");
-                const bool group = !valid_execution_target(args[1], false);
+                if (!current || args.size() < 2 || !can_select(args[1], true, bundle))
+                    return std::unexpected("expected an execution target under v15");
+                const bool group = !can_select(args[1], false, bundle);
                 const auto token = args[1];
                 args = args.subspan(2);
                 bool eyes{};
@@ -577,7 +1083,49 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
                 return std::unexpected("expected as, at, in, positioned, align, rotated, anchored, facing, if, unless or run");
             Condition condition;
             condition.unless = args.front() == "unless";
-            if (args[1] == "items") {
+            if (args[1] == "function") {
+                const auto id = function_id(args[2], ids);
+                if (!current || !id || args.size() == 3)
+                    return std::unexpected("expected a known v15 function and a following modifier or run");
+                condition.target = FunctionTest{*id};
+                args = args.subspan(3);
+            } else if (args[1] == "blocks") {
+                AreaTest area;
+                if (!current || args.size() < 12 || !condition.pos.parse(args.subspan(2, 3), bundle, true) ||
+                    !area.end.parse(args.subspan(5, 3), bundle, true) ||
+                    !area.destination.parse(args.subspan(8, 3), bundle, true) ||
+                    (args[11] != "all" && args[11] != "masked"))
+                    return std::unexpected("expected two block corners, a destination and all or masked under v15");
+                area.masked = args[11] == "masked";
+                condition.target = area;
+                args = args.subspan(12);
+            } else if (args[1] == "biome") {
+                if (!current || args.size() < 6 || !condition.pos.parse(args.subspan(2, 3), bundle, true))
+                    return std::unexpected("expected a biome position and id under v15");
+                auto value = args[5];
+                const bool tag = value.starts_with('#');
+                if (tag) value.remove_prefix(1);
+                std::string id;
+                if (!value.contains(':')) id = "minecraft:";
+                else if (value.starts_with(':')) id = "minecraft";
+                id += value;
+                if (!protocol::valid_identifier(id)) return std::unexpected("invalid biome identifier");
+                if (tag ? !packs || !packs->tag("worldgen/biome", id) : !BiomeTest::registered(bundle, id)) {
+                    if (error) {
+                        *error = {tag ? "argument.resource_tag.not_found" : "argument.resource.not_found",
+                                  args[5].data() - text.data() + args[5].size(), id};
+                        error->registry = "minecraft:worldgen/biome";
+                    }
+                    return std::unexpected("unknown biome or tag");
+                }
+                condition.target = BiomeTest{std::move(id), tag};
+                args = args.subspan(6);
+            } else if (args[1] == "data") {
+                auto read = parse_data(text, args, bundle, error, false);
+                if (!read) return std::unexpected(read.error());
+                condition.pos = read->pos;
+                condition.target = std::move(read->test);
+            } else if (args[1] == "items") {
                 const bool block = args[2] == "block";
                 const auto length = block ? 8u : 6u;
                 if (!current || args.size() < length) return std::unexpected("expected an inventory test under v15");
@@ -611,14 +1159,19 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
                 args = args.subspan(length);
                 while (!args.empty() && args[0].data() < predicate.data() + consumed) args = args.subspan(1);
             } else if (args[1] == "entity") {
-                if (!bundle.rules || bundle.rules->id != portal_rules || !valid_execution_target(args[2], true))
-                    return std::unexpected("expected a player test under v15");
-                condition.target = EntityTest{std::string(args[2])};
+                if (!current) return std::unexpected("expected an entity test under v15");
+                const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
+                if (!tables) return std::unexpected("unknown entity registry");
+                const auto actor = validate_entity_target(args[2], *tables, true, true, true);
+                if (!actor && (actor.error() != EntityTargetError::not_applicable ||
+                               !valid_execution_target(args[2], true)))
+                    return std::unexpected("invalid entity test");
+                condition.target = EntityTest{std::string(args[2]), actor.has_value()};
                 args = args.subspan(3);
             } else if (args[1] == "score") {
                 if (!bundle.rules || bundle.rules->id != portal_rules)
                     return std::unexpected("score conditions require the current player rules");
-                auto predicate = ScoreCondition::parse(args);
+                auto predicate = ScoreCondition::parse(args, bundle);
                 if (!predicate) return std::unexpected("invalid score condition");
                 condition.target = std::move(*predicate);
             } else if (args[1] == "dimension") {
@@ -654,22 +1207,229 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
     }
     // Always parse the leaf, even when the guard will be false. Nothing
     // below this point can dispatch a new root or mutate session state.
+    if (args.front() == "gamemode" || args.front() == "kill" || args.front() == "effect") {
+        auto line = parse_status(args, bundle);
+        if (!bundle.rules || bundle.rules->id != portal_rules || !line)
+            return std::unexpected("expected a valid v15 mode, effect or kill command");
+        step.action = std::move(*line);
+        return step;
+    }
+    if (args.front() == "experience" || args.front() == "xp") {
+        if (!bundle.rules || bundle.rules->id != portal_rules || args.size() < 4 || args.size() > 5)
+            return std::unexpected("expected a v15 experience command");
+        ExperienceLine line{std::string(args[2])};
+        line.query = args[1] == "query";
+        line.set = args[1] == "set";
+        if (!valid_execution_target(args[2], !line.query) ||
+            (!line.query && !line.set && args[1] != "add") || (line.query && args.size() != 4))
+            return std::unexpected("expected an experience operation and a player");
+        const auto unit = line.query ? args[3] : args.size() == 5 ? args[4] : "points";
+        if (unit != "levels" && unit != "points") return std::unexpected("expected levels or points");
+        line.levels = unit == "levels";
+        if (!line.query) {
+            const auto* end = args[3].data() + args[3].size();
+            const auto [stop, ec] = std::from_chars(args[3].data(), end, line.amount);
+            if (ec != std::errc{} || stop != end || (line.set && line.amount < 0))
+                return std::unexpected("invalid experience amount");
+        }
+        step.action = std::move(line);
+        return step;
+    }
+    if (args.front() == "tp" || args.front() == "teleport" || args.front() == "rotate") {
+        const bool turn = args.front() == "rotate";
+        const auto n = args.size();
+        const auto facing = turn ? 2u : 5u;
+        const bool look = n > facing && args[facing] == "facing";
+        const bool valid_look = look && n > facing + 1 &&
+            (args[facing + 1] == "entity" ? ((n == facing + 3 || (n == facing + 4 &&
+                (args.back() == "feet" || args.back() == "eyes"))) && valid_execution_target(args[facing + 2], false)) :
+                n == facing + 4);
+        const bool form = look ? valid_look : turn ? n == 4 : n == 2 || n == 3 || n == 4 || n == 5 || n == 7;
+        if (!bundle.rules || bundle.rules->id != portal_rules || !form ||
+            ((turn || n == 3 || n >= 5) && !valid_execution_target(args[1], !turn)) ||
+            (n <= 3 && !valid_execution_target(args.back(), false)))
+            return std::unexpected("expected a valid teleport or rotation");
+        step.action = TransportLine{std::string(text.substr(args.front().data() - text.data()))};
+        return step;
+    }
+    if (args.front() == "setworldspawn") {
+        if (!bundle.rules || bundle.rules->id != portal_rules ||
+            (args.size() != 1 && args.size() != 4 && args.size() != 5))
+            return std::unexpected("expected an optional world spawn position and angle");
+        step.action = SpawnPointLine{std::string(text.substr(args.front().data() - text.data()))};
+        return step;
+    }
+    if (args.front() == "spawnpoint") {
+        if (!bundle.rules || bundle.rules->id != portal_rules ||
+            (args.size() != 1 && args.size() != 2 && args.size() != 5 && args.size() != 6) ||
+            (args.size() > 1 && !valid_execution_target(args[1], true)))
+            return std::unexpected("expected an optional player, spawn position and angle");
+        step.action = SpawnPointLine{std::string(text.substr(args.front().data() - text.data()))};
+        return step;
+    }
+    if (args.front() == "loot") {
+        using Mode = LootGrant::Mode;
+        if (!bundle.rules || bundle.rules->id != portal_rules || args.size() < 5)
+            return std::unexpected("expected a v15 loot command");
+        LootLine line{Mode::give};
+        std::size_t next = 3;
+        if (args[1] == "give") {
+            if (!valid_execution_target(args[2], true)) return std::unexpected("expected loot recipients");
+            line.player = args[2];
+        } else if ((args[1] == "spawn" || args[1] == "insert") && args.size() >= 7) {
+            line.mode = args[1] == "spawn" ? Mode::spawn : Mode::insert;
+            for (unsigned i = 0; i < 3; ++i) line.axes[i] = args[i + 2];
+            next = 5;
+        } else return std::unexpected("expected give, spawn or insert");
+        if (args[next++] != "loot") return std::unexpected("expected a loot table source");
+        auto id = args[next];
+        if (id.starts_with('{')) {
+            auto literal = storage_literal(text.substr(id.data() - text.data()), bundle.protocol == 772);
+            const auto* pools = literal ? literal->find("pools") : nullptr;
+            if (!literal || literal->type() != protocol::nbt::TagType::compound ||
+                (!literal->keys().empty() && (literal->keys().size() != 1 || !pools ||
+                 pools->type() != protocol::nbt::TagType::list || !pools->items().empty())))
+                return std::unexpected("expected a known table or an empty inline table");
+        } else {
+            if (id.starts_with(':')) id.remove_prefix(1);
+            line.table = id.contains(':') ? std::string(id) : "minecraft:" + std::string(id);
+            if (args.size() != next + 1 || !valid_storage_id(line.table))
+                return std::unexpected("invalid loot table identifier");
+        }
+        step.action = std::move(line);
+        return step;
+    }
+    if (args.front() == "item") {
+        if (!bundle.rules || bundle.rules->id != portal_rules || args.size() < 7 || args[1] != "replace" ||
+            (args[2] != "block" && (args[2] != "entity" || !valid_execution_target(args[3], true))))
+            return std::unexpected("expected a v15 item replacement");
+        step.action = InventoryLine{std::string(text.substr(args.front().data() - text.data()))};
+        return step;
+    }
+    if (args.front() == "give" || args.front() == "clear") {
+        if (!bundle.rules || bundle.rules->id != portal_rules ||
+            (args.front() == "give" && args.size() < 3) ||
+            (args.size() > 1 && !valid_execution_target(args[1], true)))
+            return std::unexpected("expected a v15 player inventory command");
+        step.action = InventoryLine{std::string(text.substr(args.front().data() - text.data()))};
+        return step;
+    }
+    if (args.front() == "gamerule" || args.front() == "difficulty" || args.front() == "defaultgamemode") {
+        auto setting = parse_setting(args, bundle, packs && packs->builtin_experiment() == "minecart_improvements");
+        if (!setting) return std::unexpected("invalid rule, difficulty or game mode");
+        step.action = std::move(*setting);
+        return step;
+    }
+    if (bundle.rules && bundle.rules->id == portal_rules) {
+        static constexpr std::string_view verbs[]{
+            "say", "me", "msg", "tell", "w", "tellraw", "title"
+        };
+        if (std::ranges::find(verbs, args.front()) != std::end(verbs)) {
+            const bool broadcast = args.front() == "say" || args.front() == "me";
+            if (args.size() < (broadcast ? 2u : 3u) || (!broadcast && !valid_execution_target(args[1], true)))
+                return std::unexpected("expected a message and valid recipients");
+            step.action = BlockLine{std::make_shared<const std::string>(text.substr(args.front().data() - text.data()))};
+            return step;
+        }
+    }
+    if (args.front() == "locate") {
+        if (!bundle.rules || bundle.rules->id != portal_rules || args.size() != 3 || args[1] != "structure")
+            return std::unexpected("expected locate structure <structure> in v15");
+        auto token = args[2];
+        const bool tag = token.starts_with('#');
+        if (tag) token.remove_prefix(1);
+        auto id = token.contains(':') ? std::string(token) : "minecraft:" + std::string(token);
+        if (!valid_storage_id(id)) return std::unexpected("invalid structure name");
+        step.action = Locate{tag ? "#" + id : std::move(id)};
+        return step;
+    }
+    if (args.front() == "data" && args.size() > 1 && args[1] == "get") {
+        auto read = parse_data(text, args, bundle, error, true);
+        if (!read) return std::unexpected(read.error());
+        step.action = std::move(*read);
+        return step;
+    }
+    if (args.front() == "data") {
+        if (!bundle.rules || bundle.rules->id != portal_rules)
+            return std::unexpected("storage mutations require v15");
+        const bool block = args.size() >= 6 && args[2] == "block";
+        auto parsed = block ? storage_syntax::parse_block(text, args, bundle.protocol == 772)
+                            : storage_syntax::parse(text, args, bundle.protocol == 772);
+        if (!parsed || parsed->query) return std::unexpected("invalid data mutation");
+        auto op = std::make_shared<StorageOperation>(StorageOperation{std::move(*parsed)});
+        if (block && !op->block.emplace().parse(args.subspan(3, 3), bundle))
+            return std::unexpected("invalid data target position");
+        if (const auto& input = op->command.source) {
+            // Bind the same fields, selectors and coordinates as data
+            // get. Its source starts at argument two. Leave substring
+            // indices to the storage instruction.
+            auto end = input->first + input->count;
+            if (!input->path.token.empty()) {
+                const auto* stop = args[end].data() + input->path.token.size();
+                while (end < args.size() && args[end].data() < stop) ++end;
+            }
+            const auto first = input->first - 2;
+            auto fields = args.subspan(first, end - first);
+            auto read = parse_data(text, fields, bundle, error, true);
+            if (!read) return std::unexpected(read.error());
+            op->input = std::move(*read);
+        }
+        step.action = std::move(op);
+        return step;
+    }
+    const bool capture = std::ranges::any_of(step.modifiers, [](const Modifier& modifier) {
+        return store_modifier(modifier) || std::holds_alternative<ReturnRun>(modifier);
+    });
+    if (args.front() != "function" && args.front() != "scoreboard" && args.front() != "time" && args.front() != "weather" &&
+        args.front() != "setblock" && args.front() != "fill" && capture)
+        return std::unexpected("this command has no predictable result during admission");
+    if (args.front() == "summon") {
+        if (!bundle.rules || bundle.rules->id != portal_rules ||
+            (args.size() != 2 && args.size() < 5) || args[1].empty())
+            return std::unexpected("expected a v15 summon and optional coordinates");
+        if (args.size() > 5) {
+            auto tag = storage_literal(text.substr(args[5].data() - text.data()), bundle.protocol == 772);
+            if (!tag || tag->type() != protocol::nbt::TagType::compound)
+                return std::unexpected("expected summon data");
+        }
+        step.action = SummonLine{std::string(text.substr(args.front().data() - text.data()))};
+        return step;
+    }
     if (args.front() == "function") {
-        if (args.size() != 2) return std::unexpected("expected one function name");
-        auto id = args[1];
-        const bool tag = id.starts_with('#');
-        if (tag) id.remove_prefix(1);
-        auto name = function_name(id);
-        if (tag && name) name->insert(0, "#");
-        const auto found = name ? ids.find(*name) : ids.end();
-        if (found == ids.end()) return std::unexpected("references an unknown function");
-        step.action = found->second;
-    } else if (args.front() == "scoreboard") {
+        if (args.size() < 2) return std::unexpected("expected one function name");
+        const auto id = function_id(args[1], ids);
+        // Dynamic names are resolved when the expanded instruction runs.
+        // The out-of-range sentinel can only occur in an instantiated line.
+        if (!id && (!expanded || !function_name(args[1].substr(args[1].starts_with('#') ? 1 : 0))))
+            return std::unexpected("references an unknown function");
+        step.action = id.value_or(ids.size());
+        if (args.size() > 2) {
+            if (!bundle.rules || bundle.rules->id != portal_rules)
+                return std::unexpected("function arguments require v15");
+            if (args[2] == "with") {
+                auto fields = args.subspan(1);
+                auto input = parse_data(text, fields, bundle, error, true, true);
+                if (!input || input->scale) return std::unexpected("invalid function argument source");
+                step.arguments = std::make_shared<CallInput>(std::move(*input));
+            } else {
+                const auto raw = text.substr(args[2].data() - text.data());
+                auto literal = storage_literal(raw, bundle.protocol == 772);
+                if (!literal || literal->type() != protocol::nbt::TagType::compound)
+                    return std::unexpected("expected a compound argument");
+                step.arguments = std::make_shared<CallInput>(std::move(*literal));
+            }
+        }
+    } else if (args.front() == "team") {
+        auto team = parse_team(args, bundle);
+        if (!bundle.rules || bundle.rules->id != portal_rules || !team)
+            return std::unexpected("Expected a valid team command under the current player rules.");
+        step.action = std::move(*team);
+    } else if (args.front() == "scoreboard" || args.front() == "trigger") {
         if (!bundle.rules || bundle.rules->id != portal_rules)
             return std::unexpected("score statements require the current player rules");
         const auto tail = text.substr(static_cast<std::size_t>(args.front().data() - text.data()));
         // A compiled pack never captures the current roster.
-        if (!valid_score_statement(tail))
+        if (!valid_score_statement(tail, protocol::ContentTables::for_protocol(bundle.protocol)))
             return std::unexpected("expected a valid scoreboard statement");
         step.action = ScoreLine{std::string(tail)};
     } else if (args.front() == "place") {
@@ -685,7 +1445,7 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         const auto parsed = parse_calendar(fields);
         if (!parsed) return std::unexpected("invalid calendar command");
         step.action = *parsed;
-    } else if (auto placement = parse_placement(args, bundle)) {
+    } else if (auto placement = parse_placement(args, bundle, capture)) {
         step.action = *placement;
     } else {
         return std::unexpected("uses an unsupported or malformed command");
@@ -693,11 +1453,17 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
     return step;
 }
 
+const FunctionTest* function_test(const Modifier& modifier) {
+    const auto* condition = std::get_if<Condition>(&modifier);
+    return condition ? std::get_if<FunctionTest>(&condition->target) : nullptr;
+}
+
 struct Program {
+    std::string name;
     std::vector<Step> steps;
     std::size_t work{}, depth{1};
     std::string error;
-    bool tag{};
+    bool tag{}, macro{};
 
     void reject(std::size_t line, std::string_view reason) {
         if (error.empty()) error = std::format("{} {} {}", tag ? "member" : "line", line, reason);
@@ -705,13 +1471,44 @@ struct Program {
 };
 } // namespace
 
+bool CommandSource::entity_reads_ready(const CommandQueue& commands) const {
+    return settled && commands.next_admission() >= *settled &&
+           commands.next_admission() - *settled == commands.size() &&
+           commands.all_pending([](auto, const auto& body, auto) {
+               return std::holds_alternative<contracts::CommandStorage>(body);
+           });
+}
+
 Words command_words(std::string_view text) {
     Words words;
     while (!text.empty()) {
         const auto start = text.find_first_not_of(' ');
         if (start == std::string_view::npos) break;
         text.remove_prefix(start);
-        const auto end = text.find(' ');
+        auto end = text.find(' ');
+        // A block argument can contain spaces, including consecutive
+        // spaces inside the quoted command. Keep the source slice intact.
+        if (end != text.npos) {
+            const auto brace = text.substr(0, end).find('{');
+            if (brace != text.npos && programmable(text.substr(0, brace))) {
+                std::size_t depth = 0;
+                char quote{};
+                bool escaped{};
+                end = text.npos;
+                for (std::size_t i = brace; i < text.size(); ++i) {
+                    const char c = text[i];
+                    if (escaped) escaped = false;
+                    else if (quote && c == '\\') escaped = true;
+                    else if (quote) { if (c == quote) quote = 0; }
+                    else if (c == '\'' || c == '"') quote = c;
+                    else if (c == '{') ++depth;
+                    else if (c == '}' && --depth == 0) {
+                        end = text.find(' ', i + 1);
+                        break;
+                    }
+                }
+            }
+        }
         words.push_back(text.substr(0, end));
         if (end == std::string_view::npos) break;
         text.remove_prefix(end);
@@ -792,14 +1589,23 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
         std::vector<std::pair<std::size_t, std::size_t>> callers;
     };
     std::vector<Dependency> dependencies(index->ids.size());
+    struct ArgumentCall { std::size_t caller, child, line; };
+    std::vector<ArgumentCall> calls;
     auto budget = max_source_steps, modifiers = max_source_modifiers;
     for (const auto& [name, i] : index->ids) {
         auto& program = index->programs[i];
+        program.name = name;
         const auto append = [&](Step step, std::size_t line) {
-            if (const auto* child = std::get_if<std::size_t>(&step.action)) {
+            const auto link = [&](std::size_t child) {
                 ++dependencies[i].pending;
-                dependencies[*child].callers.emplace_back(i, line);
+                dependencies[child].callers.emplace_back(i, line);
+            };
+            if (const auto* child = std::get_if<std::size_t>(&step.action)) {
+                if (step.arguments) calls.push_back({i, *child, line});
+                else link(*child);
             }
+            for (const auto& modifier : step.modifiers)
+                if (const auto* test = function_test(modifier)) link(test->id);
             program.steps.push_back(std::move(step));
         };
         // Each tag is one program of calls in first-occurrence order.
@@ -846,6 +1652,20 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 break;
             }
             --budget;
+            if (words.front().starts_with('$') && bundle.rules && bundle.rules->id == portal_rules) {
+                auto raw = text.substr(words.front().data() - text.data());
+                auto compiled = function_macro::compile(raw);
+                if (!compiled || compiled->slots.size() > modifiers) {
+                    program.reject(line, "invalid macro parameters or source budget");
+                    break;
+                }
+                modifiers -= compiled->slots.size();
+                Step step;
+                step.action = std::make_shared<function_macro::Line>(std::move(*compiled));
+                program.macro = true;
+                append(std::move(step), line);
+                continue;
+            }
             auto step = parse_step(text, words, bundle, index->ids, index->models, &packs, components);
             if (!step) {
                 program.reject(line, step.error());
@@ -859,6 +1679,14 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
             append(std::move(*step), line);
         }
         program.work = program.steps.size();
+    }
+
+    // Only a macro called with an argument source may acquire a new
+    // body on re-entry. Its depth and work are charged during execution.
+    for (const auto& call : calls) {
+        if (index->programs[call.child].macro) continue;
+        ++dependencies[call.caller].pending;
+        dependencies[call.child].callers.emplace_back(call.caller, call.line);
     }
 
     // Resolve all incoming edges once, including repeated calls. A remaining
@@ -934,13 +1762,22 @@ std::optional<bool> matches(const CommandSource& source, gameplay::BlockState ac
 
 // Read exactly the addressed block. A paired chest is two separate
 // inventories here. Never project a combined menu or decode opaque NBT.
-std::expected<std::vector<ItemStack>, CommandSource::ItemError>
+std::expected<gameplay::BlockEntity, CommandSource::ItemError>
 container(const runtime::Engine& engine, DimensionId dimension, BlockPos pos, bool destination = false) {
     using Error = CommandSource::ItemError;
     const auto state = engine.block(dimension, pos);
     if (!state) {
         if (state.error() == ErrorCode::unloaded_chunk) return std::unexpected(Error{"argument.pos.unloaded"});
         return std::unexpected(Error{});
+    }
+    if (gameplay::is_decorated_pot(*state)) {
+        auto box = engine.block_entity(dimension, pos);
+        if (box && *box && (*box)->pot_sherds && (*box)->valid_pot()) return std::move(**box);
+    }
+    if (gameplay::jukebox_record(*state)) {
+        auto box = engine.block_entity(dimension, pos);
+        if (box && *box && gameplay::jukebox_matches(*state, **box))
+            return std::move(**box);
     }
     const auto size = gameplay::container_size(state->type());
     if (!size) return std::unexpected(Error{destination ? "commands.item.target.not_a_container" :
@@ -950,8 +1787,28 @@ container(const runtime::Engine& engine, DimensionId dimension, BlockPos pos, bo
     auto entry = engine.block_entity(dimension, pos);
     if (!entry || !*entry || (*entry)->kind != state->type() || (*entry)->slots.size() != size)
         return std::unexpected(Error{});
-    return std::move((*entry)->slots);
+    return std::move(**entry);
 }
+
+// An absent result, a failed command and a successful zero are distinct.
+// A pending placement supplies its own callbacks at commit.
+struct FunctionExit {
+    bool success;
+    std::int32_t value;
+    std::size_t pending{}; // one-based placement receipt
+    bool failed_call{};
+};
+struct Branch {
+    std::size_t receipt;
+    StoreWhen open;
+};
+struct Invocation {
+    std::optional<FunctionExit> answer{};
+    std::size_t stores{};
+    const Invocation* parent{};
+    bool needs_value{};
+    std::optional<Branch> branch{};
+};
 
 struct Frame {
     BlockPos origin;
@@ -962,6 +1819,16 @@ struct Frame {
     std::optional<Vec3> exact{};
     std::optional<Angles> rotation{};
     bool eyes{};
+    std::size_t stores{}; // One-based index into the invocation's bound targets.
+    // "as" and "on" change the executor independently of the location,
+    // dimension and rotation used by later selectors and commands.
+    std::optional<EntityTarget> entity{};
+    std::optional<float> eye{};
+    // This link lives only on the synchronous, depth-limited call stack.
+    Invocation* invocation{};
+    bool forwarding{};
+
+    bool capturing() const noexcept { return stores || forwarding; }
 };
 
 // The plan owns all pending changes. It never edits the engine while
@@ -970,31 +1837,201 @@ struct Plan {
     const CommandSource& source;
     const CommandQueue& queue;
     const std::vector<Program>& programs;
+    const Ids& ids;
+    const Templates& models;
     std::int32_t fill_limit;
     std::int64_t day_time;
     std::size_t step_limit, visits{};
     std::optional<std::size_t> fork_limit{};
     CommandReport report{};
+    const Invocation* root_invocation{};
+    std::optional<bool> block_result{};
     // Each branch carries its destination through preflight, even if
     // another branch writes the same coordinates in a different world.
     using Region = std::pair<DimensionId, Box>;
     using Template = std::pair<DimensionId, std::vector<SetBlock>>;
-    std::vector<std::variant<Region, SetDayTime, SetWeather, Template, ScoreMutation>> changes{};
+    struct Deferred {
+        DimensionId level;
+        std::size_t receipt;
+    };
+    using Opening = std::pair<DimensionId, ResolveLoot>;
+    using Spawn = std::pair<DimensionId, std::shared_ptr<const CommandBody>>;
+    using BlockEdit = std::pair<DimensionId, ChangeBlockData>;
+    std::map<std::pair<DimensionId, BlockPos>, CommandRecord> changed_programs{};
+    std::map<std::pair<DimensionId, BlockPos>, std::int32_t> changed_outputs{};
+    std::size_t block_data_writes{};
+    std::vector<std::variant<Region, SetDayTime, SetWeather, Template, ScoreMutation, CommandStorage, Deferred, Opening, Spawn, BlockEdit>> changes{};
+    std::map<std::pair<DimensionId, BlockPos>, std::vector<ItemStack>> opened{};
+
+    void project_opening(gameplay::BlockEntity& box, DimensionId level, BlockPos at) const {
+        if (box.program) {
+            const auto edit = changed_programs.find({level, at});
+            if (edit != changed_programs.end()) box.program = edit->second;
+        } else if (box.kind == gameplay::BlockType::comparator) {
+            if (const auto edit = changed_outputs.find({level, at}); edit != changed_outputs.end()) box.signal = edit->second;
+        }
+        if (const auto it = opened.find({level, at}); it != opened.end()) {
+            box.slots = it->second;
+            box.loot = {};
+        }
+    }
+    bool deferred_scores{}, deferred_storage{};
+    std::size_t deferred_targets{};
+    std::optional<Branch> pending_guard{};
+    function_macro::Budget macro_budget{};
+    // Pointer-keyed source caches may still refer to earlier steps.
+    std::deque<Step> instantiated{};
+    std::size_t call_depth{};
+    std::optional<bool> queued_scores{}, queued_storage{};
     std::optional<bool> current{};
     bool checked_scores{};
     std::optional<Scoreboard> preview{};
     std::size_t inspected{}, score_writes{}, inventory_work{};
+    // Resolve holders at their own modifier, before any later as/at
+    // changes. Forks share immutable prefixes by index.
+    struct Targets {
+        std::size_t prior;
+        bool success;
+        std::vector<ScoreKey> keys;
+        const StoreStorage* storage{};
+        std::optional<std::pair<DimensionId, StoreBlock>> block{};
+    };
+    std::vector<Targets> stored{};
+    std::size_t bound_keys{}, storage_writes{};
+    // Reuse a compiled condition only until the next storage assignment.
+    std::map<const DataTest*, int> storage_counts{};
+    std::size_t data_reads{};
+    StructureSearch structures{};
+    std::size_t target_budget{max_source_modifiers};
+    std::optional<bool> entities_ready{};
+    // Cache UUID lookups for a single settled plan. A group of arrows
+    // from one archer needs at most one pass over its loaded dimension.
+    std::map<DimensionId, std::map<entity::Uuid, EntityTarget>> origins{};
+    // Cache only the last living source. A repeated 'on attacker' in a
+    // settled group must not copy the same inventory on every branch.
+    std::map<PlayerKey, entity::Uuid> hurt_by{};
+    // Intern UUID spellings for the duration of both operands. Neither a
+    // borrowed selector nor a live entity pointer enters a queued command.
+    std::map<entity::Uuid, std::string> holders{};
     int last_count{};
+    std::size_t area_work{};
+    std::optional<int> last_area_count{};
     CommandSource::ItemError inventory_error{};
 
     bool authorized_actor() const {
-        return source.sender.allowed && caller();
+        return source.sender.allowed && (source.block_source || caller());
+    }
+
+    struct Actors {
+        const CommandPlayer* user{};
+        std::vector<EntityTarget> mobs{};
+        std::size_t size() const { return user ? 1 : mobs.size(); }
+    };
+
+    static bool actor_target(const Frame& frame, std::string_view token) {
+        if (self_selector(token)) return frame.entity || !valid_player_selector(token, false);
+        if (token.starts_with('@')) return !valid_player_selector(token, true);
+        return command_uuid(token).has_value();
+    }
+
+    std::expected<Actors, std::string> actors(const Frame& frame, std::string_view token, bool multiple) {
+        if (!authorized_actor()) return std::unexpected("An authorized execution source is required.");
+        const auto* tables = protocol::ContentTables::for_protocol(source.bundle.protocol);
+        if (!tables) return std::unexpected("Unknown entity registry.");
+        ActorSelection context{frame.entity, nullptr, &target_budget};
+        if (token.contains("scores={") || token.contains("team=")) {
+            if (!source.scores) return std::unexpected("Scoreboard access is disabled.");
+            const auto board = read_board();
+            if (!board) return std::unexpected(board.error());
+            context.scores = *board;
+        }
+        if (self_selector(token) && !frame.entity) {
+            const auto* player = frame.actor ? frame.actor : caller();
+            if (!player) return Actors{};
+            if (frame.uncertain) return std::unexpected("A settled selector origin is required.");
+            const auto match = match_player_self(token, *tables, *player, frame.level, origin(frame), context.scores);
+            if (!match) return std::unexpected("Player selector is unavailable.");
+            return Actors{*match ? player : nullptr};
+        }
+        if (const auto uuid = command_uuid(token); uuid && *uuid != entity::Uuid{}) {
+            const auto roster = source.sender.online;
+            if (roster.size() > target_budget) return std::unexpected("Too many player visits.");
+            target_budget -= roster.size();
+            for (const auto& player : roster)
+                if (player.key.hi == uuid->high && player.key.lo == uuid->low) return Actors{&player};
+        }
+        if (!entities_ready) entities_ready = source.entity_reads_ready(queue);
+        if (!source.read_entity || !*entities_ready || report.writes || frame.uncertain ||
+            (!frame.exact && (!caller() || !caller()->positioned)))
+            return std::unexpected("A settled entity source is required.");
+        auto matches = match_entity_targets(token, *tables, &source.engine, frame.level, origin(frame), multiple, &context);
+        if (!matches) return std::unexpected("Entity selector unavailable or visit limit exceeded.");
+        return Actors{nullptr, std::move(*matches)};
+    }
+
+    std::expected<std::vector<EntityTarget>, std::string> actor_group(const Frame& frame, std::string_view token) {
+        if (self_selector(token)) {
+            auto selected = actors(frame, token, true);
+            if (!selected) return std::unexpected(selected.error());
+            if (const auto* player = selected->user)
+                return std::vector<EntityTarget>{{player->dimension, {}, {player->key.hi, player->key.lo}}};
+            return std::move(selected->mobs);
+        }
+        if (!entities_ready) entities_ready = source.entity_reads_ready(queue);
+        if (!source.read_entity || !*entities_ready || report.writes || frame.uncertain ||
+            (!frame.exact && (!caller() || !caller()->positioned)))
+            return std::unexpected("A settled entity source is required.");
+        const auto* tables = protocol::ContentTables::for_protocol(source.bundle.protocol);
+        if (!tables) return std::unexpected("Unknown entity registry.");
+        ActorSelection context{{}, nullptr, &target_budget};
+        if (token.contains("scores={") || token.contains("team=")) {
+            if (!source.scores) return std::unexpected("Scoreboard access is disabled.");
+            const auto board = read_board();
+            if (!board) return std::unexpected(board.error());
+            context.scores = *board;
+        }
+        const std::span<const CommandPlayer> players = projected_roster ?
+            std::span<const CommandPlayer>(*projected_roster) : source.sender.online;
+        auto found = match_actor_group(token, *tables, source.engine, frame.level, origin(frame), players, context);
+        if (!found) return std::unexpected("Entity selector unavailable or visit limit exceeded.");
+        return std::move(*found);
+    }
+    ScoreSource::Holders actor_holders(const Frame& frame, std::string_view token, bool multiple) {
+        if (!actor_target(frame, token)) return {};
+        std::vector<std::string_view> names;
+        const auto remember = [&](entity::Uuid uuid) {
+            auto [it, fresh] = holders.try_emplace(uuid);
+            if (fresh) it->second = uuid.text();
+            names.push_back(it->second);
+        };
+        // A bound identity remains valid for plain @s after a staged
+        // block write. A new search or filtered @s still needs a snapshot.
+        if (frame.entity && token == "@s") {
+            remember(frame.entity->uuid);
+            return names;
+        }
+        const auto selected = actors(frame, token, multiple);
+        if (!selected || selected->size() > max_score_targets) return names;
+        if (selected->user) names.push_back(selected->user->name);
+        for (const auto& target : selected->mobs) {
+            if (target.uuid == entity::Uuid{}) return std::vector<std::string_view>{};
+            remember(target.uuid);
+        }
+        return names;
+    }
+
+    ScoreSource::Resolver resolver(const Frame& frame) {
+        return [this, &frame](std::string_view token, bool multiple) {
+            return actor_holders(frame, token, multiple);
+        };
     }
 
     ScoreSource selection(const Frame& frame, std::string_view text = {}) {
         auto context = source.sender;
+        if (projected_roster) context.online = *projected_roster;
+        context.protocol = source.bundle.protocol;
         context.scores = nullptr;
-        if (source.scores && text.contains("scores={")) {
+        if (source.scores && (text.contains("scores={") || text.contains("team=") || text.contains(" * ") || text.ends_with(" *"))) {
             const auto board = read_board();
             if (board) context.scores = *board;
         }
@@ -1007,7 +2044,7 @@ struct Plan {
             context.origin = *frame.exact;
             context.allow_position = true;
         } else if (frame.positioned || frame.uncertain) context.allow_position = false;
-        else if (frame.actor && !context.origin && context.allow_position) {
+        else if ((frame.actor || frame.entity) && !context.origin && context.allow_position) {
             const auto caller = std::ranges::find(context.online, source.sender.player, &CommandPlayer::name);
             if (caller == context.online.end() || !caller->positioned) context.allow_position = false;
             else context.origin = caller->position;
@@ -1018,14 +2055,41 @@ struct Plan {
     std::expected<const CommandPlayer*, std::string_view> target(const Frame& frame, std::string_view token,
                                                                  bool existence) {
         if (!authorized_actor()) return std::unexpected("An authorized player in the source dimension is required.");
+        if (frame.entity && self_selector(token)) return std::unexpected("The executor is not a player.");
         const auto context = selection(frame, token);
+        if (source.block_source && context.player.empty()) {
+            if (!token.starts_with('@')) return command_player_named(token, context.online);
+            if (self_selector(token)) return nullptr;
+            auto players = match_player_selector(token, {}, context.online, existence, context.allow_position,
+                                                 context.origin, context.scores, SelectorReadiness::settled, frame.level);
+            if (!players) return std::unexpected(players.error());
+            return players->empty() ? nullptr : players->front();
+        }
         return execution_player(token, context.player, context.online, existence, context.allow_position,
                                 context.origin, context.scores, frame.level);
     }
 
     using Reply = CommandReport::Reply;
 
-    std::expected<const Scoreboard*, std::string> read_board() {
+    bool placement_pending(bool storage) {
+        if (storage ? deferred_storage || source.pending_placement_storage :
+                      deferred_scores || source.pending_placement_scores) return true;
+        auto& pending = storage ? queued_storage : queued_scores;
+        if (!pending)
+            pending = !queue.all_pending([storage](auto, const CommandBody& body, auto) {
+                const auto* placement = std::get_if<StoredPlacement>(&body);
+                return !placement || std::ranges::none_of(placement->stores, [storage](const StoreDestination& dest) {
+                    return storage ? std::holds_alternative<StorePath>(dest.target)
+                                   : std::holds_alternative<std::vector<ScoreKey>>(dest.target);
+                });
+            });
+        return *pending;
+    }
+
+    std::expected<const Scoreboard*, std::string> read_board(bool objectives_only = false) {
+        // Deferred placements can change values but never objectives.
+        if (!objectives_only && placement_pending(false))
+            return std::unexpected("Placement results are pending. Retry after publication.");
         if (!checked_scores) {
             if (source.pending_scores || !queue.all_pending([](auto, const CommandBody& body, auto) {
                     return !std::holds_alternative<ScoreMutation>(body);
@@ -1056,7 +2120,7 @@ struct Plan {
         if (!matcher) return std::unexpected("Item tag or component registry unavailable.");
         if (test.token.empty()) {
             if (!current) current = readable(source, queue);
-            if (!*current || report.writes)
+            if (!*current || report.writes != slot_writes + block_data_writes)
                 return std::unexpected("Block changes may be pending. Retry after a complete tick.");
             // Bound copies as well as comparisons, including a single slot
             // read repeated by a fork. The largest supported block has 27 slots.
@@ -1067,14 +2131,27 @@ struct Plan {
             auto at = frame.origin;
             if ((frame.uncertain & pos.relative_axes()) || !resolve(pos, frame, at))
                 return std::unexpected("Inventory position is unavailable.");
-            const auto stacks = container(source.engine, frame.level, at);
-            if (!stacks) {
-                inventory_error = stacks.error();
+            auto box = container(source.engine, frame.level, at);
+            if (!box) {
+                inventory_error = box.error();
                 return std::unexpected("Block inventory is unavailable.");
             }
+            // Stage the inspection even when the item test fails. An
+            // invalid invocation discards the entire private projection.
+            project_opening(*box, frame.level, at);
+            if (std::cmp_less(test.range.first, box->slots.size())) {
+                if (box->loot) {
+                    if (!box->valid_loot() || !gameplay::can_open_loot(source.inventory_data, box->loot))
+                        return std::unexpected("The sealed inventory needs its loot table.");
+                    box->slots = gameplay::detail::bonus_contents(source.inventory_data, box->loot, box->slots.size());
+                    opened.emplace(std::pair{frame.level, at}, box->slots);
+                    changes.emplace_back(Opening{frame.level, ResolveLoot{at, box->loot.seed}});
+                    ++report.admissions;
+                }
+            }
             int total{};
-            for (int i = test.range.first; i <= test.range.last && std::cmp_less(i, stacks->size()); ++i) {
-                const auto& stack = (*stacks)[i];
+            for (int i = test.range.first; i <= test.range.last && std::cmp_less(i, box->slots.size()); ++i) {
+                const auto& stack = box->slots[i];
                 if (matcher->matches(stack)) total += stack.count;
             }
             return total;
@@ -1093,7 +2170,10 @@ struct Plan {
                 queue.size() > max_source_modifiers - inventory_work - width)
                 return std::unexpected("Too many inventory checks.");
             inventory_work += width + queue.size();
-            const auto value = source.inspect(player.key, test.range, *matcher);
+            if (deferred_grants.contains(player.key)) return std::unexpected("Pending loot changes.");
+            const auto found = player_inventories.find(player.key);
+            const auto value = found == player_inventories.end() ? source.inspect(player.key, test.range, *matcher)
+                : test.range.count(found->second, found->second.avatar->held, *matcher);
             if (!value || *value < 0 || *value > INT32_MAX - total)
                 return std::unexpected("Player inventory is unavailable.");
             total += *value;
@@ -1119,7 +2199,224 @@ struct Plan {
         return total;
     }
 
+    std::expected<int, std::string> count_entities(const EntityTest& test, const Frame& frame) {
+        if (!authorized_actor()) return std::unexpected("An authorized player in the source dimension is required.");
+        if (test.actor && actor_target(frame, test.token)) {
+            const auto result = actor_group(frame, test.token);
+            if (!result) return std::unexpected(result.error());
+            return static_cast<int>(result->size());
+        }
+        if (source.sender.online.size() > target_budget) return std::unexpected("Too many player visits.");
+        target_budget -= source.sender.online.size();
+        if (!test.token.starts_with('@')) {
+            if (command_player_named(test.token, source.sender.online)) return 1;
+            // The live entity reader supplies a complete connected roster.
+            // A restricted command host cannot assert a name is absent.
+            if (source.read_entity) return 0;
+            return std::unexpected("Unknown execution player.");
+        }
+        const auto matches = selection_group(frame, test.token, SelectorReadiness::settled);
+        if (!matches) return std::unexpected(std::string(matches.error()));
+        return static_cast<int>(matches->size());
+    }
+
+    std::expected<protocol::nbt::Tag, std::string> read_root(const DataTest& test, const Position& pos,
+                                                          const Frame& frame, DataAnswer* answer) {
+        using Kind = DataTest::Kind;
+        if (!authorized_actor()) return std::unexpected("An authorized data source is required.");
+        if (test.kind == Kind::storage) {
+            if (!source.read_storage) return std::unexpected("An authorized command storage source is required.");
+            if (placement_pending(true))
+                return std::unexpected("Placement results are pending. Retry after publication.");
+            report.reads_storage = true;
+            if (answer) answer->subject = test.id;
+        }
+        // Bound root projections as well as repeated entity and array scans.
+        if (data_reads == 64) return std::unexpected("Data condition read limit exceeded.");
+        ++data_reads;
+        const auto field = test.path.empty() ? std::string_view{} : std::string_view(test.path.front().key);
+        if (answer) answer->field = field;
+        const auto missing = [&](std::string_view key) {
+            inventory_error.key = key;
+            return std::unexpected("Data source is unavailable.");
+        };
+        CommandSource::DataField root;
+        if (test.kind == Kind::storage) {
+            root = source.read_storage(test.id);
+        } else if (test.kind == Kind::block) {
+            if (!source.read_block) return std::unexpected("An authorized block data source is required.");
+            if (!current) current = readable(source, queue);
+            if (!*current || report.writes != block_data_writes + slot_writes)
+                return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+            auto at = frame.origin;
+            if ((frame.uncertain & pos.relative_axes()) || !resolve(pos, frame, at))
+                return std::unexpected("Data position is unavailable.");
+            const auto state = source.engine.block(frame.level, at);
+            if (!state && state.error() == ErrorCode::unloaded_chunk) return missing("argument.pos.unloaded");
+            if (!state) return std::unexpected("Block data is unavailable.");
+            auto box = source.engine.block_entity(frame.level, at);
+            if (!box) return std::unexpected("Block entity is unavailable.");
+            if (!*box) return missing("commands.data.block.invalid");
+            if ((*box)->kind != state->type()) return std::unexpected("Inconsistent block entity.");
+            if (answer) answer->subject = at;
+            project_opening(**box, frame.level, at);
+            root = source.read_block(**box, at, field);
+            if (root) apply_container_variant(*root, *state);
+        } else {
+            if (!entities_ready) entities_ready = source.entity_reads_ready(queue);
+            if (!*entities_ready || report.writes != slot_writes + block_data_writes)
+                return std::unexpected("Entity changes may be pending. Retry after a complete tick.");
+            Actors selected;
+            if (actor_target(frame, test.id)) {
+                auto result = actors(frame, test.id, false);
+                if (!result) return std::unexpected(result.error());
+                selected = std::move(*result);
+            } else {
+                const auto player = target(frame, test.id, false);
+                if (!player && test.id.starts_with('@')) return std::unexpected(std::string(player.error()));
+                if (player) selected.user = *player;
+            }
+            if (!selected.size()) return missing("argument.entity.notfound.entity");
+            if (selected.user) {
+                if (!source.read_player || field.empty()) return std::unexpected("Player data is unavailable.");
+                if (answer) answer->subject = selected.user->key;
+                root = source.read_player(selected.user->key, field);
+                if (const auto found = player_inventories.find(selected.user->key); found != player_inventories.end()) {
+                    const auto* tables = protocol::ContentTables::for_protocol(source.bundle.protocol);
+                    if (!root || !tables || !source.summon_wire) return std::unexpected("Player data is unavailable.");
+                    root = view::player_data_source(found->second, found->second.avatar->held, true, field,
+                                                    *tables, *source.summon_wire);
+                }
+            } else {
+                const auto& ref = selected.mobs.front();
+                const auto actor = source.engine.entity(ref.dimension, ref.id);
+                if (!actor || actor->uuid != ref.uuid) return std::unexpected("Entity identity changed.");
+                if (answer) answer->subject = ref;
+                root = source.read_entity(*actor, field);
+            }
+        }
+        if (!root || root->type() != protocol::nbt::TagType::compound)
+            return std::unexpected("Data field is unavailable.");
+        return std::move(*root);
+    }
+
+    std::expected<int, std::string> count_data(const DataTest& test, const Position& pos, const Frame& frame) {
+        using Kind = DataTest::Kind;
+        if (test.kind == Kind::storage)
+            if (const auto seen = storage_counts.find(&test); seen != storage_counts.end()) return seen->second;
+        auto root = read_root(test, pos, frame, nullptr);
+        if (!root) return std::unexpected(root.error());
+        auto values = nbt_path::select(std::move(*root), test.path);
+        if (!values && !values.error()) return std::unexpected("Data condition result limit exceeded.");
+        const auto count = values ? static_cast<int>(values->size()) : 0;
+        if (test.kind == Kind::storage) storage_counts.emplace(&test, count);
+        return count;
+    }
+
+    std::expected<bool, std::string> same_block_data(DimensionId level, gameplay::BlockType kind,
+                                                    BlockPos from, BlockPos to) const {
+        auto a = source.engine.block_entity(level, from);
+        auto b = source.engine.block_entity(level, to);
+        if (!a || !b) return std::unexpected("Block entity is unavailable.");
+        if (!*a && !*b && !gameplay::container_size(kind)) return true;
+        if (!*a || !*b || (*a)->kind != kind || (*b)->kind != kind || !source.read_block)
+            return std::unexpected("Inconsistent or unavailable block entity.");
+        // Project complete inventories at the same origin. Positions,
+        // viewer lists and creation order have no bearing on equality.
+        project_opening(**a, level, from);
+        project_opening(**b, level, to);
+        const auto left = source.read_block(**a, {}, (*a)->loot ? "LootTable" : "Items");
+        const auto right = source.read_block(**b, {}, (*b)->loot ? "LootTable" : "Items");
+        if (!left || !right) return std::unexpected("Block entity comparison is unsupported.");
+        return protocol::nbt::canonical(*left) == protocol::nbt::canonical(*right);
+    }
+
+    // A mismatch has no count. An entirely masked region matches with
+    // count zero. Unavailable data can authorize neither branch.
+    std::expected<std::optional<int>, std::string>
+    compare_area(const Position& first, const AreaTest& area, const Frame& frame) {
+        constexpr int limit = 32768;
+        if (frame.uncertain & (first.relative_axes() | area.end.relative_axes() | area.destination.relative_axes()))
+            return std::unexpected("Wait for the player's accepted position.");
+        auto a = frame.origin, b = a, dest = a;
+        if (!resolve(first, frame, a) || !resolve(area.end, frame, b) || !resolve(area.destination, frame, dest)) {
+            inventory_error.key = "argument.pos.outofworld";
+            return std::unexpected("Invalid comparison position.");
+        }
+        const BlockPos low{std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)};
+        const BlockPos span{std::max(a.x, b.x) - low.x, std::max(a.y, b.y) - low.y, std::max(a.z, b.z) - low.z};
+        const auto volume = std::int64_t{span.x + 1} * (span.z + 1) * (span.y + 1);
+        if (volume > limit) {
+            if (std::in_range<int>(volume)) {
+                inventory_error.key = "commands.execute.blocks.toobig";
+                inventory_error.limit = {limit, static_cast<int>(volume)};
+            }
+            return std::unexpected("Too many blocks to compare.");
+        }
+        const BlockPos far{dest.x + span.x, dest.y + span.y, dest.z + span.z};
+        if (!within_border(far) || !source.bundle.shape(frame.level).contains_y(far.y)) {
+            inventory_error.key = "argument.pos.outofworld";
+            return std::unexpected("Comparison destination crosses the world limits.");
+        }
+        if (std::cmp_greater(volume, max_source_modifiers - area_work))
+            return std::unexpected("Block comparison work limit exceeded.");
+        area_work += static_cast<std::size_t>(volume);
+        int matched{};
+        bool equal = true;
+        // Check both footprints even after a mismatch. No absent column
+        // or unprojectable inventory may turn into a successful 'unless'.
+        for (int z = 0; z <= span.z; ++z) {
+            for (int y = 0; y <= span.y; ++y) {
+                for (int x = 0; x <= span.x; ++x) {
+                    const BlockPos from{low.x + x, low.y + y, low.z + z};
+                    const BlockPos to{dest.x + x, dest.y + y, dest.z + z};
+                    const auto left = source.engine.block(frame.level, from);
+                    const auto right = source.engine.block(frame.level, to);
+                    if ((!left && left.error() == ErrorCode::unloaded_chunk) ||
+                        (!right && right.error() == ErrorCode::unloaded_chunk))
+                        inventory_error.key = "argument.pos.unloaded";
+                    if (!left || !right || left->is_unloaded() || right->is_unloaded())
+                        return std::unexpected("Block comparison requires two loaded regions.");
+                    if (area.masked && left->is_air()) continue;
+                    ++matched;
+                    if (*left != *right) {
+                        equal = false;
+                    } else if (!left->is_air()) {
+                        const auto data = same_block_data(frame.level, left->type(), from, to);
+                        if (!data) return std::unexpected(data.error());
+                        equal &= *data;
+                    }
+                }
+            }
+        }
+        if (!equal) return std::nullopt;
+        return matched;
+    }
+
     std::expected<bool, std::string> test(const Condition& guard, const Frame& frame) {
+        if (const auto* call = std::get_if<FunctionTest>(&guard.target)) {
+            if (!source.sender.allowed) return std::unexpected("An authorized execution source is required.");
+            const auto& program = programs[call->id];
+            // An empty tag schedules nothing, even for "unless". An
+            // existing function with no return instead tests false.
+            if (program.tag && program.steps.empty()) return false;
+            auto value = invoke(program, frame, true, false);
+            if (!value) return std::unexpected(value.error());
+            if (*value && (**value).pending) {
+                const auto receipt = (**value).pending;
+                if (report.placements.at(receipt - 1).function.conditional)
+                    return std::unexpected("Nested conditional placement results require publication.");
+                pending_guard = Branch{receipt, guard.unless ? StoreWhen::unchanged : StoreWhen::changed};
+                return true;
+            }
+            return bool(*value && (**value).value) != guard.unless;
+        }
+        if (const auto* data = std::get_if<DataTest>(&guard.target)) {
+            auto count = count_data(*data, guard.pos, frame);
+            if (!count) return std::unexpected(std::move(count.error()));
+            last_count = *count;
+            return (*count != 0) != guard.unless;
+        }
         if (const auto* items = std::get_if<InventoryTest>(&guard.target)) {
             auto count = count_items(*items, guard.pos, frame);
             if (!count) return std::unexpected(std::move(count.error()));
@@ -1127,16 +2424,19 @@ struct Plan {
             return (*count != 0) != guard.unless;
         }
         if (const auto* level = std::get_if<DimensionId>(&guard.target)) return (*level == frame.level) != guard.unless;
-        if (const auto* player = std::get_if<EntityTest>(&guard.target)) {
-            const auto result = target(frame, player->token, true);
-            if (!result) return std::unexpected(std::string(result.error()));
-            return (*result != nullptr) != guard.unless;
+        if (const auto* entity = std::get_if<EntityTest>(&guard.target)) {
+            const auto count = count_entities(*entity, frame);
+            if (!count) return std::unexpected(count.error());
+            last_count = *count;
+            return (*count != 0) != guard.unless;
         }
         if (const auto* score = std::get_if<ScoreCondition>(&guard.target)) {
             if (!source.scores || !source.sender.allowed) return std::unexpected("Scoreboard access is disabled.");
             const auto board = read_board();
             if (!board) return std::unexpected(board.error());
+            const auto entities = resolver(frame);
             auto sender = selection(frame);
+            sender.entities = &entities;
             sender.scores = *board;
             const auto result = score->evaluate(**board, sender);
             if (!result) return std::unexpected(result.error());
@@ -1146,9 +2446,37 @@ struct Plan {
         if (!*current || report.writes)
             return std::unexpected("Block changes may be pending. Retry after a complete tick.");
         if (frame.uncertain & guard.pos.relative_axes()) return std::unexpected("Wait for the player's accepted position.");
+        if (const auto* area = std::get_if<AreaTest>(&guard.target)) {
+            const auto result = compare_area(guard.pos, *area, frame);
+            if (!result) return std::unexpected(result.error());
+            last_area_count = *result;
+            return result->has_value() != guard.unless;
+        }
+        const auto* biome = std::get_if<BiomeTest>(&guard.target);
         auto at = frame.origin;
-        if (!resolve(guard.pos, frame, at)) return std::unexpected("Invalid block test position.");
+        if (!resolve(guard.pos, frame, at)) {
+            if (biome) inventory_error.key = "argument.pos.outofworld";
+            return std::unexpected("Invalid block test position.");
+        }
         const auto actual = source.engine.block(frame.level, at);
+        if (biome) {
+            if (!actual || *actual == gameplay::BlockState::unloaded_sentinel()) {
+                if (!actual && actual.error() == ErrorCode::unloaded_chunk)
+                    inventory_error.key = "argument.pos.unloaded";
+                return std::unexpected("Biome test requires a loaded position.");
+            }
+            // A loaded coordinate can select a quart in an adjacent
+            // column. Use the world's seeded zoom, including saved cells.
+            const auto id = source.engine.biome_at(frame.level, at);
+            if (!BiomeTest::registered(source.bundle, id))
+                return std::unexpected("Biome data is unavailable.");
+            if (!biome->tag) return (id == biome->id) != guard.unless;
+            if (!source.packs || source.packs->fingerprint() != source.fingerprint)
+                return std::unexpected("Biome tags do not match the active world.");
+            const auto* members = source.packs->tag("worldgen/biome", biome->id);
+            if (!members) return std::unexpected("Unknown biome tag.");
+            return std::ranges::binary_search(*members, id) != guard.unless;
+        }
         // 'loaded' asks whether this published column can be read. No
         // other failure is evidence for 'unless loaded'.
         if (std::holds_alternative<std::monostate>(guard.target)) {
@@ -1157,8 +2485,11 @@ struct Plan {
                 return std::unexpected("Cannot determine whether this position is loaded.");
             return !guard.unless;
         }
-        if (!actual || *actual == gameplay::BlockState::unloaded_sentinel())
+        if (!actual || *actual == gameplay::BlockState::unloaded_sentinel()) {
+            if (frame.capturing() && !actual && actual.error() == ErrorCode::unloaded_chunk)
+                inventory_error.key = "argument.pos.unloaded";
             return std::unexpected("Block test requires a loaded position.");
+        }
         const auto hit = matches(source, *actual, std::get<evidence::StateSpec>(guard.target));
         if (!hit) return std::unexpected("Block test requires a known state.");
         return *hit != guard.unless;
@@ -1203,6 +2534,9 @@ struct Plan {
     }
 
     Frame initial_frame() const {
+        if (source.block_source)
+            return {.origin = source.origin, .level = source.level, .exact = source.sender.origin,
+                    .rotation = Angles{source.vehicle_yaw, 0.f}, .entity = source.vehicle};
         return {.origin = source.origin, .uncertain = source.moving ? 7u : 0u, .level = source.level,
                 .rotation = source.moving ? std::nullopt : orientation(caller())};
     }
@@ -1221,7 +2555,10 @@ struct Plan {
     std::optional<Vec3> anchor_point(const Frame& frame) const {
         if (frame.uncertain) return {};
         auto point = origin(frame);
-        if (frame.eyes) return eyes(point, frame.actor ? frame.actor : caller());
+        if (frame.eyes && frame.entity) {
+            if (!frame.eye) return {};
+            point.y += *frame.eye;
+        } else if (frame.eyes) return eyes(point, frame.actor ? frame.actor : caller());
         return point;
     }
 
@@ -1253,33 +2590,27 @@ struct Plan {
         return {};
     }
 
-    std::expected<void, std::string> bind(Frame& frame, const CommandPlayer& player, ExecutionPlayer::Mode mode,
-                                          bool target_eyes) const {
-        if (mode == ExecutionPlayer::Mode::as) {
-            frame.actor = &player;
-            return {};
-        }
-        const auto pos = player.position;
-        if (!valid_dimension(static_cast<std::uint8_t>(player.dimension)))
-            return std::unexpected("Invalid target dimension.");
-        if (mode == ExecutionPlayer::Mode::rotated) {
-            frame.rotation = orientation(&player);
-            if (!frame.rotation) return std::unexpected("Wait for a settled rotation.");
+    std::expected<void, std::string> bind_location(Frame& frame, ExecutionPlayer::Mode mode, Vec3 pos,
+                                                    DimensionId level, std::optional<Angles> rotation,
+                                                    std::optional<Vec3> target_eye) const {
+        using Mode = ExecutionPlayer::Mode;
+        if (!valid_dimension(static_cast<std::uint8_t>(level))) return std::unexpected("Invalid target dimension.");
+        if (mode == Mode::rotated) {
+            if (!rotation) return std::unexpected("Wait for a settled rotation.");
+            frame.rotation = rotation;
             return {};
         }
         // "positioned as" takes coordinates only. "at" changes world and rotation too.
-        if (mode == ExecutionPlayer::Mode::at) {
-            frame.level = player.dimension;
-            frame.rotation = orientation(&player);
+        if (mode == Mode::at) {
+            frame.level = level;
+            frame.rotation = rotation;
         }
-        const auto& shape = source.bundle.shape(player.dimension);
-        if (!player.positioned || !within_border(pos) || pos.y < shape.min_y || pos.y >= shape.min_y + shape.height)
+        const auto& shape = source.bundle.shape(level);
+        if (!within_border(pos) || pos.y < shape.min_y || pos.y >= shape.min_y + shape.height)
             return std::unexpected("A settled target within the world is required.");
-        if (mode == ExecutionPlayer::Mode::facing) {
-            if (!target_eyes) return face(frame, pos);
-            const auto look = eyes(pos, &player);
-            if (!look) return std::unexpected("A settled target pose is required.");
-            return face(frame, *look);
+        if (mode == Mode::facing) {
+            if (!target_eye) return std::unexpected("A settled target pose is required.");
+            return face(frame, *target_eye);
         }
         frame.exact = pos;
         frame.origin = block_of(pos);
@@ -1288,10 +2619,52 @@ struct Plan {
         return {};
     }
 
+    std::expected<void, std::string> bind(Frame& frame, const CommandPlayer& player, ExecutionPlayer::Mode mode,
+                                          bool target_eyes) const {
+        if (mode == ExecutionPlayer::Mode::as) {
+            frame.actor = &player;
+            frame.entity.reset();
+            frame.eye.reset();
+            return {};
+        }
+        if (!player.positioned) return std::unexpected("A settled target within the world is required.");
+        return bind_location(frame, mode, player.position, player.dimension, orientation(&player),
+                             target_eyes ? eyes(player.position, &player) : std::optional(player.position));
+    }
+
+    std::expected<void, std::string> bind(Frame& frame, const EntityTarget& ref, ExecutionPlayer::Mode mode,
+                                          bool target_eyes) const {
+        const auto actor = source.engine.entity(ref.dimension, ref.id);
+        if (!actor || actor->uuid != ref.uuid || ref.uuid == entity::Uuid{})
+            return std::unexpected("Entity identity changed.");
+        if (mode == ExecutionPlayer::Mode::as) {
+            frame.actor = nullptr;
+            frame.entity = ref;
+            frame.eye = gameplay::entity_eye_height(*actor);
+            return {};
+        }
+        auto look = actor->position;
+        if (target_eyes) {
+            const auto y = gameplay::entity_eye_height(*actor);
+            if (!y) return std::unexpected("Unknown entity eye height.");
+            look.y += *y;
+        }
+        std::optional<Angles> rotation;
+        if (const auto angles = command_rotation(*actor); angles && angles->finite())
+            rotation.emplace(angles->yaw, angles->pitch);
+        return bind_location(frame, mode, actor->position, ref.dimension, rotation, look);
+    }
+
     std::expected<std::vector<const CommandPlayer*>, std::string_view>
     selection_group(const Frame& frame, std::string_view token, SelectorReadiness readiness) {
         if (!authorized_actor()) return std::unexpected("An authorized player in the source dimension is required.");
+        if (frame.entity && self_selector(token)) return std::unexpected("The executor is not a player.");
         auto context = selection(frame, token);
+        if (source.block_source && context.player.empty()) {
+            if (self_selector(token)) return std::vector<const CommandPlayer*>{};
+            return match_player_selector(token, {}, context.online, true, context.allow_position, context.origin,
+                                         context.scores, readiness, frame.level);
+        }
         const auto actor = std::ranges::find(context.online, context.player, &CommandPlayer::name);
         if (context.player.empty() || actor == context.online.end())
             return std::unexpected("Execution requires an online player.");
@@ -1306,9 +2679,19 @@ struct Plan {
 
     std::expected<void, std::string> expand(const ExecutionPlayer& fork, const Frame& frame,
                                             std::vector<Frame>& next) {
-        const auto players = selection_group(frame, fork.token, SelectorReadiness::current);
-        if (!players) return std::unexpected(std::string(players.error()));
-        if (players->empty()) {
+        std::vector<const CommandPlayer*> players;
+        std::vector<EntityTarget> mobs;
+        if (actor_target(frame, fork.token)) {
+            auto selected = actors(frame, fork.token, true);
+            if (!selected) return std::unexpected(selected.error());
+            if (selected->user) players.push_back(selected->user);
+            mobs = std::move(selected->mobs);
+        } else {
+            auto selected = selection_group(frame, fork.token, SelectorReadiness::current);
+            if (!selected) return std::unexpected(std::string(selected.error()));
+            players = std::move(*selected);
+        }
+        if (players.empty() && mobs.empty()) {
             ++report.skipped;
             return {};
         }
@@ -1316,9 +2699,13 @@ struct Plan {
             const auto limit = gameplay::game_rule_value(source.bundle, source.rules, "maxCommandForkCount");
             fork_limit = std::clamp(limit, 0, static_cast<std::int32_t>(max_steps));
         }
-        if (players->size() > *fork_limit - next.size())
+        if (players.size() + mobs.size() > *fork_limit - next.size())
             return std::unexpected("Command fork limit exceeded.");
-        for (const auto* player : *players) {
+        for (const auto& mob : mobs) {
+            next.push_back(frame);
+            if (auto ok = bind(next.back(), mob, fork.mode, fork.eyes); !ok) return ok;
+        }
+        for (const auto* player : players) {
             next.push_back(frame);
             if (auto ok = bind(next.back(), *player, fork.mode, fork.eyes); !ok) return ok;
         }
@@ -1334,8 +2721,234 @@ struct Plan {
         return {double(frame.origin.x), double(frame.origin.y), double(frame.origin.z)};
     }
 
+    std::expected<bool, std::string> bind_store(const StoreScore& store, Frame& frame) {
+        if (!source.scores || !source.sender.allowed || !source.score_reply_available || !source.score_reply_slots)
+            return std::unexpected("Scoreboard access or reply space is unavailable.");
+        const auto board = read_board(!store.target.holder().contains("scores={") && !store.target.holder().contains("team="));
+        if (!board) return std::unexpected(board.error());
+        const auto objective = store.target.objective();
+        if (!(**board).objectives().contains(objective)) {
+            inventory_error.key = "arguments.objective.notFound";
+            inventory_error.name = objective;
+            return std::unexpected("Unknown destination objective.");
+        }
+        if (source.sender.online.size() > target_budget)
+            return std::unexpected("Too many score holder visits.");
+        target_budget -= source.sender.online.size();
+        Targets targets{frame.stores, store.success, {}};
+        const auto name = store.target.holder();
+        if (name.starts_with('@') && actor_target(frame, name)) {
+            const auto selected = actor_holders(frame, name, true);
+            if (!selected || selected->empty() || selected->size() > max_score_targets - bound_keys)
+                return std::unexpected("Invalid or excessive entity score destinations.");
+            for (const auto holder : *selected) targets.keys.emplace_back(holder, objective);
+        } else if (name.starts_with('@') && name != "@s") {
+            const auto selected = selection_group(frame, name, SelectorReadiness::settled);
+            if (!selected) return std::unexpected(std::string(selected.error()));
+            if (selected->empty()) {
+                inventory_error.key = "argument.entity.notfound.entity";
+                return std::unexpected("No score targets were selected.");
+            }
+            if (selected->size() > max_score_targets - bound_keys)
+                return std::unexpected("Score destination limit exceeded.");
+            for (const auto* player : *selected) targets.keys.emplace_back(player->name, objective);
+        } else {
+            const auto holder = resolve_score_holder(name, selection(frame, name));
+            if (!valid_score_holder(holder) || bound_keys == max_score_targets)
+                return std::unexpected("Invalid or excessive score destinations.");
+            targets.keys.emplace_back(holder, objective);
+        }
+        bound_keys += targets.keys.size();
+        stored.push_back(std::move(targets));
+        frame.stores = stored.size();
+        return true;
+    }
+
+    std::expected<bool, std::string> mob_origin(Frame& frame, DimensionId level, entity::Uuid id) {
+        auto [index, fresh] = origins.try_emplace(level);
+        auto& loaded = index->second;
+        if (fresh) {
+            bool valid = true;
+            const bool available = source.engine.visit_loaded_entities(level, [&](const gameplay::Entity& e) {
+                if (!target_budget) {
+                    valid = false;
+                    return;
+                }
+                --target_budget;
+                if (e.uuid != entity::Uuid{} && !loaded.emplace(e.uuid, EntityTarget{level, e.id, e.uuid}).second)
+                    valid = false;
+            });
+            if (!available || !valid) return std::unexpected("Entity origin lookup is unavailable.");
+        }
+        const auto found = loaded.find(id);
+        if (found == loaded.end()) return false;
+        if (auto ok = bind(frame, found->second, ExecutionPlayer::Mode::as, false); !ok)
+            return std::unexpected(std::move(ok.error()));
+        return true;
+    }
+
+    std::expected<bool, std::string> player_attacker(Frame& frame) {
+        const auto* actor = frame.actor ? frame.actor : caller();
+        if (!actor) return false;
+        auto [it, first] = hurt_by.try_emplace(actor->key);
+        if (first) {
+            const auto state = source.engine.player(actor->key);
+            if (!state || !state->avatar || state->avatar->dimension != actor->dimension)
+                return std::unexpected("Player attacker data is unavailable.");
+            it->second = state->profile.contact.attacker;
+        }
+        const auto id = it->second;
+        if (id == entity::Uuid{}) return false;
+        const auto online = source.sender.online;
+        if (online.size() > target_budget) return std::unexpected("Too many player visits.");
+        target_budget -= online.size();
+        const auto found = std::ranges::find(online, PlayerKey{id.high, id.low}, &CommandPlayer::key);
+        if (found != online.end()) {
+            if (auto ok = bind(frame, *found, ExecutionPlayer::Mode::as, false); !ok)
+                return std::unexpected(std::move(ok.error()));
+            return true;
+        }
+        // Use the victim's level even after 'execute in'. Neither the
+        // projectile itself nor a newly resolved item can be a living source.
+        Frame next = frame;
+        auto bound = mob_origin(next, actor->dimension, id);
+        if (!bound || !*bound) return bound;
+        const auto mob = source.engine.entity(actor->dimension, next.entity->id);
+        if (!mob || mob->uuid != id || !(mob->undead_family() || mob->has_ground_body() || mob->fish_family() ||
+            gameplay::animal_species(mob->kind) || mob->kind == gameplay::EntityKind::endermite)) return false;
+        frame = next;
+        return true;
+    }
+
+    std::expected<bool, std::string> relate(Frame& frame, Relation relation) {
+        if (!authorized_actor()) return std::unexpected("An authorized execution source is required.");
+        // None of the current models is a tameable companion. Pickup
+        // rights and projectile origins do not satisfy "on owner".
+        if (relation == Relation::owner || (!frame.entity && relation != Relation::attacker)) return false;
+        if (!entities_ready) entities_ready = source.entity_reads_ready(queue);
+        if (!source.read_entity || !*entities_ready || report.writes || !target_budget)
+            return std::unexpected("A settled entity source is required.");
+        --target_budget;
+        if (!frame.entity) return player_attacker(frame);
+        const auto ref = *frame.entity;
+        const auto current = source.engine.entity(ref.dimension, ref.id);
+        if (!current || current->uuid != ref.uuid || !current->matches_kind())
+            return std::unexpected("Execution entity changed.");
+        const auto& e = *current;
+        using enum gameplay::EntityKind;
+        PlayerKey player{};
+        if (relation == Relation::target) {
+            if (e.undead_family()) player = e.undead().activity.target;
+            else if (e.has_ground_body()) {
+                if (e.uses_mob_payload() && e.mob().victim != entity::Uuid{})
+                    return mob_origin(frame, ref.dimension, e.mob().victim);
+                player = e.hostile_mob().activity.target;
+            }
+            else if (e.kind == endermite) player = e.endermite().activity.target;
+        } else if (relation == Relation::attacker) {
+            // The last living attacker survives one turn longer than
+            // experience credit. A credit timer alone cannot identify it.
+            const auto source_hit = e.animal_attacker();
+            if (source_hit.mob && source_hit.elapsed(e.tick_count) <= gameplay::player_credit_ticks)
+                player = source_hit.owner;
+        } else {
+            entity::Uuid mob{};
+            const auto read = [&](const std::optional<gameplay::SnowballThrow>& shot) {
+                if (shot && !shot->ownerless) player = shot->owner;
+            };
+            switch (e.kind) {
+            case item:
+                // Thrower may name a player in another dimension or an
+                // entity in this level. Owner is only a pickup restriction.
+                if (const auto source_id = e.item_thrower())
+                    player = {source_id->high, source_id->low};
+                break;
+            case arrow:
+                if (const auto& shot = e.arrow().shot) {
+                    player = shot->player_owner();
+                    mob = shot->mob_owner();
+                }
+                break;
+            case trident:
+                if (!e.trident().ownerless) {
+                    player = e.trident().owner;
+                    mob = e.trident().mob_owner;
+                }
+                break;
+            case firework_rocket: player = e.rocket().owner; break;
+            case fishing_bobber: player = e.fishing().owner; break;
+            case snowball: read(e.snowball().thrown); break;
+            case egg: read(e.egg().thrown); break;
+            case experience_bottle: read(e.experience_bottle().thrown); break;
+            case ender_pearl: read(e.ender_pearl().thrown); break;
+            case splash:
+                read(e.splash().thrown);
+                mob = e.splash().mob_owner();
+                break;
+            default: break;
+            }
+            if (mob != entity::Uuid{}) return mob_origin(frame, ref.dimension, mob);
+        }
+        if (player == PlayerKey{}) return false;
+        // A connected player survives a dimension transfer. Resolve the
+        // persistent key against the live roster, never a reused session.
+        const auto online = source.sender.online;
+        if (online.size() > target_budget) return std::unexpected("Too many player visits.");
+        target_budget -= online.size();
+        const auto found = std::ranges::find(online, player, &CommandPlayer::key);
+        if (found == online.end()) {
+            if (e.kind == item) return mob_origin(frame, ref.dimension, {player.hi, player.lo});
+            return false;
+        }
+        if (auto ok = bind(frame, *found, ExecutionPlayer::Mode::as, false); !ok)
+            return std::unexpected(std::move(ok.error()));
+        return true;
+    }
+
     std::expected<bool, std::string> modify(const Modifier& modifier, Frame& frame) {
+        if (const auto* relation = std::get_if<Relation>(&modifier)) return relate(frame, *relation);
+        if (const auto* store = std::get_if<StoreScore>(&modifier)) return bind_store(*store, frame);
+        if (const auto* store = std::get_if<BlockTarget>(&modifier)) {
+            if (!authorized_actor() || !source.read_block || !source.score_reply_available)
+                return std::unexpected("An authorized block destination is required.");
+            if (!current) current = readable(source, queue);
+            if (!*current || report.writes != block_data_writes)
+                return std::unexpected("A settled block destination is required.");
+            auto pos = frame.origin;
+            if ((frame.uncertain & store->position.relative_axes()) || !resolve(store->position, frame, pos))
+                return false;
+            auto box = source.engine.block_entity(frame.level, pos);
+            if (!box || !*box) return false;
+            // The redirect requires a block entity. A valid block entity
+            // that ignores this field still lets the leaf command run.
+            const bool analog = store->field == StoreBlock::Field::output_signal;
+            if (analog ? (**box).kind != gameplay::BlockType::comparator : !(**box).program) return true;
+            if (bound_keys == max_score_targets) return std::unexpected("Too many command destinations.");
+            ++bound_keys;
+            StoreBlock target{pos, (**box).order, store->field, store->type, store->scale};
+            stored.push_back({frame.stores, store->success, {}, {}, std::pair{frame.level, target}});
+            frame.stores = stored.size();
+            return true;
+        }
+        if (const auto* store = std::get_if<StoreStorage>(&modifier)) {
+            if (!authorized_actor() || !source.read_storage || !source.store_numeric || !source.score_reply_available)
+                return std::unexpected("An authorized storage destination is required.");
+            if (bound_keys == max_score_targets) return std::unexpected("Too many command destinations.");
+            ++bound_keys;
+            stored.push_back({frame.stores, store->success, {}, store});
+            frame.stores = stored.size();
+            return true;
+        }
         if (const auto* player = std::get_if<ExecutionPlayer>(&modifier)) {
+            if (actor_target(frame, player->token)) {
+                const auto selected = actors(frame, player->token, false);
+                if (!selected) return std::unexpected(selected.error());
+                if (!selected->size()) return false;
+                auto ok = selected->user ? bind(frame, *selected->user, player->mode, player->eyes)
+                                         : bind(frame, selected->mobs.front(), player->mode, player->eyes);
+                if (!ok) return std::unexpected(std::move(ok.error()));
+                return true;
+            }
             const auto result = target(frame, player->token, false);
             if (!result) return std::unexpected(std::string(result.error()));
             if (!*result) return false;
@@ -1408,6 +3021,339 @@ struct Plan {
         return test(std::get<Condition>(modifier), frame);
     }
 
+    // A command that stores its result needs the same arithmetic as a
+    // later guard, including wraparound, swaps and failed division.
+    std::expected<ScoreResult, std::string> stage_score(ScoreWrites& group, bool top, bool capture) {
+        const auto count = group.entries.size();
+        if (count > max_score_targets - score_writes)
+            return std::unexpected("Score target limit exceeded.");
+        const auto first = queue.next_admission();
+        if (!first || first > INT64_MAX - report.admissions - count)
+            return std::unexpected("Command admission counter exhausted.");
+        auto pending = std::uint64_t{queue.size()};
+        if (source.pending_scores) {
+            if (!source.settled || *source.settled > first) pending = UINT64_MAX;
+            else pending = std::max(pending, first - *source.settled);
+        }
+        // The validated admission range also bounds every write in
+        // this invocation. Saturate when no earlier bound is available.
+        if (pending <= UINT64_MAX - score_writes) pending += score_writes;
+        else pending = UINT64_MAX;
+        if (!fits_score_group(*source.scores, group, pending))
+            return std::unexpected("Not enough reserved scoreboard capacity.");
+        ScoreResult result{0};
+        if (capture) {
+            auto current_board = read_board();
+            if (!current_board) return std::unexpected(current_board.error());
+            if (!preview) preview.emplace(**current_board);
+            std::uint32_t total{};
+            bool enabling{};
+            for (std::size_t i = 0; i < count; ++i) {
+                const auto value = preview->apply(group.entries[i]);
+                if (!value) {
+                    const auto* option = std::get_if<ScoreControl>(&group.entries[i].write);
+                    if (option && option->action == ScoreControl::Action::enable && value.error() == ScoreError::unchanged_slot) {
+                        enabling = true;
+                        continue;
+                    }
+                    if (count != 1 || value.error() == ScoreError::capacity)
+                        return std::unexpected("Score group cannot be applied atomically.");
+                    result = std::unexpected(value.error());
+                } else if ((i + 1) % group.sources == 0) total += static_cast<std::uint32_t>(*value);
+            }
+            if (enabling && !total) result = std::unexpected(ScoreError::unchanged_slot);
+            else if (result) result = static_cast<std::int32_t>(total);
+        }
+        score_writes += count;
+        report.admissions += count;
+        report.last_score = first + report.admissions - 1;
+        if (top) {
+            report.reply = Reply::score;
+            report.score_receipts = count;
+            report.score_sources = group.sources;
+            if (capture) report.direct_score = report.last_score;
+        }
+        for (auto& write : group.entries) changes.emplace_back(std::move(write));
+        if (capture) inspected = changes.size();
+        return result;
+    }
+
+    std::expected<void, std::string> deliver(const Frame& frame, bool success, std::int32_t value) {
+        if (source.block_source && root_invocation == frame.invocation) block_result = success;
+        if (frame.forwarding) frame.invocation->answer = FunctionExit{success, value};
+        return store_result(frame.stores, success, value);
+    }
+
+    std::expected<void, std::string> store_result(std::size_t index, bool success, std::int32_t value) {
+        if (!index) return {};
+        // Each link is an execute modifier. Apply at most max_modifiers
+        // in command order so a second assignment can replace the first.
+        const auto& output = stored[index - 1];
+        if (auto prior = store_result(output.prior, success, value); !prior) return prior;
+        if (output.keys.size() > max_score_targets - score_writes)
+            return std::unexpected("Score assignment limit exceeded.");
+        const auto result = output.success ? std::int32_t{success} : value;
+        if (output.block) {
+            const auto& [level, target] = *output.block;
+            auto box = source.engine.block_entity(level, target.pos);
+            if (!box || !*box) return {};
+            project_opening(**box, level, target.pos);
+            auto edit = gameplay::command_cell::result_change(**box, target, result);
+            if (!edit) return {};
+            if (report.writes >= max_writes) return std::unexpected("Block assignment limit exceeded.");
+            if (edit->output) changed_outputs[{level, target.pos}] = edit->output->after;
+            else changed_programs[{level, target.pos}] = edit->after;
+            changes.emplace_back(BlockEdit{level, std::move(*edit)});
+            ++block_data_writes;
+            ++report.writes;
+            ++report.admissions;
+            return {};
+        }
+        if (const auto* target = output.storage) {
+            if (placement_pending(true))
+                return std::unexpected("Placement results are pending. Retry after publication.");
+            // Charge attempts too, even when a large root stays unchanged.
+            if (++storage_writes > 64) return std::unexpected("Storage assignment limit exceeded.");
+            const auto first = queue.next_admission();
+            if (!first || first >= INT64_MAX - report.admissions)
+                return std::unexpected("Command admission counter exhausted.");
+            auto number = storage_edit::number(target->path, result);
+            if (!number) return std::unexpected("Non-finite storage result.");
+            auto write = source.store_numeric(target->path.id, target->path.path, std::move(*number), first + report.admissions);
+            if (!write) return std::unexpected(write.error());
+            if (*write) {
+                storage_counts.clear();
+                changes.emplace_back(std::move(**write));
+                ++report.admissions;
+            }
+            return {};
+        }
+        ScoreWrites group;
+        group.entries.reserve(output.keys.size());
+        for (const auto& key : output.keys)
+            group.entries.push_back(ScoreMutation{ScoreMutation::Set{key, result}});
+        const auto staged = stage_score(group, false, true);
+        if (!staged) return std::unexpected(staged.error());
+        if (!*staged) return std::unexpected("Score destination no longer available.");
+        return {};
+    }
+
+    std::expected<void, std::string> team_action(const TeamLine& line, const Frame& frame, bool top) {
+        if (!source.sender.allowed || !source.scores || !source.score_reply_available ||
+            (top && source.score_reply_slots < (frame.capturing() ? 2u : 1u)))
+            return std::unexpected("Team command unavailable for this source.");
+        const auto board = read_board();
+        if (!board) return std::unexpected(board.error());
+        if (line.listing) {
+            const auto& name = line.operation.team;
+            ScoreQuery query{name.empty() ? ScoreQuery::team_list : ScoreQuery::team_roster, {}, name};
+            const auto value = score_query_result(**board, query);
+            if (top) {
+                report.reply = Reply::score_read;
+                report.query = std::move(query);
+            } else {
+                report.last_read = value;
+                ++report.reads;
+            }
+            return deliver(frame, value.has_value(), value.value_or(0));
+        }
+        ScoreWrites group;
+        const auto add = [&](std::string_view member) {
+            if (group.entries.size() == max_score_targets) return false;
+            auto op = line.operation;
+            op.member = member;
+            if (!op.valid()) return false;
+            group.entries.push_back(ScoreMutation{std::move(op)});
+            return true;
+        };
+        const auto& target = line.target;
+        if (target == "*") {
+            if ((*board)->holder_count() > max_score_targets) return std::unexpected("Too many team targets.");
+            for (const auto& member : (*board)->holders())
+                if (!add(member)) return std::unexpected("Invalid score holder.");
+        } else if (!target.starts_with('@')) {
+            if (!add(target)) return std::unexpected("Invalid team operation.");
+        } else if (actor_target(frame, target)) {
+            const auto refs = actor_group(frame, target);
+            if (!refs) return std::unexpected(refs.error());
+            const std::span<const CommandPlayer> roster = projected_roster ?
+                std::span<const CommandPlayer>(*projected_roster) : source.sender.online;
+            for (const auto& ref : *refs) {
+                if (ref.id.value) {
+                    if (ref.uuid == entity::Uuid{} || !add(ref.uuid.text()))
+                        return std::unexpected("Invalid entity team target.");
+                } else {
+                    const auto player = std::ranges::find(roster, PlayerKey{ref.uuid.high, ref.uuid.low}, &CommandPlayer::key);
+                    if (player == roster.end() || !add(player->name))
+                        return std::unexpected("Invalid player team target.");
+                }
+            }
+        } else {
+            const auto players = player_group(frame, target);
+            if (!players) return std::unexpected(players.error());
+            for (const auto* player : *players)
+                if (!add(player->name)) return std::unexpected("Invalid player team target.");
+        }
+        if (group.entries.empty()) return deliver(frame, false, 0);
+        const auto value = stage_score(group, top, true);
+        if (!value) return std::unexpected(value.error());
+        return deliver(frame, value->has_value(), value->value_or(0));
+    }
+
+    std::expected<void, std::string> data_get(const DataRead& read, const Frame& frame, bool top) {
+        using protocol::nbt::TagType;
+        if (top && source.score_reply_slots < (frame.capturing() ? 2u : 1u))
+            return std::unexpected("Too few reply slots for data query.");
+        const auto failed = [&](std::string_view key, std::string_view detail = {}) -> std::expected<void, std::string> {
+            if (auto ok = deliver(frame, false, 0); !ok) return ok;
+            if (top) {
+                report.reply = Reply::failed;
+                if (source.item_error) *source.item_error = {key, {}, std::string(detail)};
+            }
+            return {};
+        };
+        DataAnswer answer;
+        auto root = read_root(read.test, read.pos, frame, &answer);
+        if (!root) {
+            // Unloaded positions and known missing targets are command
+            // failures. Unsupported fields cannot safely store a zero.
+            if (inventory_error.key.empty()) return std::unexpected(root.error());
+            const auto key = inventory_error.key;
+            inventory_error = {};
+            return failed(key);
+        }
+        if (read.test.path.empty()) {
+            answer.value = std::move(*root);
+            answer.result = 1;
+        } else {
+            auto values = nbt_path::select(std::move(*root), read.test.path);
+            if (!values) {
+                const auto prefix = values.error();
+                if (!prefix) return std::unexpected("Data result limit exceeded.");
+                return failed("arguments.nbtpath.nothing_found", std::string_view(read.path).substr(0, prefix));
+            }
+            if (values->size() != 1) return failed("commands.data.get.multiple");
+            answer.path = read.path;
+            answer.scale = read.scale;
+            answer.value = std::move(values->front());
+            const auto& value = answer.value;
+            if (value.type() >= TagType::byte_ && value.type() <= TagType::double_) {
+                const auto number = value.type() <= TagType::long_ ? double(value.integer()) : value.real();
+                const auto scaled = read.scale ? number * *scale_value(*read.scale) : number;
+                if (!std::isfinite(scaled)) return std::unexpected("Non-finite data result.");
+                // The server first narrows to a signed integer and then
+                // decrements if the input is smaller. Below INT_MIN the
+                // decrement wraps to INT_MAX, also for unscaled long tags.
+                const auto n = std::int32_t(std::clamp(scaled, double(INT32_MIN), double(INT32_MAX)));
+                answer.result = scaled < n ? (n == INT32_MIN ? INT32_MAX : n - 1) : n;
+            } else if (read.scale) return failed("commands.data.get.invalid", read.path);
+            else if (value.type() == TagType::string) {
+                const auto units = utf16_length(value.text(), INT32_MAX);
+                if (!units) return std::unexpected("Unsupported string length.");
+                answer.result = static_cast<std::int32_t>(*units);
+            } else if (value.type() == TagType::list || value.type() == TagType::compound)
+                answer.result = static_cast<std::int32_t>(value.items().size());
+            else if (nbt_path::array(value)) answer.result = static_cast<std::int32_t>(value.array().size());
+            else return std::unexpected("Unsupported data value.");
+        }
+        if (auto ok = deliver(frame, true, answer.result); !ok) return ok;
+        if (top) {
+            if (source.answer_data && !source.answer_data(answer)) return std::unexpected("Data reply unavailable.");
+            report.reply = Reply::data;
+        }
+        return {};
+    }
+
+    std::expected<void, std::string> change_block(const StorageOperation& op, const Frame& frame, bool top,
+                                                  CommandSource::DataField input) {
+        if (!current) current = readable(source, queue);
+        if (!*current || report.writes != block_data_writes || report.writes >= max_writes)
+            return std::unexpected("Expected a settled block data target.");
+        const auto fail = [&] {
+            if (top) report.reply = Reply::failed;
+            return deliver(frame, false, 0);
+        };
+        auto at = frame.origin;
+        if ((op.block->relative_axes() & frame.uncertain) || !resolve(*op.block, frame, at)) return fail();
+        auto found = source.engine.block_entity(frame.level, at);
+        if (!found || !*found || (!(**found).program && (**found).kind != gameplay::BlockType::comparator))
+            return fail();
+        auto& box = **found;
+        project_opening(box, frame.level, at);
+        auto root = source.read_block(box, at, {});
+        if (!root) return std::unexpected("Incomplete block data.");
+        const auto version = source.bundle.protocol;
+        auto edit = view::storage::resolved_edit(op.command, version == 772, std::move(input));
+        if (!edit) return fail();
+        auto result = storage_edit::apply(*root, op.command.target.steps, *edit, version == 772);
+        if (!result || !result->modified || !result->write) return fail();
+        const auto& write = *result->write;
+        protocol::Reader reader(write.live ? write.live->bytes() : write.saved.bytes());
+        const auto next = protocol::nbt::read_network(reader, {.reject_duplicate_keys = true});
+        if (!next || reader.remaining()) return fail();
+        if (!box.program) {
+            using Type = protocol::nbt::TagType;
+            const auto* signal = next->find("OutputSignal");
+            if (signal && (signal->type() < Type::byte_ || signal->type() > Type::long_)) return fail();
+            const auto value = signal ? static_cast<std::int32_t>(signal->integer()) : 0;
+            if (value == box.signal) return fail();
+            changes.emplace_back(BlockEdit{frame.level, ChangeBlockData{at, {}, {},
+                ChangeBlockData::Output{box.signal, value}}});
+            changed_outputs[{frame.level, at}] = value;
+        } else {
+            auto memory = changed_command_data(*next, version);
+            if (!memory || *box.program == *memory) return fail();
+            CommandRecord after(std::move(*memory));
+            changes.emplace_back(BlockEdit{frame.level, ChangeBlockData{at, box.program, after}});
+            changed_programs[{frame.level, at}] = std::move(after);
+        }
+        ++report.admissions;
+        ++block_data_writes;
+        ++report.writes;
+        if (top) report.reply = Reply::placement;
+        return deliver(frame, true, result->modified);
+    }
+
+    std::expected<void, std::string> mutate(const StorageOperation& op, const Frame& frame, bool top) {
+        if (!authorized_actor() || !source.score_reply_available ||
+            (op.block ? !source.read_block : (!source.read_storage || !source.modify_storage)))
+            return std::unexpected("An authorized command storage source is required.");
+        if (placement_pending(true)) return std::unexpected("Placement results are pending. Retry after publication.");
+        if (++storage_writes > 64) return std::unexpected("Storage assignment limit exceeded.");
+        report.reads_storage = true;
+        CommandSource::DataField input;
+        if (op.input) {
+            auto root = read_root(op.input->test, op.input->pos, frame, nullptr);
+            if (!root) {
+                if (inventory_error.key.empty()) return std::unexpected(root.error());
+                if (top) {
+                    report.reply = Reply::failed;
+                    if (source.item_error) *source.item_error = inventory_error;
+                }
+                inventory_error = {};
+                return deliver(frame, false, 0);
+            }
+            input = std::move(*root);
+        }
+        if (op.block) return change_block(op, frame, top, std::move(input));
+        const auto first = queue.next_admission();
+        if (!first || first >= INT64_MAX - report.admissions)
+            return std::unexpected("Command admission counter exhausted.");
+        auto result = source.modify_storage(op.command, std::move(input), first + report.admissions, top);
+        if (!result) return std::unexpected(std::move(result.error()));
+        if (result->write) {
+            if (result->write->id != op.command.id || !result->write->valid())
+                return std::unexpected("Invalid storage assignment.");
+            storage_counts.clear();
+            changes.emplace_back(std::move(*result->write));
+            ++report.admissions;
+        }
+        // A store modifier can target the same value as this operation.
+        // Its source result is fixed before the first callback runs.
+        if (top) report.reply = Reply::data;
+        return deliver(frame, result->count != 0, result->count);
+    }
+
     std::expected<void, std::string> collect(const Step& step, Frame frame, bool top) {
         // Compute a whole modifier across the current contexts before
         // planning any action. A sibling write cannot change who qualified.
@@ -1419,6 +3365,15 @@ struct Plan {
             if (frames.size() > max_source_modifiers - visits)
                 return std::unexpected("Too many command modifiers.");
             visits += frames.size();
+            if (std::holds_alternative<ReturnRun>(modifier)) {
+                if (!source.sender.allowed) return std::unexpected("An authorized return is required.");
+                // The first source reaching a return owns the rest of
+                // this invocation. Later forks cannot resume its siblings.
+                frames = frames.first(1);
+                frames.front().forwarding = true;
+                frames.front().invocation->answer = FunctionExit{false, 0};
+                continue;
+            }
             if (const auto* player = std::get_if<ExecutionPlayer>(&modifier); player && player->group) {
                 std::vector<Frame> next;
                 for (const auto& current : frames)
@@ -1432,23 +3387,71 @@ struct Plan {
             } else {
                 const bool terminal = &modifier == &step.modifiers.back() &&
                                       std::holds_alternative<std::monostate>(step.action);
+                if (terminal && frames.front().forwarding) frames = frames.first(1);
                 const auto* guard = std::get_if<Condition>(&modifier);
-                const bool inventory = top && terminal && guard && std::holds_alternative<InventoryTest>(guard->target);
-                if (inventory) report.items.emplace().unless = guard->unless;
+                const bool numeric = terminal && guard &&
+                    (std::holds_alternative<InventoryTest>(guard->target) ||
+                     std::holds_alternative<DataTest>(guard->target) ||
+                     std::holds_alternative<EntityTest>(guard->target));
+                const bool counted = top && numeric;
+                const bool area = guard && std::holds_alternative<AreaTest>(guard->target);
+                const bool direct = top && terminal && guard && !numeric &&
+                    (frames.front().stores || area || std::holds_alternative<BiomeTest>(guard->target));
+                if (direct) report.conditions.emplace();
+                if (counted) report.items.emplace().unless = guard->unless;
                 std::size_t size{};
                 for (auto& current : frames) {
                     const auto match = modify(modifier, current);
+                    if (pending_guard) {
+                        const auto gate = *std::exchange(pending_guard, std::nullopt);
+                        if (!match || !guard || current.forwarding || frames.size() != 1 ||
+                            &modifier != &step.modifiers.back() || terminal)
+                            return std::unexpected("Placement conditions require one terminal branch per call.");
+                        auto& scope = *current.invocation;
+                        const auto opposite = gate.open == StoreWhen::changed ? StoreWhen::unchanged : StoreWhen::changed;
+                        scope.branch = Branch{gate.receipt, StoreWhen::always};
+                        report.placements.at(gate.receipt - 1).function.conditional = true;
+                        auto returned = compile_branch(step, current, gate);
+                        if (!returned) return std::unexpected(returned.error());
+                        if (*returned) scope.branch->open = opposite;
+                        if (top) report.silent_return = true;
+                        return {};
+                    }
                     if (!match) {
+                        // Only known command failures produce a stored zero.
+                        // Unknown projections and uncommitted reads abort
+                        // preflight even under a negative condition.
+                        if (terminal && current.capturing() && (inventory_error.key == "argument.pos.unloaded" ||
+                            inventory_error.key == "argument.pos.outofworld" ||
+                            inventory_error.key == "commands.execute.blocks.toobig")) {
+                            if (auto ok = deliver(current, false, 0); !ok) return ok;
+                            if (top && frames.size() == 1 && source.item_error)
+                                *source.item_error = std::move(inventory_error);
+                            inventory_error = {};
+                            continue;
+                        }
                         if (top && !inventory_error.key.empty() && source.item_error) {
-                            inventory_error.silent = !terminal;
+                            inventory_error.silent = !terminal && !store_modifier(modifier);
                             *source.item_error = std::move(inventory_error);
                         }
                         return std::unexpected(match.error());
                     }
-                    if (inventory && (*match || frames.size() == 1)) report.items->counts.push_back(last_count);
+                    if (terminal && current.capturing()) {
+                        int result = *match ? 1 : 0;
+                        if (*match && guard && !guard->unless) {
+                            if (numeric) result = last_count;
+                            else if (area) result = *last_area_count;
+                        }
+                        if (auto ok = deliver(current, *match, result); !ok) return ok;
+                    }
+                    if (*match || frames.size() == 1) {
+                        if (counted) report.items->counts.push_back(last_count);
+                        if (direct) report.conditions->push_back({*match, area ? last_area_count : std::nullopt});
+                    }
                     if (*match) frames[size++] = current;
                 }
                 if (terminal) {
+                    if (top && source.block_source) report.block_tests += size;
                     if (top) report.reply = size ? Reply::passed : Reply::failed;
                     return {};
                 }
@@ -1456,27 +3459,1088 @@ struct Plan {
                 frames = frames.first(size);
             }
             if (frames.empty()) {
+                if (top && source.bundle.rules->id == portal_rules &&
+                    (std::holds_alternative<std::monostate>(step.action) ||
+                     std::ranges::any_of(step.modifiers, store_modifier)))
+                    report.conditions.emplace();
                 if (top) report.reply = Reply::skipped;
                 return {};
             }
         }
+        if (frames.front().forwarding || (std::holds_alternative<LiteralReturn>(step.action) &&
+                                          !(top && source.block_source)))
+            frames = frames.first(1);
         const bool group = frames.size() > 1;
         if (top && group) report.reply = Reply::group;
-        for (const auto& branch : frames)
-            if (auto ok = action(step, branch, top && !group); !ok) return ok;
+        for (const auto& branch : frames) {
+            const bool record = source.block_source && top;
+            if (record) block_result.reset();
+            if (auto ok = action(step, branch, top && !group, top && group); !ok) return ok;
+            if (record) report.block_branches.push_back({report.admissions, block_result});
+        }
         return {};
     }
 
-    std::expected<void, std::string> action(const Step& step, const Frame& frame, bool top) {
-        if (const auto* call = std::get_if<std::size_t>(&step.action)) {
+    bool stored_position(const Position& pos, const Frame& frame, BlockPos& at) const {
+        // Invalid world bounds are an execution failure with result zero.
+        // Only reject a coordinate that the replay cannot represent.
+        if (!pos.local) return pos.x.resolve(at.x) && pos.y.resolve(at.y) && pos.z.resolve(at.z);
+        const auto point = local_point(frame, *pos.local);
+        constexpr auto fits = [](double v) { return v >= INT32_MIN && v < double{INT32_MAX} + 1; };
+        if (!point || !fits(point->x) || !fits(point->y) || !fits(point->z)) return false;
+        const auto block = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
+        at = {block(point->x), block(point->y), block(point->z)};
+        return true;
+    }
+
+    // Local stores fire before stores bound to an enclosing call.
+    // Flatten each chain separately while preserving modifier order.
+    std::expected<void, std::string> append_targets(StoredPlacement& body, DimensionId level, std::size_t stores,
+            StoreWhen when = StoreWhen::always, LiteralReturn result = {}) {
+        const auto offset = body.stores.size();
+        for (auto i = stores; i; i = stored[i - 1].prior) {
+            const auto& target = stored[i - 1];
+            const auto value = target.success ? std::int32_t(result.success) : result.value;
+            const bool measured = when == StoreWhen::always;
+            const std::size_t count = target.storage || target.block ? 1 : target.keys.size();
+            if (count > StoredPlacement::max_targets - deferred_targets)
+                return std::unexpected("Placement destination limit exceeded.");
+            deferred_targets += count;
+            if (target.block) {
+                if (target.block->first != level)
+                    return std::unexpected("A delayed block destination must be in the placement dimension.");
+                body.stores.push_back({measured && target.success, target.block->second, when, measured ? 0 : value});
+            } else if (target.storage) {
+                if (++storage_writes > 64) return std::unexpected("Storage assignment limit exceeded.");
+                body.stores.push_back({measured && target.success, target.storage->path, when, measured ? 0 : value});
+                deferred_storage = true;
+                storage_counts.clear();
+            } else {
+                if (count > max_score_targets - score_writes)
+                    return std::unexpected("Score assignment limit exceeded.");
+                score_writes += count;
+                body.stores.push_back({measured && target.success, target.keys, when, measured ? 0 : value});
+                deferred_scores = true;
+            }
+        }
+        std::reverse(body.stores.begin() + offset, body.stores.end());
+        return {};
+    }
+
+    // Compile a conditional continuation into typed assignments on the
+    // original admission. No reads depend on a guessed placement result.
+    std::expected<bool, std::string> compile_branch(const Step& step, const Frame& frame, Branch branch) {
+        auto& receipt = report.placements.at(branch.receipt - 1);
+        auto& body = receipt.command;
+        auto& reply = receipt.function;
+        if (branch.open == StoreWhen::always) return std::unexpected("Missing placement predicate.");
+        const auto* literal = std::get_if<LiteralReturn>(&step.action);
+        if (literal) {
+            if (auto ok = append_targets(body, receipt.dimension, frame.stores, branch.open, *literal); !ok)
+                return std::unexpected(ok.error());
+            for (const auto* scope = frame.invocation; scope; scope = scope->parent) {
+                if (scope->needs_value)
+                    return std::unexpected("A tag aggregate requires a published placement result.");
+                if (auto ok = append_targets(body, receipt.dimension, scope->stores, branch.open, *literal); !ok)
+                    return std::unexpected(ok.error());
+            }
+            (branch.open == StoreWhen::changed ? reply.changed : reply.unchanged) = literal->value;
+        } else if (const auto* change = std::get_if<StorageAction>(&step.action)) {
+            using Kind = StoreEdit::Kind;
+            using Op = storage_edit::Operation;
+            const auto& action = (*change)->command;
+            if (frame.stores || !authorized_actor() || !source.modify_storage || !source.read_storage ||
+                !source.score_reply_available || action.source || (*change)->input)
+                return std::unexpected("An authorized literal storage edit is required.");
+            if (++storage_writes > 64 || ++deferred_targets > StoredPlacement::max_targets)
+                return std::unexpected("Too many placement assignments.");
+            StorePath path{action.id, action.target.token};
+            auto& edit = path.edit.emplace();
+            switch (action.edit.action) {
+            case Op::set: edit.kind = Kind::set; break;
+            case Op::merge: edit.kind = Kind::merge; break;
+            case Op::insert: edit.kind = Kind::insert; edit.index = action.edit.index; break;
+            case Op::remove: edit.kind = Kind::remove; break;
+            }
+            if (edit.kind != Kind::remove) {
+                if (action.edit.values.size() != 1) return std::unexpected("Expected one storage literal.");
+                protocol::Writer writer;
+                protocol::nbt::write_network(writer, action.edit.values.front());
+                auto value = StorageLiteral::read(writer.bytes());
+                if (!value) return std::unexpected("Unsupported storage literal.");
+                edit.literal = std::move(*value);
+            }
+            body.stores.push_back({false, std::move(path), branch.open});
+            deferred_storage = true;
+            storage_counts.clear();
+        } else if (const auto* score = std::get_if<ScoreLine>(&step.action)) {
+            if (frame.stores || !source.scores || !source.sender.allowed || !source.score_reply_available)
+                return std::unexpected("An authorized score assignment is required.");
+            const auto board = read_board(true);
+            if (!board) return std::unexpected(board.error());
+            const auto entities = resolver(frame);
+            auto sender = selection(frame, score->text);
+            sender.entities = &entities;
+            auto request = parse_score_batch(score->text, sender);
+            const auto* group = request ? std::get_if<ScoreWrites>(&*request) : nullptr;
+            if (!group || group->entries.empty() || group->entries.size() > max_score_targets - score_writes ||
+                group->entries.size() > StoredPlacement::max_targets - deferred_targets)
+                return std::unexpected("Expected a bounded score assignment.");
+            std::vector<ScoreKey> keys;
+            std::int32_t value{};
+            for (const auto& mutation : group->entries) {
+                const auto* set = std::get_if<ScoreMutation::Set>(&mutation.write);
+                if (!set || (!keys.empty() && set->value != value) || !(**board).objectives().contains(set->key.objective()))
+                    return std::unexpected("Expected a direct score assignment to a known objective.");
+                keys.push_back(set->key);
+                value = set->value;
+            }
+            deferred_targets += keys.size();
+            score_writes += keys.size();
+            body.stores.push_back({false, std::move(keys), branch.open, value});
+            deferred_scores = true;
+        } else return std::unexpected("Expected a direct return, score set or literal storage edit.");
+        body.return_only = body.stores.empty();
+        if (!body.valid(frame.level)) return std::unexpected("Invalid placement branch or capacity.");
+        return literal != nullptr;
+    }
+
+    std::expected<void, std::string> defer(const Placement& placement, const Frame& frame, bool top, bool fork) {
+        if (!source.sender.allowed || report.placements.size() >= source.placement_reply_slots)
+            return std::unexpected("Placement access or reply space is unavailable.");
+        StoredPlacement body{frame.origin, frame.origin, placement.state, placement.fill, placement.spawner, {}};
+        body.program = placement.program;
+        if (!stored_position(placement.from, frame, body.from) || !stored_position(placement.to, frame, body.to) ||
+            !body.volume() || body.work() > max_writes - report.writes)
+            return std::unexpected("Invalid position or block limit exceeded.");
+        return defer_operation(std::move(body), frame, top, fork);
+    }
+
+    std::expected<void, std::string> defer_operation(StoredPlacement body, const Frame& frame, bool top, bool fork) {
+        using Receipt = CommandReport::Placement;
+        if (auto ok = append_targets(body, frame.level, frame.stores); !ok) return ok;
+        if (frame.forwarding) {
+            for (const auto* scope = frame.invocation; scope; scope = scope->parent) {
+                if (scope->needs_value)
+                    return std::unexpected("Placement result required by a condition or aggregate.");
+                if (auto ok = append_targets(body, frame.level, scope->stores); !ok) return ok;
+            }
+            frame.invocation->answer = FunctionExit{false, 0, report.placements.size() + 1};
+        }
+        body.return_only = body.stores.empty();
+        if (!body.valid(frame.level)) return std::unexpected("Invalid placement result destinations.");
+        const auto first = queue.next_admission();
+        if (!first || first >= INT64_MAX - report.admissions)
+            return std::unexpected("Command admission counter exhausted.");
+        const auto mode = top ? Receipt::Mode::direct : fork ? Receipt::Mode::fork : Receipt::Mode::silent;
+        if (top || fork) report.reply = CommandReport::Reply::stored_placement;
+        changes.emplace_back(Deferred{frame.level, report.placements.size()});
+        report.writes += body.work();
+        report.placements.push_back({first + report.admissions, std::move(body), mode, {}, frame.level});
+        ++report.admissions;
+        return {};
+    }
+
+    using Tag = protocol::nbt::Tag;
+    using Failure = CommandReport::FunctionFailure;
+    using Argument = std::expected<std::optional<Tag>, std::string>;
+
+    Argument arguments(const Program& program, const DataRead& read, const Frame& frame, bool visible) {
+        const auto fail = [&](std::string key, std::vector<std::string> details = {}) -> Argument {
+            if (visible) report.function_failure = Failure{{}, std::move(key), std::move(details)};
+            return std::optional<Tag>{};
+        };
+        const auto unavailable = [&](const std::string& message) -> Argument {
+            if (inventory_error.key.empty()) return std::unexpected(message);
+            auto key = std::string(inventory_error.key);
+            inventory_error = {};
+            return fail(std::move(key));
+        };
+        using Kind = DataTest::Kind;
+        if (read.test.path.empty() && (read.test.kind == Kind::player || read.test.kind == Kind::entity)) {
+            // Project only the fields actually requested. A partial player
+            // image cannot stand in for an entire saved compound.
+            std::set<std::string_view> names;
+            const auto gather = [&](const Program& body) {
+                for (const auto& step : body.steps) {
+                    const auto* line = std::get_if<MacroLine>(&step.action);
+                    if (!line) continue;
+                    for (const auto slot : (*line)->slots) names.insert((*line)->name(slot));
+                }
+            };
+            if (program.tag) {
+                for (const auto& member : program.steps) gather(programs[std::get<std::size_t>(member.action)]);
+            } else gather(program);
+            if (names.empty()) names.insert("UUID");
+            auto result = Tag::compound();
+            auto test = read.test;
+            for (const auto key : names) {
+                if (key.empty()) return std::unexpected("A projected entity field requires a name.");
+                test.path = {{nbt_path::Step::field, key.size(), std::string(key)}};
+                auto root = read_root(test, read.pos, frame, nullptr);
+                if (!root) return unavailable(root.error());
+                if (const auto* value = root->find(key)) result.set(std::string(key), *value);
+            }
+            return result;
+        }
+        auto root = read_root(read.test, read.pos, frame, nullptr);
+        if (!root) return unavailable(root.error());
+        if (read.test.path.empty()) return std::move(*root);
+        auto matches = nbt_path::select(std::move(*root), read.test.path);
+        if (!matches) {
+            if (!matches.error()) return std::unexpected("Function argument selection exceeded its budget.");
+            return fail("arguments.nbtpath.nothing_found", {read.path.substr(0, matches.error())});
+        }
+        if (matches->size() != 1) return fail("commands.data.get.multiple");
+        auto& value = matches->front();
+        if (value.type() != protocol::nbt::TagType::compound) {
+            constexpr std::array types{"END", "BYTE", "SHORT", "INT", "LONG", "FLOAT", "DOUBLE",
+                                       "BYTE[]", "STRING", "LIST", "COMPOUND", "INT[]", "LONG[]"};
+            return fail("commands.function.error.argument_not_compound", {types.at(static_cast<unsigned>(value.type()))});
+        }
+        return std::move(value);
+    }
+
+    // Resolve the complete body before its first instruction. A malformed
+    // substitution fails only this call. Resource and authority errors
+    // still reject the complete admission.
+    std::expected<bool, std::string> prepare(const Program& body, const Tag* input, bool visible,
+                                             std::vector<const Step*>& lines) {
+        const auto fail = [&](std::string key, std::vector<std::string> details = {}) {
+            if (visible) {
+                details.insert(details.begin(), body.name);
+                report.function_failure = Failure{body.name, std::move(key), std::move(details)};
+            }
+            return false;
+        };
+        if (visible) report.expanded_function = true;
+        if (!input) return fail("commands.function.error.missing_arguments");
+        function_macro::Bindings bound(macro_budget, source.bundle.protocol == 772);
+        if (!bound.bind(*input)) return std::unexpected("Function argument limit exceeded.");
+        lines.reserve(body.steps.size());
+        for (const auto& step : body.steps) {
+            const auto* placeholder = std::get_if<MacroLine>(&step.action);
+            if (!placeholder) {
+                lines.push_back(&step);
+                continue;
+            }
+            auto command = bound.expand(**placeholder);
+            if (!command) {
+                using Error = function_macro::Error;
+                const auto& error = command.error();
+                if (error.kind == Error::limit) return std::unexpected("Macro expansion limit exceeded.");
+                if (error.kind == Error::missing) return fail("commands.function.error.missing_argument", {error.name});
+                return fail("commands.function.error.parse", {(*placeholder)->text, "Invalid argument text"});
+            }
+            auto words = command_words(*command);
+            if (command->starts_with(' ') || command->starts_with('\t')) words.clear();
+            auto parsed = parse_step(*command, words, source.bundle, ids, models, source.packs, source.components, nullptr, true);
+            if (!parsed) {
+                std::string message(parsed.error());
+                if (command->starts_with("return ") && command->size() > 7 &&
+                    std::string_view("-0123456789").find((*command)[7]) == std::string_view::npos)
+                    message = "Expected integer at position 7: return <--[HERE]";
+                if (words.empty() || words.front().starts_with('#'))
+                    message = "Unknown or incomplete command, see below for error at position 0: <--[HERE]";
+                if (command->size() > 4096) return std::unexpected("Expanded diagnostic limit exceeded.");
+                return fail("commands.function.error.parse", {std::move(*command), std::move(message)});
+            }
+            lines.push_back(&instantiated.emplace_back(std::move(*parsed)));
+        }
+        return true;
+    }
+
+    // Keep the caller's result callbacks out of ordinary function lines.
+    // They receive only explicit returns. A tag used as a condition or
+    // forwarded by "return run" stops at its first such return.
+    std::expected<std::optional<FunctionExit>, std::string> invoke(
+            const Program& program, const Frame& caller, bool condition, bool visible, const Tag* input = nullptr) {
+        if (!program.error.empty()) return std::unexpected("Function is unavailable.");
+        if (call_depth >= 64) return std::unexpected("Function invocation depth exceeded.");
+        struct Scope {
+            std::size_t& depth;
+            ~Scope() { --depth; }
+        } scope_depth{++call_depth};
+        bool failed{};
+        const bool first = condition || caller.forwarding;
+        const bool aggregate = program.tag && program.steps.size() > 1 && !first;
+        std::optional<FunctionExit> result;
+        const auto member = [&](const Program& body) -> std::expected<void, std::string> {
+            if (visible && !program.tag) report.scheduled.push_back(body.name);
+            std::vector<const Step*> lines;
+            if (body.macro) {
+                if (!source.sender.allowed) return std::unexpected("An authorized function source is required.");
+                auto ready = prepare(body, input, visible, lines);
+                if (!ready) return std::unexpected(ready.error());
+                if (!*ready) {
+                    failed = true;
+                    result = FunctionExit{false, 0, 0, true};
+                    return {};
+                }
+            }
+            Invocation scope{{}, condition ? 0 : caller.stores,
+                             !condition && caller.forwarding ? caller.invocation : nullptr,
+                             aggregate && caller.stores != 0};
+            Frame frame = caller;
+            frame.stores = 0;
+            frame.forwarding = false;
+            frame.invocation = &scope;
+            for (std::size_t i = 0; i < body.steps.size(); ++i) {
+                const auto& child = body.macro ? *lines[i] : body.steps[i];
+                if (scope.branch) {
+                    if (++report.steps > step_limit) return std::unexpected("Command chain limit exceeded.");
+                    if (!child.modifiers.empty()) return std::unexpected("Pending placement requires a straight-line tail.");
+                    for (auto when : {StoreWhen::changed, StoreWhen::unchanged}) {
+                        if (scope.branch->open != StoreWhen::always && scope.branch->open != when) continue;
+                        auto returned = compile_branch(child, frame, {scope.branch->receipt, when});
+                        if (!returned) return std::unexpected(returned.error());
+                        if (*returned) scope.answer = FunctionExit{false, 0, scope.branch->receipt};
+                    }
+                } else if (auto ok = collect(child, frame, false); !ok) return ok;
+                if (scope.answer) break;
+            }
+            if (scope.branch) scope.answer = FunctionExit{false, 0, scope.branch->receipt};
+            if (!scope.answer || scope.answer->failed_call) return {};
+            const auto value = *scope.answer;
+            if (visible && value.pending) report.placements.at(value.pending - 1).function.name = body.name;
+            if (visible && !value.pending)
+                report.returns.push_back({body.name, value.success, value.value});
+            if (aggregate) {
+                // The tag succeeds once any member has returned, even if
+                // all members returned fail. Sum as a wrapping signed int.
+                const auto sum = std::uint32_t(result ? result->value : 0) + std::uint32_t(value.value);
+                result = FunctionExit{true, std::bit_cast<std::int32_t>(sum)};
+            } else result = value;
+            return {};
+        };
+        if (!program.tag) {
+            if (auto ok = member(program); !ok) return std::unexpected(ok.error());
+        } else {
+            if (program.steps.empty()) return FunctionExit{false, 0};
+            if (visible)
+                for (const auto& step : program.steps)
+                    report.scheduled.push_back(programs[std::get<std::size_t>(step.action)].name);
+            for (const auto& step : program.steps) {
+                if (++report.steps > step_limit) return std::unexpected("Command chain limit exceeded.");
+                const auto id = std::get<std::size_t>(step.action);
+                if (auto ok = member(programs[id]); !ok) return std::unexpected(ok.error());
+                if (failed || (first && result)) break;
+            }
+        }
+        return result;
+    }
+
+    using Inventories = std::map<PlayerKey, gameplay::PlayerInventory>;
+    Inventories player_inventories{};
+
+    std::expected<std::vector<const CommandPlayer*>, std::string>
+    player_group(const Frame& frame, std::string_view token) {
+        if (token.starts_with('@')) {
+            if (frame.entity && self_selector(token)) return std::vector<const CommandPlayer*>{};
+            auto selected = selection_group(frame, token, SelectorReadiness::settled);
+            if (!selected) return std::unexpected(std::string(selected.error()));
+            return std::move(*selected);
+        }
+        const std::span<const CommandPlayer> players = projected_roster ?
+            std::span<const CommandPlayer>(*projected_roster) : source.sender.online;
+        if (auto* player = command_player_named(token, players))
+            return std::vector<const CommandPlayer*>{player};
+        return std::vector<const CommandPlayer*>{};
+    }
+
+    std::expected<gameplay::PlayerInventory*, std::string>
+    inventory_for(const CommandPlayer& player) {
+        // Charge both the live queue scan and the slot walk, including
+        // queries that produce no admissions.
+        constexpr auto slots = 43u;
+        if (slots > max_source_modifiers - inventory_work ||
+            queue.size() > max_source_modifiers - inventory_work - slots)
+            return std::unexpected("Too much inventory work.");
+        inventory_work += slots + queue.size();
+        if (removed_players.contains(player.key) || deferred_grants.contains(player.key))
+            return std::unexpected("Player inventory is unavailable.");
+        if (auto it = player_inventories.find(player.key); it != player_inventories.end()) return &it->second;
+        gameplay::PlayerInventory live;
+        if (!source.open_inventory || !source.open_inventory(player.key, live) ||
+            !live.avatar || live.viewing || live.drag_stage || !live.cursor.empty() ||
+            std::any_of(live.slots.begin(), live.slots.begin() + 5, [](const auto& stack) { return !stack.empty(); }))
+            return std::unexpected("Player inventory is unavailable.");
+        const auto& avatar = *live.avatar;
+        if (avatar.dimension != player.dimension || avatar.held > 8 || avatar.living.dead ||
+            avatar.living.health <= 0 || avatar.awaiting_credits || avatar.sleeping_at)
+            return std::unexpected("Player inventory is not ready.");
+        auto [it, added] = player_inventories.try_emplace(player.key, std::move(live));
+        if (added && projected_roster) it->second.avatar->game_mode = projected_player(player.key)->game_mode;
+        return &it->second;
+    }
+
+    bool queue_body(DimensionId level, CommandBody body) {
+        if (report.writes >= max_writes || !queue.can_admit(report.admissions + 1)) return false;
+        changes.emplace_back(Spawn{level, std::make_shared<const CommandBody>(std::move(body))});
+        ++report.admissions;
+        ++report.writes;
+        return true;
+    }
+
+    std::size_t slot_writes{};
+
+    // Materialise table contents once. A later source, destination or
+    // inventory condition in this invocation observes the same image.
+    std::expected<ContainerSlot, std::string> projected_slot(
+        const Frame& frame, std::span<const std::string_view> where, int slot, bool destination) {
+        Position pos;
+        auto at = frame.origin;
+        if (!current) current = readable(source, queue);
+        constexpr auto work = gameplay::container_size(gameplay::BlockType::chest);
+        if (!*current || report.writes != slot_writes + block_data_writes ||
+            work > max_source_modifiers - inventory_work || where.size() != 3 ||
+            !pos.parse(where, source.bundle, true) || (pos.relative_axes() & frame.uncertain) || !resolve(pos, frame, at))
+            return std::unexpected("Inventory position is unavailable.");
+        inventory_work += work;
+        auto box = container(source.engine, frame.level, at, destination);
+        if (!box || slot < 0 || !std::cmp_less(slot, box->slots.size()))
+            return std::unexpected("Unknown inventory or slot.");
+        project_opening(*box, frame.level, at);
+        if (box->loot) {
+            if (!box->valid_loot() || !gameplay::can_open_loot(source.inventory_data, box->loot))
+                return std::unexpected("The sealed inventory needs its loot table.");
+            box->slots = gameplay::detail::bonus_contents(source.inventory_data, box->loot, box->slots.size());
+            if (!destination) {
+                changes.emplace_back(Opening{frame.level, ResolveLoot{at, box->loot.seed}});
+                ++report.admissions;
+            }
+        }
+        auto [it, fresh] = opened.try_emplace({frame.level, at}, std::move(box->slots));
+        return ContainerSlot{at, it->second[slot], {}};
+    }
+
+    std::expected<void, std::string> replace_action(const InventoryLine& line, const Frame& frame, bool top) {
+        const auto args = command_words(line.text);
+        const auto& access = source.inventory_access;
+        if (!access.replace) return std::unexpected("Item replacement is unavailable.");
+        const auto request = view::replacement_line(line.text, args, *source.summon_wire,
+                                                     access.read_container, access.write_container);
+        if (!request) return std::unexpected("Invalid replacement item or slot.");
+        if (top) report.reply = Reply::group;
+        auto stack = request->stack;
+        if (!request->block.empty()) {
+            auto copied = projected_slot(frame, request->block, request->origin.number, false);
+            if (!copied) return std::unexpected(copied.error());
+            stack = std::move(copied->stack);
+        } else if (!request->source.empty()) {
+            auto targets = player_group(frame, request->source);
+            if (!targets) return std::unexpected(targets.error());
+            if (targets->size() != 1) return deliver(frame, false, 0);
+            auto from = inventory_for(*targets->front());
+            if (!from) return std::unexpected(from.error());
+            const auto* value = request->origin.read(**from, (*from)->avatar->held);
+            if (!value) return deliver(frame, false, 0);
+            stack = *value;
+        }
+        if (stack.empty()) stack = {};
+        const auto slot = request->destination;
+        if (!request->target.empty()) {
+            auto dest = projected_slot(frame, request->target, slot.number, true);
+            if (!dest) return std::unexpected(dest.error());
+            if (!queue_body(frame.level, InsertItem{dest->position, static_cast<std::uint8_t>(slot.number), stack, true}))
+                return std::unexpected("Too many container changes.");
+            opened.at({frame.level, dest->position})[slot.number] = std::move(stack);
+            ++slot_writes;
+            return deliver(frame, true, 1);
+        }
+        if (!slot.index(0) || !slot.allows(stack)) return deliver(frame, false, 0);
+        const auto targets = player_group(frame, args[3]);
+        if (!targets) return std::unexpected(targets.error());
+        for (const auto* target : *targets) {
+            auto dest = inventory_for(*target);
+            if (!dest) return std::unexpected(dest.error());
+            auto& inv = **dest;
+            const auto index = *slot.index(inv.avatar->held);
+            const bool ender = index >= ender_first && index < ender_first + ender_slots;
+            if (!queue_body(target->dimension, SetPlayerSlot{target->key, index, stack, slot.extra, ender}))
+                return std::unexpected("Too many slot changes.");
+            if (ender) inv.ender[index - ender_first] = stack;
+            else if (slot.extra) inv.extra_equipment[index - extra_equipment_first] = stack;
+            else inv.slots[index] = stack;
+            ++slot_writes;
+        }
+        // Replacement succeeds even when the target already held the same stack.
+        return deliver(frame, !targets->empty(), static_cast<std::int32_t>(targets->size()));
+    }
+    std::set<PlayerKey> deferred_grants{};
+
+    std::expected<void, std::string> loot_action(const LootLine& line, const Frame& frame, bool top, bool fork) {
+        if (!authorized_actor() || !source.inventory_access.loot || frame.uncertain ||
+            report.placements.size() >= source.placement_reply_slots || report.writes >= max_writes)
+            return std::unexpected("Loot needs an authorized, settled frame.");
+        StoredPlacement body{};
+        body.from = body.to = block_of(origin(frame));
+        auto& grant = body.loot.emplace();
+        grant.mode = line.mode;
+        if (const auto* actor = frame.actor ? frame.actor : caller(); actor && !frame.entity)
+            grant.source = actor->key;
+        if (!line.table.empty()) {
+            if (!source.inventory_data || !source.inventory_data->reward_tables.contains(line.table))
+                return std::unexpected("Unknown loot table.");
+            grant.tables.push_back(line.table);
+        }
+        if (line.mode == LootGrant::Mode::give) {
+            if (source.sender.online.size() > max_source_modifiers - inventory_work)
+                return std::unexpected("Too many loot recipients.");
+            inventory_work += source.sender.online.size();
+            auto players = player_group(frame, line.player);
+            if (!players) return std::unexpected(players.error());
+            if (players->empty()) return deliver(frame, false, 0);
+            for (const auto* target : *players) {
+                if (target->dimension != frame.level) return std::unexpected("Loot recipient in another dimension.");
+                grant.recipients.push_back(target->key);
+                deferred_grants.insert(target->key);
+            }
+        } else {
+            const std::array<std::string_view, 3> axes{line.axes[0], line.axes[1], line.axes[2]};
+            const bool local = axes[0].starts_with('^');
+            const auto start = local ? anchor_point(frame) : std::optional{origin(frame)};
+            if (!start || (local && !frame.rotation)) return std::unexpected("Missing loot anchor.");
+            const auto [yaw, pitch] = frame.rotation.value_or(Angles{});
+            auto point = view::command_point(axes, *start, yaw, pitch, line.mode == LootGrant::Mode::spawn);
+            if (!point) return std::unexpected("Invalid loot destination.");
+            grant.destination = *point;
+        }
+        return defer_operation(std::move(body), frame, top, fork);
+    }
+
+    std::expected<void, std::string> inventory_action(const InventoryLine& line, const Frame& frame, bool top) {
+        if (!authorized_actor() || !source.summon_wire || !source.open_inventory ||
+            source.sender.online.size() > max_source_modifiers - inventory_work)
+            return std::unexpected("Inventory changes need a settled player list.");
+        inventory_work += source.sender.online.size();
+        if (line.text.starts_with("item")) return replace_action(line, frame, top);
+        const auto request = view::inventory_line(line.text, *source.summon_wire, source.packs);
+        if (!request) return std::unexpected("Invalid item, predicate or count.");
+        if (!(request->give ? source.inventory_access.give : source.inventory_access.clear))
+            return std::unexpected("This inventory command is unavailable.");
+        const auto args = command_words(line.text);
+        const auto players = player_group(frame, args.size() > 1 ? args[1] : "@s");
+        if (!players) return std::unexpected(players.error());
+        std::int32_t total{};
+        for (const auto* player : *players) {
+            const auto opened = inventory_for(*player);
+            if (!opened) return std::unexpected(opened.error());
+            auto& inv = **opened;
+            if (request->give) {
+                ++total;
+                if (request->give->empty()) continue;
+                const int limit = gameplay::items::max_stack(*request->give);
+                const auto portions = static_cast<std::size_t>((request->count + limit - 1) / limit);
+                if (portions > (max_source_modifiers - inventory_work) / 37)
+                    return std::unexpected("Too many item grants.");
+                inventory_work += portions * 37;
+                const auto seed = gameplay::Rng::derive_seed({static_cast<std::uint64_t>(source.engine.time()),
+                    player->key.hi, player->key.lo, queue.next_admission() + report.admissions});
+                if (!queue_body(player->dimension, PlayerGive{player->key, *request->give,
+                    static_cast<std::uint16_t>(request->count), seed, player->pose == 5}))
+                    return std::unexpected("Too many item grants.");
+                ++slot_writes;
+                for (int left = request->count; left > 0; left -= limit) {
+                    auto part = *request->give;
+                    part.count = static_cast<std::uint8_t>(std::min(left, limit));
+                    if (!gameplay::player::insert(inv, std::move(part), hotbar_first + inv.avatar->held).empty())
+                        break;
+                }
+                continue;
+            }
+            // Clear visits a player's hotbar before their main inventory.
+            // Its limit starts again for each player. Zero only counts.
+            int remaining = request->count;
+            const bool extra = source.bundle.protocol == 772;
+            for (int slot = 0; slot <= (extra ? 42 : 40); ++slot) {
+                const auto index = static_cast<std::uint8_t>(slot < 9 ? hotbar_first + slot :
+                    slot < 36 ? slot : slot < 40 ? 44 - slot :
+                    slot == 40 ? offhand_slot : extra_equipment_first + slot - 41);
+                auto& stack = slot > 40 ? inv.extra_equipment[slot - 41] : inv.slots[index];
+                if (stack.empty() || !request->filter.matches(stack)) continue;
+                if (!request->count) {
+                    total += stack.count;
+                    continue;
+                }
+                const auto take = std::min<int>(remaining, stack.count);
+                if (stack.count == take) stack = {};
+                else stack.count -= take;
+                if (!queue_body(player->dimension, SetPlayerSlot{player->key, index, stack, slot > 40}))
+                    return std::unexpected("Too many inventory changes.");
+                ++slot_writes;
+                total += take;
+                remaining -= take;
+                if (!remaining) break;
+            }
+        }
+        if (top) report.reply = Reply::group;
+        return deliver(frame, total > 0, total);
+    }
+    std::optional<std::vector<CommandPlayer>> projected_roster{};
+    std::map<PlayerKey, std::size_t> roster_index{};
+    CommandPlayer* projected_player(PlayerKey key) {
+        if (!projected_roster) {
+            const auto roster = source.sender.online;
+            projected_roster.emplace(roster.begin(), roster.end());
+            for (std::size_t i = 0; i < roster.size(); ++i) roster_index.emplace(roster[i].key, i);
+        }
+        const auto found = roster_index.find(key);
+        return found == roster_index.end() ? nullptr : &(*projected_roster)[found->second];
+    }
+
+    std::set<PlayerKey> removed_players{};
+
+    std::expected<void, std::string> status_action(const StatusLine& line, const Frame& frame, bool top, bool fork) {
+        const auto* mode = std::get_if<PlayerMode>(&line.change);
+        const auto* effect = std::get_if<PlayerEffect>(&line.change);
+        const bool allowed = mode ? source.allow_modes : effect ? source.allow_effects : source.allow_kill;
+        if (!authorized_actor() || !allowed || source.sender.online.size() > max_source_modifiers - inventory_work)
+            return std::unexpected("An authorized player command is required.");
+        inventory_work += source.sender.online.size();
+        if (top) report.reply = Reply::group;
+        if (!mode && actor_target(frame, line.token)) {
+            auto selected = actor_group(frame, line.token);
+            if (!selected) return std::unexpected(selected.error());
+            if (selected->empty()) return deliver(frame, false, 0);
+            if (selected->size() > StoredPlacement::max_targets || selected->size() > max_writes - report.writes)
+                return std::unexpected("Too many selected actors.");
+            StoredPlacement job;
+            job.from = job.to = block_of(origin(frame));
+            if (effect)
+                job.effect = ActorEffect{line.clear_all ? ActorEffect::clear_all : effect->id,
+                                         static_cast<std::uint8_t>(effect->amplifier), effect->duration, effect->hidden};
+            job.actors.reserve(selected->size());
+            for (const auto& ref : *selected) {
+                if (!effect && !ref.id.value && !removed_players.emplace(PlayerKey{ref.uuid.high, ref.uuid.low}).second)
+                    return std::unexpected("Player is no longer available.");
+                job.actors.push_back({ref.id, ref.uuid.high, ref.uuid.low, ref.dimension});
+            }
+            return defer_operation(std::move(job), frame, top, fork);
+        }
+        auto targets = player_group(frame, line.token);
+        if (!targets) return std::unexpected(targets.error());
+        if (targets->empty()) return deliver(frame, false, 0);
+        int changed{};
+        for (const auto* player : *targets) {
+            auto opened = inventory_for(*player);
+            if (!opened) return std::unexpected(opened.error());
+            auto& avatar = *(*opened)->avatar;
+            if (mode) {
+                if (avatar.game_mode == mode->mode) continue;
+                auto op = *mode;
+                op.player = player->key;
+                if (!queue_body(player->dimension, op)) return std::unexpected("Too many game mode changes.");
+                report.modes.push_back(op);
+                ++slot_writes;
+                avatar.game_mode = mode->mode;
+                projected_player(player->key)->game_mode = mode->mode;
+                ++changed;
+            } else if (effect) {
+                auto& state = avatar.living;
+                bool updated{};
+                const auto stage = [&](std::uint8_t id) {
+                    auto op = *effect;
+                    op.player = player->key;
+                    op.id = id;
+                    if (!queue_body(player->dimension, op)) return false;
+                    report.effects.push_back(op);
+                    ++slot_writes;
+                    // A weaker layer may be saved under the visible one
+                    // even if this command reports no successful target.
+                    if (!op.duration) updated |= gameplay::living::clear(state, id);
+                    else updated |= gameplay::living::give(state, id, {op.amplifier, op.duration, op.ambient,
+                                                                        !op.hidden, !op.hidden});
+                    gameplay::living::finish_tick(state);
+                    return true;
+                };
+                if (line.clear_all) {
+                    while (!state.effects.empty())
+                        if (!stage(state.effects.back().id)) return std::unexpected("Too many effect changes.");
+                } else if (!stage(effect->id)) return std::unexpected("Too many effect changes.");
+                changed += updated;
+            } else {
+                auto op = std::get<PlayerHurt>(line.change);
+                op.player = player->key;
+                if (!queue_body(player->dimension, op)) return std::unexpected("Too many player changes.");
+                removed_players.insert(player->key);
+                ++changed;
+            }
+        }
+        // Selecting players already in the requested mode is a
+        // successful zero. An unchanged effect is a failure.
+        return deliver(frame, mode || changed > 0, changed);
+    }
+    std::expected<void, std::string> experience_action(const ExperienceLine& line, const Frame& frame, bool top) {
+        if (!authorized_actor() || !source.allow_experience ||
+            source.sender.online.size() > max_source_modifiers - inventory_work)
+            return std::unexpected("A settled experience source is required.");
+        inventory_work += source.sender.online.size();
+        if (top) report.reply = Reply::group;
+        auto targets = player_group(frame, line.target);
+        if (!targets) return std::unexpected(targets.error());
+        if (targets->empty() || (line.query && targets->size() != 1)) return deliver(frame, false, 0);
+        int changed{};
+        for (const auto* player : *targets) {
+            auto opened = inventory_for(*player);
+            if (!opened) return std::unexpected(opened.error());
+            auto& inv = **opened;
+            if (line.query) {
+                auto amount = line.levels ? std::optional{inv.xp_level} : gameplay::experience::points_at_level(inv);
+                if (!amount) return std::unexpected("Experience level is out of range.");
+                return deliver(frame, true, *amount);
+            }
+            ChangeExperience op{player->key, line.amount, line.levels, line.set};
+            const auto next = gameplay::experience::command_balance(&inv, op);
+            if (!next) {
+                if (line.set && !line.levels) continue;
+                return std::unexpected("Experience amount is out of range.");
+            }
+            if (!queue_body(player->dimension, op)) return std::unexpected("Too many experience changes.");
+            ++slot_writes;
+            next->apply(inv);
+            if (!line.set && !line.levels) inv.profile.add_score(line.amount);
+            projected_player(player->key)->xp_level = inv.xp_level;
+            ++changed;
+        }
+        // A points assignment may be invalid for only part of a group.
+        return deliver(frame, changed != 0, changed ? static_cast<int>(targets->size()) : 0);
+    }
+
+    std::size_t transport_count{};
+
+    std::expected<void, std::string> transport_action(const TransportLine& line, const Frame& frame, bool top) {
+        if (!authorized_actor() || !source.allow_transport || frame.uncertain)
+            return std::unexpected("An authorized, settled movement source is required.");
+        using Mode = PlayerTransport::Mode;
+        if (top) report.reply = Reply::group;
+        const auto input = command_words(line.text);
+        const auto args = std::span(input);
+        const bool turn = args.front() == "rotate";
+        const bool destination = !turn && args.size() <= 3;
+        const bool implicit = !turn && (args.size() == 2 || args.size() == 4);
+        auto targets = player_group(frame, implicit ? "@s" : args[1]);
+        if (!targets) return std::unexpected(targets.error());
+        if (targets->empty() || (turn && targets->size() != 1)) return deliver(frame, false, 0);
+        if (targets->size() > 4096 - transport_count) return std::unexpected("Too many player movements.");
+        transport_count += targets->size();
+        const auto resolve_player = [&](std::string_view id) -> std::optional<CommandPlayer> {
+            auto users = player_group(frame, id);
+            if (!users || users->size() != 1 || !users->front()->positioned) return {};
+            return *users->front();
+        };
+        const auto [base_yaw, base_pitch] = frame.rotation.value_or(Angles{});
+        const auto position = [&](std::size_t first) -> std::optional<Vec3> {
+            const bool local = args[first].starts_with('^');
+            const auto from = local ? anchor_point(frame) : std::optional{origin(frame)};
+            if (!from || (local && !frame.rotation)) return {};
+            return view::command_point(args.subspan(first, 3), *from, base_yaw, base_pitch);
+        };
+        const auto wrap = [](float angle) {
+            angle = std::fmod(angle, 360.f);
+            if (angle >= 180.f) angle -= 360.f;
+            if (angle < -180.f) angle += 360.f;
+            return angle;
+        };
+        const auto first = implicit ? 1u : 2u;
+        const auto rotation = turn ? 2u : 5u;
+        const bool looking = args.size() > rotation && args[rotation] == "facing";
+        PlayerTransport base;
+        auto level = frame.level;
+        if (destination) {
+            const auto player = resolve_player(args.back());
+            if (!player) return deliver(frame, false, 0);
+            level = player->dimension;
+            base.position = player->position;
+            base.yaw = wrap(player->yaw);
+            base.pitch = wrap(player->pitch);
+        } else {
+            if (turn) base.mode = looking ? Mode::face : Mode::rotate;
+            else {
+                auto point = position(first);
+                if (!point || !within_border(*point) || std::abs(point->y) > 4096) return deliver(frame, false, 0);
+                base.position = *point;
+                for (unsigned i = 0; i < 3; ++i)
+                    if (args[first + i].starts_with('~') || args[first].starts_with('^'))
+                        base.relative |= static_cast<std::uint8_t>(1u << i);
+                if (looking || args.size() <= rotation) base.relative |= 24;
+            }
+            if (looking) {
+                auto& look = base.look.emplace();
+                if (args[rotation + 1] == "entity") {
+                    auto subject = resolve_player(args[rotation + 2]);
+                    if (!subject) return deliver(frame, false, 0);
+                    look.tracked = subject->key;
+                    look.eyes = args.size() == rotation + 4 && args.back() == "eyes";
+                    look.point = subject->position;
+                    if (look.eyes) {
+                        const auto eye = eyes(look.point, &*subject);
+                        if (!eye) return deliver(frame, false, 0);
+                        look.point = *eye;
+                    }
+                } else {
+                    auto point = position(rotation + 1);
+                    if (!point) return deliver(frame, false, 0);
+                    look.point = *point;
+                }
+            } else if (args.size() > rotation) {
+                if (!view::rotation_axis(args[rotation], base_yaw, base.yaw) ||
+                    !view::rotation_axis(args[rotation + 1], base_pitch, base.pitch)) return deliver(frame, false, 0);
+                const bool yaw = args[rotation].starts_with('~'), pitch = args[rotation + 1].starts_with('~');
+                if ((yaw || pitch) && !frame.rotation) return deliver(frame, false, 0);
+                if (!turn) base.relative |= (yaw ? 8 : 0) | (pitch ? 16 : 0);
+            }
+        }
+        std::int32_t count{};
+        for (const auto* player : *targets) {
+            if (!player->positioned || removed_players.contains(player->key)) continue;
+            auto* current = projected_player(player->key);
+            auto op = base;
+            op.player = current->key;
+            if (op.mode == Mode::face) {
+                std::tie(op.yaw, op.pitch) = geometry::facing_angles(current->position, op.look->point);
+            } else if (op.mode == Mode::teleport && !destination && !looking && args.size() > rotation) {
+                op.yaw = wrap(op.yaw - ((op.relative & 8) ? current->yaw : 0.f));
+                op.pitch = wrap(op.pitch - ((op.relative & 16) ? current->pitch : 0.f));
+            }
+            if (!op.valid()) return deliver(frame, false, 0);
+            const auto target = turn ? current->dimension : level;
+            auto inventory = inventory_for(*current);
+            if (!inventory) return std::unexpected(inventory.error());
+            if (!queue_body(target, op)) return std::unexpected("Too many movement admissions.");
+            ++count;
+            if (op.mode == Mode::rotate) continue;
+            auto& body = *(*inventory)->avatar;
+            if (op.mode == Mode::teleport) {
+                body.position = current->position = op.position;
+                body.dimension = current->dimension = target;
+            }
+            body.yaw = current->yaw = std::fmod(op.yaw + ((op.relative & 8) ? current->yaw : 0.f), 360.f);
+            body.pitch = current->pitch = std::clamp(op.pitch + ((op.relative & 16) ? current->pitch : 0.f), -90.f, 90.f);
+        }
+        return deliver(frame, count != 0, count);
+    }
+
+    bool spawn_ticket_fits(std::optional<ChunkPos> center, std::int32_t radius) const {
+        if (radius == 0) return true;
+        if (!center) return !source.spawn_radius_fits || source.spawn_radius_fits(radius);
+        const auto level = static_cast<std::uint8_t>(32 - radius);
+        return gameplay::TicketSet{}.add({1, *center, 0, TicketType::start, level},
+                                         DimensionId::overworld, 0, source.bundle.limits).has_value();
+    }
+
+    std::expected<void, std::string> world_spawn_action(const SpawnPointLine& line, const Frame& frame, bool top) {
+        if (!authorized_actor() || !source.allow_spawnpoint || !source.settings || frame.uncertain)
+            return std::unexpected("A settled world spawn source is required.");
+        const auto args = command_words(line.text);
+        const bool local = args.size() >= 4 && args[1].starts_with('^');
+        const auto start = local ? anchor_point(frame) : std::optional{origin(frame)};
+        if (!start || (!frame.rotation && (local || (args.size() == 5 && args[4].starts_with('~')))))
+            return std::unexpected("World spawn orientation is unavailable.");
+        const auto [yaw, pitch] = frame.rotation.value_or(Angles{});
+        const auto home = view::shared_spawn(line.text, args, *start, yaw, pitch);
+        if (top) report.reply = Reply::group;
+        if (!home) return deliver(frame, false, 0);
+        // Both profiles report a successful zero in other dimensions.
+        if (frame.level != DimensionId::overworld) return deliver(frame, true, 0);
+        const auto edited = rule_edits.find("spawnChunkRadius");
+        const auto radius = edited != rule_edits.end() ? edited->second :
+            gameplay::game_rule_value(source.bundle, source.rules, "spawnChunkRadius");
+        if (!spawn_ticket_fits(chunk_of(home->position), radius)) return deliver(frame, false, 0);
+        if (!queue_body(DimensionId::overworld, *home)) return std::unexpected("Too many world spawn updates.");
+        report.world_spawn = *home;
+        report.show_world_spawn = top;
+        return deliver(frame, true, 1);
+    }
+
+    std::expected<void, std::string> spawnpoint_action(const SpawnPointLine& line, const Frame& frame, bool top) {
+        if (line.text.starts_with("setworldspawn")) return world_spawn_action(line, frame, top);
+        if (!authorized_actor() || !source.allow_spawnpoint || frame.uncertain ||
+            source.sender.online.size() > max_source_modifiers - inventory_work)
+            return std::unexpected("A settled spawnpoint source is required.");
+        inventory_work += source.sender.online.size();
+        if (top) report.reply = Reply::group;
+        const auto args = command_words(line.text);
+        const bool local = args.size() >= 5 && args[2].starts_with('^');
+        const auto start = local ? anchor_point(frame) : std::optional{origin(frame)};
+        if (!start || (!frame.rotation && (local || (args.size() == 6 && args[5].starts_with('~')))))
+            return std::unexpected("Spawnpoint orientation is unavailable.");
+        const auto [yaw, pitch] = frame.rotation.value_or(Angles{});
+        auto op = view::personal_spawn(line.text, args, *start, yaw, pitch);
+        if (!op) return std::unexpected("Invalid spawn point.");
+        auto targets = player_group(frame, args.size() > 1 ? args[1] : "@s");
+        if (!targets) return std::unexpected(targets.error());
+        for (const auto* player : *targets) {
+            auto opened = inventory_for(*player);
+            if (!opened) return std::unexpected(opened.error());
+            op->player = player->key;
+            if (!queue_body(frame.level, *op)) return std::unexpected("Too many spawn points.");
+            ++slot_writes;
+            (*opened)->avatar->respawn = gameplay::RespawnPoint{frame.level, op->position, op->angle, true};
+        }
+        return deliver(frame, !targets->empty(), static_cast<int>(targets->size()));
+    }
+
+    std::map<std::string, std::int32_t> rule_edits{};
+    std::optional<std::uint8_t> new_difficulty{};
+
+    std::expected<void, std::string> setting_action(Setting setting, const Frame& frame, bool top) {
+        if (!authorized_actor() || !source.settings || report.settings.size() >= max_steps)
+            return std::unexpected("An authorized settings source is required.");
+        std::int32_t value{};
+        setting.success = true;
+        setting.visible = top;
+        if (auto* rule = std::get_if<SetGameRule>(&setting.value)) {
+            if (setting.query) {
+                const auto found = rule_edits.find(rule->name);
+                rule->value = found == rule_edits.end() ? gameplay::game_rule_value(source.bundle, source.rules, rule->name)
+                                                         : found->second;
+            } else {
+                if (rule->name == "spawnChunkRadius") {
+                    const auto center = report.world_spawn ? chunk_of(report.world_spawn->position) : source.world_spawn_column;
+                    if (!spawn_ticket_fits(center, rule->value)) return std::unexpected("Spawn ticket outside the world.");
+                }
+                if (rule->name == "commandModificationBlockLimit") fill_limit = rule->value;
+                rule_edits.insert_or_assign(rule->name, rule->value);
+            }
+            value = rule->value;
+        } else if (auto* mode = std::get_if<SetDifficulty>(&setting.value)) {
+            const auto before = new_difficulty ? new_difficulty : source.difficulty;
+            if (!before) return std::unexpected("Difficulty is unavailable.");
+            if (setting.query) value = mode->difficulty = *before;
+            else if (mode->difficulty == *before) setting.success = false;
+            else new_difficulty = mode->difficulty;
+        } else if (!source.allow_default_mode) return std::unexpected("The default game mode is unavailable.");
+        if (!setting.query && setting.success) {
+            auto body = std::visit([](const auto& op) { return std::make_shared<const CommandBody>(op); }, setting.value);
+            setting.admission = queue.next_admission() + report.admissions;
+            changes.emplace_back(Spawn{DimensionId::overworld, std::move(body)});
+            ++report.admissions;
+            const auto* change = std::get_if<SetDefaultGameMode>(&setting.value);
+            if (change && source.force_game_mode) {
+                if (source.sender.online.size() > max_source_modifiers - inventory_work)
+                    return std::unexpected("Too many forced mode changes.");
+                inventory_work += source.sender.online.size();
+                for (const auto& player : source.sender.online) {
+                    auto* after = projected_player(player.key);
+                    if (after->game_mode == change->mode) continue;
+                    const PlayerMode op{player.key, change->mode, false, true};
+                    if (!queue_body(player.dimension, op)) return std::unexpected("Too many forced mode changes.");
+                    ++slot_writes;
+                    report.modes.push_back(op);
+                    after->game_mode = op.mode;
+                    if (auto it = player_inventories.find(player.key); it != player_inventories.end())
+                        it->second.avatar->game_mode = op.mode;
+                    ++value;
+                }
+            }
+        }
+        if (top) report.reply = Reply::group;
+        const auto ok = setting.success;
+        report.settings.push_back(std::move(setting));
+        return deliver(frame, ok, value);
+    }
+
+    std::expected<void, std::string> action(const Step& step, const Frame& frame, bool top, bool fork) {
+        if (const auto* status = std::get_if<StatusLine>(&step.action))
+            return status_action(*status, frame, top, fork);
+        if (const auto* xp = std::get_if<ExperienceLine>(&step.action))
+            return experience_action(*xp, frame, top);
+        if (const auto* transport = std::get_if<TransportLine>(&step.action))
+            return transport_action(*transport, frame, top);
+        if (const auto* spawn = std::get_if<SpawnPointLine>(&step.action))
+            return spawnpoint_action(*spawn, frame, top);
+        if (const auto* setting = std::get_if<Setting>(&step.action))
+            return setting_action(*setting, frame, top && !fork);
+        if (const auto* call = std::get_if<BlockLine>(&step.action)) {
+            if (!source.message_wire || !source.sender.allowed)
+                return std::unexpected("No authorized message source.");
+            auto recipients = selection(frame, *call->text);
+            if (frame.entity) recipients.player = {};
+            const auto count = prepare_message(source, recipients, frame.entity, *call->text, report.notifications);
+            if (!count) return std::unexpected("Message capacity exceeded or invalid text.");
+            if (top) report.reply = Reply::group;
+            if (source.block_source && root_invocation == frame.invocation)
+                report.silent_return = !call->text->starts_with("title ");
+            return deliver(frame, *count > 0, *count);
+        }
+        if (const auto* loot = std::get_if<LootLine>(&step.action))
+            return loot_action(*loot, frame, top, fork);
+        if (const auto* inventory = std::get_if<InventoryLine>(&step.action))
+            return inventory_action(*inventory, frame, top);
+        if (const auto* summon = std::get_if<SummonLine>(&step.action)) {
+            if (!source.sender.allowed || !source.summon_wire || frame.uncertain ||
+                report.writes >= max_writes)
+                return std::unexpected("Summoning needs an authorized, settled v15 frame.");
+            auto built = prepare_summon(source.bundle, *source.summon_wire, summon->text, frame.level, origin(frame));
+            if (!built.body || !supports_extension({0, *built.body, frame.level}, portal_rules, source.bundle.id)) {
+                if (frame.capturing()) return deliver(frame, false, 0);
+                return std::unexpected("Invalid summon.");
+            }
+            if (frame.capturing()) {
+                StoredPlacement receipt;
+                receipt.from = receipt.to = built.block;
+                if (!receipt.summon.assign({0, *built.body, frame.level}))
+                    return std::unexpected("Unsupported summon result.");
+                return defer_operation(std::move(receipt), frame, top, fork);
+            }
+            if (!source.engine.block(frame.level, built.block)) return std::unexpected("Unloaded destination.");
+            changes.emplace_back(Spawn{frame.level, std::move(built.body)});
+            ++report.admissions;
+            ++report.writes;
+            if (top) report.reply = Reply::placement;
+            return {};
+        }
+        if (const auto* literal = std::get_if<LiteralReturn>(&step.action)) {
+            if (!source.sender.allowed) return std::unexpected("An authorized return is required.");
+            if (top) report.silent_return = true;
+            if (source.block_source && root_invocation == frame.invocation) block_result = literal->success;
+            frame.invocation->answer = FunctionExit{literal->success, literal->value};
+            return store_result(frame.stores, literal->success, literal->value);
+        } else if (const auto* call = std::get_if<std::size_t>(&step.action)) {
             if (top) report.reply = Reply::function;
-            for (const auto& child : programs[*call].steps)
-                if (auto status = collect(child, frame, false); !status) return status;
+            const auto fail = [&]() -> std::expected<void, std::string> {
+                if (!frame.forwarding) return deliver(frame, false, 0);
+                frame.invocation->answer = FunctionExit{false, 0, 0, true};
+                return {};
+            };
+            if (*call >= programs.size()) return fail();
+            const auto& program = programs[*call];
+            std::optional<Tag> loaded;
+            const Tag* input{};
+            if (step.arguments) {
+                if (!source.sender.allowed) return std::unexpected("An authorized function source is required.");
+                input = std::get_if<Tag>(step.arguments.get());
+                if (!input) {
+                    auto selected = arguments(program, std::get<DataRead>(*step.arguments), frame, top);
+                    if (!selected) return std::unexpected(selected.error());
+                    if (!*selected) return fail();
+                    loaded = std::move(*selected);
+                    input = &*loaded;
+                }
+            }
+            const auto result = invoke(program, frame, false, top, input);
+            if (!result) return std::unexpected(result.error());
+            if (!*result) return {};
+            const auto& value = **result;
+            if (value.failed_call) return fail();
+            if (value.pending) {
+                if (frame.forwarding) frame.invocation->answer = value;
+                return {};
+            }
+            return deliver(frame, value.success, value.value);
         } else if (const auto* placement = std::get_if<Placement>(&step.action)) {
             if (frame.uncertain & (placement->from.relative_axes() | placement->to.relative_axes()))
                 return std::unexpected("Wait for the player's accepted position.");
             if (placement->spawner && frame.level != DimensionId::overworld)
                 return std::unexpected("Configured spawners require the overworld.");
+            if (frame.capturing() && placement->spawner && placement->spawner->extended())
+                return std::unexpected("Stored placements support only passive spawners.");
+            if (frame.capturing() && placement->treasure)
+                return std::unexpected("Stored placement cannot include excavation data.");
+            if (frame.capturing() && placement->device)
+                return std::unexpected("Stored placement cannot include trial device data.");
+            if (frame.capturing()) return defer(*placement, frame, top, fork);
             auto a = frame.origin, b = frame.origin;
             if (!resolve(placement->from, frame, a) || !resolve(placement->to, frame, b))
                 return std::unexpected("Invalid position or block limit exceeded.");
@@ -1491,51 +4555,71 @@ struct Plan {
         } else if (const auto* op = std::get_if<TemplatePlacement>(&step.action)) {
             if (top) report.reply = Reply::placement;
             return place(*op, frame);
+        } else if (const auto* edit = std::get_if<StorageAction>(&step.action)) {
+            return mutate(**edit, frame, top);
+        } else if (const auto* read = std::get_if<DataRead>(&step.action)) {
+            return data_get(*read, frame, top);
+        } else if (const auto* target = std::get_if<Locate>(&step.action)) {
+            if (!authorized_actor() || frame.uncertain ||
+                (top && (!source.answer_structure ||
+                         source.score_reply_slots < (frame.capturing() ? 2u : 1u))))
+                return std::unexpected("Structure query needs a settled authorized source.");
+            auto result = structures.run(source, frame.level, frame.origin, target->name);
+            if (!result) return std::unexpected(result.error());
+            if (!result->answer) {
+                if (auto ok = deliver(frame, false, 0); !ok) return ok;
+                if (top) {
+                    report.reply = Reply::failed;
+                    if (source.item_error)
+                        *source.item_error = {result->label.empty() ? "commands.locate.structure.invalid"
+                                                                   : "commands.locate.structure.not_found",
+                                              {}, target->name};
+                }
+                return {};
+            }
+            if (auto ok = deliver(frame, true, result->answer->distance); !ok) return ok;
+            if (top) {
+                if (!source.answer_structure(*result->answer))
+                    return std::unexpected("Structure reply unavailable.");
+                report.reply = Reply::data;
+            }
+            return {};
+        } else if (const auto* team = std::get_if<TeamLine>(&step.action)) {
+            return team_action(*team, frame, top);
         } else if (const auto* score = std::get_if<ScoreLine>(&step.action)) {
             if (!source.scores || !source.sender.allowed) return std::unexpected("Scoreboard access is disabled.");
-            auto request = parse_score_batch(score->text, selection(frame, score->text));
+            if (score->text.starts_with("trigger ") && (frame.entity || (!frame.actor && !caller())))
+                return deliver(frame, false, 0);
+            const auto entities = resolver(frame);
+            auto sender = selection(frame, score->text);
+            sender.entities = &entities;
+            auto request = parse_score_batch(score->text, sender);
             if (!request) return std::unexpected("Invalid scoreboard statement for this source.");
             if (!source.score_reply_available && (top || std::holds_alternative<ScoreWrites>(*request)))
                 return std::unexpected("Too many pending scoreboard requests.");
+            const bool capture = frame.capturing();
+            if (capture && top && source.score_reply_slots < 2)
+                return std::unexpected("Too few reply slots for command and stored result.");
             if (auto* query = std::get_if<ScoreQuery>(&*request)) {
+                ScoreResult value{0};
+                if (!top || capture || source.block_source) {
+                    const auto board = read_board();
+                    if (!board) return std::unexpected(board.error());
+                    value = score_query_result(**board, *query);
+                }
                 if (top) {
                     report.reply = Reply::score_read;
                     report.query = std::move(*query);
                 } else {
-                    const auto board = read_board();
-                    if (!board) return std::unexpected(board.error());
-                    report.last_read = score_query_result(**board, *query);
+                    report.last_read = value;
                     ++report.reads;
                 }
-                return {};
+                return deliver(frame, value.has_value(), value.value_or(0));
             }
             auto& group = std::get<ScoreWrites>(*request);
-            const auto count = group.entries.size();
-            if (count > max_score_targets - score_writes)
-                return std::unexpected("Score target limit exceeded.");
-            const auto first = queue.next_admission();
-            if (!first || first > INT64_MAX - report.admissions - count)
-                return std::unexpected("Command admission counter exhausted.");
-            auto pending = std::uint64_t{queue.size()};
-            if (source.pending_scores) {
-                if (!source.settled || *source.settled > first) pending = UINT64_MAX;
-                else pending = std::max(pending, first - *source.settled);
-            }
-            // The validated admission range also bounds every write in
-            // this invocation. Saturate when no earlier bound is available.
-            if (pending <= UINT64_MAX - score_writes) pending += score_writes;
-            else pending = UINT64_MAX;
-            if (!fits_score_group(*source.scores, group, pending))
-                return std::unexpected("Not enough reserved scoreboard capacity.");
-            if (top) {
-                report.reply = Reply::score;
-                report.score_receipts = count;
-                report.score_sources = group.sources;
-            }
-            score_writes += count;
-            report.admissions += count;
-            report.last_score = first + report.admissions - 1;
-            for (auto& write : group.entries) changes.emplace_back(std::move(write));
+            const auto value = stage_score(group, top, capture || source.block_source);
+            if (!value) return std::unexpected(value.error());
+            return deliver(frame, value->has_value(), value->value_or(0));
         } else if (const auto* calendar = std::get_if<Calendar>(&step.action)) {
             if (source.level != DimensionId::overworld) return std::unexpected("Calendar requires the overworld.");
             if (report.clocks.size() == 64) return std::unexpected("Calendar command limit exceeded.");
@@ -1551,6 +4635,12 @@ struct Plan {
             std::uint64_t admission{};
             if (!std::holds_alternative<std::monostate>(result->change)) admission = queue.next_admission() + report.admissions++;
             report.clocks.push_back({admission, *result});
+            // Time reports the point within the day. Weather returns
+            // the supplied tick duration or -1 when the game chooses.
+            int answer = result->answer;
+            if (calendar->kind == Calendar::set) answer %= 24000;
+            if (calendar->kind == Calendar::weather) answer = calendar->ticks ? calendar->ticks : -1;
+            return deliver(frame, true, answer);
         }
         return {};
     }
@@ -1565,6 +4655,16 @@ struct Plan {
             } else if (const auto* write = std::get_if<ScoreMutation>(&change)) {
                 // A global score always uses the overworld record key.
                 if (!target.admit(*write)) return false;
+            } else if (const auto* entry = std::get_if<CommandStorage>(&change)) {
+                if (!target.admit(*entry)) return false;
+            } else if (const auto* edit = std::get_if<BlockEdit>(&change)) {
+                if (!target.admit(edit->second, edit->first)) return false;
+            } else if (const auto* spawn = std::get_if<Spawn>(&change)) {
+                if (!target.admit(*spawn->second, spawn->first)) return false;
+            } else if (const auto* open = std::get_if<Opening>(&change)) {
+                if (!target.admit(open->second, open->first)) return false;
+            } else if (const auto* placement = std::get_if<Deferred>(&change)) {
+                if (!target.admit(report.placements[placement->receipt].command, placement->level)) return false;
             } else if (const auto* time = std::get_if<SetDayTime>(&change)) {
                 if (!target.admit(*time)) return false;
             } else if (!target.admit(std::get<SetWeather>(change))) return false;
@@ -1582,7 +4682,9 @@ std::optional<BlockPos> container_position(std::span<const std::string_view> pos
         return {};
     Position pos;
     const std::vector<Program> empty;
-    const Plan reader{source, queue, empty, 0, source.day_time, 0};
+    const Ids ids;
+    const Templates models;
+    const Plan reader{source, queue, empty, ids, models, 0, source.day_time, 0};
     const auto frame = reader.initial_frame();
     auto at = frame.origin;
     if (!reader.authorized_actor() || !pos.parse(position, bundle) || (pos.relative_axes() & frame.uncertain) ||
@@ -1599,18 +4701,35 @@ resolve_container_slot(std::span<const std::string_view> position, int slot, con
     const auto at = *resolved;
     auto contents = container(source.engine, source.level, at, destination);
     if (!contents) return std::unexpected(contents.error());
-    if (slot < 0 || !std::cmp_less(slot, contents->size()))
+    if (slot < 0 || !std::cmp_less(slot, contents->slots.size()))
         return std::unexpected(Error{destination ? "commands.item.target.no_such_slot" :
                                                     "commands.item.source.no_such_slot"});
-    return ContainerSlot{at, std::move((*contents)[slot])};
+    std::optional<ResolveLoot> opens;
+    if (contents->loot && !destination) {
+        if (!contents->valid_loot() || !gameplay::can_open_loot(source.inventory_data, contents->loot)) return std::unexpected(Error{});
+        contents->slots = gameplay::detail::bonus_contents(source.inventory_data, contents->loot, contents->slots.size());
+        opens = ResolveLoot{at, contents->loot.seed};
+    }
+    return ContainerSlot{at, std::move(contents->slots[slot]), opens};
 }
 
 std::expected<CommandReport, std::string> Functions::execute(
     std::string_view command, const CommandSource& source, CommandQueue& queue) const {
     if (source.item_error) *source.item_error = {};
-    if (command.size() > 1024) return std::unexpected("Command too long.");
+    if (command.size() > (source.block_source ? 3 * CommandMemory::max_command : 1024)) return std::unexpected("Command too long.");
     const auto words = command_words(command);
-    if (words.empty() || (words.front() != "function" && words.front() != "execute" && words.front() != "place" &&
+    if (words.empty() || (!source.block_source && words.front() != "function" && words.front() != "execute" && words.front() != "place" &&
+                          !(words.front() == "return" && source.sender.allowed) &&
+                          !(words.front() == "locate" && source.sender.allowed) &&
+                          !((words.front() == "team" || words.front() == "trigger") && source.sender.allowed && source.scores) &&
+                          !(words.front() == "data" && words.size() >= 6 && words[2] == "block" &&
+                            words[1] != "get" && source.sender.allowed && source.read_block) &&
+                          !(source.sender.allowed && source.read_entity &&
+                            (words.front() == "scoreboard" || (source.allow_kill && words.front() == "kill") ||
+                             (source.allow_effects && words.front() == "effect"))) &&
+                          !(source.sender.allowed && source.allow_spawnpoint && words.front() == "setworldspawn") &&
+                          !(source.sender.allowed && source.allow_transport &&
+                            (words.front() == "tp" || words.front() == "teleport")) &&
                           !(source.sender.allowed && geometry::local_placement(words))))
         return std::unexpected("Expected function, execute or place template.");
     if (!valid_dimension(static_cast<std::uint8_t>(source.level))) return std::unexpected("Unknown execution dimension.");
@@ -1628,15 +4747,32 @@ std::expected<CommandReport, std::string> Functions::execute(
         if (!program.error.empty()) return std::unexpected(std::format("Function {} disabled ({}).", words.back(), program.error));
         work = program.work;
     }
+    for (const auto& modifier : root->modifiers) {
+        const auto* test = function_test(modifier);
+        if (!test) continue;
+        const auto& program = index.programs[test->id];
+        if (!program.error.empty()) return std::unexpected(std::format("Function {} disabled ({}).", program.name, program.error));
+        if (program.work > max_steps - work) return std::unexpected("Command chain limit exceeded.");
+        work += program.work;
+    }
     const auto chain = gameplay::game_rule_value(bundle, source.rules, "maxCommandChainLength");
-    if (std::cmp_greater(work, chain)) return std::unexpected("Command chain limit exceeded.");
+    if (std::cmp_greater(work, chain) && !(source.block_source && work == 1)) return std::unexpected("Command chain limit exceeded.");
     const auto limit = gameplay::game_rule_value(bundle, source.rules, "commandModificationBlockLimit");
-    Plan plan{source, queue, index.programs, limit, source.day_time,
-              std::min(max_steps, static_cast<std::size_t>(chain))};
-    if (auto ok = plan.collect(*root, plan.initial_frame(), true); !ok)
+    Plan plan{source, queue, index.programs, index.ids, index.models, limit, source.day_time,
+              std::min(max_steps, static_cast<std::size_t>(std::max(1, chain)))};
+    Invocation invocation;
+    auto frame = plan.initial_frame();
+    frame.invocation = &invocation;
+    plan.root_invocation = &invocation;
+    if (auto ok = plan.collect(*root, frame, true); !ok)
         return std::unexpected(std::move(ok.error()));
     auto& report = plan.report;
-    if (report.reply == CommandReport::Reply::function) report.function = words.back();
+    // A storage-only destination needs no extra scoreboard marker.
+    if (report.direct_score == report.last_score) report.direct_score = 0;
+    if (report.reply == CommandReport::Reply::function) {
+        if (root->arguments) report.function = index.programs[std::get<std::size_t>(root->action)].name;
+        else report.function = words.back();
+    }
     // Pure score lookups do not consume queue or replay sequence space.
     if (!report.admissions && (report.query || report.reads)) return std::move(report);
     if (queue.next_admission() > INT64_MAX - report.admissions) return std::unexpected("Command admission counter exhausted.");

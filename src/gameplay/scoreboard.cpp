@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/scoreboard.hpp>
+#include <circuit/contracts/commands.hpp>
 #include <algorithm>
 #include <bit>
 #include <set>
@@ -119,12 +120,17 @@ bool Scoreboard::valid_objective(Text s) { return contracts::valid_score_objecti
 bool Scoreboard::valid_holder(Text s) { return contracts::valid_score_holder(s); }
 bool Scoreboard::valid_display(Text s) { return contracts::valid_score_display(s); }
 
-ScoreResult Scoreboard::create(Text name, std::optional<Text> display) {
+ScoreResult Scoreboard::create(Text name, std::optional<Text> display, Text criterion, const contracts::BossTitle& style) {
+    if (!contracts::valid_score_criterion(criterion) || !style.text.empty() || !style.valid())
+        return std::unexpected(syntax);
     if (!valid_objective(name)) return std::unexpected(invalid_name);
     if (display && !valid_display(*display)) return std::unexpected(invalid_text);
     if (objectives_.contains(name)) return std::unexpected(duplicate_objective);
     if (objectives_.size() >= max_objectives) return std::unexpected(capacity);
-    objectives_.emplace(name, Objective{std::string(display.value_or(name))});
+    Objective objective{std::string(display.value_or(name)), criterion == "health"};
+    objective.settings.criterion = criterion;
+    objective.settings.style = style;
+    objectives_.emplace(name, std::move(objective));
     return static_cast<std::int32_t>(objectives_.size());
 }
 
@@ -143,6 +149,7 @@ ScoreResult Scoreboard::rename(Text name, Text display) {
     const auto it = objectives_.find(name);
     if (it == objectives_.end()) return std::unexpected(unknown_objective);
     it->second.display = display;
+    it->second.settings.style = {};
     return 0;
 }
 
@@ -212,11 +219,23 @@ ScoreResult Scoreboard::operate(ScoreRef target, ScoreOperation op, ScoreRef sou
     return result;
 }
 
+bool Scoreboard::forget_entity(entity::Uuid uuid) {
+    if ((!holder_count_ && membership_.empty()) || uuid == entity::Uuid{}) return false;
+    const auto bytes = contracts::uuid_chars(uuid.high, uuid.low);
+    const Text holder{bytes.data(), bytes.size()};
+    // Most destroyed entities never owned a score. Check the existing
+    // holder index before allocating a key or scanning the objectives.
+    const bool departed = leave_team(holder);
+    if (!holder_count_ || !holders_[find_holder(holder, holder_hash(holder))].records) return departed;
+    return reset(holder).has_value() || departed;
+}
+
 ScoreResult Scoreboard::reset(Text holder, std::optional<Text> name) {
     if (!valid_holder(holder)) return std::unexpected(invalid_name);
     const std::string key(holder);
     const auto erase = [&](Objective& obj) {
         if (obj.scores.erase(key)) {
+            obj.settings.rows.erase(key);
             release(key);
             --size_;
         }
@@ -231,20 +250,105 @@ ScoreResult Scoreboard::reset(Text holder, std::optional<Text> name) {
     return 1;
 }
 
+bool Scoreboard::writable(std::string_view id) const noexcept {
+    const auto obj = objectives_.find(id);
+    return obj == objectives_.end() || !contracts::readonly_score(obj->second.settings.criterion);
+}
+
+bool Scoreboard::enabled(ScoreRef ref) const noexcept {
+    const auto obj = objectives_.find(ref.objective);
+    if (obj == objectives_.end()) return false;
+    const auto& settings = obj->second.settings;
+    const auto row = settings.rows.find(ref.holder);
+    return row != settings.rows.end() && row->second.enabled;
+}
+
+bool Scoreboard::bind_display(ScoreRef ref, contracts::PlayerKey identity) {
+    const auto obj = objectives_.find(ref.objective);
+    if (obj == objectives_.end() || !obj->second.scores.contains(ref.holder) ||
+        identity == contracts::PlayerKey{} || !contracts::BindPlayerName::legal(ref.holder)) return false;
+    auto& label = obj->second.settings.rows[std::string(ref.holder)];
+    label.display.reset();
+    label.profile = identity;
+    return true;
+}
+
+ScoreResult Scoreboard::control(const contracts::ScoreControl& op) {
+    using Action = contracts::ScoreControl::Action;
+    if (!op.valid()) return std::unexpected(syntax);
+    const auto found = objectives_.find(op.objective);
+    if (found == objectives_.end()) return std::unexpected(unknown_objective);
+    auto& target = found->second;
+    auto& settings = target.settings;
+    if (op.action == Action::title) {
+        target.display = op.display->text;
+        settings.style = *op.display;
+        settings.style.text.clear();
+        return 0;
+    }
+    if (op.action == Action::automatic) {
+        settings.automatic = op.number != 0;
+        return 0;
+    }
+    if (op.action == Action::format) {
+        settings.format = op.format;
+        return 0;
+    }
+    const ScoreRef ref{op.holder, op.objective};
+    const bool trigger = op.action <= Action::set;
+    if (trigger && settings.criterion != "trigger") return std::unexpected(denied);
+    if (trigger && op.action != Action::enable) {
+        if (!enabled(ref)) return std::unexpected(denied);
+        const auto result = op.action == Action::set ? set(ref, op.number) :
+                            add(ref, op.action == Action::trigger ? 1 : op.number);
+        if (!result) return result;
+        auto& row = settings.rows.at(op.holder);
+        row.enabled = false;
+        if (row == RowStyle{}) settings.rows.erase(op.holder);
+        return result;
+    }
+    if (!target.scores.contains(op.holder)) {
+        const auto made = set(ref, 0);
+        if (!made) return made;
+    }
+    auto& row = settings.rows[op.holder];
+    if (op.action == Action::enable) {
+        if (row.enabled) return std::unexpected(unchanged_slot);
+        row.enabled = true;
+    } else if (op.action == Action::name) {
+        row.display = op.display;
+        row.profile = {};
+    } else row.format = op.format;
+    if (row == RowStyle{}) settings.rows.erase(op.holder);
+    return 1;
+}
+
 ScoreResult Scoreboard::apply(const contracts::ScoreMutation& command) {
     using Mutation = contracts::ScoreMutation;
     if (!command.valid()) return std::unexpected(syntax);
     const auto ref = [](const contracts::ScoreKey& key) { return ScoreRef{key.holder(), key.objective()}; };
     return std::visit([&]<class T>(const T& data) -> ScoreResult {
-        if constexpr (std::is_same_v<T, Mutation::Create>) return create(data.objective, data.display);
+        if constexpr (std::is_same_v<T, Mutation::Create>) return create(data.objective, data.display, data.criterion, data.style);
         else if constexpr (std::is_same_v<T, Mutation::Remove>) return remove(data.objective);
         else if constexpr (std::is_same_v<T, Mutation::Rename>) return rename(data.objective, data.display);
         else if constexpr (std::is_same_v<T, Mutation::Render>) return render(data.objective, data.hearts);
         else if constexpr (std::is_same_v<T, Mutation::Display>) return display(data.slot, data.objective);
-        else if constexpr (std::is_same_v<T, Mutation::Set>) return set(ref(data.key), data.value);
-        else if constexpr (std::is_same_v<T, Mutation::Add>) return add(ref(data.key), data.delta);
+        else if constexpr (std::is_same_v<T, Mutation::Set>) {
+            if (!writable(data.key.objective())) return std::unexpected(denied);
+            return set(ref(data.key), data.value);
+        }
+        else if constexpr (std::is_same_v<T, Mutation::Add>) {
+            if (!writable(data.key.objective())) return std::unexpected(denied);
+            return add(ref(data.key), data.delta);
+        }
         else if constexpr (std::is_same_v<T, Mutation::Reset>) return reset(data.holder, data.objective);
-        else return operate(ref(data.target), data.op, ref(data.source));
+        else if constexpr (std::is_same_v<T, contracts::TeamWrite>) return change_team(data);
+        else if constexpr (std::is_same_v<T, contracts::ScoreControl>) return control(data);
+        else {
+            if (!writable(data.target.objective()) || (data.op == ScoreOperation::swap && !writable(data.source.objective())))
+                return std::unexpected(denied);
+            return operate(ref(data.target), data.op, ref(data.source));
+        }
     }, command.write);
 }
 
@@ -252,6 +356,7 @@ Scoreboard::Image Scoreboard::image() const {
     static_assert(max_objectives <= UINT8_MAX && slot_count <= UINT8_MAX);
     static_assert(max_scores * 2 <= UINT32_MAX);
     Image state;
+    state.teams = teams_;
     state.capacity = static_cast<std::uint32_t>(holders_.size());
     state.holders.reserve(holder_count_);
     // A sorted lookup avoids walking a long collision run for each score.
@@ -265,7 +370,7 @@ Scoreboard::Image Scoreboard::image() const {
     }
     for (const auto& [name, obj] : objectives_) {
         const auto index = static_cast<std::uint8_t>(state.objectives.size());
-        state.objectives.push_back({name, obj.display, obj.hearts});
+        state.objectives.push_back({name, obj.display, obj.hearts, obj.settings});
         for (const auto& [holder, value] : obj.scores)
             state.holders[rows.at(holder)].scores.emplace_back(index, value);
     }
@@ -279,9 +384,12 @@ std::expected<Scoreboard, ScoreError> Scoreboard::restore(const Image& state) {
     const auto bad = std::unexpected(invalid_image);
     if (state.objectives.size() > max_objectives || state.slots.size() > slot_count) return bad;
     Scoreboard board;
+    if (!board.restore_teams(state.teams)) return bad;
     for (const auto& def : state.objectives) {
         if (!board.objectives_.empty() && def.name <= board.objectives_.rbegin()->first) return bad;
-        if (!board.create(def.name, def.display)) return bad;
+        if (!board.create(def.name, def.display, def.settings.criterion, def.settings.style) ||
+            !def.settings.format.valid() || def.settings.rows.size() > state.holders.size()) return bad;
+        board.objectives_.rbegin()->second.settings = def.settings;
         board.objectives_.rbegin()->second.hearts = def.hearts;
     }
     int previous_slot = -1;
@@ -316,6 +424,13 @@ std::expected<Scoreboard, ScoreError> Scoreboard::restore(const Image& state) {
 
     // Check every probe path in one pass. Start after a gap so runs spanning
     // the last and first slots are checked together. At most half are occupied.
+    for (const auto& [_, obj] : board.objectives_) {
+        for (const auto& [name, row] : obj.settings.rows) {
+            if (!obj.scores.contains(name) || row == RowStyle{} || !row.format.valid() ||
+                (row.enabled && obj.settings.criterion != "trigger") || (row.display && !row.display->valid()) ||
+                (row.profile != contracts::PlayerKey{} && (row.display || !contracts::BindPlayerName::legal(name)))) return bad;
+        }
+    }
     std::size_t gap = 0;
     while (board.holders_[gap].records) ++gap;
     std::size_t run = 0;

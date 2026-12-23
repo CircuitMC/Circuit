@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "ender_eye.hpp"
 // Buckets, as both official servers use them (circuit-clienttest/buckets.js
 // and the dispenser traces): what a filled bucket pours into a cell, what an
 // empty one takes from it, and a player's use of one along their view.
@@ -24,8 +25,13 @@
 // replaces a single empty bucket in the hand, or goes into the inventory
 // (where it does not fit, it drops at the player). A creative player keeps
 // the empty bucket and gets the filled one unless they have one already.
+#include "campfire_use.hpp"
 #include "block_ray.hpp"
+#include "boat.hpp"
+#include <circuit/gameplay/survival.hpp>
+#include "fish_bucket.hpp"
 #include "container_use.hpp"
+#include "statistics.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/adventure.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
@@ -39,6 +45,26 @@ namespace circuit::gameplay::detail {
 namespace {
 using contracts::ErrorCode;
 using contracts::Vec3;
+
+// A glass bottle searches for dragon-owned clouds even before their
+// first damage pulse. The expanded player box must overlap the cloud,
+// independent of aim. An unowned cloud cannot supply a bottle.
+std::optional<EntityId> breath_in_reach(RuleContext& ctx, const PlayerInventory& inv) {
+    const auto pose = ctx.player_pose(inv.player);
+    const auto& p = inv.avatar->position;
+    const float height = pose == 3 ? .6f : pose == 5 ? 1.5f : 1.8f;
+    const auto reach = physics::box_at(p, .6f, height).inflate(2., 2., 2.);
+    // The largest radius on the last active tick is just under seven.
+    const auto low = contracts::block_of({reach.min_x - 7, reach.min_y - .5, reach.min_z - 7});
+    const auto high = contracts::block_of({reach.max_x + 7, reach.max_y, reach.max_z + 7});
+    for (auto id : ctx.entities_in_cells(low, high)) {
+        const auto* e = ctx.peek_entity(id);
+        if (e && e->kind == EntityKind::area_effect_cloud && e->area_cloud().dragon_breath() &&
+            reach.intersects(entity_box(*e)) && ctx.find_dragon(e->area_cloud().dragon_owner))
+            return id;
+    }
+    return {};
+}
 
 std::string_view name_of(BlockState s) {
     if (!s.is(BlockType::other)) return {};
@@ -134,7 +160,7 @@ std::optional<double> enters(Vec3 a, Vec3 b, Vec3 lo, Vec3 hi) {
 
 // Search up to the first solid hit. Powder snow has an empty movement
 // shape but a full bucket outline. It can precede a more distant source.
-std::optional<BlockPos> fluid_on(RuleContext& ctx, Vec3 a, Vec3 b, bool trace_view, bool snow = false) {
+std::optional<BlockPos> fluid_on(RuleContext& ctx, Vec3 a, Vec3 b, bool trace_view, bool snow = false, Vec3* hull = nullptr) {
     const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
     BlockPos p{cell(a.x), cell(a.y), cell(a.z)};
     const BlockPos last{cell(b.x), cell(b.y), cell(b.z)};
@@ -154,9 +180,18 @@ std::optional<BlockPos> fluid_on(RuleContext& ctx, Vec3 a, Vec3 b, bool trace_vi
             if ((step[1] >= 0 && p.y >= ctx.world().min_y + ctx.world().height) || (step[1] <= 0 && p.y < ctx.world().min_y)) return std::nullopt;
         } else if (const auto s = ctx.block(p); !s.is_unloaded()) {
             const bool powder = snow && s.is(BlockType::other) && name_of(s) == "powder_snow";
-            if (const auto h = powder ? std::optional{1.} : fluid_height(ctx, p, s)) {
+            auto h = powder ? std::optional{1.} : fluid_height(ctx, p, s);
+            if (hull && !h && (s.is(BlockType::water) || is_lava(s))) {
+                const auto above = ctx.block(p.relative(Direction::up));
+                const auto height = is_lava(s) ? lava_height(s, above) : gameplay::fluid_height(s, above);
+                if (height > 0) h = height;
+            }
+            if (h) {
                 const auto t = enters(a, b, {double(p.x), double(p.y), double(p.z)}, {p.x + 1.0, p.y + *h, p.z + 1.0});
-                if (t && (!trace_view || *t < 1.0)) return p;
+                if (t && (!trace_view || *t < 1.0)) {
+                    if (hull) *hull = {a.x + *t * d[0], a.y + *t * d[1], a.z + *t * d[2]};
+                    return p;
+                }
             }
         } else if (trace_view) return std::nullopt;
         if (p == last) return std::nullopt;
@@ -181,6 +216,17 @@ Direction entry_face(int axis, Vec3 from, Vec3 to) {
 }
 } // namespace
 
+std::optional<Vec3> boats::aim(RuleContext& ctx, Vec3 eye, float yaw, float pitch, double reach) {
+    const auto dir = view(yaw, pitch);
+    Vec3 end{eye.x + reach * dir.x, eye.y + reach * dir.y, eye.z + reach * dir.z};
+    const auto hit = first_block(ctx, eye, end, RayPurpose::item);
+    if (hit) end = hit->at;
+    Vec3 contact;
+    if (fluid_on(ctx, eye, end, true, true, &contact)) return contact;
+    if (!hit || hit->fraction >= 1. || ctx.block(hit->block).is_unloaded()) return {};
+    return end;
+}
+
 std::optional<BlockState> with_water(BlockState s, bool wet) {
     switch (s.type()) {
     case BlockType::coral_fan: case BlockType::coral_wall_fan: case BlockType::chest: case BlockType::ender_chest: return s.with_flag(wet);
@@ -201,6 +247,13 @@ std::optional<BlockState> with_water(BlockState s, bool wet) {
     }
 }
 
+bool accepts_bucket(BlockState state, bool lava) { return pour_of(state, lava) != Pour::refused; }
+bool breaks_for_water(BlockState state) {
+    return !state.is_air() && !state.is(BlockType::water) && !is_lava(state) &&
+           pour_of(state, false) == Pour::replace;
+}
+std::optional<std::uint16_t> filled_bucket(BlockState state) { return taken_from(state); }
+
 bool pour_fluid(RuleContext& ctx, BlockPos pos, bool lava) {
     if (!loaded(ctx, pos)) return false;
     const auto s = ctx.block(pos);
@@ -209,7 +262,7 @@ bool pour_fluid(RuleContext& ctx, BlockPos pos, bool lava) {
     case Pour::keep: return true;
     case Pour::wet: {
         // The block's new water moves on its next fluid tick (waterlogged_flow).
-        const auto wet = *with_water(s, true);
+        const auto wet = camp::douse(ctx, pos, *with_water(s, true));
         set_block(ctx, pos, wet);
         schedule(ctx, TickList::fluid, pos, wet.type(), 5, 0);
         return true;
@@ -289,6 +342,8 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
         const auto d = view(c.yaw, c.pitch);
         return Vec3{c.eye.x + d.x * t, c.eye.y + d.y * t, c.eye.z + d.z * t};
     };
+    if (held.item == items::ender_eye && !held.empty() && c.trace_view && ctx.bundle().rules->id == contracts::portal_rules)
+        return eyes::launch(ctx,c,*inventory);
     // A knowledge book is used up outside creative mode, whatever recipes it
     // names (the server gives them; client/knowledge_books).
     if (static const auto knowledge = items::by_name("minecraft:knowledge_book"); knowledge && held.item == *knowledge && !held.empty())
@@ -328,11 +383,27 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
     const bool lava = held.item == items::lava_bucket;
     const bool live = c.trace_view && inventory && inventory->avatar && ctx.bundle().rules->id == contracts::portal_rules;
     const bool bottle = live && held.item == items::glass_bottle;
+    const bool release = live && c.fish_bucket && fish_bucket_kind(held.item).has_value();
     const bool egg = live && spawn_egg_kind(held.item).has_value();
     const Collection use{c.player, c.slot, c.survival, c.eye, admission};
-    if (held.empty() || (!egg && !bottle && !lava && held.item != items::water_bucket && held.item != items::bucket))
+    if (held.empty() || (!release && !egg && !bottle && !lava && held.item != items::water_bucket && held.item != items::bucket))
         return std::unexpected(ErrorCode::not_usable);
 
+    if (bottle) {
+        if (auto cloud = breath_in_reach(ctx, *inventory)) {
+            static const auto breath = items::by_name("minecraft:dragon_breath");
+            if (!breath) return std::unexpected(ErrorCode::not_usable);
+            auto fill = plan_collection(ctx, use, contracts::block_of(inventory->avatar->position),
+                                        contracts::ContainerUse::bottle_breath, {*breath, 1});
+            if (!fill) return std::unexpected(fill.error());
+            return [&ctx, use, id = *cloud, apply = std::move(*fill)] {
+                auto& area = ctx.entity(id)->area_cloud();
+                area.radius = std::max(0.f, area.radius - .5f);
+                apply();
+                statistics::item(ctx, ctx.player(use.player), statistics::used, items::glass_bottle);
+            };
+        }
+    }
     const auto permitted = [&](BlockPos p) {
         if (!inventory || !inventory->avatar || inventory->avatar->game_mode != 2) return true;
         return c.trace_view && adventure::can_place_on(ctx.bundle(), held, ctx.block(p), ctx.data());
@@ -396,6 +467,7 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
             if (target == beside || !pours(beside)) return std::unexpected(ErrorCode::not_usable);
             target = beside;
         }
+        if (release) return plan_release(ctx, use, held, target);
         if (live) {
             using enum contracts::ContainerUse;
             const auto action = lava ? pour_lava : ctx.dimension() == contracts::DimensionId::the_nether ? evaporate : pour_water;

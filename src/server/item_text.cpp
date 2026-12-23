@@ -141,6 +141,17 @@ std::optional<Tag> normalized(const Tag& value, bool legacy, int depth = 0) {
 }
 } // namespace
 
+protocol::nbt::Tag display_text(const auth::Json& source) {
+    std::size_t budget = 4096;
+    if (const auto raw = json_value(source, budget)) {
+        if (auto text = normalized(*raw, false)) return std::move(*text);
+        // Rich components outside item-name syntax can still carry
+        // translation arguments and nested formatting on an advancement.
+        if (raw->type() == TagType::compound) return *raw;
+    }
+    return Tag::string("");
+}
+
 // The text codec writes content before formatting. This affects /data
 // when several field names occupy the same storage-order bucket.
 Tag text_fields(const Tag& tag) {

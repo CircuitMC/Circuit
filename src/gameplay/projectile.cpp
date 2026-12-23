@@ -1,14 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "guided.hpp"
+#include "campfire_use.hpp"
+#include "projectile_vibration.hpp"
+#include "body_candidates.hpp"
+#include "dragon_hit.hpp"
+#include "dragon_parts.hpp"
+#include "pottery.hpp"
+#include "bell.hpp"
 #include "block_ray.hpp"
+#include "fishing.hpp"
 #include "splash_contact.hpp"
 #include "arrow_target.hpp"
+#include "projectile_contact.hpp"
+#include "firework.hpp"
 #include "animal_internal.hpp"
 #include "cow_breeding.hpp"
-#include "entity_bearing.hpp"
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/items.hpp>
+#include "enderman.hpp"
+#include "creeper_hit.hpp"
+#include "cart.hpp"
 #include "internal.hpp"
+#include "precipitation.hpp"
 #include <circuit/gameplay/physics.hpp>
+#include <algorithm>
 #include <cmath>
 
 // Arrows and snowballs, as both official servers move them (checked against
@@ -32,14 +47,20 @@
 namespace circuit::gameplay::detail {
 namespace {
 using contracts::Vec3;
-constexpr double arrow_gravity = 0.05;
 constexpr double snowball_gravity = 0.03;
 constexpr double bottle_gravity = 0.07;
-constexpr double inset = static_cast<double>(0.05f);
-constexpr std::int32_t arrow_despawn_life = 1200;
 constexpr std::int32_t potion_lifetime = 600;
 
 double sign(double v) { return v > 0.0 ? 1.0 : v < 0.0 ? -1.0 : 0.0; }
+
+using namespace projectile;
+} // namespace
+
+namespace projectile {
+Vec3 embedded_point(Vec3 at, Vec3 velocity) {
+    constexpr double inset = static_cast<double>(0.05f);
+    return {at.x - sign(velocity.x) * inset, at.y - sign(velocity.y) * inset, at.z - sign(velocity.z) * inset};
+}
 
 void moved(RuleContext& ctx, EntityId id, Vec3 start, Vec3 to) {
     if (to == start) return;
@@ -69,9 +90,7 @@ bool touches_blocks(RuleContext& ctx, const physics::Aabb& box) {
             }
     return false;
 }
-} // namespace
 
-namespace {
 // Fire and lava an arrow's box reaches at `at`: at least 160 and 300 ticks
 // of fire; lava only `with_lava`.
 void arrow_in_fire(RuleContext& ctx, Vec3 at, std::int32_t& fire, bool with_lava) {
@@ -80,24 +99,23 @@ void arrow_in_fire(RuleContext& ctx, Vec3 at, std::int32_t& fire, bool with_lava
     if (with_lava && in_lava(ctx, box)) fire = std::max(fire, 300);
 }
 
-// The owner's launch direction is already in the shot. During flight
-// the arrow turns one fifth of the remaining angle, along the short arc.
-void aim(auto& shot, Vec3 velocity) {
-    const auto horizontal = std::hypot(velocity.x, velocity.z);
-    if (horizontal == 0 && velocity.y == 0) return;
-    const auto yaw = arrow_angle(velocity.z, velocity.x);
-    const auto pitch = arrow_angle(horizontal, velocity.y);
-    while (yaw - shot.yaw < -180.f) shot.yaw -= 360.f;
-    while (yaw - shot.yaw >= 180.f) shot.yaw += 360.f;
-    shot.yaw += (yaw - shot.yaw) * 0.2f;
-    shot.pitch += (pitch - shot.pitch) * 0.2f;
+// Both releases rebound arrows, tridents, thrown objects and
+// fireballs from the contact plane. The breeze takes no direct
+// damage and the projectile keeps its previous owner.
+bool deflected(RuleContext& ctx, Entity& shot, EntityId target, float& yaw) {
+    if (!target.value || shot.wind_charge()) return false;
+    const auto* actor = ctx.peek_entity(target);
+    if (!actor || actor->kind != EntityKind::breeze || !actor->mob().health) return false;
+    auto random = own_random(shot);
+    yaw = std::fmod(yaw, 360.f) + 170.f + 20.f * random.next_float();
+    if (!shot.fireball_family() && yaw > 360.f) yaw -= 360.f;
+    keep_random(shot, random);
+    auto& v = shot.velocity;
+    v = {v.x * -.5, v.y * -.5, v.z * -.5};
+    if (!actor->mob().silent)
+        projectile_sound(ctx, TraceKind::breeze_deflect, target, actor->position, 1.f);
+    return true;
 }
-
-struct Contact {
-    double fraction;
-    EntityId animal{};
-    contracts::PlayerKey player{};
-};
 
 std::optional<Contact> nearest_target(RuleContext& ctx, const Entity& arrow, double limit) {
     std::optional<Contact> result;
@@ -108,9 +126,48 @@ std::optional<Contact> nearest_target(RuleContext& ctx, const Entity& arrow, dou
     const auto path = entity_box(arrow).expand_towards(v.x * limit, v.y * limit, v.z * limit);
     const auto low = contracts::block_of({path.min_x - 1, path.min_y - 2, path.min_z - 1});
     const auto high = contracts::block_of({path.max_x + 1, path.max_y + 1, path.max_z + 1});
-    for (auto id : ctx.entities_in_cells(low, high)) {
+    const bool parts = arrow.kind == EntityKind::arrow || arrow.kind == EntityKind::trident ||
+                       arrow.kind == EntityKind::small_fireball || arrow.kind == EntityKind::fireball;
+    for (auto id : body_candidates(ctx, low, high, parts)) {
         const auto* e = ctx.peek_entity(id);
-        if (!e || !animal::accepts_arrow(*e)) continue;
+        if (!e) continue;
+        if (arrow.id == id) continue;
+        const bool missile = e->kind == EntityKind::shulker_bullet && (parts || arrow.directional_projectile() ||
+            arrow.kind == EntityKind::egg || arrow.kind == EntityKind::snowball);
+        if (arrow.kind == EntityKind::fishing_bobber ? !fishing_target(*e) : !missile &&
+            !e->hanging() && e->kind != EntityKind::end_crystal && !(parts && e->kind == EntityKind::ender_dragon) &&
+            !((e->kind == EntityKind::minecart || e->kind == EntityKind::boat) && ctx.bundle().rules->id == contracts::portal_rules) &&
+            !animal::accepts_arrow(*e)) continue;
+        if (arrow.directional_projectile() && !arrow.fireball().left_owner &&
+            arrow.fireball().owner != entity::Uuid{} && arrow.fireball().owner == e->uuid) continue;
+        if (arrow.kind == EntityKind::snowball && arrow.snowball().thrown &&
+            !arrow.snowball().thrown->left_owner && arrow.snowball().caster != entity::Uuid{} &&
+            arrow.snowball().caster == e->uuid) continue;
+        if (arrow.kind == EntityKind::splash && arrow.splash().thrown && !arrow.splash().thrown->left_owner &&
+            arrow.splash().mob_owner() != entity::Uuid{} && arrow.splash().mob_owner() == e->uuid) continue;
+        if (arrow.kind == EntityKind::trident && !arrow.trident().left_owner &&
+            arrow.trident().mob_owner != entity::Uuid{} && arrow.trident().mob_owner == e->uuid) continue;
+        if (arrow.kind == EntityKind::arrow && arrow.arrow().shot) {
+            const auto& shot = *arrow.arrow().shot;
+            if (!shot.left_owner && shot.mob && shot.mob_owner() == e->uuid) continue;
+            const auto& seen = shot.pierced;
+            if (std::ranges::find(seen, id) != seen.end()) continue;
+        }
+        if (e->kind == EntityKind::ender_dragon) {
+            if (!parts || e->dragon().no_ai || e->dragon().health <= 0) continue;
+            const auto limbs = dragon_parts(*e);
+            for (std::size_t i = 0; i < limbs.size(); ++i) {
+                const auto t = arrow_intersection(arrow, limbs[i].box(), margin);
+                // The front planes of the head and neck can coincide.
+                // The axial shot resolves to the neck in both releases.
+                const bool shared = t && i == 1 && *t == limit && result &&
+                                    result->animal == id && result->dragon_part == 1;
+                if (!t || (*t >= limit && !shared)) continue;
+                limit = *t;
+                result = Contact{limit, id, {}, static_cast<std::uint8_t>(i + 1)};
+            }
+            continue;
+        }
         const auto fraction = arrow_intersection(arrow, entity_box(*e), margin);
         if (fraction && *fraction < limit) {
             limit = *fraction;
@@ -122,6 +179,9 @@ std::optional<Contact> nearest_target(RuleContext& ctx, const Entity& arrow, dou
     return result;
 }
 
+} // namespace projectile
+
+namespace {
 // Minecraft Wiki, Egg / Spawning chickens. The stream and the order of
 // draws relative to the first laying timer are Circuit replay choices.
 void hatch(RuleContext& ctx, const Entity& egg, Vec3 impact, int face_axis) {
@@ -203,7 +263,7 @@ void burst(RuleContext& ctx, EntityId id, const Entity& e, Vec3 at, std::uint32_
         const auto owner = e.ender_pearl().thrown->owner;
         ctx.record(TraceKind::pearl_hit, contracts::block_of(at), id.value, owner.hi, owner.lo);
         // Both versions land at the position before the final segment.
-        ctx.land_pearl(owner, e.position, id);
+        if (!e.ender_pearl().thrown->ownerless) ctx.land_pearl(owner, e.position, id);
         return;
     }
     if (e.kind == EntityKind::experience_bottle) return break_bottle(ctx, e, at, kind, face_axis);
@@ -227,10 +287,85 @@ void bounce(Entity& e) {
     e.velocity = {-0.1 * e.velocity.x, -0.1 * e.velocity.y, -0.1 * e.velocity.z};
 }
 
+void clear_piercing(PlayerArrow& shot) {
+    shot.pierce = 0;
+    shot.pierced.clear();
+    shot.pierced_players.clear();
+}
+
+// A lethal hit can insert drops and invalidate entity references. Resolve
+// the projectile again before continuing the same segment. Each successful
+// penetration excludes one more persistent identity from the next search.
+enum class Flight { clear, bounced, escaped, removed };
+
+Flight impacts(RuleContext& ctx, EntityId id, Entity& initial, double limit, Vec3& to) {
+    auto* current = &initial;
+    while (current->arrow().shot) {
+        const auto target = nearest_target(ctx, *current, limit);
+        if (!target) break;
+        const auto t = target->fraction;
+        const auto origin = current->position;
+        const auto v = current->velocity;
+        const Vec3 at{origin.x + t * v.x, origin.y + t * v.y, origin.z + t * v.z};
+        if (deflected(ctx, *current, target->animal, current->arrow().shot->yaw)) {
+            to = at;
+            return Flight::bounced;
+        }
+        const auto& ammo = *current->arrow().shot;
+        vibration::Projectile{current->uuid, ammo.player_owner(), ammo.mob_owner()}.contact(ctx, at);
+        const auto damage = roll_arrow_damage(*current);
+        if (target->animal.value) {
+            const auto action = enderman::projectile(ctx, target->animal);
+            if (action != enderman::Dodge::ordinary) {
+                to = at;
+                if (action == enderman::Dodge::escaped) return Flight::escaped;
+                bounce(*ctx.entity(id));
+                return Flight::bounced;
+            }
+        }
+        std::optional<bool> special;
+        if (target->dragon_part) {
+            if (ctx.peek_entity(target->animal)->dragon().perched())
+                current->arrow().fire = std::max(20, current->arrow().fire);
+            special = damage_dragon(ctx, target->animal, static_cast<float>(damage), target->dragon_part == 1,
+                                    DragonImpact::arrow, ammo.player_owner(), id);
+        } else if (target->animal.value) {
+            const auto* victim = ctx.peek_entity(target->animal);
+            if (victim && (victim->kind == EntityKind::minecart || victim->kind == EntityKind::boat)) {
+                const auto cause = current->arrow().fire > 0 ? cart::Impact::fire : cart::Impact::ordinary;
+                special = cart::damage(ctx, target->animal, static_cast<float>(damage), cause, current);
+            } else if (guided::intercept(ctx, target->animal)) special = true;
+            else special = hit_decoration(ctx, target->animal, ammo.player_owner());
+        }
+        const bool accepted = special ? *special : target->animal.value
+            ? animal::hit_arrow_animal(ctx, *current, target->animal, at, damage)
+            : hit_arrow_player(ctx, *current, target->player, at, damage);
+        current = ctx.entity(id);
+        if (!current) return Flight::removed;
+        if (!accepted) {
+            bounce(*current);
+            to = at;
+            return Flight::bounced;
+        }
+        arrow_impact_sound(ctx, *current, at);
+        auto& shot = *current->arrow().shot;
+        if (!shot.piercing() || shot.pierced.size() + shot.pierced_players.size() >= shot.pierce) {
+            remove(ctx, id, at, RemovalReason::despawned);
+            return Flight::removed;
+        }
+        if (target->animal.value) shot.pierced.push_back(target->animal);
+        else shot.pierced_players.push_back(target->player);
+    }
+    return Flight::clear;
+}
+
 void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
     ++e.tick_count;
     auto& shot = e.arrow().shot;
     if (shot && shot->shake) --shot->shake;
+    // The 769 summon starts with Fire:0s. A dry first turn restores
+    // the ordinary -1s. Water contact below can set it to zero again.
+    if (shot && shot->ownerless) shot->extinguished = false;
     // An arrow inside the collision shape of its cell's block is stuck in it.
     if (const auto cell = contracts::block_of(e.position); !e.arrow().in_ground && ctx.world().contains_y(cell.y)) {
         const auto s = ctx.block(cell);
@@ -238,91 +373,132 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
             for (const auto& b : physics::collision_boxes(s, ctx.bundle().schema.content_release)) {
                 const auto& p = e.position;
                 if (p.x >= cell.x + b.min_x && p.x < cell.x + b.max_x && p.y >= cell.y + b.min_y && p.y < cell.y + b.max_y
-                    && p.z >= cell.z + b.min_z && p.z < cell.z + b.max_z)
+                    && p.z >= cell.z + b.min_z && p.z < cell.z + b.max_z) {
                     e.arrow().in_ground = true;
+                    // Covering a shot does not count as striking the block.
+                    // Only a shot that had already flown starts shaking.
+                    if (shot && shot->has_origin) {
+                        if (shot->launched) shot->shake = 6;
+                        if (ctx.bundle().protocol == 772) e.velocity = {};
+                    }
+                    break;
+                }
             }
     }
     if (e.arrow().in_ground) {
+        if (shot && !shot->has_origin && shot->pierce) clear_piercing(*shot);
         const auto& p = e.position;
         if (!touches_blocks(ctx, physics::Aabb{p.x, p.y, p.z, p.x, p.y, p.z}.inflate(0.06, 0.06, 0.06))) {
             // Its block is gone: it falls from the next tick on.
             e.arrow().in_ground = false;
             e.arrow().life = 0;
+            if (shot && shot->has_origin) {
+                auto random = own_random(e);
+                e.velocity.x *= random.next_float() * 0.2f;
+                e.velocity.y *= random.next_float() * 0.2f;
+                e.velocity.z *= random.next_float() * 0.2f;
+                keep_random(e, random);
+            }
             return;
         }
         arrow_in_fire(ctx, e.position, e.arrow().fire, true);
+        if (shot && shot->has_origin && ctx.bundle().protocol == 769) {
+            shot->extinguished = false;
+            if (water_at(ctx, entity_box(e)).inside) e.arrow().fire = 0;
+        }
+        if (e.arrow().fire > 0 && climate::rain_at(ctx, contracts::block_of(e.position)))
+            e.arrow().fire = ctx.bundle().protocol == 769 ? -1 : 0;
         if (++e.arrow().life >= arrow_despawn_life) {
             remove(ctx, id, e.position, RemovalReason::despawned);
             return;
         }
         // The potion ages only while embedded and continuously loaded.
         // Life survives a reload. Loaded age can also include flight.
-        if (shot && shot->projectile.item == items::tipped_arrow &&
+        if (shot && (shot->projectile.item == items::tipped_arrow || shot->projectile.item == items::arrow) &&
             std::min<std::uint32_t>(e.arrow().life, e.tick_count) == potion_lifetime) {
             const auto* data = ctx.data();
             if (data && data->arrow_effects_of) {
-                const auto result = data->arrow_effects_of(shot->projectile);
+                const auto result = data->arrow_effects_of(shot->effect_item());
                 // Water or a custom tint alone also fades. A bare tipped
                 // item and a completely empty potion patch do not.
                 if (result && result->color.has_value()) {
                     ctx.record(TraceKind::arrow_faded, contracts::block_of(e.position), id.value);
-                    shot->projectile = {};
+                    e.fade_arrow();
                 }
             }
         }
         return;
     }
+    const bool launch = shot && (shot->has_origin ? !shot->launched : e.tick_count == 1);
+    if (shot && shot->has_origin) shot->launched = true;
     if (shot) aim(*shot, e.velocity);
     const bool in_water = water_at(ctx, entity_box(e)).inside;
-    const bool lava_first = ctx.bundle().rules->lava == contracts::LavaContact::after_move;
-    // After the move: fire, lava on 1.21.8, the count, lava on 1.21.4.
-    const auto burn = [&](Vec3 at) {
-        arrow_in_fire(ctx, at, e.arrow().fire, lava_first);
-        if (e.arrow().fire > 0) --e.arrow().fire;
-        if (!lava_first && in_lava(ctx, physics::box_at(at, 0.5, 0.5))) e.arrow().fire = std::max(e.arrow().fire, 300);
-    };
     const auto start = e.position;
     Vec3 to{start.x + e.velocity.x, start.y + e.velocity.y, start.z + e.velocity.z};
     const auto hit = first_block(ctx, start, to, RayPurpose::projectile);
-    const auto target = shot ? nearest_target(ctx, e, hit ? hit->fraction : 1.0) : std::nullopt;
-    if (target) {
-        const auto t = target->fraction;
-        const Vec3 at{start.x + t * e.velocity.x, start.y + t * e.velocity.y, start.z + t * e.velocity.z};
-        const auto damage = roll_arrow_damage(e);
-        const bool accepted = target->animal.value
-            ? animal::hit_arrow_animal(ctx, e, target->animal, at, damage)
-            : hit_arrow_player(ctx, e, target->player, at, damage);
-        if (accepted) {
-            // Lethal hits may have spawned drops. Resolve the arrow again.
-            if (const auto* live = ctx.peek_entity(id)) arrow_impact_sound(ctx, *live, at);
-            remove(ctx, id, at, RemovalReason::despawned);
-            return;
+    if (launch)
+        vibration::Projectile{e.uuid, shot->player_owner(), shot->mob_owner()}.launch(ctx, hit ? hit->at : to);
+    const auto result = impacts(ctx, id, e, hit ? hit->fraction : 1.0, to);
+    if (result == Flight::removed) return;
+    auto& live = *ctx.entity(id);
+    auto& active = live.arrow().shot;
+    const bool lava_first = ctx.bundle().rules->lava == contracts::LavaContact::after_move;
+    // After the move: fire, lava on 1.21.8, the count, lava on 1.21.4.
+    const auto burn = [&](Vec3 at) {
+        arrow_in_fire(ctx, at, live.arrow().fire, lava_first);
+        if (live.arrow().fire > 0 && active) active->extinguished = false;
+        if (live.arrow().fire > 0) --live.arrow().fire;
+        if (!lava_first && in_lava(ctx, physics::box_at(at, 0.5, 0.5))) {
+            live.arrow().fire = std::max(live.arrow().fire, 300);
+            if (active) active->extinguished = false;
         }
-        bounce(e);
-        to = at;
-    } else if (hit) {
-        const Vec3 at{hit->at.x - sign(e.velocity.x) * inset, hit->at.y - sign(e.velocity.y) * inset, hit->at.z - sign(e.velocity.z) * inset};
-        e.velocity = {};
-        e.arrow().in_ground = true;
-        e.arrow().life = 0;
-        if (shot) {
-            shot->critical = false;
-            shot->shake = 7;
-            arrow_impact_sound(ctx, e, at);
+        if (live.arrow().fire > 0 && climate::rain_at(ctx, contracts::block_of(at)))
+            live.arrow().fire = ctx.bundle().protocol == 769 ? -1 : 0;
+        if (active && active->has_origin && ctx.bundle().protocol == 769 &&
+            water_at(ctx, physics::box_at(at, 0.5, 0.5)).inside) {
+            live.arrow().fire = 0;
+            active->extinguished = true;
         }
-        const bool burning = e.arrow().fire > 0;
+    };
+    if (result == Flight::clear && hit) {
+        if (active) vibration::Projectile{live.uuid, active->player_owner(), active->mob_owner()}.hit(ctx, hit->block);
+        const Vec3 at = embedded_point(hit->at, live.velocity);
+        bell::impact(ctx, hit->block, hit->at, hit->axis, live.velocity);
+        const bool pot = ctx.bundle().rules->id == contracts::portal_rules && is_decorated_pot(ctx.block(hit->block));
+        live.velocity = {};
+        live.arrow().in_ground = true;
+        live.arrow().life = 0;
+        if (active) {
+            clear_piercing(*active);
+            active->critical = false;
+            active->shake = 7;
+            if (!pot) arrow_impact_sound(ctx, live, at);
+            if (active->has_origin) {
+                active->last_impact = ctx.block(hit->block);
+                active->recorded_air = false;
+            }
+        }
+        const bool burning = live.arrow().fire > 0;
         burn(at);
+        // A shattering pot can grow the entity store. Reacquire the
+        // projectile after drops, before playing the impact sound.
+        if (pot) {
+            pottery::shatter(ctx, hit->block);
+            auto* projectile = ctx.entity(id);
+            if (projectile && projectile->arrow().shot) arrow_impact_sound(ctx, *projectile, at);
+        }
         moved(ctx, id, start, at);
         if (burning && is_tnt(ctx.block(hit->block))) prime_by_fire(ctx, hit->block);
+        else if (burning) camp::ignite(ctx, hit->block, ctx.block(hit->block));
         target_hit(ctx, hit->block, hit->at, hit->axis, true);
         dripleaf_hit(ctx, hit->block);
         return;
     }
     const double drag = in_water ? static_cast<double>(0.6f) : static_cast<double>(0.99f);
-    e.velocity = {e.velocity.x * drag, e.velocity.y * drag - arrow_gravity, e.velocity.z * drag};
+    live.velocity = {live.velocity.x * drag, live.velocity.y * drag - arrow_gravity, live.velocity.z * drag};
     burn(to);
     // Water it ends the tick in puts it out.
-    if (e.arrow().fire > 0 && water_at(ctx, physics::box_at(to, 0.5, 0.5)).inside) e.arrow().fire = 0;
+    if (live.arrow().fire > 0 && water_at(ctx, physics::box_at(to, 0.5, 0.5)).inside) live.arrow().fire = 0;
     moved(ctx, id, start, to);
 }
 } // namespace
@@ -331,18 +507,86 @@ void run_arrow(RuleContext& ctx, EntityId id, Entity& e) {
     step_arrow(ctx, id, e);
     // Where it is now, flying or stuck, it presses plates and wooden buttons.
     if (const auto* arrow = ctx.peek_entity(id)) {
-        if (const auto& shot = arrow->arrow().shot; shot && !shot->left_owner) {
-            const auto owner = ctx.presence_of(shot->owner);
-            if (!owner || !entity_box(*arrow).intersects(player::body(owner->position, ctx.player_pose(shot->owner))))
-                ctx.entity(id)->arrow().shot->left_owner = true;
+        if (const auto& shot = arrow->arrow().shot; shot && !shot->left_owner && (!shot->has_origin || shot->launched)) {
+            bool inside{};
+            if (shot->mob) {
+                const auto* owner = ctx.find_archer(shot->mob_owner());
+                inside = owner && entity_box(*arrow).intersects(entity_box(*owner));
+            } else if (!shot->ownerless) {
+                const auto key = shot->player_owner();
+                const auto owner = ctx.presence_of(key);
+                inside = owner && entity_box(*arrow).intersects(player::body(owner->position, ctx.player_pose(key)));
+            }
+            if (!inside) ctx.entity(id)->arrow().shot->left_owner = true;
         }
         entity_inside(ctx, *arrow);
     }
 }
 
+void run_firework(RuleContext& ctx, EntityId id, Entity& e) {
+    ++e.tick_count;
+    auto& rocket = e.rocket();
+    const auto start = e.position;
+    auto pos = start;
+    bool collision = false;
+    std::optional<BlockPos> obstacle;
+    if (rocket.attached) {
+        pos = carry_rocket(ctx, e);
+    } else {
+        if (!rocket.angled) {
+            const auto limit = [](double value) { return std::clamp(value, -max_entity_speed, max_entity_speed); };
+            e.velocity = {limit(1.15 * e.velocity.x), limit(e.velocity.y + .04), limit(1.15 * e.velocity.z)};
+        }
+        const auto v = e.velocity;
+        const Vec3 end{start.x + v.x, start.y + v.y, start.z + v.z};
+        const auto wall = first_block(ctx, start, end, RayPurpose::projectile);
+        const auto target = nearest_target(ctx, e, wall ? wall->fraction : 1.);
+        auto clipped = v;
+        // A rocket keeps its motion even while its box is stopped by a wall.
+        e.on_ground = move_entity(ctx, pos, clipped, .25, .25, &e);
+        collision = target.has_value() || (wall && rocket.explosions);
+        if (wall && !target) {
+            // An unstarred rocket can remain against the bell for
+            // multiple ticks. The impact precedes its launch sound.
+            bell::impact(ctx, wall->block, wall->at, wall->axis, v);
+            obstacle = wall->block;
+        }
+    }
+    aim(rocket, e.velocity);
+    const bool first = !rocket.life;
+    if (!rocket.flight(ctx.bundle().protocol).launched) vibration::Projectile{e.uuid, rocket.owner}.launch(ctx, pos);
+    const bool expired = ++rocket.life > rocket.lifetime;
+    const bool burst = collision || expired;
+    if (rocket.owner == contracts::PlayerKey{}) rocket.left_owner = true;
+    if (!rocket.left_owner && !rocket.attached) {
+        const auto owner = ctx.presence_of(rocket.owner);
+        if (!owner || !physics::box_at(pos, .25, .25).intersects(player::body(owner->position, ctx.player_pose(rocket.owner))))
+            rocket.left_owner = true;
+    }
+    if (rocket.launch) {
+        const auto protocol = ctx.bundle().protocol;
+        const auto fire = rocket.launch->fire;
+        rocket.set_flight(protocol, {static_cast<std::int16_t>(fire > 0 ? fire - 1 : protocol == 769 ? -1 : 0), true});
+    }
+    moved(ctx, id, start, pos);
+    if (obstacle) pottery::shatter(ctx, *obstacle);
+    // The explosion can spawn loot. Keep the projectile by value while
+    // iterating affected bodies and never retain a mutable world reference.
+    if (burst) {
+        const auto* live = ctx.peek_entity(id);
+        if (!live) return;
+        const Entity snapshot = *live;
+        const auto owner = snapshot.rocket().owner;
+        vibration::offer(ctx, {vibration::Event::explode, pos, {owner.hi, owner.lo}});
+        projectile_sound(ctx, TraceKind::firework_burst, id, pos, 1.f);
+        if (snapshot.rocket().explosions) explode_firework(ctx, snapshot);
+    }
+    if (first) projectile_sound(ctx, TraceKind::firework_launch, id, pos, 1.f);
+    if (burst) remove(ctx, id, pos, RemovalReason::despawned);
+}
 void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
     const bool pearl = e.kind == EntityKind::ender_pearl;
-    if (pearl) {
+    if (pearl && !e.ender_pearl().thrown->ownerless) {
         const auto* inv = ctx.peek_player(e.ender_pearl().thrown->owner);
         if (inv && inv->avatar && inv->avatar->living.dead && ctx.game_rule("enderPearlsVanishOnDeath")) {
             remove(ctx, id, e.position, RemovalReason::despawned);
@@ -362,23 +606,60 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
     const Vec3 to{start.x + e.velocity.x, start.y + e.velocity.y, start.z + e.velocity.z};
     const auto hit = first_block(ctx, start, to, RayPurpose::projectile);
     auto& thrown = throwable_data(e);
+    const auto caster = e.throwable_caster();
+    const bool mob = caster != entity::Uuid{};
     if (thrown) {
+        const bool tracked = mob || (splash && e.splash().lingering);
+        if ((thrown->ownerless || tracked) ? !thrown->launched : e.tick_count == 1)
+            vibration::Projectile{e.uuid, thrown->owner, caster}.launch(ctx, hit ? hit->at : to);
+        if (tracked) {
+            thrown->launched = true;
+            thrown->extinguished = false;
+        }
+        // An explicit unowned throw has no launch body to exclude. The
+        // history is visible even when the very first segment hits.
+        if (thrown->ownerless) {
+            thrown->launched = thrown->left_owner = true;
+            thrown->extinguished = false;
+        }
         if (const auto target = nearest_target(ctx, e, hit ? hit->fraction : 1.0)) {
             const auto t = target->fraction;
             const Vec3 at{start.x + t * e.velocity.x, start.y + t * e.velocity.y, start.z + t * e.velocity.z};
+            if (deflected(ctx, e, target->animal, thrown->yaw)) {
+                moved(ctx, id, start, at);
+                return;
+            }
+            vibration::Projectile{e.uuid, thrown->owner, caster}.contact(ctx, at);
             if (splash) {
                 break_splash(ctx, e, at, target->animal, target->player, nullptr);
             } else {
-                if (target->animal.value && !bottle) animal::hit_snowball_animal(ctx, e, target->animal, at);
-                burst(ctx, id, e, at, target->animal.value ? 1 : 2);
+                if (target->animal.value && !bottle) {
+                    const auto* victim = ctx.peek_entity(target->animal);
+                    if (victim && (victim->kind == EntityKind::minecart || victim->kind == EntityKind::boat))
+                        cart::damage(ctx, target->animal, 0.f, cart::Impact::ordinary);
+                    else if (!guided::intercept(ctx, target->animal) &&
+                             !hit_decoration(ctx, target->animal, thrown->owner).has_value() &&
+                             enderman::projectile(ctx, target->animal) == enderman::Dodge::ordinary)
+                        animal::hit_snowball_animal(ctx, e, target->animal, at);
+                }
+                const auto* live = ctx.peek_entity(id);
+                if (!live) return;
+                burst(ctx, id, *live, at, target->animal.value ? 1 : 2);
             }
             remove(ctx, id, at, RemovalReason::despawned);
             return;
         }
     }
     if (hit) {
+        if (thrown) vibration::Projectile{e.uuid, thrown->owner, caster}.hit(ctx, hit->block);
+        bell::impact(ctx, hit->block, hit->at, hit->axis, e.velocity);
         if (splash) break_splash(ctx, e, hit->at, {}, {}, &*hit);
-        else if (thrown) burst(ctx, id, e, hit->at, 0, hit->axis);
+        else if (!pearl && !bottle && is_decorated_pot(ctx.block(hit->block)) &&
+                 ctx.bundle().rules->id == contracts::portal_rules) {
+            const bool report = thrown.has_value();
+            pottery::shatter(ctx, hit->block);
+            if (report) burst(ctx, id, *ctx.entity(id), hit->at, 0, hit->axis);
+        } else if (thrown) burst(ctx, id, e, hit->at, 0, hit->axis);
         moved(ctx, id, start, hit->at);
         target_hit(ctx, hit->block, hit->at, hit->axis, false);
         dripleaf_hit(ctx, hit->block);
@@ -391,7 +672,11 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
     moved(ctx, id, start, to);
     if (const auto* ball = ctx.peek_entity(id)) {
         const auto& shot = throwable_data(*ball);
-        if (shot && !shot->left_owner) {
+        if (shot && !shot->left_owner && mob) {
+            const auto* shooter = ctx.find_leash_holder(caster);
+            if (!shooter || !entity_box(*ball).intersects(entity_box(*shooter)))
+                throwable_data(*ctx.entity(id))->left_owner = true;
+        } else if (shot && !shot->left_owner) {
             const auto owner = ctx.presence_of(shot->owner);
             if (!owner || !entity_box(*ball).intersects(player::body(owner->position, ctx.player_pose(shot->owner))))
                 throwable_data(*ctx.entity(id))->left_owner = true;
@@ -407,7 +692,7 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
             const auto column = contracts::chunk_of(contracts::block_of(live->position));
             if (column != contracts::chunk_of(contracts::block_of(start))) flight.ticket_delay = 0;
             else if (flight.ticket_delay) --flight.ticket_delay;
-            if (!flight.ticket_delay) {
+            if (!flight.thrown->ownerless && !flight.ticket_delay) {
                 // The owner may be in another level. The ticket belongs
                 // to the pearl's level and stays behind after departure.
                 const auto* inv = ctx.peek_player(flight.thrown->owner);

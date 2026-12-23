@@ -101,49 +101,142 @@ server::Wire::MapPatch patch(const std::vector<std::uint8_t>& data, const std::v
 } // namespace
 
 void Sessions::maps(const runtime::Engine& engine, net::Outbox& out) {
-    std::map<int, std::vector<net::ConnId>> holders;
+    using Marker = gameplay::MapMarker;
+    struct Audience {
+        std::map<net::ConnId, bool> peers; // true for inventory holders
+        std::map<EntityView::Target, std::pair<BlockPos, Direction>> frames;
+        std::vector<const ComponentPatch*> decorations;
+    };
+    std::map<int, Audience> holders;
+    const auto& codec = wire_.components();
+    const auto decoration = codec.type_id("map_decorations");
+    auto present = [&](const ItemStack& item, net::ConnId id, bool carried) -> Audience* {
+        if (item.item != gameplay::items::filled_map || item.empty()) return nullptr;
+        const auto number = codec.varint_of(item.components, "map_id");
+        if (!number || *number < 0) return nullptr;
+        auto& group = holders[*number];
+        group.peers.try_emplace(id, carried);
+        if (decoration && std::ranges::any_of(item.components.added(),
+            [&](const auto& part) { return part.type == *decoration; }))
+            group.decorations.push_back(&item.components);
+        return &group;
+    };
+    for (const auto& [id, client] : clients_)
+        for (const auto& item : client.items) present(item, id, true);
+    view_.map_frames([&](net::ConnId id, EntityView::Target target, BlockPos p, Direction d, const ItemStack& item) {
+        if (!clients_.contains(id)) return;
+        if (auto* group = present(item, id, false))
+            group->frames.try_emplace(target, p, d);
+    });
     for (auto& [id, c] : clients_) {
-        std::set<int> carried;
-        for (const auto& item : c.items)
-            if (item.item == gameplay::items::filled_map && !item.empty())
-                if (const auto map = wire_.components().varint_of(item.components, "map_id")) carried.insert(*map);
-        for (int n : carried) holders[n].push_back(id);
-        // Moving a map to a crafting slot or the cursor does not clear
-        // the client's map data. Bound inactive snapshots per peer.
+        // Moving the item to a crafting slot or the cursor retains the
+        // snapshot. A nearby frame can also keep it active without a slot.
         for (auto i = c.maps.begin(); c.maps.size() > 128 && i != c.maps.end();) {
-            if (carried.contains(i->first)) ++i;
+            const auto entry = holders.find(i->first);
+            if (entry != holders.end() && entry->second.peers.contains(id)) ++i;
             else i = c.maps.erase(i);
         }
     }
     for (const auto& [n, audience] : holders) {
         const auto* map = engine.map(n);
         if (!map) continue;
-        std::vector<gameplay::MapMarker> markers;
-        if (projects(map->dimension)) {
-            for (const auto id : audience) {
+        std::vector<std::pair<MapKey, Marker>> live;
+        const bool ceiling = map->dimension == DimensionId::the_nether;
+        const auto heading = ceiling ? gameplay::ceiling_heading(engine.globals().day_time) : std::uint8_t{};
+        if (projects(map->dimension) && map->tracking_position) {
+            for (const auto& [id, carried] : audience.peers) {
+                if (!carried) continue;
                 const auto& health = clients_.at(id).health;
                 if (health && std::get<0>(*health) <= 0) continue;
                 const auto& p = players_.at(id);
                 if (p.dimension != map->dimension) continue;
-                if (auto marker = gameplay::player_marker_on(*map, p.position.x, p.position.z, p.yaw)) markers.push_back(*marker);
+                if (auto marker = gameplay::player_marker_on(*map, p.position.x, p.position.z, p.yaw)) {
+                    if (ceiling && marker->type == gameplay::player_marker) marker->direction = heading;
+                    live.emplace_back(id, *marker);
+                }
+            }
+            std::set<BlockPos> active;
+            for (const auto& [target, frame] : audience.frames) {
+                if (target.first != map->dimension) continue;
+                const auto& [p, face] = frame;
+                const auto angle = face == Direction::south ? 0.f : face == Direction::west ? 90.f :
+                                   face == Direction::north ? 180.f : 270.f;
+                if (auto m = gameplay::positioned_marker(*map, gameplay::frame_marker, p.x, p.z, angle)) {
+                    if (ceiling) {
+                        const auto saved = std::ranges::find(map->frames, p, &gameplay::MapFrame::pos);
+                        m->direction = saved != map->frames.end() && saved->facing < 16 ? saved->facing : heading;
+                    }
+                    if (active.insert(p).second) live.emplace_back(std::pair{p, true}, *m);
+                }
+            }
+            for (const auto& frame : map->frames) {
+                if (active.contains(frame.pos)) continue;
+                if (auto m = gameplay::positioned_marker(*map, gameplay::frame_marker,
+                        frame.pos.x, frame.pos.z, static_cast<float>(frame.angle))) {
+                    if (ceiling && frame.facing < 16) m->direction = frame.facing;
+                    live.emplace_back(std::pair{frame.pos, true}, *m);
+                }
             }
         }
-        // A carried map retains its pixels across a transfer. Remove old
-        // markers as soon as this observer leaves the mapped dimension.
-        const std::vector<gameplay::MapMarker> hidden;
-        for (const auto id : audience) {
+        // A decoration on a stack is inserted once by its NBT key. It
+        // remains on the map when a plain copy takes the stack's place.
+        if (projects(map->dimension)) {
+            for (const auto& pin : map->banners) {
+                if (auto mark = gameplay::positioned_marker(*map, 10 + pin.dye, pin.pos.x + .5, pin.pos.z + .5, 180.f)) {
+                    mark->direction = pin.facing;
+                    mark->label = pin.label;
+                    live.emplace_back(std::pair{pin.pos, false}, std::move(*mark));
+                }
+            }
+        }
+        auto& chart = chart_marks_[n];
+        for (const auto* patch : audience.decorations) {
+            if (*patch == chart.last) continue;
+            for (const auto& item : codec.map_points(*patch)) {
+                const auto type = gameplay::decoration_type(item.type);
+                if (!type || chart.pins.contains(item.key)) continue;
+                auto pin = gameplay::positioned_marker(*map, *type, item.x, item.z, item.rotation);
+                if (pin) {
+                    if (ceiling) pin->direction = heading;
+                    chart.pins.insert(item.key);
+                    live.emplace_back(item.key, *pin);
+                }
+            }
+            chart.last = *patch;
+        }
+        std::map<MapKey, std::size_t> positions;
+        for (std::size_t i = 0; i < live.size(); ++i) positions.emplace(live[i].first, i);
+        std::erase_if(chart.entries, [&](const auto& entry) {
+            return !std::holds_alternative<std::string>(entry.first) && !positions.contains(entry.first);
+        });
+        for (auto& entry : chart.entries) {
+            if (std::holds_alternative<std::string>(entry.first)) continue;
+            const auto it = positions.find(entry.first);
+            entry.second = live[it->second].second;
+            positions.erase(it);
+        }
+        for (auto& e : live) if (positions.contains(e.first)) chart.entries.push_back(std::move(e));
+        std::vector<Marker> markers;
+        for (const auto& e : chart.entries) markers.push_back(e.second);
+        const std::vector<Marker> hidden;
+        for (const auto& [id, carried] : audience.peers) {
             const auto& visible = players_.at(id).dimension == map->dimension ? markers : hidden;
             auto& sent = clients_.at(id).maps[n];
             const auto delta = patch(map->colors, sent.colors);
             const bool moved = sent.colors.empty() || visible != sent.markers;
             if (!moved && !delta.columns) continue;
-            std::optional<std::span<const gameplay::MapMarker>> which;
+            std::optional<std::span<const Marker>> which;
             if (moved) which = visible;
             out.send(id, wire_.map_item_data(n, map->scale, map->locked, which, delta));
             if (moved) sent.markers = visible;
             if (delta.columns) sent.colors = map->colors;
         }
     }
+    std::erase_if(chart_marks_, [&](const auto& e) {
+        return !holders.contains(e.first) && std::ranges::none_of(clients_, [&](const auto& entry) {
+            return entry.second.maps.contains(e.first);
+        });
+    });
 }
 
 } // namespace circuit::view

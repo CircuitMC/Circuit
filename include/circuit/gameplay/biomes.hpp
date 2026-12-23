@@ -2,10 +2,12 @@
 #pragma once
 #include <circuit/contracts/ids.hpp>
 #include <circuit/contracts/version.hpp>
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -17,32 +19,45 @@ namespace circuit::gameplay {
 // order. A column-local preference must never leak across chunk boundaries.
 enum class ClimateTies : std::uint8_t { declaration, column };
 
-// Immutable overworld biome source. Entries are local palette indices, not
+// Immutable biome source for one dimension. Entries are local palette indices, not
 // network identifiers. One cell covers 4 by 4 by 4 blocks. Each section
 // holds 64 cells in Y, Z, X order, from the bottom of the column upwards.
 class BiomeField {
 public:
     using Cells = std::vector<std::uint8_t>;
     using Sample = std::function<Cells(contracts::ChunkPos)>;
+    // A point query may decline when a tied cell needs column history.
+    using Point = std::function<std::optional<std::uint8_t>(contracts::BlockPos)>;
     using Handle = std::shared_ptr<const BiomeField>;
 
     // The caller resolves every name against the selected release.
     [[nodiscard]] static std::expected<Handle, std::string> create(
         const contracts::VersionBundle& bundle, std::uint64_t seed, std::span<const std::string> names, Sample sample,
-        ClimateTies ties = ClimateTies::declaration);
+        ClimateTies ties = ClimateTies::declaration, Point point = {});
     [[nodiscard]] bool matches(const contracts::VersionBundle& bundle, std::uint64_t seed) const noexcept;
     [[nodiscard]] std::span<const std::string> palette() const noexcept { return names_; }
     [[nodiscard]] std::string_view release() const noexcept { return version_; }
     [[nodiscard]] ClimateTies climate_ties() const noexcept { return ties_; }
     [[nodiscard]] Cells column(contracts::ChunkPos pos) const;
+    [[nodiscard]] std::uint8_t cell(contracts::ChunkPos pos, std::size_t index) const;
+    // A missing dimension keeps its own vanilla fallback. Do not use the
+    // primary field at the same coordinates in a different dimension.
+    [[nodiscard]] static Handle select(const Handle& root, contracts::DimensionId level) noexcept {
+        if (!root || !contracts::valid_dimension(static_cast<std::uint8_t>(level))) return {};
+        if (level == contracts::DimensionId::overworld) return root;
+        return root->others_[static_cast<std::size_t>(level) - 1];
+    }
 
 private:
+    friend class Terrain;
+    std::array<Handle, contracts::dimension_count - 1> others_;
     BiomeField() = default;
     std::string version_;
     std::uint64_t seed_{};
     contracts::WorldShape shape_{};
     std::vector<std::string> names_;
     Sample sample_;
+    Point point_;
     ClimateTies ties_{};
 };
 

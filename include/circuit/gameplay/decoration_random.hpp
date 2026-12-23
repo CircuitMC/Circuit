@@ -14,11 +14,15 @@ inline RandomSequence source(std::uint64_t seed) noexcept {
     return RandomSequence::create(std::bit_cast<std::int64_t>(seed), {}, {0, true, false});
 }
 
-inline std::uint64_t weight(RandomSequence& rng) noexcept {
+inline std::uint64_t long_word(RandomSequence& rng) noexcept {
     const auto high = rng.next_long() & 0xffffffff00000000ull;
     const auto low = static_cast<std::uint32_t>(rng.next_long() >> 32);
     // The second word is signed. Addition can borrow from the high word.
-    return (high + static_cast<std::uint64_t>(std::bit_cast<std::int32_t>(low))) | 1;
+    return high + static_cast<std::uint64_t>(std::bit_cast<std::int32_t>(low));
+}
+
+inline std::uint64_t weight(RandomSequence& rng) noexcept {
+    return long_word(rng) | 1;
 }
 
 inline std::uint32_t draw(RandomSequence& rng, std::uint32_t bound) noexcept {

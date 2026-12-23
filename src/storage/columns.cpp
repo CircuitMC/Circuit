@@ -3,7 +3,9 @@
 #include "column_writes.hpp"
 #include "checkpoint_format.hpp"
 #include "flat_columns.hpp"
+#include "structure_rows.hpp"
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <circuit/contracts/version.hpp>
 #include <circuit/protocol/codec.hpp>
@@ -24,9 +26,18 @@ using gameplay::LevelDump;
 constexpr std::string_view generation_magic = "CIRCGEN";
 constexpr std::uint8_t original = 1, with_awaiting = 2, with_leaves = 8, with_settled_leaves = 10;
 constexpr std::uint8_t with_spatial_leaves = 11, with_empty_dimensions = 12;
-constexpr std::uint8_t with_spatial_fluids = 13;
+constexpr std::uint8_t with_spatial_fluids = 13, with_residents = 14;
+constexpr std::uint8_t with_dimension_terrain = 15, with_dimension_state = 16;
+constexpr std::uint8_t with_spatial_flow = 17, with_initial_objects = 18, with_structures = 19;
+constexpr std::uint8_t with_structure_objects = 20;
+bool inline_dimensions(std::uint8_t version) {
+    return version == with_empty_dimensions || version == with_dimension_terrain || version == with_dimension_state;
+}
+// Bound the extra header work. Later occupied columns still have the
+// original full-file representation when a generation reaches this limit.
+constexpr std::size_t max_residents = FlatRows::max_records;
 bool spatial_overlay(std::uint8_t version) {
-    return version == with_spatial_leaves || version == with_spatial_fluids;
+    return version == with_spatial_leaves || version == with_spatial_fluids || version == with_spatial_flow;
 }
 bool leaf_generation(std::uint8_t version) {
     return version == with_leaves || version == with_settled_leaves || spatial_overlay(version);
@@ -62,7 +73,8 @@ ChunkPos owner(const std::pair<contracts::BlockPos, T>& entry) { return chunk_of
 bool awaiting_first_load(const Checkpoint& c, contracts::DimensionId dimension, const gameplay::Entity& e,
                          const ColumnIndex& columns) {
     const auto pos = owner(e);
-    if (gameplay::animal_species(e.kind) || e.command_summoned_item() || e.has_item_portal_state() || e.item_owner()) return false;
+    if (e.undead_family()) return false;
+    if (gameplay::animal_species(e.kind) || e.command_summoned_item() || e.has_item_portal_state() || e.item_owner() || e.item_thrower()) return false;
     if (!pos || columns.contains({dimension, *pos}) || e.tick_count || e.returns) return false;
     const auto cell = contracts::block_of({e.position.x, 0, e.position.z});
     if (!std::ranges::any_of(contracts::horizontal_directions, [&](auto direction) {
@@ -187,13 +199,28 @@ bool preparation_headroom() {
 #endif
 }
 
+struct LocalCounts {
+    std::size_t entities{}, ticks{};
+    [[nodiscard]] bool present() const { return entities || ticks; }
+};
+struct SecondaryColumn {
+    std::string digest;
+    LocalCounts counts;
+};
+
 struct Payloads {
     ColumnIndex columns;
     CheckpointFormat format;
     std::uint8_t version{original};
-    std::size_t empty_columns{};
+    std::size_t secondary_columns{};
+    std::map<ChunkKey, SecondaryColumn> secondary_digests;
+    LocalCounts secondary_state;
     std::size_t inline_count{};
+    std::size_t residents{};
+    std::size_t objects{};
+    GeneratedOrders orders;
     std::optional<FlatRows> rows;
+    StructureRows structures;
     std::vector<std::string> digests;
     LeafOverlay leaves;
 };
@@ -219,14 +246,20 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
         auto profile = FlatRows::resolve(c, *flat);
         if (!profile) return std::unexpected(profile.error());
         result.rows.emplace(std::move(*profile));
+        if (current && !flat->layers.empty() && flat->structures)
+            (void)result.structures.bind(c, *result.rows, flat->structures);
     }
     for (auto& level : c.state.levels) {
-        if (result.rows && level.dimension == contracts::DimensionId::overworld && !result.rows->ordered(level))
+        const auto secondary = result.rows && current ? result.rows->secondary(level.dimension) : std::nullopt;
+        if (result.rows && (level.dimension == contracts::DimensionId::overworld || secondary) &&
+            !result.rows->ordered(level))
             return std::unexpected("invalid or unsorted flat snapshot");
+        LeafOverlay updates;
+        const auto residents_before = result.secondary_state.entities;
         std::map<ChunkPos, LevelDump> changed;
         if (auto ok = split(c, level, previous, dirty, result.columns, changed); !ok) return std::unexpected(ok.error());
         if (!level.entities.empty() && result.version == original) result.version = with_awaiting;
-        for (const auto& [pos, column] : changed) {
+        for (auto& [pos, column] : changed) {
             if (background && count++ % 32 == 0) {
                 const auto now = std::chrono::steady_clock::now();
                 if (now >= next_check) {
@@ -243,14 +276,55 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
                 visit_lists(column, [](const auto& entries, auto) { return entries.empty(); })) {
                 level.chunks.push_back(column.chunks.front());
                 result.columns.erase({level.dimension, pos});
-                ++result.empty_columns;
+                ++result.secondary_columns;
                 ++result.inline_count;
                 continue;
             }
             std::string digest;
-            if (result.rows && result.inline_count < FlatRows::max_records &&
-                result.rows->matches(column, level.chunks.size() + 1, &digest,
-                                     current ? &result.leaves : nullptr)) {
+            // Charge both caps across all three levels. A column that
+            // would exceed either cap keeps its complete external payload.
+            const LocalCounts local{column.entities.size(), column.ticks.size()};
+            const bool keep_entities = current &&
+                local.entities <= max_residents - result.residents - result.secondary_state.entities;
+            const bool room = result.rows && result.inline_count < FlatRows::max_records &&
+                local.ticks <= LeafOverlay::limit - result.leaves.ticks.size() - result.secondary_state.ticks &&
+                result.rows->fits(result.digests.size() + result.secondary_digests.size() + 1);
+            std::vector<std::uint64_t> orders;
+            auto* keep_orders = current && column.block_entities.size() <= max_residents - result.objects
+                                ? &orders : nullptr;
+            const auto move_entities = [&] {
+                if (!orders.empty()) {
+                    result.objects += orders.size();
+                    result.orders.emplace(ChunkKey{level.dimension, pos}, std::move(orders));
+                }
+                level.entities.insert(level.entities.end(), std::make_move_iterator(column.entities.begin()),
+                                      std::make_move_iterator(column.entities.end()));
+            };
+            if (room && secondary && secondary->matches(column, level.chunks.size() + 1, &digest, &updates, keep_entities, keep_orders)) {
+                level.chunks.push_back(column.chunks.front());
+                result.secondary_digests.emplace(ChunkKey{level.dimension, pos}, SecondaryColumn{std::move(digest), local});
+                result.secondary_state.entities += local.entities;
+                result.secondary_state.ticks += local.ticks;
+                move_entities();
+                result.columns.erase({level.dimension, pos});
+                ++result.secondary_columns;
+                ++result.inline_count;
+                continue;
+            }
+            const auto count_here = level.chunks.size() + 1;
+            const bool selected = flat && flat->structures && level.dimension == contracts::DimensionId::overworld &&
+                                  column.chunks.size() == 1 && column.chunks.front().structures;
+            const bool assembled = room && selected && keep_entities && keep_orders &&
+                result.structures.match(*result.rows, column, count_here);
+            if (assembled) {
+                column.chunks.front().structures = {};
+                for (const auto& [p,object] : column.block_entities) orders.push_back(object.order);
+            }
+            if (assembled || (room && !selected && result.rows->fits(count_here, result.structures.cells()) &&
+                              result.rows->matches(column, count_here, &digest, current ? &result.leaves : nullptr,
+                                                   keep_entities, keep_orders))) {
+                result.residents += local.entities;
+                move_entities();
                 if (!digest.empty()) result.digests.push_back(std::move(digest));
                 // split() already checked ownership against the entire set.
                 // Keep the lifecycle record in the header and no file hash.
@@ -266,11 +340,18 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
             hash = sha256_hex(bytes);
             if (auto ok = store_column(fs, writes, root, hash, bytes, damaged); !ok) return std::unexpected(ok.error());
         }
+        if ((result.residents && level.dimension == contracts::DimensionId::overworld) ||
+            residents_before != result.secondary_state.entities)
+            std::ranges::sort(level.entities, {}, &gameplay::Entity::id);
+        if (!updates.ticks.empty()) level.ticks.swap(updates.ticks);
     }
+    if (result.rows && result.version == static_cast<std::uint8_t>(FlatRows::Kind::rows))
+        result.structures.reduce(c.state.level(contracts::DimensionId::overworld).pending_structures);
     if (auto ok = writes.flush(); !ok) return std::unexpected(ok.error());
     if (result.leaves.settled || !result.leaves.ticks.empty()) {
         if (!result.digests.empty())
-            result.version = result.leaves.has_fluids() ? with_spatial_fluids : with_spatial_leaves;
+            result.version = result.leaves.flowing ? with_spatial_flow :
+                             result.leaves.has_fluids() ? with_spatial_fluids : with_spatial_leaves;
         else result.version = result.leaves.settled ? with_settled_leaves : with_leaves;
         auto& level = c.state.level(contracts::DimensionId::overworld);
         level.blocks.swap(result.leaves.blocks);
@@ -298,10 +379,48 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
     const auto header = encode_header(c, files->format);
     if (const auto ok = decode_header(header, {}); !ok) return std::unexpected(ok.error());
     protocol::Writer w;
-    const auto version = files->empty_columns ? with_empty_dimensions : files->version;
-    w.raw(protocol::as_bytes(generation_magic)).u8(version).i64(static_cast<std::int64_t>(generation)).prefixed_bytes(header);
-    if (files->empty_columns)
-        w.u8(files->version).varint(static_cast<std::int32_t>(files->empty_columns));
+    const auto version = files->secondary_state.present() ? with_dimension_state :
+                         !files->secondary_digests.empty() ? with_dimension_terrain :
+                         files->secondary_columns ? with_empty_dimensions : files->version;
+    const auto wrapper = files->residents ? with_residents : version;
+    const auto inner = files->objects ? with_initial_objects : wrapper;
+    const auto assembled = files->objects ? with_structure_objects : with_structures;
+    w.raw(protocol::as_bytes(generation_magic)).u8(files->structures.empty() ? inner : assembled)
+        .i64(static_cast<std::int64_t>(generation)).prefixed_bytes(header);
+    if (!files->structures.empty()) {
+        if (files->version != static_cast<std::uint8_t>(FlatRows::Kind::rows))
+            return std::unexpected("incompatible compact structure profile");
+        w.u8(inner);
+        files->structures.write(w);
+    }
+    if (files->objects) {
+        w.u8(wrapper).varint(static_cast<std::int32_t>(files->orders.size()));
+        for (const auto& [key, orders] : files->orders) {
+            w.u8(static_cast<std::uint8_t>(key.dimension)).i32(key.pos.x).i32(key.pos.z)
+             .varint(static_cast<std::int32_t>(orders.size()));
+            for (auto order : orders) w.i64(std::bit_cast<std::int64_t>(order));
+        }
+    }
+    if (files->residents) w.u8(version).varint(static_cast<std::int32_t>(files->residents));
+    if (files->secondary_columns)
+        w.u8(files->version).varint(static_cast<std::int32_t>(files->secondary_columns));
+    // One marker per secondary header record in canonical level/column
+    // order. Empty snapshots have no dependency on a generator.
+    if (version == with_dimension_terrain || version == with_dimension_state) {
+        for (const auto& level : c.state.levels) {
+            if (level.dimension == contracts::DimensionId::overworld) continue;
+            for (const auto& chunk : level.chunks) {
+                const auto it = files->secondary_digests.find({level.dimension, chunk.pos});
+                if (it == files->secondary_digests.end()) w.u8(0);
+                else {
+                    w.string(it->second.digest, 64);
+                    if (version == with_dimension_state)
+                        w.varint(static_cast<std::int32_t>(it->second.counts.entities))
+                         .varint(static_cast<std::int32_t>(it->second.counts.ticks));
+                }
+            }
+        }
+    }
     if (leaf_generation(files->version)) {
         w.u8(static_cast<std::uint8_t>(files->rows->kind()));
         if (spatial_overlay(files->version)) w.u8(files->leaves.settled ? 1 : 0);
@@ -318,24 +437,77 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
 std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const Path& root, std::uint64_t generation,
                                                    std::span<const std::byte> bytes, std::int32_t format, ColumnIndex& columns,
                                                    bool& unsupported, std::set<std::string>& damaged,
-                                                   const TerrainLoader& terrain) {
+                                                   const TerrainLoader& terrain, const StructureLoader& structures) {
     protocol::Reader r(bytes);
     const auto magic = r.raw(generation_magic.size());
     auto version = r.u8();
     const auto serial = r.i64();
     if (!magic || !std::ranges::equal(*magic, protocol::as_bytes(generation_magic)) ||
-        !version || (version != with_empty_dimensions && !base_generation(*version))) {
+        !version || (version != with_structure_objects && version != with_structures && version != with_initial_objects && version != with_residents &&
+                     !inline_dimensions(*version) && !base_generation(*version))) {
         unsupported = true;
         return std::unexpected("unsupported generation format");
     }
     // Do not replace a sealed compact generation with a fallback whose
     // data cannot represent the unsupported contents.
-    const bool empty_dimensions = version == with_empty_dimensions;
-    unsupported = empty_dimensions || shared_generation(*version);
+    const bool devices = version == with_structure_objects;
+    const bool assembled = devices || version == with_structures;
+    const bool initial = devices || version == with_initial_objects;
+    unsupported = assembled || initial || version == with_residents || inline_dimensions(*version) || shared_generation(*version);
     if (serial != static_cast<std::int64_t>(generation)) return std::unexpected("generation number mismatch");
     const auto size = r.length(CheckpointLimits{}.max_bytes);
     if (!size) return std::unexpected("invalid world header size");
     const auto header = r.raw(*size);
+    StructureRows structure_rows;
+    if (assembled) {
+        version = r.u8();
+        // The flat start pass does not run on a spatial profile. It
+        // may coexist with residents and empty secondary records.
+        if (!version || (devices ? version != with_initial_objects :
+            (version != with_residents && version != with_empty_dimensions &&
+             version != static_cast<std::uint8_t>(FlatRows::Kind::rows))))
+            return std::unexpected("invalid structure inner layout");
+        if (auto read = structure_rows.read(r); !read) return std::unexpected(read.error());
+    }
+    GeneratedOrders orders;
+    if (initial) {
+        version = r.u8();
+        const auto groups = r.length(FlatRows::max_records, 18);
+        if (!version || (version != with_residents && !inline_dimensions(*version) && !shared_generation(*version)) ||
+            !groups || !*groups) return std::unexpected("invalid generated object index");
+        std::size_t total{};
+        for (std::size_t i = 0; i < *groups; ++i) {
+            const auto dimension = r.u8();
+            const auto x = r.i32(), z = r.i32();
+            const auto count = r.length(max_residents - total, 8);
+            if (!dimension || !contracts::valid_dimension(*dimension) || !x || !z || !count || !*count)
+                return std::unexpected("invalid generated object record");
+            const ChunkKey key{static_cast<contracts::DimensionId>(*dimension), {*x, *z}};
+            if (!orders.empty() && key <= orders.rbegin()->first)
+                return std::unexpected("unsorted generated object index");
+            auto& column = orders[key];
+            total += *count;
+            for (std::size_t n = 0; n < *count; ++n) {
+                const auto value = r.i64();
+                if (!value) return std::unexpected("truncated generated object record");
+                column.push_back(std::bit_cast<std::uint64_t>(*value));
+            }
+        }
+    }
+    const bool residents = version == with_residents;
+    std::size_t remaining{};
+    if (residents) {
+        version = r.u8();
+        const auto count = r.length(max_residents, 0);
+        if (!version || (!inline_dimensions(*version) && !shared_generation(*version)) || !count || !*count)
+            return std::unexpected("invalid resident entity profile");
+        remaining = *count;
+    }
+    const bool dimension_state = version == with_dimension_state;
+    const bool generated_dimensions = version == with_dimension_terrain || dimension_state;
+    const bool empty_dimensions = inline_dimensions(*version);
+    std::vector<SecondaryColumn> secondary_hashes;
+    LocalCounts totals;
     std::size_t empty_count{};
     if (empty_dimensions) {
         version = r.u8();
@@ -345,20 +517,51 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         if (!version || !base_generation(*version) || !count || !*count)
             return std::unexpected("invalid empty dimension profile");
         empty_count = *count;
+        if (generated_dimensions) {
+            if (*count > r.remaining()) return std::unexpected("missing dimension terrain digests");
+            for (std::size_t i = 0; i < *count; ++i) {
+                auto hash = r.string(64);
+                if (!hash || (!hash->empty() && (hash->size() != 64 ||
+                    hash->find_first_not_of("0123456789abcdef") != std::string::npos)))
+                    return std::unexpected("invalid dimension terrain digest");
+                LocalCounts local;
+                if (dimension_state && !hash->empty()) {
+                    const auto entities = r.length(max_residents - remaining - totals.entities, 0);
+                    const auto ticks = r.length(LeafOverlay::limit - totals.ticks, 0);
+                    if (!entities || !ticks) return std::unexpected("invalid secondary column counts");
+                    local = {*entities, *ticks};
+                    totals.entities += local.entities;
+                    totals.ticks += local.ticks;
+                }
+                secondary_hashes.push_back({std::move(*hash), local});
+            }
+        }
     }
+    if (dimension_state && !totals.present()) return std::unexpected("unused secondary column counts");
+    if (assembled && (generated_dimensions || version != static_cast<std::uint8_t>(FlatRows::Kind::rows)))
+        return std::unexpected("structures need plain flat columns");
     const bool shared = shared_generation(*version);
     const auto layout = header ? checkpoint_format(*header) : CheckpointFormat{};
     if (!layout.valid() || layout.base != format) {
         unsupported = true;
         return std::unexpected("generation belongs to another checkpoint format");
     }
+    if (assembled && (!layout.structures || layout.base != player_format))
+        return std::unexpected("missing structure header");
     auto result = decode_header(*header, {}, false, &unsupported);
+    if (assembled) unsupported = true;
     if (!result) return std::unexpected(result.error());
-    unsupported = empty_dimensions || shared || layout.item_portals || layout.cow_activity || layout.item_no_gravity || layout.tick_targets ||
+    unsupported = initial || empty_dimensions || shared || layout.item_portals || layout.cow_activity || layout.item_no_gravity || layout.tick_targets ||
                   layout.scoreboard || layout.bossbars || layout.mobile_cows || layout.boss_order || layout.command_storage ||
-                  layout.sheep_activity || layout.chicken_activity || layout.nether_items || layout.animal_injuries || layout.column_biomes || layout.inhabited_time || layout.player_credit || layout.creature_fire || layout.restored_hurt || layout.animal_attacker || layout.animal_profile || layout.animal_traits || layout.animal_names || layout.endermite_traits || layout.creature_air || layout.fluid_targets ||
-                  layout.walking_injuries || layout.avatar_travel || layout.walking_flock || layout.pigs || layout.food_follow || layout.player_spawn || layout.sheared || layout.grazing || layout.player_sleep || layout.landing || layout.wild || layout.spawners || layout.adventure || layout.default_mode || layout.player_arrows || layout.arrow_injuries || layout.arrow_fire || layout.arrow_ammo || layout.fixed_wounds || layout.animal_effects || layout.item_owners || layout.animal_fractions || layout.wool_colors || layout.snowballs || layout.snow_contact || layout.eggs || layout.chicken_data || layout.animal_levels || layout.bottles || layout.pearls || layout.saved_pearls || layout.endermites || layout.farm_variants || layout.splashes || layout.splash_effects;
+                  layout.sheep_activity || layout.chicken_activity || layout.nether_items || layout.animal_injuries || layout.column_biomes || layout.inhabited_time || layout.player_credit || layout.creature_fire || layout.restored_hurt || layout.animal_attacker || layout.animal_profile || layout.animal_traits || layout.animal_names || layout.endermite_traits || layout.creature_air || layout.fluid_targets || layout.creature_frost || layout.creature_contact || layout.zombies || layout.crossbows || layout.rockets || layout.drowned || layout.arrow_origins || layout.tridents || layout.projectile_tags || layout.ownerless_throws || layout.mob_arrows || layout.skeletons || layout.launch_data || layout.lightning || layout.piglins || layout.fish || layout.creepers || layout.clouds || layout.fishing || layout.undead_effects || layout.undead_traits || layout.mob_spawners ||
+                  layout.structures || layout.root_boats || layout.locator || layout.walk_effects || layout.map_pins || layout.rail_seats || layout.cart_pitch || layout.cart_loot || layout.seeker_eyes || layout.pale_hearts || layout.exhibitions || layout.wall_objects || layout.trader_timer || layout.bee_hives || layout.shoulder_birds || layout.insomnia_timer || layout.golem_throws || layout.guided || layout.hero_prices || layout.invasions || layout.patrol_timer || layout.fangs || layout.pig_rides || layout.tagged_piglins || layout.equipment || layout.merchants || layout.statistics || layout.player_profile || layout.knowledge || layout.decorated_pots || layout.vaults || layout.trials || layout.conduits || layout.programs || layout.gateways || layout.catalysts || layout.minecarts || layout.shriekers || layout.sensors || layout.signs || layout.campfires || layout.husks_and_wither_skeletons || layout.cart_devices || layout.lingering_bottles || layout.boat_hulls || layout.boat_rides || layout.world_spawn || layout.lingering_clouds || layout.forced_modes || layout.small_loot || layout.wide_outputs || layout.command_carts || layout.wind_charges || layout.llama_spit || layout.visual_bolt || layout.undead_archive || layout.leashes || layout.excavations || layout.breezes || layout.ominous_items || layout.infected || layout.villagers || layout.mob_splashes || layout.cats || layout.witches || layout.ghasts || layout.blazes || layout.fireballs || layout.transit || layout.dragons || layout.end_crystals || layout.wardens || layout.endermen || layout.slimes || layout.iron_golems || layout.silverfish || layout.deferred_loot || layout.ground_roams || layout.jukeboxes || layout.item_throwers || layout.spiders || layout.section_order || layout.extra_equipment || layout.spawn_water_ambient || layout.spawn_monsters || layout.walking_injuries || layout.avatar_travel || layout.player_motion || layout.walking_flock || layout.pigs || layout.food_follow || layout.player_spawn || layout.sheared || layout.grazing || layout.player_sleep || layout.landing || layout.wild || layout.spawners || layout.adventure || layout.end_fight || layout.default_mode || layout.player_arrows || layout.arrow_injuries || layout.arrow_fire || layout.arrow_ammo || layout.fixed_wounds || layout.animal_effects || layout.item_owners || layout.animal_fractions || layout.wool_colors || layout.snowballs || layout.snow_contact || layout.eggs || layout.chicken_data || layout.animal_levels || layout.bottles || layout.pearls || layout.saved_pearls || layout.endermites || layout.farm_variants || layout.splashes || layout.splash_effects;
     auto& state = result->state;
+    if (initial && ((!shared && !generated_dimensions) || layout.base != player_format ||
+                    result->rules_id != contracts::portal_rules || !state.entity_namespace))
+        return std::unexpected("incompatible generated objects");
+    if (residents && (!shared || layout.base != player_format || result->rules_id != contracts::portal_rules ||
+                      !state.entity_namespace || remaining > state.level(contracts::DimensionId::overworld).entities.size()))
+        return std::unexpected("incompatible resident entity profile");
     std::optional<FlatRows> rows;
     std::vector<LevelDump::Chunk> compact;
     std::optional<LeafOverlay> canopy;
@@ -368,7 +571,7 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
             const auto inner = r.u8();
             bool settled = *version == with_settled_leaves;
             const bool spatial = spatial_overlay(*version);
-            const bool fluids = *version == with_spatial_fluids;
+            const bool fluids = *version == with_spatial_fluids || *version == with_spatial_flow;
             if (spatial) {
                 const auto flag = r.u8();
                 if (!flag || *flag > 1) return std::unexpected("invalid spatial leaf flag");
@@ -386,8 +589,11 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
             auto& level = state.level(contracts::DimensionId::overworld);
             canopy.emplace();
             canopy->settled = settled;
+            canopy->flowing = *version == with_spatial_flow;
             canopy->blocks.swap(level.blocks);
             canopy->ticks.swap(level.ticks);
+            if (canopy->ticks.size() > LeafOverlay::limit - totals.ticks)
+                return std::unexpected("too many inline ticks across dimensions");
             if (canopy->has_fluids() != fluids)
                 return std::unexpected("fluid tick queue disagrees with generation");
             const auto gaps = r.length(LeafOverlay::limit, 12);
@@ -406,11 +612,26 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         rows.emplace(std::move(*profile));
         compact.swap(state.level(contracts::DimensionId::overworld).chunks);
     }
+    std::optional<StructureCells> assembled_cells;
+    if (assembled) {
+        auto generated = structure_rows.restore(structures, *rows, *result, compact);
+        if (!generated) return std::unexpected(generated.error());
+        assembled_cells.emplace(std::move(*generated));
+    }
+    struct Generated {
+        std::vector<LevelDump::Chunk> chunks;
+        std::vector<std::string> digests;
+        LeafOverlay updates;
+    };
+    std::map<ChunkKey, LocalCounts> expected;
+    std::map<contracts::DimensionId, Generated> generated;
+    std::optional<FlatRows> isolated;
     std::map<contracts::DimensionId, std::vector<LevelDump::Chunk>> empty;
     if (empty_dimensions) {
         if (layout.base != player_format || result->rules_id != contracts::portal_rules ||
             !state.entity_namespace || compact.size() > FlatRows::max_records - empty_count)
             return std::unexpected("incompatible empty dimension profile");
+        std::size_t index{}, samples{};
         for (auto& level : state.levels) {
             if (level.dimension == contracts::DimensionId::overworld || level.chunks.empty()) continue;
             if (level.chunks.size() > empty_count) return std::unexpected("too many empty columns");
@@ -419,15 +640,56 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
                 if (!FlatRows::valid_empty(chunk, state.time) || (previous && chunk.pos <= *previous))
                     return std::unexpected("invalid empty column record");
                 previous = chunk.pos;
+                if (generated_dimensions && !secondary_hashes[index].digest.empty()) {
+                    auto& saved = secondary_hashes[index];
+                    if (saved.counts.present()) expected.emplace(ChunkKey{level.dimension, chunk.pos}, saved.counts);
+                    auto& entry = generated[level.dimension];
+                    entry.chunks.push_back(chunk);
+                    entry.digests.push_back(std::move(saved.digest));
+                    ++samples;
+                } else {
+                    empty[level.dimension].push_back(chunk);
+                }
+                ++index;
             }
             empty_count -= level.chunks.size();
-            empty[level.dimension].swap(level.chunks);
+            level.chunks.clear();
         }
         if (empty_count) return std::unexpected("missing empty column");
+        if (generated_dimensions) {
+            if (!samples) return std::unexpected("missing generated dimension records");
+            // The overworld may have only edited columns or none at all.
+            // In that case no shared overworld profile supplied the sampler.
+            if (!rows) {
+                if (!terrain) return std::unexpected("missing dimension terrain loader");
+                auto source = terrain(*result);
+                if (!source || !*source) return std::unexpected("missing dimension terrain source");
+                FlatColumns policy;
+                policy.terrain = std::move(*source);
+                auto profile = FlatRows::resolve(*result, policy);
+                if (!profile) return std::unexpected(profile.error());
+                isolated.emplace(std::move(*profile));
+            }
+            const auto& root_profile = rows ? *rows : *isolated;
+            if (root_profile.kind() != FlatRows::Kind::biomes || !root_profile.fits(compact.size() + samples))
+                return std::unexpected("incompatible dimension terrain or too many samples");
+        }
     }
     std::map<contracts::DimensionId, std::vector<gameplay::Entity>> awaiting;
     for (auto& level : state.levels) {
-        if (version != original && !level.entities.empty()) awaiting[level.dimension].swap(level.entities);
+        const bool secondary = dimension_state && level.dimension != contracts::DimensionId::overworld;
+        if (secondary && !level.ticks.empty()) {
+            // No tick in the header may borrow a cell from an external
+            // or literal empty column, even at identical coordinates.
+            for (const auto& job : level.ticks) {
+                const auto at = expected.find({level.dimension, owner(job)});
+                if (job.list != contracts::TickList::fluid || at == expected.end() || !at->second.ticks)
+                    return std::unexpected("unexpected secondary fluid update");
+                --at->second.ticks;
+            }
+            generated.at(level.dimension).updates.ticks.swap(level.ticks);
+        }
+        if ((version != original || secondary) && !level.entities.empty()) awaiting[level.dimension].swap(level.entities);
         if (!level.chunks.empty() || !visit_lists(level, [](const auto& list, auto) { return list.empty(); }))
             return std::unexpected("column payload inside world header");
     }
@@ -475,11 +737,20 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     if (r.remaining()) return std::unexpected("trailing generation data");
     if (rows)
         if (auto ok = rows->restore(state.level(contracts::DimensionId::overworld), compact, columns,
-                                    canopy ? &*canopy : nullptr); !ok)
+                                    canopy ? &*canopy : nullptr, &orders,
+                                    assembled_cells ? &*assembled_cells : nullptr); !ok)
             return std::unexpected(ok.error());
     // Wait until the external index has passed its ordering checks.
     // Every saved coordinate must have exactly one owner, including
     // while checking an entity awaiting its first load across a seam.
+    for (auto& [dimension, entry] : generated) {
+        const auto& root_profile = rows ? *rows : *isolated;
+        auto profile = root_profile.secondary(dimension, std::move(entry.digests));
+        if (!profile) return std::unexpected("missing secondary terrain");
+        const auto* updates = entry.updates.ticks.empty() ? nullptr : &entry.updates;
+        if (auto ok = profile->restore(state.level(dimension), entry.chunks, columns, updates, &orders); !ok)
+            return std::unexpected(ok.error());
+    }
     for (const auto& [dimension, records] : empty) {
         auto& chunks = state.level(dimension).chunks;
         for (const auto& chunk : records) {
@@ -488,13 +759,45 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
             chunks.push_back(chunk);
         }
     }
+    if (!orders.empty()) return std::unexpected("unused generated object orders");
+    if (initial) {
+        for (const auto& level : state.levels) {
+            std::set<std::uint64_t> ids;
+            for (const auto& [p, box] : level.block_entities)
+                if (!ids.insert(box.order).second) return std::unexpected("duplicate generated object order");
+        }
+    }
+    bool first_load{};
     for (auto& [dimension, pending] : awaiting) {
         auto& target = state.level(dimension).entities;
         for (auto& e : pending) {
-            if (!awaiting_first_load(*result, dimension, e, columns)) return std::unexpected("invalid awaiting entity");
+            // Only inline columns have an empty index
+            // value here. A reference to a physical column cannot claim
+            // a resident, and a first-load entity must lack an owner.
+            const auto pos = owner(e);
+            const auto it = pos ? columns.find({dimension, *pos}) : columns.end();
+            if (it != columns.end() && it->second.empty()) {
+                if (dimension == contracts::DimensionId::overworld) {
+                    if (!remaining) return std::unexpected("too many resident entities");
+                    --remaining;
+                } else {
+                    const auto at = expected.find(it->first);
+                    if (at == expected.end() || !at->second.entities)
+                        return std::unexpected("unexpected secondary resident");
+                    --at->second.entities;
+                }
+            } else {
+                if (version == original || !awaiting_first_load(*result, dimension, e, columns))
+                    return std::unexpected("invalid awaiting entity");
+                first_load = true;
+            }
             target.push_back(std::move(e));
         }
     }
+    if (version == with_awaiting && !first_load) return std::unexpected("missing awaiting entities");
+    if (remaining) return std::unexpected("missing resident entities");
+    if (std::ranges::any_of(expected, [](const auto& e) { return e.second.present(); }))
+        return std::unexpected("missing secondary column state");
     if (auto ok = check_ids(state); !ok) return std::unexpected(ok.error());
     if (auto ok = complete_snapshot(*result, layout, &unsupported); !ok) return std::unexpected(ok.error());
     if (rows || empty_dimensions) std::erase_if(columns, [](const auto& entry) { return entry.second.empty(); });

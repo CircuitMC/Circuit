@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../support/check.hpp"
+#include <circuit/gameplay/game_data.hpp>
 #include "../../src/server/anvil_experiment.hpp"
 #include "../../src/server/server_data.hpp"
 #include <circuit/protocol/framing.hpp>
@@ -119,6 +120,15 @@ CIRCUIT_TEST("experimental Anvil conversion binds all three profiles to the veri
             TemporaryWorld tmp;
             auto data = server::load_experimental_server_data(version, {jar, {}}, name);
             require(data.has_value(), data ? "" : data.error());
+            if (std::string_view(name) == "trade_rebalance") {
+                const auto& trades = data->game->trades;
+                require(!trades.books.empty() && !trades.equipment.empty() && trades.armor.size() == 36,
+                        "the trade tags and armor providers resolve against this registry");
+                constexpr int master[]{3, 3, 2, 3, 1, 1, 2};
+                for (std::size_t i = 0; i < std::size(master); ++i)
+                    require(trades.common[i].size() == 3 && trades.special[i].size() == 1 &&
+                            trades.special[i][0].level == master[i], "all seven librarian pools have their own master tier");
+            }
             const auto path = tmp.path / "world";
             anvil::ExportOptions options;
             options.flat_layers = {{"minecraft:stone", 4}};
@@ -138,9 +148,19 @@ CIRCUIT_TEST("experimental Anvil conversion binds all three profiles to the veri
             require(!anvil::import_experimental_world(path, version, {}), "unprepared import refused");
             for (const auto key : {"minecartMaxSpeed", "unrecognized"}) {
                 gameplay::WorldDump modified;
-                modified.game_rules[key] = 9;
+                modified.game_rules[key] = std::string_view(name) == "minecart_improvements" ? 1001 : 9;
                 const auto result = anvil::export_experimental_world(modified, version, invalid, *data);
                 require(!result && result.error().contains(key), "unsupported rule cannot be silently lost on export");
+            }
+            if (std::string_view(name) == "minecart_improvements") {
+                for (auto speed : {1, 8, 9, 1000}) {
+                    gameplay::WorldDump modified;
+                    gameplay::set_game_rule(version, modified.game_rules, {"minecartMaxSpeed", speed});
+                    const auto copy = tmp.path / std::to_string(speed);
+                    require(anvil::export_experimental_world(modified, version, copy, *data).has_value(), "save speed");
+                    const auto result = anvil::import_experimental_world(copy, version, *data);
+                    require(result && result->state.game_rules == modified.game_rules, "restore non-default speed");
+                }
             }
             auto incomplete = version;
             incomplete.schema.game_rules = {};
@@ -213,12 +233,14 @@ CIRCUIT_TEST("experimental Anvil import checks the enabled stack and both featur
             require(speed && speed->experimental, "minecart rule available");
             const auto normal = std::to_string(speed->default_value);
             for (auto value : {Tag::string(normal), Tag::string(std::to_string(speed->default_value + 1)),
-                               Tag::string("invalid"), Tag::int_(speed->default_value)}) {
+                               Tag::string("1"), Tag::string("1000"), Tag::string("1001"), Tag::string("0"),
+                               Tag::string("-1"), Tag::string("8x"), Tag::string("invalid"), Tag::int_(speed->default_value)}) {
                 auto level = minecart();
                 auto rules = Tag::compound();
                 rules.set("minecartMaxSpeed", value);
                 level.set("GameRules", std::move(rules));
-                check(std::move(level), value == Tag::string(normal));
+                check(std::move(level), value == Tag::string(normal) || value == Tag::string("1") ||
+                      value == Tag::string("1000") || value == Tag::string(std::to_string(speed->default_value + 1)));
             }
         }
     }

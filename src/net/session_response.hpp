@@ -9,6 +9,8 @@
 namespace circuit::net::session {
 
 using Result = std::expected<Identity, auth::error>;
-pace::task<Result> read_response(pace::tls::stream& stream, std::string_view name);
+using Body = std::expected<std::string, auth::error>;
+pace::task<Body> read_body(pace::tls::stream& stream);
+Result session_profile(std::string_view body, std::string_view name);
 
 } // namespace circuit::net::session

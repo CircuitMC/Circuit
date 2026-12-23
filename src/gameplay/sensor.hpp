@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include "internal.hpp"
+#include <circuit/gameplay/vibration.hpp>
+
+namespace circuit::gameplay::vibration {
+std::uint8_t output(BlockState state, contracts::Direction toward);
+std::uint8_t analog(RuleContext&, BlockPos, BlockState);
+void create(RuleContext&, BlockPos, BlockState);
+void tick(RuleContext&, BlockPos, BlockState);
+void expire(RuleContext&, BlockPos, BlockState);
+bool dampens(BlockState);
+bool occluded(RuleContext&, BlockPos from, BlockPos to);
+void tendrils(RuleContext&, BlockPos sensor, const Signal& signal);
+inline void block(RuleContext& ctx, Event event, BlockPos pos, contracts::PlayerKey source = {}) {
+    offer(ctx, {event, {pos.x + .5, pos.y + .5, pos.z + .5}, {source.hi, source.lo}});
+}
+inline void player_event(RuleContext& ctx, Event event, contracts::Vec3 pos, contracts::PlayerKey source) {
+    offer(ctx, {event, pos, {source.hi, source.lo}});
+}
+} // namespace circuit::gameplay::vibration

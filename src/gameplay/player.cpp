@@ -1,13 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "footsteps.hpp"
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/player.hpp>
 #include "internal.hpp"
+#include "companions.hpp"
+#include "flock.hpp"
+#include "sensor.hpp"
+#include "shrieker.hpp"
+#include "statistics.hpp"
+#include "fish_touch.hpp"
 #include "item_wear.hpp"
 #include "cauldron_contact.hpp"
+#include "rain_contact.hpp"
 #include <circuit/contracts/cauldron_contact.hpp>
 #include "player_internal.hpp"
 #include "fall.hpp"
-#include <circuit/gameplay/food.hpp>
+#include "glide.hpp"
+#include "food.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/rules.hpp>
@@ -25,7 +34,11 @@ std::string_view damage_type(Harm harm) noexcept {
         "minecraft:magic", "minecraft:wither", "minecraft:in_fire", "minecraft:in_fire", "minecraft:on_fire",
         "minecraft:lava", "minecraft:hot_floor", "minecraft:drown", "minecraft:in_wall", "minecraft:cactus",
         "minecraft:freeze", "minecraft:sweet_berry_bush", "minecraft:player_attack", "minecraft:thorns",
-        "minecraft:bad_respawn_point", "minecraft:arrow", "minecraft:ender_pearl", "minecraft:mob_attack"};
+        "minecraft:bad_respawn_point", "minecraft:arrow", "minecraft:ender_pearl", "minecraft:mob_attack",
+        "minecraft:fireworks", "minecraft:trident", "minecraft:lightning_bolt", "minecraft:fly_into_wall",
+        "minecraft:player_explosion", "minecraft:explosion", "minecraft:sonic_boom",
+        "minecraft:fireball", "minecraft:unattributed_fireball", "minecraft:indirect_magic", "minecraft:wind_charge", "minecraft:spit",
+        "minecraft:wither_skull", "minecraft:mob_projectile", "minecraft:indirect_magic"};
     static_assert(std::size(names) == harm_count);
     const auto index = static_cast<unsigned>(harm);
     return index < harm_count ? names[index] : std::string_view{};
@@ -37,8 +50,8 @@ using contracts::ErrorCode;
 using contracts::Result;
 using physics::Aabb;
 constexpr std::uint8_t spectator = 3;
-constexpr std::int32_t crawling = 3, crouching = 5;
-double eye_height(std::int32_t pose) { return pose == crawling ? 0.4 : pose == crouching ? 1.27 : 1.62; }
+constexpr std::int32_t gliding = 1, crawling = 3, spinning = 4, crouching = 5;
+double eye_height(std::int32_t pose) { return pose == gliding || pose == crawling || pose == spinning ? 0.4 : pose == crouching ? 1.27 : 1.62; }
 double horizontal(Vec3 v) { return v.x * v.x + v.z * v.z; }
 bool newer(const RuleContext& ctx) { return ctx.bundle().protocol >= 772; }
 void exhaust(PlayerAvatar& p, float amount) {
@@ -208,15 +221,31 @@ double bonus(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p
     return attributes::value(result);
 }
 
-living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Harm harm, bool direct = false) {
+living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Harm harm,
+                        bool direct = false, std::string_view projectile_owner = {}, LivingSource actor = {}) {
     const auto rule = living::damage_rule(harm);
     living::Defense out{p.game_mode, rule.empty() || ctx.game_rule(rule) != 0};
     const auto* data = ctx.data();
     if (!out.enabled || !data) return out;
     const bool splash = direct && harm == Harm::magic;
-    const auto type = splash ? "minecraft:indirect_magic" : damage_type(harm);
+    const auto type = actor.smash ? "minecraft:mace_smash" :
+                      splash ? "minecraft:indirect_magic" : damage_type(harm);
     enchantments::DamageContext source{type};
-    if (harm == Harm::arrow) source = {type, false, "minecraft:player", "minecraft:player", "minecraft:arrow"};
+    if (harm == Harm::arrow) source = {type, false, "minecraft:player", projectile_owner, "minecraft:arrow"};
+    else if (harm == Harm::trident) source = {type, false, "minecraft:player", projectile_owner, "minecraft:trident"};
+    else if (harm == Harm::fireworks) source = {type, false, "minecraft:player", "minecraft:player", "minecraft:firework_rocket"};
+    else if ((harm == Harm::explosion || harm == Harm::player_explosion) && (projectile_owner == "minecraft:fireball" || projectile_owner == "minecraft:tnt_minecart"))
+        source = {type, false, "minecraft:player", actor.human ? "minecraft:player" : actor.kind, projectile_owner};
+    else if (harm == Harm::explosion || (harm == Harm::player_explosion && projectile_owner == "minecraft:end_crystal"))
+        source = {type, false, "minecraft:player", harm == Harm::explosion ? "" : "minecraft:player", "minecraft:end_crystal"};
+    else if (harm == Harm::fireball || harm == Harm::unattributed_fireball || harm == Harm::dragon_breath ||
+             harm == Harm::wind_charge || harm == Harm::spit || harm == Harm::wither_skull || harm == Harm::mob_projectile)
+        source = {type, false, "minecraft:player", actor.human ? "minecraft:player" : actor.kind,
+                  harm == Harm::dragon_breath ? "minecraft:area_effect_cloud" : projectile_owner};
+    else if (harm == Harm::guardian_ray || (harm == Harm::thorns && !actor.kind.empty() && !actor.human))
+        source = {type, true, "minecraft:player", actor.kind, actor.kind};
+    else if (harm == Harm::sonic_boom) source = {type, true, "minecraft:player", "minecraft:warden", "minecraft:warden"};
+    else if (harm == Harm::player_explosion) source = {type, true, "minecraft:player", "minecraft:creeper", "minecraft:creeper"};
     else if (splash) source = {type, false, "minecraft:player", "minecraft:player", "minecraft:potion"};
     else if (direct) source = {type, true, "minecraft:player", "minecraft:player", "minecraft:player"};
     const bool bypass = std::ranges::binary_search(data->damage_bypassing_enchantments, type);
@@ -233,7 +262,7 @@ living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const Play
 } // namespace
 
 physics::Aabb body(Vec3 feet, std::int32_t pose) noexcept {
-    return physics::box_at(feet, 0.6, pose == crawling ? 0.6 : pose == crouching ? 1.5 : 1.8);
+    return physics::box_at(feet, 0.6, pose == gliding || pose == crawling || pose == spinning ? 0.6 : pose == crouching ? 1.5 : 1.8);
 }
 
 std::int32_t Pose::id() const {
@@ -259,13 +288,17 @@ std::int32_t forced_pose(Vec3 feet, const physics::ShapeAt& shapes) {
     return pose;
 }
 
+static bool climbing(RuleContext& ctx, Vec3 feet) {
+    constexpr std::string_view climbable[]{"ladder", "vine", "scaffolding", "weeping_vines", "weeping_vines_plant",
+                                            "twisting_vines", "twisting_vines_plant", "cave_vines", "cave_vines_plant"};
+    const auto name = name_of(read(ctx, contracts::block_of(feet)));
+    return std::ranges::find(climbable, name) != std::end(climbable);
+}
+
 bool can_crit(RuleContext& ctx, const PlayerAvatar& p) {
     static const auto blindness = effects::id("blindness").value();
     if (p.on_ground || p.fall_distance <= 0 || living::amplifier(p.living, blindness)) return false;
-    constexpr std::string_view climbable[]{"ladder", "vine", "scaffolding", "weeping_vines", "weeping_vines_plant",
-                                            "twisting_vines", "twisting_vines_plant", "cave_vines", "cave_vines_plant"};
-    const auto name = name_of(read(ctx, contracts::block_of(p.position)));
-    return std::ranges::find(climbable, name) == std::end(climbable) && !contact(ctx, p.position).water;
+    return !climbing(ctx, p.position) && !contact(ctx, p.position).water;
 }
 
 // Unbreaking spares individual points. Keep a single traced random use
@@ -297,13 +330,102 @@ std::int32_t wear(RuleContext& ctx, const ItemStack& stack, std::int32_t amount)
 void damage_slot(RuleContext& ctx, PlayerInventory& inv, std::uint8_t slot, std::int32_t amount) {
     auto& stack = inv.slots[slot];
     if (!amount || stack.empty() || !survival_like(inv.avatar->game_mode)) return;
-    const auto limit = items::max_damage(stack);
-    if (limit <= 0) return;
     const auto lost = player::wear(ctx, stack, amount);
-    if (!lost) return;
-    if (stack.damage + lost >= limit) stack = {};
-    else stack.damage = static_cast<std::uint16_t>(stack.damage + lost);
-    detail::record_slot(ctx, inv, slot);
+    const auto item = stack.item;
+    if (item_wear::apply(stack, lost)) {
+        if (stack.empty()) statistics::item(ctx, inv, statistics::broken, item);
+        detail::record_slot(ctx, inv, slot);
+    }
+}
+
+// A missing component and a present component with no effects are
+// distinct. Only the item registry can resolve a modified stack.
+static std::optional<GameData::DeathProtection> protection_of(const GameData* data, const ItemStack& stack) {
+    if (data && data->death_protection_of) return data->death_protection_of(stack);
+    if (stack.item != items::totem_of_undying || !stack.components.empty()) return {};
+    return food::totem();
+}
+
+// A failed trial with a supporting block sends a tentative position
+// followed by the old one. Never publish that trial as a live presence.
+static std::optional<Vec3> landing(RuleContext& ctx, contracts::PlayerKey key, Vec3 origin, float diameter,
+                                   std::vector<Vec3>& rejected) {
+    if (!std::isfinite(diameter) || diameter <= 0) return {};
+    const auto& shape = ctx.world();
+    const auto pose = ctx.player_pose(key);
+    const auto version = ctx.bundle().schema.content_release;
+    const physics::ShapeAt shapes = [&](BlockPos b) { return physics::collision_boxes(read(ctx, b), version); };
+    for (int attempt = 0; attempt < 16; ++attempt) {
+        auto to = ctx.random_draws([&](LevelRandom& r) {
+            const auto offset = [&] { return (r.next_double() - .5) * diameter; };
+            return Vec3{origin.x + offset(), origin.y + offset(), origin.z + offset()};
+        });
+        if (!contracts::within_border(to)) continue;
+        to.y = std::clamp(to.y, static_cast<double>(shape.min_y), static_cast<double>(shape.min_y + shape.height - 1));
+        auto at = contracts::block_of(to);
+        if (!ctx.chunk_generation(contracts::chunk_of(at))) continue;
+        // Drop by whole blocks, retaining the sampled fractional height.
+        while (at.y > shape.min_y && shapes(at.relative(contracts::Direction::down)).empty()) {
+            --at.y;
+            to.y -= 1;
+        }
+        if (at.y <= shape.min_y) continue;
+        const auto area = body(to, pose).deflate(1e-7);
+        bool dry = true;
+        cells(area, [&](BlockPos cell) {
+            if (!dry) return;
+            if (!contracts::within_border(cell) || !ctx.chunk_generation(contracts::chunk_of(cell))) {
+                dry = false;
+                return;
+            }
+            const auto state = read(ctx, cell);
+            if (state.is(BlockType::water) || is_lava(state) || waterlogged_block(state)) dry = false;
+        });
+        if (dry && physics::colliders(area, shapes).empty()) return to;
+        rejected.push_back(to);
+    }
+    return {};
+}
+static bool protect(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm harm) {
+    if (harm == Harm::void_ || harm == Harm::kill || ctx.bundle().rules->id != contracts::portal_rules) return false;
+    const auto main = static_cast<std::uint8_t>(contracts::hotbar_first + p.held);
+    for (auto slot : {main, contracts::offhand_slot}) {
+        auto& stack = inv.slots[slot];
+        if (stack.empty()) continue;
+        auto actions = protection_of(ctx.data(), stack);
+        if (!actions) continue;
+
+        ctx.credit(inv.player, {"minecraft:used_totem", {}, {}, stack});
+        // Charge exactly one hand, even if another would also qualify.
+        // Resolve effects against a live player, before death cleanup.
+        if (!--stack.count) stack = {};
+        detail::record_slot(ctx, inv, slot);
+        p.living.dead = false;
+        p.living.health = 1;
+        food::Protection activation{p.position, {}, {}, p.living.effects};
+        activation.actions.reserve(actions->size());
+        for (auto& action : *actions) {
+            if (!food::apply_action(ctx, p, action)) continue;
+            if (const auto* hop = std::get_if<food::Teleport>(&action)) {
+                auto& rejected = activation.rejected.emplace_back();
+                const auto to = landing(ctx, inv.player, p.position, hop->diameter, rejected);
+                activation.landings.push_back(to);
+                if (to) {
+                    p.position = *to;
+                    p.fall_distance = 0;
+                    p.on_ground = false;
+                    ctx.relocate_player(inv.player, *to);
+                }
+            }
+            activation.actions.push_back(std::move(action));
+        }
+        living::finish_tick(p.living);
+        ctx.record(contracts::TraceKind::death_protection, contracts::block_of(activation.origin),
+                   inv.player.hi, inv.player.lo, slot == contracts::offhand_slot);
+        ctx.attach_protection(std::move(activation));
+        return true;
+    }
+    return false;
 }
 
 static void record_hurt(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Harm harm,
@@ -322,10 +444,59 @@ static void record_hurt(RuleContext& ctx, const PlayerInventory& inv, const Play
 }
 
 living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm harm, float amount, bool direct,
-                double fall_distance, std::optional<BlockPos> source) {
+                double fall_distance, std::optional<BlockPos> source, std::string_view projectile_owner, LivingSource actor) {
     if (p.living.dead) return {};
-    const auto protection = defense(ctx, inv, p, harm, direct);
-    const auto result = living::hurt(p.living, harm, amount, living::equipped(inv.slots, p.held), protection);
+    auto protection = defense(ctx, inv, p, harm, direct, projectile_owner, actor);
+    protection.armor_adjustment = actor.armor_adjustment;
+    auto result = living::hurt(p.living, harm, amount, living::equipped(inv.slots, p.held), protection);
+    if (result.applied && actor.id != entity::Uuid{} && ctx.bundle().rules->id == contracts::portal_rules) {
+        auto& previous = inv.profile.contact;
+        previous.attacker = actor.id;
+        previous.elapsed = 0;
+        if (actor.human) {
+            previous.player = {actor.id.high, actor.id.low};
+            previous.credit = player_credit_ticks;
+        }
+    }
+    if (result.lethal && protect(ctx, inv, p, harm)) result.lethal = false;
+    if (result.applied && inv.shoulder_mask && !inv.shoulder_delay) inv.shoulder_release = true;
+    if (result.applied)
+        vibration::player_event(ctx, result.lethal ? vibration::Event::entity_die : vibration::Event::entity_damage,
+                                p.position, inv.player);
+    if (result.applied && ctx.bundle().rules->id == contracts::portal_rules) {
+        const auto type = actor.smash ? "minecraft:mace_smash" :
+                          direct && harm == Harm::magic ? "minecraft:indirect_magic" : damage_type(harm);
+        const auto source_type = harm == Harm::explosion ? std::string_view{} : actor.human ? std::string_view{"minecraft:player"} :
+                                 actor.kind.empty() ? projectile_owner : actor.kind;
+        const auto projectile = (harm == Harm::explosion || harm == Harm::player_explosion) &&
+                                (projectile_owner == "minecraft:fireball" || projectile_owner == "minecraft:tnt_minecart") ? projectile_owner :
+                                harm == Harm::explosion || (harm == Harm::player_explosion && projectile_owner == "minecraft:end_crystal") ?
+                                    std::string_view{"minecraft:end_crystal"} :
+                                harm == Harm::fireball || harm == Harm::unattributed_fireball || harm == Harm::wind_charge || harm == Harm::spit || harm == Harm::wither_skull || harm == Harm::mob_projectile ? projectile_owner :
+                                harm == Harm::dragon_breath ? std::string_view{"minecraft:area_effect_cloud"} :
+                                harm == Harm::arrow ? std::string_view{"minecraft:arrow"} :
+                                harm == Harm::trident ? std::string_view{"minecraft:trident"} :
+                                harm == Harm::fireworks ? std::string_view{"minecraft:firework_rocket"} :
+                                direct && harm == Harm::magic ? std::string_view{"minecraft:potion"} : source_type;
+        statistics::received(ctx, inv, result.statistics);
+        Criterion event{.trigger = "minecraft:entity_hurt_player", .type = source_type, .direct = projectile,
+                        .damage = type, .dealt = amount, .taken = result.health_lost + result.absorbed};
+        ctx.credit(inv.player, event);
+        if (result.lethal && !source_type.empty()) {
+            statistics::count(ctx, inv, statistics::killed_by, source_type);
+            event.trigger = "minecraft:entity_killed_player";
+            ctx.credit(inv.player, event);
+        }
+        if (actor.human && actor.id != entity::Uuid{inv.player.hi, inv.player.lo}) {
+            const contracts::PlayerKey owner{actor.id.high, actor.id.low};
+            if (result.lethal && ctx.presence_of(owner))
+                statistics::defeat(ctx, ctx.player(owner), "minecraft:player", inv.profile.command_name);
+            event.type = "minecraft:player";
+            event.at = contracts::block_of(p.position);
+            event.target = p.position;
+            ctx.attack_credit({actor.id.high, actor.id.low}, std::move(event), result.lethal);
+        }
+    }
     // Direct attacks carry both identities in their own strike records.
     if (!direct) {
         // Client/drown: landing still sounds to nearby players when the
@@ -335,11 +506,15 @@ living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm ha
     }
     exhaust(p, result.exhaustion);
     if (!result.armor_wear) return result;
+    const auto type = actor.smash ? "minecraft:mace_smash" :
+                          direct && harm == Harm::magic ? "minecraft:indirect_magic" : damage_type(harm);
     for (std::uint8_t slot = 5; slot <= 8; ++slot) {
         auto& piece = inv.slots[slot];
-        if (!equipment::worn_down(piece, 1, result.fire)) continue;
-        const auto after = equipment::worn_down(piece, wear(ctx, piece, result.armor_wear), result.fire);
+        // Test resistance before drawing any Unbreaking samples.
+        if (!equipment::worn_down(piece, 1, ctx, type)) continue;
+        const auto after = equipment::worn_down(piece, wear(ctx, piece, result.armor_wear), false);
         if (!after) continue;
+        if (after->empty()) statistics::item(ctx, inv, statistics::broken, piece.item);
         piece = *after;
         detail::record_slot(ctx, inv, slot);
     }
@@ -379,19 +554,6 @@ void hunger(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
 // A motion-blocking roof or a fluid above the player shelters them.
 // Check the column at the top of the box. If that path is blocked,
 // the path up from their feet is blocked too.
-bool exposed_to_rain(RuleContext& ctx, Vec3 feet, std::int32_t pose) {
-    if (ctx.dimension() != contracts::DimensionId::overworld) return false;
-    auto cell = contracts::block_of({feet.x, body(feet, pose).max_y, feet.z});
-    cell.y = std::max(cell.y, ctx.world().min_y);
-    for (; cell.y < ctx.world().min_y + ctx.world().height; ++cell.y) {
-        const auto b = read(ctx, cell);
-        if (b.is_air()) continue;
-        if (b.is(BlockType::water) || is_lava(b) || waterlogged_block(b) ||
-            !physics::collision_boxes(b, ctx.bundle().schema.content_release).empty()) return false;
-    }
-    return true;
-}
-
 void vessel(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose, bool creative,
             const std::optional<Vec3>& previous) {
     using namespace contracts::cauldron_event;
@@ -426,10 +588,66 @@ void vessel(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose, 
     }
 }
 
+// The server evolves its own vertical velocity while the next client
+// position is pending. A collision resets inertia without changing the
+// reported feet, so a short gap can be crossed repeatedly while idle.
+void vertical_step(RuleContext& ctx, PlayerAvatar& p, Pose pose, const Contact& c) {
+    if (p.on_ground || p.sleeping_at || p.awaiting_credits || c.lava) {
+        p.vertical_motion = 0;
+        return;
+    }
+    double v = p.vertical_motion;
+    if (v != 0) {
+        const physics::ShapeAt shapes = [&](BlockPos b) {
+            return physics::collision_boxes(read(ctx, b), ctx.bundle().schema.content_release);
+        };
+        if (physics::collide(body(p.position, pose.id()), {0, v, 0}, shapes).y != v) v = 0;
+    }
+    static const auto slow = effects::id("slow_falling").value();
+    const double gravity = living::amplifier(p.living, slow) ? .01 : .08;
+    p.vertical_motion = c.water ? v * .8f - gravity / 16 : (v - gravity) * .98f;
+}
+
+// The first frame in water is audible even for a crouching player.
+// Keep it separate from the distance accumulated between step sounds.
+void water_entry(RuleContext& ctx, const PlayerInventory& inv, PlayerAvatar& p, bool wet) {
+    if (wet && !p.stride.wet) vibration::player_event(ctx, vibration::Event::splash, p.position, inv.player);
+    p.stride.wet = wet;
+}
+
+void footsteps(RuleContext& ctx, const PlayerInventory& inv, PlayerAvatar& p, Pose pose, Vec3 delta,
+               bool landed, bool wet) {
+    if (p.game_mode == 3) return;
+    water_entry(ctx, inv, p, wet);
+    if (pose.sneaking) return;
+    auto& stride = p.stride;
+    const auto length = horizontal(delta) + (delta.y != 0 && climbing(ctx, p.position) ? delta.y * delta.y : 0.);
+    stride.distance += .6f * static_cast<float>(std::sqrt(length));
+    // Keep wet/air transitions and the fractional distance if the float
+    // counter would lose single-step precision in a very long session.
+    if (stride.distance >= 0x1p20f) {
+        stride.distance -= 0x1p19f;
+        stride.next = std::max(1, stride.next - (1 << 19));
+    }
+    if (!landed && stride.distance <= stride.next) return;
+    const auto floor = read(ctx, below(p.position));
+    const bool solid = !floor.is_air() && !floor.is_unloaded() && !floor.is(BlockType::water) && !is_lava(floor);
+    const bool quiet = vibration::dampens(floor);
+    if (landed && !wet && !quiet && solid)
+        vibration::player_event(ctx, vibration::Event::hit_ground, p.position, inv.player);
+    if (stride.distance > stride.next && (solid || wet)) {
+        stride.next = static_cast<std::int32_t>(stride.distance) + 1;
+        if (!quiet)
+            vibration::player_event(ctx, solid ? vibration::Event::step : vibration::Event::swim, p.position, inv.player);
+    }
+}
+
 void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose, bool raining,
                  const std::optional<Vec3>& previous) {
     auto& s = p.living;
     const auto c = contact(ctx, p.position, pose.id());
+    if (ctx.bundle().rules->id == contracts::portal_rules) water_entry(ctx, inv, p, c.water);
+    if (!p.glide && ctx.bundle().rules->id == contracts::portal_rules) vertical_step(ctx, p, pose, c);
     const auto burn = [&] {
         const auto b = damage::burn(s.fire_ticks);
         s.fire_ticks = b.ticks;
@@ -471,7 +689,12 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose p
     if (s.dead) return;
     // Client/fire: rain puts the player out after any burn due this
     // tick, as soon as the rain becomes visible.
-    if (raining && s.fire_ticks > 0 && exposed_to_rain(ctx, p.position, pose.id())) s.fire_ticks = damage::not_burning;
+    if (raining && s.fire_ticks > 0) {
+        const auto biome = ctx.biome_at(contracts::block_of(p.position));
+        if (exposed_to_rain(ctx.bundle(), ctx.dimension(), p.position, pose.id(),
+                            [&](BlockPos cell) { return read(ctx, cell); }, biome, ctx.overworld_sea_level(),
+                            ctx.overworld_weather(biome))) s.fire_ticks = damage::not_burning;
+    }
     if (c.lava) p.fall_distance *= 0.5;
     if (p.position.y < ctx.world().min_y - 64.0) hit(ctx, inv, p, Harm::void_, 4);
     if (suffocates(ctx, p.position, pose.id())) hit(ctx, inv, p, Harm::in_wall, 1);
@@ -510,17 +733,42 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(to)))) return std::unexpected(ErrorCode::unloaded_chunk);
     if (blocked(ctx, p, to, delta, pose.id())) return std::unexpected(ErrorCode::occupied);
 
-    if (p.on_ground && !on_ground && delta.y > 0) exhaust(p, sprinting ? 0.2f : 0.05f);
+    if (p.on_ground && !on_ground && delta.y > 0) {
+        exhaust(p, sprinting ? 0.2f : 0.05f);
+        statistics::award(ctx, inv, "minecraft:jump");
+    }
     p.position = to;
     p.yaw = yaw;
     p.pitch = std::clamp(pitch, -90.0f, 90.0f);
     p.on_ground = on_ground;
+    if (on_ground) {
+        p.vertical_motion = 0;
+        p.glide.reset();
+    }
     p.sprinting = sprinting;
+    const auto current = ctx.bundle().rules->id == contracts::portal_rules;
+    const auto c = survival_like(p.game_mode) || (current && squared > 0) ? contact(ctx, to, pose.id()) : Contact{};
+    if (current && squared > 0) {
+        const bool landed = on_ground && (p.fall_distance > 0 || (newer(ctx) && delta.y < 0));
+        footsteps(ctx, inv, p, pose, delta, landed, c.water);
+        const auto measure = [&](std::string_view what, double length, int threshold = 0) {
+            const auto amount = static_cast<std::int32_t>(std::lround(length * 100.));
+            if (amount > threshold) statistics::award(ctx, inv, what, amount);
+        };
+        if (c.submerged) measure(sprinting ? "minecraft:swim_one_cm" : "minecraft:walk_under_water_one_cm",
+                                 std::sqrt(squared));
+        else if (c.water) measure("minecraft:walk_on_water_one_cm", std::sqrt(horizontal(delta)));
+        else if (delta.y > 0 && climbing(ctx, to)) measure("minecraft:climb_one_cm", delta.y);
+        else if (on_ground) measure(sprinting ? "minecraft:sprint_one_cm" :
+                                    pose.sneaking ? "minecraft:crouch_one_cm" : "minecraft:walk_one_cm",
+                                    std::sqrt(horizontal(delta)));
+        else if (p.glide) measure("minecraft:aviate_one_cm", std::sqrt(squared));
+        else measure("minecraft:fly_one_cm", std::sqrt(horizontal(delta)), 25);
+    }
     if (!survival_like(p.game_mode)) {
         p.fall_distance = 0;
         return {};
     }
-    const auto c = contact(ctx, to, pose.id());
     const auto cm = [](double d) { return static_cast<float>(std::lround(std::sqrt(d) * 100.0)); };
     if (c.submerged) exhaust(p, 0.01f * cm(squared) * 0.01f);
     else if (c.water) exhaust(p, 0.01f * cm(horizontal(delta)) * 0.01f);
@@ -537,6 +785,9 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
     if (delta.y < 0 && (!on_ground || newer(ctx))) p.fall_distance -= delta.y;
     if (on_ground) {
         const auto distance = std::exchange(p.fall_distance, 0.0);
+        if (current && distance >= 2.)
+            statistics::award(ctx, inv, "minecraft:fall_one_cm", static_cast<std::int32_t>(
+                std::lround(std::min(distance * 100., static_cast<double>(INT32_MAX)))));
         if (distance <= 0 || (!pose.sneaking && read(ctx, below(to)).is(BlockType::slime_block))) return {};
         const auto safe = living::attribute(p.living, Attribute::safe_fall_distance);
         const auto amount = detail::fall_points(distance, safe, newer(ctx));
@@ -571,17 +822,13 @@ Result<void> effect(RuleContext& ctx, PlayerInventory&, PlayerAvatar& p, std::ui
 void consume(RuleContext& ctx, PlayerAvatar& p, std::uint16_t item) {
     const auto* c = food::of(item);
     if (!c || p.living.dead) return;
-    if (c->special == food::Special::clear_effects) living::clear(p.living);
-    if (c->special == food::Special::remove_poison) living::clear(p.living, effects::id("poison"));
-    for (const auto& e : c->effects) {
-        if (e.probability < 1 && ctx.random_float() >= e.probability) continue;
-        if (const auto id = effects::id(e.effect)) living::give(p.living, *id, {e.amplifier, e.duration});
-    }
-    if (c->food()) {
-        p.food = std::min(p.food + c->nutrition, 20);
-        p.saturation = std::min(p.saturation + c->saturation(), static_cast<float>(p.food));
-    }
-    living::finish_tick(p.living);
+    food::Use meal;
+    meal.food = c->food();
+    meal.nutrition = c->nutrition;
+    meal.saturation = c->saturation();
+    meal.effects = c->effects;
+    meal.special = c->special;
+    food::apply(ctx, p, meal);
 }
 
 bool wears_turtle_shell(const PlayerInventory& inv) {
@@ -592,12 +839,43 @@ bool wears_turtle_shell(const PlayerInventory& inv) {
 void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, TickState input, bool raining) {
     auto& s = p.living;
     if (s.dead) return;
+    statistics::tick(ctx, inv, false, p.sleeping_at.has_value());
+    if (ctx.bundle().rules->id == contracts::portal_rules) {
+        detail::footsteps::player_step(ctx, inv, p);
+        detail::shriek::player_turn(inv);
+        if (p.game_mode != 3 && !p.sleeping_at) detail::shriek::contact(ctx, inv.player, p.position);
+    }
+    if (input.pose.sneaking) statistics::award(ctx, inv, "minecraft:sneak_time");
     living::begin_tick(s);
+    // A player's own turn advances both independent clocks, including
+    // a frozen player turn. Waiting offline advances neither.
+    auto& previous_hit = inv.profile.contact;
+    if (previous_hit.credit) --previous_hit.credit;
+    else previous_hit.player = {};
+    if (previous_hit.attacker != entity::Uuid{} && ++previous_hit.elapsed > player_credit_ticks) {
+        previous_hit.attacker = {};
+        previous_hit.elapsed = 0;
+    }
+    if (p.glide && ctx.bundle().rules->id == contracts::portal_rules) {
+        detail::glide_turn(ctx, inv, p);
+        if (s.dead) return;
+        if (p.glide && !p.spin_ticks) input.pose.forced = gliding;
+    }
     std::optional<Vec3> previous;
     if (input.movement && input.movement->level == ctx.dimension() && input.movement->to == p.position)
         previous = input.movement->from;
+    if (inv.shoulder_mask) {
+        detail::flight::on_shoulders(ctx, inv);
+        if (inv.shoulder_delay) --inv.shoulder_delay;
+        const auto c = contact(ctx, p.position, input.pose.id());
+        if (!inv.shoulder_delay && (inv.shoulder_release || inv.profile.flying || p.glide || p.sleeping_at ||
+            p.game_mode == 3 || p.fall_distance > .5 || c.water || c.snow || c.lava ||
+            (previous && p.on_ground && p.position.y - previous->y >= .5)))
+            detail::pets::release(ctx, inv);
+    }
     if (survival_like(p.game_mode)) environment(ctx, inv, p, input.pose, raining, previous);
     else {
+        if (!p.glide) p.vertical_motion = 0;
         if (p.game_mode == 1 && ctx.bundle().rules->id == contracts::portal_rules)
             vessel(ctx, inv, p, input.pose, true, previous);
         else s.fire_ticks = damage::not_burning;
@@ -620,7 +898,11 @@ void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, TickState inp
         if (living::amplifier(s, harm) || living::amplifier(s, poison)) magic = defense(ctx, inv, p, Harm::magic);
         if (living::amplifier(s, decay)) wither = defense(ctx, inv, p, Harm::wither);
     }
-    const auto result = living::tick_effects(s, magic, wither);
+    auto result = living::tick_effects(s, magic, wither);
+    statistics::received(ctx, inv, result.statistics);
+    // Effect iteration must release its iterator before a totem can
+    // clear the list and give new effects with their full durations.
+    if (result.death && protect(ctx, inv, p, *result.death)) result.death.reset();
     if (result.fresh) record_hurt(ctx, inv, p, *result.fresh, true, result.death == result.fresh);
     if (result.death && result.death != result.fresh) record_hurt(ctx, inv, p, *result.death, false, true);
     exhaust(p, result.exhaustion);
@@ -629,6 +911,7 @@ void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, TickState inp
         p.saturation = std::min(static_cast<float>(p.food), p.saturation + 2.0f * static_cast<float>(result.nutrition));
     }
     hunger(ctx, inv, p);
+    detail::touch_pufferfish(ctx, inv, p, input.pose.id());
     living::finish_tick(s);
 }
 } // namespace circuit::gameplay::player

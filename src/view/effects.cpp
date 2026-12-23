@@ -163,7 +163,7 @@ std::optional<CommandError> parse(Effect& e, std::string_view text, Fields args,
 
 void Sessions::effect_command(Player& sender, std::string_view text, Fields args, float yaw, float pitch, net::Outbox& out) {
     using namespace command_feedback;
-    if (!config_.allow_local_commands || !offline_roster(sender) || illegal_chat_text(text)) return;
+    if (permission(sender) < 2 || !current_roster(sender) || illegal_chat_text(text)) return;
     const auto fail = [&](CommandError error) {
         const auto message = diagnostic(text, error, bundle_.protocol == 772);
         out.send(sender.id, wire_.system_chat(message.message));
@@ -179,7 +179,7 @@ void Sessions::effect_command(Player& sender, std::string_view text, Fields args
     const auto target = [&](const contracts::PlayerKey& key) -> const Player& {
         return players_.at(online_.at({key.hi, key.lo}));
     };
-    if (selected.empty() || !std::ranges::all_of(selected, [&](auto key) { return offline_roster(target(key)); }))
+    if (selected.empty() || !std::ranges::all_of(selected, [&](auto key) { return current_roster(target(key)); }))
         return fail({translated("argument.entity.notfound.player")});
 
     const auto reply = [&](std::string key, Tag values) {

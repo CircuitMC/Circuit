@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/gameplay/context.hpp>
+#include <optional>
+
+namespace circuit::gameplay::detail {
+
+// Accepted damage restarts the idle interval even during a protected
+// window. Rejected contacts and the normal wound countdown leave it alone.
+inline void note_hostile_hit(HostileActivity& activity, float amount) noexcept {
+    activity.idle_ticks = 0;
+    activity.last_hit = amount;
+}
+
+// Both releases accept centre separation 1.3282 for a silverfish
+// against a standing player and 1.8282 for a golem. They reject the
+// same setups .0002 farther away. Expand both horizontal faces only.
+inline constexpr double melee_reach_padding = .8282856485126004;
+
+// Values copied at the start of a hostile turn. Resolving a strike
+// may add drops and invalidate references into the entity table.
+struct HostileProfile {
+    float width, height, speed;
+    double eyes, follow;
+    float attack;
+    bool no_ai, no_gravity, persistent;
+};
+
+// False requests despawn. Sight gates target acquisition and strikes.
+[[nodiscard]] bool sense_hostile(RuleContext&, Entity&, HostileProfile);
+// Steering followed by dry-ground displacement and friction. A positive
+// result reports a landing to the creature's own damage resolver.
+[[nodiscard]] std::optional<double> walk_hostile(RuleContext&, EntityId, HostileProfile, bool alive,
+                                                  std::optional<contracts::Vec3> prey = {});
+// Only a position survives the local target search. Damage can append
+// drops, invalidating the target and the attacker references.
+[[nodiscard]] std::optional<contracts::Vec3> hunt_ground_mob(RuleContext&, Entity&, HostileProfile);
+[[nodiscard]] float melee_strength(RuleContext&, const Entity& attacker, float base);
+// Recheck the current hand and armor before applying a melee hit.
+void hostile_swing(RuleContext&, const Entity& attacker, contracts::PlayerKey victim, float attack);
+} // namespace circuit::gameplay::detail

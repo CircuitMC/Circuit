@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "fixtures.hpp"
+#include "../src/server/storage_edit.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/evidence/fixture_runner.hpp>
 #include <circuit/evidence/trace_format.hpp>
@@ -168,7 +169,13 @@ int fixtures(int argc, char** argv, const runtime::EngineFactory& engine) {
         }
         if (tolerance && diff_first.empty()) throw std::invalid_argument("--tolerance requires --diff-fixtures");
         if (!output.empty() && record.empty()) throw std::invalid_argument("--output requires --record-fixture");
-        const auto executor = evidence::engine_executor(engine, data_source(packs));
+        const runtime::EngineFactory configured = [engine](const contracts::VersionBundle& bundle, std::uint64_t seed,
+                                                            runtime::EngineOptions options,
+                                                            const gameplay::WorldDump* state) {
+            options.store_number = server::storage_edit::assign;
+            return engine(bundle, seed, options, state);
+        };
+        const auto executor = evidence::engine_executor(configured, data_source(packs));
         if (!record.empty()) {
             if (output.empty()) throw std::invalid_argument("--record-fixture requires --output");
             return record_fixture_file(record, output, executor);

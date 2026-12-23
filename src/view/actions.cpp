@@ -1,13 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../gameplay/block_ray.hpp"
+#include "../gameplay/arrow_target.hpp"
 #include "sessions.hpp"
+#include "../server/access_command.hpp"
+#include <circuit/gameplay/block_registry.hpp>
+#include <circuit/gameplay/campfire.hpp>
+#include <circuit/gameplay/trial_cell.hpp>
+#include <circuit/gameplay/spawn_eggs.hpp>
+#include <circuit/gameplay/sign.hpp>
+#include <circuit/gameplay/scaffolding.hpp>
+#include <circuit/gameplay/bell.hpp>
 #include "command_error.hpp"
 #include "command_feedback.hpp"
+#include "../server/command_data.hpp"
 #include "avatar.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/gameplay/adventure.hpp>
+#include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/bow.hpp>
 #include <circuit/gameplay/equip_use.hpp>
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/rocket_use.hpp>
+#include <circuit/gameplay/plain_placement.hpp>
+#include <circuit/gameplay/flower_pot.hpp>
+#include <circuit/gameplay/jukebox.hpp>
+#include <circuit/gameplay/decorated_pot.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/survival.hpp>
 #include <algorithm>
@@ -31,9 +48,9 @@ bool hidden_command(std::string_view root, bool portal, ChunkProjection projecti
     static constexpr std::string_view previous[]{
         "title", "tellraw", "recipe", "spectate", "attribute", "item", "clear"};
     static constexpr std::string_view extended[]{
-        "execute", "gamemode", "give", "data", "defaultgamemode"};
+        "execute", "gamemode", "give", "data", "defaultgamemode", "advancement"};
     static constexpr std::string_view operators[]{
-        "bossbar", "function", "seed", "difficulty", "forceload", "gamerule", "scoreboard", "time", "weather",
+        "bossbar", "function", "return", "seed", "difficulty", "forceload", "gamerule", "scoreboard", "team", "time", "weather",
         "spawnpoint", "rotate", "tp", "teleport", "place", "setblock", "fill", "summon", "xp", "experience",
         "effect", "kill", "playsound", "stopsound", "particle", "say"};
     return std::ranges::contains(previous, root) ||
@@ -112,6 +129,7 @@ Sessions::Client::Hands& Sessions::Client::hands(std::uint64_t admission) {
     if (!pending_hands) {
         pending_hands = std::make_unique<Hands>();
         std::copy(items.begin(), items.end(), pending_hands->slots.begin());
+        if (avatar) pending_hands->extra_equipment = avatar->extra_equipment;
         pending_hands->cursor = cursor;
         pending_hands->dragging = dragging;
     }
@@ -133,11 +151,8 @@ Sessions::Client::Hands& Sessions::project_hands(ConnId id, std::uint64_t admiss
         auto& slot = projected.slots[hotbar_first + i];
         const auto& pending = wear.slots[i];
         if (!slot || !pending.attempts) continue;
-        const auto* info = gameplay::items::info(slot->item);
-        if (!info) {
-            slot.reset();
-            continue;
-        }
+        const auto limit = gameplay::items::wear_limit(*slot);
+        if (!limit) continue;
         auto charges = pending.attempts;
         if (pending.last) {
             charges = 0;
@@ -152,11 +167,10 @@ Sessions::Client::Hands& Sessions::project_hands(ConnId id, std::uint64_t admiss
                 previous = it->second.previous_wear;
                 if (gameplay::spares_durability(*slot, config_.data->game.get(), stream)) continue;
                 ++charges;
-                if (slot->damage + charges >= info->max_damage) break;
+                if (slot->damage + charges >= limit) break;
             }
         }
-        if (!slot || slot->damage + charges >= info->max_damage) slot.reset();
-        else slot->damage += charges;
+        if (slot && charges && (!gameplay::items::apply_wear(*slot, charges) || slot->empty())) slot.reset();
     }
     wear = {};
     return projected;
@@ -167,7 +181,12 @@ void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::
     const bool creative = click && click->creative;
     const bool closing = std::holds_alternative<CloseContainer>(body);
     const bool recipe = std::holds_alternative<PlaceRecipe>(body);
-    const bool menu = config_.tool_seed && (click || closing || recipe || std::holds_alternative<ContainerButton>(body));
+    // A selected bundle needs the cursor from the preceding click even
+    // on servers without wear enchantments. Preserve the prediction
+    // through the last click in the same input batch.
+    const bool menu = (click || closing || recipe || std::holds_alternative<ContainerButton>(body)) &&
+        (config_.tool_seed || (bundle_.rules->id == portal_rules &&
+            (!clients_.at(action.id).highlights.empty() || clients_.at(action.id).pending_hands)));
     auto* digging = std::get_if<PlayerBreak>(&body);
     auto* using_item = std::get_if<PlayerUse>(&body);
     const auto wear = [&](auto* command, bool use) {
@@ -200,7 +219,7 @@ void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::
     if (!admission) throw std::overflow_error("play command admission failed");
     if (menu) {
         auto& projected = project_hands(action.id, *admission);
-        if (action.click) projected.click(*action.click, creative);
+        if (action.click) projected.click(*action.click, creative, bundle_.rules->id == portal_rules);
         else {
             projected.returned(recipe);
             if (closing) {
@@ -217,12 +236,13 @@ void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::
             (info->name.ends_with("_axe") || info->name.ends_with("_hoe") || info->name.ends_with("_shovel"));
         const bool can_wear = block_use ? (wears_on_use(tool.item) || block_tool)
             : !avatars() || !mined || tool.item == gameplay::items::shears || gameplay::hardness(*mined) != 0.0f;
-        if (info && info->max_damage && can_wear) {
+        const auto limit = gameplay::items::wear_limit(tool);
+        if (limit && can_wear) {
             auto& pending = client.pending_wear.slots[worn - hotbar_first];
             if (avatars() && !tool.components.empty())
                 action.previous_wear = std::exchange(pending.last, *admission);
-            if (pending.attempts < info->max_damage) ++pending.attempts;
-            if (tool.damage + pending.attempts >= info->max_damage) client.pending_wear.may_break = true;
+            if (pending.attempts < limit) ++pending.attempts;
+            if (tool.damage + pending.attempts >= limit) client.pending_wear.may_break = true;
             client.pending_wear.through = *admission;
         }
     }
@@ -241,6 +261,17 @@ std::uint64_t Sessions::process(net::Inbox& inbox, net::Outbox& out, const runti
             if (p.sneaking != *c.reported_sneak) moved_.insert(id);
             p.sneaking = *c.reported_sneak;
             c.reported_sneak.reset();
+        }
+        // A frozen frame omits prepare_tick. Run admitted hand actions
+        // after all inputs (including cancellations) in this turn.
+        if (ticking_.frozen && !ticking_.steps && (!prefix_ || !prefix_->pending) &&
+            c.avatar && c.avatar->use && !c.transfer) {
+            const auto& p = players_.at(id);
+            if (c.avatar->use->brush()) brush_turn(p, engine);
+            else if (p.dimension == DimensionId::overworld) {
+                if (c.avatar->use->bag) bundle_pulse(p);
+                else if (c.avatar->use->crossbow && bundle_.protocol == 772) crossbow_latch(p);
+            }
         }
         if (c.initialized) continue;
         c.initialized = true;
@@ -289,10 +320,22 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                       net::Outbox& out, const runtime::Engine& engine, const Dispatch& fallback) {
     const auto id = p.id;
     auto& client = clients_.at(id);
+    if (const auto* request = std::get_if<input::ClientCommand>(&intent);
+        request && request->action == 1 && bundle_.rules->id == portal_rules) {
+        // A new connection receives a full snapshot, including explicit
+        // zeroes. A repeated request still requires an empty response.
+        if (const auto inventory = inventory_at(engine, p.key())) {
+            out.send(id, wire_.statistics(inventory->statistics, client.sent_statistics));
+            client.sent_statistics = inventory->statistics;
+        } else {
+            out.send(id, wire_.statistics({}));
+        }
+        return;
+    }
     if (client.transfer) {
         // Movement and other commands stay blocked during a level change.
         // A viewer may still withdraw a pending camera on this connection.
-        if (client.pending_camera && config_.allow_local_commands && offline_roster(p)) {
+        if (client.pending_camera && permission(p) >= 2 && current_roster(p)) {
             const auto* command = std::get_if<input::Command>(&intent);
             if (command && command->text == "spectate") client.pending_camera.reset();
         }
@@ -318,7 +361,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         if (!client.avatar || !client.avatar->use) return;
         auto& use = client.avatar->use;
         if (!both_hands && use->slot == offhand_slot) return;
-        if (use->instrument()) client.avatar->cancel_instrument();
+        if (use->timed()) client.avatar->release_hand();
         else if (use->stack.item == gameplay::items::bow) use.reset();
     };
     // Never use a proposed position for a reach check. If the move changes
@@ -331,12 +374,16 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                view_.columns().watching(id, {level, chunk_of(pos)});
     };
     if (const auto* command = std::get_if<input::Command>(&intent)) {
-        if (config_.allow_local_commands) return local_command(p, command->text, out, engine);
+        const auto level = permission(p);
+        const std::string_view line = command->text;
+        const auto need = server::access::required(line.substr(0, line.find(' ')));
+        if ((config_.allow_local_commands || config_.access) && level >= need)
+            return local_command(p, line, out, engine);
         // The disabled command isn't visible to the sender. Report an
         // unknown root before resolving any target or reading a component.
         const std::string_view text = command->text;
         const auto root = text.substr(0, text.find(' '));
-        if (offline_roster(p) && hidden_command(root, bundle_.rules->id == portal_rules, config_.chunk_projection)) {
+        if (current_roster(p) && hidden_command(root, bundle_.rules->id == portal_rules, config_.chunk_projection)) {
             using namespace command_feedback;
             if (text.size() > 1024 || illegal_chat_text(text)) return;
             const auto response = diagnostic(text, {translated("command.unknown.command"), 0}, bundle_.protocol == 772);
@@ -347,7 +394,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
     }
     if (p.profile.game_mode == 3 && spectator_action(p, intent, engine, out)) return;
     if (avatars() && avatar_action(p, intent, out, engine)) return;
-    if (menu_action(p, intent, pending, out) || book_action(p, intent)) return;
+    if (menu_action(p, intent, pending, out) || book_action(p, intent, out)) return;
     if (const auto* m = std::get_if<input::Move>(&intent)) {
         if (avatars()) {
             request_move(p, *m, true);
@@ -365,6 +412,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         client.sprinting = sprint->sprinting;
         return;
     } else if (const auto* sneak = std::get_if<input::Sneak>(&intent)) {
+        if (sneak->directions && bundle_.protocol < 770) return;
         moved_.insert(id);
         if (avatars()) {
             if (!client.sneak_before_key) client.sneak_before_key = p.sneaking;
@@ -406,8 +454,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const auto admission = commands_.next_admission();
         admit(SetPlayerSlot{p.key(), static_cast<std::uint8_t>(slot), item}, std::move(action));
         if (config_.tool_seed) {
-            const auto* info = gameplay::items::info(item.item);
-            if (item.empty() || (info && item.count <= info->max_stack && item.damage <= info->max_damage)) {
+            const auto size = gameplay::items::max_stack(item);
+            const auto limit = gameplay::items::max_damage(item);
+            if (item.empty() || (item.count <= size && limit <= UINT16_MAX && (!limit || size == 1) &&
+                                 gameplay::items::valid_damage(item))) {
                 client.hands(admission).slots[slot] = item;
                 if (slot >= hotbar_first) client.pending_wear.slots[slot - hotbar_first] = {};
             }
@@ -418,6 +468,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             const auto admission = commands_.next_admission();
             admit(SwapHands{p.key(), hand}, {id});
             cancel_draw(true);
+            client.swap_bags(hand, offhand_slot);
             if (config_.tool_seed) {
                 auto& slots = client.hands(admission).slots;
                 std::swap(slots[hand], slots[offhand_slot]);
@@ -477,6 +528,40 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         }
         admit(PlayerBreak{p.key(), at, !creative, hand}, {id, {at}}, mined);
         return;
+    } else if (const auto* program = std::get_if<input::CommandBlock>(&intent)) {
+        if (!config_.command_blocks) {
+            out.send(id, wire_.system_chat(command_feedback::translated("advMode.notEnabled")));
+            return;
+        }
+        if (permission(p) < 2 || !creative || !client.avatar || bundle_.rules->id != portal_rules ||
+            config_.chunk_projection != ChunkProjection::current) {
+            out.send(id, wire_.system_chat(command_feedback::translated("advMode.notAllowed")));
+            return;
+        }
+        EditCommandBlock edit{p.key(), block(program->pos), static_cast<CommandBlockMode>(program->mode),
+                              program->command, bool(program->flags & 1), bool(program->flags & 2), bool(program->flags & 4)};
+        if (program->cart) {
+            const auto target = view_.resolve(id, *program->cart);
+            if (!target || target->first != p.dimension) return;
+            const auto body = cart_image(engine, *target);
+            if (!body || body->kind != gameplay::EntityKind::minecart ||
+                body->minecart().load.type() != gameplay::CartType::command) return;
+            edit.cart = target->second;
+        }
+        if (edit.valid()) {
+            Action action{id};
+            if (!edit.command.empty()) action.command_edit = edit.command;
+            admit(std::move(edit), std::move(action));
+        }
+        return;
+    } else if (const auto* text = std::get_if<input::SignUpdate>(&intent)) {
+        // Distance expiry belongs to the sign's own tick. A valid lock
+        // can still authorize submission while world ticks are frozen.
+        if (client.avatar && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
+            PlayerSignUpdate update{p.key(), block(text->pos), text->front, text->lines};
+            if (update.valid()) admit(std::move(update), {id});
+        }
+        return;
     } else if (const auto* use = std::get_if<input::UseOn>(&intent)) {
         client.acknowledgements.push_back(use->sequence);
         const auto at = block(use->pos);
@@ -487,6 +572,19 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             correct(engine, out, id, at);
             if (valid) correct(engine, out, id, beside);
             return;
+        }
+        if (client.avatar && creative && permission(p) >= 2 && bundle_.rules->id == portal_rules &&
+            config_.chunk_projection == ChunkProjection::current) {
+            const auto cell = engine.block_entity(level, at);
+            if (cell && *cell && (**cell).program) {
+                // Full command text belongs only to this editor. It is
+                // neither a chunk field nor a broadcast on each pulse.
+                out.send(id, wire_.block_entity_data(use->pos, 23,
+                    server::command_block_data(*(**cell).program, bundle_.protocol)));
+                correct(engine, out, id, at);
+                correct(engine, out, id, beside);
+                return;
+            }
         }
         const auto free = [&](BlockPos b) {
             for (auto other : nearby({b.x + 0.5, b.y + 0.5, b.z + 0.5}, 3.0, p.dimension)) {
@@ -508,8 +606,112 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         PlayerUse command{p.key(), use->hand ? offhand_slot : hand, at, face, front, look, p.sneaking, !creative,
                           mask(true, allowed(beside)), mask(free(at), free(beside)), cursor(use->cursor_x),
                           cursor(use->cursor_y), cursor(use->cursor_z), yaw};
-        if (client.avatar && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
-            command.cooling = client.avatar->cooling(client.tool(command.slot));
+        if (client.avatar && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
+            const auto& stack = client.tool(command.slot);
+            command.cooling = client.avatar->cooling(stack);
+            const bool frozen = ticking_.frozen && !ticking_.steps;
+            if (stack.item == gameplay::items::brush && !command.cooling) {
+                auto surface = engine.block(level, at).value_or(gameplay::blocks::air());
+                if (prefix_) {
+                    const auto prior = prefix_->blocks.find({level, at});
+                    if (prior != prefix_->blocks.end()) surface = prior->second.state;
+                }
+                if (p.sneaking || gameplay::brushable(surface) || gameplay::frozen_plain_surface(surface)) {
+                    start_brush(p, command.slot, engine);
+                    correct(engine, out, id, at);
+                    correct(engine, out, id, beside);
+                    return;
+                }
+            }
+            const bool scaffolding = !stack.empty() && stack.item == gameplay::items::scaffolding;
+            const bool cart = !stack.empty() && (stack.item == gameplay::items::minecart ||
+                stack.item == gameplay::items::hopper_minecart || stack.item == gameplay::items::chest_minecart ||
+                stack.item == gameplay::items::furnace_minecart || stack.item == gameplay::items::tnt_minecart ||
+                stack.item == gameplay::items::command_block_minecart);
+            if (frozen || scaffolding || cart) {
+                const bool plain = frozen && !stack.empty() && gameplay::plain_placement_item(stack.item);
+                auto block = engine.block(level, at).value_or(gameplay::blocks::air());
+                if (prefix_) {
+                    const auto edit = prefix_->blocks.find({level, at});
+                    if (edit != prefix_->blocks.end() && (plain || scaffolding || cart || gameplay::is_campfire(block) ||
+                        gameplay::is_campfire(edit->second.state) || gameplay::is_sign(block) ||
+                        gameplay::is_sign(edit->second.state) || gameplay::trial_cell::block(block) ||
+                        gameplay::trial_cell::block(edit->second.state))) block = edit->second.state;
+                }
+                if (frozen && !command.cooling && view_.holding_lead(p.id, p.key())) {
+                    if (const auto state = gameplay::physics::registry_state_of(block))
+                        if (const auto cell = gameplay::registry::block_of(*state);
+                            cell && gameplay::registry::block(*cell).name.ends_with("_fence")) {
+                            admit(PlayerUseAnimal{p.key(), {}, static_cast<std::uint8_t>(use->hand), true,
+                                                  p.sneaking, {}, at, false, true}, {id, {at, beside}});
+                            return;
+                        }
+                }
+                const bool interact = !p.sneaking || (client.tool(hand).empty() && client.tool(offhand_slot).empty());
+                if (cart && block.is(gameplay::BlockType::rail)) {
+                    command.cart_only = true;
+                    if (stack.item == gameplay::items::furnace_minecart) command.cart_item = CartItem::furnace;
+                    if (stack.item == gameplay::items::tnt_minecart) command.cart_item = CartItem::tnt;
+                    if (stack.item == gameplay::items::command_block_minecart) command.cart_item = CartItem::command;
+                } else if (scaffolding && (gameplay::scaffold::present(block) || (frozen && gameplay::frozen_plain_surface(block)))) {
+                    command.scaffold_only = true;
+                    command.scaffold_inside = use->inside;
+                } else if (!frozen) {
+                    // Other block interactions use the unrestricted command during a world tick.
+                } else if (interact && !use->hand && gameplay::bell::strikeable(block, face, command.cursor_y)) {
+                    command.ring_bell_only = true;
+                } else if (interact && gameplay::is_sign(block)) {
+                    // A second hanging sign can be a chain extension. Let
+                    // the unrestricted placement path decide that geometry.
+                    const auto* item = gameplay::items::info(stack.item);
+                    command.sign_only = !(gameplay::hanging_sign(block) && !stack.empty() && item &&
+                                          item->name.ends_with("_hanging_sign"));
+                } else if (interact && !stack.empty() && !command.cooling && gameplay::trial_cell::block(block)) {
+                    const auto cell = gameplay::trial_cell::read(block);
+                    command.trial_egg_only = cell.kind == gameplay::trial_cell::Kind::spawner &&
+                                             gameplay::spawn_egg_kind(stack.item).has_value();
+                    command.vault_key_only = cell.kind == gameplay::trial_cell::Kind::vault &&
+                                             cell.phase == gameplay::trial_cell::Phase::active;
+                } else if (interact && gameplay::is_campfire(block)) {
+                    command.cook_only = !command.cooling && !stack.empty() && config_.data &&
+                        gameplay::campfire_recipe(config_.data->game.get(), stack.item);
+                } else if (interact && gameplay::is_decorated_pot(block)) {
+                    command.decorated_pot_only = true;
+                } else if (interact && gameplay::flower_pot::contents(block)) {
+                    command.flower_pot_only = true;
+                } else if (const auto full = gameplay::jukebox_record(block); full && interact) {
+                    const auto* game = config_.data ? config_.data->game.get() : nullptr;
+                    command.jukebox_only = *full ? !use->hand : !command.cooling && !stack.empty() &&
+                        game && game->jukebox_song && game->jukebox_song(stack).has_value();
+                } else if (!stack.empty() && gameplay::frozen_plain_surface(block)) {
+                    if (plain) {
+                        auto target = engine.block(level, beside);
+                        if (prefix_) {
+                            const auto edit = prefix_->blocks.find({level, beside});
+                            if (edit != prefix_->blocks.end()) target = edit->second.state;
+                        }
+                        if (target && gameplay::plain_placement_destination(stack.item, *target))
+                            command.place_item = stack.item;
+                    } else if (stack.item == gameplay::items::string || stack.item == gameplay::items::tripwire_hook) {
+                        const auto target = engine.block(level, beside);
+                        command.tripwire_only = target && target->is_air();
+                    } else if (gameplay::sign_item(stack.item)) {
+                        const auto target = engine.block(level, beside);
+                        command.place_sign_only = target && target->is_air();
+                    } else if (stack.item == gameplay::items::campfire || stack.item == gameplay::items::soul_campfire) {
+                        const auto target = engine.block(level, beside);
+                        command.place_campfire_only = target && target->is_air();
+                    } else if (stack.item == gameplay::items::bell) {
+                        const auto target = engine.block(level, beside);
+                        command.mount_bell_only = target && target->is_air();
+                    } else if (stack.item == gameplay::items::sponge || stack.item == gameplay::items::wet_sponge) {
+                        const auto target = engine.block(level, beside);
+                        command.sponge_only = target && target->is_air();
+                    } else if (p.dimension == DimensionId::overworld && stack.item == gameplay::items::firework_rocket)
+                        command.launch_only = true;
+                }
+            }
+        }
         if (!avatars())
             client.hit = Client::Hit{engine.time(), command.slot, client.items[command.slot].item,
                                      {at, face, command.cursor_x, command.cursor_y, command.cursor_z}};
@@ -526,7 +728,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             return;
         }
         static const auto knowledge = gameplay::items::by_name("minecraft:knowledge_book");
-        if (knowledge && used.item == *knowledge) learn_from_book(p, used, out);
+        if (knowledge && used.item == *knowledge) {
+            learn_from_book(p, used, out);
+            run_reward_functions(engine, out);
+        }
         Action action{id};
         action.hand = slot;
         const auto yaw = std::isfinite(use->yaw) ? std::fmod(use->yaw, 360.0f) : p.yaw;
@@ -535,27 +740,43 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             // The block packet cannot supply a target for a later use. The
             // current world, pose and held item are resolved in admission order.
             const auto admission = commands_.next_admission();
-            if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
+            const bool current = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
+            if (current)
                 AvatarView::of(client.avatar).cooldowns.reserve(admission, client.tool(slot), ItemCooldown::Trigger::direct);
-            admit(PlayerUseItem{p.key(), slot, eye(p), yaw, pitch, creative ? 5.0 : 4.5, !creative, {}, true},
-                  std::move(action));
             const auto* data = config_.data ? config_.data->game.get() : nullptr;
-            if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current ||
-                !gameplay::equipment::on_use(client.tool(slot), data)) return;
+            // Using a fish bucket on a block pours it even with a head-slot override.
+            const bool fish = current && gameplay::fish_bucket_kind(client.tool(slot).item).has_value();
+            const bool extra = current && !fish && bundle_.protocol == 772 &&
+                               gameplay::equipment::extra_on_use(client.tool(slot), data).has_value();
+            const bool equip = extra || (current && !fish && gameplay::equipment::on_use(client.tool(slot), data));
+            admit(PlayerUseItem{p.key(), slot, eye(p), yaw, pitch, creative ? 5.0 : 4.5, !creative, {}, true, fish, extra},
+                  std::move(action));
+            if (!equip) return;
 
             // Mirror admission order, including earlier swaps in this batch.
             // An unknown hand or bag cell falls back to normal reconciliation.
-            auto& known = project_hands(id, admission).slots;
+            auto& projected = project_hands(id, admission);
+            auto& known = projected.slots;
             auto slots = client.items;
             for (std::uint8_t i = 5; i < player_slots; ++i) {
                 if (!known[i]) return;
                 slots[i] = *known[i];
             }
             ItemStack overflow;
-            const auto target = gameplay::equipment::swap_on_use(slots, slot, !creative, data, p.held, &overflow);
-            if (!target) return;
+            auto other = projected.extra_equipment;
+            std::uint8_t to{};
+            if (extra) {
+                const auto target = gameplay::equipment::swap_extra_on_use(
+                    slots, other, slot, !creative, data, p.held, &overflow);
+                if (!target) return;
+                to = *target;
+            } else {
+                const auto target = gameplay::equipment::swap_on_use(slots, slot, !creative, data, p.held, &overflow);
+                if (!target) return;
+                to = gameplay::equipment::inventory_slot(*target, p.held);
+            }
             auto& swap = AvatarView::of(client.avatar).equipment_uses[admission];
-            swap.target = gameplay::equipment::inventory_slot(*target, p.held);
+            swap.target = to;
             swap.full = slots[slot] != *known[slot];
             swap.overflow = !overflow.empty();
             const auto change = [&](std::uint8_t i) {
@@ -565,7 +786,11 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                 if (i >= hotbar_first) client.pending_wear.slots[i - hotbar_first] = {};
             };
             change(slot);
-            change(swap.target);
+            if (extra) {
+                const auto index = to - extra_equipment_first;
+                swap.changes.push_back({to, projected.extra_equipment[index], other[index]});
+                projected.extra_equipment = std::move(other);
+            } else change(to);
             for (std::uint8_t i = 9; i < player_slots; ++i) change(i);
             return;
         }
@@ -585,11 +810,18 @@ bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
     if (c.correction || c.moving) return false;
     const bool orb = entity.kind == gameplay::EntityKind::experience_orb;
     const bool arrow = entity.kind == gameplay::EntityKind::arrow;
-    if (arrow) {
-        const auto& payload = entity.arrow();
-        if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current ||
-            !payload.shot || !payload.in_ground || payload.shot->shake ||
-            (payload.shot->creative_only && p->profile.game_mode != 1)) return false;
+    const bool spear = entity.kind == gameplay::EntityKind::trident;
+    if (arrow || spear) {
+        if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) return false;
+        if (spear) {
+            const auto& t = entity.trident();
+            if ((!t.ownerless && t.owner != p->key()) || !t.pickup || (t.pickup == 2 && p->profile.game_mode != 1) ||
+                t.shake || (!t.returning && !t.in_ground)) return false;
+        } else {
+            const auto& payload = entity.arrow();
+            if (!payload.shot || payload.shot->pickup_disabled || !payload.in_ground || payload.shot->shake ||
+                (payload.shot->creative_only && p->profile.game_mode != 1)) return false;
+        }
         if (!c.avatar || !c.avatar->previous || c.avatar->respawning) return false;
         const gameplay::player::Pose pose{c.avatar->forced_pose, p->sneaking};
         const auto current = c.avatar->previous->sleeping_at ? 2 : pose.id();
@@ -602,11 +834,77 @@ bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
         if (std::abs(pos.x - p->position.x) >= 1.3 + width / 2 || std::abs(pos.z - p->position.z) >= 1.3 + width / 2 ||
             pos.y + width <= p->position.y - 0.5 || pos.y >= p->position.y + 2.3) return false;
     }
-    Action action{id, {}, entity.id, orb || arrow ? 1 : entity.item().stack.count};
+    Action action{id, {}, entity.id, orb || arrow || spear ? 1 : entity.item().stack.count};
     action.orb = orb;
     admit(PickUp{p->key(), entity.id, static_cast<std::uint8_t>(hotbar_first + p->held), p->profile.game_mode == 1},
           std::move(action));
     return true;
+}
+
+std::optional<BlockHit> Sessions::brush_target(const Player& p, const runtime::Engine& engine) const {
+    const auto& client = clients_.at(p.id);
+    const auto& motion = client.motion;
+    auto origin = eye(p);
+    if (motion) origin = {motion->position.x, motion->position.y + (p.sneaking ? 1.27 : 1.62), motion->position.z};
+    const auto hit = gameplay::detail::brush_hit(origin, motion ? motion->yaw : p.yaw, motion ? motion->pitch : p.pitch,
+        p.profile.game_mode == 1 ? 5. : 4.5, bundle_.schema.content_release, [&](BlockPos pos) {
+            if (!bundle_.shape(p.dimension).contains_y(pos.y)) return gameplay::blocks::air();
+            if (!view_.columns().watching(p.id, {p.dimension, chunk_of(pos)}))
+                return gameplay::BlockState::unloaded_sentinel();
+            if (prefix_) {
+                const auto prior = prefix_->blocks.find({p.dimension, pos});
+                if (prior != prefix_->blocks.end()) return prior->second.state;
+            }
+            return engine.block(p.dimension, pos).value_or(gameplay::BlockState::unloaded_sentinel());
+        });
+    if (!hit) return {};
+    const Vec3 delta{hit->pos.x + static_cast<double>(hit->cursor_x) - origin.x,
+                     hit->pos.y + static_cast<double>(hit->cursor_y) - origin.y,
+                     hit->pos.z + static_cast<double>(hit->cursor_z) - origin.z};
+    if (view_.obstructs_brush(p.id, engine, origin, delta)) return {};
+    for (auto id : nearby(origin, 8, p.dimension)) if (id != p.id) {
+        const auto& peer = players_.at(id);
+        if (peer.profile.game_mode == 3) continue;
+        const auto& avatar = clients_.at(id).avatar;
+        const gameplay::player::Pose pose{avatar ? avatar->forced_pose : 0, peer.sneaking};
+        if (gameplay::detail::segment_entry(origin, delta, gameplay::player::body(peer.position, pose.id()), .1)) return {};
+    }
+    return hit;
+}
+
+void Sessions::start_brush(const Player& p, std::uint8_t slot, const runtime::Engine& engine) {
+    auto& client = clients_.at(p.id);
+    auto& a = *client.avatar;
+    const auto& tool = client.tool(slot);
+    if (a.use || !a.previous || a.previous->living.dead || a.previous->sleeping_at || a.previous->awaiting_credits ||
+        a.respawning || client.correction || client.awaiting_resume || p.awaiting_position || p.profile.game_mode == 3 ||
+        tool.item != gameplay::items::brush || a.cooling(tool) || !brush_target(p, engine)) return;
+    a.use.emplace(AvatarView::Use{tool, slot, 200, 200, false});
+    a.hand_dirty = true;
+}
+
+void Sessions::brush_turn(const Player& p, const runtime::Engine& engine) {
+    const auto& client = clients_.at(p.id);
+    auto& a = *client.avatar;
+    const auto& use = *a.use;
+    if (p.profile.game_mode == 3 || client.correction || p.awaiting_position || client.awaiting_resume ||
+        (use.slot != offhand_slot && use.slot != hotbar_first + p.held) ||
+        client.tool(use.slot).item != gameplay::items::brush || a.cooling(client.tool(use.slot)))
+        return a.release_hand();
+    const auto hit = brush_target(p, engine);
+    if (!hit) return a.release_hand();
+    // A 200-turn use strikes on the fifth turn, then every ten. The
+    // player clock also advances while world time is frozen.
+    if ((use.ticks - use.left) % 10 != 4 || use.left == use.last_brush || !commands_.can_admit(1)) return;
+    const auto yaw = std::fmod(client.motion ? client.motion->yaw : p.yaw, 360.f);
+    const auto pitch = client.motion ? client.motion->pitch : p.pitch;
+    const auto front = horizontal(yaw);
+    const auto look = pitch < -45 ? Direction::up : pitch > 45 ? Direction::down : front;
+    PlayerUse stroke{p.key(), use.slot, hit->pos, hit->face, front, look, p.sneaking, p.profile.game_mode != 1,
+                     1, 0, hit->cursor_x, hit->cursor_y, hit->cursor_z, yaw};
+    stroke.brush_only = true;
+    a.use->last_brush = use.left;
+    admit(stroke, {p.id});
 }
 
 void Sessions::prepare_tick(const runtime::Engine& engine) {
@@ -618,6 +916,9 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
             if (prior && prior->previous && prior->previous->awaiting_credits) continue;
             avatar_prepare(p, engine);
             const auto& a = *clients_.at(id).avatar;
+            if (bundle_.rules->id == portal_rules && !a.respawning && a.previous && a.previous->living.dead &&
+                !commands_.admit(PlayerStatistic{p.key(), StatisticAction::death_screen}, p.dimension))
+                throw std::overflow_error("death screen admission failed");
             if (p.profile.game_mode == 3 || (a.previous && a.previous->living.dead)) continue;
         }
         // Early finish requests wait for the full break duration. A

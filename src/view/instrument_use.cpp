@@ -97,6 +97,10 @@ void Sessions::start_instrument(const Player& p, std::uint8_t slot, const ItemSt
         if (!game || !game->instrument_of) return;
         const auto horn = game->instrument_of(stack);
         if (!horn || horn->duration < 0 || !std::isfinite(horn->range) || horn->range < 0) return;
+        // Admission preserves the order against placement and removal
+        // of nearby sensors. Its later verdict never replays this sound.
+        if (bundle_.rules->id == contracts::portal_rules && config_.chunk_projection == ChunkProjection::current &&
+            !commands_.admit(contracts::PlayerHorn{p.key(), slot}, p.dimension)) return;
         duration = horn->duration;
         const double range = std::abs(horn->sound.range.value_or(std::max(16.f, horn->range)));
         auto listeners = nearby(p.position, range, p.dimension);
@@ -114,11 +118,11 @@ void Sessions::start_instrument(const Player& p, std::uint8_t slot, const ItemSt
     // cooldown. The original use still owns the hand flags and release.
     if (!a.use) {
         a.use.emplace(AvatarView::Use{stack, slot, duration, duration, false});
-        a.instrument_dirty = true;
+        a.hand_dirty = true;
     }
 }
 
-void Sessions::stop_instrument(const Player& p, bool complete, net::Outbox& out) {
+void Sessions::finish_timed_use(const Player& p, bool complete, net::Outbox& out) {
     auto& a = *clients_.at(p.id).avatar;
     const auto& stack = a.use->stack;
     const bool glass = stack.item == gameplay::items::spyglass;
@@ -127,13 +131,13 @@ void Sessions::stop_instrument(const Player& p, bool complete, net::Outbox& out)
     if (glass || complete) {
         if (auto timer = ItemCooldown::for_use(stack)) a.cooldowns.start(p.id, std::move(*timer), wire_, out);
     }
-    a.cancel_instrument();
+    a.release_hand();
 }
 
-void Sessions::frozen_instrument(const Player& p, AvatarView& a, net::Outbox& out) {
+void Sessions::frozen_hand(const Player& p, AvatarView& a, net::Outbox& out) {
     // A frozen player turn has no inventory publication. Only publish
     // the dirty hand flags, keeping the offhand bit after release.
-    if (a.use && !a.use->instrument()) return;
+    if (a.use && !a.use->timed()) return;
     server::Wire::PlayerData metadata{};
     metadata.living = a.data.living = a.use ? (a.use->slot == contracts::offhand_slot ? 3 : 1) :
                                               a.released.value_or(a.data.living.value_or(0) & 2);

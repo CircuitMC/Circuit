@@ -10,7 +10,32 @@
 
 namespace circuit::server {
 
+// External resource names exclude the reserved vanilla namespace.
 [[nodiscard]] bool density_preset_name(std::string_view name);
+
+// Only the top-level level-type and saved world record can use these
+// built-in names. They never grant access to a namespaced external file.
+[[nodiscard]] constexpr bool builtin_world_preset(std::string_view name) noexcept {
+    return name == "minecraft:normal" || name == "minecraft:large_biomes" || name == "minecraft:amplified";
+}
+
+[[nodiscard]] inline bool world_preset_name(std::string_view name) {
+    return builtin_world_preset(name) || density_preset_name(name);
+}
+
+[[nodiscard]] constexpr bool world_experiment(std::string_view name) noexcept {
+    return name == "trade_rebalance" || name == "redstone_experiments" || name == "minecart_improvements";
+}
+
+// A nested feature pack comes from the same verified archive. An extra
+// directory or zip could replace a dependency of the noise graph.
+[[nodiscard]] inline bool original_world_packs(const contracts::VersionBundle& bundle, const data::DataPacks& packs) {
+    const auto flag = packs.builtin_experiment();
+    const auto& stack = packs.packs();
+    return stack.size() == (flag.empty() ? 1u : 2u) && stack.front().name == "vanilla" &&
+        (flag.empty() || (world_experiment(flag) && stack.back().name == flag)) &&
+        packs.biome_parameters(bundle, "minecraft:overworld") && packs.biome_parameters(bundle, "minecraft:nether");
+}
 
 // Compile a named, height-only overworld into immutable runs shared by
 // all columns. The caller keeps the preset and data pack identity in
@@ -24,6 +49,7 @@ namespace circuit::server {
 // Enable biome sampling only when the caller can preserve the field.
 [[nodiscard]] std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, std::string_view preset, std::uint64_t seed,
-    bool allow_biomes = false, gameplay::ClimateTies ties = gameplay::ClimateTies::column);
+    bool allow_biomes = false, gameplay::ClimateTies ties = gameplay::ClimateTies::column,
+    bool structures = false);
 
 } // namespace circuit::server

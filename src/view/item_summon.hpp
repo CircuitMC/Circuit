@@ -11,6 +11,7 @@ namespace circuit::view {
 
 std::optional<contracts::SpawnItem> item_summon(const contracts::VersionBundle& bundle,
     const protocol::ContentTables& tables, std::span<const std::string_view> arguments,
-    contracts::DimensionId level = contracts::DimensionId::overworld);
+    contracts::DimensionId level = contracts::DimensionId::overworld,
+    std::optional<contracts::Vec3> source = {});
 
 } // namespace circuit::view

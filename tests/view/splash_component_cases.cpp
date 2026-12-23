@@ -119,5 +119,41 @@ CIRCUIT_TEST("splash duration scaling changes preset and custom times without ch
     require(!apply(-1.f) && !apply(std::numeric_limits<float>::infinity()) &&
             !apply(std::numeric_limits<float>::quiet_NaN()) && !apply(std::numeric_limits<float>::max()), "unsafe scales");
 }
+CIRCUIT_TEST("lingering custom durations retain the older dose and floor the newer scaled value") {
+    for (const int version : {769, 772}) {
+        const auto& codec = *ComponentCodec::for_protocol(version);
+        const auto type = *codec.type_id("potion_contents");
+        const auto apply = [&](int duration, std::optional<float> multiplier, bool flask = true) {
+            Writer contents;
+            contents.boolean(false).boolean(true).i32(1122867).varint(1).varint(0).varint(1).varint(duration)
+                    .boolean(false).boolean(true).boolean(true).boolean(false).boolean(false);
+            std::vector<ComponentPatch::Added> parts{{type, contents.take()}};
+            if (multiplier)
+                parts.push_back({*codec.type_id("potion_duration_scale"), Writer{}.f32(*multiplier).take()});
+            const auto patch = ComponentPatch::make(version, std::move(parts), {}, {});
+            const ItemStack item{flask ? items::lingering_potion : items::splash_potion, 1, 0, patch};
+            return server::thrown_effects(codec, item, true);
+        };
+        for (int ticks : {-1, 0, 1, 3, 31, 259}) {
+            const auto dose = apply(ticks, {}).value();
+            const int expected = version == 769 || ticks <= 0 ? ticks : std::max(1, ticks / 4);
+            require(dose.color == 1122867 && dose.effects.size() == 1 && dose.effects.front().second.duration == expected,
+                    "custom dose duration before the first contact");
+            require(server::thrown_effects(codec, dose.cloud_item, true)->effects == dose.effects,
+                    "resolving a saved dose scales it exactly once");
+        }
+        const auto carried = apply(259, {}, false);
+        if (version == 769) require(!carried, "legacy carried splash cannot create a cloud");
+        else {
+            require(carried && carried->effects.front().second.duration == 259 &&
+                    server::thrown_effects(codec, carried->cloud_item, true)->effects == carried->effects,
+                    "a modern lingering entity can carry a full-strength splash potion");
+            require(apply(259, .5f)->effects.front().second.duration == 129 &&
+                    apply(259, 0.f)->effects.front().second.duration == 1 &&
+                    !apply(259, -1.f) && !apply(259, std::numeric_limits<float>::infinity()),
+                    "duration override and invalid range");
+        }
+    }
+}
 } // namespace
 } // namespace circuit::test

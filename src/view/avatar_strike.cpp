@@ -97,7 +97,8 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
     }
     if (!blocked && has(strike::hit)) combat_damage(victim, out, true);
     if (fresh || (disabled && bundle_.protocol >= 772)) {
-        const auto type = thorns ? "minecraft:thorns" : "minecraft:player_attack";
+        const auto type = thorns ? "minecraft:thorns" :
+                          has(strike::player_smash) ? "minecraft:mace_smash" : "minecraft:player_attack";
         const auto key = config_.data ? server::registry_index(config_.data->registries, "minecraft:damage_type", type).value_or(0) : 0;
         audience([&](auto id, int n) {
             const auto cause = actor ? number(id, *actor) : -1;

@@ -32,7 +32,7 @@ public:
     Login(const contracts::VersionBundle& bundle, const ListenerConfig& config);
     [[nodiscard]] std::int32_t protocol_number() const { return wire_.protocol(); }
     pace::task<std::optional<JoinRequest>> run(PacketStream& stream, protocol::FrameDecoder& handshake,
-                                               std::int32_t client_protocol) const;
+                                               std::int32_t client_protocol, bool transfer) const;
 
 private:
     pace::task<std::optional<Identity>> verify_online(PacketStream& stream, const std::string& name) const;
@@ -45,6 +45,8 @@ private:
     std::int32_t threshold_;
     std::shared_ptr<const std::atomic_uint32_t> online_;
     std::uint32_t capacity_;
+    bool accepts_transfers_;
+    std::shared_ptr<const server::access::Book> access_;
     struct Configuration {
         Bytes frames;
         RegistryLayout layout{RegistryLayout::standard};

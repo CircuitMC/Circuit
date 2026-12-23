@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "hive.hpp"
 #include "container_use.hpp"
+#include "sensor.hpp"
 #include "internal.hpp"
 #include "item_wear.hpp"
 #include <circuit/gameplay/block_registry.hpp>
@@ -68,8 +70,13 @@ ContainerPlan plan_collection(RuleContext& ctx, Collection use, BlockPos source,
     return [&ctx, use, source, action, output, selected, origin, pour, event = *event, yaw = actor.yaw, pitch = actor.pitch] {
         if (action == take_snow) ctx.record(TraceKind::level_event, source, 2001, ctx.block(source).raw());
         ctx.record(TraceKind::container_use, source, use.player.hi, use.player.lo, event);
-        if (action == take_water || action == take_lava || action == take_snow) (void)take_fluid(ctx, source);
+        if (action == take_water || action == take_lava || action == take_snow) {
+            ctx.credit(use.player, {"minecraft:filled_bucket", {}, source, output});
+            (void)take_fluid(ctx, source);
+        }
         if (action == pour_water || action == pour_lava) (void)pour_fluid(ctx, source, action == pour_lava);
+        if (action != evaporate)
+            vibration::block(ctx, pour ? vibration::Event::fluid_place : vibration::Event::fluid_pickup, source, use.player);
         auto& inventory = ctx.player(use.player);
         // A hive consumes a glass bottle even in creative. Other creative
         // collections only supply a missing result. Pouring keeps the bucket.
@@ -84,7 +91,13 @@ ContainerPlan plan_collection(RuleContext& ctx, Collection use, BlockPos source,
             if (std::ranges::none_of(std::span(inventory.slots).subspan(9), same))
                 (void)add_to_player(ctx, inventory, output, selected);
         }
-        if (action == bottle_honey) harvest_hive(ctx, source, false);
+        if (action == bottle_honey) {
+            harvest_hive(ctx, source, false);
+            if (ctx.bundle().rules->id == contracts::portal_rules) {
+                ctx.record(TraceKind::hive_bottle, source, use.player.hi, use.player.lo);
+                hives::harvest(ctx, source, use.player);
+            }
+        }
     };
 }
 
@@ -100,15 +113,17 @@ ContainerPlan plan_shear_hive(RuleContext& ctx, const contracts::PlayerUse& use,
     if (!event) return std::unexpected(ErrorCode::out_of_reach);
     const bool combs = ctx.game_rule("doTileDrops");
     if (combs && (!ctx.final_ids() || !ctx.can_spawn_linked(1))) return std::unexpected(ErrorCode::not_usable);
-    return [&ctx, use, event = *event, combs, wear, broken] {
+    return [&ctx, use, event = *event, combs, wear] {
         ctx.record(TraceKind::container_use, use.pos, use.player.hi, use.player.lo, event);
         harvest_hive(ctx, use.pos, combs);
+        if (ctx.bundle().rules->id == contracts::portal_rules) {
+            ctx.record(TraceKind::hive_shear, use.pos, use.player.hi, use.player.lo);
+            hives::harvest(ctx, use.pos, use.player);
+        }
         if (!wear) return;
         auto& inv = ctx.player(use.player);
         auto& stack = inv.slots[use.slot];
-        if (broken) stack = {};
-        else ++stack.damage;
-        record_slot(ctx, inv, use.slot);
+        if (item_wear::one(stack)) record_slot(ctx, inv, use.slot);
     };
 }
 
@@ -134,6 +149,7 @@ ContainerPlan plan_powder_snow(RuleContext& ctx, const contracts::PlayerUse& use
     return [&ctx, use, at, snow, event = *event] {
         ctx.record(TraceKind::container_use, at, use.player.hi, use.player.lo, event);
         set_block(ctx, at, snow);
+        vibration::block(ctx, vibration::Event::block_place, at, use.player);
         if (!use.survival) return;
         auto& inv = ctx.player(use.player);
         inv.slots[use.slot] = ItemStack{items::bucket, 1};

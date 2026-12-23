@@ -19,6 +19,27 @@ inline bool coordinate(std::string_view token, double& v, bool center) {
     return true;
 }
 
+// A bare summon uses the command source. Absolute integral X and Z
+// refer to block centers, while tilde offsets always use the exact source.
+inline std::optional<contracts::Vec3> position(std::span<const std::string_view> arguments,
+                                               std::optional<contracts::Vec3> source) {
+    if (arguments.empty()) return source;
+    if (arguments.size() != 3) return {};
+    auto point = source.value_or(contracts::Vec3{});
+    const auto read = [&](std::string_view part, double& value, bool center) {
+        if (!part.starts_with('~')) return coordinate(part, value, center);
+        if (!source) return false;
+        part.remove_prefix(1);
+        double delta{};
+        if (!part.empty() && !coordinate(part, delta, false)) return false;
+        value += delta;
+        return true;
+    };
+    if (!read(arguments[0], point.x, true) || !read(arguments[1], point.y, false) ||
+        !read(arguments[2], point.z, true)) return {};
+    return point;
+}
+
 inline bool timer(std::string_view token, std::int32_t& v) {
     if (token.empty()) return false;
     const auto digits = token.substr(token.starts_with('-') ? 1 : 0);
@@ -33,13 +54,13 @@ struct Input {
 };
 
 inline std::optional<Input> parse(const contracts::VersionBundle& bundle,
-                                  std::span<const std::string_view> arguments, contracts::DimensionId level) {
+                                  std::span<const std::string_view> arguments, contracts::DimensionId level,
+                                  std::optional<contracts::Vec3> source = {}) {
     if (arguments.size() < 4 || !contracts::valid_dimension(static_cast<std::uint8_t>(level))) return {};
     Input result{};
-    auto& pos = result.position;
-    if (!coordinate(arguments[0], pos.x, true) || !coordinate(arguments[1], pos.y, false) ||
-        !coordinate(arguments[2], pos.z, true) || !contracts::within_border(pos) ||
-        !bundle.shape(level).contains_position_y(pos.y)) return {};
+    const auto pos = position(arguments.first(3), source);
+    if (!pos || !contracts::within_border(*pos) || !bundle.shape(level).contains_position_y(pos->y)) return {};
+    result.position = *pos;
     result.data = arguments[3];
     for (auto part : arguments.subspan(4)) {
         result.data += ' ';

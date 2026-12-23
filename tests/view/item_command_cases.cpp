@@ -507,7 +507,7 @@ CIRCUIT_TEST("item replacement rejects unauthorized, unavailable and unrepresent
             require(test.h.queue.next_admission() == first && !test.collect()[0].empty(), "rejected before any write");
         };
         reject("item replace entity @a player.cursor with coal");
-        reject("item replace entity bob enderchest.0 with diamond");
+        reject("item replace entity bob enderchest.27 with diamond");
         reject("item replace entity bob hotbar.3 with stick[max_stack_size=8]");
         reject("item replace entity bob hotbar.3 from entity @s hotbar.0 test:no");
         test.h.queue.admit(SetPlayerSlot{test.key(1), 36, {items::iron_sword, 1, 1}}).value();
@@ -518,6 +518,27 @@ CIRCUIT_TEST("item replacement rejects unauthorized, unavailable and unrepresent
         test.h.queue = CommandQueue{2, test.h.queue.next_admission()};
         reject(group);
         require(test.h.queue.size() == 0 && test.stack(1, 36).damage == 1, "failed group preserves every slot");
+    }
+}
+
+CIRCUIT_TEST("interior and final personal ender slots can be copied without a chest window") {
+    for (auto edition : {"java-1.21.4", "java-1.21.8"}) {
+        ItemCommandSession test(edition);
+        test.h.command("item replace entity bob enderchest.0 with diamond 4");
+        test.advance();
+        const auto original = test.h.engine->player(test.key(1))->ender[0];
+        require(original.count == 4 && test.h.engine->player(test.key(0))->ender[0].empty(),
+                "only the chosen player's ender inventory changed");
+        test.h.command("item replace entity @a enderchest.26 from entity bob enderchest.0");
+        test.advance();
+        for (int i = 0; i < 3; ++i) {
+            require(test.h.engine->player(test.key(i))->ender.back() == original, "three independent copies");
+            require(test.stack(i, hotbar_first).empty(), "personal storage is not part of the hotbar");
+        }
+        test.h.command("item replace entity bob enderchest.0 with air");
+        test.advance();
+        const auto inv = test.h.engine->player(test.key(1));
+        require(inv && inv->ender[0].empty() && inv->ender.back() == original, "clear just the source");
     }
 }
 
@@ -853,6 +874,53 @@ CIRCUIT_TEST("give and item replace deliver component stacks to real player inve
         require(test.stack(0, 37).item == items::spectral_arrow && test.stack(0, 37).components.added().size() == 1,
                 "special ammunition");
     }
+}
+
+CIRCUIT_TEST("equipment commands address body and saddle independently of the inventory menu") {
+    ItemCommandSession test("java-1.21.8", true, true, false, true, {}, true, true, true, true, true);
+    const auto inventory = [&] { return test.h.engine->player(test.key(1)).value(); };
+    const auto submit = [&](std::string_view text) {
+        test.h.command(text);
+        test.advance();
+        const auto result = test.collect();
+        require(result[0].size() == 1, text);
+        const auto& reply = result[0].front();
+        return std::string(reinterpret_cast<const char*>(reply.data()), reply.size());
+    };
+    const auto body = "item replace entity bob armor.body with stone[equippable={slot:body}] 2";
+    const auto saddle = "item replace entity bob saddle with stone[equippable={slot:saddle}] 2";
+    require(submit(body).contains("success") && submit(saddle).contains("success"), "write both slots");
+    const auto both = inventory();
+    require(both.extra_equipment[0].count == 2 && both.extra_equipment[1].count == 2 &&
+            std::ranges::all_of(both.slots, &ItemStack::empty), "two complete stacks outside personal slots");
+    require(submit("item replace entity bob saddle with iron_ingot").contains("no_changed") &&
+            inventory().extra_equipment == both.extra_equipment, "reject a mismatched item");
+    const auto data = submit("data get entity bob equipment");
+    require(data.contains("saddle") && data.contains("body") && data.find("saddle") < data.find("body"),
+            "modern equipment compound has the saved order");
+    require(submit("item replace entity carol weapon.offhand from entity bob armor.body").contains("success") &&
+            test.stack(2, offhand_slot) == both.extra_equipment[0], "copy full component data");
+    require(submit("item replace entity bob armor.head with stone").contains("success") &&
+            submit("item replace entity bob weapon.offhand with stone").contains("success"), "prepare clear order");
+    const auto count = [&](std::string_view slots) {
+        return server::parse_item_slots(slots, true)->count(inventory(), 0, {});
+    };
+    require(count("armor.*") == 3 && count("saddle") == 2 && count("armor.body") == 2 &&
+            count("weapon.*") == 1 && count("container.*") == 0, "only body belongs to the armor wildcard");
+    require(submit("clear bob stone 3").contains("success"), "clear a prefix of the equipment");
+    const auto left = inventory();
+    require(left.slots[5].empty() && left.slots[offhand_slot].empty() &&
+            left.extra_equipment[0].count == 1 && left.extra_equipment[1] == both.extra_equipment[1],
+            "clear orders offhand before body and saddle");
+    require(submit("clear bob").contains("success") && !inventory().has_extra_equipment(), "clear both");
+    for (const auto* item : {"leather_horse_armor", "golden_horse_armor", "iron_horse_armor",
+                             "diamond_horse_armor", "wolf_armor", "white_carpet"})
+        require(submit(std::string("item replace entity bob armor.body with ") + item).contains("success"),
+                "body accepts the default equippable component");
+    require(submit("item replace entity bob saddle with saddle").contains("success"), "saddle default");
+    require(!server::parse_item_slots("saddle", false) &&
+            server::parse_item_slots("armor.body", false)->count(inventory(), 0, {}) == 0,
+            "older commands cannot expose the two slots");
 }
 
 CIRCUIT_TEST("give and replacement commands preserve equipment slot, sound, swap flag and explicit removal") {
@@ -2047,6 +2115,36 @@ CIRCUIT_TEST("equipment reads identify the first missing path and preserve per-v
     }
 }
 
+CIRCUIT_TEST("player data exposes the complete signed table seed before and after two enchantments") {
+    // Two official menu selections per release, each followed by a reconnect.
+    // The menu sends a short property, while the command returns an int.
+    constexpr std::int32_t seeds[2][3] = {{0, 2031008442, 1184702030}, {0, -604423688, 1650852438}};
+    constexpr std::string_view messages[2][3] = {
+        {"944edea0121e04b9587f3b76edf5b735c140dc84c609a932f5ea42d8b118786e",
+         "d1436e8941c64ef6b3922b79b1998702672c8f18d2784f6d45a7ae25b07cd4f9",
+         "aa12640a6ad24b86d6d197a3717ac1e1845d2994d5ba261df8aa0f831eec77ba"},
+        {"3260c083970a80190b41f115bbd061cffe8369022ef7b97ac596034639e0a1c3",
+         "baf49365d6a12a1f82c97257d2b54fa08708dc170c2efd5729b0522b0a7c5dd2",
+         "2aaaee217aa239a528068df950f06385e412533646968541038e4178b15fe38a"}
+    };
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        ItemCommandSession first(version, true, true, false, false, {}, true, true, true, true, true);
+        const bool modern = first.h.bundle.protocol == 772;
+        check_player_data(first, {"data get entity alice XpSeed"}, messages[0][0], messages[1][0]);
+        auto state = first.h.engine->dump();
+        for (int round : {1, 2, 0}) {
+            auto who = std::ranges::find(state.players, first.key(0), &PlayerInventory::player);
+            require(who != state.players.end(), "original actor");
+            who->xp_seed = seeds[modern][round];
+            storage::Checkpoint cp{version, std::string(portal_rules), 7, state, {}};
+            const auto cold = storage::decode_checkpoint(storage::encode_checkpoint(cp)).value();
+            ItemCommandSession next(version, true, true, false, false, {}, true, true, true, true, true, true, &cold.state);
+            check_player_data(next, {"data get entity alice XpSeed"}, messages[0][round], messages[1][round]);
+            state = next.h.engine->dump();
+        }
+    }
+}
+
 CIRCUIT_TEST("player data never reaches a stale, unverified or unavailable inventory") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         ItemCommandSession test(version, true, true, false, false, {}, true, true, true, true, true);
@@ -2062,7 +2160,8 @@ CIRCUIT_TEST("player data never reaches a stale, unverified or unavailable inven
         };
         refuse(untrusted, "data get entity carol Inventory");
         refuse(test, "data get entity bob");
-        refuse(test, "data get entity bob XpSeed");
+        refuse(test, "data get entity bob xp_seed");
+        refuse(untrusted, "data get entity carol XpSeed");
         refuse(test, "data get entity bob Inventory[0] 1 1");
         refuse(test, "data get entity bob Motion");
         test.run("bob hotbar.0 with stick 5");
@@ -2070,6 +2169,7 @@ CIRCUIT_TEST("player data never reaches a stale, unverified or unavailable inven
         test.process();
         require(test.h.queue.size() == 1, "pending replacement");
         refuse(test, "data get entity bob Health");
+        refuse(test, "data get entity bob XpSeed");
         refuse(test, "data get entity bob Pos");
         refuse(test, "data get entity bob SelectedItem");
         refuse(test, "data get entity bob Inventory[0].count");

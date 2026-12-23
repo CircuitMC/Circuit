@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
-#include <circuit/gameplay/world_types.hpp>
+#include <circuit/gameplay/spawner.hpp>
 #include <circuit/protocol/nbt.hpp>
 #include <stdexcept>
 #include <string>
@@ -11,7 +11,7 @@ namespace circuit::view {
 // block entity update use the same network compound, without save IDs.
 inline protocol::nbt::Tag spawner_data(const contracts::PassiveSpawner& cage) {
     if (!cage.valid()) throw std::logic_error("invalid spawner for display");
-    const auto kind = gameplay::animal_kind(cage.species).value();
+    const auto kind = gameplay::spawner_kind(cage).value();
     const auto* animal = gameplay::entity_descriptor(kind);
     if (!animal) throw std::logic_error("missing spawner species");
     using protocol::nbt::Tag;

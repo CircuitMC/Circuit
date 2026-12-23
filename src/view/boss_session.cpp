@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "command_help.hpp"
 #include "bossbar.hpp"
 #include "command_feedback.hpp"
 #include <algorithm>
@@ -42,12 +43,62 @@ void Sessions::bar_join(const Player& player, net::Outbox& out) {
 
 void Sessions::complete_command(net::ConnId sender, const server::Wire::Completion& input, net::Outbox& out) {
     const auto empty = [&] { out.send(sender, wire_.suggestions(input.transaction, 0, 0, {})); };
-    if (!config_.allow_local_commands || score_requests_.size() >= score_reply_limit) return empty();
+    if (permission(players_.at(sender)) < 2 || score_requests_.size() >= score_reply_limit) return empty();
 
     std::string_view token = input.text;
     if (token.starts_with('/')) token.remove_prefix(1);
     using enum BarCompletion::Domain;
     auto domain = ids;
+    const auto ask = [&](BarCompletion::Domain kind, std::string_view tail, std::string_view subject = {}) {
+        if (tail.size() > contracts::max_boss_id_bytes || subject.size() > contracts::max_score_name_bytes ||
+            tail.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-+#:@[],=!{}") != tail.npos)
+            return empty();
+        const auto start = static_cast<std::int32_t>(input.text.size() - tail.size());
+        read_hud(sender, BarCompletion{input.transaction, start, std::string(tail), kind, std::string(subject)}, out);
+    };
+    if (config_.command_help && team_commands(*config_.command_help) && token.starts_with("team ")) {
+        token.remove_prefix(5);
+        const auto split = token.find(' ');
+        if (split == token.npos) return empty();
+        const auto op = token.substr(0, split);
+        token.remove_prefix(split + 1);
+        if (op == "leave") return ask(score_holders, token);
+        if (op == "join" && token.contains(' ')) return ask(score_holders, token.substr(token.find(' ') + 1));
+        if (op == "list" || op == "join" || op == "modify" || op == "remove" || op == "empty")
+            return ask(team_names, token);
+        return empty();
+    }
+    if (config_.command_help && criteria_commands(*config_.command_help)) {
+        if (token.starts_with("trigger ")) return ask(trigger_names, token.substr(8));
+        if (token.starts_with("scoreboard players ")) {
+            token.remove_prefix(sizeof("scoreboard players ") - 1);
+            const auto split = token.find(' ');
+            if (split == token.npos) return empty();
+            const auto verb = token.substr(0, split);
+            token.remove_prefix(split + 1);
+            if (verb == "display") {
+                if (token.starts_with("name ")) return ask(score_holders, token.substr(5));
+                if (token.starts_with("numberformat ")) return ask(score_holders, token.substr(13));
+                return empty();
+            }
+            if (verb == "enable" && token.contains(' ')) {
+                const auto n = token.find(' ');
+                return ask(enable_names, token.substr(n + 1), token.substr(0, n));
+            }
+            if (verb == "operation" && token.contains(' ')) {
+                for (int n = 0; n < 3; ++n) {
+                    const auto i = token.find(' ');
+                    if (i == token.npos || !i) return empty();
+                    token.remove_prefix(i + 1);
+                }
+                return ask(score_holders, token);
+            }
+            if (verb == "list" || verb == "get" || verb == "set" || verb == "enable" ||
+                verb == "reset" || verb == "add" || verb == "remove" || verb == "operation")
+                return ask(score_holders, token);
+            return empty();
+        }
+    }
     const bool setting = token.starts_with("bossbar set ");
     const bool getting = token.starts_with("bossbar get ");
     if (setting) token.remove_prefix(sizeof("bossbar set ") - 1);
@@ -88,7 +139,29 @@ void Sessions::bar_matches(net::ConnId sender, const BarCompletion& query, net::
     });
     const std::string_view prefix(lower.data(), query.prefix.size());
     using enum BarCompletion::Domain;
-    if (query.domain == recipients) {
+    if (query.domain == trigger_names || query.domain == enable_names || query.domain == team_names) {
+        const auto& board = scores_->board();
+        std::vector<std::string_view> matches;
+        const auto accept = [&](std::string_view name) {
+            if (name == query.prefix || name.size() < prefix.size()) return;
+            const auto fold = [](char c) { return static_cast<char>(c >= 'A' && c <= 'Z' ? c + 'a' - 'A' : c); };
+            if (std::ranges::equal(prefix, name.substr(0, prefix.size()), {}, fold, fold)) matches.push_back(name);
+        };
+        if (query.domain == team_names) {
+            for (const auto& [key, _] : board.teams()) accept(key);
+        } else {
+            const auto& self = players_.at(sender).profile.name;
+            for (const auto& [key, def] : board.objectives()) {
+                if (def.settings.criterion != "trigger") continue;
+                if (query.domain == trigger_names ? board.enabled({self, key}) :
+                    !board.enabled({query.subject == "@s" ? self : query.subject, key})) accept(key);
+            }
+        }
+        out.send(sender, wire_.suggestions(query.transaction, matches.empty() ? 0 : query.start,
+                 matches.empty() ? 0 : static_cast<std::int32_t>(prefix.size()), matches));
+        return;
+    }
+    if (query.domain == recipients || query.domain == score_holders) {
         auto hints = server::player_target_hints(query.prefix);
         auto& matches = hints.options;
         const auto grammar = matches.size();
@@ -175,7 +248,7 @@ void Sessions::bar_matches(net::ConnId sender, const BarCompletion& query, net::
 }
 
 void Sessions::bar_command(const Player& sender, std::string_view text, net::Outbox& out) {
-    if (!scores_ || !config_.allow_local_commands || illegal_chat_text(text)) return;
+    if (!scores_ || permission(sender) < 2 || illegal_chat_text(text)) return;
     const bool modern = bundle_.protocol == 772;
     const auto reject = [&](const CommandError& error) {
         const auto response = diagnostic(text, error, modern);

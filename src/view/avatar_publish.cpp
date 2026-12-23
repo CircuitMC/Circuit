@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar.hpp"
+#include "data_command.hpp"
 #include "sessions.hpp"
 #include "player_level.hpp"
 #include "../server/server_data.hpp"
@@ -11,6 +12,7 @@
 #include "../server/consumption.hpp"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <numbers>
 #include <utility>
 
@@ -63,6 +65,8 @@ Data initial() {
     data.pose = data.frozen = 0;
     data.sleeping_at.emplace();
     data.main_hand = 1;
+    data.left_shoulder.emplace();
+    data.right_shoulder.emplace();
     data.air = damage::max_air;
     data.particles.emplace();
     data.ambient = false;
@@ -79,6 +83,8 @@ std::optional<Data> difference(const Data& before, Data now, bool repeat_particl
     visit(&Data::flags);
     visit(&Data::skin_parts);
     visit(&Data::main_hand);
+    visit(&Data::left_shoulder);
+    visit(&Data::right_shoulder);
     visit(&Data::living);
     visit(&Data::pose);
     visit(&Data::sleeping_at);
@@ -168,6 +174,9 @@ void effects_changed(EffectUpdates& updates, const std::vector<effects::Effect>&
         const auto it = std::ranges::find(before, e.id, &effects::Effect::id);
         const auto& level = e.levels.front();
         const bool added = it == before.end();
+        // A grant applied after the player's countdown still carries its
+        // full declared duration when the tick finishes.
+        if (!added && updates.changed.contains(e.id) && *it == e) continue;
         auto duration = level.duration;
         bool stepped = false, refresh = true;
         if (!added) {
@@ -212,11 +221,66 @@ std::optional<Vec3> chorus_destination(const VersionBundle& bundle, const runtim
     return std::nullopt;
 }
 
+// A custom action samples the requested diameter in all three axes.
+// Keep the fractional offset after the downward support search. The
+// entire standing player must fit inside loaded, dry cells.
+std::optional<Vec3> consumption_destination(const VersionBundle& bundle, const runtime::Engine& engine,
+                                             DimensionId level, Vec3 from, std::uint64_t draw, float diameter) {
+    if (!std::isfinite(diameter) || diameter <= 0) return {};
+    LevelRandom random(static_cast<std::int64_t>(draw));
+    const auto& shape = bundle.shape(level);
+    const double bottom = shape.min_y;
+    const auto offset = [&] { return (random.next_double() - .5) * diameter; };
+    const auto lookup = [&](BlockPos p) { return engine.block(level, p); };
+    for (int attempt = 0; attempt < 16; ++attempt) {
+        Vec3 at{from.x + offset(), std::clamp(from.y + offset(), bottom, bottom + shape.height - 2.), from.z + offset()};
+        if (!within_border(at)) continue;
+        auto pos = block_of(at);
+        bool support = false;
+        while (pos.y > bottom) {
+            const auto below = lookup(pos.relative(Direction::down));
+            if (!below) break;
+            if (!physics::collision_boxes(*below, bundle.schema.content_release).empty()) {
+                support = true;
+                break;
+            }
+            --pos.y;
+            --at.y;
+        }
+        if (!support) continue;
+        const Vec3 lower{at.x - .3f, at.y, at.z - .3f}, upper{at.x + .3f, at.y + 1.8f, at.z + .3f};
+        if (!within_border(lower) || !within_border(upper)) continue;
+        const auto lo = block_of(lower), hi = block_of(upper);
+        bool clear = true;
+        for (int x = lo.x; clear && x <= hi.x; ++x)
+            for (int z = lo.z; clear && z <= hi.z; ++z)
+                for (int y = lo.y; clear && y <= hi.y; ++y) {
+                    const auto state = lookup({x, y, z});
+                    clear = state && state->is_air();
+                }
+        if (clear) return at;
+    }
+    return {};
+}
+
 Sound eating(const food::Consumable& c) {
     if (c.sound == food::Sound::eat) return Sound::eat;
     return c.sound == food::Sound::honey_drink ? Sound::honey_drink : Sound::drink;
 }
 } // namespace
+
+void Sessions::consumption_sound(Vec3 at, DimensionId level, const protocol::Bytes& holder, net::Outbox& out) {
+    auto bytes = std::span<const std::byte>{holder};
+    const auto event = contracts::item_sound(bundle_.protocol, bytes);
+    if (!event || !bytes.empty()) return;
+    // An explicit play_sound action originates at the center of the
+    // player's feet block. The teleport itself uses exact coordinates.
+    const Vec3 center{std::floor(at.x) + .5, std::floor(at.y) + .5, std::floor(at.z) + .5};
+    auto audience = nearby(center, event->range.value_or(16.f), level);
+    if (!audience.empty())
+        out.send(audience, out.share(wire_.consume_sound(holder, center, 1.f, 1.f,
+            static_cast<std::int64_t>(sound_seed_++), Wire::SoundCategory::player)));
+}
 
 void Sessions::avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, net::Outbox& out) {
     auto& view = AvatarView::of(clients_.at(subject.id).avatar);
@@ -227,6 +291,8 @@ void Sessions::avatar_observe(Player& subject, net::ConnId viewer, std::int32_t 
     equip slots;
     for (std::uint8_t i = 0; i < view.equipment.size(); ++i)
         if (!view.equipment[i].empty()) slots.emplace_back(i, stack(view.equipment[i]));
+    for (std::uint8_t i = 0; i < view.extra_equipment.size(); ++i)
+        if (!view.extra_equipment[i].empty()) slots.emplace_back(6 + i, stack(view.extra_equipment[i]));
     std::vector<attributes::Instance> current;
     for (const auto type : view.known) current.push_back(view.attributes[static_cast<unsigned>(type)]);
     if (!current.empty()) out.send(viewer, wire_.update_attributes(number, current));
@@ -238,6 +304,8 @@ void Sessions::avatar_observe(Player& subject, net::ConnId viewer, std::int32_t 
 
 void Sessions::avatar_finish(Player& p, net::Outbox& out) {
     auto& a = AvatarView::of(clients_.at(p.id).avatar);
+    for (auto id : a.finished_effects) out.send(p.id, wire_.remove_mob_effect(p.number, id));
+    a.finished_effects.clear();
     if (std::exchange(a.pending_death, false)) {
         if (const auto seen = followers_.find(p.id); seen != followers_.end())
             for (const auto viewer : seen->second) out.send(viewer, wire_.entity_event(p.number, 3));
@@ -316,7 +384,9 @@ void Sessions::avatar_velocity(Player& p, net::Outbox& out) {
     }
 }
 
-void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const runtime::Engine& engine, net::Outbox& out) {
+void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const runtime::Engine& engine,
+                              net::Outbox& out, const FrozenAvatarNotice* frozen) {
+    const auto& player_trace = frozen ? frozen->events : engine.events();
     auto& client = clients_.at(p.id);
     auto& a = AvatarView::of(client.avatar);
     const auto& avatar = *inventory.avatar;
@@ -378,13 +448,30 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         if (client.correction || client.awaiting_resume) a.impact_y = 0;
     }
     if (!a.waiting_for_spawn) a.respawning = false;
-    if (a.use && a.use->instrument() && (life.dead || avatar.game_mode == 3 || avatar.sleeping_at ||
+    if (a.use && a.use->bag && a.use->admission) {
+        const auto pending = *a.use->admission;
+        for (const auto& event : player_trace) {
+            if ((event.kind == TraceKind::command_applied || event.kind == TraceKind::command_rejected) &&
+                event.a == pending) {
+                a.use->admission.reset();
+                break;
+            }
+        }
+    }
+    if (a.use && a.use->timed() && (life.dead || avatar.game_mode == 3 || avatar.sleeping_at ||
         (a.use->slot != offhand_slot && a.use->slot != hotbar_first + p.held) ||
         inventory.slots[a.use->slot].item != a.use->stack.item))
-        a.cancel_instrument();
-    if (life.dead) a.fruit_cooldown.reset();
-    if (life.dead || (a.use && a.use->stack.item == items::bow && (avatar.game_mode == 3 || avatar.sleeping_at ||
-        inventory.slots[a.use->slot].item != items::bow))) a.use.reset();
+        a.release_hand();
+    if (life.dead) {
+        a.fruit_cooldown.reset();
+        a.fruit_meal.reset();
+    }
+    // A consumed item can kill its user. Deliver its completion first,
+    // then retire the hand and present the damage and death below.
+    const bool completing_meal = a.use && a.use->meal && a.use->admission;
+    if ((life.dead && !completing_meal) ||
+        (a.use && a.use->stack.item == items::bow && (avatar.game_mode == 3 || avatar.sleeping_at ||
+            inventory.slots[a.use->slot].item != items::bow))) a.use.reset();
     if (a.shield_wait && !--a.shield_wait) out.send(p.id, wire_.cooldown("minecraft:shield", 0));
     if (a.fruit_wait && !--a.fruit_wait) out.send(p.id, wire_.cooldown("minecraft:chorus_fruit", 0));
     if (const auto fruit = std::exchange(a.fruit, std::nullopt); fruit && !life.dead) {
@@ -395,6 +482,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
             a.cooldowns.start(p.id, std::move(*timer), wire_, out);
         } else if (a.fruit_wait) out.send(p.id, wire_.cooldown("minecraft:chorus_fruit", a.fruit_wait));
     }
+    if (!a.fruit_origin) a.fruit_meal.reset();
     const LivingState empty;
     const auto& previous = fresh ? empty : a.previous->living;
     EffectUpdates updates{p, wire_, out, previous, {}, {}};
@@ -416,40 +504,122 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         static const auto poison = effects::id("poison"), regeneration = effects::id("regeneration"), decay = effects::id("wither");
         periodic_food |= id == poison || id == regeneration || id == decay;
     };
-    if (a.use && !a.use->shield && !a.use->instrument() && a.use->stack.item != items::bow) {
+    if (a.use && !a.use->shield && !a.use->timed() && a.use->stack.item != items::bow) {
         auto& use = *a.use;
+        const auto* meal = use.meal.get();
         const auto* c = food::of(use.stack.item);
-        if (std::exchange(a.played_use, false)) sound(eating(*c), false, 0.5f);
+        const auto special = meal ? meal->special : c->special;
+        const auto cue = [&](bool final) {
+            const auto group = final ? Wire::SoundCategory::neutral : Wire::SoundCategory::player;
+            const auto volume = final ? 1.f : .5f;
+            if (!meal) {
+                sound(eating(*c), final, volume, group);
+                return;
+            }
+            auto holder = std::span<const std::byte>{meal->sound};
+            const auto event = contracts::item_sound(bundle_.protocol, holder);
+            if (!event || !holder.empty()) return;
+            auto audience = nearby(p.position, event->range.value_or(16.f), p.dimension);
+            if (!final) std::erase(audience, p.id);
+            if (!audience.empty())
+                out.send(audience, out.share(wire_.consume_sound(meal->sound, p.position, volume, 1,
+                    static_cast<std::int64_t>(sound_seed_++), group)));
+        };
+        const auto bite = std::exchange(a.played_use, false);
+        if (bite && (!meal || !use.admission)) cue(false);
         if (use.admission) {
-            const bool applied = std::ranges::any_of(engine.events(), [&](const TraceRecord& e) {
+            const auto& events = player_trace;
+            const auto applied = std::ranges::find_if(events, [&](const TraceRecord& e) {
                 return e.kind == TraceKind::command_applied && e.a == *use.admission;
             });
-            if (applied) {
-                out.send(p.id, wire_.entity_event(p.number, 9));
+            if (applied != events.end()) {
+                // A rescue during consumption reports one health before
+                // the slot changes. The first regeneration pulse is already
+                // in the simulation, but the next player update shows it.
+                if (!a.events.rescues.empty() && !life.dead && use.ticks > 0) {
+                    for (auto it = std::next(applied); it != events.end(); ++it) {
+                        if (it->key.phase != Phase::commands || it->kind == TraceKind::command_applied ||
+                            it->kind == TraceKind::command_rejected) break;
+                        if (it->kind == TraceKind::death_protection && it->a == p.key().hi && it->b == p.key().lo) {
+                            a.completion_health = 1.f;
+                            break;
+                        }
+                    }
+                }
+                // The remainder is visible on the death screen even when
+                // only the original unconsumed stack drops. Match this
+                // use's receipt, never a later attack in the same tick.
+                if (meal && !meal->remainder.empty() && life.dead && !previous.dead &&
+                    survival_like(p.profile.game_mode) && !game_rule_value(bundle_, game_rules_, "keepInventory")) {
+                    for (auto it = std::next(applied); it != events.end(); ++it) {
+                        if (it->key.phase != Phase::commands || it->kind == TraceKind::command_applied ||
+                            it->kind == TraceKind::command_rejected) break;
+                        if (it->kind != TraceKind::player_hurt || it->a != p.key().hi || it->b != p.key().lo ||
+                            !(it->c & hurt_event::killed) || static_cast<Harm>(it->c & 255) != Harm::magic) continue;
+                        a.death_remainder.emplace(use.slot, meal->remainder);
+                        client.dirty.insert(use.slot);
+                        break;
+                    }
+                }
+                if (meal && bite) cue(false);
+                // A duration below one tick finishes in the original use
+                // packet. Both releases return the entire inventory there.
+                if (meal && !use.ticks) client.resync = true;
+                else out.send(p.id, wire_.entity_event(p.number, 9));
                 // The settled command, never a client prediction, drives
                 // presentation. Data-less hosts retain tag 42 and its
                 // individual follow-up inputs.
                 using enum food::Special;
-                if (c->special == potion || c->special == stew || c->special == ominous) {
-                    const auto levels = use.with_components ? config_.data->game->item_effects_of(use.stack)
-                                                            : server::consumed_effects(wire_.components(), use.stack);
+                const auto announce = [&](const auto& levels, bool immediate) {
                     for (const auto& [id, level] : levels) {
-                        if (!use.with_components)
+                        if (id >= effects::count) continue;
+                        if (immediate && effects::instant(id)) {
+                            instant_food = true;
+                            continue;
+                        }
+                        periodic_level(id);
+                        instant_food |= effects::instant(id);
+                        if (level.duration <= 1 && level.duration != -1 &&
+                            !living::amplifier(updates.shown ? *updates.shown : previous, id) &&
+                            !living::amplifier(life, id)) {
+                            // Even a grant that expires immediately has a
+                            // visible update. Its removal follows the hand.
+                            updates.send(wire_.update_mob_effect(p.number, id, level.amplifier,
+                                                                 level.duration, flags(level, true)));
+                            a.finished_effects.push_back(id);
+                        } else if (level.duration == -1 || level.duration > 0) {
+                            updates.apply(id, level, sound);
+                        }
+                    }
+                };
+                if (meal && meal->component_effects) {
+                    // An explicitly empty list also supersedes the item's
+                    // ordinary effects. A drink applies its instant entries
+                    // directly, while stew can show them for a duration.
+                    announce(meal->component_effects->effects, meal->instant_potion);
+                } else if (special == potion || special == stew || special == ominous) {
+                    const bool applied_effects = use.with_components || meal;
+                    const auto levels = applied_effects ? config_.data->game->item_effects_of(use.stack)
+                                                        : server::consumed_effects(wire_.components(), use.stack);
+                    for (const auto& [id, level] : levels) {
+                        if (!applied_effects)
                             admit(PlayerEffect{p.key(), id, level.amplifier, level.duration, !level.particles, level.ambient}, {p.id});
-                        else if (c->special == potion && effects::instant(id)) instant_food = true;
+                        else if (special == potion && effects::instant(id)) instant_food = true;
                         else {
                             periodic_level(id);
                             updates.apply(id, level, sound);
                         }
                     }
-                    if (c->special == ominous) sound(Sound::ominous_bottle);
                 }
-                if (c->food()) {
-                    sound(eating(*c), true, 1, Wire::SoundCategory::neutral);
+                if (special == ominous && (!meal || std::ranges::none_of(use.stack.components.added(), [&](const auto& field) {
+                        return wire_.components().type_name(field.type) == "consumable";
+                    }))) sound(Sound::ominous_bottle);
+                if (meal ? meal->food : c->food()) {
+                    cue(true);
                     sound(Sound::burp, true, 0.5f);
                     // Guaranteed effects use the item's order. Conditional
                     // ones come solely from the observed tick below.
-                    for (const auto& e : c->effects) {
+                    for (const auto& e : meal ? meal->effects : c->effects) {
                         if (e.probability != 1) continue;
                         if (const auto id = effects::id(e.effect)) {
                             periodic_level(*id);
@@ -459,7 +629,39 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
                 }
                 const bool modern = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
                 auto timer = modern ? ItemCooldown::for_use(use.stack) : std::optional<ItemCooldown>{};
-                if (c->special == food::Special::teleport) {
+                if (meal) {
+                    const auto clear = [&](std::uint8_t id) {
+                        if (std::erase(a.finished_effects, id)) updates.send(wire_.remove_mob_effect(p.number, id));
+                        updates.apply(id, {}, sound);
+                    };
+                    bool travelled = false;
+                    for (const auto& action : meal->actions) {
+                        if (const auto* add = std::get_if<food::ApplyEffects>(&action)) {
+                            // The final state below supplies chance-dependent grants.
+                            if (add->probability != 1.f) continue;
+                            announce(add->effects, false);
+                        } else if (const auto* remove = std::get_if<food::RemoveEffects>(&action)) {
+                            for (auto id : remove->effects) clear(id);
+                        } else if (std::holds_alternative<food::ClearEffects>(action)) {
+                            const auto active = (updates.shown ? *updates.shown : previous).effects;
+                            for (const auto& effect : active) clear(effect.id);
+                            while (!a.finished_effects.empty()) clear(a.finished_effects.back());
+                        } else if (const auto* cue = std::get_if<food::PlaySound>(&action)) {
+                            if (!travelled) consumption_sound(avatar.position, p.dimension, cue->sound, out);
+                        } else if (const auto* hop = std::get_if<food::Teleport>(&action)) {
+                            if (life.dead) continue;
+                            const auto destination = consumption_destination(bundle_, engine, p.dimension, avatar.position,
+                                *use.admission ^ engine.time() ^ p.key().lo, hop->diameter);
+                            if (!destination) continue;
+                            admit(PlayerPresence{p.key(), *destination, false, true, p.held}, {p.id});
+                            a.fruit = {*destination, *destination};
+                            a.fruit_meal = use.meal;
+                            a.fruit_cooldown = std::exchange(timer, {});
+                            travelled = true;
+                        }
+                    }
+                }
+                if (!life.dead && special == food::Special::teleport) {
                     const auto destination = chorus_destination(bundle_, engine, p.dimension, avatar.position,
                                                                *use.admission ^ engine.time() ^ p.key().lo);
                     if (destination) {
@@ -478,8 +680,57 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     }
 
     auto& changes = updates.changed;
-    const auto* before = updates.shown ? &*updates.shown : &previous;
     const auto tick = std::exchange(a.events, {});
+    // Read the effects as they were when this hand was consumed. The
+    // final state alone loses a cleared level that was just re-granted,
+    // and a second activation can replace the entire first one.
+    auto& pending = a.protection;
+    pending.clear();
+    bool rescued{};
+    std::size_t protection_index{};
+    const auto rescue = [&](const AvatarView::TickEvents::Rescue& event) {
+        // The read engine stays on the previous complete tick while frozen.
+        // The command receipt owns the selected actions and actual landings.
+        const auto* action = frozen ? &frozen->protections.at(protection_index++) : engine.death_protection(event.key);
+        if (!action) throw std::logic_error("missing death protection payload");
+        const auto delivery = event.ordered.value_or(event.key);
+        auto& feedback = pending[delivery];
+        feedback.origin = action->origin;
+        if (!updates.shown) updates.shown = previous;
+        updates.shown->effects = action->prior;
+        std::vector<protocol::Bytes> packets;
+        auto* saved = std::exchange(updates.deferred, &packets);
+        std::size_t hop{};
+        for (const auto& step : action->actions) {
+            if (const auto* add = std::get_if<food::ApplyEffects>(&step)) {
+                for (const auto& [id, level] : add->effects) updates.apply(id, level, sound);
+            } else if (const auto* remove = std::get_if<food::RemoveEffects>(&step)) {
+                for (auto id : remove->effects) updates.apply(id, {}, sound);
+            } else if (std::holds_alternative<food::ClearEffects>(step)) {
+                const auto active = updates.shown->effects;
+                for (const auto& effect : active) updates.apply(effect.id, {}, sound);
+            } else if (const auto* cue = std::get_if<food::PlaySound>(&step))
+                feedback.steps.emplace_back(std::in_place_type<food::PlaySound>, *cue);
+            else if (std::holds_alternative<food::Teleport>(step)) {
+                if (hop >= action->landings.size() || hop >= action->rejected.size())
+                    throw std::logic_error("missing protection landing");
+                using Jump = AvatarView::Protection::Jump;
+                for (const auto trial : action->rejected[hop])
+                    feedback.steps.emplace_back(std::in_place_type<Jump>, trial, false);
+                if (const auto& at = action->landings[hop++])
+                    feedback.steps.emplace_back(std::in_place_type<Jump>, *at, true);
+            }
+            for (auto& packet : packets) feedback.steps.emplace_back(std::in_place_type<protocol::Bytes>, std::move(packet));
+            packets.clear();
+        }
+        if (hop != action->landings.size() || hop != action->rejected.size())
+            throw std::logic_error("unexpected protection landing");
+        updates.deferred = saved;
+        if (!event.ordered) {
+            protected_hit(p, delivery, out);
+            rescued = true;
+        }
+    };
     a.hold_health = tick.attacked || tick.splash.test(5) || tick.splash.test(22);
     const auto key = p.key();
     const bool died = life.dead && !previous.dead;
@@ -489,11 +740,11 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         avatar_hide(p, true, out);
         auto eye = p.position;
         eye.y += 1.62;
-        admit(CloseContainer{key, eye, {}, true, client.window ? std::optional{client.window->pos} : std::nullopt}, {p.id});
+        admit(CloseContainer{key, eye, {}, true, client.window ? client.window->location() : std::nullopt}, {p.id});
         client.window.reset();
     }
     const auto cause = [](const auto& injury) { return static_cast<Harm>(injury.flags & 255); };
-    const bool completing = periodic_food && !instant_food && !tick.attacked && !life.dead &&
+    const bool completing = tick.rescues.empty() && periodic_food && !instant_food && !tick.attacked && !life.dead &&
                             std::ranges::all_of(tick.injuries, [&](const auto& injury) {
                                 return cause(injury) == Harm::magic || cause(injury) == Harm::wither;
                             });
@@ -509,20 +760,31 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         out.send(p.id, wire_.entity_event(p.number, 67));
         viewers([&](auto id, int n) { out.send(id, wire_.entity_event(n, 67)); });
     };
-    if (!after_air) bubbles();
+    if (!after_air || !tick.rescues.empty()) bubbles();
     // Standing on a hot floor observes the released shift key, and
     // starvation observes the final hunger effect removal. A death still
     // publishes its cause before the death notice and command feedback.
-    const bool after_metadata = after_air ||
+    const bool after_metadata = tick.rescues.empty() && (after_air ||
         (!died && !tick.injuries.empty() && std::ranges::all_of(tick.injuries, [&](const auto& injury) {
             return cause(injury) == Harm::hot_floor || cause(injury) == Harm::starve;
-        }));
+        })));
     bool early_lava = false;
-    for (const auto& injury : tick.injuries) {
+    std::size_t next_rescue{};
+    const auto protect_after = [&](std::size_t count) {
+        while (next_rescue < tick.rescues.size() && tick.rescues[next_rescue].injuries == count)
+            rescue(tick.rescues[next_rescue++]);
+    };
+    protect_after(0);
+    for (std::size_t index = 0; index < tick.injuries.size(); ++index) {
+        const auto& injury = tick.injuries[index];
         early_lava |= !injury.cauldron && cause(injury) == Harm::lava && bundle_.protocol < 772;
         if (completing) a.events.injuries.push_back(injury);
         else if (!after_metadata) avatar_damage(p, avatar.position, injury.flags, injury.cell, out, injury.cauldron);
+        protect_after(index + 1);
     }
+    if (frozen && protection_index != frozen->protections.size())
+        throw std::logic_error("unmatched frozen protection outcome");
+    const auto* before = updates.shown ? &*updates.shown : &previous;
     if (died && !tick.lethal) avatar_death(p, Harm::kill, false, nullptr, out);
     if (!tick.extinguish_feedback && previous.fire_ticks > 1 && life.fire_ticks <= 0 && !life.dead &&
         survival_like(avatar.game_mode)) {
@@ -559,6 +821,36 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     if (tick.sprint_hit) client.sprinting = false;
     const bool shown_sprint = a.effects_before_attack ? (a.data.flags.value_or(0) & 8) != 0 : client.sprinting;
     auto data = describe(p, fresh ? avatar : *a.previous, a, shown_sprint);
+    // Perched bodies have no actor turns. Build their complete network NBT
+    // once on attachment, then share the immutable packet field with viewers.
+    for (unsigned i = 0; i < 2; ++i) {
+        auto& field = i ? data.right_shoulder : data.left_shoulder;
+        const auto& last = i ? a.data.right_shoulder : a.data.left_shoulder;
+        const auto* bird = inventory.on_shoulder(i == 1);
+        if (!bird) {
+            field.emplace();
+            a.shoulder_ids[i] = {};
+            continue;
+        }
+        const std::array identity{bird->uuid.high, bird->uuid.low};
+        if (!fresh && last && *last && a.shoulder_ids[i] == identity) {
+            field = last;
+            continue;
+        }
+        const auto* name = i ? "ShoulderEntityRight" : "ShoulderEntityLeft";
+        const auto root = player_data_source(inventory, avatar.held, true, name, tables_, wire_);
+        if (!root || !root->find(name)) throw std::logic_error("cannot encode player shoulder");
+        protocol::Writer out_tag;
+        protocol::nbt::write_network(out_tag, *root->find(name));
+        field.emplace(std::make_shared<const protocol::Bytes>(out_tag.bytes()));
+        a.shoulder_ids[i] = identity;
+    }
+    if (rescued && !life.dead) {
+        // The totem reports one health before the first regeneration
+        // pulse. Its absorption is already visible on that same body.
+        data.health = 1.f;
+        data.absorption = life.absorption;
+    }
     if (avatar.sleeping_at) {
         const auto head = *avatar.sleeping_at;
         data.pose = 2;
@@ -595,8 +887,28 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         if (a.use || fresh) a.released.reset();
         else data.living = a.released;
     }
+    if (avatar.glide) {
+        data.flags = static_cast<std::uint8_t>(*data.flags | 0x80);
+        if (!life.dead && !avatar.sleeping_at) data.pose = 1;
+    }
+    const bool entered_spin = std::exchange(a.spin_started, false);
+    a.spin_turns = avatar.spin_ticks;
+    if (a.spin_turns || entered_spin) {
+        data.living = static_cast<std::uint8_t>(data.living.value_or(0) | 4);
+        if (!entered_spin && !life.dead && !avatar.sleeping_at) data.pose = 4;
+    }
+    if (!a.glide_replies.empty()) {
+        // A takeoff request and a boost can share an input batch. Publish
+        // the flags and then the pose only after the rocket's birth bundle.
+        if (a.glide_replies.back().active != avatar.glide.has_value())
+            a.glide_replies.push_back({avatar.glide.has_value()});
+        a.glide_replies.back().pose = a.data.pose != data.pose;
+        a.data.flags = data.flags;
+        a.data.pose = data.pose;
+    }
     // Releasing use comes after vitals and before inventory slots.
-    if (!fresh && data.living != a.data.living && !(data.living.value_or(0) & 1))
+    if (!fresh && data.living != a.data.living && !(data.living.value_or(0) & 1) &&
+        !(a.data.living.value_or(0) & 4))
         a.released = a.data.living = data.living;
     if (auto d = difference(fresh ? initial() : a.data, data, repeat)) {
         if (respawn) a.respawn_data.push_back(wire_.player_data(p.number, *d));
@@ -604,7 +916,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         viewers([&](auto id, int n) { out.send(id, wire_.player_data(n, *d)); });
     }
     a.data = std::move(data);
-    if (after_air) bubbles();
+    if (after_air && tick.rescues.empty()) bubbles();
     if (after_metadata)
         for (const auto& injury : tick.injuries) avatar_damage(p, avatar.position, injury.flags, injury.cell, out, injury.cauldron);
 
@@ -649,7 +961,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
             const auto index = equipment::inventory_slot(slot, avatar.held);
             // Ordered delivery plays every accepted swap, even when a
             // second use restores the starting equipment in this frame.
-            const bool ordered = std::ranges::any_of(a.equipment_uses, [&](const auto& action) {
+            const bool ordered = tick.dispensed[index] || std::ranges::any_of(a.equipment_uses, [&](const auto& action) {
                 const auto& use = action.second;
                 return use.confirmed && use.target == index && use.worn() == item;
             });
@@ -662,6 +974,15 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
             }
         }
         if (!swapped || i > 1) slots.emplace_back(i, stack(item));
+        last = item;
+    }
+    // These two protocol 772 slots are visible to trackers but have no
+    // matching window coordinates. Never treat them as crafting inputs.
+    for (std::uint8_t i = 0; i < a.extra_equipment.size(); ++i) {
+        auto& last = a.extra_equipment[i];
+        const auto& item = avatar.game_mode == 3 ? hidden : inventory.extra_equipment[i];
+        if (item == last) continue;
+        slots.emplace_back(6 + i, stack(item));
         last = item;
     }
     a.swapped = swapped;

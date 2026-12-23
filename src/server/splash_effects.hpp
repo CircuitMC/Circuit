@@ -10,4 +10,9 @@ namespace circuit::server {
 [[nodiscard]] std::optional<gameplay::GameData::SplashEffects> splash_effects(
     const protocol::ComponentCodec& codec, const contracts::ItemStack& stack);
 
+// Protocol 772 chooses cloud versus splash from the entity type. The
+// carried item supplies the unmodified dose and the default duration scale.
+[[nodiscard]] std::optional<gameplay::GameData::SplashEffects> thrown_effects(
+    const protocol::ComponentCodec& codec, const contracts::ItemStack& stack, bool lingering);
+
 } // namespace circuit::server

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "../server/access_command.hpp"
 #include "effect_options.hpp"
 #include "command_help.hpp"
 #include "difficulty.hpp"
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/packets.hpp>
+#include <algorithm>
 #include <stdexcept>
 
 namespace circuit::view {
@@ -12,9 +14,9 @@ namespace menu_detail {
 
 // The later parser IDs shift by one between these protocols.
 enum class Parser : std::int32_t {
-    literal = -1, boolean = 0, decimal = 1, scale = 2, integer = 3, greedy = 5, entity = 6, position = 8, column = 9, vector = 10, block = 12,
-    stack = 14, predicate = 15, component = 17, message = 19, nbt = 20, nbt_tag = 21, nbt_path = 22, objective = 23, particle = 26, angle = 27, rotation = 28, scoreboard_slot = 29, item_slot = 33, resource = 35,
-    anchor = 37, mode = 41, time = 42, attribute = 45, recipe = 46
+    tick_rate = -4, phrase = -3, word = -2, literal = -1, boolean = 0, decimal = 1, scale = 2, integer = 3, greedy = 5, entity = 6, profile = 7, position = 8, column = 9, vector = 10, block = 12,
+    stack = 14, predicate = 15, color = 16, component = 17, style = 18, message = 19, nbt = 20, nbt_tag = 21, nbt_path = 22, objective = 23, criteria = 24, operation = 25, particle = 26, angle = 27, rotation = 28, scoreboard_slot = 29, score_holder = 30, team = 32, item_slot = 33, resource = 35,
+    anchor = 37, mode = 41, time = 42, structure = 44, attribute = 45, recipe = 46, advancement = 47, loot_table = 50, dialog = 54, hex_color = 55
 };
 
 struct Node {
@@ -32,13 +34,20 @@ struct Node {
         if (redirect >= 0) out.varint(redirect);
         if (!name.empty()) out.string(name);
         if (parser == Parser::literal) return;
-        const auto id = static_cast<std::int32_t>(parser);
-        out.varint(id + (modern && parser >= Parser::component ? 1 : 0));
+        const auto id = static_cast<std::int32_t>(parser == Parser::advancement ? Parser::recipe : parser);
+        if (parser == Parser::tick_rate) out.varint(1).u8(3).f32(1.0f).f32(10000.0f);
+        else if (parser == Parser::word) out.varint(5).varint(0);
+        else if (parser == Parser::phrase) out.varint(5).varint(1);
+        else if (parser == Parser::loot_table) out.varint(modern ? 52 : 50);
+        else if (parser == Parser::hex_color) out.varint(17);
+        else out.varint(id + (modern && parser >= Parser::component ? 1 : 0));
         if (parser == Parser::greedy) out.varint(2); // brigadier:string, greedy phrase
-        if (parser == Parser::entity) out.u8(entity_flags);
+        if (parser == Parser::entity || parser == Parser::score_holder) out.u8(entity_flags);
         if (parser == Parser::scale) out.u8(0); // unbounded Brigadier double
+        if (parser == Parser::structure) out.string("minecraft:worldgen/structure");
         if (parser == Parser::attribute) out.string("minecraft:attribute");
         if (parser == Parser::recipe) out.string("minecraft:recipe");
+        if (parser == Parser::advancement) out.string("minecraft:advancement");
         if (parser == Parser::time) out.i32(range.min);
         if (parser == Parser::decimal) {
             out.u8(range.max == INT32_MAX ? 1 : 3).f32(0);
@@ -67,9 +76,14 @@ bool message_commands(const CommandHelp& help) { return help.messages; }
 bool default_mode_command_enabled(const CommandHelp& help) { return help.extra.default_mode; }
 bool clear_command_enabled(const CommandHelp& help) { return help.extra.clear; }
 bool give_command_enabled(const CommandHelp& help) { return help.extra.give; }
+bool loot_command_enabled(const CommandHelp& help) { return help.extra.loot; }
 bool data_commands(const CommandHelp& help) { return help.extra.data; }
 bool storage_commands(const CommandHelp& help) { return help.extra.storage; }
 bool player_data_commands(const CommandHelp& help) { return help.extra.player_data; }
+bool entity_data_commands(const CommandHelp& help) { return help.extra.entity_data; }
+bool criteria_commands(const CommandHelp& help) { return help.extra.criteria; }
+bool team_commands(const CommandHelp& help) { return help.extra.teams; }
+bool locate_commands(const CommandHelp& help) { return help.extra.locate; }
 bool block_target_commands(const CommandHelp& help) { return help.extra.block_target; }
 bool block_source_commands(const CommandHelp& help) { return help.extra.block_source; }
 bool item_commands(const CommandHelp& help) { return help.extra.items; }
@@ -115,14 +129,20 @@ const Node* descend(const CommandHelp& help, const Node& node, std::string_view 
             if (word == "survival" || word == "creative" || word == "spectator" ||
                 (help.adventure && word == "adventure")) argument = &child;
         } else if (node.children.size() == 1 &&
-                   (child.parser == Parser::entity || child.parser == Parser::greedy ||
+                   (child.parser == Parser::entity || child.parser == Parser::profile || child.parser == Parser::greedy ||
                     child.parser == Parser::message || child.parser == Parser::resource ||
+                    child.parser == Parser::advancement || child.parser == Parser::loot_table ||
+                    child.parser == Parser::structure ||
                     child.parser == Parser::predicate || child.parser == Parser::nbt_path ||
                     child.parser == Parser::nbt || child.parser == Parser::nbt_tag ||
                     (child.parser == Parser::integer && help.extra.storage &&
                      (child.name == "index" || child.name == "start" || child.name == "end")) ||
                     child.parser == Parser::stack || child.parser == Parser::item_slot ||
                     child.parser == Parser::attribute || child.parser == Parser::scale ||
+                    child.parser == Parser::operation || child.parser == Parser::criteria ||
+                    child.parser == Parser::style || child.parser == Parser::word || child.parser == Parser::phrase ||
+                    child.parser == Parser::score_holder ||
+                    child.parser == Parser::color || child.parser == Parser::team ||
                     child.parser == Parser::particle || child.parser == Parser::objective)) {
             argument = &child;
         }
@@ -146,7 +166,7 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
         if (executable) flags |= 4;
         // These public literals have ordinary flags on both operator trees.
         if (modern && parent == 0 && name != "help" && name != "list" && name != "me" &&
-            name != "msg" && name != "tell" && name != "w") flags |= 0x20;
+            name != "msg" && name != "tell" && name != "w" && name != "tm" && name != "teammsg" && name != "trigger") flags |= 0x20;
         nodes.push_back({std::string(name), flags, parser, range});
         return index;
     };
@@ -171,10 +191,13 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     const auto clear_items = extra.clear ? add(0, "clear", true) : 0;
     extra.data = extra.data && targets && bundle.rules->id == contracts::portal_rules;
     extra.player_data = extra.data && extra.player_data;
+    extra.entity_data = extra.player_data && extra.entity_data;
     extra.storage = extra.data && extra.storage && scores;
     const auto data = extra.data ? add(0, "data") : 0;
     extra.default_mode = extra.default_mode && targets && bundle.rules->id == contracts::portal_rules;
     const auto default_mode = extra.default_mode ? add(0, "defaultgamemode") : 0;
+    extra.dialogs = extra.dialogs && modern && hud;
+    const auto dialog = extra.dialogs ? add(0, "dialog") : 0;
     const auto settings = difficulty ? add(0, "difficulty", true) : 0;
     const auto emote = messages && targets ? add(0, "me") : 0;
     const bool actions = targets && include_experience_and_kill;
@@ -190,6 +213,8 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     const auto rule = add(0, "gamerule");
     extra.give = extra.give && targets && bundle.rules->id == contracts::portal_rules;
     const auto give = extra.give ? add(0, "give") : 0;
+    extra.loot = extra.loot && targets && bundle.rules->id == contracts::portal_rules;
+    const auto loot = extra.loot ? add(0, "loot") : 0;
     const auto help = directory && targets ? add(0, "help", true) : 0;
     extra.items = extra.items && targets;
     extra.block_source = extra.block_source && extra.items && bundle.rules->id == contracts::portal_rules;
@@ -209,16 +234,24 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     const auto play = extra.effects && targets ? add(0, "playsound") : 0;
     extra.recipes = extra.recipes && targets;
     const auto recipe = extra.recipes ? add(0, "recipe") : 0;
+    extra.advancements = extra.advancements && extra.recipes && bundle.rules->id == contracts::portal_rules;
+    const auto advancement = extra.advancements ? add(0, "advancement") : 0;
+    extra.locate = extra.locate && targets && scores;
+    const auto locate = extra.locate ? add(0, "locate") : 0;
     const auto rotate = targets ? add(0, "rotate") : 0;
     const auto announce = messages && targets ? add(0, "say") : 0;
     const auto scoreboard = scores ? add(0, "scoreboard") : 0;
     if (placement && include_seed) add(0, "seed", true);
     const auto setblock = placement ? add(0, "setblock") : 0;
     extra.spawnpoint = extra.spawnpoint && targets && bundle.rules->id == contracts::portal_rules;
+    const auto world_spawn = extra.spawnpoint ? add(0, "setworldspawn", true) : 0;
     const auto personal_spawn = extra.spawnpoint ? add(0, "spawnpoint", true) : 0;
     extra.spectate = extra.spectate && targets;
     const auto spectate = extra.spectate ? add(0, "spectate", true) : 0;
     const auto stop = extra.effects && targets ? add(0, "stopsound") : 0;
+    extra.teams = extra.teams && scores && targets;
+    const auto team = extra.teams ? add(0, "team") : 0;
+    const auto team_chat = team && messages ? add(0, "teammsg") : 0;
     const auto teleport = targets ? add(0, "teleport") : 0;
     if (targets) {
         const auto alias = add(0, "tp");
@@ -228,6 +261,16 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     const auto tellraw = hud ? add(0, "tellraw") : 0;
     const auto time = add(0, "time");
     const auto title = hud ? add(0, "title") : 0;
+    if (team_chat) {
+        const auto alias = add(0, "tm");
+        nodes[alias].flags |= 8;
+        nodes[alias].redirect = team_chat;
+    }
+    const auto transfer = extra.transfer && targets ? add(0, "transfer") : 0;
+    extra.criteria = extra.criteria && scores;
+    const auto trigger = extra.criteria ? add(0, "trigger") : 0;
+    extra.waypoints = extra.waypoints && modern && targets && bundle.rules->id == contracts::portal_rules;
+    const auto waypoint = extra.waypoints ? add(0, "waypoint") : 0;
     const auto weather = add(0, "weather");
     const bool reads = boss && menu == HudCommands::with_queries;
     const bool dynamic = reads || (boss && menu == HudCommands::with_completions);
@@ -259,7 +302,8 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     const auto game_mode = targets ? add(mode, "gamemode", true, Parser::mode) : 0;
     std::vector<std::pair<std::int32_t, const contracts::GameRule*>> rules;
     for (const auto& r : bundle.schema.game_rules)
-        if (!r.experimental) rules.emplace_back(add(rule, r.name, true), &r);
+        if (gameplay::game_rule_enabled(r, extra.minecart_improvements))
+            rules.emplace_back(add(rule, r.name, true), &r);
 
     const auto giving = give ? entity(give, "targets", false, players) : 0;
     if (help) add(help, "command", true, Parser::greedy);
@@ -286,6 +330,7 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     const auto objectives = scores ? add(scoreboard, "objectives") : 0;
     const auto holders = scores ? add(scoreboard, "players") : 0;
     const auto pos = placement ? add(setblock, "pos", false, Parser::position) : 0;
+    const auto center = world_spawn ? add(world_spawn, "pos", true, Parser::position) : 0;
     const auto respawning = personal_spawn ? entity(personal_spawn, "targets", true, players) : 0;
     const auto camera = spectate ? entity(spectate, "target", true, single) : 0;
     const auto stop_targets = stop ? entity(stop, "targets", true, players) : 0;
@@ -295,11 +340,45 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
         entity(teleport, "destination", true, single);
         who = entity(teleport, "targets", false, 0);
     }
+    std::int32_t team_list{}, team_add{}, team_remove{}, team_empty{}, team_join{}, team_leave{}, team_modify{};
+    if (team) {
+        team_list = add(team, "list", true);
+        team_add = add(team, "add");
+        team_remove = add(team, "remove");
+        team_empty = add(team, "empty");
+        team_join = add(team, "join");
+        team_leave = add(team, "leave");
+        team_modify = add(team, "modify");
+        if (team_chat) add(team_chat, "message", true, Parser::message);
+    }
+    if (extra.dialogs) {
+        const auto show = add(dialog, "show");
+        const auto clear = add(dialog, "clear");
+        const auto audience = entity(show, "targets", false, players);
+        entity(clear, "targets", true, players);
+        add(audience, "dialog", true, Parser::dialog);
+    }
     const auto readers = hud ? entity(tellraw, "targets", false, players) : 0;
     const auto set = add(time, "set");
     const auto increase = add(time, "add");
     const auto read = add(time, "query");
     const auto viewers = hud ? entity(title, "targets", false, players) : 0;
+    if (transfer) {
+        const auto host = add(transfer, "hostname", true, Parser::phrase);
+        const auto port = add(host, "port", true, Parser::integer, {1, 65535});
+        entity(port, "players", true, players);
+    }
+    if (waypoint) {
+        add(waypoint, "list", true);
+        const auto target = entity(add(waypoint, "modify"), "waypoint", false, single);
+        const auto color = add(target, "color");
+        const auto style = add(target, "style");
+        add(color, "color", true, Parser::color);
+        add(add(color, "hex"), "color", true, Parser::hex_color);
+        add(color, "reset", true);
+        add(style, "reset", true);
+        add(add(style, "set"), "style", true, Parser::resource);
+    }
     const auto clear = add(weather, "clear", true);
     const auto rain = add(weather, "rain", true);
     const auto thunder = add(weather, "thunder", true);
@@ -348,6 +427,21 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     const auto replace_block = extra.block_target ? add(replace, "block") : 0;
     const auto replace_entity = replace ? add(replace, "entity") : 0;
     if (whisper_targets) add(whisper_targets, "message", true, Parser::message);
+    const auto members = [&](std::int32_t branch) {
+        const auto field = add(branch, "members", true, Parser::score_holder);
+        nodes[field].entity_flags = 1;
+        nodes[field].flags |= 0x10;
+    };
+    std::int32_t new_team{}, join_team{}, modify_team{};
+    if (team) {
+        add(team_list, "team", true, Parser::team);
+        new_team = add(team_add, "team", true, Parser::word);
+        add(team_remove, "team", true, Parser::team);
+        add(team_empty, "team", true, Parser::team);
+        join_team = add(team_join, "team", true, Parser::team);
+        members(team_leave);
+        modify_team = add(team_modify, "team", false, Parser::team);
+    }
     const auto effect_pos = particle ? add(particle_name, "pos", true, Parser::vector) : 0;
     std::vector<std::int32_t> playing, stopping;
     const auto categories = server::effect_data::sources(bundle.protocol);
@@ -360,7 +454,7 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
         rotate_facing = add(rotate_target, "facing");
     }
     std::int32_t modify{}, drop{}, display{};
-    if (scores) {
+    if (scores && !extra.criteria) {
         if (modern) add(objectives, "list", true);
         else nodes[objectives].children.push_back(shared_list);
         modify = add(objectives, "modify");
@@ -369,6 +463,7 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
         add(holders, "list", true);
     }
     if (placement) add(pos, "block", true, Parser::block);
+    if (center) add(center, "angle", true, Parser::angle);
     const auto home = respawning ? add(respawning, "pos", true, Parser::position) : 0;
     if (camera) entity(camera, "player", true, single | players);
     if (stop) {
@@ -434,7 +529,7 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
         return index;
     };
     const auto merge_key = merge_storage ? storage_id(merge_storage, "target", false) : 0;
-    const auto data_target = data_entity ? entity(data_entity, "target", false, single) : 0;
+    const auto data_target = data_entity ? entity(data_entity, "target", extra.entity_data, single) : 0;
     const auto data_pos = data ? add(data_block, "targetPos", true, Parser::position) : 0;
     const auto data_key = data_storage ? storage_id(data_storage, "target", true) : 0;
     const auto remove_key = remove_storage ? storage_id(remove_storage, "target", false) : 0;
@@ -457,6 +552,24 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     const auto item_targets = replace ? entity(replace_entity, "targets", false, 0) : 0;
     const auto spread = particle ? add(effect_pos, "delta", false, Parser::vector) : 0;
     for (auto& source : playing) source = entity(source, "targets", true, players);
+    if (loot) {
+        const auto player = entity(add(loot, "give"), "players", false, players);
+        const auto block = add(add(loot, "insert"), "targetPos", false, Parser::position);
+        const auto location = add(add(loot, "spawn"), "targetPos", false, Parser::vector);
+        for (const auto target : {player, block, location})
+            add(add(target, "loot"), "loot_table", true, Parser::loot_table);
+    }
+    if (locate) add(add(locate, "structure"), "structure", true, Parser::structure);
+    if (advancement) {
+        for (auto verb : {"grant", "revoke"}) {
+            const auto whom = entity(add(advancement, verb), "targets", false, players);
+            add(whom, "everything", true);
+            const auto only = add(add(whom, "only"), "advancement", true, Parser::advancement);
+            add(only, "criterion", true, Parser::greedy);
+            for (auto scope : {"from", "until", "through"})
+                add(add(whom, scope), "advancement", true, Parser::advancement);
+        }
+    }
     if (recipe) {
         add(give_to, "recipe", true, Parser::recipe);
         const auto all = add(give_to, "*", true);
@@ -471,10 +584,24 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
         subject = add(rotate_facing, "entity");
         add(rotate_facing, "facingLocation", true, Parser::vector);
     }
-    if (scores) {
+    if (scores && !extra.criteria) {
         modify_target = add(modify, "objective", false, Parser::objective);
         add(drop, "objective", true, Parser::objective);
         slot = add(display, "slot", true, Parser::scoreboard_slot);
+    }
+    std::int32_t label{}, team_color{}, friendly{}, team_invisible{}, tags{}, deaths{}, collision{}, prefix{}, suffix{};
+    if (team) {
+        add(new_team, "displayName", true, Parser::component);
+        members(join_team);
+        label = add(modify_team, "displayName");
+        team_color = add(modify_team, "color");
+        friendly = add(modify_team, "friendlyFire");
+        team_invisible = add(modify_team, "seeFriendlyInvisibles");
+        tags = add(modify_team, "nametagVisibility");
+        deaths = add(modify_team, "deathMessageVisibility");
+        collision = add(modify_team, "collisionRule");
+        prefix = add(modify_team, "prefix");
+        suffix = add(modify_team, "suffix");
     }
     if (home) add(home, "angle", true, Parser::angle);
     for (auto source : stopping) sound(source);
@@ -488,7 +615,9 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     // In 769 the base branch shares get with the effective value.
     // All three attribute queries share the same scale node.
     const auto scale = attribute ? add(total, "scale", true, Parser::scale) : 0;
+    if (waypoint && attribute) add(add(base, "set"), "value", true, Parser::scale);
     const auto get_base = attribute && modern ? add(base, "get", true) : 0;
+    if (waypoint && attribute) add(base, "reset", true);
     if (attribute && !modern) nodes[base].children.push_back(total);
     const auto adjustment = attribute ? add(modifier, "value") : 0;
     if (dynamic) {
@@ -515,7 +644,7 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     const auto speed = particle ? add(spread, "speed", false, Parser::decimal, {0}) : 0;
     for (auto& source : playing) source = add(source, "pos", true, Parser::vector);
     if (targets) look = entity(subject, "facingEntity", true, single);
-    if (scores) {
+    if (scores && !extra.criteria) {
         render = add(modify_target, "rendertype");
         add(slot, "objective", true, Parser::objective);
     }
@@ -555,7 +684,7 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
         for (auto& source : playing) source = add(source, "volume", true, Parser::decimal, {0});
     }
     if (targets) add(look, "facingAnchor", true, Parser::anchor);
-    if (scores) {
+    if (scores && !extra.criteria) {
         add(render, "integer", true);
         add(render, "hearts", true);
     }
@@ -612,8 +741,9 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
 
     const auto arguments = [&](std::vector<Source>& set) {
         for (auto& origin : set) {
-            // The view can only copy an explicit field from a player.
-            if (origin.entity) origin.entity = entity(origin.entity, "source", false, single);
+            // Complete records exist for a subset of non-player actors.
+            // The player branch still needs an explicit path.
+            if (origin.entity) origin.entity = entity(origin.entity, "source", extra.entity_data, single);
             origin.block = add(origin.block, "sourcePos", true, Parser::position);
             origin.storage = storage_id(origin.storage, "source", true);
         }
@@ -653,6 +783,145 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
         }
     }
 
+    if (team) {
+        add(label, "displayName", true, Parser::component);
+        add(team_color, "value", true, Parser::color);
+        add(friendly, "allowed", true, Parser::boolean);
+        add(team_invisible, "allowed", true, Parser::boolean);
+        for (auto branch : {tags, deaths})
+            for (auto key : {"never", "hideForOtherTeams", "hideForOwnTeam", "always"}) add(branch, key, true);
+        for (auto key : {"never", "pushOwnTeam", "pushOtherTeams", "always"}) add(collision, key, true);
+        add(prefix, "prefix", true, Parser::component);
+        add(suffix, "suffix", true, Parser::component);
+    }
+    if (extra.criteria) {
+        const auto suggest = [&](std::int32_t index) {
+            nodes[index].flags |= 0x10;
+            return index;
+        };
+        const auto holder = [&](std::int32_t parent, std::string_view name, bool multiple, bool executable = false) {
+            const auto field = suggest(add(parent, name, executable, Parser::score_holder));
+            nodes[field].entity_flags = multiple;
+            return field;
+        };
+        const auto formatting = [&](std::int32_t parent) {
+            add(parent, "blank", true);
+            add(add(parent, "fixed"), "contents", true, Parser::component);
+            add(add(parent, "styled"), "style", true, Parser::style);
+        };
+        const auto title = [&](std::int32_t parent) {
+            add(parent, "displayName", true, Parser::component);
+        };
+        if (modern) add(objectives, "list", true);
+        else nodes[objectives].children.push_back(shared_list);
+        const auto new_name = add(add(objectives, "add"), "objective", false, Parser::word);
+        title(add(new_name, "criteria", true, Parser::criteria));
+        const auto target = add(add(objectives, "modify"), "objective", false, Parser::objective);
+        title(add(target, "displayname"));
+        const auto render_type = add(target, "rendertype");
+        add(render_type, "integer", true);
+        add(render_type, "hearts", true);
+        add(add(target, "displayautoupdate"), "value", true, Parser::boolean);
+        formatting(add(target, "numberformat", true));
+        add(add(objectives, "remove"), "objective", true, Parser::objective);
+        const auto field = add(add(objectives, "setdisplay"), "slot", true, Parser::scoreboard_slot);
+        add(field, "objective", true, Parser::objective);
+
+        holder(add(holders, "list", true), "target", false, true);
+        for (std::string_view verb : {"set", "get", "add", "remove", "reset", "enable"}) {
+            const bool get = verb == "get";
+            const bool terminal = get || verb == "enable" || verb == "reset";
+            const auto subject = holder(add(holders, verb), get ? "target" : "targets", !get, verb == "reset");
+            const auto objective = add(subject, "objective", terminal, Parser::objective);
+            if (verb == "enable") suggest(objective);
+            if (!terminal) add(objective, "score", true, Parser::integer, {verb == "set" ? INT32_MIN : 0});
+        }
+        const auto appearance = add(holders, "display");
+        const auto label_of = [&](std::string_view verb) {
+            const auto subject = holder(add(appearance, verb), "targets", true);
+            return add(subject, "objective", true, Parser::objective);
+        };
+        add(label_of("name"), "name", true, Parser::component);
+        formatting(label_of("numberformat"));
+        const auto targets = holder(add(holders, "operation"), "targets", true);
+        const auto operand = add(targets, "targetObjective", false, Parser::objective);
+        const auto operation = add(operand, "operation", false, Parser::operation);
+        add(holder(operation, "source", true), "sourceObjective", true, Parser::objective);
+        const auto enabled = suggest(add(trigger, "objective", true, Parser::objective));
+        for (auto verb : {"add", "set"}) add(add(enabled, verb), "value", true, Parser::integer);
+
+    }
+    if (extra.administration) {
+        const auto target = [&](std::string_view root, std::string_view name, Parser type) {
+            return add(add(0, root), name, true, type);
+        };
+        const auto ban = target("ban", "targets", Parser::profile);
+        add(ban, "reason", true, Parser::message);
+        const auto ip = target("ban-ip", "target", Parser::word);
+        add(ip, "reason", true, Parser::message);
+        const auto list = add(0, "banlist", true);
+        add(list, "ips", true);
+        add(list, "players", true);
+        target("deop", "targets", Parser::profile);
+        const auto kick = entity(add(0, "kick"), "targets", true, players);
+        add(kick, "reason", true, Parser::message);
+        target("op", "targets", Parser::profile);
+        target("pardon", "targets", Parser::profile);
+        target("pardon-ip", "target", Parser::word);
+        add(add(0, "setidletimeout"), "minutes", true, Parser::integer, {0});
+        add(add(0, "save-all", true), "flush", true);
+        add(0, "save-on", true);
+        add(0, "save-off", true);
+        add(0, "stop", true);
+        const auto clock = add(0, "tick");
+        add(clock, "query", true);
+        add(clock, "freeze", true);
+        add(clock, "unfreeze", true);
+        add(add(clock, "rate"), "rate", true, Parser::tick_rate);
+        for (const std::string_view verb : {"step", "sprint"}) {
+            const auto group = add(clock, verb, verb == "step");
+            add(group, "stop", true);
+            add(group, "time", true, Parser::time, {1});
+        }
+        const auto whitelist = add(0, "whitelist");
+        add(whitelist, "on", true);
+        add(whitelist, "off", true);
+        add(whitelist, "list", true);
+        for (auto verb : {"add", "remove"}) add(add(whitelist, verb), "targets", true, Parser::profile);
+        add(whitelist, "reload", true);
+        std::ranges::sort(nodes.front().children, {}, [&](auto id) { return std::string_view(nodes[id].name); });
+    }
+    if (extra.permission < 4) {
+        std::erase_if(nodes.front().children, [&](auto id) {
+            return server::access::required(nodes[id].name) > extra.permission;
+        });
+    }
+    if (extra.criteria || extra.administration || extra.permission < 4) {
+        // Assign wire IDs breadth-first after optional subtrees have been
+        // composed. Keep earlier shared terminals and redirects shared.
+        std::vector<std::int32_t> order{0}, indices(nodes.size(), -1);
+        indices.front() = 0;
+        const auto enqueue = [&](std::int32_t id) {
+            if (indices[id] < 0) {
+                indices[id] = static_cast<std::int32_t>(order.size());
+                order.push_back(id);
+            }
+        };
+        for (std::size_t i = 0; i < order.size(); ++i) {
+            const auto& node = nodes[order[i]];
+            for (auto child : node.children) enqueue(child);
+            if (node.redirect >= 0) enqueue(node.redirect);
+        }
+        std::vector<Node> ordered;
+        ordered.reserve(order.size());
+        for (auto index : order) {
+            auto& node = nodes[index];
+            for (auto& child : node.children) child = indices[child];
+            if (node.redirect >= 0) node.redirect = indices[node.redirect];
+            ordered.push_back(std::move(node));
+        }
+        nodes.swap(ordered);
+    }
     protocol::Writer out;
     out.varint(ids->id(protocol::State::play, protocol::Bound::clientbound, "commands"));
     out.varint(static_cast<std::int32_t>(nodes.size()));

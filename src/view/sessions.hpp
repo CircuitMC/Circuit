@@ -3,6 +3,7 @@
 #include "bossbar.hpp"
 #include "storage_command.hpp"
 #include "entities.hpp"
+#include "../server/function_reply.hpp"
 #include "../server/score_command.hpp"
 #include "../server/score_projection.hpp"
 #include <circuit/gameplay/attributes.hpp>
@@ -20,6 +21,10 @@
 #include <variant>
 
 namespace circuit::server { struct ServerData; struct CommandSource; }
+
+namespace circuit::runtime { struct BlockEffects; }
+namespace circuit::auth { class ChatTrust; }
+namespace circuit::server::access { class Book; }
 
 namespace circuit::view {
 
@@ -60,6 +65,7 @@ public:
         // The server applies this setting again on startup, before player input.
         std::optional<std::uint8_t> difficulty{};
         bool hide_online_players{};
+        bool query_enabled{};
         // Set explicitly when playing a first-generation recording.
         ChunkProjection chunk_projection{ChunkProjection::current};
         // Wire-input playback can supply a fixed seed. Player histories
@@ -75,6 +81,7 @@ public:
         std::int64_t hashed_seed{};
         // Exempt connections from the floating check without granting flight.
         bool allow_flight{};
+        bool command_blocks{};
         // Set only for the local operator interface. Never sent on login.
         std::optional<std::int64_t> local_seed{};
         // Supply even an empty description for current server sessions.
@@ -85,6 +92,16 @@ public:
         std::function<void(std::string_view)> console_reply{};
         std::shared_ptr<const CommandHelp> command_help{};
         bool force_game_mode{};
+        bool verified_only{};
+        std::shared_ptr<const auth::ChatTrust> chat_trust{};
+        bool secure_chat{};
+        std::shared_ptr<server::access::Book> access{};
+        bool enforce_whitelist{};
+        std::uint8_t op_level{4};
+        bool local_operators{};
+        std::array<net::Frame, 5> permission_trees{};
+        std::array<std::shared_ptr<const CommandHelp>, 5> permission_help{};
+        std::function<bool(net::ConnId, std::string_view)> control_request{};
     };
 
     struct Ticking {
@@ -114,6 +131,7 @@ public:
         std::int32_t number{1};
         std::uint8_t chat_visibility{};
         std::uint32_t chat_index{}; // per connection, only on protocol 772
+        std::string remote_address{};
         // Position, tracking and the current view ticket share one dimension.
         contracts::DimensionId dimension{contracts::DimensionId::overworld};
         [[nodiscard]] contracts::PlayerKey key() const { return {profile.uuid.high, profile.uuid.low}; }
@@ -150,10 +168,17 @@ public:
     void prepare_tick(); // immediately before draining commands for a real advance
     // Include touch pickups against the last published snapshot.
     void prepare_tick(const runtime::Engine& engine);
+    // Once per frozen player turn, after any early teleport publications.
+    void prepare_frozen();
+    void prepare_frozen_players(const runtime::Engine&);
     // Restore the pending block-event parameters alongside a restored engine.
     void restore(const gameplay::WorldDump& state);
     // No player source or network permission is inherited by this entry.
     void console_score(std::string_view command, net::Outbox& out);
+    void console_transfer(std::string_view text, net::Outbox& out);
+    void console_admin(std::string_view text, net::Outbox& out);
+    [[nodiscard]] bool can_control(net::ConnId sender, std::string_view root) const;
+    void control_reply(net::ConnId recipient, const protocol::nbt::Tag&, net::Outbox&) const;
     // The owner has committed the complete admitted group for the next
     // tick. Publish once with the last closed snapshot before another
     // group or advance. Keep all command verdicts for ordered().
@@ -181,10 +206,13 @@ private:
         return dimension == contracts::DimensionId::overworld ||
                (bundle_.rules->id == contracts::portal_rules && config_.chunk_projection == ChunkProjection::current);
     }
-    [[nodiscard]] bool offline_roster(const Player& player) const {
-        return avatars() && config_.chunk_projection == ChunkProjection::current &&
-               !player.verified && player.profile.properties.empty();
+    // Mixed embedders retain the original roster behavior for profiles
+    // whose identity or signing session they manage themselves.
+    [[nodiscard]] bool current_roster(const Player& player) const {
+        return (avatars() || config_.verified_only) && config_.chunk_projection == ChunkProjection::current &&
+               (config_.verified_only ? player.verified : !player.verified && player.profile.properties.empty());
     }
+    bool rider_camera(Player&, const gameplay::PlayerAvatar&, bool switched, net::Outbox&, const runtime::Engine&);
     void update_avatars(const runtime::Engine& engine, net::Outbox& out);
     void teleport_level(Player&, contracts::DimensionId, contracts::Vec3,
                         std::optional<std::pair<float, float>>, const runtime::Engine&);
@@ -209,26 +237,46 @@ private:
                             contracts::Vec3 origin, float yaw, float pitch, net::Outbox&);
     void effect_command(Player&, std::string_view text, std::span<const std::string_view>,
                         float yaw, float pitch, net::Outbox&);
-    void message_command(Player&, std::string_view text, net::Outbox&);
+    void message_command(Player&, std::string_view text, net::Outbox&,
+                         const server::signed_chat::Delivery* verified = nullptr);
+    void update_chat_key(Player&, protocol::Reader&, net::Outbox&);
+    void acknowledge_chat(Player&, protocol::Reader&, net::Outbox&);
+    bool authenticated_chat(Player&, const server::Intent&, net::Outbox&);
+    void send_signed(Player& recipient, const Player& sender, const server::signed_chat::Delivery&,
+                     const protocol::nbt::Tag& display, net::Outbox&,
+                     std::optional<server::Wire::CommandChat> kind = {},
+                     const protocol::nbt::Tag* target = nullptr, const protocol::nbt::Tag* decorated = nullptr);
     bool chat(Player&, const server::Intent&, net::Outbox&);
-    static protocol::nbt::Tag display_name(const Player&, bool modern);
+    protocol::nbt::Tag display_name(const Player&, bool modern) const;
     [[nodiscard]] net::Bytes difficulty_packet() const;
     void difficulty_command(const Player&, std::string_view input, net::Outbox&);
     void send_settings(const Player& player, bool live, net::Outbox& out) const;
     void send_ticking(net::ConnId id, net::Outbox& out) const;
     void directory_command(const Player&, std::string_view text, net::Outbox&) const;
-    void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
+    void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine,
+                       std::optional<std::size_t> reward = {});
+    void run_reward_functions(const runtime::Engine&, net::Outbox&);
+    std::vector<std::pair<contracts::PlayerKey, std::size_t>> pending_reward_functions_{};
     struct BarCompletion {
         std::int32_t transaction, start;
         std::string prefix;
-        enum class Domain { ids, get_fields, set_fields, recipients } domain{Domain::ids};
+        enum class Domain { ids, get_fields, set_fields, recipients, team_names, trigger_names,
+                            enable_names, score_holders } domain{Domain::ids};
+        std::string subject{};
     };
     struct StorageReply {
         net::Bytes message;
         net::Bytes context{};
         [[nodiscard]] std::size_t size() const { return message.size() + context.size(); }
     };
-    using HudQuery = std::variant<server::ScoreQuery, BarCompletion, BossRead, StorageReply>;
+    // A storage query after a deferred placement is evaluated against
+    // the projection at the admission where it was requested.
+    struct StorageRead { std::string text; };
+    using HudQuery = std::variant<server::ScoreQuery, BarCompletion, BossRead, StorageReply, StorageRead>;
+    [[nodiscard]] StorageReply storage_message(std::string_view text,
+        const std::expected<StorageAnswer, command_feedback::CommandError>& answer) const;
+    void read_storage(std::optional<net::ConnId>, const StorageRead&, net::Outbox&);
+    void placement_commit(const runtime::PlacementUpdate&, net::Outbox&);
     void data_storage(Player&, std::string_view, std::span<const std::string_view>,
                       const server::CommandSource&, net::Outbox&);
     void storage_commit(const runtime::StorageUpdate&);
@@ -242,6 +290,7 @@ private:
     void bar_command(const Player&, std::string_view, net::Outbox&);
     void bar_read(net::ConnId, const BossRead&, net::Outbox&) const;
     void bar_commit(const runtime::BossUpdate&, net::Outbox&);
+    static void check_releases(std::span<const runtime::ScoreRelease>, std::size_t before, std::size_t updates);
     void publish_hud(const runtime::Engine&, net::Outbox&, bool advanced);
     void score_reply(std::optional<net::ConnId>, net::Outbox&, std::string text, bool error = false) const;
     void score_read(std::optional<net::ConnId>, net::Outbox&, const server::ScoreQuery&) const;
@@ -255,37 +304,67 @@ private:
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);
     void spyglass_sound(const Player&, bool opening, net::Outbox&);
     void start_instrument(const Player&, std::uint8_t slot, const contracts::ItemStack&, net::Outbox&);
-    void stop_instrument(const Player&, bool complete, net::Outbox&);
-    void frozen_instrument(const Player&, AvatarView&, net::Outbox&);
+    void finish_timed_use(const Player&, bool complete, net::Outbox&);
+    void frozen_hand(const Player&, AvatarView&, net::Outbox&);
     void avatar_prepare(Player&, const runtime::Engine&);
-    void avatar_publish(Player&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&);
+    void start_brush(const Player&, std::uint8_t slot, const runtime::Engine&);
+    void brush_turn(const Player&, const runtime::Engine&);
+    [[nodiscard]] std::optional<contracts::BlockHit> brush_target(const Player&, const runtime::Engine&) const;
+    void consumption_sound(contracts::Vec3, contracts::DimensionId, const protocol::Bytes&, net::Outbox&);
+    struct FrozenAvatarNotice;
+    void avatar_publish(Player&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&,
+                        const FrozenAvatarNotice* frozen = nullptr);
     void avatar_finish(Player&, net::Outbox&);
     void avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, net::Outbox&);
     void avatar_strike(std::span<const contracts::TraceRecord>&, net::Outbox&);
     void melee_contact(std::span<const contracts::TraceRecord>, const EntityView::Shooter&, net::Outbox&,
                        std::size_t& staged);
-    void melee_finish(std::span<const contracts::TraceRecord>, bool broken, net::Outbox&);
-    void spawn_egg_call_sound(std::optional<contracts::AnimalSpecies>, contracts::Vec3, contracts::DimensionId, net::Outbox&);
+    void melee_finish(std::span<const contracts::TraceRecord>, std::uint8_t broken_slot, net::Outbox&);
+    void spawn_egg_call_sound(std::optional<contracts::AnimalSpecies>, bool young, contracts::Vec3,
+                              contracts::DimensionId, net::Outbox&, server::Wire::HostileVoice);
+    static server::Wire::HostileVoice variant_voice(bool archer) {
+        return archer ? server::Wire::HostileVoice::wither_skeleton : server::Wire::HostileVoice::husk;
+    }
+    static server::Wire::HostileVoice undead_voice(bool drowned, bool submerged, contracts::SkeletonSpecies,
+                                                  bool zombified_piglin);
+    void golem_sound(server::Wire::GolemSound, contracts::Vec3, contracts::DimensionId, net::Outbox&, float pitch = 1.f);
+    void slime_cue(server::Wire::SlimeSound, std::uint8_t size, bool magma, contracts::Vec3, contracts::DimensionId,
+                   net::Outbox&, float pitch = 0);
+    void slime_action(const contracts::TraceRecord&, net::Outbox&);
+    void ground_pain(contracts::GroundSpecies, float before, float after, bool silent, contracts::Vec3,
+                     contracts::DimensionId, net::Outbox&, bool young = false);
     void animal_pain(contracts::AnimalSpecies, bool death, bool young, contracts::Vec3,
-                     contracts::DimensionId, net::Outbox&);
-    void avatar_events(const runtime::Engine&, net::Outbox&);
+                     contracts::DimensionId, net::Outbox&,
+                     server::Wire::HostileVoice = server::Wire::HostileVoice::endermite);
+    void emit_fish_sound(contracts::FishSpecies, server::Wire::FishSound, contracts::Vec3,
+                         contracts::DimensionId, net::Outbox&, float pitch = 0,
+                         std::optional<net::ConnId> except = {});
+    void fish_capture(const contracts::TraceRecord&, net::Outbox&);
+    void fish_release(const contracts::TraceRecord&, const gameplay::Entity&, net::Outbox&,
+                      std::vector<EntityView::BirthUpdate>&);
+    void protected_hit(Player&, contracts::OrderKey, net::Outbox&);
+    void avatar_events(const runtime::Engine&, net::Outbox&, const FrozenAvatarNotice* frozen = nullptr);
+    void direct_effect(const Player&, const contracts::TraceRecord&, net::Outbox&);
     void avatar_damage(Player&, contracts::Vec3, std::uint64_t, contracts::BlockPos, net::Outbox&, bool cauldron = false);
     void direct_hit(const runtime::Engine&, std::span<const contracts::TraceRecord>,
                     const EntityView::Shooter&, net::Outbox&);
-    void animal_arrow_feedback(std::span<const contracts::TraceRecord>, const EntityView::Shooter&, net::Outbox&,
+    void animal_arrow_feedback(const runtime::Engine&, std::span<const contracts::TraceRecord>, const EntityView::Shooter&, net::Outbox&,
                                std::size_t& staged);
     void embedded(Player&, net::Outbox&);
     void combat_damage(const Player&, net::Outbox&, bool living_source);
     void avatar_death(const Player&, gameplay::Harm, bool, const Player*, net::Outbox&,
-                      std::optional<protocol::Uuid> source = {}, bool splash = false);
+                      std::optional<protocol::Uuid> source = {},
+                      std::optional<gameplay::EntityKind> source_kind = {}, bool owned_fang = false);
     void avatar_hide(Player&, bool expired, net::Outbox&);
     void avatar_velocity(Player&, net::Outbox&);
-    void send_position(Player& p, net::Outbox& out);
+    void send_position(Player& p, net::Outbox& out, std::optional<contracts::Vec3> seat = {});
     [[nodiscard]] bool teleport_ready(const Player&) const;
     [[nodiscard]] bool teleport_group(std::span<const contracts::Command> admitted) const;
     void default_mode_command(const Player&, std::string_view input, net::Outbox&);
     void mode_command(Player& sender, std::string_view token, std::uint8_t mode, net::Outbox&);
     void mode_frames(const Player&, std::uint8_t mode, std::uint8_t flags, net::Outbox&);
+    void publish_world_spawn(const contracts::SetWorldSpawn&, net::Outbox&);
+    void publish_messages(const runtime::BlockEffects&, net::Outbox&);
     std::uint8_t publish_mode(Player&, std::uint8_t mode, net::Outbox&, bool deferred = false);
     void packet(net::InboundEvent&, net::Outbox&, const Dispatch&, const runtime::Engine*);
     void tickets(const Player& player, contracts::ChunkPos center, bool moving);
@@ -301,6 +380,12 @@ private:
         std::optional<server::WireStack> carried{};
         std::array<std::optional<std::int32_t>, 10> data{};
         bool resync{};
+        contracts::EntityId cart{}, merchant{};
+        bool sent_offers{};
+        [[nodiscard]] std::optional<contracts::BlockPos> location() const {
+            if (cart.value || merchant.value) return {};
+            return pos;
+        }
         [[nodiscard]] int size() const { return leading + (menu == 17 ? 0 : 36) + (menu == 7 ? 1 : 0); }
     };
     // Live 772 clients track player UUIDs independently of the entity stream.
@@ -309,7 +394,9 @@ private:
             contracts::BlockPos position;
             std::uint8_t distance;
             bool spectator, absent, hidden;
-            double x, z;
+            double x, z, y, transmit, receive;
+            contracts::LocatorIcon icon;
+            std::uint64_t revision;
             bool operator==(const State&) const = default;
         };
         contracts::BlockPos position{};
@@ -317,15 +404,31 @@ private:
         std::optional<State> previous;
         bool distant{};
         contracts::Vec3 feet{};
-        using Marker = std::variant<contracts::BlockPos, contracts::ChunkPos, float>;
+        contracts::LocatorSettings settings{};
+        contracts::LocatorIcon icon{};
+        std::uint64_t revision{};
+        struct Marker {
+            std::variant<std::monostate, contracts::BlockPos, contracts::ChunkPos, float> position;
+            contracts::LocatorIcon icon{};
+            protocol::Uuid uuid{};
+            std::uint64_t revision{};
+        };
         std::map<net::ConnId, Marker> visible;
+        std::map<EntityView::Target, Marker> actors;
         void sample(const gameplay::PlayerInventory&, bool teleport);
         [[nodiscard]] State state(const Player&) const;
         [[nodiscard]] bool camera_changed(const State&) const;
     };
     struct Client {
         Clock::time_point sent;
-        bool portal_effect{}, transfer_slot{};
+        Clock::time_point active{};
+        contracts::Statistics sent_statistics{};
+        bool portal_effect{}, transfer_slot{}, dismount{};
+        std::optional<protocol::Uuid> dragon_bar{};
+        float dragon_progress{};
+        std::optional<protocol::Uuid> raid_bar{};
+        float raid_progress{};
+        unsigned raid_label{};
         struct Transfer {
             contracts::DimensionId destination;
             std::optional<std::pair<float, float>> turn;
@@ -333,8 +436,14 @@ private:
         std::optional<Transfer> transfer{};
         bool live_settings{};
         std::optional<Locator> locator{};
+        struct Conversation {
+            server::signed_chat::History history;
+            std::optional<server::signed_chat::Chain> chain;
+        };
+        std::unique_ptr<Conversation> conversation{};
         std::shared_ptr<AvatarView> avatar{};
         std::optional<contracts::ChunkPos> world_spawn_column{};
+        std::optional<contracts::SetWorldSpawn> announced_spawn{};
         std::optional<std::int64_t> challenge{};
         std::int32_t teleport{1};
         bool sprinting{}, moving{}, correction{}, awaiting_resume{}, turn_after_load{}, committed_position{};
@@ -378,6 +487,13 @@ private:
         bool resync{}, experience{}, initialized{};
         bool first_vitals{}, health_after_slots{}, collected_orb{};
         std::size_t advancements{};
+        bool advancement_sync{};
+        std::set<std::size_t> visible_advancements{};
+        std::optional<contracts::Tick> criterion_tick{};
+        contracts::DimensionId criterion_dimension{contracts::DimensionId::overworld};
+        std::vector<std::pair<std::uint8_t, std::int32_t>> criterion_effects{};
+        std::vector<gameplay::Criterion> criteria{};
+        std::optional<std::size_t> advancement_tab{};
         std::array<contracts::ItemStack, contracts::player_slots - 5> book_items{};
         std::vector<std::size_t> used{};
         std::vector<std::uint64_t> returned{};
@@ -397,6 +513,15 @@ private:
         std::optional<Dig> digging{};
         std::array<contracts::ItemStack, contracts::player_slots> items{};
         contracts::ItemStack cursor{};
+        struct Highlight {
+            std::int32_t index;
+            server::WireStack bag;
+            bool inserting{};
+        };
+        std::map<int, Highlight> highlights{};
+        [[nodiscard]] int bag_slot(int slot) const;
+        [[nodiscard]] const server::WireStack* remote_bag(int key) const;
+        void swap_bags(int first, int second);
         bool dragging{}, refresh_hands{};
         // An admitted prefix can move a tool before its use. Keep the
         // published inventory intact for corrections and never grant an
@@ -404,9 +529,10 @@ private:
         struct Hands {
             std::uint64_t through{};
             std::array<std::optional<contracts::ItemStack>, contracts::player_slots> slots{};
+            std::array<contracts::ItemStack, contracts::extra_equipment_slots> extra_equipment{};
             std::optional<contracts::ItemStack> cursor{};
             std::optional<bool> dragging{};
-            void click(const server::intent::ContainerClick&, bool creative);
+            void click(const server::intent::ContainerClick&, bool creative, bool bundles);
             void returned(bool recipe);
         };
         std::unique_ptr<Hands> pending_hands{};
@@ -432,23 +558,50 @@ private:
         std::optional<server::intent::ContainerClick> click{};
         std::optional<std::pair<int, server::WireStack>> creative_slot{};
         std::optional<std::uint8_t> hand{};
-        bool dropped{}, orb{}, experience_command{}, teleport{}, use_on{}, local_teleport{}, mobile_summon{};
+        bool dropped{}, orb{}, experience_command{}, teleport{}, use_on{}, local_teleport{};
         enum class Closing : std::uint8_t { none, track_returns, empty_cursor } closing{};
         std::uint64_t previous_wear{};
         bool using_other_hand{};
         std::uint8_t replace_slot{}; // Personal slot, or zero for other actions.
+        enum class Summon : std::uint8_t { none, errors, all } summon{};
+        std::optional<contracts::LootGrant::Mode> loot_reply{};
+        std::optional<contracts::BlockPos> loot_at{};
+        std::optional<std::string> command_edit{};
+        contracts::EntityId cart{};
+        contracts::EntityId boat_move{};
     };
-    static std::pair<contracts::Vec3, contracts::Vec3> throw_from(const Player&);
+    void track_summon(std::uint64_t admission, net::ConnId sender);
+    static std::pair<contracts::Vec3, contracts::Vec3> throw_from(
+        const Player&, const contracts::PlayerMove* rotation = nullptr);
+    void open_cart(const Player&, contracts::EntityId, const runtime::Engine&, net::Outbox&);
     void open_window(const Player&, contracts::BlockPos, const runtime::Engine&, net::Outbox&);
     void close_window(const Player&, net::Outbox&, bool notify);
     bool spectator_action(Player&, const server::Intent&, const runtime::Engine&, net::Outbox&);
     void follow(const runtime::Engine&, net::Outbox&);
+    void bundle_pulse(const Player&);
+    void crossbow_input(const Player&, std::uint8_t slot, const contracts::ItemStack&,
+                        gameplay::PlayerInventory&, float yaw, float pitch);
+    void crossbow_command(const Player&, std::uint8_t slot, std::uint16_t ticks, float yaw, float pitch);
+    void crossbow_latch(const Player&);
+    void release_crossbow(const Player&, net::Outbox&);
+    void crossbow_turn(const Player&, AvatarView&, net::Outbox&);
+    void crossbow_result(net::ConnId, std::uint64_t admission, bool accepted);
+    void crossbow_cue(const Player&, server::Wire::CrossbowSound, float pitch, net::Outbox&);
+    void crossbow_loaded(const contracts::TraceRecord&, net::Outbox&);
+    void select_bundle(Client&, const server::intent::BundleSelection&);
+    int bundle_click(Client&, const server::intent::ContainerClick&);
+    void sync_bundles(Client&) const;
+    void bundle_feedback(const contracts::TraceRecord&, bool spawned, net::Outbox&);
     bool menu_action(const Player&, const server::Intent&, bool pending, net::Outbox&);
+    void open_merchant(const Player&, Client&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&);
     void sync_window(const Player&, Client&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&);
     void pulse(net::Outbox& out);
     [[nodiscard]] bool locator_enabled() const;
     void begin_waypoints(const Player&, Client&, const gameplay::PlayerInventory*, net::Outbox&);
     bool waypoint(const Player& viewer, Locator& receiver, const Player& subject, net::Outbox&, bool before_motion = false);
+    bool mark_waypoint(const Player&, const Locator&, Locator::Marker&, protocol::Uuid, contracts::Vec3,
+                       const contracts::LocatorIcon&, bool relocated, std::uint64_t revision, net::Outbox&);
+    void publish_transmitters(const runtime::Engine&, net::Outbox&);
     void retire_waypoints(const Player&, bool replace, net::Outbox&);
     void publish_waypoints(std::span<const net::ConnId> changed, bool enabled, net::Outbox&);
     void initial_inventory(const Player&, Client&, const gameplay::PlayerInventory&, net::Outbox&);
@@ -456,9 +609,13 @@ private:
     const net::Bytes& recipe_data();
     std::int32_t item_number(std::uint16_t) const;
     bool has_book() const;
-    void book_start(const Player&, const gameplay::PlayerInventory&, net::Outbox&);
+    void book_start(const Player&, Client&, const gameplay::PlayerInventory&, net::Outbox&);
+    [[nodiscard]] protocol::nbt::Tag advancement_name(const server::BookAdvancement&) const;
+    void announce_advancement(const Player&, const server::BookAdvancement&, net::Outbox&);
+    void advancement_update(const Player&, Client&, net::Outbox&, bool notify = true);
+    void advancement_tab(const Player&, std::string_view, net::Outbox&);
     void known(const Player&, const std::vector<std::size_t>&, bool add);
-    void unlocks(const Player&, const server::Unlocks&, net::Outbox&);
+    void unlocks(const Player&, const server::Unlocks&, net::Outbox&, bool notify = true);
     void learn_from_book(const Player&, const contracts::ItemStack&, net::Outbox&);
     [[nodiscard]] bool camera_alive(net::ConnId) const;
     void reset_camera(Player&, net::Outbox&);
@@ -466,20 +623,32 @@ private:
     void clear_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&, net::Outbox&);
     void refresh_result(net::ConnId, net::Outbox&);
     void replace_slot(const Player&, std::uint8_t slot, const contracts::ItemStack&);
+    void loot_command(Player&, std::string_view, std::span<const std::string_view>, net::Outbox&);
+    void loot_reply(net::ConnId, const contracts::TraceRecord*, const runtime::Engine&,
+                    std::optional<contracts::BlockPos>, net::Outbox&);
     void give_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&, net::Outbox&);
     void item_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&, net::Outbox&);
     [[nodiscard]] std::optional<gameplay::PlayerInventory> command_inventory(const Player&, const runtime::Engine&) const;
     [[nodiscard]] std::optional<gameplay::attributes::Instance> player_attribute(
         const Player&, gameplay::attributes::Attribute, const runtime::Engine&) const;
+    void transfer_command(Player*, std::string_view, net::Outbox&);
+    void admin_command(Player*, std::string_view, net::Outbox&);
+    [[nodiscard]] std::uint8_t permission(const Player&) const;
+    void permission_update(const Player&, net::Outbox&, bool send_level) const;
+    void waypoint_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&,
+                          net::Outbox&);
     void attribute_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&,
                            net::Outbox&);
     void attribute_matches(Player&, const server::Wire::Completion&, const runtime::Engine&, net::Outbox&);
     void spectate_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&,
                           net::Outbox&);
+    void advancement_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&);
     void recipe_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&);
-    bool book_action(const Player&, const server::Intent&);
+    bool book_action(const Player&, const server::Intent&, net::Outbox&);
     void recipe_event(const contracts::TraceRecord&, net::Outbox&);
     void book_tick(const Player&, Client&, net::Outbox&, const runtime::Engine&);
+    void book_events(const Player&, Client&, net::Outbox&, const runtime::Engine&);
+    void play_criteria(const Player&, Client&, const runtime::Engine&, std::span<const contracts::ItemStack>, net::Outbox&);
     net::Bytes recipes_;
     std::array<std::vector<std::optional<std::size_t>>, 4> displays_;
     std::map<std::size_t, std::pair<std::uint8_t, std::uint32_t>> rules_;
@@ -501,6 +670,13 @@ private:
     void calendar_command(const Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     void clock_sync(const runtime::Engine&, net::Outbox&);
     void weather(const runtime::Engine&, net::Outbox&);
+    using MapKey = std::variant<net::ConnId, std::pair<contracts::BlockPos, bool>, std::string>;
+    struct ChartMarks {
+        std::vector<std::pair<MapKey, gameplay::MapMarker>> entries;
+        std::set<std::string> pins;
+        contracts::ComponentPatch last;
+    };
+    std::map<int, ChartMarks> chart_marks_;
     void maps(const runtime::Engine&, net::Outbox&);
     std::optional<contracts::Tick> last_clock_;
     std::uint64_t settled_admission_{};
@@ -509,6 +685,7 @@ private:
     gameplay::Weather weather_{};
     gameplay::Rng spawn_rng_{0};
     std::int32_t spawn_radius_{};
+    std::optional<contracts::SetWorldSpawn> published_spawn_{};
     contracts::Vec3 spawn_point(contracts::Vec3 home, const runtime::Engine& engine);
 
     Client::Hands& project_hands(net::ConnId id, std::uint64_t admission);
@@ -526,6 +703,8 @@ private:
     };
     using InteractionUpdates = std::map<std::pair<contracts::DimensionId, contracts::BlockPos>, InteractionUpdate>;
     [[nodiscard]] InteractionUpdates interaction_updates(const runtime::Engine& engine, const ignition::Groups& groups) const;
+    [[nodiscard]] static float evaporation_pitch(const contracts::TraceRecord&);
+    void mud_splashes(const contracts::TraceRecord&, net::Outbox&, const std::function<void()>& reserve);
     void predictions(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered,
                      InteractionUpdates& interactions, ignition::Groups& groups);
     void participants(const ChunkWatchers::Changes& changes, net::Outbox& out);
@@ -545,9 +724,11 @@ private:
     };
     using CageUpdates = std::map<std::pair<contracts::DimensionId, contracts::BlockPos>, CageUpdate>;
     static void short_pulses(const runtime::Engine&, std::span<PistonAction>);
+    void hand_window(net::ConnId, Client&, net::Outbox&);
     void ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots,
                  std::span<const PistonAction> pistons, const CageUpdates& cages,
-                 const EntityView::Shooter& shooter);
+                 const EntityView::Shooter& shooter, std::vector<EntityView::ShotUpdate>& volley,
+                 std::vector<EntityView::BirthUpdate>& released);
     using BucketUpdates = std::vector<std::pair<net::ConnId, net::Frame>>;
     void blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered,
                 std::vector<PistonAction>& pistons, CageUpdates& cages, BucketUpdates& buckets);
@@ -559,6 +740,8 @@ private:
     };
     std::map<std::pair<contracts::ChunkKey, int>, Pasture> pastures_;
     void publish_pastures(const runtime::Engine&, net::Outbox&);
+    void publish_raids(const runtime::Engine&, net::Outbox&);
+    void publish_dragon(const runtime::Engine&, net::Outbox&);
     void relocate(const Player&, std::optional<contracts::ChunkKey> next);
     [[nodiscard]] std::vector<net::ConnId> nearby(contracts::Vec3 center, double distance,
         contracts::DimensionId dimension = contracts::DimensionId::overworld) const;
@@ -601,7 +784,7 @@ private:
     // One receipt per consecutive admission range. Only the initiating
     // connection owns the reply, even when a target disconnects.
     struct PlayerNotice {
-        enum class Kind { kill, grant, points, mode, spawnpoint, item, clear, default_mode, give };
+        enum class Kind { kill, grant, points, mode, spawnpoint, item, clear, default_mode, give, waypoint };
         std::uint64_t next{}, last{};
         net::ConnId sender{};
         net::Bytes reply;
@@ -615,6 +798,7 @@ private:
         std::vector<net::ConnId> results{}; // Menu-zero result refreshes for /clear.
         struct ForcedMode { net::ConnId id; std::uint8_t flags; };
         std::vector<ForcedMode> forced{};
+        EntityView::Target transmitter{};
     };
     void player_receipts(const runtime::Engine&, net::Outbox&, bool after_slots);
     void mode_result(const PlayerNotice&, net::Outbox&);
@@ -654,6 +838,15 @@ private:
     StorageView storage_;
     std::optional<StorageView> pending_storage_;
     std::deque<StorageRequest> storage_requests_;
+    struct PlacementRequest {
+        std::uint64_t admission;
+        std::optional<net::ConnId> sender;
+        contracts::StoredPlacement expected;
+        bool fork;
+        server::FunctionReply function{};
+    };
+    std::deque<PlacementRequest> placement_requests_;
+    std::size_t placement_scores_{}, placement_storage_{};
     std::size_t storage_bytes_{};
     // The latest durable stacks for one open command phase. A new
     // connection to this world inherits its own inventory by player key.
@@ -666,6 +859,162 @@ private:
     static void read_dye(std::span<const contracts::TraceRecord> events, CoatChanges& changes,
                          const CoatChanges* prior = nullptr);
     void dye_sound(EntityView::Target target, contracts::PlayerKey dyer, net::Outbox& out, std::size_t& staged);
+    struct BundleNotice {
+        contracts::TraceRecord feedback;
+        EntityView::Target target;
+    };
+    struct CrossbowNotice {
+        std::uint64_t admission;
+        bool accepted;
+        std::vector<contracts::TraceRecord> effects{};
+    };
+    void frozen_crossbow(const CrossbowNotice&, const EntityView::Shooter&, net::Outbox&,
+                         std::vector<EntityView::ShotUpdate>& volley);
+    void crossbow_report(const contracts::TraceRecord&, net::Outbox&);
+    void trident_report(const contracts::TraceRecord&, net::Outbox&);
+    void start_spin(const contracts::TraceRecord&, const contracts::TraceRecord&, net::Outbox&);
+    struct BlockUseNotice {
+        std::uint64_t admission{};
+        bool accepted{};
+        std::optional<contracts::TraceRecord> cue{};
+        std::vector<EntityView::Target> drops{};
+        bool inserted{};
+        bool excavated{};
+    };
+    void play_brush(const contracts::TraceRecord&, net::Outbox&, bool excavated = false);
+    void check_brush(const contracts::Command&, std::span<const contracts::TraceRecord>,
+                     std::span<const gameplay::Entity>&, std::map<EntityView::Target, gameplay::Entity>&,
+                     BlockUseNotice&) const;
+    void check_surface_use(const contracts::Command&, std::span<const contracts::TraceRecord>,
+                        std::span<const gameplay::Entity>&, std::map<EntityView::Target, gameplay::Entity>&,
+                        BlockUseNotice&) const;
+    void check_flower_pot(const contracts::Command&, std::span<const contracts::TraceRecord>,
+                          std::span<const gameplay::Entity>&, std::map<EntityView::Target, gameplay::Entity>&,
+                          BlockUseNotice&) const;
+    void check_block_drop(const contracts::Command&, std::span<const contracts::TraceRecord>,
+                          std::span<const gameplay::Entity>&, std::map<EntityView::Target, gameplay::Entity>&,
+                          BlockUseNotice&) const;
+    void check_jukebox(const contracts::Command&, std::span<const contracts::TraceRecord>,
+                       std::span<const gameplay::Entity>&, std::map<EntityView::Target, gameplay::Entity>&,
+                       BlockUseNotice&) const;
+    void check_pot_use(const contracts::Command&, std::span<const contracts::TraceRecord>, BlockUseNotice&) const;
+    void check_trial_use(const contracts::Command&, std::span<const contracts::TraceRecord>, BlockUseNotice&) const;
+    void play_scaffold(const contracts::TraceRecord&, net::Outbox&);
+    void play_sign(const contracts::TraceRecord&, net::Outbox&);
+    void play_catalyst(const contracts::TraceRecord&, net::Outbox&);
+    void play_campfire(const contracts::TraceRecord&, net::Outbox&);
+    void play_conduit(const contracts::TraceRecord&, net::Outbox&);
+    void play_trial(const contracts::TraceRecord&, net::Outbox&);
+    void play_bulb(const contracts::TraceRecord&, net::Outbox&);
+    void play_dried_ghast(const contracts::TraceRecord&, net::Outbox&);
+    void play_bell(const contracts::TraceRecord&, net::Outbox&);
+    void play_sponge(const contracts::TraceRecord&, net::Outbox&);
+    void play_pot(const contracts::TraceRecord&, net::Outbox&);
+    void play_hook(const contracts::TraceRecord&, net::Outbox&);
+    void jukebox_play(const contracts::TraceRecord&, net::Outbox&);
+    void frozen_block_use(const BlockUseNotice&, const runtime::Engine&, net::Outbox&,
+                        std::vector<EntityView::BirthUpdate>&);
+    struct RocketNotice {
+        std::uint64_t admission;
+        std::optional<EntityView::Target> target;
+        std::optional<std::uint8_t> boost_debit;
+    };
+    struct GlideNotice {
+        contracts::PlayerKey actor;
+        contracts::DimensionId dimension;
+        bool active;
+    };
+    struct FrozenAvatarNotice {
+        contracts::PlayerKey player;
+        gameplay::PlayerInventory inventory;
+        std::vector<contracts::TraceRecord> events;
+        std::vector<gameplay::Entity> drops;
+        std::vector<gameplay::food::Protection> protections;
+    };
+    void frozen_avatar(const FrozenAvatarNotice&, const runtime::Engine&, const EntityView::Shooter&, net::Outbox&);
+    struct TridentNotice {
+        std::uint64_t admission;
+        contracts::PlayerKey actor;
+        std::uint8_t remaining{};
+        bool tick{};
+        std::optional<contracts::TraceRecord> cue{}, impulse{};
+        std::vector<contracts::TraceRecord> impacts{};
+    };
+    void frozen_trident(const TridentNotice&, const EntityView::Shooter&, net::Outbox&);
+    void spin_pose(contracts::PlayerKey, std::uint8_t turns, bool release, net::Outbox&);
+    void frozen_contact(const TridentNotice&, const EntityView::Shooter&, net::Outbox&);
+    void frozen_vitals(net::Outbox&);
+    struct IgniteNotice {
+        contracts::PlayerKey player;
+        contracts::TraceRecord fuse;
+    };
+    void creeper_ignition(const IgniteNotice&, net::Outbox&, std::size_t& staged);
+
+    struct MenuNotice {
+        std::uint64_t admission{};
+        contracts::PlayerKey player{};
+        contracts::EntityId open{};
+        bool attack{};
+        std::vector<contracts::TraceRecord> events;
+    };
+    struct CartUpdate {
+        std::map<std::size_t, std::uint64_t> slots;
+        std::optional<gameplay::CartType> kind;
+        std::optional<std::pair<std::string, bool>> edit;
+        bool primed{};
+        bool inventory{};
+        std::optional<gameplay::EntityKind> vehicle;
+        std::optional<std::uint8_t> paddles;
+        std::optional<std::uint8_t> rail_input;
+        std::optional<contracts::PlayerBoat> motion;
+        std::optional<contracts::PlayerMount> ride;
+        std::optional<std::uint16_t> rod_boost;
+        std::optional<unsigned> pack_width;
+        std::optional<std::int64_t> pose;
+        bool mount{};
+        std::map<contracts::PlayerKey, bool> aboard;
+        std::optional<float> damage;
+        std::optional<contracts::BlockPos> pos;
+    };
+    using CartUpdates = std::map<EntityView::Target, CartUpdate>;
+    [[nodiscard]] std::optional<gameplay::Entity> cart_image(const runtime::Engine&, EntityView::Target) const;
+    void check_cart(const contracts::Command&, const MenuNotice&, std::span<const gameplay::Entity>&,
+                    CartUpdates&, std::set<EntityView::Target>&,
+                    std::map<EntityView::Target, gameplay::Entity>&) const;
+    void check_carts(const runtime::CommandPrefix&, const CartUpdates&) const;
+    void mount_event(const contracts::TraceRecord&, const runtime::Engine&, net::Outbox&, std::size_t&);
+    void frozen_menu(const MenuNotice&, const runtime::Engine&, net::Outbox&,
+                     std::vector<EntityView::BirthUpdate>&, std::size_t&);
+    struct RodNotice {
+        std::uint64_t admission;
+        std::vector<contracts::TraceRecord> events;
+    };
+    void fishing_sound(const contracts::TraceRecord&, net::Outbox&);
+    void fishing_particles(const contracts::TraceRecord& sound, const contracts::TraceRecord& point, net::Outbox&);
+    void frozen_rod(const RodNotice&, const EntityView::Shooter&, net::Outbox&,
+                    std::vector<EntityView::BirthUpdate>&, std::size_t&);
+
+    struct FishNotice {
+        std::uint64_t admission;
+        bool survival{};
+        std::optional<contracts::TraceRecord> effect;
+        std::vector<EntityView::Target> births;
+    };
+    struct FishChanges {
+        std::map<contracts::BlockPos, gameplay::BlockState> blocks;
+        std::set<EntityView::Target> captured;
+        std::set<std::uint64_t> roots;
+    };
+    using FrozenNotice = std::variant<AnimalNotice, BundleNotice, CrossbowNotice, RocketNotice, TridentNotice, FishNotice,
+                                      GlideNotice, FrozenAvatarNotice, IgniteNotice, RodNotice, MenuNotice, BlockUseNotice>;
+    void check_rod(const contracts::PlayerFishing&, std::span<const contracts::TraceRecord>,
+                   std::span<const gameplay::Entity>&, std::set<EntityView::Target>&,
+                   std::map<EntityView::Target, gameplay::Entity>&) const;
+    void check_fish(const contracts::Command&, std::span<const contracts::TraceRecord>,
+                    std::span<const gameplay::Entity>&, FishChanges&,
+                    std::map<EntityView::Target, gameplay::Entity>&, std::vector<FrozenNotice>&) const;
+    void frozen_fish(const FishNotice&, net::Outbox&, std::vector<EntityView::BirthUpdate>&,
+                     std::vector<EntityView::BirthUpdate>&);
     struct CommittedPrefix {
         contracts::Tick target{};
         std::uint64_t roots{}, admission{};
@@ -675,14 +1024,39 @@ private:
         std::map<SlotKey, contracts::ItemStack> slots;
         // Transient effects belong to the next publication only. Store
         // simulation identities and resolve each live audience at delivery.
-        std::vector<AnimalNotice> animals;
-        EntityView::FrozenCoats coats;
+        std::vector<FrozenNotice> notices;
+        EntityView::FrozenEntities snapshot;
+        std::set<std::uint64_t> spin_roots;
+        std::set<std::uint64_t> fish_roots, fishing_roots, block_use_roots;
+        std::set<std::uint64_t> avatar_roots;
+        std::map<contracts::PlayerKey, gameplay::PlayerInventory> turned;
+        std::map<contracts::PlayerKey, gameplay::MerchantSession> trades;
+        std::map<contracts::PlayerKey, gameplay::PlayerAvatar> riders;
+        runtime::RecipeGrants recipe_grants;
+        std::map<contracts::PlayerKey, contracts::Knowledge> journals;
+        // Preserve the last write across bucket and placement commands
+        // until the next simulation tick makes the column image visible.
+        using Cell = std::pair<contracts::DimensionId, contracts::BlockPos>;
+        std::map<Cell, runtime::ChangeFeed::Block> blocks;
+        std::set<Cell> updates;
+        std::map<Cell, contracts::PassiveSpawner> cages;
+        std::map<Cell, gameplay::SignRecord> signs;
+        std::map<Cell, contracts::Blob> banners;
+        std::map<Cell, std::optional<entity::Uuid>> conduits;
+        std::map<Cell, contracts::trial::Record> trials;
+        std::map<Cell, contracts::Brushable> excavations;
+        std::map<Cell, std::vector<contracts::ItemStack>> campfires;
+        std::map<contracts::PlayerKey, runtime::SpinVitals> spin_vitals;
+        std::vector<runtime::ScoreRelease> releases;
+        std::size_t releases_sent{};
         std::vector<runtime::ScoreUpdate> scores;
         std::size_t scores_sent{};
         std::vector<runtime::BossUpdate> bossbars;
         std::size_t bars_sent{};
         std::vector<runtime::StorageUpdate> storage;
         std::size_t storage_sent{};
+        std::vector<runtime::PlacementUpdate> placements;
+        std::size_t placements_sent{};
         std::size_t storage_bytes{};
     };
     std::optional<CommittedPrefix> prefix_;

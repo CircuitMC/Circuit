@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "../server/access.hpp"
+#include "../server/access_command.hpp"
+#include <numbers>
 #include "player_level.hpp"
 #include "respawn.hpp"
 #include "avatar.hpp"
@@ -9,6 +12,7 @@
 #include "../server/server_data.hpp"
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
+#include <circuit/gameplay/item_ids.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/protocol/framing.hpp>
 #include <algorithm>
@@ -76,12 +80,15 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
       config_(std::move(config)), commands_(commands),
       wire_(config_.data ? server::Wire(bundle.protocol, config_.data->components) : server::Wire(bundle.protocol)),
       view_(bundle, first_legacy_entity, config_.soft_limit, config_.data ? &config_.data->registries : nullptr,
-            config_.chunk_projection, config_.flat_biome, config_.void_preset, config_.biomes, config_.stored_biomes),
+            config_.chunk_projection, config_.flat_biome, config_.void_preset, config_.biomes, config_.stored_biomes,
+            config_.data ? config_.data->game.get() : nullptr),
       dimension_type_(server::registry_index(config_.data ? config_.data->registries : *server::synced_registries(bundle.protocol),
                                              "minecraft:dimension_type", "minecraft:overworld").value()),
       next_ticket_(config_.first_ticket) {
     if (config_.keep_alive_interval.count() <= 0 || config_.keep_alive_timeout.count() <= 0 ||
         (difficulty_ && *difficulty_ > max_difficulty) ||
+        (config_.verified_only && config_.allow_local_commands) ||
+        (config_.secure_chat && (!config_.verified_only || !config_.chat_trust)) ||
         !config_.spawn || (config_.initial_game_mode == 3 && (!bundle.rules || bundle.rules->id != portal_rules)) ||
         (config_.force_game_mode && (!bundle.rules || bundle.rules->id != portal_rules ||
                                      config_.chunk_projection != ChunkProjection::current)) ||
@@ -121,6 +128,13 @@ std::shared_ptr<const net::PlayerListing> Sessions::refresh_listing(std::mt19937
     if (show) {
         const auto count = std::min<std::size_t>(12, listing_order_.size());
         const auto first = std::uniform_int_distribution<std::size_t>(0, listing_order_.size() - count)(random);
+        if (config_.query_enabled) {
+            listing->query_names.reserve(listing_order_.size());
+            for (auto id : listing_order_) {
+                const auto& player = players_.at(id);
+                if (player.allow_server_listings) listing->query_names.push_back(player.profile.name);
+            }
+        }
         listing->sample.reserve(count);
         for (std::size_t i = 0; i < count; ++i) {
             const auto& player = players_.at(listing_order_[first + i]);
@@ -148,9 +162,15 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     if (clients_.at(id).initialized) {
         const auto [position, velocity] = throw_from(p);
         const auto& w = clients_.at(id).window;
-        submit(commands_, p.dimension, {CloseContainer{p.key(), position, velocity, true, w ? std::optional{w->pos} : std::nullopt}});
+        submit(commands_, p.dimension, {CloseContainer{p.key(), position, velocity, true, w ? w->location() : std::nullopt}});
     }
-    submit(commands_, p.dimension, {RemoveTicket{p.ticket}, RemoveTicket{p.ticket + 1}, PlayerPresence{key(p), {}, false, false}});
+    const auto presence = PlayerPresence{key(p), {}, false, false};
+    const auto loading = RemoveTicket{p.ticket};
+    const auto simulation = RemoveTicket{p.ticket + 1};
+    if (clients_.at(id).initialized && bundle_.rules->id == portal_rules)
+        submit(commands_, p.dimension, {PlayerStatistic{p.key(), StatisticAction::leave}, loading, simulation, presence});
+    else
+        submit(commands_, p.dimension, {loading, simulation, presence});
     const auto uuid = p.profile.uuid;
     if (avatars()) {
         const auto& client = clients_.at(id);
@@ -235,13 +255,27 @@ void Sessions::send_ticking(ConnId id, net::Outbox& out) const {
 
 void Sessions::send_settings(const Player& p, bool live, net::Outbox& out) const {
     if (!live && difficulty_) out.send(p.id, difficulty_packet());
-    if (live || config_.allow_local_commands)
-        out.send(p.id, wire_.entity_event(p.number, config_.allow_local_commands ? 28 : 24));
-    if (config_.allow_local_commands) {
-        const auto& tree = config_.local_command_tree;
-        if (tree && !tree->empty()) return out.send(p.id, tree);
+    permission_update(p, out, live || config_.allow_local_commands || permission(p));
+}
+
+void Sessions::publish_world_spawn(const SetWorldSpawn& home, net::Outbox& out) {
+    if (published_spawn_ == home) return;
+    published_spawn_ = home;
+    const auto pos = home.position;
+    const Vec3 feet{pos.x + .5, static_cast<double>(pos.y), pos.z + .5};
+    config_.spawn_angle = home.angle;
+    for (const auto& [id, player] : players_) {
+        auto& client = clients_.at(id);
+        if (client.announced_spawn == home) continue;
+        client.announced_spawn = home;
+        client.world_spawn_column = chunk_of(pos);
+        if (client.avatar) {
+            auto& destination = AvatarView::of(client.avatar).spawn;
+            if (fits_tickets(feet, config_)) destination = feet;
+            else destination.reset();
+        }
+        if (player.dimension == level) out.send(id, wire_.spawn_position({pos.x, pos.y, pos.z}, home.angle));
     }
-    out.send(p.id, wire_.empty_commands());
 }
 
 void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const runtime::Engine* engine) {
@@ -252,6 +286,10 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     }
     latest_[slot] = id.generation;
     const auto& identity = request.identity;
+    if (config_.verified_only && !identity.verified) {
+        out.kick(id, "Unverified player profile");
+        return;
+    }
     const auto uuid = player_uuid(identity.uuid);
     if (!uuid || request.main_hand > 1 || request.chat_visibility > 2 || request.peer->protocol() != wire_.protocol() ||
         !valid_registry_layout(request.registry_layout)) {
@@ -267,7 +305,15 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         return;
     }
     const auto duplicate = online_.find(*uuid);
-    if (duplicate == online_.end() && players_.size() >= static_cast<std::size_t>(config_.max_players)) {
+    const bool full = duplicate == online_.end() && players_.size() >= static_cast<std::size_t>(config_.max_players);
+    if (config_.access) {
+        const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+        if (auto reason = config_.access->rejection(*uuid, request.remote_address, full, now)) {
+            if (reason->size() > 16384) *reason = "Admission refused";
+            out.kick(id, *reason);
+            return;
+        }
+    } else if (full) {
         out.kick(id, "The server is full");
         return;
     }
@@ -281,7 +327,13 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
             return;
         }
     }
-    const auto home = config_.spawn(identity);
+    auto home = config_.spawn(identity);
+    const auto override = engine ? engine->globals().world_spawn : std::nullopt;
+    if (override) {
+        const auto pos = override->position;
+        home = {pos.x + .5, static_cast<double>(pos.y), pos.z + .5};
+        config_.spawn_angle = override->angle;
+    }
     const auto spawn = saved ? saved->position : engine && avatars() ? spawn_point(home, *engine) : home;
     const auto radius = camera_radius(request.view_distance, config_.view_distance);
     if (!fits_tickets(spawn, config_)) {
@@ -316,14 +368,18 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
              static_cast<std::uint32_t>(next_ticket_)};
     if (saved) p.dimension = saved->dimension;
     p.chat_visibility = request.chat_visibility;
+    p.remote_address = std::move(request.remote_address);
     p.profile.show_hat = (p.skin_parts & hat_layer) != 0;
     for (auto& property : request.identity.properties)
         p.profile.properties.push_back({std::move(property.name), std::move(property.value), std::move(property.signature)});
     tickets(p, chunk_of(block_of(spawn)), false);
     next_ticket_ += 2;
     Client client{now_};
+    client.active = now_;
+    if (config_.verified_only) client.conversation = std::make_unique<Client::Conversation>();
     // A returning player may be far from the world's start ticket.
     if (within_border(home)) client.world_spawn_column = chunk_of(block_of({home.x, 0, home.z}));
+    client.announced_spawn = override;
     if (avatars()) {
         p.number = view_.allocate_shared();
         if (fits_tickets(home, config_)) AvatarView::of(client.avatar).spawn = home;
@@ -352,6 +408,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
             if (config_.force_game_mode) submit(commands_, p.dimension, {resume, selection});
             else submit(commands_, p.dimension, {resume});
         } else submit(commands_, p.dimension, {PlayerPresence{key(p), spawn, mode == 3, true, p.held}, selection});
+        if (config_.command_blocks && bundle_.rules->id == portal_rules)
+            submit(commands_, p.dimension, {BindPlayerName{key(p), p.profile.name}});
         p.presence_dirty = false;
     }
 
@@ -368,13 +426,13 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     const auto roster = [&] {
         std::vector<server::PlayerListEntry> entries;
         entries.reserve(players_.size() + !current);
-        const bool initialize = current && offline_roster(p);
+        const bool initialize = current && current_roster(p);
         bool initialize_all = initialize;
         if (current) {
             for (const auto peer : listing_order_) {
                 const auto& other = players_.at(peer);
                 entries.push_back(other.profile);
-                initialize_all &= offline_roster(other);
+                initialize_all &= current_roster(other);
             }
         } else {
             for (const auto& [_, other] : players_) entries.push_back(other.profile);
@@ -388,14 +446,14 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         net::Frame basic;
         if (initialize && !initialize_all) basic = out.share(wire_.player_info_add({p.profile}));
         for (const auto& [peer, other] : players_)
-            out.send(peer, basic && !offline_roster(other) ? basic : joined);
+            out.send(peer, basic && !current_roster(other) ? basic : joined);
     };
     if (synchronize) {
         out.send(id, wire_.player_abilities(mode == 3 ? 7 : mode == 1 ? 0x0d : 0, 0.05f, 0.1f));
         out.send(id, wire_.set_held_slot(p.held));
         if (has_book()) out.send(id, recipe_data());
         send_settings(p, client.live_settings, out);
-        if (has_book()) book_start(p, inventory.value_or(gameplay::PlayerInventory{}), out);
+        if (has_book()) book_start(p, client, inventory.value_or(gameplay::PlayerInventory{}), out);
         if (scores_) {
             for (const auto& packet : scores_->join()) out.send(id, packet);
             bar_join(p, out);
@@ -494,15 +552,91 @@ void Sessions::request_animal(Player& p, const server::intent::Interact& use, co
     if (p.awaiting_position || client.correction || client.awaiting_resume || p.profile.game_mode == 3 ||
         !client.avatar || client.avatar->respawning || !client.avatar->previous || client.avatar->previous->living.dead)
         return;
+    if (const auto fence = view_.knot(p.id, use.entity)) {
+        if (!use.point && use.hand >= 0 && use.hand <= 1) {
+            client.reported_sneak = use.sneaking;
+            const PlayerUseAnimal touch{p.key(), {}, static_cast<std::uint8_t>(use.hand), true, use.sneaking, {}, fence};
+            submit(commands_, p.dimension, {touch});
+        }
+        return;
+    }
     const auto target = view_.resolve(p.id, use.entity);
     if (!target || target->first != p.dimension) return;
-    const auto animal = engine.entity(p.dimension, target->second);
-    if (!animal || !gameplay::can_contact_animal(*animal, bundle_.rules->id, p.dimension)) return;
-    // A point interaction can influence the next pose but carries no use action.
-    // No input in this prefix changes the eye height for its own action.
+    if (prefix_ && prefix_->snapshot.captured.contains(*target)) return;
+    auto animal = cart_image(engine, *target);
+    // A fish released while frozen can be collected on a later player turn.
+    if (prefix_ && !animal) {
+        const auto born = prefix_->snapshot.spawned.find(*target);
+        if (born != prefix_->snapshot.spawned.end() && (born->second.fish_family() ||
+            born->second.kind == gameplay::EntityKind::minecart ||
+            born->second.kind == gameplay::EntityKind::boat || born->second.hanging() ||
+            born->second.kind == gameplay::EntityKind::interaction || born->second.village_family() ||
+            gameplay::equipped_kind(born->second.kind))) animal = born->second;
+    }
+    if (animal && animal->kind == gameplay::EntityKind::boat) {
+        if (use.point || use.hand < 0 || use.hand > 1 || bundle_.rules->id != portal_rules ||
+            config_.chunk_projection != ChunkProjection::current) return;
+        const auto& boat = animal->boat();
+        const bool open = boat.chest() && (use.sneaking || boat.ride.read().seats[0].occupied());
+        if (!open && use.sneaking) {
+            if (bundle_.protocol == 772)
+                submit(commands_, p.dimension, {PlayerUseAnimal{p.key(), target->second,
+                                           static_cast<std::uint8_t>(use.hand), true, true}});
+            return;
+        }
+        Action action{p.id};
+        if (open) action.cart = target->second;
+        admit(PlayerBoat{p.key(), target->second, open ? PlayerBoat::Action::open : PlayerBoat::Action::board,
+                         static_cast<std::uint8_t>(use.hand)}, std::move(action));
+        return;
+    }
+    if (animal && animal->kind == gameplay::EntityKind::minecart) {
+        const auto type = animal->minecart().load.type();
+        if (type == gameplay::CartType::passenger) {
+            if (!use.sneaking && !use.point && use.hand >= 0 && use.hand <= 1 &&
+                bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
+                admit(PlayerBoat{p.key(), target->second, PlayerBoat::Action::board,
+                                 static_cast<std::uint8_t>(use.hand)}, {p.id});
+            return;
+        }
+        const bool furnace = type == gameplay::CartType::furnace;
+        if (use.point || (!furnace && !gameplay::CartData::capacity(type))) return;
+        Action action{p.id};
+        if (!furnace) action.cart = target->second;
+        admit(PlayerCart{p.key(), target->second, static_cast<std::uint8_t>(use.hand), false, 0, furnace},
+              std::move(action));
+        return;
+    }
+    // Hostile targets can receive name tags. The simulation still checks
+    // the current hand and rejects all feeding or milking actions on them.
+    if (!animal || (!animal->hanging() && animal->kind != gameplay::EntityKind::interaction &&
+                    !gameplay::animal::melee_candidate(*animal, bundle_, p.dimension))) return;
+    // Vanilla sends the point interaction before the generic use.
+    // A stand consumes only the point, and other creatures only the
+    // generic hand action, so a pair cannot equip and immediately swap.
     client.reported_sneak = use.sneaking;
-    if (use.point) return;
-    const PlayerUseAnimal command{p.key(), target->second, static_cast<std::uint8_t>(use.hand), true};
+    const bool stand = animal->kind == gameplay::EntityKind::armor_stand;
+    if (use.hand < 0 || use.hand > 1) return;
+    const auto hand = static_cast<std::uint8_t>(use.hand);
+    const bool label = client.tool(hand ? offhand_slot : hotbar_first + p.held).item == gameplay::items::name_tag;
+    if ((stand && !label) != use.point.has_value()) return;
+    const bool mount = gameplay::equine(animal->kind) || animal->kind == gameplay::EntityKind::camel ||
+                       animal->kind == gameplay::EntityKind::pig || animal->kind == gameplay::EntityKind::strider ||
+                       animal->kind == gameplay::EntityKind::happy_ghast;
+    PlayerUseAnimal touch{p.key(), target->second, hand, true};
+    if (use.point) touch.hit_height = use.point->y;
+    if (!label && (mount || stand || (bundle_.protocol == 772 && animal->leash_body())))
+        touch.sneaking = use.sneaking;
+    CommandBody command = touch;
+    if ((animal->village_family() || animal->merchant_actor()) && client.tool(hand ? offhand_slot : hotbar_first + p.held).item != gameplay::items::name_tag) {
+        if (client.window || bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current)
+            return;
+        command = PlayerVisit{p.key(), target->second, hand};
+    } else if (animal->kind == gameplay::EntityKind::creeper) {
+        const auto item = client.tool(hand ? offhand_slot : hotbar_first + p.held).item;
+        if (item == gameplay::items::flint_and_steel || item == gameplay::items::fire_charge)
+            command = PlayerIgniteCreeper{p.key(), target->second, hand};
+    }
     const bool sampled = client.sneak_before_key.value_or(p.sneaking);
     const bool active = client.avatar->sneak_submitted;
     // Keep forced posture, later movement and other avatars independent.
@@ -562,12 +696,10 @@ void Sessions::teleport_level(Player& p, DimensionId to, Vec3 position, std::opt
     destination.dimension = to;
     tickets(destination, center, true);
     submit(commands_, to, {PlayerPresence{p.key(), position, p.profile.game_mode == 3, true, p.held}});
-    if (orient) {
-        submit(commands_, to, {PlayerMove{p.key(), position, turn->first, turn->second}});
-        turn.reset();
-    }
+    if (orient) submit(commands_, to, {PlayerMove{p.key(), position, turn->first, turn->second}});
     c.pending_camera.reset();
-    c.transfer = Client::Transfer{to, turn};
+    auto& transfer = c.transfer.emplace(to, std::nullopt);
+    if (!orient && turn) transfer.turn.emplace(turn->first, turn->second);
     c.moving = true;
     p.presence_dirty = false;
 }
@@ -598,6 +730,8 @@ bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, 
     a.use.reset();
     a.fruit.reset();
     a.fruit_origin.reset();
+    a.fruit_meal.reset();
+    a.finished_effects.clear();
     a.swing.reset();
     if (respawn) return true;
 
@@ -641,9 +775,47 @@ bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, 
     return true;
 }
 
+bool Sessions::rider_camera(Player& p, const gameplay::PlayerAvatar& avatar, bool switched, net::Outbox& out,
+                            const runtime::Engine& engine) {
+    const auto id = p.id;
+    auto& c = clients_.at(id);
+    const bool rider = avatar.vehicle.value != 0;
+    const auto yaw = std::fmod(avatar.yaw, 360.f);
+    const bool moved = avatar.position != p.position || p.yaw != yaw || p.pitch != avatar.pitch;
+    if (!relocate_camera(p, avatar.position)) return false;
+    p.presence_dirty = false;
+    p.yaw = yaw;
+    p.pitch = avatar.pitch;
+    c.moving = c.correction = c.awaiting_resume = c.committed_position = c.turn_after_load = false;
+    c.motion.reset();
+    c.sprinting = false;
+    if (c.avatar) c.avatar->flight = {};
+    if (moved || switched) moved_.insert(id);
+    // A boarding position precedes the seat list. On leaving,
+    // detach the local player before correcting the camera.
+    if (switched && rider) {
+        auto seat = p.position;
+        const auto body = cart_image(engine, {p.dimension, avatar.vehicle});
+        if (body && body->kind == gameplay::EntityKind::camel) {
+            const auto yaw_angle = static_cast<double>(body->mob().yaw) * std::numbers::pi / 180.;
+            const auto distance = body->mob().equipped().riders[0] == p.key() ? .5f : -.7f;
+            seat.x -= distance * std::sin(yaw_angle);
+            seat.z += distance * std::cos(yaw_angle);
+        }
+        send_position(p, out, seat);
+    }
+    c.dismount = switched && !rider;
+    return true;
+}
+
 void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
     departures_.clear();
     avatar_events(engine, out);
+    std::map<PlayerKey, std::vector<const runtime::TransportEffect*>> transports;
+    if (bundle_.rules->id == portal_rules) {
+        for (const auto& effect : engine.block_effects().transports)
+            transports[effect.request.player].push_back(&effect);
+    }
     std::vector<ConnId> lost, floating;
     for (auto& [id, p] : players_) {
         const auto inventory = engine.player(p.key());
@@ -699,14 +871,90 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             a.previous = avatar;
             continue;
         }
-        if (avatar.dimension != p.dimension && !transfer_player(p, avatar, engine, out, respawn)) {
+        const bool changed_level = avatar.dimension != p.dimension;
+        if (changed_level && !transfer_player(p, avatar, engine, out, respawn)) {
             lost.push_back(id);
             continue;
         }
         const bool pearl = c.avatar && c.avatar->events.pearled;
-        if (pearl && !c.transfer_slot) {
-            // Commit the camera even for a lethal arrival. The ordered
-            // hit publishes the position before damage and removal.
+        const bool rescued = c.avatar && !c.avatar->events.rescues.empty();
+        const bool protected_jump = rescued && std::ranges::any_of(c.avatar->events.rescues, [&](const auto& event) {
+            const auto* data = engine.death_protection(event.key);
+            return data && std::ranges::any_of(data->landings, [](const auto& at) { return at.has_value(); });
+        });
+        const bool gateway = c.avatar && c.avatar->events.gateway_jump;
+        bool commanded{};
+        if (const auto rows = transports.find(p.key()); rows != transports.end() &&
+            !avatar.living.dead && !respawn && !pearl && !protected_jump && !gateway) {
+            using Mode = PlayerTransport::Mode;
+            const auto& moves = rows->second;
+            const runtime::TransportEffect* last{};
+            bool switched = changed_level;
+            for (const auto* entry : moves) {
+                switched |= entry->source != entry->destination;
+                if (entry->request.mode == Mode::teleport) last = entry;
+            }
+            // Follow the final accepted player once. Each same-level
+            // command still has its own ordered packet and confirmation.
+            if (last && !changed_level && last->destination == p.dimension && last->request.position == avatar.position) {
+                if (!relocate_camera(p, avatar.position)) {
+                    lost.push_back(id);
+                    continue;
+                }
+                p.presence_dirty = false;
+                c.motion.reset();
+                c.digging.reset();
+                c.hit.reset();
+                c.pending_camera.reset();
+                if (c.camera) {
+                    c.camera.reset();
+                    out.send(id, wire_.set_camera(p.number));
+                }
+                c.moving = c.correction = c.awaiting_resume = c.committed_position = c.turn_after_load = false;
+                c.avatar->flight = {};
+                commanded = true;
+                if (switched) {
+                    p.yaw = avatar.yaw;
+                    p.pitch = avatar.pitch;
+                    send_position(p, out);
+                }
+            }
+            for (const auto* entry : moves) {
+                if (entry->destination != p.dimension) continue;
+                const auto& op = entry->request;
+                if (op.mode == Mode::rotate) {
+                    out.send(id, wire_.player_rotation(op.yaw, op.pitch));
+                    continue;
+                }
+                if (op.mode == Mode::teleport && !switched) {
+                    if (!commanded) continue;
+                    if (c.teleport == INT32_MAX) throw std::overflow_error("teleport number exhausted");
+                    auto point = op.position;
+                    if (op.relative & 1) point.x -= entry->from.x;
+                    if (op.relative & 2) point.y -= entry->from.y;
+                    if (op.relative & 4) point.z -= entry->from.z;
+                    const auto flags = op.relative | ((op.relative & 7u) << 5);
+                    out.send(id, wire_.player_position(++c.teleport, point, op.yaw, op.pitch, flags));
+                    p.awaiting_position = true;
+                }
+                if (op.look) {
+                    std::optional<std::int32_t> tracked;
+                    const auto key = op.look->tracked;
+                    if (key != PlayerKey{}) {
+                        const auto peer = online_.find({key.hi, key.lo});
+                        if (peer != online_.end() && players_.at(peer->second).dimension == p.dimension)
+                            tracked = players_.at(peer->second).number;
+                    }
+                    out.send(id, wire_.player_look_at(op.look->point, tracked, op.look->eyes));
+                }
+                p.yaw = avatar.yaw;
+                p.pitch = avatar.pitch;
+                moved_.insert(id);
+            }
+        }
+        if ((pearl || protected_jump || gateway) && !c.transfer_slot) {
+            // Track the final accepted landing once. The ordered effects
+            // publish each individual position without a second move.
             if (!relocate_camera(p, avatar.position)) {
                 lost.push_back(id);
                 continue;
@@ -728,6 +976,17 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                                std::fmod(avatar.yaw, 360.0f) == p.yaw && avatar.pitch == p.pitch;
         const bool from_floor = relocating && !config_.allow_flight && grounded_departure(engine, *c.avatar);
         const bool bed_change = previous && previous->sleeping_at != avatar.sleeping_at && !respawn && !avatar.living.dead;
+        const bool rider = avatar.vehicle.value != 0;
+        const bool switched = previous ? previous->vehicle != avatar.vehicle : rider;
+        // Track both seats through ticket boundaries, including a passenger
+        // who sent no movement. The vehicle owns the rider's translation.
+        if ((rider || switched) && !changed_level && !commanded && !pearl && !protected_jump &&
+            !gateway && !respawn && !avatar.living.dead && !bed_change) {
+            if (!rider_camera(p, avatar, switched, out, engine)) {
+                lost.push_back(id);
+                continue;
+            }
+        }
         if (bed_change) {
             if (!relocate_camera(p, avatar.position)) {
                 lost.push_back(id);
@@ -746,10 +1005,11 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         if (bed_change && avatar.sleeping_at) send_position(p, out);
         if (submitted_respawn) c.avatar->respawning = true;
         if (c.locator) {
-            c.locator->sample(*inventory, relocating || pearl);
+            c.locator->sample(*inventory, relocating || pearl || gateway || commanded);
             c.locator->absent = avatar.living.dead;
         }
         if (c.first_vitals && has_book()) book_tick(p, c, out, engine);
+        const bool meal = rescued && c.avatar->completion_health.has_value();
         const auto health = std::exchange(c.avatar->completion_health, {}).value_or(avatar.living.health);
         const auto status = std::tuple{health, avatar.food, avatar.saturation};
         const auto changed = !c.health || std::get<0>(*c.health) != health ||
@@ -760,7 +1020,9 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             c.health = status;
             // Death clears the dropped stacks before showing zero health.
             // On respawn the new menu precedes health and the second XP update.
-            if (died || respawn || c.transfer_slot || pearl) c.health_after_slots = true;
+            // A protection triggered by consumption settles inside this
+            // player update. External damage shows the hand change first.
+            if (died || respawn || c.transfer_slot || pearl || (rescued && !meal)) c.health_after_slots = true;
             else if (relocating && !c.first_vitals) health_after_position = true;
             else out.send(id, wire_.set_health(health, avatar.food, avatar.saturation));
         }
@@ -798,7 +1060,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         if (from_floor) c.avatar->flight.grounded_teleport = engine.time();
         if (health_after_position) out.send(id, wire_.set_health(health, avatar.food, avatar.saturation));
-        if (flight_expired(*c.avatar, avatar)) floating.push_back(id);
+        if (!rider && flight_expired(*c.avatar, avatar)) floating.push_back(id);
         if (respawn) {
             const auto base = block_of(c.avatar->spawn.value_or(avatar.position));
             const auto spawn = wire_.spawn_position({base.x, base.y, base.z}, config_.spawn_angle);
@@ -826,6 +1088,14 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             const auto sound = wire_.player_sound(server::Wire::PlayerSound::chorus_teleport, *from, 1, 1,
                                                    static_cast<std::int64_t>(sound_seed_++));
             out.send(nearby(*from, 16, p.dimension), out.share(sound));
+            if (const auto meal = std::exchange(c.avatar->fruit_meal, {})) {
+                bool arrived = false;
+                for (const auto& action : meal->actions) {
+                    if (std::holds_alternative<gameplay::food::Teleport>(action)) arrived = true;
+                    else if (const auto* cue = std::get_if<gameplay::food::PlaySound>(&action); arrived && cue)
+                        consumption_sound(*from, p.dimension, cue->sound, out);
+                }
+            }
             if (auto timer = std::exchange(c.avatar->fruit_cooldown, {}))
                 c.avatar->cooldowns.start(id, std::move(*timer), wire_, out);
             else if (c.avatar->fruit_wait) out.send(id, wire_.cooldown("minecraft:chorus_fruit", c.avatar->fruit_wait));
@@ -872,6 +1142,11 @@ void Sessions::player_receipts(const runtime::Engine& engine, net::Outbox& out, 
                 }
             }
             if (notice.next++ != notice.last) continue;
+            if (notice.kind == PlayerNotice::Kind::waypoint && notice.applied) {
+                if (notice.transmitter.second.value) view_.refresh_transmitter(notice.transmitter, notice.last);
+                else if (const auto target = clients_.find(notice.target); target != clients_.end() && target->second.locator)
+                    target->second.locator->revision = notice.last;
+            }
             if (notice.kind == PlayerNotice::Kind::clear)
                 for (const auto id : notice.results) refresh_result(id, out);
             if (notice.kind == PlayerNotice::Kind::mode) mode_result(notice, out);
@@ -890,6 +1165,9 @@ void Sessions::player_receipts(const runtime::Engine& engine, net::Outbox& out, 
                 else if (notice.kind == PlayerNotice::Kind::item && notice.rejected)
                     out.send(notice.sender, wire_.system_chat(
                         protocol::nbt::colored_text("Could not replace all items.", "red")));
+                else if (notice.kind == PlayerNotice::Kind::waypoint && notice.rejected)
+                    out.send(notice.sender, wire_.system_chat(command_feedback::diagnostic("",
+                        {command_feedback::translated("argument.entity.notfound.entity")}, true).message));
                 else if (notice.kind == PlayerNotice::Kind::spawnpoint && notice.rejected)
                     out.send(notice.sender, wire_.system_chat(
                         protocol::nbt::colored_text("Could not set all personal spawn points.", "red")));
@@ -930,6 +1208,10 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         if (client.challenge == *reply && now_ - client.sent <= config_.keep_alive_timeout) client.challenge.reset();
         return;
     }
+    if (config_.verified_only) {
+        if (wire_.is_chat_session(packet->id)) return update_chat_key(p, fields, out);
+        if (wire_.is_chat_ack(packet->id)) return acknowledge_chat(p, fields, out);
+    }
     if (wire_.is_completion(packet->id)) {
         const bool attributes = engine && config_.command_help && attribute_commands(*config_.command_help);
         if (!scores_ && !attributes) return;
@@ -965,12 +1247,14 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         if (p.skin_parts != settings->skin_parts || p.main_hand != settings->main_hand) moved_.insert(p.id);
         p.skin_parts = settings->skin_parts;
         const bool hat = (p.skin_parts & hat_layer) != 0;
-        if (std::exchange(p.profile.show_hat, hat) != hat && offline_roster(p)) {
+        if (std::exchange(p.profile.show_hat, hat) != hat && current_roster(p)) {
             const auto update = out.share(wire_.player_info_hat(p.profile.uuid, hat));
             for (const auto& [peer, other] : players_)
-                if (offline_roster(other)) out.send(peer, update);
+                if (current_roster(other)) out.send(peer, update);
         }
         p.main_hand = settings->main_hand;
+        if (config_.query_enabled && p.allow_server_listings && !settings->allow_server_listings)
+            listed_at_.reset();
         p.allow_server_listings = settings->allow_server_listings;
         p.chat_visibility = settings->chat_visibility;
         return;
@@ -985,7 +1269,31 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         fields.remaining()) return malformed();
     if (std::holds_alternative<server::intent::Command>(intent) &&
         packet->id == wire_.serverbound(protocol::State::play, "chat_command") && fields.remaining()) return malformed();
+    const auto* move = std::get_if<server::intent::Move>(&intent);
+    if ((move && ((move->position && *move->position != p.position) ||
+                  (move->rotation && *move->rotation != std::pair{p.yaw, p.pitch}))) || std::holds_alternative<server::intent::MoveVehicle>(intent) ||
+        std::holds_alternative<server::intent::Swing>(intent) || std::holds_alternative<server::intent::UseOn>(intent) ||
+        std::holds_alternative<server::intent::Use>(intent) || std::holds_alternative<server::intent::Dig>(intent) ||
+        std::holds_alternative<server::intent::Interact>(intent) || std::holds_alternative<server::intent::Command>(intent) ||
+        std::holds_alternative<server::intent::Chat>(intent)) clients_.at(event.from).active = now_;
     if (chat(p, intent, out)) return;
+    if (const auto* command = std::get_if<server::intent::Command>(&intent); command && config_.access) {
+        const std::string_view text = command->text;
+        const auto root = text.substr(0, text.find(' '));
+        if (server::access::manages(root)) return admin_command(&p, text, out);
+        if (config_.control_request && (root == "tick" || root == "stop" || root == "save-all" ||
+            root == "save-off" || root == "save-on")) {
+            const bool authorized = can_control(p.id, root);
+            if (authorized && text.size() <= 1024 && !command_feedback::illegal_chat_text(text) &&
+                config_.control_request(p.id, text)) return;
+            const auto reply = command_feedback::diagnostic(text, {command_feedback::translated(
+                authorized ? "command.unknown.argument" : "command.unknown.command"), authorized ? root.size() : 0},
+                bundle_.protocol == 772);
+            control_reply(p.id, reply.message, out);
+            if (reply.context) control_reply(p.id, *reply.context, out);
+            return;
+        }
+    }
     if (dispatch) dispatch(event.arrival, p, intent);
 }
 
@@ -1017,6 +1325,18 @@ std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispa
 }
 
 void Sessions::pulse(net::Outbox& out) {
+    if (config_.access && config_.access->entries().idle_minutes > 0) {
+        const auto limit = config_.access->entries().idle_minutes;
+        std::vector<ConnId> idle;
+        for (const auto& [id, client] : clients_) {
+            const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(now_ - client.active);
+            if (seconds.count() >= std::int64_t{60} * limit) idle.push_back(id);
+        }
+        for (auto id : idle) {
+            out.kick(id, "translate:multiplayer.disconnect.idling");
+            leave(id, out);
+        }
+    }
     std::vector<ConnId> expired;
     for (auto& [id, client] : clients_) {
         const auto elapsed = now_ - client.sent;

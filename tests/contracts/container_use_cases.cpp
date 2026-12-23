@@ -11,7 +11,7 @@ CIRCUIT_TEST("source and hive events preserve both hands and signed sound coordi
     static_assert(static_cast<unsigned>(TraceKind::container_use) == 86);
     using enum ContainerUse;
     constexpr BlockPos cell{2, -60, -4};
-    for (auto action : {bottle_water, bottle_honey, shear_hive, take_water, take_lava, take_snow,
+    for (auto action : {bottle_water, bottle_honey, bottle_breath, shear_hive, take_water, take_lava, take_snow,
                         pour_water, pour_lava, place_snow, evaporate}) {
         for (std::uint8_t slot = hotbar_first; slot <= offhand_slot; ++slot) {
             const ContainerUseEvent event{action, slot, {-.342247, -59.127, .3825}};

@@ -20,7 +20,7 @@ struct Groups {
 };
 
 inline bool level_effect(const contracts::TraceRecord& e) {
-    return e.kind == contracts::TraceKind::level_event && (e.a == 2001 || e.a == 1503 || e.a == 1038);
+    return e.kind == contracts::TraceKind::level_event && ((e.a == 2001 && e.c != 2 && e.c != 3) || e.a == 1503 || e.a == 1038);
 }
 
 inline bool sound(const contracts::TraceRecord& e) {

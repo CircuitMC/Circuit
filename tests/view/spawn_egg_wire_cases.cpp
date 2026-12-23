@@ -56,5 +56,89 @@ CIRCUIT_TEST("spawn egg calls preserve both versions' neutral and hostile sound 
                 rejects(sheep, std::numeric_limits<float>::quiet_NaN()), "reject unknown species and invalid pitch");
     }
 }
+
+CIRCUIT_TEST("hostile spawn eggs match each captured dispenser ambient packet at negative Y") {
+    using Voice = server::Wire::HostileVoice;
+    for (int protocol : {769, 772}) {
+        const server::Wire wire(protocol, {});
+        const auto check = [&](Voice voice, std::uint32_t pitch, std::int64_t seed, std::string_view hex) {
+            const auto bytes = wire.spawn_egg_sound({}, 4, -480, 20, std::bit_cast<float>(pitch), seed, voice);
+            constexpr std::string_view digits = "0123456789abcdef";
+            std::string encoded;
+            for (auto b : bytes) {
+                encoded.push_back(digits[std::to_integer<int>(b) >> 4]);
+                encoded.push_back(digits[std::to_integer<int>(b) & 15]);
+            }
+            require(encoded == hex, "hostile holder, category, volume, position, pitch and seed");
+        };
+        if (protocol == 769) {
+            check(Voice::zombie, 0x3f80c281U, -4443855625518096422LL,
+                  "6fda0c0500000004fffffe20000000143f8000003f80c281c25440da67df5fda");
+            check(Voice::drowned, 0x3f68d42eU, -4587761922169324514LL,
+                  "6fd3030500000004fffffe20000000143f8000003f68d42ec054fed6bb08bc1e");
+            check(Voice::zombified_piglin, 0x3f8d2ce0U, 7143314846312918802LL,
+                  "6fe60c0500000004fffffe20000000143f8000003f8d2ce0632227017d416f12");
+            check(Voice::skeleton, 0x3f8192fbU, -4362411979852431764LL,
+                  "6f820a0500000004fffffe20000000143f8000003f8192fbc375996ad8fcbe6c");
+            check(Voice::stray, 0x3f8de193U, 5019418970611800556LL,
+                  "6f830b0500000004fffffe20000000143f8000003f8de19345a88ef5b22c59ec");
+            check(Voice::bogged, 0x3f8fc5f3U, -915476746361124412LL,
+                  "6faa010500000004fffffe20000000143f8000003f8fc5f3f34b92bfe503c9c4");
+        } else {
+            check(Voice::zombie, 0x3f7222aeU, -1421074591398185638LL,
+                  "6ea60d0500000004fffffe20000000143f8000003f7222aeec4754303460b55a");
+            check(Voice::drowned, 0x3f8cbe78U, 3712191386098463838LL,
+                  "6edf030500000004fffffe20000000143f8000003f8cbe7833845a65caa9f45e");
+            check(Voice::zombified_piglin, 0x3f509a12U, -1576319232607570343LL,
+                  "6eb20d0500000004fffffe20000000143f8000003f509a12ea1fca0277cf3659");
+            check(Voice::skeleton, 0x3f5fa277U, 8517054859239783964LL,
+                  "6eab0a0500000004fffffe20000000143f8000003f5fa2777632a844e9807e1c");
+            check(Voice::stray, 0x3f8655d2U, 494350880897811207LL,
+                  "6eac0b0500000004fffffe20000000143f8000003f8655d206dc4981ca50c307");
+            check(Voice::bogged, 0x3f879881U, 8437444165807152897LL,
+                  "6eaa010500000004fffffe20000000143f8000003f8798817517d2c3eb209f01");
+        }
+        for (auto voice : {Voice::creeper, Voice::submerged}) {
+            bool rejected{};
+            try { (void)wire.spawn_egg_sound({}, 4, -480, 20, 1.f, 1, voice); }
+            catch (const std::invalid_argument&) { rejected = true; }
+            require(rejected, "no ambient call for a creeper or a submerged hurt voice");
+        }
+    }
+}
+
+CIRCUIT_TEST("spider eggs and direct hits use the complete wire holder for each sound") {
+    constexpr auto spider = server::Wire::HostileVoice::spider;
+    for (int protocol : {769, 772}) {
+        const server::Wire wire(protocol, {});
+        const auto check = [&](bool egg, bool death, std::uint32_t pitch, std::int64_t seed, std::string_view hex) {
+            const auto f = std::bit_cast<float>(pitch);
+            const auto bytes = egg ? wire.spawn_egg_sound({}, 4, -472, 20, f, seed, spider) :
+                                     wire.hostile_hurt_sound(spider, death, 4, -480, 20, f, seed);
+            constexpr std::string_view digits = "0123456789abcdef";
+            std::string encoded;
+            for (auto b : bytes) {
+                encoded.push_back(digits[std::to_integer<int>(b) >> 4]);
+                encoded.push_back(digits[std::to_integer<int>(b) & 15]);
+            }
+            require(encoded == hex, "raw spider holder, precise location and pitch");
+        };
+        if (protocol == 769) {
+            check(true, false, 0x3f7d8f36U, 4178253391746901292LL,
+                  "6fe80a0500000004fffffe28000000143f8000003f7d8f3639fc23528ca5252c");
+            check(false, false, 0x3f883af5U, -270371988911077657LL,
+                  "6fea0a0500000004fffffe20000000143f8000003f883af5fc3f721bcbbd46e7");
+            check(false, true, 0x3f6d966dU, -3555908659084016610LL,
+                  "6fe90a0500000004fffffe20000000143f8000003f6d966dcea6dfea218fc41e");
+        } else {
+            check(true, false, 0x3f9146f7U, 924378050349432659LL,
+                  "6e910b0500000004fffffe28000000143f8000003f9146f70cd40cf0713eff53");
+            check(false, false, 0x3f70097eU, 7454890238663146995LL,
+                  "6e930b0500000004fffffe20000000143f8000003f70097e6775172ca30b3df3");
+            check(false, true, 0x3f94625aU, -5534471959142728891LL,
+                  "6e920b0500000004fffffe20000000143f8000003f94625ab3319b1377effb45");
+        }
+    }
+}
 } // namespace
 } // namespace circuit::test

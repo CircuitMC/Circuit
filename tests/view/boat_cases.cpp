@@ -1,0 +1,339 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "avatar_fixture.hpp"
+#include <circuit/gameplay/items.hpp>
+#include "../support/engine_under_test.hpp"
+#include <array>
+
+namespace circuit::test::avatar {
+namespace {
+int launch(Host& h, bool chest) {
+    h.join();
+    h.tick();
+    h.selected({});
+    SummonEntity boat{chest ? "minecraft:bamboo_chest_raft" : "minecraft:oak_boat", {.5, 1., 2.5}, {}};
+    auto& shell = boat.boat.emplace();
+    shell.no_gravity = true;
+    if (chest) shell.slots.resize(27);
+    h.tick({boat});
+    const auto frames = h.selected({h.packet("add_entity")});
+    require(frames.size() == 1, "one boat appearance");
+    return protocol::open_packet(frames.front())->fields.varint().value();
+}
+void board(Host& h, int number) {
+    h.input(h.play("interact").varint(number).varint(0).varint(0).boolean(false).take());
+}
+void leave_boat(Host& h) {
+    if (h.bundle.protocol == 769) h.input(h.play("player_command").varint(1).varint(0).varint(0).take());
+    else h.input(h.play("player_input").u8(0x20).take());
+}
+void check_seat(Host& h, int number, bool boarding) {
+    const auto frames = h.selected({h.packet("player_position"), h.packet("set_passengers")});
+    require(frames.size() == 2, "one correction and one seat change");
+    const std::array<std::int32_t, 1> rider{1};
+    require(frames[boarding ? 1 : 0] == h.wire.passengers(number, std::span{rider}.first(boarding ? 1u : 0u)) &&
+            protocol::open_packet(frames[boarding ? 0 : 1])->id == h.packet("player_position"),
+            "attach after positioning, detach before positioning");
+}
+}
+
+CIRCUIT_TEST("a lead on a boat uses the player's tracking number without boarding") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+        const auto number = launch(h, false);
+        h.tick({SetPlayerSlot{player, hotbar_first, {items::lead, 2}}});
+        h.selected({});
+        board(h, number);
+        h.tick();
+        auto frames = h.selected({h.packet("set_entity_link"), h.packet("set_passengers")});
+        require(frames.size() == 1 && frames.front() == h.wire.entity_link(number, 1) &&
+                !h.engine->player(player)->avatar->vehicle.value &&
+                h.engine->player(player)->slots[hotbar_first] == ItemStack{items::lead, 1},
+                "one debit and a link to this viewer");
+        h.tick();
+        require(h.selected({h.packet("set_entity_link")}).empty(), "unchanged links are quiet");
+        board(h, number);
+        h.tick();
+        frames = h.selected({h.packet("set_entity_link"), h.packet("set_passengers")});
+        require(frames.size() == 1 && frames.front() == h.wire.entity_link(number, 0) &&
+                h.engine->player(player)->slots[hotbar_first] == ItemStack{items::lead, 1},
+                "release precedes another use of the held lead");
+    }
+}
+
+CIRCUIT_TEST("minecart riding follows the server trajectory and samples direction independently from shift") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        h.selected({});
+        h.tick({place({0, 0, 2}, blocks::stone()), place({0, 1, 2}, blocks::rail()),
+                SummonEntity{"minecraft:minecart", {.5, 1.0625, 2.5}, {}}});
+        const auto frames = h.selected({h.packet("add_entity")});
+        require(frames.size() == 1, "passenger cart visible");
+        const auto number = protocol::open_packet(frames.front())->fields.varint().value();
+        board(h, number);
+        h.tick();
+        check_seat(h, number, true);
+        h.confirm(2);
+        const auto id = h.engine->player(player)->avatar->vehicle;
+        require(id.value && h.engine->entity(level, id)->minecart().ride.read().seats[0].player == player,
+                "cart and player agree on the sole seat");
+        h.input(h.play("player_input").u8(1).take());
+        h.tick();
+        const auto cart = h.engine->entity(level, id).value();
+        const auto actor = h.engine->player(player)->avatar.value();
+        require(actor.vehicle == id && cart.minecart().input == 1 && cart.position.z > 2.5 &&
+                actor.position.z == cart.position.z && actor.position.y == cart.position.y - .4125,
+                "forward input propels a stationary passenger cart");
+        h.input(h.play("player_input").u8(0).take());
+        h.tick();
+        require(!h.engine->entity(level, id)->minecart().input, "release clears held controls");
+        h.selected({});
+        leave_boat(h);
+        h.tick();
+        check_seat(h, number, false);
+        require(!h.engine->player(player)->avatar->vehicle.value &&
+                !h.engine->entity(level, id)->minecart().ride.read().active(), "shift leaves the same cart");
+    }
+}
+
+CIRCUIT_TEST("watercraft update the riding camera on the two sides of the passenger packet") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool chest : {false, true}) {
+        Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+        const auto number = launch(h, chest);
+        board(h, number);
+        h.tick();
+        check_seat(h, number, true);
+        h.confirm(2);
+        h.input(h.play("paddle_boat").boolean(true).boolean(false).take());
+        h.tick();
+        const auto id = h.engine->player(player)->avatar->vehicle;
+        const auto body = h.engine->entity(level, id);
+        require(body && body->boat().chest() == chest && body->boat().ride.read().paddles == 1,
+                "first paddle has its own bit on either hull");
+        require(h.selected({h.packet("player_position"), h.packet("set_passengers")}).empty(),
+                "steering does not reattach passengers");
+        leave_boat(h);
+        h.tick();
+        check_seat(h, number, false);
+        require(!h.engine->player(player)->avatar->vehicle.value &&
+                !h.engine->entity(level, id)->boat().ride.read().paddles, "leaving releases the oars");
+    }
+}
+
+CIRCUIT_TEST("a saddled pig tracks the passenger, the boost and one offhand debit") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        h.selected({});
+        SpawnAnimal pig{.species = AnimalSpecies::pig, .position = {.5, 0., 2.5}};
+        pig.pig.emplace().saddled = true;
+        if (h.bundle.protocol == 772) pig.pig->drop = 2.f;
+        h.tick({pig, PlayerMode{player, 0}, SetPlayerSlot{player, offhand_slot, {items::carrot_on_a_stick, 1}}});
+        const auto frames = h.selected({h.packet("add_entity")});
+        require(frames.size() == 1, "one new mount");
+        const auto number = protocol::open_packet(frames.front())->fields.varint().value();
+        board(h, number);
+        h.tick();
+        check_seat(h, number, true);
+        h.confirm(2);
+        const auto id = h.engine->player(player)->avatar->vehicle;
+        require(id.value && h.engine->entity(level, id)->animal().pig.read().rider == player, "linked pig");
+        for (int i = 0; i < 2; ++i) {
+            h.input(h.play("use_item").varint(1).varint(i + 1).f32(0).f32(0).take());
+            h.tick();
+            const auto actor = h.engine->entity(level, id);
+            require(actor->animal().pig.read().remaining && h.engine->player(player)->slots[offhand_slot].damage == 7,
+                    "repeated use does not stack boosts");
+        }
+        leave_boat(h);
+        h.tick();
+        check_seat(h, number, false);
+        require(!h.engine->player(player)->avatar->vehicle.value &&
+                h.engine->entity(level, id)->animal().pig.read().rider == PlayerKey{}, "free pig and rider");
+    }
+}
+
+CIRCUIT_TEST("a saddled strider tracks the passenger, the boost and one offhand debit") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        h.selected({});
+        SpawnGroundMob summon{.species = GroundSpecies::strider, .position = {.5, 0., 2.5},
+                              .health = 20.f, .no_ai = true};
+        auto& gear = summon.equipment.emplace(EquipmentProfile::initial(summon.species));
+        gear.at(GearSlot::saddle) = {items::saddle, 1};
+        gear.drop[7] = h.bundle.protocol == 769 ? 0.f : 2.f;
+        h.tick({summon, PlayerMode{player, 0}, SetPlayerSlot{player, offhand_slot, {items::warped_fungus_on_a_stick, 1}}});
+        const auto frames = h.selected({h.packet("add_entity")});
+        require(frames.size() == 1, "one new mount");
+        const auto number = protocol::open_packet(frames.front())->fields.varint().value();
+        board(h, number);
+        h.tick();
+        check_seat(h, number, true);
+        h.confirm(2);
+        const auto id = h.engine->player(player)->avatar->vehicle;
+        require(id.value && h.engine->entity(level, id)->mob().equipped().riders[0] == player, "linked strider");
+        for (int i = 0; i < 2; ++i) {
+            h.input(h.play("use_item").varint(1).varint(i + 1).f32(0).f32(0).take());
+            h.tick();
+            const auto actor = h.engine->entity(level, id);
+            require(actor->mob().equipped().remaining && h.engine->player(player)->slots[offhand_slot].damage == 1,
+                    "repeated use does not stack boosts");
+        }
+        leave_boat(h);
+        h.tick();
+        check_seat(h, number, false);
+        require(!h.engine->player(player)->avatar->vehicle.value &&
+                h.engine->entity(level, id)->mob().equipped().riders[0] == PlayerKey{}, "free strider and rider");
+    }
+}
+
+CIRCUIT_TEST("the horse screen sends storage columns and transfers the last occupied cargo slot") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool llama : {false, true}) {
+        Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        h.selected({});
+        SpawnGroundMob summon{.species = llama ? GroundSpecies::llama : GroundSpecies::donkey,
+                              .position = {.5, 0., 2.5}, .health = 53.f, .no_ai = true};
+        auto& p = summon.equipment.emplace(EquipmentProfile::initial(summon.species));
+        auto& pack = std::get<MountData>(p.data);
+        pack.tame = true;
+        if (llama) pack.strength = 3;
+        const auto width = llama ? 3 : 5;
+        p.inventory.resize(3 * width);
+        p.inventory.back() = {items::stone, 31};
+        h.tick({summon});
+        const auto frames = h.selected({h.packet("add_entity")});
+        require(frames.size() == 1, "visible pack animal");
+        const auto number = protocol::open_packet(frames.front())->fields.varint().value();
+        board(h, number);
+        h.tick();
+        check_seat(h, number, true);
+        h.confirm(2);
+        const auto id = h.engine->player(player)->avatar->vehicle;
+        h.input(h.play("player_command").varint(1).varint(h.bundle.protocol == 769 ? 7 : 5).varint(0).take());
+        h.tick();
+        const auto screen = h.selected({h.packet("horse_screen_open"), h.packet("container_set_content")});
+        require(screen.size() == 2 && screen[0] == h.wire.horse_screen(1, number, width), "storage width");
+        auto full = protocol::open_packet(screen[1]).value();
+        require(full.id == h.packet("container_set_content") && full.fields.varint() == 1, "first pack window");
+        (void)full.fields.varint().value();
+        require(full.fields.varint() == 38 + width * 3, "equipment, cargo and player slots");
+        h.input(h.play("container_click").varint(1).varint(0).i16(1 + width * 3).i8(0)
+                    .varint(1).varint(0).u8(0).take());
+        h.tick();
+        require(h.engine->entity(level, id)->mob().equipped().profile.inventory.back().empty() &&
+                h.engine->player(player)->slots[hotbar_first + 8] == ItemStack{items::stone, 31},
+                "shift from cargo into the end of the hotbar");
+    }
+}
+
+CIRCUIT_TEST("horse and camel riding uses live identities, controller actions and the equipment screen") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool camel : {false, true}) {
+        Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        h.selected({});
+        const bool old = h.bundle.protocol == 769;
+        SpawnGroundMob summon{.species = camel ? GroundSpecies::camel : GroundSpecies::horse,
+                              .position = {.5, 0., 2.5}, .yaw = 90.f, .health = camel ? 32.f : 53.f, .no_ai = true};
+        auto& gear = summon.equipment.emplace(EquipmentProfile::initial(summon.species));
+        std::get<MountData>(gear.data).tame = true;
+        gear.at(GearSlot::saddle) = {items::saddle, 1};
+        gear.drop[7] = old ? 0.f : 2.f;
+        h.tick({summon});
+        const auto frames = h.selected({h.packet("add_entity")});
+        require(frames.size() == 1, "visible mount");
+        const auto number = protocol::open_packet(frames.front())->fields.varint().value();
+        board(h, number);
+        h.tick();
+        check_seat(h, number, true);
+        h.confirm(2);
+        const auto id = h.engine->player(player)->avatar->vehicle;
+        const auto body = h.engine->entity(level, id);
+        require(body && body->mob().equipped().riders[0] == player, "authoritative rider");
+        const auto action = [&](int offset, int strength = 0) {
+            h.input(h.play("player_command").varint(1).varint((old ? 5 : 3) + offset).varint(strength).take());
+        };
+        action(0, 90);
+        h.tick();
+        if (camel) require(h.engine->entity(level, id)->mob().equipped().dash == 54, "dash after one turn");
+        action(1);
+        action(2);
+        h.tick();
+        const auto screen = h.selected({h.packet("horse_screen_open")});
+        require(screen == std::vector<Bytes>{h.wire.horse_screen(1, number)}, "zero columns and the tracked id");
+        auto fields = protocol::open_packet(screen.front())->fields;
+        require(fields.varint() == 1 && fields.varint() == 0 && fields.i32() == number && !fields.remaining(),
+                "equipment screen fields");
+        h.input(h.play("container_close").varint(1).take());
+        h.tick();
+        leave_boat(h);
+        h.tick();
+        check_seat(h, number, false);
+        require(!h.engine->player(player)->avatar->vehicle.value &&
+                h.engine->entity(level, id)->mob().equipped().riders[0] == PlayerKey{}, "both sides detach");
+    }
+}
+
+CIRCUIT_TEST("frozen boarding and steering bind player and vehicle snapshots and settle only once") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+        const auto number = launch(h, false);
+        runtime::EngineOptions options;
+        options.overworld_floor_y = -1;
+        const auto initial = h.engine->dump();
+        const auto baseline = engine_under_test()(h.bundle, 7, options, &initial);
+        h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::none, h.out);
+        using Ride = PlayerBoat::Action;
+        const auto commit = [&](Ride kind, bool accepted = true) {
+            h.sessions.process(h.network, h.out, *baseline);
+            const auto commands = h.queue.drain();
+            require(commands.size() == 1 && std::get<PlayerBoat>(commands.front().body).action == kind,
+                    "single boat command");
+            const auto receipt = h.engine->apply_command_prefix(commands);
+            require((receipt.events.front().kind == TraceKind::command_applied) == accepted, "frozen verdict");
+            if (accepted) {
+                require(receipt.riders.size() == 1 && receipt.carts.size() == 1, "both snapshots available");
+                auto wrong = receipt;
+                if (kind == Ride::move) wrong.carts.begin()->second.position.x += .25;
+                else wrong.riders.clear();
+                bool rejected{};
+                try { h.sessions.commit_prefix(commands, wrong); }
+                catch (const std::logic_error&) { rejected = true; }
+                require(rejected, "incomplete or inconsistent rider cannot commit");
+            }
+            h.sessions.commit_prefix(commands, receipt);
+            h.sessions.publish(*baseline, h.out);
+            h.out.flush();
+        };
+        board(h, number);
+        commit(Ride::board);
+        check_seat(h, number, true);
+        h.confirm(2);
+        const auto steer = [&](double x) {
+            h.input(h.play("move_vehicle").f64(x).f64(1.).f64(2.5).f32(45.f).f32(0.f).boolean(false).take());
+        };
+        steer(-.75);
+        commit(Ride::move);
+        require(h.selected({h.packet("player_position"), h.packet("move_vehicle"), h.packet("set_passengers")}).empty(),
+                "valid crossing does not correct the driver");
+        steer(20.);
+        commit(Ride::move, false);
+        require(h.selected({h.packet("move_vehicle")}) == std::vector<Bytes>{h.wire.move_vehicle({-.75, 1., 2.5}, 45, 0)},
+                "rejection uses the last accepted frozen position");
+        leave_boat(h);
+        commit(Ride::leave);
+        check_seat(h, number, false);
+        h.engine->advance({});
+        h.sessions.publish(*h.engine, h.out);
+        h.out.flush();
+        require(h.selected({h.packet("player_position"), h.packet("move_vehicle"), h.packet("set_passengers")}).empty(),
+                "the settled tick does not replay the frozen ride");
+    }
+}
+} // namespace circuit::test::avatar

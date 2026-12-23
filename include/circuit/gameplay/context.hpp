@@ -1,19 +1,47 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/contracts/dispenser_action.hpp>
 #include <circuit/contracts/trace.hpp>
 #include <circuit/contracts/version.hpp>
+#include <circuit/gameplay/biome_population.hpp>
 #include <circuit/gameplay/game_data.hpp>
+#include <circuit/gameplay/structures.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/world_types.hpp>
+#include <circuit/gameplay/criterion.hpp>
+#include <circuit/gameplay/score_events.hpp>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace circuit::gameplay {
+class StructureWindow;
+class Scoreboard;
+struct BiomeWeather;
 using contracts::TraceKind;
+
+[[nodiscard]] inline bool arrow_shooter(const Entity& e) noexcept {
+    return e.skeleton_family() || e.kind == EntityKind::piglin || e.kind == EntityKind::pillager ||
+           e.kind == EntityKind::illusioner;
+}
+
+[[nodiscard]] inline bool projectile_shooter(const Entity& entity) noexcept {
+    return entity.fire_mob() || entity.kind == EntityKind::witch || entity.kind == EntityKind::breeze ||
+           entity.kind == EntityKind::wither || entity.kind == EntityKind::shulker ||
+           entity.kind == EntityKind::snow_golem ||
+           entity.kind == EntityKind::drowned || arrow_shooter(entity) ||
+           entity.kind == EntityKind::ender_dragon;
+}
+
+// Keep a single UUID index for lookups that survive a logical rekey.
+// A new holder can be a mob which never fires a projectile.
+[[nodiscard]] inline bool indexed_actor(const Entity& e) noexcept {
+    return projectile_shooter(e) || e.leash_body();
+}
 
 // Per-root state of immediate update propagation (observed in target-version
 // traces). Neighbor and shape updates are queued entries. An entry emitted
@@ -90,8 +118,10 @@ struct SectionView {
 //
 // A context acts in one level at a time (dimension()): every position, chunk,
 // entity and scheduled tick it names is that level's. Rules never reach into
-// another level.
+// another level. A command dispatcher binds each target to its level
+// and restores the source level before writing results.
 class RuleContext {
+    friend class CommandActorLevel;
 public:
     explicit RuleContext(const contracts::VersionBundle& bundle, const GameData* data = nullptr) noexcept
         : bundle_(&bundle), data_(data), shape_(&bundle.world) {}
@@ -107,6 +137,23 @@ public:
     // Read the biome at a block without loading or generating a stored
     // column. The returned name is borrowed until the next mutation.
     [[nodiscard]] virtual std::string_view biome_at(BlockPos) const { return {}; }
+    // Flat and empty Overworld generators use the first level above the minimum.
+    [[nodiscard]] virtual bool has_spawn_costs() const noexcept { return false; }
+    // A present pool overrides just one category. Terrain still owns the cost of a spawn.
+    // The lookup may read the current floor through the block cursor.
+    [[nodiscard]] virtual const BiomePopulation::Pool* structure_population(
+        contracts::BlockPos, BiomePopulation::Category) { return nullptr; }
+    [[nodiscard]] virtual std::optional<contracts::BlockPos> dolphin_site(contracts::BlockPos) const { return {}; }
+    [[nodiscard]] virtual std::optional<MapTarget> map_target(BlockPos, std::span<const std::string>, bool unused = true) const { return {}; }
+    virtual bool claim_map_target(const MapTarget&) { return false; }
+    [[nodiscard]] virtual std::optional<contracts::BlockPos> eye_site(contracts::BlockPos) const { return {}; }
+    [[nodiscard]] virtual bool black_cat_site(contracts::BlockPos) const noexcept { return false; }
+    [[nodiscard]] virtual const BiomePopulation* biome_population(std::string_view) const noexcept { return nullptr; }
+    [[nodiscard]] virtual const BiomeWeather* overworld_weather(std::string_view) const noexcept { return nullptr; }
+    [[nodiscard]] virtual std::int32_t overworld_sea_level() const noexcept { return bundle().world.min_y + 1; }
+    // Age in the active dimension, including retained columns. Never creates
+    // or loads a column. Unvisited columns have no accumulated time.
+    [[nodiscard]] virtual std::int64_t inhabited_time(ChunkPos) const { return 0; }
     // Data-pack data, or nullptr: the rules then use the public registry data.
     [[nodiscard]] const GameData* data() const noexcept { return data_; }
     NeighborUpdater& updater() noexcept { return updater_; }
@@ -123,6 +170,13 @@ public:
     virtual void write_block(BlockPos pos, BlockState state) = 0;
     // A game rule's value (gameplay::game_rule_value).
     virtual std::int32_t game_rule(std::string_view name) = 0;
+
+    // Membership spans dimensions. A rule may borrow the board only for
+    // the current operation. Legacy worlds and isolated fixtures have none.
+    virtual Scoreboard* active_scores() noexcept { return nullptr; }
+    virtual const score_events::Roster* score_players() const noexcept { return nullptr; }
+    virtual void report_score(ScoreNotice) {}
+    ScoreWatch score_watch{};
     // The light at a position as the tick sees it: the most of its block
     // light and sky light, from the blocks at the end of the previous tick
     // (gameplay/light.hpp), in every phase.
@@ -130,6 +184,10 @@ public:
     // The sky light alone, and the block light alone, from the same light.
     virtual std::uint8_t sky_light(BlockPos pos) = 0;
     virtual std::uint8_t block_light(BlockPos pos) = 0;
+    // Spawner candidates can cross the active column boundary. Require
+    // a previous light sample and a stable neighborhood before testing
+    // darkness. Zero alone cannot distinguish darkness from a cold load.
+    [[nodiscard]] virtual bool spawn_light_ready(ChunkPos) const { return false; }
     // Whether a player of the level is within 128 blocks of the chunk's
     // center (what fire needs on 1.21.5 and later; presences change only in
     // the command phase).
@@ -148,16 +206,32 @@ public:
     virtual bool section_ticks_randomly(ChunkPos chunk, std::int32_t section) = 0;
     // The world's difficulty (contracts::SetDifficulty).
     virtual std::uint8_t difficulty() = 0;
+    virtual bool command_blocks() const { return false; }
+    virtual bool force_game_mode() const { return false; }
+    virtual contracts::ChunkPos world_spawn_column() const { return {}; }
+    virtual command_cell::Reply run_command_block(BlockPos, const contracts::CommandMemory&, EntityId = {}) { return {}; }
     // The overworld's day time, and the darkening of its sky (0-11) as its
     // last tick computed it (gameplay/sky.hpp).
     struct Sky {
         std::int64_t day_time{};
         std::uint8_t darken{};
+        // Follows the interpolated rain level, including the delay
+        // between a weather command and actual precipitation.
+        bool raining{};
+        bool thundering{};
     };
     virtual Sky sky() = 0;
-    // Generation of a loaded chunk; nullopt when unloaded. Loading state is
-    // fixed for the duration of a phase.
+    // Generation of a loaded chunk; nullopt when unloaded. Ordinary
+    // simulation phases never change loading state.
     virtual std::optional<contracts::Generation> chunk_generation(ChunkPos chunk) = 0;
+    // Raids share the level root and only choose fully resumed columns.
+    virtual bool runs_entities(ChunkPos chunk) { return chunk_generation(chunk).has_value(); }
+    virtual RaidState* raid_state() { return nullptr; }
+    // During one operator fill, borrow only its unloaded interior
+    // columns. Validate the entire set before entering any of it.
+    // Border access never grants a player subscription or a tick.
+    enum class PlacementPass { check, enter, leave };
+    virtual bool placement_columns(std::span<const ChunkPos>, PlacementPass, StructureWindow&) { return false; }
 
     virtual bool has_tick(TickList list, BlockPos pos, BlockType block) = 0;
     // `seq` is the trace sequence of the corresponding tick_scheduled record.
@@ -174,6 +248,9 @@ public:
 
     // Pointers stay valid until the current root finishes or the block entity
     // is removed.
+    // A source only visits live block listeners in the surrounding
+    // 16-block cube, in cell order. No column is loaded by this query.
+    [[nodiscard]] virtual std::vector<BlockPos> vibration_listeners(BlockPos) { return {}; }
     virtual const BlockEntity* peek_block_entity(BlockPos pos) = 0;
     virtual BlockEntity* block_entity(BlockPos pos) = 0;
     // Block-entity creation order is a level-wide counter, staged like entity ids.
@@ -188,7 +265,51 @@ public:
     // Ids of entities whose block position lies in the cells from `low` to
     // `high` (inclusive), ascending; nothing from columns not loaded.
     virtual std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) = 0;
+    // Same cell bounds, visibility and ID order, restricted to wardens.
+    virtual std::vector<EntityId> warden_listeners(BlockPos, BlockPos) = 0;
     virtual const Entity* peek_entity(EntityId id) = 0;
+    // At most one line per player in this dimension. A line in a
+    // suspended column still reserves its owner until removed.
+    [[nodiscard]] virtual EntityId fishing_line(contracts::PlayerKey owner) = 0;
+    // Boats and living mounts own their passenger links. Strict mode
+    // indexes occupied seats while the oracle reads the carriers.
+    [[nodiscard]] virtual EntityId vehicle_of(EntityId) { return {}; }
+    virtual void bind_vehicle(EntityId, EntityId) {}
+    // A projectile keeps a UUID through column unload and owner rekey.
+    // Resolve it only for an actual attribution or separation query.
+    [[nodiscard]] const Entity* find_fireball_shooter(circuit::entity::Uuid owner) {
+        const auto* actor = find_shooter(owner);
+        return actor && projectile_shooter(*actor) ? actor : nullptr;
+    }
+    // A temporarily suspended guardian reserves its UUID even while no
+    // entity can be read from its column. Never create a second copy.
+    [[nodiscard]] EntityId reserved_actor(circuit::entity::Uuid owner) {
+        return owner == circuit::entity::Uuid{} ? EntityId{} : shooter_id(owner);
+    }
+    [[nodiscard]] const Entity* find_leash_holder(circuit::entity::Uuid owner) {
+        const auto* actor = find_shooter(owner);
+        return actor && actor->leash_body() ? actor : nullptr;
+    }
+    [[nodiscard]] const Entity* find_witch(circuit::entity::Uuid owner) {
+        const auto* e = find_shooter(owner);
+        return e && e->kind == EntityKind::witch ? e : nullptr;
+    }
+    [[nodiscard]] const Entity* find_dragon(circuit::entity::Uuid owner) {
+        const auto* e = find_shooter(owner);
+        return e && e->kind == EntityKind::ender_dragon ? e : nullptr;
+    }
+    [[nodiscard]] const Entity* find_drowned(circuit::entity::Uuid owner) {
+        const auto* e = find_shooter(owner);
+        return e && e->kind == EntityKind::drowned ? e : nullptr;
+    }
+    [[nodiscard]] const Entity* find_archer(circuit::entity::Uuid owner) {
+        const auto* e = find_shooter(owner);
+        return e && arrow_shooter(*e) ? e : nullptr;
+    }
+    [[nodiscard]] const Entity* find_skeleton(circuit::entity::Uuid owner) {
+        const auto* e = find_shooter(owner);
+        return e && e->skeleton_family() ? e : nullptr;
+    }
     // Pointer stays valid until the current root finishes or the entity moves
     // between chunks or is removed.
     virtual Entity* entity(EntityId id) = 0;
@@ -198,12 +319,20 @@ public:
     // Assigns the entity id. Ids are a level-wide counter: executors that run
     // roots in parallel stage the assignment and give out ids in serial order.
     virtual EntityId spawn_entity(const Entity& prototype) = 0;
+    // Moving an existing actor into or out of a private record must never
+    // release its UUID, forget its scores or allocate a second identity.
+    [[nodiscard]] virtual bool can_transfer(unsigned) const { return false; }
+    virtual void park_entity(EntityId) { throw std::logic_error("parking unavailable"); }
+    virtual EntityId resume_entity(const Entity&) { throw std::logic_error("return unavailable"); }
     // Precondition: the destination chunk is loaded.
     virtual void relocate_entity(EntityId id, Vec3 position) = 0;
     virtual void remove_entity(EntityId id) = 0;
 
     // Reserve the column reached by a flying pearl in this level.
     virtual bool hold_pearl(ChunkPos) { return false; }
+    // Load the landing search area in this level before reading or
+    // changing its terrain. Like a pearl lease this may attach columns.
+    virtual bool hold_gateway(ChunkPos) { return false; }
     // A pearl lands its owner in the current level. The position
     // belongs to the start of the flight turn that made contact.
     // Contexts without player travel decline the transfer.
@@ -223,25 +352,80 @@ public:
     // the level's random (as level_random; a crafter extending a map).
     virtual const MapData* peek_map(std::int32_t id) = 0;
     virtual MapData* map(std::int32_t id) = 0;
+    // Entity roots can update their own frame attachment without
+    // obtaining mutable access to the pixels, banners or holders.
+    virtual void track_frame(std::int32_t, MapFrame, bool) {}
     virtual std::vector<std::int32_t> map_ids() = 0;
     virtual std::int32_t add_map(MapData data) = 0;
     virtual std::int32_t last_map_id() = 0; // -1 before the first
     // The players in the current level, by key (contracts::PlayerPresence).
     virtual std::vector<Presence> presences() = 0;
+    // The simulation owns the state. Looking up a fight in a dimension
+    // without one does not allocate an End level or create a ticket.
+    // Like an entity, the level-owned fight is stable within the current
+    // serial root, including births, removals and block updates.
+    virtual EndFight* end_fight(bool initialize = false) { return nullptr; }
+    [[nodiscard]] virtual std::uint64_t end_seed() const noexcept { return 0; }
     // Area effects take a snapshot before processing multiple victims.
     // For a lethal hit drop the live entry and its transient command state,
     // keeping the avatar for a later respawn.
     virtual std::int32_t player_pose(contracts::PlayerKey) const = 0;
     virtual std::optional<std::uint8_t> raised_shield(contracts::PlayerKey) const { return {}; }
+    // An attack that disables a guard also prevents later creatures
+    // in this turn from blocking against the same sampled input.
+    virtual void disable_guard(contracts::PlayerKey) = 0;
     virtual void remove_dead_player(contracts::PlayerKey) = 0;
+    // Move the presence of a live player within this level. Do not
+    // create a presence for an offline inventory or change held slots.
+    virtual void relocate_player(contracts::PlayerKey, contracts::Vec3) {}
+    // A command can transfer a presence across levels without changing
+    // the command block's own dimension or the scheduler's active root.
+    virtual bool transport_player(const contracts::PlayerTransport&, contracts::DimensionId) { return false; }
+    // Scheduled mode changes update target eligibility in the same
+    // simulation phase, without moving or reordering the player.
+    virtual void spectator_status(contracts::PlayerKey, bool) {}
     // The highest block (not air) of a column of the current level, below the
     // level's floor when it has none; nullopt where the column is not loaded.
     virtual std::optional<std::int32_t> column_top(std::int32_t x, std::int32_t z) = 0;
+    // Live rods in an inclusive rectangle of loaded columns. This is a
+    // read-only spatial query. The caller decides exposure and priority.
+    [[nodiscard]] virtual std::vector<BlockPos> lightning_rods(ChunkPos low, ChunkPos high) const = 0;
+    // Bed heads, bells and workstations in loaded columns. The caller
+    // chooses a site and checks reservations in the current dimension.
+    [[nodiscard]] virtual std::vector<BlockPos> village_sites(ChunkPos, ChunkPos) const { return {}; }
 
     // Appends a trace record at the next sequence of the current root and
     // returns that sequence.
     virtual std::uint32_t record(TraceKind kind, BlockPos pos, std::uint64_t a = 0, std::uint64_t b = 0,
                                  std::uint64_t c = 0) = 0;
+
+    // Attach the resolved actions to the immediately preceding protection
+    // event. Contexts without an observer do not retain a copy.
+    virtual void attach_protection(food::Protection) {}
+    virtual void cart_path(EntityId, std::vector<CartStep>) {}
+
+    void credit(contracts::PlayerKey player, Criterion fact) {
+        if (player == contracts::PlayerKey{} || bundle().rules->id != contracts::portal_rules) return;
+        fact.player = player;
+        fact.dimension = dimension();
+        observe_criterion(std::move(fact));
+    }
+    void attack_credit(contracts::PlayerKey player, Criterion event, bool lethal) {
+        event.trigger = "minecraft:player_hurt_entity";
+        credit(player, event);
+        if (!lethal) return;
+        event.trigger = "minecraft:player_killed_entity";
+        credit(player, event);
+        if (event.damage == "minecraft:arrow") {
+            event.trigger = "minecraft:killed_by_arrow";
+            credit(player, std::move(event));
+        }
+    }
+    virtual void observe_criterion(Criterion) {}
+    // The preceding dispensed_equipment cue owns the snapshot.
+    virtual void attach_equipment(contracts::DispensedEquipment) {}
+    // The one stack accepted by a loot command, including components.
+    virtual void attach_loot(contracts::ItemStack) {}
 
     // The level's random sequence (LevelRandom), where the target versions
     // draw from theirs. Each use records its raw draws (level_random_draw).
@@ -251,6 +435,9 @@ public:
     float random_float() { return draw([](LevelRandom& r) { return r.next_float(); }); }
     std::int32_t random_int(std::int32_t bound) { return draw([&](LevelRandom& r) { return r.next_int(bound); }); }
     bool random_boolean() { return draw([](LevelRandom& r) { return r.next_boolean(); }); }
+    // A command can preview yields and resource limits without recording
+    // a draw. Only its accepted effect advances the stream via random_draws.
+    [[nodiscard]] LevelRandom preview_level_random() { return level_random(); }
     // Several draws recorded as one use (an explosion's rays, its shuffle).
     template <class F>
     std::invoke_result_t<F, LevelRandom&> random_draws(F&& f) {
@@ -276,6 +463,17 @@ public:
     virtual RandomSequence& random_sequence(const std::string& id, const SequenceIdHash& hash) = 0;
 
 protected:
+    // A candidate in the current dimension, including temporarily
+    // suspended records. The ordinary entity lookup enforces residency.
+    virtual EntityId shooter_id(circuit::entity::Uuid) = 0;
+    [[nodiscard]] const Entity* find_shooter(circuit::entity::Uuid owner) {
+        if (owner == circuit::entity::Uuid{}) return nullptr;
+        const auto id = shooter_id(owner);
+        if (!id.value) return nullptr;
+        const auto* e = peek_entity(id);
+        return e && e->id == id && e->uuid == owner && !e->returns ? e : nullptr;
+    }
+
     // The block at a position, as block() returns it, for every read the
     // cursor does not serve. An executor that uses the cursor checks access
     // here and may point the cursor at the position's section.
@@ -301,7 +499,7 @@ protected:
     // The current level's random sequence and random-tick position state.
     virtual LevelRandom& level_random() = 0;
     virtual std::uint32_t& random_tick_state() = 0;
-    // Executors switch the level between roots, never within one.
+    // Keep the root key stable while switching between command targets.
     void enter(contracts::DimensionId dimension) noexcept {
         dimension_ = dimension;
         shape_ = &bundle_->shape(dimension);

@@ -20,15 +20,15 @@ struct Point {
 };
 
 std::expected<Point, CommandError> parse_point(std::string_view text, Fields args, Vec3 origin,
-                                               float yaw, float pitch) {
+                                               float yaw, float pitch, unsigned pos = 2) {
     const auto fail = [&](Tag reason, std::size_t i) {
         return std::unexpected(CommandError{std::move(reason), args[i].data() - text.data()});
     };
-    if (args.size() > 6) return fail(translated("command.unknown.argument"), 6);
-    if (args.size() > 2) {
-        if (args.size() < 5) return fail(translated("argument.pos3d.incomplete"), 2);
-        const bool local = args[2].starts_with('^');
-        for (unsigned i = 2; i < 5; ++i) {
+    if (args.size() > pos + 4) return fail(translated("command.unknown.argument"), pos + 4);
+    if (args.size() > pos) {
+        if (args.size() < pos + 3) return fail(translated("argument.pos3d.incomplete"), pos);
+        const bool local = args[pos].starts_with('^');
+        for (unsigned i = pos; i < pos + 3; ++i) {
             const auto value = args[i];
             if (value.starts_with('^') != local) return fail(translated("argument.pos.mixed"), i);
             if (local || value.starts_with('~')) continue;
@@ -40,13 +40,13 @@ std::expected<Point, CommandError> parse_point(std::string_view text, Fields arg
             if (error != std::errc{} || stop != end)
                 return fail(translated("parsing.int.invalid", strings({value})), i);
         }
-        const auto point = command_point(args.subspan(2, 3), origin, yaw, pitch, false);
-        if (!point) return fail(translated("argument.pos3d.incomplete"), 2);
+        const auto point = command_point(args.subspan(pos, 3), origin, yaw, pitch, false);
+        if (!point) return fail(translated("argument.pos3d.incomplete"), pos);
         origin = *point;
     }
     float angle{};
-    if (args.size() == 6) {
-        if (!rotation_axis(args[5], yaw, angle)) return fail(translated("argument.angle.invalid"), 5);
+    if (args.size() == pos + 4) {
+        if (!rotation_axis(args[pos + 3], yaw, angle)) return fail(translated("argument.angle.invalid"), pos + 3);
         angle = std::fmod(angle, 360.0f);
         if (angle < -180) angle += 360;
         if (angle >= 180) angle -= 360;
@@ -84,9 +84,21 @@ Tag success(Point point, DimensionId dimension, std::size_t count, Tag player) {
 }
 } // namespace
 
+std::optional<SetWorldSpawn> shared_spawn(std::string_view text, Fields args, Vec3 origin, float yaw, float pitch) {
+    const auto point = parse_point(text, args, origin, yaw, pitch, 1);
+    if (!point) return {};
+    return SetWorldSpawn{point->block, point->angle};
+}
+
+std::optional<SetPlayerSpawn> personal_spawn(std::string_view text, Fields args, Vec3 origin, float yaw, float pitch) {
+    const auto point = parse_point(text, args, origin, yaw, pitch);
+    if (!point) return {};
+    return SetPlayerSpawn{{}, point->block, point->angle};
+}
+
 void Sessions::spawnpoint_command(Player& sender, std::string_view text, Fields args, DimensionId dimension,
                                   Vec3 origin, float yaw, float pitch, net::Outbox& out) {
-    if (!config_.allow_local_commands || !offline_roster(sender) || illegal_chat_text(text)) return;
+    if (permission(sender) < 2 || !current_roster(sender) || illegal_chat_text(text)) return;
     const auto fail = [&](CommandError error) {
         const auto parts = diagnostic(text, error, bundle_.protocol == 772);
         out.send(sender.id, wire_.system_chat(parts.message));
@@ -110,7 +122,7 @@ void Sessions::spawnpoint_command(Player& sender, std::string_view text, Fields 
         return players_.at(online_.at({key.hi, key.lo}));
     };
     for (const auto* target : selected)
-        if (target->key == PlayerKey{} || !offline_roster(player(target->key))) return missing();
+        if (target->key == PlayerKey{} || !current_roster(player(target->key))) return missing();
 
     // Reserve the full fanout before the first write. The sender's world
     // (or execute-in override), not each target's current world, owns it.

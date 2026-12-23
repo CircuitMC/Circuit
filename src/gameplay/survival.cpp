@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "item_wear.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/survival.hpp>
 
@@ -8,7 +9,7 @@ namespace circuit::gameplay {
 bool spares_durability(const contracts::ItemStack& held, const GameData* data, std::uint64_t stream) {
     if (held.empty() || held.components.empty() || !data || !data->enchantments_of) return false;
     const auto* info = items::info(held.item);
-    if (!info || !items::max_damage(held)) return false;
+    if (!info || !item_wear::limit(held)) return false;
     Rng random(stream);
     for (const auto& [id, level] : data->enchantments_of(held.components, false)) {
         const auto it = data->enchantment_effects.find(id);

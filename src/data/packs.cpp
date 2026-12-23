@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "pack_filter.hpp"
+#include "structure_archive.hpp"
 #include <circuit/data/packs.hpp>
 #include <circuit/data/zip.hpp>
 #include <algorithm>
@@ -15,10 +16,27 @@ namespace circuit::data {
 namespace fs = std::filesystem;
 using auth::Json;
 
+// The ZIP directory holds offsets and a nonowning span. Moving the exact
+// byte vector that backed open() preserves that span. There is no second
+// open by filename and no retained decompressed NBT.
+struct BuiltinStructures {
+    std::vector<std::byte> storage;
+    ZipArchive directory;
+    std::map<std::string, std::size_t, std::less<>> paths;
+    std::string release, digest;
+    std::int32_t protocol{}, data_version{};
+    BuiltinStructures(std::vector<std::byte>&& bytes, ZipArchive&& zip,
+                      const contracts::VersionBundle& bundle, std::string_view sha)
+        : storage(std::move(bytes)), directory(std::move(zip)), release(bundle.id), digest(sha),
+          protocol(bundle.protocol), data_version(bundle.data_version) {}
+    BuiltinStructures(const BuiltinStructures&) = delete;
+    BuiltinStructures& operator=(const BuiltinStructures&) = delete;
+};
+
 namespace {
-constexpr std::array<std::string_view, 14> known_tag_registries{
+constexpr std::array<std::string_view, 15> known_tag_registries{
     "block", "item", "entity_type", "fluid", "game_event", "damage_type", "enchantment", "banner_pattern",
-    "instrument", "painting_variant", "point_of_interest_type", "cat_variant", "dialog", "function",
+    "instrument", "painting_variant", "point_of_interest_type", "cat_variant", "dialog", "function", "worldgen/structure",
 };
 
 std::string hex_digest(std::span<const std::byte> bytes, const EVP_MD* md) {
@@ -49,6 +67,7 @@ std::string text_of(std::span<const std::byte> b) { return std::string(reinterpr
 struct PackFiles {
     PackInfo info;
     PackFilter filter;
+    std::shared_ptr<BuiltinStructures> templates{};
     std::map<std::string, std::string> files;
     std::string language; // the jar's English language file (JSON), when it has one
 };
@@ -214,6 +233,20 @@ std::expected<std::vector<PackFiles>, std::string> vanilla_packs(const fs::path&
     for (auto& pack : out) pack.info.files = pack.files.size();
     if (const auto* lang = inner->find("assets/minecraft/lang/en_us.json"))
         if (auto content = inner->read(*lang, std::size_t{16} << 20)) out.front().language = text_of(*content);
+    if (bundle.rules && bundle.rules->id == contracts::portal_rules) {
+        auto source = std::make_shared<BuiltinStructures>(std::move(*inner_bytes), std::move(*inner), bundle, sha1);
+        const auto& entries = source->directory.entries();
+        std::size_t left = 16u << 20;
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+            const auto& e = entries[i];
+            if (!e.name.starts_with("data/minecraft/structure/") || !e.name.ends_with(".nbt")) continue;
+            if (!e.size || e.size > (2u << 20) || e.size > left || source->paths.size() == 4096 ||
+                !source->paths.emplace(e.name, i).second)
+                return std::unexpected("invalid built-in structure directory");
+            left -= e.size;
+        }
+        if (!source->paths.empty()) out.front().templates = std::move(source);
+    }
     return out;
 }
 
@@ -231,6 +264,12 @@ bool function_tag_file(std::string_view key) {
     return slash != std::string_view::npos && key.substr(slash).starts_with("/tags/function/");
 }
 
+bool structure_tag_file(std::string_view key) {
+    if (!key.starts_with("data/") || !key.ends_with(".json")) return false;
+    const auto slash = key.find('/', 5);
+    return slash != std::string_view::npos && key.substr(slash).starts_with("/tags/worldgen/structure/");
+}
+
 constexpr std::string_view structure_suffix = ".nbt";
 constexpr std::size_t structure_limit = 2u << 20;
 
@@ -240,7 +279,7 @@ bool structure_file(std::string_view key) {
     return slash != std::string_view::npos && key.substr(slash).starts_with("/structure/");
 }
 
-// Charge the three independent limits before merging packs or applying
+// Charge the independent limits before merging packs or applying
 // filters. Within a pack, charge each selected overlay path only once.
 struct SourceBudget {
     std::size_t files{4096}, bytes{8 << 20};
@@ -254,7 +293,7 @@ struct SourceBudget {
 };
 
 struct ExternalBudget {
-    SourceBudget programs, tags, structures{4096, 16u << 20};
+    SourceBudget programs, tags, structure_tags, structures{4096, 16u << 20};
 };
 
 std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const contracts::VersionBundle& bundle,
@@ -293,8 +332,10 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
             const bool tag = function_tag_file(key);
             if (function && !budget.programs.charge(e->size)) return std::unexpected("function source budget exceeded");
             if (tag && !budget.tags.charge(e->size)) return std::unexpected("function tag source budget exceeded");
+            if (structure_tag_file(key) && !budget.structure_tags.charge(e->size))
+                return std::unexpected("structure tag source budget exceeded");
             if (structure && !budget.structures.charge(e->size)) return std::unexpected("structure source budget exceeded");
-            const auto limit = structure ? structure_limit : (function || tag ? 1u << 20 : 16u << 20);
+            const auto limit = structure ? structure_limit : (function || tag || structure_tag_file(key) ? 1u << 20 : 16u << 20);
             auto content = zip->read(*e, limit);
             if (!content) return std::unexpected(content.error());
             out.files.emplace(std::move(key), text_of(*content));
@@ -326,18 +367,20 @@ std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const
                 const bool structure = entry.path().filename().string().ends_with(structure_suffix);
                 if (!function && !structure && entry.path().extension() != ".json") continue;
                 auto key = entry.path().lexically_relative(folder).generic_string();
-                if (!function && !structure && !function_tag_file(key)) key = fs::relative(entry.path(), folder).generic_string();
+                if (!function && !structure && !function_tag_file(key) && !structure_tag_file(key)) key = fs::relative(entry.path(), folder).generic_string();
                 if (function_file(key) != function || structure_file(key) != structure || out.files.contains(key)) continue;
                 const bool tag = function_tag_file(key);
                 if ((function || tag) && (entry.is_symlink() || fs::is_symlink(data)))
                     return std::unexpected("symlink in function source");
-                if (structure && (entry.is_symlink() || fs::is_symlink(data)))
+                if ((structure || structure_tag_file(key)) && (entry.is_symlink() || fs::is_symlink(data)))
                     return std::unexpected("symlink in structure source");
-                const auto limit = structure ? structure_limit : (function || tag ? 1u << 20 : 16u << 20);
+                const auto limit = structure ? structure_limit : (function || tag || structure_tag_file(key) ? 1u << 20 : 16u << 20);
                 auto content = read_file(entry.path(), limit);
                 if (!content) return std::unexpected(content.error());
                 if (function && !budget.programs.charge(content->size())) return std::unexpected("function source budget exceeded");
                 if (tag && !budget.tags.charge(content->size())) return std::unexpected("function tag source budget exceeded");
+                if (structure_tag_file(key) && !budget.structure_tags.charge(content->size()))
+                    return std::unexpected("structure tag source budget exceeded");
                 if (structure && !budget.structures.charge(content->size())) return std::unexpected("structure source budget exceeded");
                 out.files.emplace(std::move(key), text_of(*content));
             }
@@ -377,6 +420,15 @@ std::expected<void, std::string> filter_files(std::vector<PackFiles>& packs) {
     };
     for (auto pack = packs.rbegin(); pack != packs.rend(); ++pack) {
         if (!higher.empty()) {
+            if (auto& source = pack->templates) {
+                for (auto file = source->paths.begin(); file != source->paths.end();) {
+                    const auto blocked = hidden(file->first);
+                    if (!blocked) return std::unexpected(blocked.error());
+                    if (*blocked) file = source->paths.erase(file);
+                    else ++file;
+                }
+                if (source->paths.empty()) source.reset();
+            }
             for (auto file = pack->files.begin(); file != pack->files.end();) {
                 const auto blocked = hidden(file->first);
                 if (!blocked) return std::unexpected(blocked.error());
@@ -451,13 +503,13 @@ struct TagValue {
     bool required{true};
 };
 std::expected<std::pair<bool, std::vector<TagValue>>, std::string> parse_tag(
-    const std::string& text, const std::string& where, bool function) {
+    const std::string& text, const std::string& where, bool strict) {
     const auto json = Json::parse(text);
     if (!json || json->kind() != Json::Kind::object) return std::unexpected(std::format("{}: invalid JSON", where));
     const auto* values = json->find("values");
     if (!values || values->kind() != Json::Kind::array) return std::unexpected(std::format("{}: no values", where));
     const auto* replace = json->find("replace");
-    if (function && replace && replace->kind() != Json::Kind::boolean)
+    if (strict && replace && replace->kind() != Json::Kind::boolean)
         return std::unexpected(std::format("{}: replace must be boolean", where));
     std::vector<TagValue> out;
     for (const auto& v : values->items()) {
@@ -465,22 +517,74 @@ std::expected<std::pair<bool, std::vector<TagValue>>, std::string> parse_tag(
             out.push_back({v.as_string(), true});
         } else if (v.kind() == Json::Kind::object && v.string("id")) {
             const auto* required = v.find("required");
-            if (function && required && required->kind() != Json::Kind::boolean)
+            if (strict && required && required->kind() != Json::Kind::boolean)
                 return std::unexpected(std::format("{}: required must be boolean", where));
             out.push_back({*v.string("id"), !required || required->as_bool()});
         } else {
             return std::unexpected(std::format("{}: invalid tag value", where));
         }
-        if (function) {
+        if (strict) {
             std::string_view id = out.back().id;
             if (id.starts_with('#')) id.remove_prefix(1);
             if (!bounded_id(id))
-                return std::unexpected(std::format("{}: invalid function tag member", where));
+                return std::unexpected(std::format("{}: invalid tag member", where));
         }
     }
     return std::pair{replace && replace->kind() == Json::Kind::boolean && replace->as_bool(), std::move(out)};
 }
 } // namespace
+
+std::expected<std::string, std::string> StructureArchive::read(
+    const DataPacks& packs, const contracts::VersionBundle& bundle, std::string_view id) {
+    const auto& archive = packs.templates_;
+    if (!archive || !bundle.rules || bundle.rules->id != contracts::portal_rules ||
+        archive->protocol != bundle.protocol || archive->data_version != bundle.data_version ||
+        archive->release != bundle.id || archive->digest != bundle.schema.server_jar_sha1)
+        return std::unexpected("no verified structure archive for this release");
+    constexpr std::string_view prefix = "minecraft:";
+    if (!id.starts_with(prefix) || !bounded_id(id))
+        return std::unexpected("invalid built-in structure identifier");
+    const auto path = std::format("data/minecraft/structure/{}.nbt", id.substr(prefix.size()));
+    const auto found = archive->paths.find(path);
+    if (found == archive->paths.end()) return std::unexpected("missing built-in structure template");
+    const auto& entry = archive->directory.entries()[found->second];
+    auto bytes = archive->directory.read(entry, structure_limit);
+    if (!bytes) return std::unexpected(bytes.error());
+    return text_of(*bytes);
+}
+
+std::expected<std::map<std::string, std::string>, std::string> structure_sources(
+    const contracts::VersionBundle& bundle, const fs::path& root, const PackInfo& expected, bool subset) {
+    ExternalBudget budget;
+    auto files = directory_pack(root, bundle, budget);
+    if (!files) return std::unexpected(files.error());
+    if (files->info.name != expected.name || files->info.sha256 != expected.sha256 ||
+        files->files.empty() || files->files.size() != expected.files || !files->filter.empty())
+        return std::unexpected("structure pack changed after selection or has a filter");
+    std::size_t remaining = 8u << 20;
+    std::map<std::string, std::string> selected;
+    for (auto& [path, content] : files->files) {
+        const auto entry = locate(path);
+        if (!entry || !bounded_id(entry->id) || entry->id.starts_with(".:") || entry->id.starts_with("..:") ||
+            entry->id.ends_with('/') || content.empty() || content.size() > remaining)
+            return std::unexpected("invalid structure source path or size");
+        remaining -= content.size();
+        const auto& kind = entry->kind;
+        // A spatial processor can protect a block tag. Keep its exact
+        // source and all of its local references with the processor list.
+        if (entry->tag ? (kind != "worldgen/structure" && kind != "worldgen/biome" && !(subset && kind == "block"))
+                       : (kind != "worldgen/structure" && kind != "worldgen/structure_set" &&
+                          kind != "worldgen/template_pool" && kind != "structure" &&
+                          !(subset && kind == "worldgen/processor_list"))) {
+            if (subset) continue;
+            return std::unexpected("unsupported companion resource in structure pack: " + path);
+        }
+        if (kind != "structure" && !Json::parse(content))
+            return std::unexpected("invalid structure JSON: " + path);
+        selected.emplace(path, std::move(content));
+    }
+    return selected;
+}
 
 std::span<const std::string_view> tag_registries() noexcept { return known_tag_registries; }
 
@@ -507,10 +611,40 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
     if (auto ok = filter_files(packs); !ok) return std::unexpected(ok.error());
     DataPacks out;
     out.builtin_experiment_ = experiment;
+    if (!options.vanilla_jar.empty()) {
+        out.base_version_ = bundle.id;
+        out.templates_ = std::move(packs.front().templates);
+    }
+    if (!options.biome_reports.empty()) {
+        if (out.base_version_.empty()) return std::unexpected("biome reports require the matching vanilla jar");
+        // SHA-256 of the operator-generated --reports files. No parameter
+        // data is included in Circuit. Check both before accepting either.
+        std::string_view overworld;
+        if (bundle.id == "java-1.21.4") overworld = "9d4088630f40789effa92d038972edb63e633677c4128a9dd96c17339266d2e2";
+        else if (bundle.id == "java-1.21.8") overworld = "00520f46e79300f1509ab1bcab5d03bbc2f08ef933769c4c8d93afdb62ca2206";
+        else return std::unexpected("unknown biome report release");
+        const auto directory = options.biome_reports / "biome_parameters" / "minecraft";
+        for (std::string_view name : {"overworld", "nether"}) {
+            const auto expected = name == "overworld" ? overworld :
+                std::string_view{"26188f1278c9ea2c737a9b0acb5c0c0d4d40c8b3b4eb7ab2526b4791c1493110"};
+            const auto path = directory / (std::string(name) + ".json");
+            std::error_code ec;
+            if (!fs::is_regular_file(path, ec)) return std::unexpected("missing biome report " + path.string());
+            const auto bytes = read_file(path, 8 << 20);
+            if (!bytes) return std::unexpected(bytes.error());
+            if (hex_digest(*bytes, EVP_sha256()) != expected)
+                return std::unexpected("biome report differs from the selected release: " + path.string());
+            out.biome_parameters_.emplace("minecraft:" + std::string(name), text_of(*bytes));
+        }
+    }
     // Precedence: later packs replace earlier files; tag files merge.
     std::map<std::pair<std::string, std::string>, std::vector<TagValue>> raw_tags;
     std::set<std::string> skipped;
-    std::size_t function_links = 65536;
+    struct Limit {
+        std::size_t links{65536}, visits{1u << 20}, members{65536};
+        std::map<std::string, std::size_t> depth;
+    };
+    Limit function_limit, structure_tag_limit, dialog_limit;
     for (auto& pack : packs) {
         for (auto& [path, text] : pack.files) {
             const auto at = locate(path);
@@ -518,23 +652,30 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
             if (!at->tag) {
                 if (at->kind == "structure" && (!bounded_id(at->id) || at->id.starts_with(".:") || at->id.starts_with("..:")))
                     return std::unexpected(std::format("{}: invalid structure path", path));
+                if (at->kind == "worldgen/noise_settings" && !out.base_version_.empty()) {
+                    if (&pack == &packs.front()) out.base_noise_settings_.push_back(at->id);
+                    else std::erase(out.base_noise_settings_, at->id);
+                }
+                if (at->kind == "worldgen/multi_noise_biome_source_parameter_list" && &pack != &packs.front())
+                    out.biome_parameters_.erase(at->id);
                 out.resources_[at->kind][at->id] = std::move(text);
                 continue;
             }
-            // Function tags refer to final pack resources, not to numbered
-            // client registries. Resolve them after overlays and filters.
-            const bool function = at->kind == "function";
-            if (!function && (!registries || !registries(at->kind, ""))) {
+            // Resolve resource-backed groups against the final stack.
+            const bool local = at->kind == "function" || at->kind == "worldgen/structure" ||
+                               (bundle.protocol == 772 && at->kind == "dialog" && registries);
+            if (!local && (!registries || !registries(at->kind, ""))) {
                 skipped.insert(at->kind);
                 continue;
             }
-            auto parsed = parse_tag(text, std::format("{} ({})", path, pack.info.name), function);
+            auto parsed = parse_tag(text, std::format("{} ({})", path, pack.info.name), local);
             if (!parsed) return std::unexpected(parsed.error());
-            if (function) {
-                if (!bounded_id(at->id)) return std::unexpected(std::format("{}: invalid function tag path", path));
-                if (parsed->second.size() > function_links)
-                    return std::unexpected(std::format("{}: function tag limit exceeded", path));
-                function_links -= parsed->second.size();
+            if (local) {
+                auto& limit = at->kind == "function" ? function_limit : at->kind == "dialog" ? dialog_limit : structure_tag_limit;
+                if (!bounded_id(at->id)) return std::unexpected(std::format("{}: invalid {} tag path", path, at->kind));
+                if (parsed->second.size() > limit.links)
+                    return std::unexpected(std::format("{}: {} tag limit exceeded", path, at->kind));
+                limit.links -= parsed->second.size();
             }
             auto& values = raw_tags[{at->kind, at->id}];
             if (parsed->first) values.clear();
@@ -555,21 +696,23 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
     std::set<std::pair<std::string, std::string>> resolving;
     const auto* dialogs = out.resources("dialog");
     const auto* functions = out.resources("function");
+    const auto* structures = out.resources("worldgen/structure");
     // Check both active recursion and the depth of already resolved inputs.
     // Charge duplicate nested traversals too, even when the result is tiny.
-    constexpr std::size_t max_function_depth = 32;
-    std::map<std::string, std::size_t> function_depth;
-    std::size_t function_visits = 1u << 20, function_members = 65536;
+    constexpr std::size_t max_resource_depth = 32;
     std::function<std::expected<const std::vector<std::string>*, std::string>(const std::pair<std::string, std::string>&)> resolve;
     resolve = [&](const std::pair<std::string, std::string>& key) -> std::expected<const std::vector<std::string>*, std::string> {
         if (const auto it = resolved.find(key); it != resolved.end()) return &it->second;
         const auto raw = raw_tags.find(key);
         if (raw == raw_tags.end()) return std::unexpected(std::format("tag #{} of {} does not exist", key.second, key.first));
         if (!resolving.insert(key).second) return std::unexpected(std::format("tag #{} of {} refers to itself", key.second, key.first));
-        const bool function = key.first == "function";
+        const bool local = key.first == "function" || key.first == "worldgen/structure" ||
+                           (bundle.protocol == 772 && key.first == "dialog" && registries);
+        const auto* resources = key.first == "function" ? functions : key.first == "dialog" ? dialogs : structures;
+        auto& limit = key.first == "function" ? function_limit : key.first == "dialog" ? dialog_limit : structure_tag_limit;
         std::size_t depth = 1;
-        if (function && resolving.size() > max_function_depth)
-            return std::unexpected(std::format("function tag #{} exceeds nesting depth", key.second));
+        if (local && resolving.size() > max_resource_depth)
+            return std::unexpected(std::format("{} tag #{} exceeds nesting depth", key.first, key.second));
         std::set<std::string> entries;
         std::vector<std::string> ordered;
         const auto add = [&](const std::string& id) {
@@ -582,20 +725,20 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                 if (!sub) {
                     // Optional references may omit a missing tag. They must
                     // not conceal a cycle, malformed target or budget error.
-                    if (v.required || (function && raw_tags.contains(sub_key))) return std::unexpected(sub.error());
+                    if (v.required || (local && raw_tags.contains(sub_key))) return std::unexpected(sub.error());
                     continue;
                 }
                 const auto& nested = in_order.at(sub_key);
-                if (function) {
-                    depth = std::max(depth, 1 + function_depth.at(sub_key.second));
-                    if (depth > max_function_depth || nested.size() > function_visits)
-                        return std::unexpected(std::format("function tag #{} exceeds nesting budget", key.second));
-                    function_visits -= nested.size();
+                if (local) {
+                    depth = std::max(depth, 1 + limit.depth.at(sub_key.second));
+                    if (depth > max_resource_depth || nested.size() > limit.visits)
+                        return std::unexpected(std::format("{} tag #{} exceeds nesting budget", key.first, key.second));
+                    limit.visits -= nested.size();
                 }
                 for (const auto& id : nested) add(id);
             } else {
                 const auto id = with_namespace(v.id);
-                const auto known = function ? std::optional{functions && functions->contains(id)} : registries(key.first, id);
+                const auto known = local ? std::optional{resources && resources->contains(id)} : registries(key.first, id);
                 // A known dialog can still have been removed by a pack
                 // filter. Resolve against the final stack while the tag
                 // still distinguishes optional from required members.
@@ -605,11 +748,11 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                     return std::unexpected(std::format("tag #{} of {} lists {}, which the registry does not have", key.second, key.first, id));
             }
         }
-        if (function) {
-            if (ordered.size() > function_members)
-                return std::unexpected(std::format("function tag #{} exceeds member budget", key.second));
-            function_members -= ordered.size();
-            function_depth.emplace(key.second, depth);
+        if (local) {
+            if (ordered.size() > limit.members)
+                return std::unexpected(std::format("{} tag #{} exceeds member budget", key.first, key.second));
+            limit.members -= ordered.size();
+            limit.depth.emplace(key.second, depth);
         }
         resolving.erase(key);
         in_order[key] = std::move(ordered);
@@ -625,6 +768,10 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
         std::vector<std::byte> ids;
         for (const auto& p : out.packs_)
             for (const auto c : p.name + ":" + p.sha256 + ";") ids.push_back(static_cast<std::byte>(c));
+        // The pinned archive and release already determine the table
+        // contents. Bind their availability without storing a local path.
+        for (const auto& [name, report] : out.biome_parameters_)
+            for (const auto c : "biome-report/" + name + ";") ids.push_back(static_cast<std::byte>(c));
         out.fingerprint_ = "data-" + hex_digest(ids, EVP_sha256()).substr(0, 16);
     }
     return out;
@@ -642,6 +789,19 @@ const std::vector<std::string>* DataPacks::ordered_tag(std::string_view registry
     if (r == ordered_tags_.end()) return nullptr;
     const auto t = r->second.find(with_namespace(name));
     return t == r->second.end() ? nullptr : &t->second;
+}
+
+const std::string* DataPacks::biome_parameters(const contracts::VersionBundle& bundle, std::string_view preset) const {
+    if (bundle.id != base_version_) return nullptr;
+    const auto report = biome_parameters_.find(preset);
+    if (report == biome_parameters_.end()) return nullptr;
+    const auto* lists = resources("worldgen/multi_noise_biome_source_parameter_list");
+    if (!lists || !lists->contains(report->first)) return nullptr;
+    return &report->second;
+}
+
+bool DataPacks::builtin_noise_settings(const contracts::VersionBundle& bundle, std::string_view id) const noexcept {
+    return bundle.id == base_version_ && std::ranges::find(base_noise_settings_, id) != base_noise_settings_.end();
 }
 
 const std::map<std::string, std::string>* DataPacks::resources(std::string_view kind) const {

@@ -366,8 +366,12 @@ CIRCUIT_TEST("player target hints keep insertion ranges distinct from selector e
             !player_selector_error("@a[limit=2]") && !player_selector_error("@a[name=limit=0]") &&
             !player_selector_error("@a[bad=1,limit=0]"), "cursor after a validated prefix only");
     require(!circuit::server::valid_player_selector("@r", true) &&
-            !circuit::server::valid_player_selector("@a[advancements={}]", true),
-            "suggesting syntax never enables an unsupported selector");
+            !circuit::server::valid_player_selector("@a[advancements={example:root={a=true,b=2}}]", true) &&
+            !circuit::server::valid_player_selector("@a[advancements={},advancements={}]", true),
+            "unknown roots and malformed advancement filters are rejected");
+    require(circuit::server::valid_player_selector("@a[advancements={}]", true) &&
+            circuit::server::valid_player_selector("@a[advancements={story/root=true,x:y={one=false,two=true}},limit=4]", true),
+            "an advancement map with nested criterion groups occupies one selector option");
 }
 
 CIRCUIT_TEST("a persistent audience distinguishes an empty score or location result from an unresolved one") {

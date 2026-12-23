@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/game_data.hpp>
+#include "block_program_state.hpp"
+#include "../gameplay/player_section.hpp"
+#include "../gameplay/end_arena.hpp"
 #include <circuit/gameplay/avatars.hpp>
 #include "../gameplay/entity_turn.hpp"
+#include "../gameplay/fishing.hpp"
 #include "../gameplay/arrow_clock.hpp"
 #include "../gameplay/passive_spawn.hpp"
+#include "../gameplay/fish_population.hpp"
+#include "../gameplay/monster_spawn.hpp"
+#include "../gameplay/raid.hpp"
 #include "strict_world.hpp"
+#include <circuit/gameplay/structure_window.hpp>
 #include "../gameplay/column_access.hpp"
 #include "../gameplay/item_travel.hpp"
 #include "../gameplay/player_travel.hpp"
@@ -74,7 +83,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         throw std::invalid_argument("strict: unsupported command");
     failed = true;
     if (!pending) begin_tick(changes);
-    auto& [weather, ignitions, poses, hands, index, pearl_returns] = *pending;
+    auto& [weather, ignitions, poses, hands, index, pearl_returns, cut_lines] = *pending;
     for (const auto& input : inputs) {
         enter(input.dimension);
         root(Phase::commands, index++);
@@ -102,19 +111,38 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
                 for (const auto& key : *dead) active().players.erase(key);
                 active().random_order.reset();
             }
+        } else if (const auto* boat = std::get_if<contracts::PlayerBoat>(&body);
+                   boat && boat->action == contracts::PlayerBoat::Action::strike) {
+            result = gameplay::apply_boat_attack(*this, *boat, input.admission, hands, poses);
+        } else if (const auto* cart = std::get_if<contracts::PlayerCart>(&body); cart && cart->attack) {
+            result = gameplay::apply_cart_attack(*this, *cart, input.admission, hands, poses);
         } else if (const auto* strike = std::get_if<contracts::PlayerAttackAnimal>(&body)) {
-            result = gameplay::apply_attack_animal(*this, *strike, input.admission, hands, poses);
+            const auto dead = gameplay::apply_attack_animal(*this, *strike, input.admission, ignitions, hands, poses);
+            if (!dead) result = std::unexpected(dead.error());
+            else if (!dead->empty()) {
+                for (const auto& key : *dead) active().players.erase(key);
+                active().random_order.reset();
+            }
+        } else if (const auto* move = std::get_if<contracts::PlayerTransport>(&body)) {
+            if (!transport_player(*move, input.dimension)) result = std::unexpected(contracts::ErrorCode::not_usable);
         } else if (gameplay::avatar_input(body)) {
             const auto check = gameplay::detail::check_pearl_return(*this, body, header.next_entity_id);
+            auto parked = gameplay::detail::boats::parking(*this, body);
             const auto p = check ? gameplay::apply_avatar(*this, body, poses, hands) :
                                    contracts::Result<contracts::PlayerPresence>(std::unexpected(check.error()));
             if (!p) result = std::unexpected(p.error());
             else {
                 if (!p->present && std::holds_alternative<contracts::PlayerPresence>(body)) {
                     pearl_returns.erase(p->player);
+                    if (!parked.empty()) gameplay::detail::boats::park(*this, p->player, std::move(parked),
+                        [this](EntityId id) { detach_entity(id, false); });
                     suspend_pearls(p->player);
+                    for (const auto& level : levels) {
+                        if (const auto it = level->lines.find(p->player); it != level->lines.end())
+                            cut_lines.insert(level->by_id.at(it->second)->uuid);
+                    }
                 } else if (p->present) {
-                    if (const auto* inv = peek_player(p->player); inv && !inv->pearls.empty()) pearl_returns.insert(p->player);
+                    if (const auto* inv = peek_player(p->player); inv && (!inv->pearls.empty() || !inv->saved_boat.empty())) pearl_returns.insert(p->player);
                 }
                 auto destination = dimension();
                 if (std::holds_alternative<contracts::PlayerRespawn>(body)) {
@@ -129,7 +157,10 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
                         if (nearby && (added || old.spectator != p->spectator ||
                             old.position.x != p->position.x || old.position.z != p->position.z))
                             lv->random_order.reset();
-                        at->second = {p->player, p->position, p->spectator, p->held};
+                        const Presence next{p->player, p->position, p->spectator, p->held};
+                        if (bundle().rules->id == contracts::portal_rules)
+                            gameplay::detail::update_presence(lv->players, lv->section_occupants(), at->second, next, added);
+                        else at->second = next;
                     } else if (lv->players.erase(p->player) && nearby) {
                         lv->random_order.reset();
                     }
@@ -138,10 +169,18 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         } else if (std::holds_alternative<contracts::LevelsStarted>(body)) {
             header.started = now();
             gameplay::restart_weather(header.weather);
-            for (auto& lv : levels)
+            for (auto& lv : levels) {
                 for (const auto& entry : lv->by_id)
                     if (gameplay::restart_tipped_arrow(*entry.second))
                         lv->store.touch(chunk_of(block_of(entry.second->position)));
+                for (const auto& entry : lv->lines)
+                    cut_lines.insert(lv->by_id.at(entry.second)->uuid);
+            }
+        } else if (const auto* place = std::get_if<contracts::StoredPlacement>(&body)) {
+            auto outcome = gameplay::apply_stored_placement(*this, input.admission, *place, scoreboard,
+                                                           command_store, placement_budget, store_number);
+            placement_updates.emplace_back(input.admission, *place, std::move(outcome));
+            continue;
         } else if (const auto* write = std::get_if<contracts::CommandStorage>(&body)) {
             const auto& update = storage_updates.emplace_back(input.admission, *write, command_store.apply(*write));
             if (!update.result) result = update.result.error() == gameplay::StorageError::capacity
@@ -152,6 +191,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
                 ? std::unexpected(contracts::ErrorCode::capacity_exceeded) : invalid;
         } else if (const auto* score = std::get_if<contracts::ScoreMutation>(&body)) {
             auto& update = score_updates.emplace_back(input.admission, *score, scoreboard.apply(*score));
+            if (update.result) update.profiles = gameplay::score_events::labels(*this, scoreboard, *score);
             if (const auto* op = std::get_if<contracts::ScoreMutation::Operate>(&score->write)) {
                 const auto value = scoreboard.get({op->source.holder(), op->source.objective()});
                 if (value) update.source = *value;
@@ -159,13 +199,18 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
             if (!update.result) result = update.result.error() == gameplay::ScoreError::capacity
                 ? std::unexpected(contracts::ErrorCode::capacity_exceeded) : invalid;
         } else if (auto* rule = std::get_if<contracts::SetGameRule>(&body)) {
-            result = gameplay::check_game_rule(bundle(), *rule);
+            result = gameplay::check_game_rule(bundle(), *rule, packs && packs->minecart_improvements);
             if (result) gameplay::set_game_rule(bundle(), header.game_rules, *rule);
         } else if (auto* day = std::get_if<contracts::SetDayTime>(&body)) {
             if (day->time < 0) result = invalid;
             else header.day_time = day->time;
         } else if (const auto* mode = std::get_if<contracts::SetDefaultGameMode>(&body)) {
             header.default_game_mode = mode->mode;
+        } else if (const auto* home = std::get_if<contracts::SetWorldSpawn>(&body)) {
+            header.world_spawn = *home;
+        } else if (const auto* setting = std::get_if<contracts::SetCommandBlocks>(&body)) {
+            header.command_blocks = setting->enabled;
+            header.forced_modes = setting->force_modes;
         } else if (auto* d = std::get_if<contracts::SetDifficulty>(&body)) {
             if (d->difficulty > contracts::max_difficulty) result = invalid;
             else header.difficulty = d->difficulty;
@@ -182,6 +227,14 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         record(result ? TraceKind::command_applied : TraceKind::command_rejected, {}, input.admission,
                result ? 0 : static_cast<std::uint64_t>(result.error()), 0);
     }
+}
+
+gameplay::command_cell::Reply StrictWorld::run_command_block(BlockPos pos, const contracts::CommandMemory& memory, EntityId vehicle) {
+    BlockProgramState source{*this, block_interpreter, header.game_rules, header.day_time, header.weather,
+                             pending->weather, header.difficulty, header.default_game_mode, header.world_spawn, scoreboard, command_store,
+                             placement_budget, store_number, score_updates, storage_updates, placement_updates, boss_updates.size(), block_effects,
+                             pending->poses, pending->hands};
+    return source.run(pos, memory, vehicle);
 }
 
 void StrictWorld::scheduled(TickList list) {
@@ -222,66 +275,134 @@ void StrictWorld::update_levels(std::span<const gameplay::Ticket> before, bool a
     }
     // Coordinate order interleaves departures, status changes and arrivals.
     for (auto& [pos, target] : affected) {
-        auto old = lv.loaded.find(pos);
-        const auto prior = old == lv.loaded.end() ? gameplay::ChunkLevels{} : old->second;
-        if (old != lv.loaded.end() && target.load == contracts::unloaded_level && access.holds(pos)) {
+        if (target.load == contracts::unloaded_level && access.holds(pos) && lv.loaded.contains(pos)) {
             target = {33, 33};
             lv.temporary_borders.push_back(pos);
             lv.tickets_changed = true;
         }
-        if (prior == target) continue;
-        if (prior.simulation != target.simulation) lv.random_order.reset();
-        const auto status = gameplay::status_of(target.load);
-        if (status == ChunkLevel::unloaded) {
-            record(TraceKind::chunk_unloaded, chunk_origin(pos), lv.store.record(pos)->generation, 0, 0);
-            if (const auto* data = lv.store.payload(pos)) {
-                std::vector<const Entity*> leaving;
-                for (const auto& e : data->entities)
-                    if (!e->returns) leaving.push_back(e.get());
-                std::ranges::sort(leaving, {}, &Entity::id);
-                for (auto* e : leaving)
-                    record(TraceKind::entity_removed, block_of(e->position), e->id.value,
-                           static_cast<std::uint64_t>(gameplay::RemovalReason::unloaded), 0);
-            }
-            lv.loaded.erase(old);
-        } else {
-            lv.loaded.insert_or_assign(pos, target);
+        set_column_levels(pos, target, false);
+    }
+}
+
+bool StrictWorld::placement_columns(std::span<const ChunkPos> columns, PlacementPass pass,
+                                    gameplay::StructureWindow& window) {
+    if (phase != Phase::commands || bundle().rules->id != contracts::portal_rules ||
+        columns.size() > contracts::StoredPlacement::max_cells) return false;
+    const auto& lv = active();
+    if (pass == PlacementPass::check) {
+        if (header.time > UINT64_MAX - 30) return false;
+        for (auto pos : columns) {
+            const auto* entry = lv.store.record(pos);
+            if (entry && (entry->level != ChunkLevel::unloaded || entry->generation == UINT32_MAX)) return false;
         }
-        const bool decorate = (grove || void_start_platform) && dimension() == DimensionId::overworld &&
-                              status != ChunkLevel::unloaded && !lv.store.record(pos);
-        gameplay::Terrain::FluidUpdates fluids;
-        lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); }, live_columns,
-                            dimension() == DimensionId::overworld ? spatial.get() : nullptr, &fluids);
-        for (const auto& [at, state] : fluids) {
-            const auto due = header.time + (state.is(BlockType::water) ? 5u : 30u);
-            if (lv.next_tick == UINT64_MAX || due < header.time) throw std::overflow_error("strict: exhausted terrain schedule");
-            const auto key = identities && bundle().rules->id == contracts::portal_rules ? gameplay::fluid_ticks::target(state) : 0;
-            lv.store.schedule(TickList::fluid, {at, state.type(), due, 0, lv.next_tick++, key});
-            lv.scheduled.emplace(TickList::fluid, at, state.type(), key);
+        const auto& source = structure_programs[static_cast<std::size_t>(dimension())];
+        return window.prepare(bundle(), dimension(), columns, source.get(), lv.store.pending_structures(),
+                              lv.store.pending_bytes(), [&](ChunkPos pos) -> std::optional<gameplay::ColumnStructures> {
+            if (const auto* entry = lv.store.record(pos)) return entry->structures;
+            return {};
+        });
+    }
+    const auto levels = pass == PlacementPass::enter ? gameplay::ChunkLevels{33, 33} : gameplay::ChunkLevels{};
+    for (auto pos : columns)
+        set_column_levels(pos, levels, true, pass == PlacementPass::enter ? window.find(pos) : nullptr);
+    return true;
+}
+
+// A temporary visit ends at the current command time. Saving it at
+// the following tick would age a pending update on every repeated fill.
+void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, bool temporary,
+                                    gameplay::StructureBirth* prepared) {
+    auto& lv = active();
+    const auto old = lv.loaded.find(pos);
+    const auto prior = old == lv.loaded.end() ? gameplay::ChunkLevels{} : old->second;
+    if (prior == target) return;
+    if (prior.simulation != target.simulation) lv.random_order.reset();
+    const auto status = gameplay::status_of(target.load);
+    const bool first = status != ChunkLevel::unloaded && !lv.store.record(pos);
+    const auto& program = structure_programs[static_cast<std::size_t>(dimension())];
+    std::optional<gameplay::StructureBirth> structures;
+    if (first && program) {
+        const auto& prior_stages = lv.store.pending_structures();
+        const auto stage = prior_stages.find(pos);
+        const gameplay::StructureProgram::Existing existing =
+            [&](ChunkPos p) -> std::optional<gameplay::ColumnStructures> {
+                if (const auto* entry = lv.store.record(p)) return entry->structures;
+                if (const auto it = prior_stages.find(p); it != prior_stages.end()) return it->second.structures();
+                return {};
+            };
+        if (temporary && !prepared) throw std::logic_error("missing temporary structure plan");
+        auto plan = prepared ? std::expected<gameplay::StructureBirth, std::string>{std::move(*prepared)} :
+                    stage == prior_stages.end() ? program->column(pos, existing)
+                                                : program->resume(pos, stage->second, existing);
+        if (!plan) throw std::runtime_error(plan.error());
+        const auto partial = [&](ChunkPos key) -> const gameplay::PendingStructureColumn* {
+            const auto it = prior_stages.find(key);
+            return it != prior_stages.end() ? &it->second : nullptr;
+        };
+        std::size_t metadata = 64u << 20;
+        if (!plan->prepare(bundle(), dimension(), pos, existing, partial, metadata))
+            throw std::logic_error("invalid structure column");
+        if (!lv.store.pending_after(pos, *plan)) throw std::runtime_error("structure origin budget or ownership");
+        structures.emplace(std::move(*plan));
+    } else if (first && lv.store.pending_structures().contains(pos))
+        throw std::runtime_error("unfinished structure column requires its generation stage");
+    if (status == ChunkLevel::unloaded) {
+        record(TraceKind::chunk_unloaded, chunk_origin(pos), lv.store.record(pos)->generation, 0, 0);
+        if (const auto* data = lv.store.payload(pos)) {
+            std::vector<const Entity*> leaving;
+            for (const auto& e : data->entities)
+                if (!e->returns) leaving.push_back(e.get());
+            std::ranges::sort(leaving, {}, &Entity::id);
+            for (auto* e : leaving)
+                record(TraceKind::entity_removed, block_of(e->position), e->id.value,
+                       static_cast<std::uint64_t>(gameplay::RemovalReason::unloaded), 0);
         }
-        if (decorate && grove) {
-            const auto base = chunk_origin(pos);
-            for (const auto& [p, block] : grove->column(pos))
-                lv.store.write({base.x + p.x, p.y, base.z + p.z}, block, [this] { drop_cursor(); });
-        } else if (decorate && pos.x >= -1 && pos.x <= 1 && pos.z >= -1 && pos.z <= 1) {
-            // Clip the feature to this new column. Neither a loaded
-            // neighbour nor an edited column can supply its contents.
-            const auto origin = chunk_origin(pos, world().min_y + 3);
-            const auto cobble = gameplay::registry::find_block(bundle().schema.content_release, "minecraft:cobblestone").value();
-            const auto center = BlockState::registered(gameplay::registry::block(cobble).default_state);
-            for (int z = std::max(-8, origin.z); z <= std::min(24, origin.z + 15); ++z)
-                for (int x = std::max(-8, origin.x); x <= std::min(24, origin.x + 15); ++x)
-                    lv.store.write({x, origin.y, z}, x == 8 && z == 8 ? center : gameplay::blocks::stone(),
-                                   [this] { drop_cursor(); });
-        }
-        lv.update_activity(pos);
-        if (status == ChunkLevel::unloaded) continue;
-        const auto before = gameplay::status_of(prior.load);
-        if (before == ChunkLevel::unloaded) {
-            record(TraceKind::chunk_loaded, chunk_origin(pos), lv.store.record(pos)->generation, static_cast<unsigned>(status), 0);
-        } else if (before != status) {
-            record(TraceKind::chunk_level_changed, chunk_origin(pos), static_cast<unsigned>(before), static_cast<unsigned>(status), 0);
-        }
+        lv.loaded.erase(old);
+    } else {
+        lv.loaded.insert_or_assign(pos, target);
+    }
+    const auto* terrain = spatial ? spatial->select(dimension()) : nullptr;
+    const bool decorate = first && (grove || void_start_platform) && dimension() == DimensionId::overworld;
+    gameplay::Terrain::FluidUpdates fluids;
+    lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); }, temporary || live_columns,
+                        terrain, &fluids, &lv.next_block_entity,
+                        structures ? &*structures : nullptr);
+    if (structures)
+        for (const auto& [p, state] : structures->writes)
+            lv.store.write(p, state, [this] { drop_cursor(); });
+    for (const auto& [at, state] : fluids) {
+        const auto delay = state.is(BlockType::water) ? 5u : dimension() == DimensionId::the_nether &&
+                           bundle().rules->id == contracts::portal_rules ? 10u : 30u;
+        const auto due = header.time + delay;
+        if (lv.next_tick == UINT64_MAX || due < header.time) throw std::overflow_error("strict: exhausted terrain schedule");
+        const auto key = identities && bundle().rules->id == contracts::portal_rules ? gameplay::fluid_ticks::target(state) : 0;
+        lv.store.schedule(TickList::fluid, {at, state.type(), due, 0, lv.next_tick++, key});
+        lv.scheduled.emplace(TickList::fluid, at, state.type(), key);
+    }
+    if (decorate && grove) {
+        const auto base = chunk_origin(pos);
+        for (const auto& [p, block] : grove->column(pos))
+            lv.store.write({base.x + p.x, p.y, base.z + p.z}, block, [this] { drop_cursor(); });
+    } else if (decorate && pos.x >= -1 && pos.x <= 1 && pos.z >= -1 && pos.z <= 1) {
+        // Clip the feature to this new column. Neither a loaded
+        // neighbour nor an edited column can supply its contents.
+        const auto origin = chunk_origin(pos, world().min_y + 3);
+        const auto cobble = gameplay::registry::find_block(bundle().schema.content_release, "minecraft:cobblestone").value();
+        const auto center = BlockState::registered(gameplay::registry::block(cobble).default_state);
+        for (int z = std::max(-8, origin.z); z <= std::min(24, origin.z + 15); ++z)
+            for (int x = std::max(-8, origin.x); x <= std::min(24, origin.x + 15); ++x)
+                lv.store.write({x, origin.y, z}, x == 8 && z == 8 ? center : gameplay::blocks::stone(),
+                               [this] { drop_cursor(); });
+    }
+    lv.update_activity(pos);
+    if (status == ChunkLevel::unloaded) return;
+    const auto before = gameplay::status_of(prior.load);
+    if (before == ChunkLevel::unloaded) {
+        record(TraceKind::chunk_loaded, chunk_origin(pos), lv.store.record(pos)->generation, static_cast<unsigned>(status), 0);
+        if (first && terrain) terrain->install_entities(*this, pos);
+        if (first && structures) structures->install_residents(*this);
+    } else if (before != status) {
+        record(TraceKind::chunk_level_changed, chunk_origin(pos), static_cast<unsigned>(before), static_cast<unsigned>(status), 0);
     }
 }
 
@@ -289,6 +410,8 @@ void StrictWorld::chunks() {
     root(Phase::chunks, 0);
     auto& lv = active();
     if (!tickets.expire(header.time, dimension()).empty()) lv.tickets_changed = true;
+    if (dimension() == DimensionId::the_end && gameplay::detail::arena::refresh(*this, tickets))
+        lv.tickets_changed = true;
     if (std::exchange(lv.tickets_changed, false)) update_levels(previous.tickets);
     lv.command_writes.clear();
     return_entities();
@@ -296,10 +419,33 @@ void StrictWorld::chunks() {
 
 void StrictWorld::return_entities() {
     auto& lv = active();
-    lv.store.return_entities(header.time, header.next_entity_id, [&](EntityId prior, const Entity& e) {
+    const auto first = header.next_entity_id;
+    lv.store.return_entities(bundle(), header.time, header.next_entity_id, [&](EntityId prior, const Entity& e) {
         auto node = lv.by_id.extract(prior);
         node.key() = e.id;
         lv.by_id.insert(std::move(node));
+        if (e.kind == gameplay::EntityKind::warden) {
+            lv.wardens.erase(prior);
+            lv.wardens.insert(e.id);
+        }
+        if (e.kind == gameplay::EntityKind::fishing_bobber) lv.lines.at(e.fishing().owner) = e.id;
+        // Passengers share a column with the hull. A passenger may
+        // receive the new ID either before or after its own boat.
+        if (e.is_vehicle()) {
+            for (const auto& seat : e.vehicle_ride().read().seats)
+                if (seat.creature.value) lv.riders.at(seat.creature) = e.id;
+        } else if (e.jockey().value) {
+            lv.riders.at(e.jockey()) = e.id;
+        } else if (auto ride = lv.riders.extract(prior); ride) {
+            auto& hull = *lv.by_id.at(ride.mapped());
+            if (hull.jockey() == prior) hull.mob().edit_equipped().jockey = e.id;
+            else for (auto& seat : hull.vehicle_ride().edit().seats)
+                if (seat.creature == prior) seat.creature = e.id;
+            ride.key() = e.id;
+            lv.riders.insert(std::move(ride));
+        }
+        if (gameplay::indexed_actor(e) && e.uuid != entity::Uuid{})
+            lv.shooters.at(e.uuid) = e.id;
         if (e.kind == gameplay::EntityKind::ender_pearl) {
             lv.pearls.erase(prior);
             lv.pearls.insert(e.id);
@@ -313,10 +459,21 @@ void StrictWorld::return_entities() {
         vec(TraceKind::entity_spawn_position, e.position);
         vec(TraceKind::entity_spawn_velocity, e.velocity);
     });
+    // The store callback is read-only. Order genuine returns once all
+    // running IDs have changed, in the store's admission order.
+    for (auto n = first; n < header.next_entity_id; ++n) {
+        auto& e = *lv.by_id.at(EntityId{n});
+        if (e.is_vehicle() && e.vehicle_ride().read().active())
+            appearances.at({dimension(), e.id}).vehicle_ride() = e.vehicle_ride();
+        if (e.jockey().value) appearances.at({dimension(), e.id}).mob().edit_equipped().jockey = e.jockey();
+        if (!e.undead_family() || !e.undead().can_pick_up_loot) continue;
+        gameplay::detail::order_mob(lv.players, lv.section_occupants(), e, e.position, true);
+        appearances.at({dimension(), e.id}).undead().set_arrival(e.undead().arrival());
+    }
 }
 
 void StrictWorld::random_ticks() {
-    if (game_rule("randomTickSpeed") <= 0) return;
+    if (game_rule("randomTickSpeed") <= 0 && !gameplay::thunderstorm(*this)) return;
     auto& lv = active();
     // Selection depends on simulation levels and presences, never on
     // section contents. Even a stone column consumes precipitation draws.
@@ -356,6 +513,16 @@ void StrictWorld::block_events() {
         gameplay::run_block_event(*this, event);
     }
     lv.events.swap(waiting);
+}
+
+bool StrictWorld::hold_gateway(ChunkPos pos) {
+    const auto before = tickets.list();
+    gameplay::detail::request_return_column(tickets, header.time, bundle().limits,
+                                             {pos.x * 16, 0, pos.z * 16}, dimension());
+    active().last_active = header.time;
+    update_levels(before, true);
+    return_entities();
+    return chunk_generation(pos).has_value();
 }
 
 bool StrictWorld::hold_pearl(ChunkPos pos) {
@@ -430,13 +597,13 @@ void StrictWorld::tick_entities() {
                     enter(DimensionId::overworld);
                     if (!return_ready) {
                         const auto old = tickets.list();
-                        gameplay::detail::request_return_column(tickets, header.time, bundle().limits, overworld_spawn);
+                        gameplay::detail::request_return_column(tickets, header.time, bundle().limits, shared_spawn());
                         update_levels(old, true);
                         return_entities();
                         active().last_active = header.time;
                         return_ready = true;
                     }
-                    gameplay::detail::return_arrival(*this, *traveller, overworld_spawn, overworld_spawn_angle);
+                    gameplay::detail::return_arrival(*this, *traveller, shared_spawn(), shared_yaw());
                     publish_traveller(std::move(traveller));
                     enter(DimensionId::the_end);
                 }
@@ -516,10 +683,20 @@ void StrictWorld::begin_tick(const ChangeFeed& changes) {
     }
     if (identities) identities->begin(previous);
     appearances.clear();
+    protections.clear();
+    cart_paths.clear();
+    criteria.clear();
+    fitted.clear();
+    granted.clear();
     records.clear();
     score_updates.clear();
+    block_effects = {};
+    score_releases.clear();
     boss_updates.clear();
     storage_updates.clear();
+    placement_budget = {};
+    placement_updates.clear();
+    gameplay::score_events::begin(*this);
     auto& poses = pending.emplace(gameplay::weather_stream(seed, header.time)).poses;
     if (contracts::has_player_rules(bundle().rules->id)) {
         for (auto id : contracts::level_order) {
@@ -535,14 +712,21 @@ CommandPrefix StrictWorld::apply_command_prefix(const std::vector<contracts::Com
     if (inputs.empty()) throw std::invalid_argument("strict: empty command prefix");
     const auto first = pending ? pending->next_root : 0;
     const auto score_offset = pending ? score_updates.size() : 0;
+    const auto release_offset = pending ? score_releases.size() : 0;
     const auto boss_offset = pending ? boss_updates.size() : 0;
     const auto storage_offset = pending ? storage_updates.size() : 0;
+    const auto placement_offset = pending ? placement_updates.size() : 0;
     const auto offset = pending ? records.size() : 0;
     commands(inputs, changes);
-    auto result = capture_command_prefix(header.time, first, std::span(records).subspan(offset), inventories);
+    auto result = capture_command_prefix(header.time, first, std::span(records).subspan(offset), inventories,
+                                         appearances, inputs, protections,
+                                         [&](DimensionId d, BlockPos p) { return level(d).find(p); },
+                                         [&](DimensionId d, EntityId id) { return level(d).find(id); });
     result.scores.assign(score_updates.begin() + score_offset, score_updates.end());
+    result.score_releases.assign(score_releases.begin() + release_offset, score_releases.end());
     result.bossbars.assign(boss_updates.begin() + boss_offset, boss_updates.end());
     result.command_storage.assign(storage_updates.begin() + storage_offset, storage_updates.end());
+    result.placements.assign(placement_updates.begin() + placement_offset, placement_updates.end());
     failed = false;
     return result;
 }
@@ -564,7 +748,17 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
     // by another disconnect keeps the flights in the player record.
     std::vector<std::pair<DimensionId, Entity>> returning;
     for (const auto owner : pending->pearl_returns) {
-        auto& saved = player(owner).pearls;
+        auto& account = player(owner);
+        if (!account.saved_boat.empty()) {
+            const auto host = account.avatar.value().dimension;
+            const auto column = chunk_of(block_of(account.saved_boat.front().position));
+            if (!gameplay::detail::boats::hold_root(tickets, column, host, header.time, bundle().limits))
+                throw std::overflow_error("strict: no ticket for returning boat");
+            level(host).tickets_changed = true;
+            for (auto& e : gameplay::detail::boats::resume_root(account, header.next_entity_id))
+                returning.emplace_back(host, std::move(e));
+        }
+        auto& saved = account.pearls;
         for (const auto& p : saved) {
             if (header.next_entity_id == UINT64_MAX ||
                 !tickets.hold_pearl(chunk_of(block_of(p.position)), p.dimension, header.time, bundle().limits))
@@ -585,6 +779,15 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         for (auto& [host, e] : returning) {
             if (host != id) continue;
             active().last_active = header.time;
+            if (e.is_vehicle()) {
+                for (const auto& seat : e.vehicle_ride().read().seats)
+                    if (seat.creature.value) bind_vehicle(seat.creature, e.id);
+            } else if (e.kind != gameplay::EntityKind::ender_pearl) {
+                auto& host_level = active();
+                gameplay::detail::order_mob(host_level.players, host_level.section_occupants(), e, e.position, true);
+                if (gameplay::indexed_actor(e) && !host_level.shooters.emplace(e.uuid, e.id).second)
+                    throw std::logic_error("strict: duplicate passenger shooter");
+            }
             publish_traveller(std::make_unique<Entity>(std::move(e)));
         }
         if (id == DimensionId::the_nether && !nether_arrivals.empty()) accept_nether_arrivals();
@@ -595,12 +798,39 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
             if (trip.destination != id) continue;
             if (incoming.empty()) root(Phase::chunks, 2);
             if (trip.gate && !trip.gate->search.nearest()) lv.store.find_portal(trip.gate->search);
-            incoming.push_back(gameplay::detail::land_player(*this, trip, overworld_spawn_angle));
+            incoming.push_back(gameplay::detail::land_player(*this, trip, shared_yaw()));
             lv.last_active = header.time;
         }
-        if (lv.loaded.empty()) continue;
+        // Some hooks have no entity turn at all. Use the per-owner
+        // index, including suspended columns. Only retire the line
+        // present at logout, even on a same-batch reconnect and cast.
+        const auto retire_lines = [&] {
+            if (lv.lines.empty()) return;
+            std::vector<EntityId> stale;
+            for (const auto& [owner, hook] : lv.lines) {
+                const auto& e = *lv.by_id.at(hook);
+                const auto pos = chunk_of(block_of(e.position));
+                const auto* inventory = peek_player(owner);
+                if (pending->cut_lines.contains(e.uuid) || !lv.store.generation(pos) ||
+                    (!lv.runs(pos, header.time, true) &&
+                     (!lv.players.contains(owner) || !inventory || !gameplay::detail::line_held(*inventory, e.position))))
+                    stale.push_back(hook);
+            }
+            if (stale.empty()) return;
+            std::ranges::sort(stale);
+            root(Phase::chunks, 6);
+            for (auto hook : stale) gameplay::detail::discard_line(*this, hook, lv.by_id.at(hook)->position);
+        };
+        if (lv.loaded.empty()) {
+            retire_lines();
+            continue;
+        }
         const bool busy = !lv.players.empty() || tickets.keeps_active(id);
         if (busy) lv.last_active = header.time;
+        if (id == DimensionId::the_end && header.end_fight && gameplay::detail::arena::running(tickets, header.time)) {
+            root(Phase::chunks, 7);
+            gameplay::detail::arena::advance(*this);
+        }
         if (native_plains_habitat && id == DimensionId::overworld && header.time % 400 == 0 &&
             !lv.players.empty() && game_rule("doMobSpawning")) {
             std::vector<ChunkPos> habitat;
@@ -608,8 +838,52 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                 if (lv.runs(pos, header.time, true) && gameplay::player_near(lv.players, pos))
                     habitat.push_back(pos);
             root(Phase::chunks, 3);
-            gameplay::animal::natural_groups(*this, overworld_spawn, std::move(habitat));
+            gameplay::animal::natural_groups(*this, shared_spawn(), std::move(habitat));
         }
+        if (id == DimensionId::overworld && (native_plains_habitat || header.spawn_monsters) &&
+            bundle().rules->id == contracts::portal_rules && !lv.players.empty() &&
+            game_rule("doMobSpawning") && game_rule("doTraderSpawning") &&
+            gameplay::spawning::trader_due(header.traders)) {
+            std::vector<ChunkPos> ticking;
+            for (const auto& [pos, levels] : lv.loaded)
+                if (lv.runs(pos, header.time, true) && gameplay::player_near(lv.players, pos)) ticking.push_back(pos);
+            root(Phase::chunks, 8);
+            gameplay::spawning::trade_caravan(*this,header.traders,ticking,seed);
+        }
+        const auto* monster_terrain = header.spawn_monsters && id != DimensionId::overworld && spatial
+            ? spatial->select(id) : nullptr;
+        const bool monster_level = id == DimensionId::overworld || (monster_terrain && monster_terrain->has_population());
+        if (header.spawn_monsters && monster_level && header.difficulty &&
+            !lv.players.empty() && game_rule("doMobSpawning")) {
+            std::vector<ChunkPos> ticking;
+            const auto& light = light_source(id);
+            const auto previous_light = [&](ChunkPos c) { return light.loaded(c); };
+            const auto loaded = [&](ChunkPos c) { return lv.loaded.contains(c); };
+            for (const auto& [pos, levels] : lv.loaded)
+                if (lv.runs(pos, header.time, true) && gameplay::player_near(lv.players, pos) &&
+                    gameplay::spawning::has_spawn_light(pos, previous_light, loaded))
+                    ticking.push_back(pos);
+            root(Phase::chunks, 4);
+            const auto sea = spatial ? spatial->sea_level() : world().min_y + 1;
+            gameplay::spawning::spawn_monsters(*this, shared_spawn(), sea, header.weather, std::move(ticking), seed, &header.patrol_delay, &header.insomnia_delay);
+        }
+        if (header.spawn_water_ambient && id == DimensionId::overworld &&
+            !lv.players.empty() && game_rule("doMobSpawning")) {
+            std::vector<ChunkPos> ticking;
+            for (const auto& [pos, levels] : lv.loaded)
+                if (lv.runs(pos, header.time, true) && gameplay::player_near(lv.players, pos))
+                    ticking.push_back(pos);
+            root(Phase::chunks, 5);
+            const auto sea = spatial ? spatial->sea_level() : world().min_y + 1;
+            gameplay::spawning::spawn_fish(*this, shared_spawn(), sea, std::move(ticking));
+        }
+        if (bundle().rules->id == contracts::portal_rules &&
+            (!lv.players.empty() || !header.raids.empty()) &&
+            gameplay::level_awake(busy, header.time, lv.last_active, header.started)) {
+            root(Phase::chunks, 6);
+            gameplay::detail::raids::tick(*this, &lv.players);
+        }
+        retire_lines();
         if (bundle().rules->id == contracts::portal_rules && !lv.players.empty()) {
             auto& updated = reuse[static_cast<std::size_t>(id)].inhabited;
             // Both versions use the load ticket, even outside simulation
@@ -631,7 +905,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                         const auto key = entry.first;
                         auto& avatar = player(key).avatar.value();
                         auto trip = gameplay::detail::player_portal_turn(
-                            *this, key, avatar, pending->poses.get(key).pose, overworld_spawn);
+                            *this, key, avatar, pending->poses.get(key).pose, shared_spawn());
                         if (!trip) return avatar.awaiting_credits;
                         const auto to = trip->destination;
                         auto& dst = level(to);
@@ -653,9 +927,9 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                             auto& arrival = active();
                             arrival.last_active = header.time;
                             arrival.random_order.reset();
-                            auto p = gameplay::detail::land_player(*this, *trip, overworld_spawn_angle);
+                            auto p = gameplay::detail::land_player(*this, *trip, shared_yaw());
                             if (trip->destination == id) incoming.push_back(p);
-                            else if (!arrival.players.emplace(key, p).second)
+                            else if (!gameplay::detail::add_presence(arrival.players, arrival.section_occupants(), p))
                                 throw std::logic_error("strict: duplicate returning player");
                             enter(id);
                         }
@@ -665,7 +939,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                 }
             }
             for (const auto& p : incoming) {
-                if (!lv.players.emplace(p.player, p).second) throw std::logic_error("strict: duplicate arrival");
+                if (!gameplay::detail::add_presence(lv.players, lv.section_occupants(), p)) throw std::logic_error("strict: duplicate arrival");
                 lv.random_order.reset();
             }
             tick_entities();
@@ -682,12 +956,23 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                 gameplay::explore_held_maps(*this);
             }
     }
+    gameplay::score_events::finish(*this);
     // Prefixes publish ordered outcomes. Materialize the immutable board
     // only once when the tick closes, even after many prefixes.
-    if (!score_updates.empty()) header.scores = gameplay::ScoreSnapshot(scoreboard.image());
+    bool wrote_score{}, wrote_storage{};
+    for (const auto& placement : placement_updates) {
+        const auto& result = placement.result;
+        if (!result.assigned()) continue;
+        wrote_score |= std::ranges::any_of(placement.command.stores, [](const auto& entry) {
+            return std::holds_alternative<std::vector<contracts::ScoreKey>>(entry.target);
+        });
+        wrote_storage |= std::ranges::any_of(result.storage, [](const auto& value) { return value.has_value(); });
+    }
+    if (!score_updates.empty() || !score_releases.empty() || wrote_score)
+        header.scores = gameplay::ScoreSnapshot(scoreboard.image());
     if (std::ranges::any_of(boss_updates, [](const auto& write) { return write.result.has_value(); }))
         header.bossbars = gameplay::BossSnapshot(bossbars.image());
-    if (std::ranges::any_of(storage_updates, [](const auto& write) { return write.result.has_value(); }))
+    if (wrote_storage || std::ranges::any_of(storage_updates, [](const auto& write) { return write.result.has_value(); }))
         header.command_storage = gameplay::StorageSnapshot(command_store.image());
     current = snapshot();
     pending.reset();

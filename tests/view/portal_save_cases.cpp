@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../app/world.hpp"
 #include "../support/check.hpp"
+#include "../support/density_pack.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/item_ids.hpp>
 #include <cstdlib>
@@ -297,14 +298,18 @@ CIRCUIT_TEST("natural spawning refuses a legacy ruleset, a custom biome and ambi
 
 CIRCUIT_TEST("a v15 spawner import is opt-in, retains its inactive clock on restart and exports without activation flags") {
     namespace anvil = circuit::server::anvil;
-    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool extended : {false, true}) {
         Directory dir;
         auto c = settings(game, dir);
         const auto& bundle = c.bundle();
         const auto data = circuit::server::load_server_data(bundle, {}).value();
         const auto source = dir.path / "source";
         const BlockPos here{-2, -59, 6};
-        const PassiveSpawner profile{AnimalSpecies::cow, 31, 17, 200, 3, 5, 15, 2};
+        PassiveSpawner profile{AnimalSpecies::cow, 31, 17, 200, 3, 5, 15, 2};
+        if (extended) {
+            profile.species = {};
+            profile.mob = circuit::contracts::SpawnerMob::zombie;
+        }
         WorldDump initial;
         initial.entity_namespace = c.entity_namespace;
         initial.next_entity_id = 1;
@@ -320,13 +325,19 @@ CIRCUIT_TEST("a v15 spawner import is opt-in, retains its inactive clock on rest
         c.world = dir.path / "old";
         c.set("player-rules", "true");
         bool refused{};
-        try { (void)circuit::app::import_from(c, data, source, false, true); }
+        try { (void)circuit::app::import_from(c, data, source, false, !extended, extended); }
         catch (const std::exception&) { refused = true; }
         require(refused && !fs::exists(c.world), "no output for an incompatible history");
         c.set("player-rules", "v15");
+        if (extended) {
+            refused = false;
+            try { (void)circuit::app::import_from(c, data, source, false, true); }
+            catch (const std::exception&) { refused = true; }
+            require(refused && !fs::exists(c.world), "passive-only import leaves no partial destination");
+        }
         for (const bool active : {false, true}) {
             c.world = dir.path / (active ? "active" : "inert");
-            const auto report = circuit::app::import_from(c, data, source, false, active);
+            const auto report = circuit::app::import_from(c, data, source, false, active && !extended, active && extended);
             require(report.block_entities == 1 && report.unsupported.empty(), "one valid spawner");
             const auto check = [&](World& world) {
                 const auto dump = world.engine().dump();
@@ -343,11 +354,175 @@ CIRCUIT_TEST("a v15 spawner import is opt-in, retains its inactive clock on rest
             check(restored);
             const auto copy = dir.path / (active ? "active-copy" : "inert-copy");
             restored.export_to(copy);
-            const anvil::ImportOptions opts{.entity_namespace = c.entity_namespace, .read_passive_spawners = true};
+            const anvil::ImportOptions opts{.entity_namespace = c.entity_namespace, .read_passive_spawners = true,
+                                            .read_mob_spawners = extended};
             const auto back = anvil::import_world(copy, bundle, opts);
             require(back && back->state.overworld().block_entities.at(0).second.spawner == profile,
                     "both outputs carry the original configuration");
         }
+    }
+}
+
+CIRCUIT_TEST("monster spawning validates its setting before replay and preserves it without a server metadata revision") {
+    using namespace circuit::storage;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool enabled : {false, true}) {
+        Directory dir;
+        auto c = settings(game, dir);
+        c.set("spawn-monsters", enabled ? "true" : "false");
+        const auto data = circuit::server::load_server_data(c.bundle(), {}).value();
+        WorldDump state;
+        {
+            World live(c, data, World::Open::play);
+            live.advance();
+            state = live.engine().dump();
+            require(state.spawn_monsters == enabled, "first open");
+        }
+        {
+            PosixFilesystem files;
+            WorldDirectory reader(files, dir.path, game, std::string(portal_rules), c.entity_namespace);
+            const auto saved = reader.recover().value().value();
+            const auto& meta = saved.checkpoint.extras.at("circuit:server");
+            require(meta.at(0) == std::byte{4} && saved.checkpoint.state.spawn_monsters == enabled && !saved.inputs.empty(),
+                    "the first checkpoint selects the same mode before replay");
+        }
+        const auto rejects = [](auto operation) {
+            try { operation(); } catch (const std::invalid_argument&) { return true; }
+            return false;
+        };
+        require(rejects([&] { c.set("spawn-monsters", "true"); }), "duplicate even if explicitly disabled");
+        c.spawn_monsters = !enabled;
+        require(rejects([&] { World wrong(c, data, World::Open::existing); }), "conflict with a saved decision");
+        c.spawn_monsters.reset();
+        require(rejects([&] { c.set("spawn-monsters", "sometimes"); }), "invalid value");
+        {
+            World recovered(c, data, World::Open::existing);
+            require(recovered.engine().dump() == state, "recovery takes the saved decision");
+        }
+        c.spawn_monsters = true;
+        c.use_v15 = false;
+        require(rejects([&] { (void)c.bundle(); }), "earlier rules cannot enable natural hostiles");
+    }
+}
+
+CIRCUIT_TEST("fish spawning accepts only an explicit v15 launch choice and restores it before replay") {
+    const auto rejects = [](auto operation) {
+        try { operation(); } catch (const std::invalid_argument&) { return true; }
+        return false;
+    };
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool enabled : {false, true}) {
+        Directory dir;
+        auto c = settings(game, dir);
+        c.set("spawn-water-ambient", enabled ? "true" : "false");
+        const auto data = circuit::server::load_server_data(c.bundle(), {}).value();
+        WorldDump state;
+        {
+            World live(c, data, World::Open::play);
+            live.advance();
+            state = live.engine().dump();
+            require(state.spawn_water_ambient == enabled && !state.spawn_monsters, "independent feature flags");
+        }
+        require(rejects([&] { c.set("spawn-water-ambient", "false"); }), "duplicate setting");
+        c.spawn_water_ambient = !enabled;
+        require(rejects([&] { World wrong(c, data, World::Open::existing); }), "conflicting saved mode");
+        c.spawn_water_ambient.reset();
+        require(rejects([&] { c.set("spawn-water-ambient", "sometimes"); }), "invalid setting");
+        {
+            World reopened(c, data, World::Open::existing);
+            require(reopened.engine().dump() == state, "omission keeps the saved mode and every random draw");
+        }
+        c.spawn_water_ambient = true;
+        c.use_v15 = false;
+        require(rejects([&] { (void)c.bundle(); }), "earlier rules cannot enable fish spawning");
+    }
+}
+
+CIRCUIT_TEST("monster spawning uses an explicit Anvil import decision without reading or writing parent properties") {
+    namespace anvil = circuit::server::anvil;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Directory dir;
+        auto c = settings(game, dir);
+        const auto& bundle = c.bundle();
+        const auto data = circuit::server::load_server_data(bundle, {}).value();
+        const auto source = dir.path / "source";
+        const auto other = dir.path / "server.properties";
+        std::ofstream(other) << "spawn-monsters=true\n";
+        WorldDump initial;
+        initial.entity_namespace = c.entity_namespace;
+        initial.next_entity_id = 1;
+        initial.time = 19;
+        auto& level = initial.level(DimensionId::overworld);
+        level.chunks.push_back({.pos = {}, .saved_at = initial.time});
+        level.blocks.emplace_back(BlockPos{3, -61, 4}, blocks::stone().raw());
+        anvil::export_world(initial, bundle, source, {.seed = 41, .expected_entity_namespace = c.entity_namespace}).value();
+        for (bool enabled : {false, true}) {
+            c.world = dir.path / (enabled ? "enabled" : "omitted");
+            const auto copy = dir.path / (enabled ? "copy-true" : "copy-false");
+            if (enabled) {
+                c.set("spawn-monsters", "true");
+                c.set("spawn-water-ambient", "true");
+            }
+            const auto reports = [enabled](const auto& report) {
+                return std::ranges::any_of(report.notes, [&](const auto& line) {
+                    return line.contains(enabled ? "spawn-monsters=true" : "spawn-monsters=false");
+                }) && std::ranges::any_of(report.notes, [&](const auto& line) {
+                    return line.contains(enabled ? "spawn-water-ambient=true" : "spawn-water-ambient=false");
+                });
+            };
+            const auto report = circuit::app::import_from(c, data, source, false);
+            require(reports(report), "the import reports the new world decision");
+            c.spawn_monsters.reset();
+            c.spawn_water_ambient.reset();
+            {
+                World live(c, data, World::Open::play);
+                const auto state = live.engine().dump();
+                require(state.spawn_monsters == enabled && state.spawn_water_ambient == enabled,
+                        "explicit decision or default off");
+                live.save(1100, World::SavePoint::shutdown);
+            }
+            World recovered(c, data, World::Open::existing);
+            const auto before = recovered.engine().dump();
+            require(before.spawn_monsters == enabled && before.spawn_water_ambient == enabled && reports(recovered.export_to(copy)) &&
+                    recovered.engine().dump() == before, "the report carries the destination setting");
+            const auto back = anvil::import_world(copy, bundle, {.entity_namespace = c.entity_namespace});
+            require(back && !back->state.spawn_monsters && !back->state.spawn_water_ambient && !fs::exists(copy / "server.properties"),
+                    "the server option does not become Anvil terrain data");
+            std::ifstream saved(other);
+            std::string line;
+            require(std::getline(saved, line) && line == "spawn-monsters=true" && !std::getline(saved, line),
+                    "the neighboring file stays intact");
+        }
+    }
+}
+
+
+CIRCUIT_TEST("spatial population mode survives native recovery without a stored biome grid") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        DensityPack pack;
+        pack.spatial();
+        pack.replace(pack.plains, R"("spawners":{})",
+                     R"("spawners":{"creature":[{"type":"minecraft:cow","weight":3,"minCount":2,"maxCount":2}]})");
+        pack.save();
+        Directory dir;
+        auto c = settings(game, dir);
+        c.set("data-pack", pack.root.string());
+        c.set("level-type", "lab:hollow");
+        c.set("experimental-passive-spawning", "true");
+        WorldDump state;
+        {
+            World w(c, World::Open::play);
+            require(!w.biomes(), "fixed plains has no independent grid");
+            w.commands().admit(ticket(1052, {0, 0}, 0)).value();
+            w.advance();
+            state = w.engine().dump();
+        }
+        c.passive_spawning = false;
+        bool refused = false;
+        try { World conflict(c, World::Open::existing); }
+        catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "cannot disable the population option on replay");
+        c.passive_spawning.reset();
+        World w(c, World::Open::existing);
+        require(!w.biomes() && w.engine().dump() == state, "recompile populations before log replay");
     }
 }
 } // namespace

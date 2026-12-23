@@ -72,5 +72,44 @@ CIRCUIT_TEST("animal movement effects publish exact attribute modifiers and rest
     }
 }
 
+CIRCUIT_TEST("animal effect profile projects the two handedness and AI bits independently") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host start(game, portal_rules);
+        start.tick({ticket(7, {}, 1)});
+        auto state = start.engine->dump();
+        for (int flags = 0; flags != 4; ++flags) {
+            auto& e = state.level(level).entities.emplace_back(EntityKind::cow);
+            e.assign_spawn_id({state.next_entity_id++});
+            e.uuid = {18, e.id.value};
+            e.position = {2.5 + 2 * flags, 0, 3.5};
+            const bool stopped = flags & 1;
+            e.animal().no_gravity = e.animal().timers.no_ai = stopped;
+            if (!stopped) e.animal().activity.origin = animal::CowOrigin::mobile;
+            require(e.set_animal_traits({!stopped, false, (flags & 2) != 0, {}}), "matching farm animal origin");
+        }
+        Host h(game, portal_rules, &state, 1, false, {}, false, 2, false, runtime::strict_engine_factory());
+        h.join();
+        h.tick();
+        const auto frames = h.selected({h.packet("add_entity"), h.packet("set_entity_data")});
+        unsigned seen{};
+        for (const auto& frame : frames) {
+            auto packet = protocol::open_packet(frame).value();
+            if (packet.id != h.packet("add_entity")) continue;
+            const auto id = packet.fields.varint().value();
+            require(packet.fields.uuid().has_value() && packet.fields.varint() == 28, "tracked cow");
+            const auto flags = static_cast<int>((packet.fields.f64().value() - 2.5) / 2.);
+            require(flags >= 0 && flags < 4 && !(seen & (1U << flags)), "distinct position for each flag pair");
+            seen |= 1U << flags;
+            protocol::Writer w;
+            w.varint(h.packet("set_entity_data")).varint(id);
+            if (flags & 1) w.u8(5).varint(8).boolean(true);
+            w.u8(9).varint(3).f32(10.f);
+            if (flags) w.u8(15).varint(0).u8(static_cast<std::uint8_t>(flags));
+            require(std::ranges::count(frames, w.u8(255).take()) == 1, "one exact initial flag record");
+        }
+        require(seen == 15, "all four combinations are tracked");
+    }
+}
+
 } // namespace
 } // namespace circuit::test::avatar

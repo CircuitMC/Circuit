@@ -50,7 +50,7 @@ target_end()
 target("circuit_gameplay")
     set_kind("static")
     add_files("src/gameplay/*.cpp")
-    add_deps("circuit_contracts", "circuit_codec")
+    add_deps("circuit_contracts", "circuit_codec", "circuit_json")
 target_end()
 
 target("circuit_entity")

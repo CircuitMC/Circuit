@@ -19,6 +19,7 @@
 //   the block below; a count that changed tells its neighbors and the
 //   neighbors of the block below.
 #include "internal.hpp"
+#include "sensor.hpp"
 #include <algorithm>
 
 namespace circuit::gameplay::detail {
@@ -29,7 +30,8 @@ constexpr std::uint8_t lid_event = 1;
 bool is_trapped(BlockState s) { return s.is(BlockType::chest) && s.variant() == 1; }
 
 // The first viewer opens a barrel, the last one gone closes it.
-void opened(RuleContext& ctx, BlockPos pos, bool open) {
+void opened(RuleContext& ctx, BlockPos pos, bool open, contracts::PlayerKey actor = {}) {
+    vibration::block(ctx, open ? vibration::Event::container_open : vibration::Event::container_close, pos, actor);
     const auto s = ctx.block(pos);
     if (s.is(BlockType::barrel)) set_block(ctx, pos, s.with_flag(open));
 }
@@ -71,7 +73,7 @@ void start_viewing(RuleContext& ctx, PlayerInventory& inv, BlockPos pos) {
         be->viewers.push_back(inv.player);
         const auto now = be->viewers.size();
         if (now == 1) {
-            opened(ctx, part, true);
+            opened(ctx, part, true, inv.player);
             // A shulker box's viewers are not rechecked (client/shulker).
             if (!ctx.block(part).is(BlockType::shulker_box)) schedule(ctx, TickList::block, part, ctx.block(part).type(), recheck_ticks, 0);
         }
@@ -90,7 +92,7 @@ void stop_viewing(RuleContext& ctx, PlayerInventory& inv) {
         if (it == be->viewers.end()) continue;
         be->viewers.erase(it);
         const auto now = be->viewers.size();
-        if (now == 0) opened(ctx, part, false);
+        if (now == 0) opened(ctx, part, false, inv.player);
         count_changed(ctx, part, now + 1, now);
     }
 }

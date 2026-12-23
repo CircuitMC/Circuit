@@ -17,7 +17,7 @@ constexpr double epsilon = 1.e-7;
 // The destination must be clear of blocks, including non-colliding cells.
 // A missing column does not establish clearance.
 bool clear(const VersionBundle& bundle, const runtime::Engine& engine, DimensionId level, Vec3 feet, std::int32_t pose) {
-    const auto height = pose == 3 ? 0.6 : pose == 5 ? 1.5 : 1.8;
+    const auto height = pose == 1 || pose == 3 ? 0.6 : pose == 5 ? 1.5 : 1.8;
     const auto body = physics::box_at(feet, 0.6, height).inflate(0.0625, 0.0625, 0.0625)
                           .expand_towards(0, -0.55, 0);
     const auto first = block_of({body.min_x, body.min_y, body.min_z});
@@ -112,7 +112,7 @@ bool Sessions::flight_expired(AvatarView& view, const gameplay::PlayerAvatar& av
     }
     if (!flight.hovering) return false;
     static const auto levitation = gameplay::effects::id("levitation").value();
-    if (!survival_like(avatar.game_mode) || gameplay::living::amplifier(avatar.living, levitation)) {
+    if (avatar.glide || !survival_like(avatar.game_mode) || gameplay::living::amplifier(avatar.living, levitation)) {
         flight = {};
         return false;
     }

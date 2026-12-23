@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "login.hpp"
+#include "../server/access.hpp"
+#include "../server/common_payload.hpp"
 #include "../server/server_data.hpp"
+#include "../server/dialog_pack.hpp"
 #include <circuit/auth.hpp>
 #include <algorithm>
 #include <charconv>
@@ -159,7 +162,8 @@ pace::task<void> PacketStream::write(const Bytes& frames) {
 
 Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& config)
     : verify_(config.verify_session), wire_(bundle.protocol), release_(bundle.game_version),
-      threshold_(config.compression_threshold), online_(config.online_players), capacity_(config.max_players) {
+      threshold_(config.compression_threshold), online_(config.online_players), capacity_(config.max_players),
+      accepts_transfers_(config.accepts_transfers), access_(config.access) {
     if (config.resource_pack) validate_resource_pack_offer(*config.resource_pack);
     auto tables = config.data;
     if (online_) {
@@ -189,6 +193,10 @@ Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& confi
     Writer offer, shared, data;
     const auto add = [this](Writer& out, const Bytes& packet) { out.raw(protocol::encode_frame(packet, threshold_)); };
     add(offer, wire_.config_plugin_message("minecraft:brand", Writer().string("circuit").bytes()));
+    if (!config.bug_report_link.empty()) {
+        const server::Wire::Link link{config.bug_report_link};
+        add(offer, wire_.server_links(State::configuration, std::span(&link, 1)));
+    }
     experiment_ = tables->experiment();
     std::vector<std::string_view> features{"minecraft:vanilla"};
     std::string feature;
@@ -201,11 +209,23 @@ Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& confi
     }
     add(offer, wire_.feature_flags(features));
     add(offer, wire_.known_packs(release_, experiment_));
-    for (const auto& r : tables->registries) add(shared, wire_.registry_data(r.registry, r.entries));
+    // Only a matching, unchanged dialog registry can be resolved from
+    // the client's core pack. A custom entry needs its definition on
+    // both paths. Keep the other registries' negotiated layouts intact.
+    const auto* dialogs = tables->dialogs.get();
+    if (dialogs && bundle.protocol != 772) throw std::invalid_argument("unsupported dialog registry");
+    for (const auto& r : tables->registries) {
+        if (dialogs && dialogs->extended && r.registry == "minecraft:dialog") add(shared, dialogs->packet);
+        else add(shared, wire_.registry_data(r.registry, r.entries));
+    }
     if (definitions.empty()) {
         const auto* fallback = server::registries_with_data(bundle.schema.registries);
         if (!fallback) throw std::invalid_argument("no fallback registries");
         for (const auto& r : *fallback) add(data, wire_.registry_data(r.registry, r.entries));
+        if (dialogs) {
+            add(data, dialogs->packet);
+            if (dialogs->group) add(data, wire_.update_tags({*dialogs->group}));
+        }
         with_data_.layout = RegistryLayout::minimal;
     } else {
         for (const auto& packet : definitions) add(data, packet);
@@ -257,7 +277,13 @@ pace::task<std::optional<Identity>> Login::verify_online(PacketStream& stream, c
 }
 
 pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol::FrameDecoder& handshake,
-                                                std::int32_t client_protocol) const {
+                                                std::int32_t client_protocol, bool transfer) const {
+    // This is a login intent. It conveys no account identity or permission.
+    if (transfer && !accepts_transfers_) {
+        const auto refusal = protocol::encode_frame(wire_.transfers_disabled());
+        co_await stream.write(refusal);
+        co_return std::nullopt;
+    }
     // Lift the handshake-specific size limit without losing pipelined input.
     bool copied = false;
     handshake.transform_unread([&](auto tail) { copied = stream.decoder.feed(tail).has_value(); });
@@ -290,7 +316,19 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
     }
     // This snapshot does not reserve a slot. Sessions also checks capacity
     // when several players finish configuration in the same tick.
-    if (online_ && online_->load(std::memory_order_relaxed) >= capacity_) {
+    const bool full = online_ && online_->load(std::memory_order_relaxed) >= capacity_;
+    if (access_) {
+        join.remote_address = stream.socket().remote_endpoint().address;
+        const auto uuid = server::access::uuid(join.identity.uuid);
+        if (!uuid) co_return std::nullopt;
+        const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+        if (auto reason = access_->rejection(*uuid, join.remote_address, full, now)) {
+            if (reason->size() > 16384) *reason = "Admission refused";
+            const auto refusal = protocol::encode_frame(wire_.login_disconnect(*reason));
+            co_await stream.write(refusal);
+            co_return std::nullopt;
+        }
+    } else if (full) {
         co_await stream.write(full_);
         co_return std::nullopt;
     }
@@ -358,8 +396,13 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
         } else if (id == wire_.serverbound(State::configuration, "finish_configuration")) {
             if (pending || awaiting != Await::finish || fields.remaining()) break;
             co_return join;
-        } else if (!wire_.ids().name(State::configuration, protocol::Bound::serverbound, id)) {
-            break;
+        } else {
+            const auto packet_name = wire_.ids().name(State::configuration, protocol::Bound::serverbound, id);
+            if (!packet_name) break;
+            if (*packet_name == "custom_payload" && !server::common::payload(fields)) break;
+            if (*packet_name == "custom_click_action" && !server::common::click(fields)) break;
+            // This listener has no outstanding cookie request.
+            if (*packet_name == "cookie_response") break;
         }
     }
     const auto error = protocol::encode_frame(wire_.config_disconnect("Invalid configuration"), threshold_);

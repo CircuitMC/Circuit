@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../app/world.hpp"
+#include "../support/bundle_fixture.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
@@ -563,6 +564,375 @@ CIRCUIT_TEST("recovery closes a durable early relocation even if the server stop
         require(recovered.engine().dump() == ordinary.engine().dump() &&
                 recovered.commands().next_admission() == ordinary.commands().next_admission(),
                 "the last relocation cannot be skipped or repeated");
+    }
+}
+CIRCUIT_TEST("bundle frozen drops alone may open a tick and keep their identities across a cold reopen") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto memory = player_world(version);
+        memory.set("player-rules", "v15");
+        bundle_fixture::Bags fixture(version);
+        auto data = server::load_server_data(memory.bundle(), {}).value();
+        data.game = fixture.data;
+        const ItemStack dirt{items::dirt, 6}, stone{items::stone, 2};
+        const auto full = fixture.bag({stone, dirt});
+        const auto rest = fixture.bag({stone});
+        const auto seed = [&](World& world) {
+            world.commands().admit(ticket(1030, {}, 0)).value();
+            world.advance();
+            world.commands().admit(PlayerPresence{actor, {.5, -60, .5}}).value();
+            world.commands().admit(PlayerMode{actor, 0}).value();
+            world.commands().admit(SetPlayerSlot{actor, 36, full}).value();
+            world.advance();
+        };
+        const auto drop = [](World& world, int index) {
+            world.commands().admit(DropItem{actor, 36, true, {.5, -58.68, .5}, {0, .1, .3}, index}).value();
+        };
+        World whole(memory, data, World::Open::play);
+        seed(whole);
+        drop(whole, 1);
+        drop(whole, 0);
+        whole.advance();
+        for (bool finish : {false, true}) {
+            TemporaryWorld dir;
+            auto disk = memory;
+            disk.world = dir.path;
+            {
+                World split(disk, data, World::Open::play);
+                seed(split);
+                split.save(next_ticket);
+                for (int index : {1, 0}) {
+                    drop(split, index);
+                    const auto event = split.apply_frozen(next_ticket);
+                    require(event && event->receipt.bundle_drops.size() == 1, "one new visible body");
+                    const auto& entity = event->receipt.bundle_drops.front();
+                    const auto current = index ? rest : ItemStack{items::bundle, 1};
+                    require(event->receipt.slots == Updates{{actor, 36, current}} &&
+                            entity.id.value == (index ? 1u : 2u) && entity.item().stack == (index ? dirt : stone) &&
+                            !entity.item().age && entity.item().pickup_delay == 40 &&
+                            split.entity_occupied({entity.uuid.high, entity.uuid.low}), "accepted slot, stack and UUID");
+                    require(split.read_engine().player(actor)->slots[36] == full &&
+                            !split.read_engine().entity(DimensionId::overworld, entity.id), "the baseline remains closed");
+                }
+                if (finish) {
+                    split.advance();
+                    require(split.engine().dump() == whole.engine().dump() && split.engine().events() == whole.engine().events(),
+                            "one closure equals an ordinary turn");
+                }
+            }
+            for (int reopen = 0; reopen < 2; ++reopen) {
+                World restored(disk, data, World::Open::existing);
+                require(!restored.has_open_tick() && restored.engine().dump() == whole.engine().dump() &&
+                        restored.commands().next_admission() == whole.commands().next_admission(),
+                        "cold recovery spends and drops each entry once");
+            }
+        }
+        World deferred(memory, data, World::Open::play);
+        seed(deferred);
+        drop(deferred, -1);
+        drop(deferred, 0);
+        require(!deferred.apply_frozen(next_ticket) && !deferred.has_open_tick() &&
+                deferred.pending_commands() == 2, "ordinary drops block the whole prefix");
+        deferred.advance();
+        auto old = player_world(version);
+        auto legacy = server::load_server_data(old.bundle(), {}).value();
+        World prior(old, legacy, World::Open::play);
+        prior.advance(); // Consume LevelsStarted so only the unsupported drop is pending.
+        drop(prior, 0);
+        require(!prior.apply_frozen(next_ticket) && prior.pending_commands() == 1 && !prior.has_open_tick(),
+                "v15 is required even with an explicit selected index");
+    }
+}
+
+CIRCUIT_TEST("crossbow frozen prefixes recover a charged weapon and a launched arrow across a cold open") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto memory = player_world(version);
+        memory.set("player-rules", "v15");
+        const auto& bundle = memory.bundle();
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = server::load_server_data(bundle, {jar, {}}).value();
+        const ItemStack gun{items::crossbow, 1};
+        const auto seed = [&](World& world) {
+            world.commands().admit(ticket(1030, {}, 0)).value();
+            world.advance();
+            world.commands().admit(PlayerPresence{actor, {.5, -60, .5}}).value();
+            world.commands().admit(PlayerMode{actor, 0}).value();
+            world.commands().admit(SetPlayerSlot{actor, 36, gun}).value();
+            world.commands().admit(SetPlayerSlot{actor, 45, {items::arrow, 2}}).value();
+            world.advance();
+        };
+        const PlayerCrossbow load{actor, 36, 25, 0, 0, 713}, fire{actor, 36, 0, 0, 0, 714};
+        for (bool shoot : {false, true}) {
+            World whole(memory, data, World::Open::play);
+            seed(whole);
+            whole.commands().admit(load).value();
+            if (shoot) whole.commands().admit(fire).value();
+            whole.advance();
+            TemporaryWorld dir;
+            auto disk = memory;
+            disk.world = dir.path;
+            {
+                World split(disk, data, World::Open::play);
+                seed(split);
+                split.save(next_ticket);
+                split.commands().admit(load).value();
+                const auto latched = split.apply_frozen(next_ticket);
+                require(latched && latched->receipt.slots.size() == 2 &&
+                        latched->receipt.events.back().kind == TraceKind::crossbow_loaded &&
+                        latched->receipt.crossbow_projectiles.empty(), "durable latch before simulation");
+                if (shoot) {
+                    split.commands().admit(fire).value();
+                    const auto launched = split.apply_frozen(next_ticket);
+                    require(launched && launched->receipt.crossbow_projectiles.size() == 1, "one arrow appearance");
+                    const auto& arrow = launched->receipt.crossbow_projectiles.front();
+                    require(arrow.id.value == 1 && arrow.arrow().shot && arrow.arrow().shot->owner == actor &&
+                            split.entity_occupied({arrow.uuid.high, arrow.uuid.low}) &&
+                            !split.read_engine().entity(DimensionId::overworld, arrow.id), "identity reserved in open tick");
+                }
+                require(split.read_engine().player(actor)->slots[36] == gun, "closed reader remains before both commands");
+            }
+            for (int attempt = 0; attempt != 2; ++attempt) {
+                World restored(disk, data, World::Open::existing);
+                require(!restored.has_open_tick() && restored.engine().dump() == whole.engine().dump() &&
+                        restored.commands().next_admission() == whole.commands().next_admission(),
+                        "cold recovery replays the admitted prefix once");
+            }
+        }
+        auto old = player_world(version);
+        auto legacy = server::load_server_data(old.bundle(), {}).value();
+        World prior(old, legacy, World::Open::play);
+        prior.advance();
+        prior.commands().admit(load).value();
+        require(!prior.apply_frozen(next_ticket) && prior.pending_commands() == 1 && !prior.has_open_tick(),
+                "older rule sets cannot open a frozen tick through a crossbow");
+    }
+}
+
+CIRCUIT_TEST("firework hand launches survive frozen recovery and never authorize a different block action") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto memory = player_world(version);
+        memory.set("player-rules", "v15");
+        const auto& bundle = memory.bundle();
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = server::load_server_data(bundle, {jar, {}}).value();
+        constexpr BlockPos base{0, -60, 2};
+        const ItemStack rockets{items::firework_rocket, 2};
+        const auto seed = [&](World& world) {
+            world.commands().admit(ticket(1030, {}, 0)).value();
+            world.advance();
+            world.commands().admit(PlayerPresence{actor, {.5, -60, .5}}).value();
+            world.commands().admit(PlayerMode{actor, 0}).value();
+            world.commands().admit(place(base, blocks::stone())).value();
+            world.commands().admit(SetPlayerSlot{actor, 36, rockets}).value();
+            world.advance();
+        };
+        PlayerUse launch{actor, 36, base, Direction::up, Direction::south, Direction::south, false, true, 3, 3, .5f, 1, .5f};
+        launch.launch_only = true;
+        World whole(memory, data, World::Open::play);
+        seed(whole);
+        for (int i = 0; i < 3; ++i) whole.commands().admit(launch).value();
+        whole.advance();
+        TemporaryWorld dir;
+        auto disk = memory;
+        disk.world = dir.path;
+        {
+            World split(disk, data, World::Open::play);
+            seed(split);
+            split.save(next_ticket);
+            for (int i = 0; i < 3; ++i) {
+                split.commands().admit(launch).value();
+                const auto result = split.apply_frozen(next_ticket);
+                require(result.has_value(), "launch has its own frozen command identity");
+                const auto& receipt = result->receipt;
+                if (i == 2) {
+                    require(receipt.hand_fireworks.empty() && receipt.slots.empty() && receipt.events.size() == 1 &&
+                            receipt.events.front().kind == TraceKind::command_rejected,
+                            "a request based on the stale closed hand is harmless");
+                    continue;
+                }
+                require(receipt.hand_fireworks.size() == 1 && receipt.crossbow_projectiles.empty() &&
+                        receipt.slots.size() == 1 && receipt.slots.front().value.count == 1 - i,
+                        "each launch debits the open hand once");
+                const auto& rocket = receipt.hand_fireworks.front();
+                require(rocket.id.value == static_cast<std::uint64_t>(i + 1) &&
+                        rocket.rocket().projectile.count == 2 - i && !rocket.rocket().life &&
+                        split.entity_occupied({rocket.uuid.high, rocket.uuid.low}) &&
+                        !split.read_engine().entity(DimensionId::overworld, rocket.id),
+                        "the unadvanced rocket retains its own identity and original stack");
+            }
+            require(split.read_engine().player(actor)->slots[36] == rockets, "closed hand stays unchanged");
+        }
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            World restored(disk, data, World::Open::existing);
+            require(!restored.has_open_tick() && restored.engine().dump() == whole.engine().dump() &&
+                    restored.commands().next_admission() == whole.commands().next_admission(),
+                    "recovery replays both launches and the stale attempt once");
+        }
+        for (bool clear : {false, true}) {
+            World deferred(memory, data, World::Open::play);
+            seed(deferred);
+            if (clear) deferred.commands().admit(SetPlayerSlot{actor, 36, {}}).value();
+            auto use = launch;
+            use.launch_only = clear;
+            deferred.commands().admit(use).value();
+            require(!deferred.apply_frozen(next_ticket) && !deferred.has_open_tick() &&
+                    deferred.pending_commands() == (clear ? 2u : 1u),
+                    "a normal use or earlier unrelated slot change defers the whole batch");
+        }
+        auto old = player_world(version);
+        auto legacy = server::load_server_data(old.bundle(), {}).value();
+        World prior(old, legacy, World::Open::play);
+        prior.advance();
+        prior.commands().admit(launch).value();
+        require(!prior.apply_frozen(next_ticket) && !prior.has_open_tick(), "older rules never use the launch prefix");
+    }
+}
+
+CIRCUIT_TEST("fish bucket recovery closes capture, release and stale attempts exactly once") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto memory = player_world(version);
+        memory.set("player-rules", "v15");
+        const auto jar = official_jar(memory.bundle().protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4"
+                                                                     : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = server::load_server_data(memory.bundle(), {jar, {}}).value();
+        constexpr auto level = DimensionId::overworld;
+        constexpr BlockPos pool{0, -59, 2};
+        const auto initialize = [&](World& world) {
+            world.commands().admit(ticket(1030, {}, 0)).value();
+            world.advance();
+            world.commands().admit(PlayerPresence{actor, {.5, -60, .5}}).value();
+            world.commands().admit(PlayerMode{actor, 0}).value();
+            world.commands().admit(place({0, -60, 2}, blocks::stone())).value();
+            world.commands().admit(SetPlayerSlot{actor, 36, {items::cod_bucket, 1}}).value();
+            world.commands().admit(SetPlayerSlot{actor, 45, {items::water_bucket, 1}}).value();
+            world.advance();
+        };
+        const PlayerUseItem pour{actor, 36, {.5, -60 + 1.62f, .5}, 0, 21, 4.5, true, {}, true, true};
+        auto next = pour;
+        next.slot = 45;
+        const PlayerUseAnimal take{actor, {1}, 1, true};
+        const std::array<CommandBody, 5> commands{pour, pour, take, take, next};
+        World whole(memory, data, World::Open::play);
+        initialize(whole);
+        for (const auto& command : commands) whole.commands().admit(command).value();
+        whole.advance();
+        require(whole.engine().block(level, pool) == blocks::water_source() &&
+                !whole.engine().entity(level, {1}) && whole.engine().entity(level, {2}) &&
+                whole.engine().entity(level, {2})->fish().from_bucket, "only the second release survives");
+        TemporaryWorld dir;
+        auto disk = memory;
+        disk.world = dir.path;
+        {
+            World split(disk, data, World::Open::play);
+            initialize(split);
+            split.save(next_ticket);
+            for (std::size_t i = 0; i < commands.size(); ++i) {
+                split.commands().admit(commands[i]).value();
+                const auto result = split.apply_frozen(next_ticket);
+                require(result.has_value(), "an eligible interaction opens a durable group");
+                const auto& receipt = result->receipt;
+                if (i == 1 || i == 3) {
+                    require(receipt.slots.empty() && receipt.fish_bucket_spawns.empty() &&
+                            receipt.events.size() == 1 && receipt.events.front().kind == TraceKind::command_rejected,
+                            "stale hand and stale body attempts cannot consume another item");
+                    continue;
+                }
+                const bool capture = i == 2;
+                require(receipt.slots.size() == 1 && receipt.slots.front().slot == (i == 0 ? 36 : 45) &&
+                        receipt.slots.front().value.item == (capture ? items::cod_bucket : items::bucket) &&
+                        receipt.fish_bucket_spawns.size() == (capture ? 0u : 1u),
+                        "one hand exchange per successful command");
+                if (!capture) {
+                    const auto& fish = receipt.fish_bucket_spawns.front();
+                    require(fish.id.value == (i == 0 ? 1u : 2u) && fish.kind == EntityKind::cod &&
+                            split.entity_occupied({fish.uuid.high, fish.uuid.low}) &&
+                            !split.read_engine().entity(level, fish.id), "reserved fish stays outside the closed image");
+                }
+            }
+            require(split.read_engine().block(level, pool) == blocks::air() &&
+                    split.read_engine().player(actor)->slots[36].item == items::cod_bucket,
+                    "the prior completed turn stays readable until closure");
+        }
+        for (int pass = 0; pass < 2; ++pass) {
+            World reopened(disk, data, World::Open::existing);
+            require(!reopened.has_open_tick() && reopened.engine().dump() == whole.engine().dump() &&
+                    reopened.commands().next_admission() == whole.commands().next_admission(),
+                    "recover the same water, fish, hands, random state and next command once");
+        }
+        for (bool foreign : {false, true}) {
+            World deferred(memory, data, World::Open::play);
+            initialize(deferred);
+            auto old = pour;
+            old.fish_bucket = false;
+            deferred.commands().admit(old).value();
+            if (foreign) deferred.commands().admit(pour).value();
+            require(!deferred.apply_frozen(next_ticket) && !deferred.has_open_tick() &&
+                    deferred.pending_commands() == (foreign ? 2u : 1u),
+                    "a legacy item use defers the entire group even before a fish bucket");
+        }
+    }
+}
+
+CIRCUIT_TEST("frozen player turns persist separately from a single world step and survive prefix recovery") {
+    const auto speed = effects::id("speed").value();
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto memory = player_world(version);
+        memory.set("player-rules", "v15");
+        const auto data = server::load_server_data(memory.bundle(), {}).value();
+        const auto seed = [&](World& world) {
+            setup(world);
+            world.commands().admit(PlayerEffect{actor, speed, 0, 401}).value();
+            world.advance();
+            require(world.engine().player(actor)->avatar->living.effects.at(0).levels.at(0).duration == 400,
+                    "initial effect duration");
+        };
+        const auto submit = [](World& world) { world.commands().admit(PlayerFrozenTick{actor}).value(); };
+        World whole(memory, data, World::Open::play);
+        seed(whole);
+        for (int i = 0; i < 12; ++i) submit(whole);
+        whole.advance();
+        for (bool finish : {false, true}) {
+            TemporaryWorld dir;
+            auto disk = memory;
+            disk.world = dir.path;
+            {
+                World split(disk, data, World::Open::play);
+                seed(split);
+                split.save(next_ticket);
+                for (int i = 1; i <= 12; ++i) {
+                    require(split.can_tick_frozen_players(), "capacity for an independent player turn");
+                    submit(split);
+                    const auto group = split.apply_frozen(next_ticket);
+                    require(group && group->receipt.frozen_players.at(actor).avatar->living.effects.at(0).levels.at(0).duration == 400 - i &&
+                            split.engine().time() == 3 && split.read_engine().time() == 3 &&
+                            split.read_engine().player(actor)->avatar->living.effects.at(0).levels.at(0).duration == 400,
+                            "the live receipt advances but the last closed tick remains immutable");
+                }
+                if (finish) {
+                    split.advance();
+                    require(split.engine().dump() == whole.engine().dump() && split.engine().events() == whole.engine().events(),
+                            "same player and cow state on ordinary closure");
+                }
+            }
+            for (int count = 0; count < 2; ++count) {
+                World restored(disk, data, World::Open::existing);
+                require(!restored.has_open_tick() && restored.engine().dump() == whole.engine().dump() &&
+                        restored.commands().next_admission() == whole.commands().next_admission(),
+                        "a crash or clean closure charges each turn exactly once");
+            }
+        }
+        World blocked(memory, data, World::Open::play);
+        seed(blocked);
+        blocked.commands().admit(SetGameRule{"naturalRegeneration", 0}).value();
+        require(!blocked.can_tick_frozen_players() && !blocked.apply_frozen(next_ticket) &&
+                !blocked.can_tick_frozen_players() && blocked.pending_commands() == 1,
+                "no artificial turn behind a deferred input");
+        blocked.advance();
+        require(blocked.can_tick_frozen_players() &&
+                blocked.engine().player(actor)->avatar->living.effects.at(0).levels.at(0).duration == 399,
+                "only the real advance ran");
     }
 }
 } // namespace

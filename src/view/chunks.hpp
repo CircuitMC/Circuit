@@ -79,7 +79,7 @@ private:
     std::array<Encoding, 2> encodings_;
     std::optional<Encoding> overworld_; // non-default biome, standard layout only
     gameplay::BiomeField::Handle biomes_;
-    std::vector<std::int32_t> biome_ids_;
+    std::array<std::vector<std::int32_t>, contracts::dimension_count> biome_ids_;
     std::int32_t biome_count_{};
     bool stored_biomes_{};
     bool current_v15_{};

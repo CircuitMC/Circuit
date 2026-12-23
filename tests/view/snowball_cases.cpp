@@ -828,5 +828,96 @@ CIRCUIT_TEST("an experience bottle splashes before the new orb bundles and leave
         }
     }
 }
+
+CIRCUIT_TEST("ownerless thrown items display no shooter and cannot teleport the nearest player") {
+    struct Sample { EntityKind kind; std::uint16_t item; int type; };
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        Host terrain(version, portal_rules);
+        terrain.tick({ticket(7, {}, 1)});
+        const bool legacy = terrain.bundle.protocol == 769;
+        const auto patch = ComponentPatch::make(terrain.bundle.protocol, {{0, {std::byte{10}, std::byte{0}}}}, {}, {});
+        for (const auto sample : {Sample{EntityKind::snowball, items::snowball, legacy ? 113 : 115},
+                                  Sample{EntityKind::egg, items::egg, 37},
+                                  Sample{EntityKind::experience_bottle, items::experience_bottle, 46},
+                                  Sample{EntityKind::ender_pearl, items::ender_pearl, 42}}) {
+            for (const bool animal : {false, true}) {
+                auto state = terrain.engine->dump();
+                auto& actors = state.level(level).entities;
+                const double x = animal ? 3.5 : .5;
+                if (animal) {
+                    auto& cow = actors.emplace_back(EntityKind::cow);
+                    cow.assign_spawn_id({state.next_entity_id++});
+                    cow.uuid = {55, cow.id.value};
+                    cow.position = {x, 0, .5};
+                    cow.animal().no_gravity = cow.animal().timers.no_ai = true;
+                }
+                auto& body = actors.emplace_back(sample.kind);
+                const EntityId id{state.next_entity_id++};
+                body.assign_spawn_id(id);
+                body.uuid = {55, id.value};
+                body.position = {x, .7, 5.5};
+                body.velocity.z = -1.5;
+                body.seeded = true;
+                body.own_random = 0x12345678ULL;
+                SnowballThrow launch{};
+                launch.ownerless = true;
+                launch.projectile = {sample.item, 1, 0, patch};
+                const bool pearl = sample.kind == EntityKind::ender_pearl;
+                const bool bottle = sample.kind == EntityKind::experience_bottle;
+                if (pearl) body.ender_pearl().thrown = launch;
+                else if (bottle) body.experience_bottle().thrown = launch;
+                else if (sample.kind == EntityKind::egg) body.egg().thrown = launch;
+                else body.snowball().thrown = launch;
+
+                Host h(version, portal_rules, &state, 0, false, {}, false, 2, false, engine_under_test());
+                h.join();
+                h.tick();
+                const auto current = h.engine->entity(level, id);
+                require(current && view::player_throw(*current), "restored throw in flight");
+                const auto& shot = *view::player_throw(*current);
+                const auto birth = h.packet("add_entity");
+                const auto frames = h.selected({birth, h.packet("set_entity_data")});
+                int number{}, target{};
+                for (const auto& bytes : frames) {
+                    auto packet = protocol::open_packet(bytes).value();
+                    if (packet.id != birth) continue;
+                    const auto n = packet.fields.varint().value();
+                    if (bytes == h.wire.spawn_entity(n, {55, id.value}, sample.type, current->position, shot.pitch,
+                                                    shot.yaw, 0, 0, current->velocity)) number = n;
+                    else target = n;
+                }
+                const auto item = h.wire.item_metadata(number, {h.item(sample.item), 1, 0, patch});
+                require(number && bool(target) == animal && std::ranges::count(frames, item) == 1,
+                        "no implicit shooter, one copy of the carried components");
+
+                for (int step = 0; step < 5 && h.engine->entity(level, id); ++step) {
+                    h.tick();
+                    const auto& records = h.engine->events();
+                    require(std::ranges::find(records, TraceKind::pearl_arrival, &TraceRecord::kind) == records.end(),
+                            "no destination without an owner");
+                }
+                require(!h.engine->entity(level, id) && h.engine->player(player)->avatar->living.health == 20 &&
+                        h.sessions.find(h.id)->position == spawn, "retired without displacing a bystander");
+                if (pearl) for (const auto& ticket : h.engine->dump().tickets)
+                    require(ticket.type != TicketType::ender_pearl, "an unowned pearl never holds the level");
+
+                const auto world = h.packet("level_event");
+                auto effects = h.selected({h.packet("entity_event"), h.packet("damage_event"), h.packet("remove_entities"),
+                                           world, h.packet("level_particles")});
+                std::vector<Bytes> expected;
+                if (bottle) {
+                    require(!effects.empty() && protocol::open_packet(effects.front())->id == world &&
+                            protocol::open_packet(effects.front())->fields.i32() == 2002, "a single bottle effect");
+                    expected.push_back(effects.front());
+                } else {
+                    if (animal) expected.push_back(h.wire.damage_event(target, 43, -1, number));
+                    if (!pearl) expected.push_back(h.wire.entity_event(number, 3));
+                }
+                expected.push_back(h.wire.remove_entities({number}));
+                require(effects == expected, "the direct projectile remains visible until the impact finishes");
+            }
+        }
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

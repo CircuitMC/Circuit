@@ -14,6 +14,7 @@
 // does; commands use blocks as a player facing south would (the reference
 // harness's player). A fence gate between walls on its sides is in a wall.
 #include "internal.hpp"
+#include "sensor.hpp"
 #include <array>
 #include <string>
 
@@ -24,7 +25,10 @@ BlockState with_powered(BlockState s, bool on) { return s.with_extra(on ? 1 : 0)
 
 BlockPos other_half(BlockPos pos, BlockState door) { return pos.relative(upper_half(door) ? Direction::down : Direction::up); }
 
-void sound(RuleContext& ctx) { ctx.random_float(); }
+void sound(RuleContext& ctx, BlockPos pos, bool open, contracts::PlayerKey actor = {}) {
+    ctx.random_float();
+    vibration::block(ctx, open ? vibration::Event::block_open : vibration::Event::block_close, pos, actor);
+}
 
 bool is_wall(BlockState s) {
     if (!s.is(BlockType::other)) return false;
@@ -47,7 +51,7 @@ void check_opening(RuleContext& ctx, BlockPos pos, BlockPos from) {
         if (source.is(BlockType::door) && source.variant() == s.variant()) return;
         const bool on = has_neighbor_signal(ctx, pos) || has_neighbor_signal(ctx, other_half(pos, s));
         if (on == powered(s)) return;
-        if (on != s.flag()) sound(ctx);
+        if (on != s.flag()) sound(ctx, pos, on);
         set_block_quiet(ctx, pos, with_powered(s, on).with_flag(on));
         break;
     }
@@ -57,7 +61,7 @@ void check_opening(RuleContext& ctx, BlockPos pos, BlockPos from) {
         auto next = with_powered(s, on);
         if (s.flag() != on) {
             next = next.with_flag(on);
-            sound(ctx);
+            sound(ctx, pos, on);
         }
         set_block_quiet(ctx, pos, next);
         break;
@@ -66,24 +70,24 @@ void check_opening(RuleContext& ctx, BlockPos pos, BlockPos from) {
         const bool on = has_neighbor_signal(ctx, pos);
         if (on == powered(s)) return;
         set_block_quiet(ctx, pos, with_powered(s, on).with_flag(on));
-        if (s.flag() != on) sound(ctx);
+        if (s.flag() != on) sound(ctx, pos, on);
         break;
     }
     default: break;
     }
 }
 
-void use_opening(RuleContext& ctx, BlockPos pos, BlockState s, Direction player) {
+void use_opening(RuleContext& ctx, BlockPos pos, BlockState s, Direction player, contracts::PlayerKey actor) {
     if (s.is(BlockType::fence_gate)) {
         auto next = s.with_flag(!s.flag());
         // Opened from the side it faces, it turns to face away from the player.
         if (!s.flag() && s.facing() == contracts::opposite(player)) next = next.with_facing(player);
         set_block_quiet(ctx, pos, next);
-        sound(ctx);
+        sound(ctx, pos, !s.flag(), actor);
         return;
     }
     set_block_quiet(ctx, pos, s.with_flag(!s.flag()));
-    sound(ctx);
+    sound(ctx, pos, !s.flag(), actor);
 }
 
 void opening_shape_update(RuleContext& ctx, BlockPos pos, Direction d) {

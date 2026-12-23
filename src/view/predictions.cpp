@@ -2,6 +2,7 @@
 #include "sessions.hpp"
 #include "ignition.hpp"
 #include <circuit/contracts/cauldron_contact.hpp>
+#include <circuit/contracts/cake_use.hpp>
 #include <circuit/contracts/container_use.hpp>
 #include <circuit/contracts/tool_use.hpp>
 #include <circuit/contracts/vessel_use.hpp>
@@ -196,6 +197,40 @@ Sessions::InteractionUpdates Sessions::interaction_updates(
     return updates;
 }
 
+float Sessions::evaporation_pitch(const contracts::TraceRecord& e) {
+    // Match the observed triangular spread independently of
+    // simulation randomness and all other interaction sounds.
+    const auto seed = gameplay::Rng::derive_seed({e.key.tick, e.key.root, e.key.seq, e.a, e.b});
+    gameplay::LevelRandom draw(static_cast<std::int64_t>(seed));
+    const float first = draw.next_float();
+    return 2.6f + (first - draw.next_float()) * .8f;
+}
+
+void Sessions::mud_splashes(const contracts::TraceRecord& e, net::Outbox& out,
+                             const std::function<void()>& reserve) {
+    using namespace contracts;
+    const Vec3 center{e.pos.x + .5, e.pos.y + .5, e.pos.z + .5};
+    // Each splash is an independent packet. Its radius is measured
+    // from the center of the receiver's feet block to the sampled point.
+    const auto seed = gameplay::Rng::derive_seed({e.key.tick, e.key.root, e.key.seq, e.a, e.b});
+    gameplay::LevelRandom draw(static_cast<std::int64_t>(seed));
+    const auto candidates = nearby(center, 34, e.dimension);
+    for (int n = 0; n < 5; ++n) {
+        const Vec3 at{e.pos.x + draw.next_double(), center.y + .5, e.pos.z + draw.next_double()};
+        auto audience = candidates;
+        std::erase_if(audience, [&](net::ConnId id) {
+            const auto feet = players_.at(id).position;
+            const double x = std::floor(feet.x) + .5 - at.x;
+            const double y = std::floor(feet.y) + .5 - at.y;
+            const double z = std::floor(feet.z) + .5 - at.z;
+            return x*x + y*y + z*z >= 32 * 32;
+        });
+        if (audience.empty()) continue;
+        reserve();
+        out.send(audience, out.share(wire_.particles(server::Wire::Particle::splash, at, {}, 1, 1)));
+    }
+}
+
 void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& batch,
                            InteractionUpdates& interactions, ignition::Groups& groups) {
     using namespace contracts;
@@ -216,6 +251,7 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
     struct Effect {
         const TraceRecord* event;
         std::optional<net::ConnId> broken;
+        std::optional<net::ConnId> predicted{};
     };
     std::vector<Effect> effects;
     std::vector<Reply> replies;
@@ -251,9 +287,18 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
                 effects.push_back({&e, {}});
             continue;
         }
-        if (current && ignition::level_effect(e)) {
+        // A dispenser can remove snow, eject a bucket and smoke in
+        // one block tick. Keep those packets together in ordered().
+        if (current && ignition::level_effect(e) &&
+            !(bundle_.rules->id == portal_rules && e.key.phase == Phase::block_ticks && e.a == 2001)) {
             if (small && e.key.phase == Phase::commands) writes.effect(e);
-            effects.push_back({&e, {}});
+            std::optional<net::ConnId> predicted;
+            if (e.a == 2001 && e.key.phase == Phase::commands && registered_name(e.b) == "decorated_pot" &&
+                events[writes.start].kind == TraceKind::command_applied) {
+                const auto action = actions_.find(events[writes.start].a);
+                if (action != actions_.end() && !action->second.use_on) predicted = action->second.id;
+            }
+            effects.push_back({&e, {}, predicted});
             continue;
         }
         if (e.key.phase != Phase::commands) continue;
@@ -265,6 +310,20 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
                 events[i - 2].kind == TraceKind::entity_spawn_position && events[i - 1].kind == TraceKind::entity_spawn_velocity)
                 effects.push_back({&events[i - 3], {}});
             effects.push_back({&e, {}});
+            continue;
+        }
+        if (current && bundle_.rules->id == portal_rules && e.kind == TraceKind::cake_use) {
+            const auto use = cake_use_data(e);
+            if (!use) throw std::logic_error("invalid cake interaction");
+            if (use->action != CakeUse::bite) effects.push_back({&e, {}});
+            // A candle released by a bite appears before the plain cake
+            // replaces its decorated state for all viewers.
+            else if (i + 3 < events.size() && events[i + 1].key.root == e.key.root &&
+                     events[i + 1].dimension == level && events[i + 1].kind == TraceKind::entity_spawned &&
+                     events[i + 1].c == static_cast<unsigned>(gameplay::EntityKind::item) &&
+                     events[i + 2].kind == TraceKind::entity_spawn_position &&
+                     events[i + 3].kind == TraceKind::entity_spawn_velocity)
+                effects.push_back({&events[i + 1], {}});
             continue;
         }
         if (current && bundle_.rules->id == portal_rules &&
@@ -404,25 +463,7 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
         play(use->action);
         if (use->action != mud) return;
 
-        // Each splash is an independent packet. Its radius is measured
-        // from the center of the receiver's feet block to the sampled point.
-        const auto seed = gameplay::Rng::derive_seed({e.key.tick, e.key.root, e.key.seq, e.a, e.b});
-        gameplay::LevelRandom draw(static_cast<std::int64_t>(seed));
-        const auto candidates = nearby(center, 34, e.dimension);
-        for (int n = 0; n < 5; ++n) {
-            const Vec3 at{e.pos.x + draw.next_double(), center.y + .5, e.pos.z + draw.next_double()};
-            auto audience = candidates;
-            std::erase_if(audience, [&](net::ConnId id) {
-                const auto feet = players_.at(id).position;
-                const double x = std::floor(feet.x) + .5 - at.x;
-                const double y = std::floor(feet.y) + .5 - at.y;
-                const double z = std::floor(feet.z) + .5 - at.z;
-                return x*x + y*y + z*z >= 32 * 32;
-            });
-            if (audience.empty()) continue;
-            reserve();
-            out.send(audience, out.share(wire_.particles(server::Wire::Particle::splash, at, {}, 1, 1)));
-        }
+        mud_splashes(e, out, reserve);
         play(empty_bottle);
     };
 
@@ -434,24 +475,17 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
         auto at = use->at;
         // Prefer the precise location for the radius test while the actor
         // remains at the recorded origin. A later move cannot drag the sound.
-        if (owner != online_.end() && use->action <= take_snow) {
+        if (owner != online_.end() && (use->action <= take_snow || use->action == bottle_breath)) {
             const auto& player = players_.at(owner->second);
             auto precise = *use;
             precise.at = player.position;
             if (player.dimension == e.dimension && precise.payload(e.pos) == e.c) at = precise.at;
         }
         auto audience = nearby(at, 16, e.dimension);
-        if (owner != online_.end()) std::erase(audience, owner->second);
+        if (owner != online_.end() && use->action != bottle_breath) std::erase(audience, owner->second);
         if (!audience.empty()) {
             float pitch = use->action == place_snow ? .8f : 1.f;
-            if (use->action == evaporate) {
-                // Match the observed triangular spread independently of
-                // simulation randomness and all other interaction sounds.
-                const auto seed = gameplay::Rng::derive_seed({e.key.tick, e.key.root, e.key.seq, e.a, e.b});
-                gameplay::LevelRandom draw(static_cast<std::int64_t>(seed));
-                const float first = draw.next_float();
-                pitch = 2.6f + (first - draw.next_float()) * .8f;
-            }
+            if (use->action == evaporate) pitch = evaporation_pitch(e);
             reserve();
             out.send(audience, out.share(wire_.container_sound(use->action, at, pitch, static_cast<std::int64_t>(sound_seed_++))));
         }
@@ -490,7 +524,8 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
                         out.send(id, wire_.level_event(event, {at.x, at.y, at.z}, data, true));
                     }
                 } else {
-                    const auto ids = nearby({double(p.x), double(p.y), double(p.z)}, 64, e.dimension);
+                    auto ids = nearby({double(p.x), double(p.y), double(p.z)}, 64, e.dimension);
+                    if (effect.predicted) std::erase(ids, *effect.predicted);
                     if (ids.empty()) continue;
                     reserve();
                     out.send(ids, out.share(wire_.level_event(event, {p.x, p.y, p.z}, data)));
@@ -533,6 +568,19 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
                 container(e);
             } else if (e.kind == TraceKind::vessel_use) {
                 vessel(e, center);
+            } else if (e.kind == TraceKind::cake_use) {
+                const auto use = *cake_use_data(e);
+                auto listeners = nearby(center, 16, e.dimension);
+                // The placer already hears the predicted sound. Inserting
+                // or extinguishing a candle is audible to the actor too.
+                if (use.action == CakeUse::place_cake || use.action == CakeUse::place_candle) {
+                    const auto owner = online_.find({e.a, e.b});
+                    if (owner != online_.end()) std::erase(listeners, owner->second);
+                }
+                if (!listeners.empty()) {
+                    reserve();
+                    out.send(listeners, out.share(wire_.cake_sound(use.action, p, static_cast<std::int64_t>(sound_seed_++))));
+                }
             } else if (e.kind == TraceKind::tool_use) {
                 tool(e, center);
             } else if (effect.broken) {

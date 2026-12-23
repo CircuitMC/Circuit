@@ -1,15 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "arrow_effects.hpp"
 #include "item_metadata.hpp"
+#include "potion_components.hpp"
 #include <circuit/gameplay/items.hpp>
 #include "potion_color.hpp"
 #include <circuit/gameplay/item_ids.hpp>
 #include <circuit/gameplay/potions.hpp>
 #include <algorithm>
+#include <array>
 #include <bit>
 
 namespace circuit::server {
 namespace {
+
+struct SkeletonEffect {
+    std::string_view id;
+    std::int32_t duration;
+    contracts::ItemStack gameplay::GameData::* slot;
+    contracts::ItemStack gameplay::GameData::* drop;
+};
+
+constexpr std::array skeleton_effects{
+    SkeletonEffect{"minecraft:slowness", 600, &gameplay::GameData::stray_arrow, &gameplay::GameData::stray_drop},
+    SkeletonEffect{"minecraft:poison", 100, &gameplay::GameData::bogged_arrow, &gameplay::GameData::bogged_drop},
+};
 
 // Most arrows use their effect's particle color. The four potion types
 // below have a different particle, so use their observed arrow metadata
@@ -25,6 +39,36 @@ std::optional<std::uint32_t> effect_color(std::uint8_t id) {
 }
 
 } // namespace
+
+bool load_skeleton_arrows(const protocol::ComponentCodec& codec, gameplay::GameData& game) {
+    using namespace protocol::nbt;
+    const auto type = codec.type_id("potion_contents");
+    if (!type) return false;
+    for (const auto& source : skeleton_effects) {
+        auto level = Tag::compound();
+        level.set("id", Tag::string(std::string(source.id)));
+        level.set("duration", Tag::int_(source.duration));
+        level.set("show_icon", Tag::boolean(true));
+        auto list = Tag::list(TagType::compound);
+        list.push(std::move(level));
+        auto contents = Tag::compound();
+        contents.set("custom_effects", std::move(list));
+        auto value = potion_from_tag(contents, PotionForm::saved);
+        if (!value) return false;
+        auto patch = contracts::ComponentPatch::make(codec.protocol(), {{*type, std::move(*value)}}, {}, {});
+        const auto parsed = codec.potion_contents_of(patch);
+        const auto id = gameplay::effects::id(source.id);
+        if (!parsed || !id || parsed->effects.size() != 1 ||
+            parsed->effects.front() != protocol::ComponentCodec::ItemEffect{*id, 0, source.duration}) return false;
+        const auto potion = gameplay::potions::id(source.id);
+        if (!potion) return false;
+        auto drop = codec.with_potion({}, *potion, {});
+        if (!drop) return false;
+        game.*source.slot = {gameplay::items::arrow, 1, 0, std::move(patch)};
+        game.*source.drop = {gameplay::items::tipped_arrow, 1, 0, std::move(*drop)};
+    }
+    return true;
+}
 
 std::optional<std::int32_t> mixed_potion_color(const gameplay::GameData::ItemEffects& effects) {
     std::uint64_t red{}, green{}, blue{}, weight{};
@@ -46,21 +90,34 @@ std::optional<std::int32_t> mixed_potion_color(const gameplay::GameData::ItemEff
 std::optional<gameplay::GameData::ArrowEffects> arrow_effects(const protocol::ComponentCodec& codec,
                                                            const contracts::ItemStack& stack) {
     using namespace gameplay;
-    if (stack.empty() || stack.count > items::max_stack(stack) || stack.damage ||
+    if (stack.empty() || stack.count > items::max_stack(stack) || !items::valid_damage(stack) ||
         (stack.item != items::arrow && stack.item != items::spectral_arrow && stack.item != items::tipped_arrow)) return {};
     GameData::ArrowEffects result;
-    const auto& patch = stack.components;
+    const auto parts = items::split_damage(stack);
+    if (!parts) return {};
+    const auto& patch = parts->rest;
+    bool regular_contents = false;
     if (!patch.empty()) {
         if (patch.protocol() != codec.protocol()) return {};
+        // New command fields do not automatically become inert arrow
+        // metadata. The arrow path cannot apply a duration multiplier.
+        const auto metadata = [](std::string_view key) {
+            return key != "potion_duration_scale" && key != "ominous_bottle_amplifier" && item_metadata::accepts(key);
+        };
         for (const auto type : patch.removed())
-            if (!item_metadata::accepts(codec.type_name(type))) return {};
+            if (!metadata(codec.type_name(type))) return {};
         for (const auto& part : patch.added()) {
-            if (item_metadata::accepts(codec.type_name(part.type))) {
+            if (item_metadata::entity_data(codec.type_name(part.type))) return {};
+            if (metadata(codec.type_name(part.type))) {
                 const auto tag = codec.to_save(part.type, part.value, {});
                 if (!tag || item_metadata::encode(codec, part.type, *tag, {}) != part.value) return {};
                 continue;
             }
-            if (stack.item == items::tipped_arrow && part.type == codec.type_id("potion_contents")) continue;
+            if (part.type == codec.type_id("potion_contents")) {
+                if (stack.item == items::spectral_arrow) return {};
+                regular_contents = stack.item == items::arrow;
+                continue;
+            }
             if (part.type == codec.type_id("intangible_projectile")) {
                 // Both editions send this marker as an empty network NBT
                 // compound. It controls recovery, not ammunition consumption.
@@ -75,23 +132,26 @@ std::optional<gameplay::GameData::ArrowEffects> arrow_effects(const protocol::Co
     }
     if (stack.item == items::spectral_arrow)
         result.effects.emplace_back(effects::id("glowing").value(), effects::Level{0, 200});
-    if (stack.item != items::tipped_arrow) return result;
+    if (stack.item != items::tipped_arrow && !regular_contents) return result;
 
     const auto contents = codec.potion_contents_of(patch);
     if (!contents) return {};
+    // In 1.21.4 presets are shortened on either item, while custom
+    // durations survive intact. In 1.21.8 the tipped item shortens
+    // both sources and an ordinary arrow retains both durations.
+    const bool shorten = codec.protocol() == 769 || stack.item == items::tipped_arrow;
     if (contents->potion) {
         if (*contents->potion >= potions::names().size()) return {};
         for (const auto& e : potions::effects(*contents->potion)) {
             const auto id = effects::id(e.effect);
             if (!id) return {};
-            result.effects.emplace_back(*id, effects::Level{e.amplifier, std::max(1, e.duration / 8)});
+            const auto duration = shorten ? std::max(1, e.duration / 8) : e.duration;
+            result.effects.emplace_back(*id, effects::Level{e.amplifier, duration});
         }
     }
     for (const auto& e : contents->effects) {
         if (e.effect < 0 || e.effect >= static_cast<int>(effects::count)) return {};
-        // The same 96-tick custom effect hits for 96 ticks on 769 and
-        // 12 on 772. Preset effects above are shortened on both versions.
-        const auto duration = codec.protocol() == 769 ? e.duration : std::max(1, e.duration / 8);
+        const auto duration = codec.protocol() == 769 || regular_contents ? e.duration : std::max(1, e.duration / 8);
         result.effects.emplace_back(static_cast<std::uint8_t>(e.effect),
                                     effects::Level{e.amplifier, duration, e.ambient, e.particles, e.icon});
     }

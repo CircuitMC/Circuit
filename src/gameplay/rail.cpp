@@ -26,6 +26,7 @@
 // it and below it, then the comparators that read it, which read 0 (no
 // minecart has contents).
 #include "internal.hpp"
+#include "tripwire.hpp"
 #include <array>
 #include <optional>
 #include <vector>
@@ -262,6 +263,7 @@ bool signal_source(BlockState s) {
     case BlockType::daylight_detector: case BlockType::lectern:
         return true;
     case BlockType::rail: return s.variant() == static_cast<std::uint8_t>(RailKind::detector);
+    case BlockType::other: return lightning_rod(s);
     case BlockType::chest: return s.variant() == 1; // trapped
     default: return false;
     }
@@ -276,8 +278,8 @@ bool cart_on(RuleContext& ctx, BlockPos pos) {
     return false;
 }
 
-void check_detector(RuleContext& ctx, BlockPos pos, BlockState s) {
-    const bool pressed = cart_on(ctx, pos);
+void check_detector(RuleContext& ctx, BlockPos pos, BlockState s, bool crossing = false) {
+    const bool pressed = crossing || cart_on(ctx, pos);
     if (pressed != s.flag()) {
         const auto next = s.with_flag(pressed);
         set_block(ctx, pos, next);
@@ -302,7 +304,8 @@ void check_power(RuleContext& ctx, BlockPos pos, BlockState s) {
 void update_rail(RuleContext& ctx, BlockPos pos, BlockState s, std::optional<BlockState> cause) {
     switch (static_cast<RailKind>(s.variant())) {
     case RailKind::rail:
-        if (cause && signal_source(*cause) && Track(ctx, pos).potential_sides() == 3) Track(ctx, pos).place(has_neighbor_signal(ctx, pos), false);
+        if (cause && (signal_source(*cause) || (ctx.bundle().rules->id == contracts::portal_rules && hooks::hook(*cause))) &&
+            Track(ctx, pos).potential_sides() == 3) Track(ctx, pos).place(has_neighbor_signal(ctx, pos), false);
         break;
     case RailKind::powered: case RailKind::activator: check_power(ctx, pos, s); break;
     case RailKind::detector: break;
@@ -326,6 +329,11 @@ void rail_placed(RuleContext& ctx, BlockPos pos) {
     const auto s = ctx.block(pos);
     if (is_rail(s) && !curves(s)) rail_neighbor_changed(ctx, pos, std::nullopt);
     if (const auto now = ctx.block(pos); is_detector(now)) check_detector(ctx, pos, now);
+}
+
+void detector_crossed(RuleContext& ctx, BlockPos pos) {
+    const auto s = ctx.block(pos);
+    if (is_detector(s) && !s.flag()) check_detector(ctx, pos, s, true);
 }
 
 void detector_entity_inside(RuleContext& ctx, BlockPos pos, BlockState s) {

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/contracts/commands.hpp>
 #include "wire_ids.hpp"
+#include "../server/common_payload.hpp"
 #include <circuit/protocol/content.hpp>
+#include <circuit/gameplay/items.hpp>
 #include <algorithm>
 #include <cmath>
 #include <format>
@@ -15,6 +17,20 @@ using protocol::Writer;
 namespace nbt = protocol::nbt;
 
 namespace {
+// A creative update and a legacy click prediction describe the same stack.
+// Preserve an explicit zero or an over-limit value until the next wear.
+std::optional<WireStack> projected_stack(std::int32_t version, std::int32_t item,
+                                         std::int32_t count, protocol::WirePatch patch) {
+    if (!patch.damage) return WireStack{item, count, 0, std::move(patch.rest)};
+    const auto* tables = protocol::ContentTables::for_protocol(version);
+    const auto name = tables ? tables->item_name(item) : std::nullopt;
+    const auto mapped = name ? gameplay::items::by_name(*name) : std::nullopt;
+    if (!mapped) return {};
+    contracts::ItemStack stack{*mapped, 1, 0, std::move(patch.rest)};
+    if (!gameplay::items::assign_damage(stack, version, patch.damage)) return {};
+    return WireStack{item, count, stack.damage, std::move(stack.components)};
+}
+
 template <class T>
 std::expected<std::optional<Intent>, CodecError> done(T value) {
     return std::optional<Intent>{Intent{std::move(value)}};
@@ -26,6 +42,34 @@ std::expected<std::optional<Intent>, CodecError> done(T value) {
 
 std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t id, protocol::Reader& r) const {
     const auto& i = *id_;
+    if (id == i.sb_payload) {
+        if (const auto result = common::payload(r); !result) return std::unexpected(result.error());
+        return std::nullopt;
+    }
+    if (id >= 0 && id == i.sb_dialog_action) {
+        // No plugin consumes the action in a standalone world.
+        if (const auto result = common::click(r); !result) return std::unexpected(result.error());
+        return std::nullopt;
+    }
+    if (id == i.sb_cookie) {
+        if (const auto result = common::cookie(r); !result) return std::unexpected(result.error());
+        // Unsolicited replies are never player commands.
+        return std::unexpected(CodecError::malformed);
+    }
+    if (id == i.sb_move_vehicle) {
+        TRY(x, r.f64());
+        TRY(y, r.f64());
+        TRY(z, r.f64());
+        TRY(yaw, r.f32());
+        TRY(pitch, r.f32());
+        TRY(ground, r.boolean());
+        return done(intent::MoveVehicle{{*x, *y, *z}, *yaw, *pitch, *ground});
+    }
+    if (id == i.sb_paddle_boat) {
+        TRY(left, r.boolean());
+        TRY(right, r.boolean());
+        return done(intent::PaddleBoat{*left, *right});
+    }
     if (id == i.sb_accept_teleportation) {
         TRY(t, r.varint());
         return done(intent::ConfirmTeleport{*t});
@@ -90,10 +134,22 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
                 c.refused = patch.error();
                 return done(std::move(c)); // the rest of the packet is not read
             }
-            c.damage = patch->damage.value_or(0);
-            c.components = std::move(patch->rest);
+            auto stack = projected_stack(protocol_, *it, *count, std::move(*patch));
+            if (!stack) {
+                c.refused = "unrepresentable item damage";
+                return done(std::move(c));
+            }
+            c.damage = stack->damage;
+            c.components = std::move(stack->components);
         }
         return done(std::move(c));
+    }
+    if (id == i.sb_bundle_item_selected) {
+        TRY(slot, r.varint());
+        TRY(index, r.varint());
+        if (*slot < 0 || *slot >= 90 || *index < -1 || *index >= 256 || r.remaining())
+            return std::unexpected(CodecError::malformed);
+        return done(intent::BundleSelection{*slot, *index});
     }
     if (id == i.sb_container_click) {
         // Window, state id, slot, button and click type, then the slots the
@@ -142,7 +198,9 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
             if (!item) return std::nullopt;
             auto patch = components_->read(r, components_ctx_);
             if (!patch) return std::nullopt; // refused components leave the rest unreadable
-            return std::optional<WireStack>{WireStack{*item, *count, patch->damage.value_or(0), std::move(patch->rest)}};
+            auto stack = projected_stack(protocol_, *item, *count, std::move(*patch));
+            if (!stack) return std::nullopt;
+            return stack;
         };
         const auto n = r.varint();
         if (!n || *n < 0 || *n > 128) {
@@ -220,6 +278,10 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         TRY(button, r.varint());
         return done(intent::ContainerButton{*window, *button});
     }
+    if (id == i.sb_select_trade) {
+        TRY(index, r.varint());
+        return done(intent::SelectTrade{*index});
+    }
     if (id == i.sb_rename_item) {
         TRY(name, r.string(32767));
         return done(intent::RenameItem{std::move(*name)});
@@ -235,12 +297,43 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         }
         return done(std::move(b));
     }
+    if (id == i.sb_seen_advancements) {
+        TRY(action, r.varint());
+        if (*action == 1) return done(intent::AdvancementTab{});
+        if (*action != 0) return std::unexpected(CodecError::malformed);
+        TRY(tab, r.string(32767));
+        return done(intent::AdvancementTab{std::move(*tab)});
+    }
     if (id == i.sb_recipe_book_seen_recipe) {
         TRY(display, r.varint());
         return done(intent::RecipeSeen{*display});
     }
     // A book's edit: at most 100 pages of 1024 UTF-16 code units and a title
     // of 32; more fails to decode, and the connection closes (client/books).
+    if (id == i.sb_command_minecart) {
+        TRY(cart, r.varint());
+        TRY(command, r.string(32767));
+        TRY(track, r.boolean());
+        return done(intent::CommandBlock{{}, 0, std::move(*command), static_cast<std::uint8_t>(*track), *cart});
+    }
+    if (id == i.sb_command_block) {
+        TRY(pos, r.position());
+        TRY(command, r.string(32767));
+        TRY(mode, r.varint());
+        TRY(flags, r.u8());
+        if (*mode < 0 || *mode > 2 || *flags > 7) return std::unexpected(CodecError::malformed);
+        return done(intent::CommandBlock{*pos, *mode, std::move(*command), *flags});
+    }
+    if (id == i.sb_sign_update) {
+        TRY(pos, r.position());
+        TRY(front, r.boolean());
+        intent::SignUpdate edit{*pos, *front};
+        for (auto& line : edit.lines) {
+            TRY(text, r.string(384));
+            line = std::move(*text);
+        }
+        return done(std::move(edit));
+    }
     if (id == i.sb_edit_book) {
         TRY(hand, r.varint());
         TRY(count, r.varint());
@@ -277,54 +370,27 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
     }
     if (id == i.sb_chat_command || id == i.sb_chat_command_signed) {
         TRY(text, r.string(32767));
+        intent::Command command{std::move(*text)};
         if (id == i.sb_chat_command_signed) {
-            // Validate the entire payload before dispatching a local command.
-            // Signatures and the message chain remain unverified.
-            TRY(timestamp, r.i64());
-            TRY(salt, r.i64());
-            constexpr std::size_t signature_bytes = 256;
-            TRY(count, r.length(r.remaining(), 1 + signature_bytes));
-            for (std::size_t k = 0; k < *count; ++k) {
-                TRY(name, r.string());
-                TRY(signature, r.raw(signature_bytes));
-            }
-            TRY(messages, r.varint());
-            if (*messages < 0) return std::unexpected(CodecError::malformed);
-            TRY(acknowledged, r.raw(3));
-            if (protocol_ == 772) {
-                TRY(checksum, r.u8());
-            }
-            if (r.remaining()) return std::unexpected(CodecError::malformed);
+            TRY(envelope, signed_chat::read_envelope(r, true, protocol_ == 772));
+            command.envelope = std::make_shared<signed_chat::Envelope>(std::move(*envelope));
         }
-        return done(intent::Command{std::move(*text)});
+        return done(std::move(command));
     }
     if (id == i.sb_chat) {
         TRY(text, r.string(256));
-        TRY(timestamp, r.i64());
-        TRY(salt, r.i64());
-        TRY(signed_message, r.boolean());
-        if (*signed_message) {
-            TRY(signature, r.raw(256));
-        }
-        TRY(offset, r.varint());
-        if (*offset < 0) return std::unexpected(CodecError::malformed);
-        TRY(acknowledged, r.raw(3));
-        // No prior signatures on the offline path. Keep an invalid
-        // acknowledgement distinct from a structurally malformed packet.
-        bool empty = *offset == 0 && std::ranges::all_of(*acknowledged, [](std::byte b) { return b == std::byte{}; });
-        if (protocol_ == 772) {
-            TRY(checksum, r.u8());
-            empty = empty && (*checksum == 0 || *checksum == 1);
-        }
-        if (r.remaining()) return std::unexpected(CodecError::malformed);
-        return done(intent::Chat{std::move(*text), *signed_message, empty});
+        TRY(envelope, signed_chat::read_envelope(r, false, protocol_ == 772));
+        const auto& ack = envelope->ack;
+        const bool empty = !ack.offset && !ack.mask && (ack.checksum == 0 || ack.checksum == 1);
+        return done(intent::Chat{std::move(*text), bool(envelope->signature), empty,
+            std::make_shared<signed_chat::Envelope>(std::move(*envelope))});
     }
     if (id == i.sb_player_input) {
         // The shift key sneaks from protocol 770 on; 769 takes it from the
         // player command (client/spectators: its server ignores this one's).
         TRY(flags, r.u8());
-        if (protocol_ < 770) return std::optional<Intent>{};
-        return done(intent::Sneak{(*flags & 0x20) != 0});
+        return done(intent::Sneak{protocol_ >= 770 && (*flags & 0x20) != 0,
+                                  static_cast<std::uint8_t>(*flags & 15)});
     }
     if (id == i.sb_player_abilities) {
         TRY(flags, r.u8());
@@ -336,12 +402,18 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         TRY(entity, r.varint());
         TRY(action, r.varint());
         TRY(boost, r.varint());
-        (void)boost;
         if (protocol_ < 770 && (*action == 0 || *action == 1)) return done(intent::Sneak{*action == 0});
         const std::int32_t start = protocol_ >= 770 ? 1 : 3;
         if (*action == start - 1) return done(intent::Wake{});
         if (*action == start) return done(intent::Sprint{true});
         if (*action == start + 1) return done(intent::Sprint{false});
+        if (*action == start + 2) {
+            if (*boost < 0 || *boost > 100) return std::unexpected(CodecError::malformed);
+            return done(intent::MountJump{static_cast<std::uint8_t>(*boost), false});
+        }
+        if (*action == start + 3) return done(intent::MountJump{0, true});
+        if (*action == start + 4) return done(intent::VehicleInventory{});
+        if (*action == start + 5) return done(intent::Glide{});
         return std::optional<Intent>{};
     }
     if (id == i.sb_player_loaded) return done(intent::Loaded{});

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "spatial_density.hpp"
 #include "density_json.hpp"
+#include "island_density.hpp"
 #include "terrain_noise.hpp"
 #include <circuit/protocol/codec.hpp>
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <memory>
 #include <stdexcept>
@@ -35,7 +37,7 @@ double interpolate(double a, double b, double t) {
 }
 
 enum class Op {
-    value, gradient, blended, noise, rarity_one, rarity_two, shifted, offset, offset_a, offset_b, grid, flat, clamp, choice, spline,
+    value, gradient, blended, islands, noise, rarity_one, rarity_two, shifted, offset, offset_a, offset_b, grid, flat, clamp, choice, spline,
     add, multiply, minimum, maximum, abs, square, cube, half, quarter, squeeze
 };
 
@@ -128,6 +130,7 @@ struct SpatialDensity::Plan {
     std::vector<Step> steps;
     std::vector<TerrainNoise> noises;
     std::unique_ptr<BlendedNoise> terrain;
+    std::unique_ptr<IslandDensity> islands;
     std::vector<BlendedNoise::Parameters> blends;
     std::vector<Curve> curves;
     std::vector<int> corners, blocks, grids, plane, tiles;
@@ -174,13 +177,22 @@ struct SpatialDensity::Plan {
         }
     }
 
-    double value(const Step& e, Position p, const std::vector<double>& r) const {
+    // Preserve an absent distant island value through its enclosing
+    // arithmetic. Convert to an empty density only at the sampling edge,
+    // so a positive Y offset cannot create stone in the gap.
+    double resolved(double density) const noexcept {
+        return islands && std::isnan(density) ? -1. : density;
+    }
+
+    double value(const Step& e, Position p, const std::vector<double>& r, IslandDensity::Window* window = nullptr) const {
         switch (e.op) {
         case Op::value: return e.low;
         case Op::gradient:
             if (p.y < e.from) return e.low;
             if (p.y > e.to) return e.high;
             return interpolate(e.low, e.high, (p.y - e.from) / (e.to - e.from));
+        case Op::islands:
+            return window ? window->sample(*islands, p.x, p.z) : islands->sample(p.x, p.z);
         case Op::blended: return terrain->sample(p.x, p.y, p.z, blends[e.resource]);
         case Op::noise: return noises[e.resource].sample(p.x * e.low, p.y * e.high, p.z * e.low);
         case Op::rarity_one:
@@ -190,19 +202,23 @@ struct SpatialDensity::Plan {
             return std::abs(value) * scale;
         }
         case Op::shifted:
+            // An island gap is never a noise coordinate.
+            if (std::isnan(r[e.a]) || std::isnan(r[e.b]) || std::isnan(r[e.c])) return r[e.a] + r[e.b] + r[e.c];
             return noises[e.resource].sample(p.x * e.low + r[e.a], p.y * e.high + r[e.b], p.z * e.low + r[e.c]);
         case Op::offset: return 4. * noises[e.resource].sample(p.x * .25, p.y * .25, p.z * .25);
         case Op::offset_a: return 4. * noises[e.resource].sample(p.x * .25, 0., p.z * .25);
         case Op::offset_b: return 4. * noises[e.resource].sample(p.z * .25, p.x * .25, 0.);
         case Op::flat:
         case Op::grid: return r[e.a];
-        case Op::spline: return curves[e.resource].sample(static_cast<float>(r[e.a]), r);
+        case Op::spline:
+            if (std::isnan(r[e.a])) return r[e.a];
+            return curves[e.resource].sample(static_cast<float>(r[e.a]), r);
         case Op::clamp: return std::clamp(r[e.a], e.low, e.high);
         case Op::choice: return r[e.a] >= e.low && r[e.a] < e.high ? r[e.b] : r[e.c];
         case Op::add: return r[e.a] + r[e.b];
         case Op::multiply: return r[e.a] * r[e.b];
-        case Op::minimum: return std::min(r[e.a], r[e.b]);
-        case Op::maximum: return std::max(r[e.a], r[e.b]);
+        case Op::minimum: return std::isnan(r[e.b]) ? r[e.b] : std::min(r[e.a], r[e.b]);
+        case Op::maximum: return std::isnan(r[e.b]) ? r[e.b] : std::max(r[e.a], r[e.b]);
         case Op::abs: return std::abs(r[e.a]);
         case Op::square: return r[e.a] * r[e.a];
         case Op::cube: return r[e.a] * r[e.a] * r[e.a];
@@ -226,6 +242,7 @@ struct SpatialDensity::Plan {
         // Round the window out to whole noise cells before sampling.
         const int pad = margin ? width : 0;
         const int extent = 16 + 2 * pad;
+        IslandDensity::Window window;
         std::vector<Grid> samples;
         std::vector<double> registers(steps.size());
         // A flat cache samples the argument at the lower X and Z edge
@@ -237,7 +254,7 @@ struct SpatialDensity::Plan {
             sheet.reserve(across * across * tiles.size());
             for (int z = 0; z <= extent; z += 4) for (int x = 0; x <= extent; x += 4) {
                 const Position at{origin.x + x - pad, 0, origin.z + z - pad};
-                for (int i : plane) registers[i] = value(steps[i], at, registers);
+                for (int i : plane) registers[i] = value(steps[i], at, registers, &window);
                 for (int i : tiles) sheet.push_back(registers[i]);
             }
         }
@@ -253,7 +270,7 @@ struct SpatialDensity::Plan {
                     const Position at{origin.x + x - pad, origin.y + y, origin.z + z - pad};
                     for (int i : corners) {
                         if (y && steps[i].constant_y) continue;
-                        registers[i] = value(steps[i], at, registers);
+                        registers[i] = value(steps[i], at, registers, &window);
                     }
                     for (int i : grids) {
                         auto& grid = samples[steps[i].resource];
@@ -273,9 +290,9 @@ struct SpatialDensity::Plan {
                     if (y && step.constant_y) continue;
                     registers[i] = step.op == Op::grid
                         ? samples[step.resource].at(x + pad - margin, y, z + pad - margin)
-                        : value(step, at, registers);
+                        : value(step, at, registers, &window);
                 }
-                out[(y / stride * side + z / stride) * side + x / stride] = registers[root];
+                out[(y / stride * side + z / stride) * side + x / stride] = resolved(registers[root]);
             }
         }
         return out;
@@ -287,7 +304,9 @@ struct SpatialDensity::Plan::Builder {
     const Definitions& functions;
     const Definitions& resources;
     std::int64_t seed;
+    NoiseRandom random;
     std::map<std::string, int> references{}, fields{};
+    std::map<std::uint64_t, int> literals{};
     std::size_t remaining{2048}, bytes{2 * 1024 * 1024};
 
     Json parse(const Definitions& defs, const std::string& key) {
@@ -304,7 +323,7 @@ struct SpatialDensity::Plan::Builder {
         auto [it, fresh] = fields.try_emplace(key, static_cast<int>(plan.noises.size()));
         if (fresh) {
             if (plan.noises.size() >= 32) unsupported("noise count");
-            auto entry = TerrainNoise::compile(seed, key, parse(resources, key));
+            auto entry = TerrainNoise::compile(seed, key, parse(resources, key), random);
             if (!entry) throw std::invalid_argument(entry.error());
             plan.noises.push_back(std::move(*entry));
         }
@@ -312,6 +331,13 @@ struct SpatialDensity::Plan::Builder {
     }
 
     int emit(Step step) {
+        // Large spline tables often reuse the same ordinates. Preserve
+        // signed zero and compare only after any conversion to float.
+        if (step.op == Op::value) {
+            const auto [it, fresh] = literals.try_emplace(std::bit_cast<std::uint64_t>(step.low),
+                                                          static_cast<int>(plan.steps.size()));
+            if (!fresh) return it->second;
+        }
         // Reject unsafe combinations before any chunk is requested.
         // The bounds also keep all shifted coordinates in sampling range.
         if (!(step.bound <= 1e10) || plan.steps.size() >= 512) unsupported("density range or size");
@@ -412,13 +438,18 @@ struct SpatialDensity::Plan::Builder {
             step.constant_y = false;
             return emit(step);
         }
+        if (kind == "minecraft:end_islands") {
+            size(1);
+            if (!plan.islands) plan.islands = std::make_unique<IslandDensity>(seed);
+            return emit({.op = Op::islands, .bound = .84375});
+        }
         if (kind == "minecraft:old_blended_noise") {
             size(6);
             const BlendedNoise::Parameters scales{
                 number(obj, "xz_scale", .001, 1000.), number(obj, "y_scale", .001, 1000.),
                 number(obj, "xz_factor", .001, 1000.), number(obj, "y_factor", .001, 1000.),
                 number(obj, "smear_scale_multiplier", 1., 8.)};
-            if (!plan.terrain) plan.terrain = std::make_unique<BlendedNoise>(seed);
+            if (!plan.terrain) plan.terrain = std::make_unique<BlendedNoise>(seed, random);
             step.op = Op::blended;
             step.resource = static_cast<int>(plan.blends.size());
             plan.blends.push_back(scales);
@@ -443,8 +474,10 @@ struct SpatialDensity::Plan::Builder {
             size(shifted ? 7 : 4);
             step.op = shifted ? Op::shifted : Op::noise;
             step.resource = noise(field(obj, "noise"));
-            step.low = number(obj, "xz_scale", -1024, 1024);
-            step.high = number(obj, "y_scale", -1024, 1024);
+            // Noise coordinates are wrapped inside every octave before flooring.
+            // High frequencies occur in narrow density transitions.
+            step.low = scalar("xz_scale");
+            step.high = scalar("y_scale");
             if (shifted) {
                 step.a = input("shift_x");
                 step.b = input("shift_y");
@@ -534,7 +567,7 @@ struct SpatialDensity::Plan::Builder {
 
 std::expected<SpatialDensity, std::string> SpatialDensity::compile(
     const auth::Json& expression, const Definitions& functions, const Definitions& noises,
-    std::int64_t seed, contracts::WorldShape shape, int cell_width, int cell_height) {
+    std::int64_t seed, contracts::WorldShape shape, int cell_width, int cell_height, NoiseRandom mode) {
     try {
         if (cell_width < 4 || cell_width > 16 || 16 % cell_width ||
             cell_height < 4 || cell_height > 16 || cell_height % 4 ||
@@ -543,7 +576,7 @@ std::expected<SpatialDensity, std::string> SpatialDensity::compile(
             shape.height % cell_height || shape.min_y % cell_height)
             unsupported("spatial cell dimensions");
         auto plan = std::make_shared<Plan>(shape, cell_width, cell_height);
-        Plan::Builder compiler{*plan, functions, noises, seed};
+        Plan::Builder compiler{*plan, functions, noises, seed, mode};
         plan->root = compiler.expression(expression);
         plan->schedule();
         return SpatialDensity{std::move(plan)};
@@ -552,10 +585,36 @@ std::expected<SpatialDensity, std::string> SpatialDensity::compile(
     }
 }
 
+bool SpatialDensity::direct_quart() const noexcept { return plan_->grids.empty(); }
+
 bool SpatialDensity::uses_noise() const noexcept {
-    return plan_->terrain || !plan_->noises.empty();
+    return plan_->terrain || plan_->islands || !plan_->noises.empty();
 }
 
+double SpatialDensity::point(int x, int y, int z, std::vector<double>& work) const {
+    // External samplers query the function directly, outside a noise
+    // interpolation cell. A flat cache still belongs to its 4x4 tile.
+    const auto& plan = *plan_;
+    work.resize(plan.steps.size());
+    if (!plan.tiles.empty()) {
+        const Position corner{x & ~3, 0, z & ~3};
+        for (int i : plan.plane) work[i] = plan.value(plan.steps[i], corner, work);
+    }
+    for (int i = 0; i <= plan.root; ++i) {
+        const auto& step = plan.steps[i];
+        if (step.op != Op::flat) work[i] = plan.value(step, {x, y, z}, work);
+    }
+    const auto result = plan.resolved(work[plan.root]);
+    if (!std::isfinite(result)) throw std::invalid_argument("non-finite point density");
+    return result;
+}
+
+std::optional<int> SpatialDensity::preliminary_height(int x, int z, std::vector<double>& work) const {
+    const int bottom = plan_->shape.min_y;
+    for (int y = bottom + plan_->shape.height; y >= bottom; y -= plan_->height)
+        if (point(x & ~3, y, z & ~3, work) > 25. / 64.) return y;
+    return {};
+}
 PreliminarySurface SpatialDensity::preliminary_surface(contracts::ChunkPos pos) const {
     constexpr auto limit = contracts::world_border / 16;
     if (pos.x < -limit || pos.x >= limit || pos.z < -limit || pos.z >= limit)

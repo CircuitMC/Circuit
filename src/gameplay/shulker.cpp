@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "explorer_chart.hpp"
 // Shulker boxes as both official servers run them (shulker_boxes;
 // client/shulker; minecraft.wiki "Shulker Box"):
 // - 27 slots that take everything but shulker boxes, from players' windows
@@ -12,6 +13,7 @@
 //   itself that keeps its contents (the container component) and its name;
 //   placed, such an item gives them back.
 #include "internal.hpp"
+#include <circuit/gameplay/bonus_chest.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <algorithm>
 #include <array>
@@ -45,7 +47,14 @@ ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s) {
     const auto* data = ctx.data();
     if (!be || !data || !data->with_container) return box;
     // Its name and other components, and its contents.
-    if (const auto patch = data->with_container(be->components, be->slots)) box.components = *patch;
+    LootCharts charts;
+    RewardContext env;
+    if (be->loot) charts.bind(env, ctx, pos);
+    const auto loot = be->loot ? bonus_contents(data, be->loot, be->slots.size(), &env) : std::vector<ItemStack>{};
+    if (const auto patch = data->with_container(be->components, be->loot ? loot : be->slots)) {
+        charts.publish(ctx);
+        box.components = *patch;
+    }
     return box;
 }
 
@@ -54,9 +63,15 @@ bool shulker_keeps_contents(RuleContext& ctx) {
     return data && data->with_container;
 }
 
+bool has_block_payload(const contracts::ComponentPatch& patch) noexcept {
+    if (patch.empty()) return false;
+    const auto id = patch.protocol() == 769 ? 49 : 51;
+    return std::ranges::any_of(patch.added(), [id](const auto& component) { return component.type == id; });
+}
+
 // Finish both projections before committing the placement. A command can
-// supply more slots than fit in a box, including gaps before the last item.
-std::optional<ShulkerContents> prepare_shulker_box(RuleContext& ctx, const ItemStack& item) {
+// supply more slots than fit in the destination, including leading gaps.
+std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemStack& item, BlockType kind) {
     const auto* data = ctx.data();
     const bool legacy = ctx.bundle().rules->id != contracts::portal_rules;
     if (!data || !data->container_of || !data->with_container) return std::nullopt;
@@ -65,18 +80,22 @@ std::optional<ShulkerContents> prepare_shulker_box(RuleContext& ctx, const ItemS
         if (!legacy) return std::nullopt;
         slots.emplace();
     }
-    constexpr auto capacity = container_size(BlockType::shulker_box);
+    const auto capacity = container_size(kind);
     if (slots->size() > capacity) {
         if (!legacy && !std::ranges::all_of(slots->begin() + capacity, slots->end(), &ItemStack::empty))
             return std::nullopt;
         slots->resize(capacity);
     }
     auto rest = data->with_container(item.components, {});
-    if (!rest && !legacy) return std::nullopt;
-    return ShulkerContents{std::move(*slots), std::move(rest).value_or(contracts::ComponentPatch{})};
+    if (!legacy) {
+        if (!rest) return std::nullopt;
+        if (data->placed_container) rest = data->placed_container(*rest);
+        if (!rest || has_block_payload(*rest)) return std::nullopt;
+    }
+    return ContainerContents{std::move(*slots), std::move(rest).value_or(contracts::ComponentPatch{})};
 }
 
-void fill_shulker_box(RuleContext& ctx, BlockPos pos, const ShulkerContents& contents) {
+void fill_container(RuleContext& ctx, BlockPos pos, const ContainerContents& contents) {
     auto* be = ctx.block_entity(pos);
     if (!be) return;
     std::ranges::copy(contents.slots, be->slots.begin());
