@@ -271,7 +271,7 @@ CIRCUIT_TEST("Anvil fixed animals reject unsupported fields as a whole before as
         else reject("fall_distance", Tag::double_(-1.));
         reject("Passengers", Tag::list(TagType::compound));
         reject("variant", Tag::string("minecraft:missing"));
-        if (bundle.protocol == 769) reject("Saddle", Tag::boolean(true));
+        if (bundle.protocol == 769) reject("Saddle", Tag::byte(2));
         else reject("equipment", Tag::compound());
     }
 }

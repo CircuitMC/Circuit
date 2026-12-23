@@ -3365,7 +3365,7 @@ private:
                     const auto& record = carrier ? *carrier : e;
                     auto marker = locator::read(record, bundle_.protocol, false);
                     if (!marker) {
-                        unsupported("invalid locator on " + id);
+                        unsupported("entity " + id);
                         continue;
                     }
                     if (auto animal = read_animal(content_, marker->body(record), body)) {
