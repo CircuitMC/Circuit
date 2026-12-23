@@ -144,6 +144,7 @@ private:
     // One level's state: plain global containers, as the serial order sees them.
     struct Level {
         gameplay::ColumnAccess access;
+        std::set<contracts::ChunkPos> raised;
         std::map<contracts::ChunkPos, ChunkInfo> chunks;
         gameplay::PendingStructures pending_structures;
         std::size_t pending_bytes{};
@@ -178,7 +179,7 @@ private:
         [[nodiscard]] bool resumed(contracts::ChunkPos chunk, contracts::Tick now) const;
     };
 
-    void apply_levels(contracts::DimensionId level);
+    void apply_levels(contracts::DimensionId level, bool regular = false);
     void set_column_levels(contracts::DimensionId, contracts::ChunkPos, gameplay::ChunkLevels, bool temporary,
                            gameplay::StructureBirth* = nullptr);
     // Light as a tick sees it (gameplay::RuleContext::light), computed from

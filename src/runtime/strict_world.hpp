@@ -51,6 +51,9 @@ struct StrictLevel {
     bool tickets_changed{true};
     std::vector<ChunkPos> command_writes;
     std::vector<ChunkPos> temporary_borders;
+    // Columns whose entities started ticking in this tick's chunk stage.
+    // The entities already in them take their first turn in the next tick.
+    std::set<ChunkPos> raised;
     std::optional<std::vector<ChunkPos>> random_order;
     std::set<ChunkPos> entity_columns, block_entity_columns;
     void update_activity(ChunkPos pos);

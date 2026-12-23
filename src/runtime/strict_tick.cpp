@@ -273,6 +273,12 @@ void StrictWorld::update_levels(std::span<const gameplay::Ticket> before, bool a
     gameplay::ColumnAccess access;
     if (live_columns && !arriving && !affected.empty()) {
         for (const auto& e : lv.store.stepped()) access.entity(e, previous.time);
+        std::vector<std::pair<std::uint64_t, BlockPos>> hoppers;
+        for (const auto c : lv.block_entity_columns)
+            for (const auto& [pos, be] : lv.store.payload(c)->block_entities)
+                if (be->kind == BlockType::hopper) hoppers.emplace_back(be->order, pos);
+        std::ranges::sort(hoppers);
+        for (const auto& [index, pos] : hoppers) access.hopper(pos, *lv.find(pos), previous.time);
         for (auto pos : lv.command_writes) access.write(pos);
     }
     // Coordinate order interleaves departures, status changes and arrivals.
@@ -282,6 +288,11 @@ void StrictWorld::update_levels(std::span<const gameplay::Ticket> before, bool a
             lv.temporary_borders.push_back(pos);
             lv.tickets_changed = true;
         }
+        // Entities that stood in a column with ticking blocks only start a
+        // tick later. A rise from border level has no recording.
+        if (const auto prior = lv.loaded.find(pos); live_columns && !arriving && prior != lv.loaded.end() &&
+            prior->second.simulation == 32 && gameplay::entity_ticking(target.simulation))
+            lv.raised.insert(pos);
         set_column_levels(pos, target, false);
     }
 }
@@ -542,7 +553,7 @@ void StrictWorld::tick_entities() {
     auto& lv = active();
     std::vector<EntityId> order;
     for (auto pos : lv.entity_columns) {
-        if (!lv.runs(pos, header.time, true)) continue;
+        if (!lv.runs(pos, header.time, true) || lv.raised.contains(pos)) continue;
         for (const auto& e : lv.store.payload(pos)->entities)
             if (!e->returns) order.push_back(e->id);
     }
@@ -678,6 +689,7 @@ void StrictWorld::begin_tick(const ChangeFeed& changes) {
     }
     for (auto id : contracts::level_order) {
         auto& lv = level(id);
+        lv.raised.clear();
         lv.store.begin_tick();
         lv.store.resume(header.time);
     }

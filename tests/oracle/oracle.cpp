@@ -1066,6 +1066,10 @@ void Oracle::start() {
         for (auto& lv : levels_) {
             lv.access = {};
             for (const auto& [id, e] : lv.entities) lv.access.entity(e, time_);
+            std::map<std::uint64_t, BlockPos> hoppers;
+            for (const auto& [pos, be] : lv.block_entities)
+                if (block_ticking(lv.simulation(contracts::chunk_of(pos)))) hoppers.emplace(be.order, pos);
+            for (const auto& [index, pos] : hoppers) lv.access.hopper(pos, lv.block_entities.at(pos), time_);
         }
     }
     ++time_;
@@ -1363,7 +1367,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         ctx_->begin_root(Phase::chunks, 0);
         tickets_.expire(time_, level);
         if (level == DimensionId::the_end) gameplay::detail::arena::refresh(*ctx_, tickets_);
-        apply_levels(level);
+        apply_levels(level, true);
         if (auto queue = resumed.find(level); queue != resumed.end()) {
             auto& lv = at(level);
             lv.last_active = time_;
@@ -1721,7 +1725,8 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
     }
 }
 
-void Oracle::apply_levels(DimensionId level) {
+void Oracle::apply_levels(DimensionId level, bool regular) {
+    if (regular) at(level).raised.clear();
     const auto desired = tickets_.levels(level);
     std::set<contracts::ChunkKey> keys;
     for (const auto& [c, info] : at(level).chunks)
@@ -1733,6 +1738,10 @@ void Oracle::apply_levels(DimensionId level) {
         const auto it = desired.find(key);
         auto levels = it == desired.end() ? ChunkLevels{} : it->second;
         if (it == desired.end() && lv.access.holds(c)) levels = {33, 33};
+        // Entities that stood in a column with ticking blocks only start a tick later.
+        if (regular && live_columns_ && block_ticking(lv.simulation(c)) && !entity_ticking(lv.simulation(c)) &&
+            entity_ticking(levels.simulation))
+            lv.raised.insert(c);
         set_column_levels(key.dimension, c, levels, false);
     }
     // Entities a reload brought back return now, by column and old id, under
@@ -1905,7 +1914,8 @@ void Oracle::run_entities(DimensionId level) {
     std::vector<EntityId> ids;
     for (const auto& [id, e] : lv.entities) {
         const auto chunk = contracts::chunk_of(contracts::block_of(e.position));
-        if (e.returns == 0 && entity_ticking(lv.simulation(chunk)) && lv.resumed(chunk, time_)) ids.push_back(id);
+        if (e.returns == 0 && entity_ticking(lv.simulation(chunk)) && lv.resumed(chunk, time_) &&
+            !lv.raised.contains(chunk)) ids.push_back(id);
     }
     std::uint64_t slot{};
     bool return_ready = false;

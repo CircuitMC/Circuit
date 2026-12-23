@@ -13,13 +13,18 @@ namespace circuit::gameplay {
 // The two official servers agree on a four-column window: hitting a recent
 // column does not renew its place. On a miss, falling blocks and primed TNT
 // visit the column without keeping it. The other six kinds and writes keep
-// it accessible, at border level, through the next chunk stage.
+// it accessible, at border level, through the next chunk stage. A hopper
+// that looked for items in its last turn does so after the entities.
 class ColumnAccess {
 public:
     void entity(const EntityHeader& e, Tick completed) {
         if (!completed || e.last_tick != completed || e.returns) return;
         visit(contracts::chunk_of(contracts::block_of(e.position)),
               e.kind != EntityKind::falling_block && e.kind != EntityKind::primed_tnt);
+    }
+
+    void hopper(BlockPos pos, const BlockEntity& e, Tick completed) {
+        if (completed && e.kind == BlockType::hopper && e.ticked == completed) visit(contracts::chunk_of(pos), true);
     }
 
     void write(ChunkPos pos) { visit(pos, true); }
