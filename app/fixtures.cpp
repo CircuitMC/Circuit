@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "fixtures.hpp"
+#include "../src/server/fixture_commands.hpp"
 #include "../src/server/storage_edit.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/evidence/fixture_runner.hpp>
@@ -23,7 +24,7 @@
 namespace circuit::app {
 namespace {
 
-constexpr const char* usage = "usage: circuit-fixture [--vanilla-jar <jar>] [--data-pack <dir>]... <command>\n"
+constexpr const char* usage = "usage: circuit-fixture [--vanilla-jar <jar>] [--data-pack <dir>]... [--rules <id>|--live-rules] <command>\n"
                               "  --check-fixture <file> [--check-fixture <file> ...]\n"
                               "  --record-fixture <skeleton> --output <file>\n"
                               "  --diff-fixtures <first> <second> [--tolerance <blocks>]\n"
@@ -49,7 +50,8 @@ evidence::DataSource data_source(const data::PackOptions& packs) {
     };
 }
 
-int check_fixtures(const std::vector<std::string>& paths, const evidence::ExecutorFactory& executor) {
+int check_fixtures(const std::vector<std::string>& paths, const evidence::ExecutorFactory& executor,
+                   const evidence::FixtureOptions& options) {
     int status = 0;
     for (const auto& path : paths) {
         const auto parsed = evidence::parse_fixture(read_text(path));
@@ -58,7 +60,7 @@ int check_fixtures(const std::vector<std::string>& paths, const evidence::Execut
             status = 1;
             continue;
         }
-        const auto report = evidence::evaluate_fixture(*parsed, executor);
+        const auto report = evidence::evaluate_fixture(*parsed, executor, options);
         std::cout << std::format("{} {} [{}; {}] {}\n", evidence::outcome_name(report.outcome), path,
                                  evidence::source_name(parsed->source), parsed->game_version, report.detail);
         if (report.outcome == evidence::FixtureReport::Outcome::failed || report.outcome == evidence::FixtureReport::Outcome::invalid)
@@ -68,10 +70,11 @@ int check_fixtures(const std::vector<std::string>& paths, const evidence::Execut
     return status;
 }
 
-int record_fixture_file(const std::string& skeleton, const std::string& output, const evidence::ExecutorFactory& executor) {
+int record_fixture_file(const std::string& skeleton, const std::string& output, const evidence::ExecutorFactory& executor,
+                        const evidence::FixtureOptions& options) {
     const auto parsed = evidence::parse_fixture(read_text(skeleton));
     if (!parsed) throw std::runtime_error(std::format("{}:{}: {}", skeleton, parsed.error().line, parsed.error().message));
-    const auto recorded = evidence::record_fixture(*parsed, executor);
+    const auto recorded = evidence::record_fixture(*parsed, executor, options);
     if (!recorded) throw std::runtime_error(std::format("cannot record {}: {}", skeleton, recorded.error()));
     std::ofstream out(output, std::ios::binary | std::ios::trunc);
     out << evidence::write_fixture(*recorded);
@@ -124,7 +127,7 @@ int fixtures(int argc, char** argv, const runtime::EngineFactory& engine) {
     try {
         data::PackOptions packs;
         std::vector<std::string> checks;
-        std::string record, output, diff_first, diff_second, game_version = "java-1.21.8";
+        std::string record, output, diff_first, diff_second, rules, game_version = "java-1.21.8";
         std::optional<double> tolerance;
         std::string command;
         for (int i = 1; i < argc; ++i) {
@@ -160,6 +163,8 @@ int fixtures(int argc, char** argv, const runtime::EngineFactory& engine) {
             } else if (arg == "--game-version") game_version = value();
             else if (arg == "--vanilla-jar") packs.vanilla_jar = value();
             else if (arg == "--data-pack") packs.packs.emplace_back(value());
+            else if (arg == "--rules") rules = value();
+            else if (arg == "--live-rules") rules = contracts::portal_rules;
             else if (arg == "--workers") value();
             else if (arg == "--help" || arg == "-h") {
                 if (argc != 2) throw std::invalid_argument("use --help alone");
@@ -176,12 +181,13 @@ int fixtures(int argc, char** argv, const runtime::EngineFactory& engine) {
             return engine(bundle, seed, options, state);
         };
         const auto executor = evidence::engine_executor(configured, data_source(packs));
+        const evidence::FixtureOptions options{server::fixture_commands(), rules};
         if (!record.empty()) {
             if (output.empty()) throw std::invalid_argument("--record-fixture requires --output");
-            return record_fixture_file(record, output, executor);
+            return record_fixture_file(record, output, executor, options);
         }
         if (!diff_first.empty()) return diff_fixtures(diff_first, diff_second, tolerance.value_or(0));
-        if (!checks.empty()) return check_fixtures(checks, executor);
+        if (!checks.empty()) return check_fixtures(checks, executor, options);
         if (command == "--compatibility") return print_compatibility(game_version);
         std::cerr << usage;
         return 2;

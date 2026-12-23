@@ -306,12 +306,17 @@ std::optional<FixtureReport> enchant(Prepared& p, const FixtureExecutor& exec) {
     return std::nullopt;
 }
 
-std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_observations) {
+std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_observations, const FixtureOptions& options = {}) {
     Prepared p;
     const contracts::VersionBundle* found = nullptr;
     for (const auto& b : contracts::BundleRegistry::candidates())
         if (b.game_version == f.game_version && b.rules) found = &b;
     if (!found) return std::unexpected(report(Outcome::unsupported, std::format("no executable bundle for {}", f.game_version)));
+    if (!options.rules.empty()) {
+        const auto chosen = contracts::BundleRegistry::select_for_replay(found->id, options.rules);
+        if (!chosen) return std::unexpected(report(Outcome::unsupported, std::format("no rules {} for {}", options.rules, f.game_version)));
+        found = *chosen;
+    }
     p.mapping = ContentMapping::for_game_version(found->schema.content_release);
     if (!p.mapping) return std::unexpected(report(Outcome::unsupported, std::format("no content mapping for {}", f.game_version)));
     // Reject unknown game rules and non-default values without a model.
@@ -390,6 +395,8 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
     for (const auto& a : f.actions) {
         if (a.kind == Action::Kind::command) {
             auto bodies = forceload(a.command, forced, next_ticket);
+            if (!bodies && options.commands)
+                if (auto read = options.commands(p.bundle, a.command); !read.empty()) bodies = std::move(read);
             if (!bodies) return fail_line(a.line, bodies.error());
             for (auto& body : *bodies) {
                 if (const auto* rule = contracts::get_if<contracts::SetGameRule>(&body); rule && rule->name == "spawnChunkRadius") {
@@ -853,7 +860,11 @@ ExecutorFactory engine_executor(runtime::EngineFactory engine, DataSource data) 
         options.level_random_seed = 0;
         options.sequence_seed = 0;
         options.chunk_lifecycle = runtime::ChunkLifecycle::live;
-        auto made = engine(bundle, seed, options, nullptr);
+        // Later rule sets start from a world that names its entities.
+        gameplay::WorldDump fresh;
+        fresh.entity_namespace = entity::Uuid{0x636972637569742dULL, 0x66697874757265ULL};
+        fresh.next_entity_id = 1;
+        auto made = engine(bundle, seed, options, contracts::persistent_rules(bundle.rules->id) ? &fresh : nullptr);
         return std::make_unique<EngineExecutor>(std::move(made), options.data);
     };
 }
@@ -876,8 +887,8 @@ std::expected<FixtureInputs, std::string> fixture_inputs(const Fixture& f) {
     return FixtureInputs{prepared->bundle, prepared->inputs};
 }
 
-FixtureReport evaluate_fixture(const Fixture& f, const ExecutorFactory& factory) {
-    auto prepared = prepare(f, true);
+FixtureReport evaluate_fixture(const Fixture& f, const ExecutorFactory& factory, const FixtureOptions& options) {
+    auto prepared = prepare(f, true, options);
     if (!prepared) return prepared.error();
     const auto& p = *prepared;
     auto exec = factory(p.bundle, 0);
@@ -1101,8 +1112,8 @@ FixtureReport evaluate_fixture(const Fixture& f, const ExecutorFactory& factory)
     return {Outcome::passed, std::format("{} changes, {} probes and {} events matched", changes, probes, events), changes, probes, events};
 }
 
-std::expected<Fixture, std::string> record_fixture(const Fixture& skeleton, const ExecutorFactory& factory) {
-    auto prepared = prepare(skeleton, false);
+std::expected<Fixture, std::string> record_fixture(const Fixture& skeleton, const ExecutorFactory& factory, const FixtureOptions& options) {
+    auto prepared = prepare(skeleton, false, options);
     if (!prepared) return std::unexpected(prepared.error().detail);
     const auto& p = *prepared;
     auto out = skeleton;

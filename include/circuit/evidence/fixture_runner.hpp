@@ -75,12 +75,25 @@ std::expected<FixtureInputs, std::string> fixture_inputs(const Fixture& fixture)
 // fixtures and the server's command read it (absolute coordinates).
 std::expected<contracts::SummonEntity, std::string> parse_summon(const std::string& command);
 
-FixtureReport evaluate_fixture(const Fixture& fixture, const ExecutorFactory& executor);
+// Reads a command the fixture model above has no rule for, such as a summon
+// of any other entity with its data. Programs that link the server's command
+// parsers supply it; an empty result leaves the fixture unsupported.
+using CommandReader =
+    std::function<std::vector<contracts::CommandBody>(const contracts::VersionBundle& bundle, std::string_view command)>;
+// How to run a fixture: the parsers above, and the rule set (the default
+// bundle's when empty; the live server's is contracts::portal_rules).
+struct FixtureOptions {
+    CommandReader commands{};
+    std::string_view rules{};
+};
+
+FixtureReport evaluate_fixture(const Fixture& fixture, const ExecutorFactory& executor, const FixtureOptions& options = {});
 
 // Runs a fixture (usually a skeleton) and fills every observation from the
 // reference rules: all area changes when `changes` is enabled, and every block
 // and slot probe. The result's source is circuit_reference: it documents
 // Circuit's behavior and is never compatibility evidence.
-std::expected<Fixture, std::string> record_fixture(const Fixture& skeleton, const ExecutorFactory& executor);
+std::expected<Fixture, std::string> record_fixture(const Fixture& skeleton, const ExecutorFactory& executor,
+                                                   const FixtureOptions& options = {});
 
 } // namespace circuit::evidence
