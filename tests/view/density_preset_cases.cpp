@@ -93,7 +93,12 @@ CIRCUIT_TEST("density presets use the global fluid below sea level only on the s
         require(!make(), "a solid is not a default fluid");
         pack.replace(pack.settings, "minecraft:glass", "minecraft:water");
         pack.replace(pack.settings, R"("aquifers_enabled":false)", R"("aquifers_enabled":true)");
-        require(!make(), "never replace local aquifers by a global sea");
+        const auto local = make().value();
+        const auto filled = local->column({-3, 1});
+        require(local->palette()[filled[48 * 256]] == gameplay::blocks::water_source(),
+                "below the global line with no preliminary land surface");
+        pack.replace(pack.settings, R"("aquifers_enabled":true)", R"("aquifers_enabled":1)");
+        require(!make(), "a non-boolean is not an aquifer mode");
     }
 }
 
@@ -464,5 +469,158 @@ CIRCUIT_TEST("ore veins reject malformed router settings and preserve open cavit
         else require(false, "only paint and filler can remain with a closed gap");
     }
     require(iron && copper && surface, "the surface cannot overwrite existing vein stone");
+}
+
+CIRCUIT_TEST("surface temperature tracks the first cold block across signed columns and custom sea levels") {
+    struct Point { int cx, cz, xz, alpine, low, garden; };
+    // First cold Y, measured on both releases with all solid blocks up to Y=294.
+    constexpr Point samples[]{
+        {-515, 457, 8 * 16, 121, 89, 159}, {-1, 0, 15, 117, 86, 155},
+        {0, 0, 0, 121, 89, 159}, {0, 0, 1, 124, 93, 162}, {255, 0, 15, 123, 92, 161}, {256, 0, 0, 121, 90, 159}};
+    constexpr auto rule = R"({"type":"minecraft:condition","if_true":{"type":"minecraft:temperature"},
+        "then_run":{"type":"minecraft:block","result_state":{"Name":"minecraft:dirt"}}})";
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        for (int profile : {0, 1, 2}) {
+            DensityPack pack;
+            pack.replace(pack.plains, "0.55", profile == 0 ? "0.2" : profile == 1 ? "0.32" : "0.27");
+            if (profile != 1)
+                pack.replace(pack.settings, R"("sea_level":-64)", profile == 0 ? R"("sea_level":63)" : R"("sea_level":45)");
+            pack.replace(pack.settings, R"({"type":"minecraft:sequence","sequence":[]})", rule);
+            pack.files[pack.shape] = R"({"type":"minecraft:y_clamped_gradient","from_y":294,"to_y":295,"from_value":1,"to_value":-1})";
+            const auto data = read(b, pack);
+            require(!server::read_density_preset(b, data, "lab:hollow"), "a uniform layer cannot discard temperature noise");
+            const auto terrain = server::read_spatial_preset(b, data, "lab:hollow", 41, true).value();
+            for (const auto& pt : samples) {
+                const auto column = terrain->column({pt.cx, pt.cz});
+                const int first = profile == 0 ? pt.alpine : profile == 1 ? pt.low : pt.garden;
+                for (int y = -64; y < 320; ++y) {
+                    const auto cell = column[(y + 64) * 256 + pt.xz];
+                    require(cell == (y > 294 ? 0 : y < first ? 1 : 2), "rock, cold dirt, then air");
+                }
+            }
+            pack.replace(pack.settings, R"("type":"minecraft:temperature")", R"("type":"minecraft:temperature","extra":1)");
+            require(!server::read_spatial_preset(b, read(b, pack), "lab:hollow", 41, true), "no temperature rule fields");
+        }
+    }
+}
+
+CIRCUIT_TEST("surface temperature selects the local biome even when no rule mentions a biome id") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        DensityPack pack;
+        pack.files["data/minecraft/worldgen/biome/desert.json"] = pack.files[pack.plains];
+        pack.replace(pack.plains, "0.55", "0.2");
+        pack.replace(pack.preset, R"({"type":"minecraft:fixed","biome":"minecraft:plains"})",
+                     R"({"type":"minecraft:checkerboard","scale":0,"biomes":["minecraft:plains","minecraft:desert"]})");
+        pack.files[pack.shape] = R"({"type":"minecraft:y_clamped_gradient","from_y":120,"to_y":121,"from_value":1,"to_value":-1})";
+        pack.replace(pack.settings, R"({"type":"minecraft:sequence","sequence":[]})",
+                     R"({"type":"minecraft:condition","if_true":{"type":"minecraft:not","invert":{"type":"minecraft:temperature"}},
+                         "then_run":{"type":"minecraft:block","result_state":{"Name":"minecraft:dirt"}}})");
+        const auto terrain = server::read_spatial_preset(b, read(b, pack), "lab:hollow", 41, true).value();
+        const auto a = terrain->column({0, 0});
+        const auto b1 = terrain->column({1, 0});
+        constexpr auto sample = (120 + 64) * 256 + 8 * 16 + 8;
+        require(a[sample] == 1 && b1[sample] == 2 && a == terrain->column({0, 0}),
+                "adjacent column interiors select different temperatures regardless of query order");
+        pack.replace(pack.plains, R"("temperature":0.2)", R"("temperature":-0.5)");
+        pack.replace("data/minecraft/worldgen/biome/desert.json", "0.55", "2.0");
+        const auto extremes = server::read_spatial_preset(b, read(b, pack), "lab:hollow", 41, true).value();
+        const auto cold = extremes->column({0, 0});
+        const auto warm = extremes->column({1, 0});
+        for (int y = 0; y <= 184; ++y)
+            require(cold[y * 256 + 136] == 1 && warm[y * 256 + 136] == 2,
+                    "the biome determines the base temperature at and below the lapse boundary");
+    }
+}
+
+CIRCUIT_TEST("local aquifers preserve dry caverns, layered pools and shallow basins in either request order") {
+    // Independent block fingerprints from the initial, eight-tick and
+    // stopped columns on each release, Y first in each vertical stack.
+    constexpr std::array<contracts::ChunkPos, 10> chunks{{
+        {-515, 457}, {-514, 457}, {-1, -1}, {-1, 0}, {0, -1}, {0, 0}, {1, 0}, {255, 0}, {256, -1}, {256, 0}
+    }};
+    struct Profile {
+        std::int64_t seed;
+        const char* amount;
+        std::uint64_t fingerprint;
+        int sea;
+        bool short_cells;
+        bool basin{};
+        bool heated{};
+    };
+    constexpr Profile profiles[]{
+        {98123071921, "-1", 0xb4617f3ac2caff25ULL, 63, false},
+        {98123071921, "0.5", 0x54c30f77aaf254eaULL, 63, false},
+        {-72635, "0", 0x0a29b3976827c6caULL, 63, true, true},
+        {683997, "-1", 0xb4617f3ac2caff25ULL, -24, true},
+        {98123071921, R"({"type":"minecraft:y_clamped_gradient","from_y":-64,"to_y":96,"from_value":-1,"to_value":1})",
+         0xccf92de0493d749dULL, 63, false, false, true},
+        {33187293, "1", 0x2770a073678b472cULL, -61, true}
+    };
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_simulation(version);
+        for (const auto profile : profiles) {
+            DensityPack pack;
+            pack.replace(pack.settings, R"("aquifers_enabled":false)", R"("aquifers_enabled":true)");
+            pack.replace(pack.settings, R"("sea_level":-64)", R"("sea_level":)" + std::to_string(profile.sea));
+            pack.replace(pack.settings, R"("fluid_level_floodedness":0)",
+                         std::string(R"("fluid_level_floodedness":)") + profile.amount);
+            pack.replace(pack.settings, R"("initial_density_without_jaggedness":0)",
+                         R"("initial_density_without_jaggedness":"lab:roof")");
+            if (profile.short_cells) pack.replace(pack.settings, R"("size_vertical":2)", R"("size_vertical":1)");
+            if (profile.heated) pack.replace(pack.settings, R"("lava":0)", R"("lava":-0.45)");
+            if (profile.basin) pack.replace(pack.settings, R"("fluid_level_spread":0)", R"("fluid_level_spread":-0.5)");
+            pack.files["data/lab/worldgen/density_function/roof.json"] = profile.basin ?
+                R"({"type":"minecraft:y_clamped_gradient","from_y":-16,"to_y":48,"from_value":1,"to_value":-1})" :
+                R"({"type":"minecraft:y_clamped_gradient","from_y":64,"to_y":144,"from_value":1,"to_value":-1})";
+            pack.files[pack.gradient] =
+                R"({"type":"minecraft:y_clamped_gradient","from_y":-64,"to_y":319,"from_value":-64,"to_value":319})";
+            pack.files[pack.shape] = R"({"type":"minecraft:range_choice","input":"lab:y",
+                "min_inclusive":-63,"max_exclusive":80,"when_in_range":-0.05,
+                "when_out_of_range":{"type":"minecraft:y_clamped_gradient","from_y":110,"to_y":111,"from_value":1,"to_value":-1}})";
+            const auto data = read(bundle, pack);
+            require(!server::read_density_preset(bundle, data, "lab:hollow"), "no vertical approximation for aquifers");
+            const auto terrain = server::read_spatial_preset(bundle, data, "lab:hollow", profile.seed).value();
+            const auto palette = terrain->palette();
+            std::array<std::uint8_t, 256> code{};
+            for (std::size_t i = 0; i < palette.size(); ++i) {
+                if (palette[i].is_air()) code[i] = 0;
+                else if (palette[i] == gameplay::blocks::stone()) code[i] = 1;
+                else if (palette[i] == gameplay::blocks::water_source()) code[i] = 2;
+                else if (palette[i] == gameplay::blocks::obsidian()) code[i] = 4;
+                else if (palette[i] == gameplay::blocks::water_falling()) code[i] = 5;
+                else {
+                    require(gameplay::is_lava_source(palette[i]), "known raw fluid");
+                    code[i] = 3;
+                }
+            }
+            std::uint64_t fingerprint = 14695981039346656037ULL;
+            std::array<gameplay::Terrain::Cells, chunks.size()> saved;
+            for (std::size_t n = 0; n < chunks.size(); ++n) {
+                auto& cells = saved[n];
+                cells = terrain->column(chunks[n]);
+                for (int xz = 0; xz < 256; ++xz)
+                    for (int y = 0; y < bundle.world.height; ++y)
+                        fingerprint = (fingerprint ^ code[cells[y * 256 + xz]]) * 1099511628211ULL;
+            }
+            require(fingerprint == profile.fingerprint, "every material in all ten observed columns");
+            for (std::size_t n = chunks.size(); n-- > 0;)
+                require(terrain->column(chunks[n]) == saved[n], "reversed aquifer requests");
+        }
+    }
+}
+
+CIRCUIT_TEST("local aquifers require valid site and pressure expressions even in solid terrain") {
+    const auto& b = **contracts::BundleRegistry::select_for_simulation("java-1.21.8");
+    for (const auto field : {"barrier", "fluid_level_floodedness", "fluid_level_spread", "lava",
+                             "initial_density_without_jaggedness"}) {
+        DensityPack pack;
+        pack.replace(pack.settings, R"("aquifers_enabled":false)", R"("aquifers_enabled":true)");
+        const auto key = std::string("\"") + field + "\":";
+        pack.replace(pack.settings, key + "0", key + R"("lab:absent")");
+        pack.files[pack.shape] = "1";
+        require(!server::read_spatial_preset(b, read(b, pack), "lab:hollow", 123), field);
+    }
 }
 } // namespace

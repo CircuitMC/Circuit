@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "density_preset.hpp"
+#include "aquifer.hpp"
 #include "biome_source.hpp"
 #include "biome_zoom.hpp"
 #include "density.hpp"
@@ -30,12 +31,14 @@ Json resource(const data::DataPacks& packs, std::string_view kind, std::string_v
 struct Decoration {
     std::optional<TreePlacement> trees;
     std::vector<std::string> ores;
+    std::vector<float> temperatures;
     bool seen{};
 };
 
 bool check_biome(const data::DataPacks& packs, std::string_view name, Decoration* decoration) {
     const auto biome = resource(packs, "worldgen/biome", name, 8);
-    check_dry_plains(biome);
+    const auto temperature = check_dry_plains(biome);
+    if (decoration) decoration->temperatures.push_back(temperature);
     const auto& steps = array(biome, "features", 11);
     std::vector<std::string> ores;
     for (std::size_t i = 0; i < steps.size(); ++i) {
@@ -104,7 +107,8 @@ struct NoiseShape {
 
 NoiseShape check_noise(const Json& settings, contracts::WorldShape shape) {
     flag(settings, "disable_mob_generation", true);
-    flag(settings, "aquifers_enabled", false);
+    const auto& local = field(settings, "aquifers_enabled");
+    if (local.kind() != Kind::boolean) unsupported("aquifers_enabled");
     const auto& veins = field(settings, "ore_veins_enabled");
     if (veins.kind() != Kind::boolean) unsupported("ore_veins_enabled");
     flag(settings, "legacy_random_source", false);
@@ -119,18 +123,19 @@ NoiseShape check_noise(const Json& settings, contracts::WorldShape shape) {
     if (name != "minecraft:water" && name != "minecraft:lava") unsupported("global fluid");
     expect(object(fluid, "Properties", 1), "level", "0");
     array(settings, "spawn_target", 0);
-    return {size * 4, {level, name == "minecraft:lava"}, veins.as_bool()};
+    return {size * 4, {level, name == "minecraft:lava", local.as_bool()}, veins.as_bool()};
 }
 
-const Json& expression(const Json& settings, bool climate = false, bool preliminary = false, bool veins = false) {
+const Json& expression(const Json& settings, bool climate = false, bool preliminary = false, bool veins = false, bool local = false) {
     const auto& router = object(settings, "noise_router", 15);
     if (!climate) {
         for (auto k : {"temperature", "vegetation", "continents", "erosion", "depth", "ridges"})
             integer(router, k, 0, 0);
     }
     if (!preliminary) integer(router, "initial_density_without_jaggedness", 0, 0);
-    for (auto k : {"barrier", "fluid_level_floodedness", "fluid_level_spread", "lava"})
-        integer(router, k, 0, 0);
+    if (!local)
+        for (auto k : {"barrier", "fluid_level_floodedness", "fluid_level_spread", "lava"})
+            integer(router, k, 0, 0);
     if (!veins)
         for (auto k : {"vein_toggle", "vein_ridged", "vein_gap"}) integer(router, k, 0, 0);
     return field(router, "final_density");
@@ -188,7 +193,7 @@ std::expected<gameplay::FlatLayers, std::string> read_density_preset(
         const auto settings = read_settings(packs, preset);
         const auto [cell, sea, veins] = check_noise(settings, bundle.world);
         if (veins) unsupported("ore veins require spatial terrain");
-        if (sea.level != bundle.world.min_y || sea.lava) unsupported("a fluid profile requires spatial terrain");
+        if (sea.level != bundle.world.min_y || sea.lava || sea.local) unsupported("a fluid profile requires spatial terrain");
         const auto& block = text(field(settings, "default_block"), "Name");
         auto samples = vertical_density(expression(settings), definitions(packs, "worldgen/density_function"),
                                         bundle.world, cell);
@@ -229,10 +234,10 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
         const auto& fill = text(field(settings, "default_block"), "Name");
         auto paints = SpatialSurface::compile(bundle, field(settings, "surface_rule"), fill,
                                                std::bit_cast<std::int64_t>(seed), noises,
-                                               biomes.field ? &biomes : nullptr, sea);
+                                               biomes.field ? &biomes : nullptr, sea, decoration.temperatures);
         if (!paints) return std::unexpected(paints.error());
-        const auto& density = expression(settings, static_cast<bool>(biomes.field), paints->needs_preliminary_surface(),
-                                         enable_veins);
+        const auto& density = expression(settings, static_cast<bool>(biomes.field), paints->needs_preliminary_surface() || sea.local,
+                                         enable_veins, sea.local);
         auto graph = SpatialDensity::compile(density, functions, noises, std::bit_cast<std::int64_t>(seed),
                                              bundle.world, width, height);
         if (!graph) return std::unexpected(graph.error());
@@ -245,7 +250,11 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
             if (!estimate) return std::unexpected(estimate.error());
             initial.emplace(std::move(*estimate));
         }
-        if (!enable_veins && !trees && decoration.ores.empty() && sea.level == bundle.world.min_y && !biomes.field &&
+        std::optional<Aquifer> aquifer;
+        if (sea.local)
+            aquifer.emplace(field(settings, "noise_router"), functions, noises, std::bit_cast<std::int64_t>(seed),
+                            bundle.world, width, height, sea.level, sea.lava);
+        if (!sea.local && !enable_veins && !trees && decoration.ores.empty() && sea.level == bundle.world.min_y && !biomes.field &&
             !graph->uses_noise() && !paints->uses_noise())
             unsupported("height-only graph for a spatial preset");
         const auto palette = paints->materials();
@@ -256,20 +265,25 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
                           bundle.world, width, height, materials);
         auto deposits = read_ores(bundle, packs, decoration.ores, materials);
         auto sample = [field = std::move(*graph), surface = *paints, initial = std::move(initial),
-             veins = std::move(veins)](contracts::ChunkPos pos) {
+             aquifer, veins = std::move(veins)](contracts::ChunkPos pos) {
                 const auto samples = field.column(pos);
-                auto result = initial ? surface.paint(pos, samples, initial->preliminary_surface(pos))
-                                      : surface.paint(pos, samples);
+                const auto corners = initial ? std::optional(initial->preliminary_surface(pos)) : std::nullopt;
+                const auto local = aquifer ? aquifer->fill(pos, samples) : Aquifer::Cells{};
+                auto result = surface.paint(pos, samples, corners, local);
                 if (veins) veins->apply(pos, samples, result);
                 return result;
             };
         auto ground = gameplay::Terrain::create(bundle, seed, materials,
             place_ores(std::move(sample), bundle.world, seed, std::move(deposits)), std::move(biomes.field));
-        if (!trees || !ground) return ground;
-        // A previous crown can satisfy even a zero-depth filter above
-        // water. Keep the requested heightmap independent of that test.
-        return gameplay::Terrain::with_trees(bundle, std::move(*ground), trees->tree, std::move(mask),
-                                             trees->max_water_depth, trees->ocean_floor && sea.level != bundle.world.min_y);
+        if (trees && ground) {
+            // A previous crown can satisfy even a zero-depth filter above
+            // water. Keep the requested heightmap independent of that test.
+            ground = gameplay::Terrain::with_trees(bundle, std::move(*ground), trees->tree, std::move(mask),
+                                                   trees->max_water_depth, trees->ocean_floor && sea.level != bundle.world.min_y);
+        }
+        if (!aquifer || !ground) return ground;
+        return gameplay::Terrain::with_fluid_contacts(std::move(*ground),
+            [field = std::move(*aquifer)](contracts::ChunkPos pos) { return field.contact_probe(pos); });
     } catch (const std::invalid_argument& error) {
         return std::unexpected(error.what());
     }

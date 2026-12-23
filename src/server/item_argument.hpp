@@ -21,11 +21,12 @@ struct ItemArgumentError {
     std::string_view input, const protocol::ContentTables&, const protocol::ComponentCodec&,
     const protocol::ComponentContext&);
 
-// Also used when copying a committed source item. Limit the accepted
-// component set to what the command can create and faithfully describe.
+// A crafter may omit a stack-size override while retaining a wear limit.
+// Inspect those existing results without admitting them as command inputs.
+enum class ItemComponentUse { command, inspection };
 [[nodiscard]] std::optional<protocol::nbt::Tag> item_components(
     const contracts::ItemStack&, const protocol::ContentTables&, const protocol::ComponentCodec&,
-    const protocol::ComponentContext&);
+    const protocol::ComponentContext&, ItemComponentUse = ItemComponentUse::command);
 // A complete SNBT literal for command storage. Its numeric and array
 // forms are separate from the accepted item component subset.
 struct MixedList {

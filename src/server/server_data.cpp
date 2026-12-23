@@ -8,10 +8,13 @@
 #include <circuit/gameplay/enchantments.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include "arrow_effects.hpp"
+#include "egg_data.hpp"
+#include "placed_container.hpp"
 #include "instruments.hpp"
 #include "splash_effects.hpp"
 #include "potion_label.hpp"
 #include "consumption.hpp"
+#include "item_consumption.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/gameplay/potions.hpp>
 #include <circuit/protocol/content.hpp>
@@ -842,11 +845,31 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         }
         if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
             bind_instruments(*game, *packs, *codec, predicates);
+            game->block_state_of = [codec, type = codec->type_id("block_state")](
+                const contracts::ComponentPatch& patch) -> std::optional<gameplay::GameData::BlockProperties> {
+                if (!type || (!patch.empty() && patch.protocol() != codec->protocol())) return {};
+                gameplay::GameData::BlockProperties properties;
+                bool seen = false;
+                for (const auto& field : patch.added()) {
+                    if (field.type != *type) continue;
+                    if (seen || std::ranges::find(patch.removed(), *type) != patch.removed().end()) return {};
+                    seen = true;
+                    const auto tag = codec->to_save(*type, field.value, {});
+                    if (!tag || codec->from_save(*type, *tag, {}) != field.value) return {};
+                    properties.reserve(tag->keys().size());
+                    for (std::size_t i = 0; i < tag->keys().size(); ++i)
+                        properties.emplace_back(tag->keys()[i], tag->items()[i].text());
+                }
+                return properties;
+            };
             game->arrow_effects_of = [codec](const contracts::ItemStack& stack) {
                 return arrow_effects(*codec, stack);
             };
             game->splash_effects_of = [codec](const contracts::ItemStack& stack) {
                 return splash_effects(*codec, stack);
+            };
+            game->consumption_of = [codec, ctx = component_context(bundle, out.registries)](const contracts::ItemStack& stack) {
+                return item_consumption::resolve(*codec, ctx, stack);
             };
             game->item_effects_of = [codec](const contracts::ItemStack& stack) {
                 return consumed_effects(*codec, stack);
@@ -1041,9 +1064,19 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 const auto* info = gameplay::items::info(item);
                 return info ? tables->item_id(info->name) : std::nullopt;
             };
+            game->placed_container = [codec, ctx = component_context(bundle, out.registries)](
+                                         const contracts::ComponentPatch& rest) {
+                return placed_container(*codec, ctx, rest);
+            };
             game->container_of = [codec, item_of, ctx = component_context(bundle, out.registries)](
                                      const contracts::ComponentPatch& patch) -> std::optional<std::vector<contracts::ItemStack>> {
-                auto stacks = codec->container_of(patch, ctx, item_of);
+                auto stacks = codec->container_of(patch, ctx, item_of,
+                    [](contracts::ItemStack& stack, std::int32_t protocol, std::optional<std::int32_t> damage) noexcept {
+                        if (!gameplay::items::assign_damage(stack, protocol, damage)) return false;
+                        // An explicit zero on an already durable item would be
+                        // indistinguishable from its absent wire delta.
+                        return damage != 0 || !gameplay::items::info(stack.item)->max_damage;
+                    });
                 if (!stacks) return {};
                 for (const auto& stack : *stacks)
                     if (!stack.empty() && (stack.count > gameplay::items::max_stack(stack) ||
@@ -1052,7 +1085,12 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             };
             game->with_container = [codec, wire_of, ctx = component_context(bundle, out.registries)](
                                        const contracts::ComponentPatch& base, std::span<const contracts::ItemStack> stacks) -> std::optional<contracts::ComponentPatch> {
-                auto patch = codec->with_container(base, stacks, ctx, wire_of);
+                auto patch = codec->with_container(base, stacks, ctx, wire_of,
+                    [](const contracts::ItemStack& stack) noexcept -> std::optional<protocol::WirePatch> {
+                        auto parts = gameplay::items::split_damage(stack);
+                        if (!parts) return {};
+                        return protocol::WirePatch{parts->damage, std::move(parts->rest)};
+                    });
                 return patch ? std::optional(std::move(*patch)) : std::nullopt;
             };
             // Decorated pots' decorations: the version's item ids too.
@@ -1103,6 +1141,8 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 return patch ? std::optional(std::move(*patch)) : std::nullopt;
             };
             game->custom_name_of = [codec](const contracts::ComponentPatch& patch) { return codec->custom_name_of(patch); };
+            game->egg_data_of = [codec, ctx = component_context(bundle, out.registries)](
+                                    const contracts::ComponentPatch& patch) { return egg_data(*codec, ctx, patch); };
             game->banner_layers = [codec](const contracts::ComponentPatch& patch) { return codec->banner_layers(patch); };
             game->dyed_color_of = [codec](const contracts::ComponentPatch& patch) { return codec->dyed_color_of(patch); };
             game->with_dyed_color = [codec, ctx = component_context(bundle, out.registries)](

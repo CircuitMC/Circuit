@@ -66,7 +66,7 @@ CIRCUIT_TEST("nested item arguments validate every indexed occurrence and retain
                 "stone[container=[{slot:0,item:{id:air}},{slot:0,item:{id:dirt}}]]",
                 "stone[container=[{slot:1,item:{id:stone,count:65}}]]",
                 "stone[container=[{slot:1,item:{id:stone,count:6,components:{max_stack_size:5}}}]]",
-                "stone[container=[{slot:1,item:{id:diamond_sword,components:{damage:65536}}}]]",
+                "stone[container=[{slot:1,item:{id:diamond_sword,components:{max_damage:70000,damage:65536}}}]]",
                 "stone[container=[{slot:1,item:{id:stone,components:{custom_data:1}}}]]",
                 "stone[container=[{slot:1,item:{id:stone,components:{unknown:1}}}]]",
                 "stone[container=[{slot:1,item:{id:stone,components:{container:[],\"!container\":{}}}}]]",

@@ -85,7 +85,9 @@ std::expected<protocol::Bytes, std::string> Stacks::read(Layout form, const Tag&
         if (writer.bytes().size() > available || stack->components.value_bytes() > available - writer.bytes().size())
             return std::unexpected("nested item byte limit");
         writer.varint(stack->count).varint(*wire);
-        codec.write(writer, stack->damage ? std::optional<std::int32_t>(stack->damage) : std::nullopt, stack->components);
+        const auto parts = gameplay::items::split_damage(*stack);
+        if (!parts) return std::unexpected("invalid nested item damage");
+        codec.write(writer, parts->damage, parts->rest);
     }
     if (writer.bytes().size() > available) return std::unexpected("nested item byte limit");
     // Descendant bytes are already included in the finished parent.
@@ -114,11 +116,9 @@ std::expected<Tag, std::string> Stacks::write(Layout form, std::span<const std::
         contracts::ItemStack stack{*id, static_cast<std::uint8_t>(*count), 0, std::move(patch->rest)};
         if (form == Layout::indexed && *count > gameplay::items::max_stack(stack))
             return std::unexpected("nested item exceeds stack limit");
-        if (patch->damage) {
-            if (!std::in_range<std::uint16_t>(*patch->damage) || *patch->damage > gameplay::items::max_damage(stack))
-                return std::unexpected("invalid nested item damage");
-            stack.damage = static_cast<std::uint16_t>(*patch->damage);
-        }
+        if ((patch->damage == 0 && gameplay::items::info(stack.item)->max_damage) ||
+            !gameplay::items::assign_damage(stack, codec.protocol(), patch->damage))
+            return std::unexpected("invalid nested item damage");
         auto item = Tag::compound();
         item.set("id", Tag::string(std::string(*name)));
         item.set("count", Tag::int_(*count));

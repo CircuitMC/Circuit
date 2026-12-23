@@ -7,6 +7,7 @@
 #include "../support/scenarios.hpp"
 #include "../support/check.hpp"
 #include <circuit/gameplay/effects.hpp>
+#include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/rng.hpp>
 #include <circuit/protocol/framing.hpp>
 #include <circuit/protocol/nbt.hpp>
@@ -2861,7 +2862,7 @@ int main() {
                                 block("minecraft:hopper", {{"enabled", "true"}, {"facing", "down"}}),
                                 block("minecraft:oak_sign", {{"rotation", "0"}, {"waterlogged", "false"}})});
         // `damage` -1: a custom name and lore instead of a damage component;
-        // -2: enchantments, which have no save mapping yet.
+        // -2: enchantments without a synchronized registry in this fixture.
         const auto item = [](std::int8_t slot, std::string id, std::int32_t count, std::optional<std::int32_t> damage = std::nullopt) {
             auto t = Tag::compound();
             t.set("Slot", Tag::byte(slot));
@@ -2896,9 +2897,15 @@ int main() {
         items.push(item(5, "examplemod:gizmo", 3));
         items.push(item(6, "minecraft:stone", 2, -1));
         items.push(item(7, "minecraft:iron_pickaxe", 1, 12)); // a damaged tool is supported
-        items.push(item(8, "minecraft:iron_pickaxe", 1, 251)); // beyond its durability (250) it is not
-        items.push(item(9, "minecraft:stone", 1, 1));          // nor is damage on an item without durability
-        items.push(item(10, "minecraft:diamond_sword", 1, -2)); // enchantments have no save mapping yet
+        items.push(item(8, "minecraft:iron_pickaxe", 1, 251)); // effective wear is capped at 250
+        items.push(item(9, "minecraft:stone", 1, 1)); // a raw value survives even without durability
+        items.push(item(10, "minecraft:diamond_sword", 1, -2));
+        items.push(item(13, "minecraft:iron_pickaxe", 1, -3));
+        auto mistyped = item(14, "minecraft:stone", 1);
+        auto wrong = Tag::compound();
+        wrong.set("minecraft:damage", Tag::string("1"));
+        mistyped.set("components", std::move(wrong));
+        items.push(std::move(mistyped));
         {
             // Components that name registry entries: a trim, banner patterns, a base color.
             auto armor = Tag::compound();
@@ -2992,8 +2999,15 @@ int main() {
         require(c0 && c0->slots[0] == ItemStack{items::redstone, 64} && c0->slots[5].empty(), "supported items kept");
         require(c0->slots[6].item == items::stone && c0->slots[6].count == 2 && c0->slots[6].components.added().size() == 2,
                 "a custom name and lore are kept");
-        require(c0->slots[7] == ItemStack{items::iron_pickaxe, 1, 12} && c0->slots[8].empty() && c0->slots[9].empty() && c0->slots[10].empty(),
-                "damage kept when valid");
+        require(c0->slots[7] == ItemStack{items::iron_pickaxe, 1, 12}, "ordinary tool wear");
+        const auto& worn = c0->slots[8];
+        const auto& stone = c0->slots[9];
+        require(worn.item == items::iron_pickaxe && worn.count == 1 && worn.damage == 250 &&
+                items::raw_damage(worn) == 251, "the effective tool wear is capped independently of the saved value");
+        require(stone.item == items::stone && stone.count == 1 && stone.damage == 0 &&
+                items::raw_damage(stone) == 1, "stone retains a damage component without effective wear");
+        require(c0->slots[10].empty() && c0->slots[13].empty() && c0->slots[14].empty(),
+                "substitution drops the unsupported enchantment and negative or mistyped damage");
         require(c0->slots[11].components.added().size() == 1 && c0->slots[12].components.added().size() == 2,
                 "trims, banner patterns and base colors are kept");
         // Damage, components, names and the sign's data export and come back.
@@ -3005,6 +3019,8 @@ int main() {
             require(again.has_value(), again ? "" : again.error());
             const auto* chest_again = block_entity_at(again->state, {1, 0, 0});
             require(chest_again->slots[7] == ItemStack{items::iron_pickaxe, 1, 12}, "damage round-trips");
+            require(chest_again->slots[8] == worn && chest_again->slots[9] == stone,
+                    "both raw damage components survive export and import");
             require(chest_again->slots[6] == c0->slots[6], "components round-trip");
             require(chest_again->slots[11] == c0->slots[11] && chest_again->slots[12] == c0->slots[12], "named entries round-trip");
             require(block_entity_at(again->state, {2, 0, 0})->components == block_entity_at(r->state, {2, 0, 0})->components,

@@ -3,7 +3,7 @@
 #include "consumption.hpp"
 #include "potion_color.hpp"
 #include <circuit/contracts/instrument.hpp>
-#include <circuit/gameplay/item_ids.hpp>
+#include <circuit/gameplay/items.hpp>
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -14,7 +14,9 @@ std::optional<gameplay::GameData::SplashEffects> splash_effects(
     const protocol::ComponentCodec& codec, const contracts::ItemStack& stack) {
     using namespace gameplay;
     if (stack.item != items::splash_potion || stack.count != 1 || stack.damage) return {};
-    const auto& patch = stack.components;
+    const auto parts = items::split_damage(stack);
+    if (!parts) return {};
+    const auto& patch = parts->rest;
     float scale = 1;
     if (!patch.empty()) {
         if (patch.protocol() != codec.protocol()) return {};

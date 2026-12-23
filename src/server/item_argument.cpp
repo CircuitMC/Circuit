@@ -3,6 +3,7 @@
 #include <circuit/protocol/nbt_list.hpp>
 #include "item_predicate.hpp"
 #include "item_metadata.hpp"
+#include "consumption_actions.hpp"
 #include "item_text.hpp"
 #include "nested_argument.hpp"
 #include "instrument_argument.hpp"
@@ -74,17 +75,19 @@ public:
             do {
                 space();
                 auto key = string();
-                // Custom data and predicate NBT accept repeated keys. Keep the
+                // Raw tags and property maps accept repeated keys. Keep the
                 // last value, after each input has consumed its parse budget.
                 if (!key || key->empty() || (!custom && out.find(*key))) return {};
                 space();
                 if (!take(':')) return {};
-                const bool child_data = nested_items &&
-                    (*key == "nbt" || *key == "custom_data" || *key == "minecraft:custom_data");
                 auto name = std::string_view(*key);
                 if (name.starts_with("minecraft:")) name.remove_prefix(10);
+                const bool entity = nested_items && (item_metadata::entity_data(name) || name == "bees");
+                const bool child_data = nested_items &&
+                    (*key == "nbt" || name == "custom_data" || name == "block_state" ||
+                     name == "food" || name == "consumable" || entity);
                 const bool child_text = modern && nested_items && item_metadata::text(name);
-                auto item = value(custom || child_data, depth + 1, styled || child_text);
+                auto item = value(custom || child_data, depth + 1, styled || child_text || entity);
                 if (!item) return {};
                 out.set(std::move(*key), std::move(*item));
                 space();
@@ -416,14 +419,17 @@ bool check_test(const ComponentTest& test, const ComponentCodec& codec, const co
     const auto& patch = stack.components;
     if (std::ranges::binary_search(patch.removed(), test.type)) return false;
     const auto key = codec.type_name(test.type);
-    if (key == "damage")
-        return items::max_damage(stack) > 0 && (test.kind == ComponentTest::presence || stack.damage == test.amount);
+    if (key == "damage") {
+        const auto raw = items::raw_damage(stack);
+        return raw && (test.kind == ComponentTest::presence || *raw == test.amount);
+    }
     const auto parts = patch.added();
     const auto part = std::ranges::find(parts, test.type, &ComponentPatch::Added::type);
     if (part == parts.end() && item_metadata::accepts(key)) {
+        if (test.kind == ComponentTest::presence) return item_metadata::has_default(stack.item, key, codec.protocol());
         const auto value = item_metadata::default_value(stack.item, key, codec.protocol());
-        return value && (test.kind == ComponentTest::presence ||
-                         (test.kind == ComponentTest::exact && test.value == *value));
+        return value && test.kind == ComponentTest::exact &&
+               (key == "consumable" ? item_consumption::matches(codec, *value, test.value) : test.value == *value);
     }
     // A modern horn's late-bound default passes a presence test but
     // is distinct from an explicit holder for the same named instrument.
@@ -451,7 +457,8 @@ bool check_test(const ComponentTest& test, const ComponentCodec& codec, const co
         return actual == test.enchantments;
     }
     if (part == parts.end()) return false;
-    if (test.kind == ComponentTest::exact) return part->value == test.value;
+    if (test.kind == ComponentTest::exact)
+        return key == "consumable" ? item_consumption::matches(codec, part->value, test.value) : part->value == test.value;
     Reader reader(part->value);
     const auto data = nbt::read_network(reader);
     return data && !reader.remaining() && contains_fields(*data, *test.required);
@@ -531,7 +538,9 @@ std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(
             input.nested_items = form.has_value() || block_predicate_key(key);
             input.fractional = form.has_value() || instrument_argument::accepts(key) || item_metadata::accepts(key) ||
                                key == "dyed_color";
-            auto value = input.value(key == "custom_data", 0, item_metadata::text(key));
+            const bool entity = item_metadata::entity_data(key) || key == "bees";
+            const bool custom = key == "custom_data" || key == "block_state" || key == "food" || key == "consumable";
+            auto value = input.value(custom || entity, 0, item_metadata::text(key) || entity);
             if (!value) return bad(input.pos);
             if (key == "damage") {
                 if (value->type() != TagType::int_ || value->integer() < 0) return bad(at);
@@ -580,20 +589,23 @@ std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(
 }
 
 std::optional<Tag> item_components(const contracts::ItemStack& stack, const ContentTables& tables,
-                                   const ComponentCodec& codec, const ComponentContext& context) {
+                                   const ComponentCodec& codec, const ComponentContext& context, ItemComponentUse use) {
     const auto* info = items::info(stack.item);
-    const auto& patch = stack.components;
+    const auto parts = items::split_damage(stack);
+    if (!parts) return {};
+    const auto& patch = parts->rest;
     if (!info || !tables.item_id(info->name) || tables.protocol() != codec.protocol() || stack.empty() ||
         stack.count > items::max_stack(stack) || stack.damage > items::max_damage(stack) ||
-        (items::max_stack(stack) > 1 && items::max_damage(stack) > 0) ||
+        (use == ItemComponentUse::command && items::max_stack(stack) > 1 && items::max_damage(stack) > 0) ||
         (!patch.empty() && patch.protocol() != codec.protocol()) ||
         patch.value_bytes() > 32767 || patch.added().size() + patch.removed().size() > 6) return {};
     auto result = Tag::compound();
-    if (stack.damage) result.set("minecraft:damage", Tag::int_(stack.damage));
+    if (parts->damage) result.set("minecraft:damage", Tag::int_(*parts->damage));
     if (patch.empty()) return result;
     const auto checked = codec.check(patch, context);
     if (!checked || *checked != patch || (projectile(stack.item) && !arrow_effects(codec, stack))) return {};
     nested_argument::Components nested{tables, codec, context};
+    nested.inspect_existing = use == ItemComponentUse::inspection;
     // Default removals precede added values when their display fields
     // share a bucket, as with !max_stack_size and max_damage.
     for (const auto type : patch.removed()) {
@@ -617,9 +629,21 @@ std::optional<Tag> item_components(const contracts::ItemStack& stack, const Cont
             result.set(qualified(key), storage_order(*saved, codec.protocol() == 769));
         } else if (decorative(key) || instrument_argument::accepts(key) || item_metadata::accepts(key)) {
             auto saved = codec.to_save(part.type, part.value, context);
-            if (!saved || encode(codec, context, part.type, *saved) != part.value) return {};
+            if (!saved) return {};
+            // Command literals normalize negative zero. Inspection must
+            // retain the original bits of a stored or incoming Float.
+            if (key == "food" || key == "consumable") {
+                if (codec.from_save(part.type, *saved, context) != part.value) return {};
+            } else if (encode(codec, context, part.type, *saved) != part.value) return {};
+            // The outer stack writes raw entity tags into a fresh map.
+            // Nested stacks follow the copy rules in Components::describe.
+            const bool compact = codec.protocol() == 769 && !item_metadata::entity_data(key);
+            // These structured fields first fill a fresh compound. A 769
+            // copy preserves its order for keys that land in the same bucket.
+            if (compact && (key == "block_state" || key == "bees" || key == "food" || key == "consumable"))
+                *saved = storage_order(*saved, false);
             result.set(qualified(key), codec.protocol() == 772 && item_metadata::text(key)
-                ? item_metadata::text_fields(*saved) : storage_order(*saved, codec.protocol() == 769));
+                ? item_metadata::text_fields(*saved) : storage_order(*saved, compact));
         } else if (key == "suspicious_stew_effects") {
             auto saved = stew_to_tag(codec, patch, part);
             if (!saved) return {};
@@ -632,7 +656,7 @@ std::optional<Tag> item_components(const contracts::ItemStack& stack, const Cont
         } else if (key == "intangible_projectile" && projectile(stack.item)) {
             result.set(qualified(key), Tag::compound());
         } else if (key == "custom_data" || key == "enchantments" || key == "equippable" ||
-                   (key == "unbreakable" && info->max_damage)) {
+                   (key == "unbreakable" && (info->max_damage || items::max_damage(stack)))) {
             auto saved = codec.to_save(part.type, part.value, context);
             if (!saved || saved->type() != TagType::compound ||
                 encode(codec, context, part.type, *saved) != part.value) return {};
@@ -644,7 +668,7 @@ std::optional<Tag> item_components(const contracts::ItemStack& stack, const Cont
         const auto key = codec.type_name(type);
         if (item_metadata::accepts(key)) continue;
         if (!nested_argument::has_default(stack.item, key) && !instrument_argument::has_default(stack.item, key, codec.protocol()) &&
-            key != "equippable" && !block_predicate_key(key) &&
+            key != "equippable" && key != "damage" && !block_predicate_key(key) &&
             !(key == "suspicious_stew_effects" && stack.item == items::suspicious_stew) &&
             !(key == "banner_patterns" && patterned(stack.item))) return {};
         result.set("!" + qualified(key), Tag::compound());
@@ -666,6 +690,7 @@ std::expected<ItemArgument, ItemArgumentError> item_argument(
         nested_argument::Components nested{tables, codec, context};
         std::vector<ComponentPatch::Added> added;
         std::vector<std::uint16_t> seen, removed;
+        std::optional<std::int32_t> damage;
         input.space();
         if (!input.take(']')) {
             do {
@@ -680,8 +705,10 @@ std::expected<ItemArgument, ItemArgumentError> item_argument(
                 const auto form = anvil::nested::layout(key);
                 if (remove) {
                     if (block_predicate_key(key)) continue;
-                    if (item_metadata::accepts(key)) {
-                        if (item_metadata::default_value(*item, key, codec.protocol())) removed.push_back(*type);
+                    if (key == "damage") {
+                        if (items::info(*item)->max_damage) removed.push_back(*type);
+                    } else if (item_metadata::accepts(key)) {
+                        if (item_metadata::has_default(*item, key, codec.protocol())) removed.push_back(*type);
                     } else if (form) {
                         if (nested_argument::has_default(*item, key)) removed.push_back(*type);
                     } else if (instrument_argument::accepts(key)) {
@@ -701,11 +728,13 @@ std::expected<ItemArgument, ItemArgumentError> item_argument(
                 input.nested_items = form.has_value() || block_predicate_key(key);
                 input.fractional = form.has_value() || instrument_argument::accepts(key) || item_metadata::accepts(key) ||
                                    key == "equippable" || key == "potion_duration_scale" || key == "dyed_color";
-                auto value = input.value(key == "custom_data", 0, item_metadata::text(key));
+                const bool entity = item_metadata::entity_data(key) || key == "bees";
+                const bool custom = key == "custom_data" || key == "block_state" || key == "food" || key == "consumable";
+                auto value = input.value(custom || entity, 0, item_metadata::text(key) || entity);
                 if (!value) return malformed();
                 if (key == "damage") {
-                    if (value->type() != TagType::int_ || !std::in_range<std::uint16_t>(value->integer())) return malformed();
-                    stack.damage = static_cast<std::uint16_t>(value->integer());
+                    if (value->type() != TagType::int_ || value->integer() < 0) return malformed();
+                    damage = static_cast<std::int32_t>(value->integer());
                 } else {
                     auto bytes = form ? nested.encode(*form, *value) : encode(codec, context, *type, *value);
                     if (!bytes) return malformed();
@@ -747,10 +776,7 @@ std::expected<ItemArgument, ItemArgumentError> item_argument(
         auto patch = codec.read(reader, context);
         if (!patch || patch->damage || reader.remaining()) return malformed();
         stack.components = std::move(patch->rest);
-        // A zero counter on a normally non-durable item cannot represent
-        // the presence of an explicit zero damage component.
-        if (std::ranges::contains(seen, *codec.type_id("damage")) &&
-            (!items::max_damage(stack) || (!stack.damage && !items::info(*item)->max_damage))) return malformed();
+        if (!items::assign_damage(stack, codec.protocol(), damage)) return malformed();
         if (!item_components(stack, tables, codec, context)) return malformed();
     }
     if (input.pos != text.size() && text[input.pos] != ' ')

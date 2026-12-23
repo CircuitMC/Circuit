@@ -41,7 +41,7 @@ WorldDump queued(BlockState current) {
         const auto key = registry_tick_target(registry_block(name));
         l.ticks.push_back({TickList::block, {pos, BlockType::other, 44 + i, static_cast<std::int8_t>(i % 3 - 1), i, key}});
     }
-    l.ticks.push_back({TickList::fluid, {pos, BlockType::water, 49, -1, l.next_suborder++}});
+    l.ticks.push_back({TickList::fluid, {pos, BlockType::water, 49, -1, l.next_suborder++, fluid_ticks::water}});
     canonicalize(state);
     return state;
 }
@@ -72,12 +72,12 @@ CIRCUIT_TEST("named jobs survive a removed or replaced block and other jobs in t
                         matches_tick_target(l.ticks[1].tick, current) == (current == oak), "matching uses the original name");
             storage::Checkpoint checkpoint{id, std::string(portal_rules), 0, read->state, {}};
             const auto bytes = storage::encode_checkpoint(checkpoint);
-            require(checkpoint.state.default_game_mode == 1 && bytes.at(11) == std::byte{89} &&
-                    bytes.at(15) == std::byte{66} && storage::decode_checkpoint(bytes) == checkpoint,
+            require(checkpoint.state.default_game_mode == 1 && bytes.at(11) == std::byte{123} &&
+                    bytes.at(15) == std::byte{89} && bytes.at(19) == std::byte{66} && storage::decode_checkpoint(bytes) == checkpoint,
                     "persist detached targets inside the imported GameType header");
             checkpoint.state.default_game_mode.reset();
             const auto legacy = storage::encode_checkpoint(checkpoint);
-            require(legacy.at(11) == std::byte{66} && storage::decode_checkpoint(legacy) == checkpoint,
+            require(legacy.at(11) == std::byte{123} && legacy.at(15) == std::byte{66} && storage::decode_checkpoint(legacy) == checkpoint,
                     "persist detached targets without a mode override");
             const auto copy = temp.root / "second";
             require(anvil::export_world(read->state, bundle, copy, {.expected_entity_namespace = world_id}).has_value(),
@@ -111,6 +111,37 @@ CIRCUIT_TEST("named Anvil jobs reject ambiguous or unrepresentable exports witho
         reject([](auto& l) { l.ticks[0].tick.block = BlockType::stone; }, "invalid precise");
         reject([](auto& l) { l.ticks.back().tick.registry_target = l.ticks[0].tick.registry_target; }, "invalid precise");
         reject([](auto& l) { l.ticks[2].tick.due = std::numeric_limits<Tick>::max(); }, "registry tick delay overflow");
+    }
+}
+
+CIRCUIT_TEST("Anvil preserves mixed fluid tick names and enqueue order through a cold save") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        Temp temp;
+        auto original = queued(blocks::obsidian());
+        auto& level = original.level(DimensionId::overworld);
+        level.ticks.clear();
+        level.next_suborder = 0;
+        for (auto key : {fluid_ticks::lava, fluid_ticks::flowing_water, fluid_ticks::flowing_lava, fluid_ticks::water}) {
+            const auto type = fluid_ticks::is_water(key) ? BlockType::water : BlockType::other;
+            const auto serial = level.next_suborder++;
+            level.ticks.push_back({TickList::fluid, {pos, type, 67 - serial * 6, -1, serial, key}});
+        }
+        canonicalize(original);
+        const auto path = temp.root / "fluids";
+        const auto output = anvil::export_world(original, bundle, path, {.expected_entity_namespace = world_id});
+        require(output && output->scheduled_ticks == 4, output ? "four jobs" : output.error());
+        const auto read = anvil::import_world(path, bundle, {.entity_namespace = world_id, .read_tick_targets = true});
+        require(read && read->state.overworld().ticks == original.overworld().ticks,
+                read ? "preserve identities and serials even when due order is reversed" : read.error());
+        const auto reject = [&](auto alter) {
+            auto duplicate = original;
+            alter(duplicate.level(DimensionId::overworld).ticks);
+            require(!anvil::export_world(duplicate, bundle, temp.root / "invalid", {.expected_entity_namespace = world_id}),
+                    "no silent truncation or coalescing");
+        };
+        reject([](auto& jobs) { jobs[0].tick.due = std::numeric_limits<Tick>::max(); });
+        reject([](auto& jobs) { jobs[0].tick.registry_target = fluid_ticks::flowing_water; });
     }
 }
 } // namespace

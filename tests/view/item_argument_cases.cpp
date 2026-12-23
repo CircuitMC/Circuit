@@ -34,7 +34,8 @@ std::string encoded(int protocol, std::string_view text) {
     const auto& stack = item->stack;
     Writer w;
     w.varint(stack.count).varint(tables.item_id(gameplay::items::info(stack.item)->name).value());
-    codec.write(w, stack.damage ? std::optional<std::int32_t>(stack.damage) : std::nullopt, stack.components);
+    const auto parts = gameplay::items::split_damage(stack).value();
+    codec.write(w, parts.damage, parts.rest);
     std::string result;
     for (auto x : w.bytes()) {
         const auto n = std::to_integer<unsigned>(x);
@@ -116,7 +117,7 @@ CIRCUIT_TEST("command item arguments reject malformed nested input before produc
             require(!server::item_argument(input, tables, codec, registry()), input);
         };
         for (auto input : {"other:bow", "bow!","air[damage=1]", "bow[x={}]", "bow[damage=1]tail",
-                           "arrow[damage=1]", "bow[damage=385]", "bow[damage=-1]", "bow[damage=0,minecraft:damage=2]",
+                           "arrow[damage=-1]", "bow[damage=2147483648L]", "bow[damage=-1]", "bow[damage=0,minecraft:damage=2]",
                            "bow[enchantments={unknown:2}]", "bow[enchantments={power:0}]", "bow[enchantments={power:256}]",
                            R"(bow[enchantments={power:1,"minecraft:power":2}])", "bow[unbreakable={extra:1}]",
                            "bow[custom_data={x:1},custom_data={x:2}]", "bow[custom_data={x:555b,x:2}]",

@@ -19,6 +19,7 @@ struct Components {
     const protocol::ComponentContext& context;
     ItemFilter* filter{};
     anvil::nested::Budget budget{};
+    bool inspect_existing{};
 
     [[nodiscard]] std::optional<protocol::Bytes> encode(anvil::nested::Layout, const protocol::nbt::Tag&);
     [[nodiscard]] std::optional<protocol::nbt::Tag> describe(anvil::nested::Layout, const protocol::Bytes&);

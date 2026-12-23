@@ -163,6 +163,7 @@ std::optional<ItemStack> Components::child(const Tag& tag, Cursor cursor) {
         if (fields->type() != TagType::compound || fields->keys().size() > 6) return {};
         std::vector<std::uint16_t> seen, removed;
         std::vector<ComponentPatch::Added> added;
+        std::optional<std::int32_t> damage;
         for (std::size_t i = 0; i < fields->keys().size(); ++i) {
             auto key = std::string_view(fields->keys()[i]);
             const auto& value = fields->items()[i];
@@ -174,14 +175,14 @@ std::optional<ItemStack> Components::child(const Tag& tag, Cursor cursor) {
             seen.push_back(*type);
             if (remove) {
                 if ((!nested::layout(key) && !instrument_argument::accepts(key) && !block_predicate_key(key) &&
-                     !item_metadata::accepts(key)) || value != Tag::compound()) return {};
-                if (has_default(*item, key) || instrument_argument::has_default(*item, key, codec.protocol()) ||
-                    (item_metadata::accepts(key) && item_metadata::default_value(*item, key, codec.protocol())))
+                     !item_metadata::accepts(key) && key != "damage") || value != Tag::compound()) return {};
+                if ((key == "damage" && items::info(*item)->max_damage) ||
+                    has_default(*item, key) || instrument_argument::has_default(*item, key, codec.protocol()) ||
+                    (item_metadata::accepts(key) && item_metadata::has_default(*item, key, codec.protocol())))
                     removed.push_back(*type);
             } else if (key == "damage") {
-                const auto damage = number(&value);
-                if (!damage || !std::in_range<std::uint16_t>(*damage)) return {};
-                stack.damage = static_cast<std::uint16_t>(*damage);
+                damage = number(&value);
+                if (!damage || *damage < 0) return {};
             } else {
                 auto bytes = component(*type, value, cursor);
                 if (!bytes) return {};
@@ -199,9 +200,8 @@ std::optional<ItemStack> Components::child(const Tag& tag, Cursor cursor) {
         auto patch = codec.read(reader, context);
         if (!patch || patch->damage || reader.remaining()) return {};
         stack.components = std::move(patch->rest);
-        if (stack.damage > items::max_damage(stack) || (items::max_stack(stack) > 1 && items::max_damage(stack) > 0) ||
-            (std::ranges::contains(seen, *codec.type_id("damage")) &&
-             (!items::max_damage(stack) || (!stack.damage && !items::info(*item)->max_damage)))) return {};
+        if (!items::assign_damage(stack, codec.protocol(), damage) ||
+            (!inspect_existing && items::max_stack(stack) > 1 && items::max_damage(stack) > 0)) return {};
     }
     if (!cursor.loose_count && stack.count > items::max_stack(stack)) return {};
     return stack;
@@ -244,6 +244,7 @@ std::optional<Tag> Components::describe(Layout form, const Bytes& bytes) {
     if (!tag) return {};
     // Copying an item must not silently rewrite an unfamiliar nested component.
     Components check{tables, codec, context};
+    check.inspect_existing = inspect_existing;
     if (check.encode(form, *tag) != bytes) return {};
     return storage_order(*tag, codec.protocol() == 769);
 }
@@ -263,8 +264,10 @@ std::optional<Tag> Components::write(Layout form, const Bytes& bytes, Cursor cur
 
 std::optional<Tag> Components::fields(const ItemStack& stack, Cursor cursor) {
     auto result = Tag::compound();
-    if (stack.damage) result.set("minecraft:damage", Tag::int_(stack.damage));
-    for (const auto& part : stack.components.added()) {
+    const auto parts = items::split_damage(stack);
+    if (!parts) return {};
+    if (parts->damage) result.set("minecraft:damage", Tag::int_(*parts->damage));
+    for (const auto& part : parts->rest.added()) {
         const auto key = codec.type_name(part.type);
         std::optional<Tag> value;
         if (const auto form = nested::layout(key)) value = write(*form, part.value, cursor);
@@ -274,7 +277,9 @@ std::optional<Tag> Components::fields(const ItemStack& stack, Cursor cursor) {
         else if (mirror(key)) {
             if (auto saved = codec.to_save(part.type, part.value, context))
                 value = codec.protocol() == 772 && item_metadata::text(key) ? item_metadata::text_fields(*saved) :
-                    key == "custom_data" ? storage_order(*saved, false) : std::move(*saved);
+                    (key == "custom_data" || item_metadata::entity_data(key) || key == "block_state" ||
+                     key == "bees" || key == "food" || key == "consumable")
+                        ? storage_order(*saved, false) : std::move(*saved);
         }
         if (!value) return {};
         result.set("minecraft:" + std::string(key), std::move(*value));
@@ -282,7 +287,7 @@ std::optional<Tag> Components::fields(const ItemStack& stack, Cursor cursor) {
     for (const auto type : stack.components.removed()) {
         const auto key = codec.type_name(type);
         if (!has_default(stack.item, key) && !instrument_argument::has_default(stack.item, key, codec.protocol()) &&
-            !block_predicate_key(key) && !item_metadata::accepts(key)) return {};
+            !block_predicate_key(key) && !item_metadata::accepts(key) && key != "damage") return {};
         result.set("!minecraft:" + std::string(key), Tag::compound());
     }
     return result;

@@ -49,12 +49,15 @@ std::optional<gameplay::GameData::ArrowEffects> arrow_effects(const protocol::Co
     if (stack.empty() || stack.count > items::max_stack(stack) || stack.damage ||
         (stack.item != items::arrow && stack.item != items::spectral_arrow && stack.item != items::tipped_arrow)) return {};
     GameData::ArrowEffects result;
-    const auto& patch = stack.components;
+    const auto parts = items::split_damage(stack);
+    if (!parts) return {};
+    const auto& patch = parts->rest;
     if (!patch.empty()) {
         if (patch.protocol() != codec.protocol()) return {};
         for (const auto type : patch.removed())
             if (!item_metadata::accepts(codec.type_name(type))) return {};
         for (const auto& part : patch.added()) {
+            if (item_metadata::entity_data(codec.type_name(part.type))) return {};
             if (item_metadata::accepts(codec.type_name(part.type))) {
                 const auto tag = codec.to_save(part.type, part.value, {});
                 if (!tag || item_metadata::encode(codec, part.type, *tag, {}) != part.value) return {};

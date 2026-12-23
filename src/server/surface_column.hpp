@@ -13,6 +13,7 @@
 
 namespace circuit::server {
 struct BiomeMap;
+enum class AquiferCell : std::uint8_t;
 
 // A dry, fixed-plains overworld with a height-only solid mask. Each
 // condition sees the original run depths, never earlier replacements.
@@ -28,17 +29,19 @@ public:
     struct Sea {
         int level;
         bool lava;
+        bool local{};
     };
     using Definitions = std::map<std::string, std::string>;
     [[nodiscard]] static std::expected<SpatialSurface, std::string> compile(
         const contracts::VersionBundle& bundle, const auth::Json& rule, std::string_view fill,
         std::int64_t seed, const Definitions& noises, const BiomeMap* biomes = nullptr,
-        std::optional<Sea> sea = {});
+        std::optional<Sea> sea = {}, std::span<const float> temperatures = {});
     [[nodiscard]] std::span<const std::string> materials() const noexcept;
     [[nodiscard]] bool uses_noise() const noexcept;
     [[nodiscard]] bool needs_preliminary_surface() const noexcept;
     [[nodiscard]] gameplay::Terrain::Cells paint(contracts::ChunkPos pos, std::span<const double> samples,
-                                                std::optional<PreliminarySurface> corners = {}) const;
+                                                std::optional<PreliminarySurface> corners = {},
+                                                std::span<const AquiferCell> local = {}) const;
 
 private:
     struct Plan;

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "item_metadata.hpp"
+#include "item_consumption.hpp"
 #include "item_text.hpp"
+#include "item_argument.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/content.hpp>
 #include <cmath>
@@ -68,21 +70,88 @@ std::optional<std::int32_t> integer(const Tag& value) {
     default: return {};
     }
 }
+
+// Command numbers are read as Java Numbers. Converting a Long keeps its
+// low 32 bits while a floating point value saturates at the Int bounds.
+std::optional<std::int32_t> bee_time(const Tag* field) {
+    if (!field) return {};
+    if (field->type() == TagType::long_) return static_cast<std::int32_t>(field->integer());
+    if (field->type() == TagType::float_ || field->type() == TagType::double_) {
+        const double value = field->real();
+        if (!std::isfinite(value)) return {};
+        if (value <= INT32_MIN) return INT32_MIN;
+        if (value >= INT32_MAX) return INT32_MAX;
+        return static_cast<std::int32_t>(value);
+    }
+    return integer(*field);
+}
+
+std::optional<Tag> bees(const Tag& raw, bool modern) {
+    if (raw.type() != TagType::list) return {};
+    auto result = Tag::list(TagType::end);
+    for (const auto& entry : raw.items()) {
+        const auto elapsed = bee_time(entry.find("ticks_in_hive"));
+        const auto minimum = bee_time(entry.find("min_ticks_in_hive"));
+        if (!elapsed || !minimum) return {};
+        auto saved = Tag::compound();
+        if (const auto* actor = entry.find("entity_data")) {
+            std::optional<Tag> parsed;
+            if (actor->type() == TagType::string) {
+                parsed = storage_literal(actor->text(), modern);
+                if (!parsed) return {};
+                actor = &*parsed;
+            }
+            if (actor->type() != TagType::compound) return {};
+            if (!actor->keys().empty()) saved.set("entity_data", *actor);
+        }
+        saved.set("ticks_in_hive", Tag::int_(*elapsed));
+        saved.set("min_ticks_in_hive", Tag::int_(*minimum));
+        result.push(std::move(saved));
+    }
+    return result;
+}
 } // namespace
 
 bool text(std::string_view key) {
     return key == "custom_name" || key == "item_name" || key == "lore";
 }
 
+bool entity_data(std::string_view key) {
+    return key == "entity_data" || key == "bucket_entity_data" || key == "block_entity_data";
+}
+
 bool accepts(std::string_view key) {
-    return text(key) || key == "item_model" || key == "tooltip_style" || key == "rarity" ||
+    return text(key) || entity_data(key) || key == "item_model" || key == "tooltip_style" || key == "rarity" ||
            key == "enchantment_glint_override" || key == "repair_cost" || key == "glider" ||
-           key == "max_stack_size" || key == "max_damage";
+           key == "max_stack_size" || key == "max_damage" || key == "block_state" || key == "bees" ||
+           key == "food" || key == "consumable";
+}
+
+bool has_default(std::uint16_t item, std::string_view key, std::int32_t version) {
+    if (key == "consumable") return gameplay::food::of(item) != nullptr;
+    return default_value(item, key, version).has_value();
 }
 
 std::optional<Bytes> default_value(std::uint16_t item, std::string_view key, std::int32_t version) {
+    if (key == "food" || key == "consumable") return item_consumption::default_value(item, key, version);
     const auto* info = items::info(item);
     if (!info) return {};
+    const bool hive = item == items::bee_nest || item == items::beehive;
+    if (key == "bees" && hive) return Bytes{std::byte{0}};
+    if (key == "block_state") {
+        if (item == items::light) return Writer{}.varint(1).string("level").string("15").take();
+        if (version == 772 && hive) return Writer{}.varint(1).string("honey_level").string("0").take();
+        if (version == 772 && item == items::test_block) return Writer{}.varint(1).string("mode").string("start").take();
+        return {};
+    }
+    if (key == "bucket_entity_data") {
+        switch (item) {
+        case items::axolotl_bucket: case items::cod_bucket: case items::pufferfish_bucket:
+        case items::salmon_bucket: case items::tadpole_bucket: case items::tropical_fish_bucket:
+            return Bytes{std::byte{10}, std::byte{0}}; // empty network compound
+        default: return {};
+        }
+    }
     if (key == "max_stack_size") return Writer{}.varint(info->max_stack).take();
     if (key == "max_damage" && info->max_damage) return Writer{}.varint(info->max_damage).take();
     if (key == "repair_cost" || key == "lore") return Bytes{std::byte{}};
@@ -106,8 +175,28 @@ std::optional<Bytes> default_value(std::uint16_t item, std::string_view key, std
 std::optional<Bytes> encode(const ComponentCodec& codec, std::uint16_t type, const Tag& raw, const ComponentContext& ctx) {
     const auto key = codec.type_name(type);
     if (text(key)) return text_value(codec, type, raw, ctx);
+    if (entity_data(key)) {
+        // A quoted SNBT compound is also an accepted command argument.
+        std::optional<Tag> parsed;
+        if (raw.type() == TagType::string) {
+            parsed = storage_literal(raw.text(), codec.protocol() == 772);
+            if (!parsed) return {};
+        }
+        auto bytes = codec.from_save(type, parsed ? *parsed : raw, ctx);
+        if (!bytes) return {};
+        return std::move(*bytes);
+    }
     Tag value;
-    if (key == "item_model" || key == "tooltip_style") {
+    if (key == "food" || key == "consumable") {
+        auto fields = item_consumption::argument(key, raw);
+        if (!fields) return {};
+        value = std::move(*fields);
+    } else if (key == "block_state") value = raw;
+    else if (key == "bees") {
+        auto entries = bees(raw, codec.protocol() == 772);
+        if (!entries) return {};
+        value = std::move(*entries);
+    } else if (key == "item_model" || key == "tooltip_style") {
         if (raw.type() != TagType::string || !valid_identifier(raw.text()) || raw.text().starts_with(':')) return {};
         const auto name = raw.text().contains(':') ? raw.text() : "minecraft:" + raw.text();
         if (!valid_identifier(name)) return {};

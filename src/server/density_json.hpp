@@ -60,10 +60,10 @@ inline int integer(const Json& parent, std::string_view name, int lo, int hi) {
     return static_cast<int>(value);
 }
 
-inline void check_dry_plains(const Json& biome) {
+inline float check_dry_plains(const Json& biome) {
     if (biome.kind() != Kind::object || biome.members().size() != 8) unsupported("plains definition");
     flag(biome, "has_precipitation", false);
-    number(biome, "temperature", 0.2, 1.);
+    const auto temperature = number(biome, "temperature", -0.5, 2.);
     number(biome, "downfall", 0., 1.);
     const auto& effects = object(biome, "effects", 4);
     for (auto color : {"fog_color", "sky_color", "water_color", "water_fog_color"})
@@ -71,6 +71,7 @@ inline void check_dry_plains(const Json& biome) {
     array(biome, "carvers", 0);
     object(biome, "spawners", 0);
     object(biome, "spawn_costs", 0);
+    return static_cast<float>(temperature);
 }
 
 } // namespace circuit::server::density_json

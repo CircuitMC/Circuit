@@ -130,11 +130,12 @@ std::vector<std::byte> gzip(std::span<const std::byte> in) {
     return out;
 }
 
-std::expected<Tag, std::string> parse_nbt(std::span<const std::byte> data, std::size_t max_bytes, NbtFile file = NbtFile::general) {
+std::expected<Tag, std::string> parse_nbt(std::span<const std::byte> data, std::size_t max_bytes,
+                                          NbtFile file = NbtFile::general, bool unique_entity_keys = false) {
     protocol::Reader r(data);
     std::string name;
     const bool unique = file == NbtFile::random_sequences || file == NbtFile::flat_biomes || file == NbtFile::level ||
-                        file == NbtFile::scoreboard;
+                        file == NbtFile::scoreboard || unique_entity_keys;
     auto tag = nbt::read_named(r, name, {.max_depth = 512, .max_bytes = max_bytes, .reject_duplicate_keys = unique});
     if (!tag || tag->type() != TagType::compound || (file != NbtFile::general && r.remaining())) return std::unexpected("malformed NBT");
     return std::move(*tag);
@@ -323,7 +324,8 @@ struct StoredChunk {
 
 // Reads every chunk of one region file. Fails on any malformed entry.
 std::expected<std::vector<StoredChunk>, std::string> read_region(const fs::path& file, std::int32_t rx, std::int32_t rz,
-                                                                  std::size_t max_chunk_bytes, NbtFile mode) {
+                                                                  std::size_t max_chunk_bytes, NbtFile mode,
+                                                                  bool unique_entity_keys) {
     auto data = read_file(file, max_region_bytes);
     if (!data) return std::unexpected(data.error());
     const std::span<const std::byte> d(*data);
@@ -355,7 +357,7 @@ std::expected<std::vector<StoredChunk>, std::string> read_region(const fs::path&
         else if (type == 4) return std::unexpected(where + ": LZ4 compression is not supported; save the world with zlib");
         else return std::unexpected(std::format("{}: unsupported compression type {}", where, type));
         if (!raw) return std::unexpected(where + ": " + raw.error());
-        auto root = parse_nbt(*raw, max_chunk_bytes, mode);
+        auto root = parse_nbt(*raw, max_chunk_bytes, mode, unique_entity_keys);
         if (!root) return std::unexpected(where + ": " + root.error());
         out.push_back({pos, std::move(*root)});
     }
@@ -430,7 +432,8 @@ public:
                 if (remove) {
                     if ((cursor.depth || layout || key == "minecraft:potion_contents" || key == "minecraft:potion_duration_scale" ||
                          key == "minecraft:suspicious_stew_effects" || key == "minecraft:instrument" ||
-                         key == "minecraft:use_cooldown" || block_predicate_key(codec_->type_name(*type)) ||
+                         key == "minecraft:use_cooldown" || key == "minecraft:damage" ||
+                         block_predicate_key(codec_->type_name(*type)) ||
                          item_metadata::accepts(codec_->type_name(*type))) &&
                         (raw.type() != TagType::compound || !raw.keys().empty()))
                         return std::unexpected(std::format("item component !{} with an invalid removal", key));
@@ -460,11 +463,6 @@ public:
                     added.push_back({*type, std::move(*value)});
                 }
             }
-        }
-        if (cursor.depth && damage) {
-            const auto type = codec_->type_id("damage");
-            if (!*damage || !type || std::ranges::find(removed, *type) != removed.end())
-                return std::unexpected("unrepresentable nested item damage");
         }
         // Read back as a client's would be: canonical order and typed fields.
         protocol::Writer w;
@@ -554,11 +552,11 @@ public:
         if (count < 1 || count > contracts::max_stack_size || (!cursor.loose_count && count > gameplay::items::max_stack(s)))
             return std::unexpected(std::format("item stack of {}", count));
         s.count = static_cast<std::uint8_t>(count);
-        // A custom maximum can exceed the width of the stored damage counter.
-        if (damage && (*damage < 0 || *damage > std::numeric_limits<decltype(s.damage)>::max() ||
-                       *damage > gameplay::items::max_damage(s)))
+        // Nested stacks must reproduce the same patch, including the
+        // difference between an explicit zero and an inherited zero.
+        if (!gameplay::items::assign_damage(s, codec_->protocol(), damage) ||
+            (cursor.depth && damage == 0 && gameplay::items::info(s.item)->max_damage))
             return std::unexpected("item component minecraft:damage with an invalid value");
-        s.damage = static_cast<std::uint16_t>(damage.value_or(0));
         return s;
     }
     // The "components" of an item tag for a stack; an error names a
@@ -566,8 +564,9 @@ public:
     std::expected<void, std::string> set_components(Tag& item, const contracts::ItemStack& stack,
                                                      nested::Cursor cursor = {}) const {
         Tag c;
-        const auto damage = stack.damage != 0 ? std::optional<std::int32_t>(stack.damage) : std::nullopt;
-        if (auto ok = save(stack.components, damage, c, nullptr, cursor); !ok)
+        const auto parts = gameplay::items::split_damage(stack);
+        if (!parts) return std::unexpected("item component minecraft:damage with an invalid value");
+        if (auto ok = save(parts->rest, parts->damage, c, nullptr, cursor); !ok)
             return ok;
         if (!c.keys().empty()) item.set("components", std::move(c));
         return {};
@@ -622,6 +621,50 @@ private:
     std::optional<BlockPalette> palette_;
     std::unordered_map<std::string, std::optional<BlockState>> blocks_;
 };
+
+// Livestock carry one text component and an independent visibility bit.
+// Use the release's component codec in both directions. In particular,
+// a 1.21.4 name has a JSON layer that a 1.21.8 string does not have.
+std::optional<Tag> saved_animal_name(const Content& content, const contracts::ComponentPatch& patch) {
+    if (patch.empty() || !gameplay::AnimalName::valid_text(patch)) return {};
+    Tag extra;
+    std::optional<Tag> name;
+    if (!content.save(patch, std::nullopt, extra, &name) || !name || !extra.keys().empty()) return {};
+    const auto check = content.custom_name(*name);
+    if (!check || *check != patch.added().front()) return {};
+    return name;
+}
+
+std::optional<gameplay::Entity> read_animal(const Content& content, const Tag& source, auto&& read_body) {
+    const auto* name = source.find("CustomName");
+    const auto* visible = source.find("CustomNameVisible");
+    if (!name && !visible) return read_body(source);
+    if (visible && *visible != Tag::byte(1)) return {};
+    contracts::ComponentPatch text;
+    if (name) {
+        auto value = content.custom_name(*name);
+        if (!value) return {};
+        auto patch = content.patch(nullptr, {*value});
+        if (!patch || patch->damage) return {};
+        text = std::move(patch->rest);
+        // The 769 codec checks the JSON schema, duplicate keys and
+        // canonical component bytes. Key order can change on export.
+        // For 772 also compare each NBT type and ordered list element.
+        const auto saved = saved_animal_name(content, text);
+        if (!saved || text.added().front() != *value ||
+            (text.protocol() == 772 && nbt::canonical(*saved) != nbt::canonical(*name))) return {};
+    }
+    // The same closed schema checks every remaining field. In particular
+    // an imported name does not imply that a name tag made it persistent.
+    auto body = Tag::compound();
+    for (std::size_t i = 0; i < source.keys().size(); ++i) {
+        const auto& key = source.keys()[i];
+        if (key != "CustomName" && key != "CustomNameVisible") body.set(key, source.items()[i]);
+    }
+    auto actor = read_body(body);
+    if (!actor || !actor->set_animal_name(std::move(text), visible != nullptr)) return {};
+    return actor;
+}
 
 // ---- import -------------------------------------------------------------------
 
@@ -1603,8 +1646,11 @@ private:
             return std::unexpected("duplicate region coordinates in " + dir.string());
         const bool strict = options_.read_dimensions || options_.read_passive_spawners || external_ || report().flat_biome != plains;
         const auto mode = !entities && strict ? NbtFile::flat_biomes : NbtFile::general;
+        // An NBT compound cannot recover an overwritten value during
+        // substitution. Validate the entire entity record before conversion.
+        const bool unique_entity_keys = entities && bundle_.rules && bundle_.rules->id == contracts::portal_rules;
         for (const auto& [rc, path] : files) {
-            auto chunks = read_region(path, rc.first, rc.second, options_.max_chunk_bytes, mode);
+            auto chunks = read_region(path, rc.first, rc.second, options_.max_chunk_bytes, mode, unique_entity_keys);
             if (!chunks) return std::unexpected(chunks.error());
             std::ranges::sort(*chunks, {}, [](const StoredChunk& c) { return std::pair{c.pos.x, c.pos.z}; });
             for (auto& c : *chunks) {
@@ -1996,13 +2042,20 @@ private:
         if (contracts::chunk_of(pos) != chunk) return std::unexpected(std::format("{}: scheduled tick outside its chunk", where));
         std::optional<BlockType> type;
         std::uint32_t target_id{};
-        // Lava, a registry block, ticks as one; the water of a waterlogged
-        // block ticks as the block.
+        // Preserve the name on disk independently of the current cell.
+        // Historical saves still use the waterlogged block as the key.
         if (fluid) {
             type = id == "minecraft:water" || id == "minecraft:flowing_water" ? std::optional(BlockType::water)
                  : id == "minecraft:lava" || id == "minecraft:flowing_lava"   ? std::optional(BlockType::other)
                                                                               : std::nullopt;
-            if (const auto here = block_at(pos); type == BlockType::water && here && gameplay::waterlogged_block(*here)) type = here->type();
+            if (type && options_.read_tick_targets) {
+                if (*type == BlockType::water)
+                    target_id = id == "minecraft:water" ? gameplay::fluid_ticks::water : gameplay::fluid_ticks::flowing_water;
+                else
+                    target_id = id == "minecraft:lava" ? gameplay::fluid_ticks::lava : gameplay::fluid_ticks::flowing_lava;
+            } else if (const auto here = block_at(pos); type == BlockType::water && here && gameplay::waterlogged_block(*here)) {
+                type = here->type();
+            }
         }
         else if (const auto state = content_.tick_state(id)) {
             if (!state->is(BlockType::other)) type = state->type();
@@ -2040,8 +2093,9 @@ private:
             const auto priority = integer(t, "p");
             if (!std::in_range<std::int32_t>(*delay) || *delay < -static_cast<std::int64_t>(time_) ||
                 (t.find("p") && (!priority || !std::in_range<std::int8_t>(*priority))))
-                return std::unexpected(std::format("{}: invalid scheduled {} delay or priority", where, leaves ? "leaf" : "registry"));
-            if (tick_keys_.contains({static_cast<int>(contracts::TickList::block), pos, *type, target_id})) {
+                return std::unexpected(std::format("{}: invalid scheduled {} delay or priority", where, fluid ? "fluid" : leaves ? "leaf" : "registry"));
+            const auto list = fluid ? contracts::TickList::fluid : contracts::TickList::block;
+            if (tick_keys_.contains({static_cast<int>(list), pos, *type, target_id})) {
                 unsupported(std::format("duplicate scheduled tick of {}", id));
                 return {};
             }
@@ -2091,7 +2145,10 @@ private:
                 // Filtering an earlier record must not skip the next ID.
                 if (options_.entity_namespace && imported_.contains(c.pos)) {
                     const contracts::EntityId local{result_.state.next_entity_id + entities_.size()};
-                    if (auto animal = livestock::read(e, *species, out.uuid, local, c.pos, bundle_, dimension_)) {
+                    const auto body = [&](const Tag& tag) {
+                        return livestock::read(tag, *species, out.uuid, local, c.pos, bundle_, dimension_);
+                    };
+                    if (auto animal = read_animal(content_, e, body)) {
                         animal->last_tick = time_;
                         entities_.push_back(std::move(*animal));
                         continue;
@@ -2527,9 +2584,13 @@ private:
                 return std::unexpected("invalid or inactive InhabitedTime");
         }
         for (const auto& entity : state_.entities) {
-            if (gameplay::animal_species(entity.kind) && bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
+            if ((gameplay::animal_species(entity.kind) || entity.kind == gameplay::EntityKind::endermite) &&
+                bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
                 if (!world_.entity_namespace || !livestock::supported(entity, bundle_, state_.dimension))
                     return std::unexpected("Anvil cannot preserve this animal");
+                if (!entity.supports_animal_name(bundle_) ||
+                    (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name())))
+                    return std::unexpected("Anvil cannot preserve this animal name");
                 continue;
             }
             if (entity.kind == gameplay::EntityKind::endermite)
@@ -2845,7 +2906,12 @@ private:
         root.set("block_entities", std::move(bes));
         auto block_ticks = Tag::list(TagType::compound), fluid_ticks = Tag::list(TagType::compound);
         std::set<std::pair<BlockPos, std::uint32_t>> checked_ticks;
-        for (const auto* t : ticks) {
+        std::set<std::pair<BlockPos, std::uint32_t>> checked_fluids;
+        // The in-memory snapshot is sorted by execution time. Anvil
+        // reconstructs the enqueue serial from the order within each list.
+        auto ordered = ticks;
+        std::ranges::stable_sort(ordered, {}, [](const auto* t) { return t->tick.suborder; });
+        for (const auto* t : ordered) {
             auto tag = Tag::compound();
             const bool fluid = t->list == contracts::TickList::fluid;
             // A precise key survives removal or replacement. Only coarse
@@ -2853,10 +2919,24 @@ private:
             const auto here = at(t->tick.pos);
             const auto key = t->tick.registry_target;
             if (!key && !fluid && here.type() != t->tick.block && t->tick.block == BlockType::other) continue;
-            const bool lava = t->tick.block == BlockType::other && gameplay::is_lava(here);
-            const bool source = lava ? gameplay::is_lava_source(here)
-                                     : !here.is(BlockType::water) || (here.level() == 0 && !here.flag()); // a waterlogged block holds a source
             if (fluid) {
+                const bool lava = key ? gameplay::fluid_ticks::is_lava(key)
+                                      : t->tick.block == BlockType::other && gameplay::is_lava(here);
+                const bool source = key ? key == gameplay::fluid_ticks::water || key == gameplay::fluid_ticks::lava
+                                  : lava ? gameplay::is_lava_source(here)
+                                         : !here.is(BlockType::water) || (here.level() == 0 && !here.flag());
+                const auto due = t->tick.due;
+                if (key && ((due > clock && due - clock > INT32_MAX) ||
+                            (due < clock && clock - due > static_cast<contracts::Tick>(INT32_MAX) + 1))) {
+                    ++refused_["fluid tick delay overflow"];
+                    continue;
+                }
+                const auto identity = lava ? (source ? gameplay::fluid_ticks::lava : gameplay::fluid_ticks::flowing_lava)
+                                           : (source ? gameplay::fluid_ticks::water : gameplay::fluid_ticks::flowing_water);
+                if (!checked_fluids.emplace(t->tick.pos, identity).second) {
+                    ++refused_["duplicate scheduled fluid tick"];
+                    continue;
+                }
                 tag.set("i", Tag::string(lava ? (source ? "minecraft:lava" : "minecraft:flowing_lava")
                                               : (source ? "minecraft:water" : "minecraft:flowing_water")));
             } else {
@@ -3112,8 +3192,14 @@ private:
                                        static_cast<std::int32_t>(low >> 32), static_cast<std::int32_t>(low)});
             };
             const auto write_uuid = [&] { t.set("UUID", uuid_tag(hi, lo)); };
-            if (gameplay::animal_species(e->kind)) {
+            if (gameplay::animal_species(e->kind) || e->kind == gameplay::EntityKind::endermite) {
                 livestock::write(t, *e, bundle_);
+                if (!e->animal_name().empty()) {
+                    auto name = saved_animal_name(content_, e->animal_name());
+                    if (!name) ++refused_["animal name"];
+                    else t.set("CustomName", std::move(*name));
+                }
+                if (e->animal_name_visible()) t.set("CustomNameVisible", Tag::boolean(true));
                 write_uuid();
                 list.push(std::move(t));
                 ++report_.entities;

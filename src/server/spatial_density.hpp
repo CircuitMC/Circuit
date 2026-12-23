@@ -9,6 +9,7 @@
 #include <expected>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -26,6 +27,11 @@ public:
         std::int64_t seed, contracts::WorldShape shape, int cell_width, int cell_height);
 
     [[nodiscard]] bool uses_noise() const noexcept;
+
+    // Direct point queries use the caller's reusable work area. They
+    // never sample a mutable neighbour or retain data across calls.
+    [[nodiscard]] double point(int x, int y, int z, std::vector<double>& work) const;
+    [[nodiscard]] std::optional<int> preliminary_height(int x, int z, std::vector<double>& work) const;
 
     // Scan the initial density at each chunk corner, west to east
     // on the north side followed by west to east on the south side.

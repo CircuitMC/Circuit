@@ -71,7 +71,9 @@ bool read_attacker(const Tag& input, Entity& e, const VersionBundle& bundle) {
         source.player_stamp = credit - gameplay::player_credit_ticks;
         // Corpses still carry the visual source until the clock ends.
         // A dead body must never award another set of orbs.
-        if (e.animal_health() > 0.f) e.animal().player_credit = credit;
+        if (e.kind == EntityKind::endermite) {
+            if (e.endermite().health > 0.f) e.endermite().player_credit = credit;
+        } else if (e.animal_health() > 0.f) e.animal().player_credit = credit;
     }
     if (const auto* mob = input.find("last_hurt_by_mob")) {
         const auto id = read_cause(*mob);
@@ -191,6 +193,25 @@ void save_effects(Tag& out, const Entity& e, const VersionBundle& bundle) {
     // a second modifier from disk on top of the live effect.
     const auto movement = gameplay::AnimalMotionEffects::read(active, profile.detached);
     auto list = Tag::list(TagType::end);
+    const bool mite = e.kind == EntityKind::endermite;
+    if (const auto bonus = mite ? e.endermite().traits.follow_bonus : e.animal_traits().follow_bonus) {
+        auto modifier = Tag::compound();
+        modifier.set("id", Tag::string("minecraft:random_spawn_bonus"));
+        modifier.set("operation", Tag::string("add_multiplied_base"));
+        modifier.set("amount", Tag::double_(*bonus));
+        auto changes = Tag::list(TagType::compound);
+        changes.push(std::move(modifier));
+        list.push(attribute("follow_range", 16., std::move(changes)));
+    }
+    if (mite) {
+        auto attack = Tag::list(TagType::compound);
+        for (const auto& effect : active) {
+            const auto value = attributes::effect_modifier(effect.id, effect.levels.front().amplifier);
+            if (value && value->attribute == attributes::Attribute::attack_damage)
+                attack.push(change(value->modifier));
+        }
+        if (!attack.items().empty()) list.push(attribute("attack_damage", 2., std::move(attack)));
+    }
     if (profile.speed_base || movement.speed || movement.slowness) {
         auto changes = Tag::list(TagType::compound);
         if (const auto m = movement.speed_modifier()) changes.push(change(*m));
@@ -228,9 +249,9 @@ bool saved_attributes(const Tag& actual, const Tag& expected, const Entity& e) {
 }
 
 bool can_save_effect(const effects::Effect& effect) {
-    constexpr std::array<std::string_view, 14> observed{
+    constexpr std::array<std::string_view, 15> observed{
         "speed", "slowness", "jump_boost", "poison", "regeneration", "fire_resistance", "resistance",
-        "invisibility", "glowing", "wither", "slow_falling", "water_breathing", "weakness", "haste"
+        "invisibility", "glowing", "wither", "slow_falling", "water_breathing", "weakness", "strength", "haste"
     };
     const auto names = effects::names();
     return effect.id < names.size() && std::ranges::contains(observed, names[effect.id]);
@@ -273,7 +294,8 @@ bool read_effects(const Tag& source, Entity& animal, const VersionBundle& bundle
     if (active->type() != TagType::list || active->element() != TagType::compound ||
         active->items().empty() || active->items().size() > effects::count) return false;
     const auto* attrs = source.find("attributes");
-    if (!attrs || attrs->type() != TagType::list || attrs->items().size() > 3 ||
+    if (!attrs || attrs->type() != TagType::list ||
+        attrs->items().size() > (animal.kind == EntityKind::endermite ? 5U : 4U) ||
         attrs->element() != (attrs->items().empty() ? TagType::end : TagType::compound)) return false;
     std::optional<effects::Level> expired;
     std::vector<effects::Effect> result;
@@ -312,24 +334,66 @@ bool read_effects(const Tag& source, Entity& animal, const VersionBundle& bundle
     return animal.set_splash_effects(std::move(result)) && animal.set_animal_effect_profile(profile);
 }
 
+bool read_traits(const Tag& source, Entity& animal) {
+    const auto* persistent = source.find("PersistenceRequired");
+    const auto* hand = source.find("LeftHanded");
+    const auto* attrs = source.find("attributes");
+    const auto* rotation = source.find("Rotation");
+    const bool mite = animal.kind == EntityKind::endermite;
+    if (!persistent || !hand || !attrs || attrs->type() != TagType::list ||
+        attrs->items().size() > (mite ? 5U : 4U) || !rotation || rotation->type() != TagType::list ||
+        rotation->element() != TagType::float_ || rotation->items().size() != 2) return false;
+    const auto yaw = static_cast<float>(rotation->items()[0].real());
+    const auto pitch = static_cast<float>(rotation->items()[1].real());
+    std::optional<double> bonus;
+    for (const auto& item : attrs->items()) {
+        const auto* id = item.find("id");
+        if (!id || id->text() != "minecraft:follow_range") continue;
+        const auto* list = item.find("modifiers");
+        if (bonus || !list || list->type() != TagType::list || list->items().size() != 1) return false;
+        const auto* amount = list->items()[0].find("amount");
+        if (!amount || amount->type() != TagType::double_) return false;
+        bonus = amount->real();
+    }
+    // complete() also verifies the base, modifier resource and operation.
+    if (mite) {
+        auto& m = animal.endermite();
+        m.yaw = m.head_yaw = yaw;
+        m.pitch = pitch;
+        m.traits.persistent = persistent->integer() != 0;
+        m.traits.left_handed = hand->integer() != 0;
+        m.traits.follow_bonus = bonus;
+        return m.valid_traits(m.traits);
+    }
+    gameplay::AnimalTraits traits;
+    auto& p = animal.animal();
+    traits.mobile = !p.timers.no_ai;
+    traits.floating = traits.mobile && p.no_gravity;
+    traits.held_motion = p.timers.no_ai && (!p.no_gravity || animal.fall_distance ||
+        (!p.fixed_motion() && animal.velocity != contracts::Vec3{}));
+    traits.yaw = yaw;
+    traits.pitch = pitch;
+    if (p.activity.walking()) p.activity.yaw = traits.steering_yaw();
+    traits.persistent = persistent->integer() != 0;
+    traits.left_handed = hand->integer() != 0;
+    traits.follow_bonus = bonus;
+    return animal.set_animal_traits(traits);
+}
+
 // The official save is a complete record. Check fixed fields and the
 // exact shape of represented fields, independently of compound key order.
 bool complete(const Tag& source, const Entity& animal, const VersionBundle& bundle) {
     auto expected = Tag::compound();
     write(expected, animal, bundle);
-    auto rotation = Tag::list(TagType::float_);
-    rotation.push(Tag::float_(0.f));
-    rotation.push(Tag::float_(0.f));
-    expected.set("Rotation", std::move(rotation));
     expected.set("OnGround", Tag::boolean(animal.on_ground));
-    if (bundle.protocol == 769) expected.set("FallDistance", Tag::float_(0.f));
-    else expected.set("fall_distance", Tag::double_(0.));
+    if (bundle.protocol == 769) expected.set("FallDistance", Tag::float_(static_cast<float>(animal.fall_distance)));
+    else expected.set("fall_distance", Tag::double_(animal.fall_distance));
     // The caller verified id, UUID, Pos and Motion before this comparison.
     if (source.keys().size() != expected.keys().size() + 4) return false;
     for (const auto& key : expected.keys()) {
         const auto* field = source.find(key);
         if (!field) return false;
-        if (key == "Fire" && bundle.protocol == 769 && !animal.animal().timers.arrow_fire &&
+        if (key == "Fire" && bundle.protocol == 769 && *expected.find(key) == Tag::short_(0) &&
             *field == Tag::short_(-1)) continue;
         if (key == "attributes") {
             if (!saved_attributes(*field, *expected.find(key), animal)) return false;
@@ -346,6 +410,7 @@ bool complete(const Tag& source, const Entity& animal, const VersionBundle& bund
 } // namespace
 
 std::optional<EntityKind> kind(std::string_view name) noexcept {
+    if (name == "minecraft:endermite") return EntityKind::endermite;
     if (name == "minecraft:cow") return EntityKind::cow;
     if (name == "minecraft:chicken") return EntityKind::chicken;
     if (name == "minecraft:pig") return EntityKind::pig;
@@ -354,14 +419,38 @@ std::optional<EntityKind> kind(std::string_view name) noexcept {
 }
 
 bool supported(const Entity& e, const VersionBundle& bundle, contracts::DimensionId level) {
-    if (!active(bundle, level) || !gameplay::animal_species(e.kind) || !e.matches_kind() ||
-        !e.has_active_kind(contracts::portal_rules) || !e.supports_animal_variant(bundle) ||
+    const bool mite = e.kind == EntityKind::endermite;
+    // Tracked air is signed 32-bit. Avoid a lossy region rewrite
+    // after a submerged entity descends below the short range.
+    if (e.air < INT16_MIN || e.air > INT16_MAX) return false;
+    if (!active(bundle, level) || (!mite && !gameplay::animal_species(e.kind)) || !e.matches_kind() ||
+        !e.supports_animal_traits(bundle) || !e.supports_animal_variant(bundle) ||
         !e.supports_animal_attacker(bundle) ||
         !e.supports_animal_effect_profile(bundle) ||
         !contracts::within_border(e.position) || !bundle.shape(level).contains_position_y(e.position.y) ||
         !e.id.value || e.uuid == entity::Uuid{} || gameplay::entity_payload_fault(e)) return false;
+    if (e.fall_distance > 131072. + bundle.shape(level).height + 4096. ||
+        (bundle.protocol == 769 && e.fall_distance != static_cast<float>(e.fall_distance))) return false;
+    if (mite) {
+        const auto& m = e.endermite();
+        // The region stores neither a separate head angle nor a live
+        // pursuit or protection window. Reject those before writing.
+        const gameplay::EndermiteActivity idle{.arrow_fire = m.activity.arrow_fire};
+        return e.seeded && e.supports_endermite(bundle) && gameplay::valid_velocity(e.velocity) &&
+               std::isfinite(e.fall_distance) && !std::signbit(e.fall_distance) &&
+               std::bit_cast<std::uint32_t>(m.yaw) == std::bit_cast<std::uint32_t>(m.head_yaw) &&
+               m.activity == idle && (!m.health || !m.hurt_time) &&
+               (!m.player_credit || e.animal_attacker().player) &&
+               std::ranges::all_of(e.animal_effects(), can_save_effect);
+    }
     const auto& p = e.animal();
-    return p.no_gravity && p.timers.no_ai && !p.hatched && !p.snow_contact &&
+    const auto traits = e.animal_traits();
+    if (traits.mobile) {
+        if (p.activity.target != entity::Uuid{} || p.activity.waypoint_code ||
+            std::abs(traits.body_yaw(p.activity.yaw)) >= 360.f) return false;
+    } else if (!e.has_active_kind(contracts::portal_rules) || !p.timers.no_ai ||
+               (!p.no_gravity && !traits.held_motion)) return false;
+    return !p.hatched && !p.snow_contact &&
            (!p.player_credit || e.animal_attacker().player) &&
            !p.timers.grazing && !p.injury.recovered && !p.food_follow.present() &&
            (p.injury.dead(e.kind) || !p.injury.hurt_time) &&
@@ -369,27 +458,59 @@ bool supported(const Entity& e, const VersionBundle& bundle, contracts::Dimensio
 }
 
 void write(Tag& out, const Entity& e, const VersionBundle& bundle) {
-    const auto& p = e.animal();
-    const auto& clock = p.timers;
-    out.set("NoAI", Tag::boolean(true));
-    out.set("NoGravity", Tag::boolean(true));
-    out.set("PersistenceRequired", Tag::boolean(true));
-    out.set("Air", Tag::short_(300));
-    out.set("Fire", Tag::short_(static_cast<std::int16_t>(clock.arrow_fire)));
-    out.set("Health", Tag::float_(e.animal_health()));
-    out.set("AbsorptionAmount", Tag::float_(0.f));
-    out.set("HurtTime", Tag::short_(p.restored_hurt ? p.restored_hurt : p.injury.hurt_time));
-    out.set("DeathTime", Tag::short_(p.injury.death_time));
+    auto rotation = Tag::list(TagType::float_);
+    if (e.kind == EntityKind::endermite) {
+        const auto& m = e.endermite();
+        rotation.push(Tag::float_(m.yaw));
+        rotation.push(Tag::float_(m.pitch));
+        out.set("Rotation", std::move(rotation));
+        if (m.traits.no_ai) out.set("NoAI", Tag::boolean(true));
+        if (m.traits.no_gravity) out.set("NoGravity", Tag::boolean(true));
+        out.set("PersistenceRequired", Tag::boolean(m.traits.persistent || e.animal_display().persistent));
+        out.set("Air", Tag::short_(static_cast<std::int16_t>(e.air)));
+        out.set("Fire", Tag::short_(static_cast<std::int16_t>(m.activity.arrow_fire)));
+        out.set("Health", Tag::float_(m.health));
+        out.set("AbsorptionAmount", Tag::float_(0.f));
+        out.set("HurtTime", Tag::short_(m.traits.restored_hurt ? m.traits.restored_hurt : m.hurt_time));
+        out.set("DeathTime", Tag::short_(m.death_time));
+        out.set("Lifetime", Tag::int_(m.saved_lifetime()));
+    } else {
+        const auto& p = e.animal();
+        const auto& clock = p.timers;
+        const auto traits = e.animal_traits();
+        rotation.push(Tag::float_(traits.body_yaw(p.activity.yaw)));
+        rotation.push(Tag::float_(traits.pitch));
+        out.set("Rotation", std::move(rotation));
+        if (clock.no_ai) out.set("NoAI", Tag::boolean(true));
+        if (p.no_gravity) out.set("NoGravity", Tag::boolean(true));
+        out.set("PersistenceRequired", Tag::boolean(traits.persistent));
+        out.set("Air", Tag::short_(static_cast<std::int16_t>(e.air)));
+        out.set("Fire", Tag::short_(static_cast<std::int16_t>(clock.arrow_fire)));
+        out.set("Health", Tag::float_(e.animal_health()));
+        out.set("AbsorptionAmount", Tag::float_(0.f));
+        out.set("HurtTime", Tag::short_(p.restored_hurt ? p.restored_hurt : p.injury.hurt_time));
+        out.set("DeathTime", Tag::short_(p.injury.death_time));
+    }
     write_attacker(out, e);
     out.set("Invulnerable", Tag::boolean(false));
     out.set("CanPickUpLoot", Tag::boolean(false));
-    out.set("LeftHanded", Tag::boolean(false));
+    out.set("LeftHanded", Tag::boolean(e.kind == EntityKind::endermite ?
+                                     e.endermite().traits.left_handed : e.animal_traits().left_handed));
     out.set("FallFlying", Tag::boolean(false));
     out.set("PortalCooldown", Tag::int_(0));
     auto brain = Tag::compound();
     brain.set("memories", Tag::compound());
     out.set("Brain", std::move(brain));
     save_effects(out, e, bundle);
+    if (e.kind == EntityKind::endermite) {
+        if (bundle.protocol == 769) {
+            empty_slots(out, "Hand", 2);
+            empty_slots(out, "Armor", 4);
+        }
+        return;
+    }
+    const auto& p = e.animal();
+    const auto& clock = p.timers;
     out.set("Age", Tag::int_(clock.age));
     out.set("ForcedAge", Tag::int_(p.forced_age));
     out.set("InLove", Tag::int_(clock.in_love));
@@ -413,7 +534,8 @@ void write(Tag& out, const Entity& e, const VersionBundle& bundle) {
 
 std::optional<Entity> read(const Tag& source, EntityKind species, entity::Uuid uuid, contracts::EntityId id,
                            contracts::ChunkPos slot, const VersionBundle& bundle, contracts::DimensionId level) {
-    if (!active(bundle, level) || !gameplay::animal_species(species)) return {};
+    const bool mite = species == EntityKind::endermite;
+    if (!active(bundle, level) || (!mite && !gameplay::animal_species(species))) return {};
     const auto feet = vector(source.find("Pos"));
     const auto speed = vector(source.find("Motion"));
     if (!feet || !contracts::within_border(*feet) || !bundle.shape(level).contains_position_y(feet->y) ||
@@ -423,8 +545,6 @@ std::optional<Entity> read(const Tag& source, EntityKind species, entity::Uuid u
     e.uuid = uuid;
     e.position = *feet;
     e.velocity = *speed;
-    auto& p = e.animal();
-    p.no_gravity = p.timers.no_ai = true;
     // complete() checks every source type and value against the writer.
     // Absent or wrongly typed input cannot silently become a default.
     const auto number = [&](std::string_view field, TagType type) -> std::int32_t {
@@ -432,7 +552,40 @@ std::optional<Entity> read(const Tag& source, EntityKind species, entity::Uuid u
         return tag && tag->type() == type ? static_cast<std::int32_t>(tag->integer()) : 0;
     };
     e.on_ground = number("OnGround", TagType::byte_) != 0;
+    e.air = number("Air", TagType::short_);
+    const auto* distance = source.find(bundle.protocol == 769 ? "FallDistance" : "fall_distance");
+    if (!distance || distance->type() != (bundle.protocol == 769 ? TagType::float_ : TagType::double_)) return {};
+    e.fall_distance = distance->real();
+    const auto* health = source.find("Health");
+    if (!health || health->type() != TagType::float_) return {};
+    const auto hp = static_cast<float>(health->real());
+    if (mite) {
+        // A region has no native random stream. Allocate one in logical
+        // ID order, as for a newly imported member of the herd.
+        e.seeded = true;
+        e.own_random = gameplay::animal::birth_random(id);
+        auto& m = e.endermite();
+        m.set_lifetime(number("Lifetime", TagType::int_));
+        m.traits.no_ai = number("NoAI", TagType::byte_) != 0;
+        m.traits.no_gravity = number("NoGravity", TagType::byte_) != 0;
+        m.health = hp;
+        const auto hurt = static_cast<std::uint8_t>(number("HurtTime", TagType::short_));
+        if (hp > 0) m.traits.restored_hurt = hurt;
+        else m.hurt_time = hurt;
+        m.death_time = static_cast<std::uint8_t>(number("DeathTime", TagType::short_));
+        m.activity.arrow_fire = static_cast<std::uint16_t>(std::max(0, number("Fire", TagType::short_)));
+        if (!read_traits(source, e) || !read_effects(source, e, bundle) || !read_attacker(source, e, bundle)) return {};
+        if (!supported(e, bundle, level) || !complete(source, e, bundle)) return {};
+        return e;
+    }
+    auto& p = e.animal();
     p.timers.age = number("Age", TagType::int_);
+    p.timers.no_ai = number("NoAI", TagType::byte_) != 0;
+    p.no_gravity = number("NoGravity", TagType::byte_) != 0;
+    if (!p.timers.no_ai) {
+        using enum gameplay::animal::BreedOrigin;
+        p.activity.origin = p.timers.age < 0 ? born : species == EntityKind::cow ? mobile : walking_flock;
+    }
     p.timers.in_love = number("InLove", TagType::int_);
     p.forced_age = number("ForcedAge", TagType::int_);
     if (const auto* tag = source.find("LoveCause")) {
@@ -452,13 +605,11 @@ std::optional<Entity> read(const Tag& source, EntityKind species, entity::Uuid u
         if (found == variants.end()) return {};
         p.variant = static_cast<AnimalVariant>(found - variants.begin());
     }
-    const auto* health = source.find("Health");
-    if (!health || health->type() != TagType::float_) return {};
-    const auto hp = static_cast<float>(health->real());
     const auto maximum = static_cast<float>(gameplay::AnimalInjury::maximum(species));
     // A past wound without a protection window has no remaining impact
     // amount on disk. Use its cumulative loss as the inert native value.
     if (!e.set_animal_health(hp, maximum - hp)) return {};
+    if (!read_traits(source, e)) return {};
     // Frozen, immediately after loading a saved column, both servers
     // accept a new weaker hit while the previous HurtTime is still 10.
     const auto hurt = static_cast<std::uint8_t>(number("HurtTime", TagType::short_));

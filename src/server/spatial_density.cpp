@@ -556,6 +556,30 @@ bool SpatialDensity::uses_noise() const noexcept {
     return plan_->terrain || !plan_->noises.empty();
 }
 
+double SpatialDensity::point(int x, int y, int z, std::vector<double>& work) const {
+    // External samplers query the function directly, outside a noise
+    // interpolation cell. A flat cache still belongs to its 4x4 tile.
+    const auto& plan = *plan_;
+    work.resize(plan.steps.size());
+    if (!plan.tiles.empty()) {
+        const Position corner{x & ~3, 0, z & ~3};
+        for (int i : plan.plane) work[i] = plan.value(plan.steps[i], corner, work);
+    }
+    for (int i = 0; i <= plan.root; ++i) {
+        const auto& step = plan.steps[i];
+        if (step.op != Op::flat) work[i] = plan.value(step, {x, y, z}, work);
+    }
+    const auto result = work[plan.root];
+    if (!std::isfinite(result)) throw std::invalid_argument("non-finite point density");
+    return result;
+}
+
+std::optional<int> SpatialDensity::preliminary_height(int x, int z, std::vector<double>& work) const {
+    const int bottom = plan_->shape.min_y;
+    for (int y = bottom + plan_->shape.height; y >= bottom; y -= plan_->height)
+        if (point(x & ~3, y, z & ~3, work) > 25. / 64.) return y;
+    return {};
+}
 PreliminarySurface SpatialDensity::preliminary_surface(contracts::ChunkPos pos) const {
     constexpr auto limit = contracts::world_border / 16;
     if (pos.x < -limit || pos.x >= limit || pos.z < -limit || pos.z >= limit)

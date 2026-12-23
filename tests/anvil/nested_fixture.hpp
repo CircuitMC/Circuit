@@ -47,7 +47,8 @@ struct Items {
             writer.varint(item.count);
             if (item.empty()) continue;
             writer.varint(tables.item_id(items::info(item.item)->name).value());
-            codec.write(writer, item.damage ? std::optional<std::int32_t>(item.damage) : std::nullopt, item.components);
+            const auto parts = items::split_damage(item).value();
+            codec.write(writer, parts.damage, parts.rest);
         }
         return attach(name, key, writer.bytes());
     }

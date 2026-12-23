@@ -112,6 +112,195 @@ CIRCUIT_TEST("Anvil stacks use sparse Int slots, dense lists and a single remain
     }
 }
 
+CIRCUIT_TEST("a crafter's repaired stone keeps its damage and limit without inventing a stack override") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const Items source(id);
+        const auto& bundle = source.bundle;
+        // Both releases combine two individually stack-limited stones with
+        // damage 21 and 17 into this stack. The output omits max_stack_size.
+        const auto patch = circuit::contracts::ComponentPatch::make(
+            bundle.protocol, {{2, {std::byte{20}}}}, {}, {.max_stack_size = {}, .max_damage = 20});
+        const ItemStack stone{items::stone, 1, 16, patch};
+        const auto parts = items::split_damage(stone).value();
+        wire::Writer writer;
+        source.codec.write(writer, parts.damage, parts.rest);
+        wire::Reader reader(writer.bytes());
+        const auto network = source.codec.read(reader, source.context);
+        require(network && !reader.remaining() && network->damage == 16 && network->rest == patch,
+                "protocol round-trip retains exactly two added components");
+        require(!circuit::server::item_argument("stone[max_damage=20,damage=16]", source.tables, source.codec, source.context),
+                "a command cannot directly create a damageable stack with this inherited stack size");
+        const auto box = source.inside("shulker_box", "container", {stone});
+        const auto state = chest({stone, box});
+        fixture::Directory directory;
+        const auto path = directory.root / "repaired";
+        const auto out = anvil::export_world(state, bundle, path, {.expected_entity_namespace = space});
+        require(out.has_value(), out ? "" : out.error());
+        const auto saved = fixture::read(path);
+        const auto& rows = field(field(saved, "block_entities").items().at(0), "Items").items();
+        const auto& inside = field(field(rows.at(1), "components"), "minecraft:container").items().at(0);
+        for (const auto* item : {&rows.at(0), &field(inside, "item")}) {
+            const auto& fields = field(*item, "components");
+            require(fields.keys().size() == 2 && field(fields, "minecraft:damage") == Tag::int_(16) &&
+                    field(fields, "minecraft:max_damage") == Tag::int_(20), "no implicit stack override on disk");
+        }
+        const auto back = anvil::import_world(path, bundle, {.entity_namespace = space});
+        require(back.has_value(), back ? "" : back.error());
+        const auto* block = block_entity_at(back->state, origin);
+        require(block && block->slots == block_entity_at(state, origin)->slots, "crafted result and nested copy");
+    }
+}
+
+CIRCUIT_TEST("Anvil keeps consumption fields and their removals on both outer and nested items") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const Items source(id);
+        const auto text = "stone[food={nutrition:0,saturation:6,can_always_eat:true},"
+                          "consumable={consume_seconds:0.5,animation:bundle,sound:{sound_id:'x:sip',range:2},"
+                          "has_consume_particles:false},use_remainder={id:bowl,count:2}]";
+        const auto parsed = circuit::server::item_argument(text, source.tables, source.codec, source.context);
+        require(parsed && parsed->consumed == std::string_view(text).size(), text);
+        const auto meal = parsed->stack;
+        const auto removed = source.parse("mushroom_stew[!food,!consumable,!use_remainder]");
+        const auto bundle = source.inside("bundle", "bundle_contents", {meal, removed});
+        const auto state = chest({meal, removed, bundle});
+        fixture::Directory directory;
+        const auto path = directory.root / "consumption";
+        const auto out = anvil::export_world(state, source.bundle, path, {.expected_entity_namespace = space});
+        require(out.has_value(), out ? "" : out.error());
+        const auto saved = fixture::read(path);
+        const auto& rows = field(field(saved, "block_entities").items().at(0), "Items").items();
+        const auto& children = field(field(rows.at(2), "components"), "minecraft:bundle_contents").items();
+        for (const auto* list : {&rows, &children}) {
+            const auto& patch = field(list->at(0), "components");
+            const auto& food = field(patch, "minecraft:food");
+            const auto& use = field(patch, "minecraft:consumable");
+            require(field(food, "nutrition") == Tag::int_(0) && field(food, "saturation") == Tag::float_(6) &&
+                    field(food, "can_always_eat") == Tag::boolean(true), "food types");
+            require(field(use, "animation").text() == "bundle" && field(use, "consume_seconds") == Tag::float_(0.5f) &&
+                    field(field(use, "sound"), "range") == Tag::float_(2) &&
+                    field(use, "has_consume_particles") == Tag::boolean(false), "duration, sound and particles");
+            require(field(field(patch, "minecraft:use_remainder"), "count") == Tag::int_(2), "two bowls");
+            const auto& clear = field(list->at(1), "components");
+            for (auto key : {"!minecraft:food", "!minecraft:consumable", "!minecraft:use_remainder"})
+                require(field(clear, key) == Tag::compound(), key);
+        }
+        const auto back = anvil::import_world(path, source.bundle, {.entity_namespace = space});
+        require(back.has_value(), back ? "" : back.error());
+        const auto* block = block_entity_at(back->state, origin);
+        require(block && block->slots == block_entity_at(state, origin)->slots, "outer and nested consumption bytes");
+    }
+}
+
+CIRCUIT_TEST("Anvil preserves a hive item's block properties, signed timers and nested bee records") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const Items source(id);
+        const auto hive = source.parse(R"(bee_nest[block_state={honey_level:"3"},bees=[)"
+                                       "{ticks_in_hive:-1,min_ticks_in_hive:600,entity_data:{Age:-100,id:bee}},"
+                                       "{ticks_in_hive:0,min_ticks_in_hive:0}]]");
+        const auto light = source.parse("light[!block_state]");
+        const auto vacant = source.parse("beehive[!bees]");
+        const auto bundle = source.inside("bundle", "bundle_contents", {hive, light, vacant});
+        const auto state = chest({hive, light, vacant, bundle});
+        fixture::Directory directory;
+        const auto path = directory.root / "hives";
+        const auto out = anvil::export_world(state, source.bundle, path, {.expected_entity_namespace = space});
+        require(out.has_value(), out ? "" : out.error());
+        const auto saved = fixture::read(path);
+        const auto& rows = field(field(saved, "block_entities").items().at(0), "Items").items();
+        const auto& children = field(field(rows.at(3), "components"), "minecraft:bundle_contents").items();
+        for (const auto* list : {&rows, &children}) {
+            const auto& patch = field(list->at(0), "components");
+            const auto& bees = field(patch, "minecraft:bees").items();
+            require(field(field(patch, "minecraft:block_state"), "honey_level") == Tag::string("3") &&
+                    bees.size() == 2 && field(bees[0], "min_ticks_in_hive") == Tag::int_(600) &&
+                    field(bees[0], "ticks_in_hive") == Tag::int_(-1) &&
+                    field(field(bees[0], "entity_data"), "Age") == Tag::int_(-100) &&
+                    !bees[1].find("entity_data"), "optional actor compound and two required Int timers");
+            require(field(field(list->at(1), "components"), "!minecraft:block_state") == Tag::compound() &&
+                    field(field(list->at(2), "components"), "!minecraft:bees") == Tag::compound(), "empty removal markers");
+        }
+        const auto back = anvil::import_world(path, source.bundle, {.entity_namespace = space});
+        require(back.has_value(), back ? "" : back.error());
+        const auto* block = block_entity_at(back->state, origin);
+        require(block && block->slots == block_entity_at(state, origin)->slots, "outer and nested hive item bytes");
+    }
+}
+
+CIRCUIT_TEST("Anvil keeps entity, bucket and block entity item data in chests and bundles") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const Items source(id);
+        const auto egg = source.parse("cow_spawn_egg[entity_data={id:pig,Age:-100,NoAI:1b}]");
+        const auto empty = source.parse("cod_bucket[!bucket_entity_data]");
+        const auto bucket = source.parse("tropical_fish_bucket[bucket_entity_data={BucketVariantTag:137}]");
+        const auto barrel = source.parse("barrel[block_entity_data={id:'Bad name',Items:[]}]");
+        const auto bundle = source.inside("bundle", "bundle_contents", {egg, empty, bucket, barrel});
+        const auto state = chest({egg, empty, bucket, barrel, bundle});
+        fixture::Directory directory;
+        const auto path = directory.root / "entity_data";
+        const auto out = anvil::export_world(state, source.bundle, path, {.expected_entity_namespace = space});
+        require(out.has_value(), out ? "" : out.error());
+        const auto saved = fixture::read(path);
+        const auto& rows = field(field(saved, "block_entities").items().at(0), "Items").items();
+        const auto& children = field(field(rows.at(4), "components"), "minecraft:bundle_contents").items();
+        for (const auto* list : {&rows, &children}) {
+            const auto components = [list](int slot) -> const Tag& { return field(list->at(slot), "components"); };
+            const auto& animal = field(components(0), "minecraft:entity_data");
+            const auto& block = field(components(3), "minecraft:block_entity_data");
+            require(field(animal, "id") == Tag::string("pig") && field(animal, "Age") == Tag::int_(-100) &&
+                    field(animal, "NoAI") == Tag::byte(1) &&
+                    field(components(1), "!minecraft:bucket_entity_data") == Tag::compound() &&
+                    field(field(components(2), "minecraft:bucket_entity_data"), "BucketVariantTag") == Tag::int_(137) &&
+                    field(block, "id") == Tag::string("Bad name") && field(block, "Items").items().empty(),
+                    "unmodified string ids, typed fields and removal markers");
+        }
+        const auto back = anvil::import_world(path, source.bundle, {.entity_namespace = space});
+        require(back.has_value(), back ? "" : back.error());
+        const auto* block = block_entity_at(back->state, origin);
+        require(block && block->slots == block_entity_at(state, origin)->slots, "entity item patches round-trip exactly");
+    }
+}
+
+CIRCUIT_TEST("Anvil keeps raw and effective damage distinct in both outer and nested stacks") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(id);
+        const auto& bundle = items.bundle;
+        const auto raw = items.parse("diamond_pickaxe[damage=65536]");
+        const auto disabled = items.parse("flint_and_steel[!damage]");
+        const auto inert = items.parse("flint_and_steel[!max_damage,damage=5]");
+        const auto zero = items.parse("stone[damage=0]");
+        const auto clamped = items.parse("stone[max_stack_size=1,max_damage=20,damage=2147483647]");
+        const auto nested = items.inside("bundle", "bundle_contents", {raw, disabled, inert, zero, clamped});
+        const auto state = chest({raw, disabled, inert, zero, clamped, nested});
+        fixture::Directory directory;
+        const auto path = directory.root / "wear";
+        const auto out = anvil::export_world(state, bundle, path, {.expected_entity_namespace = space});
+        require(out.has_value(), out ? "" : out.error());
+        const auto saved = fixture::read(path);
+        const auto& rows = field(field(saved, "block_entities").items().at(0), "Items").items();
+        const auto& children = field(field(rows.at(5), "components"), "minecraft:bundle_contents").items();
+        for (const auto* list : {&rows, &children}) {
+            const auto components = [list](int slot) -> const Tag& { return field(list->at(slot), "components"); };
+            require(field(components(0), "minecraft:damage") == Tag::int_(65536) &&
+                    field(components(1), "!minecraft:damage") == Tag::compound() &&
+                    field(components(2), "minecraft:damage") == Tag::int_(5) &&
+                    field(components(2), "!minecraft:max_damage") == Tag::compound() &&
+                    field(components(3), "minecraft:damage") == Tag::int_(0) &&
+                    field(components(4), "minecraft:damage") == Tag::int_(INT32_MAX), "untouched raw Int values");
+        }
+        const auto back = anvil::import_world(path, bundle, {.entity_namespace = space});
+        require(back.has_value(), back ? "" : back.error());
+        const auto* block = block_entity_at(back->state, origin);
+        require(block && block->slots == block_entity_at(state, origin)->slots &&
+                block->slots.at(0).damage == 1561 && block->slots.at(4).damage == 20,
+                "effective counters and component deltas round-trip together");
+        auto inconsistent = clamped;
+        inconsistent.damage = 19;
+        const auto bad = directory.root / "invalid";
+        require(!anvil::export_world(chest({inconsistent}), bundle, bad, {.expected_entity_namespace = space}) &&
+                !std::filesystem::exists(bad / "region/r.0.0.mca"), "no region from a contradictory counter");
+    }
+}
+
 CIRCUIT_TEST("Anvil preserves item text, stack overrides and wear limits in chests and nested inventories") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const Items items(id);
@@ -288,6 +477,30 @@ CIRCUIT_TEST("Anvil rejects ambiguous, malformed and unsupported nested children
         check("!minecraft:max_damage", component("extra", Tag::int_(3)));
         check("!minecraft:custom_name", Tag::string("lost"));
         check("!minecraft:lore", list(Tag::compound()));
+        check("!minecraft:damage", Tag::int_(0));
+        check("!minecraft:entity_data", Tag::int_(0));
+        check("!minecraft:bees", Tag::list(TagType::end));
+        check("!minecraft:food", Tag::int_(0));
+        check("!minecraft:consumable", component("animation", Tag::string("drink")));
+        check("minecraft:food", component("nutrition", Tag::int_(1)));
+        auto food = component("nutrition", Tag::int_(2));
+        food.set("saturation", Tag::int_(1));
+        check("minecraft:food", food);
+        check("minecraft:consumable", component("consume_seconds", Tag::int_(1)));
+        check("minecraft:consumable", component("has_consume_particles", Tag::byte(2)));
+        check("minecraft:consumable", component("on_consume_effects", list(component("type", Tag::string("x:none")))));
+        check("!minecraft:block_state", component("age", Tag::string("3")));
+        check("minecraft:block_state", component("age", Tag::int_(3)));
+        check("minecraft:bees", list(component("min_ticks_in_hive", Tag::int_(0))));
+        auto occupant = component("min_ticks_in_hive", Tag::int_(0));
+        occupant.set("ticks_in_hive", Tag::int_(3));
+        occupant.set("extra", Tag::byte(1));
+        check("minecraft:bees", list(std::move(occupant)));
+        check("!minecraft:bucket_entity_data", component("Age", Tag::int_(3)));
+        check("!minecraft:block_entity_data", Tag::byte(0));
+        check("minecraft:entity_data", Tag::compound());
+        check("minecraft:block_entity_data", component("id", Tag::int_(0)));
+        check("minecraft:bucket_entity_data", Tag::string("{}"));
         check("!minecraft:can_break", component("blocks", Tag::string("minecraft:stone")));
         check("minecraft:can_break", component("blocks", Tag::string("minecraft:not_a_block")));
         check("minecraft:can_place_on", component("unknown", Tag::int_(3)));
@@ -308,7 +521,7 @@ CIRCUIT_TEST("Anvil rejects ambiguous, malformed and unsupported nested children
                 {"Slot", Tag::byte(1)}, {"count", Tag::byte(1)}, {"count", Tag::int_(0)}, {"count", Tag::int_(2)},
                 {"components", Tag::byte(1)}, {"components", component("!minecraft:custom_data", Tag::int_(1))},
                 {"components", component("minecraft:damage", Tag::int_(0))},
-                {"components", component("minecraft:damage", Tag::int_(65536))}, {"components", removed}}) {
+                {"components", component("minecraft:damage", Tag::int_(-1))}, {"components", removed}}) {
             auto child = item("minecraft:diamond_pickaxe");
             child.set(name, value);
             check(key, list(row(3, std::move(child))));
