@@ -63,6 +63,8 @@ public:
 // outbox sends is written in the order it was sent; packets of several
 // outboxes for one connection are ordered by their flushes. A kick is the
 // last item of its connection: what is sent to it afterwards is dropped.
+// Sending never fails for lack of space. An outbox may hand its contents over
+// before flush(), and closes a connection that cannot receive a packet.
 class Outbox {
 public:
     virtual ~Outbox() = default;
@@ -73,7 +75,8 @@ public:
     virtual void send(ConnId to, const Frame& frames) = 0;
     virtual void send(std::span<const ConnId> to, const Frame& frames) = 0;
     // Frames one packet once, for sending to many connections (a chunk to
-    // every viewer).
+    // every viewer). A packet too large for any frame yields an opaque frame
+    // that closes every connection it is sent to.
     [[nodiscard]] virtual Frame share(std::span<const std::byte> packet) = 0;
     // Sends the disconnect packet with `reason` (text) and closes the
     // connection after it is written.

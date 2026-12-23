@@ -41,8 +41,11 @@ private:
 };
 
 // Frames one packet. With compression enabled, packets of at least
-// `threshold` bytes are compressed.
+// `threshold` bytes are compressed. Throws length_error for a packet that
+// FrameLimits does not allow a receiver to accept.
 Bytes encode_frame(std::span<const std::byte> packet, std::int32_t threshold = -1);
+// The same for packets whose size depends on players' data: too_large instead.
+std::expected<Bytes, CodecError> try_encode_frame(std::span<const std::byte> packet, std::int32_t threshold = -1);
 
 // Splits a packet into its id and a reader positioned at its fields.
 struct PacketView {

@@ -71,8 +71,9 @@ public:
     [[nodiscard]] std::uint16_t reactor() const { return ids_.reactor(); }
     [[nodiscard]] pace::tcp::endpoint local_endpoint() const { return listener_.local_endpoint(); }
     // One producer per calling thread. Flush orders all producers for
-    // this listener. A full staging area throws length_error. Exceeding a
-    // peer's queue limit closes that connection on flush.
+    // this listener. A full staging area is flushed early. Exceeding a peer's
+    // queue limit, or a packet too large for any frame, closes that
+    // connection on flush.
     [[nodiscard]] std::unique_ptr<Outbox> outbox() const;
     void start();
     void stop();
