@@ -1,0 +1,418 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "operation_line.hpp"
+#include "command_target.hpp"
+#include "entity_selector.hpp"
+#include "registries.hpp"
+#include <circuit/data/packs.hpp>
+#include <circuit/evidence/trace_format.hpp>
+#include <circuit/gameplay/block.hpp>
+#include <circuit/protocol/content.hpp>
+#include <algorithm>
+#include <charconv>
+
+namespace circuit::server {
+using namespace contracts;
+namespace {
+
+struct Root {
+    std::string_view name;
+    std::uint8_t permission;
+};
+constexpr Root roots[]{
+    {"clone", 2}, {"damage", 2}, {"enchant", 2}, {"fillbiome", 2}, {"random", 0},
+    {"ride", 2}, {"schedule", 2}, {"spreadplayers", 2}, {"tag", 2},
+};
+
+class Parser {
+public:
+    Parser(std::string_view text, std::size_t start, const VersionBundle& bundle, const data::DataPacks* packs,
+           std::uint8_t permission)
+        : in(text, start), bundle(bundle), packs(packs), permission(permission) {}
+
+    CommandReader in;
+    const VersionBundle& bundle;
+    const data::DataPacks* packs;
+    std::uint8_t permission;
+    OperationLine line;
+
+    void run() {
+        const auto root = in.token();
+        if (root == "tag") tag();
+        else if (root == "random") random();
+        else if (root == "schedule") schedule();
+        else if (root == "ride") ride();
+        else if (root == "enchant") enchant();
+        else if (root == "damage") damage();
+        else if (root == "clone") clone();
+        else if (root == "fillbiome") fill_biome();
+        else if (root == "spreadplayers") spread();
+        else in.fail("command.unknown.command", {}, std::size_t{0});
+    }
+
+private:
+    [[nodiscard]] bool modern() const { return bundle.protocol == 772; }
+
+    void actor(bool several) {
+        in.need();
+        const auto start = in.cursor();
+        const auto token = in.target();
+        if (!in.ok()) return;
+        const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
+        if (!tables) return in.fail("argument.entity.invalid", {}, start);
+        if (auto fault = selector::check(token, *tables, several)) {
+            std::vector<CommandArgument> detail;
+            if (!fault->detail.empty()) detail.emplace_back(std::move(fault->detail));
+            if (!fault->expected.empty()) detail.emplace_back(std::move(fault->expected));
+            return in.fail(std::string(fault->key), std::move(detail), fault->whole ? 0 : start + fault->offset);
+        }
+        line.targets.emplace_back(token);
+        line.several |= several;
+    }
+
+    void position() {
+        in.need();
+        if (!in.ok()) return;
+        auto& axes = line.positions.emplace_back();
+        const auto start = in.cursor();
+        for (std::size_t i = 0; i < 3; ++i) {
+            if (i && (in.cursor() >= in.text().size() || !in.more())) return in.fail("argument.pos3d.incomplete", {}, start);
+            axis(axes[i], start, axes[0]);
+            if (!in.ok()) return;
+        }
+    }
+
+    void column() {
+        in.need();
+        const auto start = in.cursor();
+        for (std::size_t i = 0; i < 2 && in.ok(); ++i) {
+            if (i && (in.cursor() >= in.text().size() || !in.more())) return in.fail("argument.pos2d.incomplete", {}, start);
+            if (in.ok() && in.peek().starts_with('^')) return in.fail("argument.pos.mixed", {}, start);
+            axis(line.center[i], start, {}, true);
+        }
+    }
+
+    // One axis is a number, or a number behind ~ or ^. The three axes of a
+    // position are local together or not at all.
+    void axis(std::string& out, std::size_t start, std::string_view first, bool fraction = false) {
+        const auto at = in.cursor();
+        const auto text = in.token();
+        if (text.empty()) return in.fail("argument.pos.missing.int", {}, at);
+        const bool local = text.front() == '^', relative = local || text.front() == '~';
+        if (!first.empty() && local != first.starts_with('^')) return in.fail("argument.pos.mixed", {}, at);
+        const auto digits = relative ? text.substr(1) : text;
+        if (!digits.empty()) {
+            double value{};
+            const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), value);
+            if (error != std::errc{} || end != digits.data() + digits.size())
+                return in.fail(relative || fraction ? "argument.pos.missing.double" : "argument.pos.missing.int", {}, at);
+            if (!relative && !fraction && digits.contains('.')) return in.fail("argument.pos.missing.int", {}, at);
+        }
+        (void)start;
+        out = text;
+    }
+
+    void tag() {
+        actor(true);
+        in.need();
+        const auto verb = in.literal({"add", "list", "remove"});
+        if (verb == 1) {
+            line.read = OperationLine::Read::list_tags;
+            return in.finish();
+        }
+        in.need();
+        EditTags op;
+        op.remove = verb == 2;
+        op.name = in.word();
+        in.finish();
+        if (!in.ok()) return;
+        if (op.name.empty()) return in.fail("command.expected.separator");
+        line.operation = std::move(op);
+    }
+
+    void random() {
+        using Kind = RandomAction::Kind;
+        in.need();
+        const auto start = in.cursor();
+        const auto verb = in.literal({"value", "roll", "reset"});
+        if (!in.ok()) return;
+        RandomAction op;
+        if (verb == 2) {
+            if (permission < 2) return in.fail("command.unknown.argument", {}, start);
+            in.need();
+            const bool all = in.ok() && in.peek() == "*";
+            op.kind = all ? Kind::reset_all : Kind::reset;
+            if (all) (void)in.token();
+            else if (auto id = in.identifier()) op.sequence = std::move(*id);
+            if (in.more()) {
+                auto& seed = op.seed.emplace();
+                seed.salt = in.integer().value_or(0);
+                if (in.more()) seed.world_seed = in.boolean().value_or(true);
+                if (in.more()) seed.sequence_id = in.boolean().value_or(true);
+            }
+        } else {
+            op.kind = verb == 1 ? Kind::roll : Kind::value;
+            in.need();
+            const auto range = in.range();
+            if (in.more()) {
+                if (permission < 2) return in.fail("command.unknown.argument");
+                if (auto id = in.identifier()) op.sequence = std::move(*id);
+            }
+            if (range) {
+                op.first = range->low.value_or(INT32_MIN);
+                op.last = range->high.value_or(INT32_MAX);
+                const auto span = std::int64_t{op.last} - op.first;
+                if (!span) line.refusal = CommandFailure{"commands.random.error.range_too_small"};
+                else if (span >= INT32_MAX) line.refusal = CommandFailure{"commands.random.error.range_too_large"};
+            }
+        }
+        in.finish();
+        if (!in.ok()) return;
+        if (op.sequence.size() > max_operation_name) return in.fail("argument.id.invalid");
+        line.operation = std::move(op);
+    }
+
+    void schedule() {
+        in.need();
+        const auto verb = in.literal({"clear", "function"});
+        in.need();
+        if (!in.ok()) return;
+        if (verb == 0) {
+            const auto start = in.cursor();
+            line.typed = in.text().substr(start);
+            ClearSchedule op;
+            std::string_view id = line.typed;
+            op.tag = id.starts_with('#');
+            if (op.tag) id.remove_prefix(1);
+            CommandReader name(id);
+            auto full = name.identifier();
+            // Any text is accepted. What cannot name a function matches none.
+            if (!full || name.cursor() != id.size() || full->size() > max_operation_name || !id.contains(':'))
+                line.refusal = CommandFailure{"commands.schedule.cleared.failure", {line.typed}};
+            else op.id = std::move(*full);
+            if (line.refusal) op.id = "minecraft:";
+            line.operation = std::move(op);
+            return;
+        }
+        ScheduleFunction op;
+        op.tag = in.peek().starts_with('#');
+        if (op.tag) in.skip(1);
+        if (auto id = in.identifier()) op.id = std::move(*id);
+        in.need();
+        op.delay = in.time().value_or(0);
+        if (in.more()) op.append = in.literal({"append", "replace"}) == 0;
+        in.finish();
+        if (!in.ok()) return;
+        if (op.id.size() > max_operation_name) return in.fail("argument.id.invalid");
+        line.typed = op.id;
+        line.operation = std::move(op);
+    }
+
+    void ride() {
+        actor(false);
+        in.need();
+        const auto verb = in.literal({"dismount", "mount"});
+        if (verb == 1) actor(false);
+        in.finish();
+        if (in.ok()) line.operation = RideAction{};
+    }
+
+    std::string resource(std::string_view registry) {
+        auto id = in.identifier();
+        if (!id) return {};
+        const auto known = [&] {
+            if (registry == "minecraft:enchantment") return std::ranges::contains(enchantment_registry().entries, *id);
+            const auto* registries = synced_registries(bundle.schema.registries);
+            return registries && registry_index(*registries, registry, *id).has_value();
+        }();
+        if (known) return std::move(*id);
+        in.fail("argument.resource.not_found", {std::move(*id), std::string(registry)});
+        return {};
+    }
+
+    void enchant() {
+        actor(true);
+        in.need();
+        EnchantAction op;
+        op.enchantment = resource("minecraft:enchantment");
+        if (in.more()) op.level = in.integer(0).value_or(1);
+        in.finish();
+        if (in.ok()) line.operation = std::move(op);
+    }
+
+    void damage() {
+        actor(false);
+        in.need();
+        DamageAction op;
+        op.amount = in.decimal(0).value_or(0);
+        op.type = "minecraft:generic";
+        if (in.more()) {
+            op.type = resource("minecraft:damage_type");
+            if (in.more()) {
+                if (in.literal({"at", "by"}) == 0) position();
+                else {
+                    actor(false);
+                    if (in.more()) {
+                        (void)in.literal({"from"});
+                        actor(false);
+                    }
+                }
+            }
+        }
+        in.finish();
+        if (in.ok()) line.operation = std::move(op);
+    }
+
+    void clone() {
+        CloneAction op;
+        const auto dimension = [&](std::string_view word, std::string& out) {
+            if (!in.ok() || in.peek() != word) return;
+            (void)in.token();
+            in.need();
+            if (auto id = in.identifier()) out = std::move(*id);
+            in.need();
+        };
+        in.need();
+        dimension("from", line.dimensions[0]);
+        if (!in.ok()) return;
+        in.back();
+        position();
+        position();
+        in.need();
+        dimension("to", line.dimensions[1]);
+        if (!in.ok()) return;
+        in.back();
+        position();
+        using Mask = CloneAction::Mask;
+        using Mode = CloneAction::Mode;
+        if (in.more()) {
+            auto verb = modern() ? in.literal({"replace", "masked", "filtered", "strict"})
+                                 : in.literal({"replace", "masked", "filtered"});
+            if (in.ok() && verb == 3) {
+                op.strict = true;
+                verb = in.more() ? in.literal({"replace", "masked", "filtered"}) : 0;
+            }
+            if (in.ok()) op.mask = static_cast<Mask>(verb);
+            if (op.mask == Mask::filtered) {
+                in.need();
+                block_filter(op.filter);
+            }
+            if (in.more()) {
+                static constexpr Mode modes[]{Mode::force, Mode::move, Mode::normal};
+                if (const auto mode = in.literal({"force", "move", "normal"}); mode < 3) op.mode = modes[mode];
+            }
+        }
+        in.finish();
+        if (in.ok()) line.operation = std::move(op);
+    }
+
+    // Every registry state the predicate accepts. Block entity data is not
+    // part of a state and is refused.
+    void block_filter(StateFilter& out) {
+        if (!in.ok()) return;
+        const auto start = in.cursor();
+        const auto token = in.compound();
+        const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
+        std::string_view name = token.substr(0, token.find_first_of("[{"));
+        const bool tag = name.starts_with('#');
+        CommandReader reader(name, tag);
+        const auto id = reader.identifier();
+        if (!id || !tables) return in.fail("argument.id.invalid", {}, start);
+        std::vector<std::string> blocks;
+        if (tag) {
+            const auto* members = packs ? packs->tag("block", *id) : nullptr;
+            if (!members) return in.fail("arguments.block.tag.unknown", {*id}, start);
+            blocks = *members;
+        } else {
+            if (!tables->block_id(*id)) return in.fail("argument.block.id.invalid", {*id}, start);
+            blocks.push_back(*id);
+        }
+        std::ranges::sort(blocks);
+        std::vector<protocol::Property> wanted;
+        const auto tail = token.substr(name.size());
+        if (!tail.empty()) {
+            const auto spec = evidence::parse_state("minecraft:x" + std::string(tail));
+            if (!spec || !tail.starts_with('[')) return in.fail("command.unknown.argument", {}, start + name.size());
+            wanted = spec->properties;
+            if (!tag && !tables->state_id(*id, wanted)) return in.fail("argument.block.property.unclosed", {}, start + token.size());
+        }
+        std::vector<std::uint32_t> states;
+        for (std::uint32_t state = 1; state <= gameplay::registry_state_count(); ++state) {
+            const auto spec = evidence::parse_state(gameplay::block_notation(gameplay::BlockState::registered(state)));
+            if (!spec || !std::ranges::binary_search(blocks, spec->id)) continue;
+            if (std::ranges::all_of(wanted, [&](const auto& p) {
+                    const auto found = std::ranges::find(spec->properties, p.first, [](const auto& q) { return q.first; });
+                    return found != spec->properties.end() && found->second == p.second;
+                })) states.push_back(state);
+        }
+        const auto filter = StateFilter::of(states);
+        if (!filter) return in.fail("argument.block.id.invalid", {*id}, start);
+        out = *filter;
+    }
+
+    void fill_biome() {
+        position();
+        position();
+        in.need();
+        FillBiome op;
+        constexpr std::string_view registry = "minecraft:worldgen/biome";
+        op.biome = resource(registry);
+        if (in.more()) {
+            (void)in.literal({"replace"});
+            in.need();
+            op.filtered = true;
+            if (in.ok() && in.peek().starts_with('#')) {
+                in.skip(1);
+                if (const auto id = in.identifier()) {
+                    const auto* members = packs ? packs->tag("worldgen/biome", *id) : nullptr;
+                    if (!members) in.fail("argument.resource_tag.not_found", {*id, std::string(registry)});
+                    else op.filter = *members;
+                }
+            } else op.filter.push_back(resource(registry));
+            std::ranges::sort(op.filter);
+            const auto repeated = std::ranges::unique(op.filter);
+            op.filter.erase(repeated.begin(), repeated.end());
+        }
+        in.finish();
+        if (!in.ok()) return;
+        if (op.filter.size() > max_biome_filters) return in.fail("command.unknown.argument");
+        line.operation = std::move(op);
+    }
+
+    void spread() {
+        column();
+        SpreadPlayers op;
+        in.need();
+        op.distance = in.decimal(0).value_or(0);
+        in.need();
+        op.range = in.decimal(1).value_or(1);
+        in.need();
+        if (in.ok() && in.peek() == "under") {
+            (void)in.token();
+            in.need();
+            op.below = in.integer();
+            in.need();
+        }
+        op.teams = in.boolean().value_or(false);
+        actor(true);
+        in.finish();
+        if (in.ok()) line.operation = std::move(op);
+    }
+};
+} // namespace
+
+bool operation_command(std::string_view root) noexcept { return std::ranges::contains(roots, root, &Root::name); }
+
+std::uint8_t operation_permission(std::string_view root) noexcept {
+    const auto* found = std::ranges::find(roots, root, &Root::name);
+    return found == std::end(roots) ? 4 : found->permission;
+}
+
+std::expected<OperationLine, CommandFailure> parse_operation(std::string_view text, std::size_t start,
+                                                             const VersionBundle& bundle, const data::DataPacks* packs,
+                                                             std::uint8_t permission) {
+    Parser parser(text, start, bundle, packs, permission);
+    parser.run();
+    if (parser.in.failure()) return std::unexpected(*parser.in.failure());
+    return std::move(parser.line);
+}
+} // namespace circuit::server

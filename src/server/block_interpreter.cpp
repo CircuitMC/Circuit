@@ -2,10 +2,16 @@
 #include <circuit/gameplay/actor_action.hpp>
 #include <deque>
 #include "block_interpreter.hpp"
+#include "text_component.hpp"
 #include "command_data.hpp"
 #include "item_predicate.hpp"
 #include "item_text.hpp"
 #include "../view/title.hpp"
+#include "../view/calendar_feedback.hpp"
+#include "../view/command_echo.hpp"
+#include "../view/operation_feedback.hpp"
+#include <circuit/gameplay/placement.hpp>
+#include <circuit/protocol/nbt_text.hpp>
 #include "../view/message_text.hpp"
 #include "wire.hpp"
 #include "world_codec.hpp"
@@ -125,6 +131,37 @@ Reply reply(const BlockSource& source, const CommandMemory& memory, int success,
     return out;
 }
 
+// A text component as the JSON that 1.21.4 stores.
+std::string component_json(const Tag& value) {
+    using protocol::nbt::TagType;
+    const auto quoted = [](std::string_view text) {
+        std::string out = "\"";
+        for (const char c : text) {
+            if (c == '"' || c == '\\') (out += '\\') += c;
+            else if (static_cast<unsigned char>(c) < 0x20) out += std::format("\\u{:04x}", static_cast<int>(c));
+            else out += c;
+        }
+        return out + '"';
+    };
+    std::string out;
+    switch (value.type()) {
+    case TagType::string: return quoted(value.text());
+    case TagType::byte_: return value.integer() ? "true" : "false"; // styles only
+    case TagType::compound:
+        if (value.keys().size() == 1 && value.keys().front().empty()) return component_json(value.items().front());
+        for (std::size_t i = 0; i < value.keys().size(); ++i)
+            out += (i ? "," : "") + quoted(value.keys()[i]) + ":" + component_json(value.items()[i]);
+        return "{" + out + "}";
+    case TagType::list:
+        for (const auto& item : value.items()) out += (out.empty() ? "" : ",") + component_json(item);
+        return "[" + out + "]";
+    case TagType::int_array:
+        for (const auto item : value.array()) out += (out.empty() ? "" : ",") + std::to_string(item);
+        return "[" + out + "]";
+    default: return std::to_string(value.integer());
+    }
+}
+
 Tag author(const CommandMemory& memory, bool modern) {
     if (!memory.name.empty()) {
         protocol::Reader r(memory.name.bytes());
@@ -141,7 +178,8 @@ Tag author(const CommandMemory& memory, bool modern) {
 
 std::optional<std::int32_t> prepare_message(const CommandSource& source, const ScoreSource& context,
                                              const std::optional<EntityTarget>& entity,
-                                             std::string_view command, runtime::BlockEffects& effects) {
+                                             std::string_view command, runtime::BlockEffects& effects,
+                                             const text::Source* text_source, CommandFailure* failure) {
     const auto words = command_words(command);
     if (words.empty() || !source.message_wire) return {};
     const auto& wire = source.message_wire();
@@ -181,14 +219,52 @@ std::optional<std::int32_t> prepare_message(const CommandSource& source, const S
         if (effect.audience.empty()) return 0;
     }
     const auto count = broadcast ? 1 : static_cast<std::int32_t>(effect.audience.size());
-    if (root == "tellraw") {
-        const auto component = view::command_component(payload, cursor, modern);
-        if (!component) return {};
-        effect.packet = wire.system_chat(*component);
-    } else if (root == "title") {
-        auto title = view::title_update(wire, payload, cursor);
-        if (!title) return {};
-        effect.packet = std::move(*title);
+    if (root == "tellraw" || root == "title") {
+        const auto& tables = *protocol::ContentTables::for_protocol(source.bundle.protocol);
+        // A score of the holder "*" reads each receiver's own value.
+        const CommandPlayer* viewer = recipients.empty() ? nullptr : recipients.front();
+        bool personal{}, unavailable{};
+        const view::ResolveText resolve = [&](const Tag& text) -> std::expected<Tag, view::command_feedback::CommandError> {
+            personal |= text::personal(text);
+            auto view_source = text_source ? *text_source : text::Source{};
+            if (view_source.score && viewer)
+                view_source.score = [&](std::string_view holder, std::string_view objective) {
+                    return text_source->score(holder == "*" ? viewer->name : holder, objective);
+                };
+            auto shown = text::resolve(text, view_source, tables);
+            if (shown) return std::move(*shown);
+            if (shown.error().empty()) unavailable = true;
+            else if (failure) failure->key = shown.error();
+            return std::unexpected(view::command_feedback::CommandError{});
+        };
+        const auto build = [&]() -> std::optional<protocol::Bytes> {
+            if (root == "title") {
+                auto title = view::title_update(wire, payload, cursor, &resolve);
+                return title ? std::optional(std::move(*title)) : std::nullopt;
+            }
+            const auto component = view::command_component(payload, cursor, modern, &resolve);
+            return component ? std::optional(wire.system_chat(*component)) : std::nullopt;
+        };
+        auto packet = build();
+        if (!packet) {
+            if (failure && !failure->key.empty() && !unavailable) return 0;
+            return {};
+        }
+        if (!personal) effect.packet = std::move(*packet);
+        else {
+            runtime::BlockEffects staged;
+            for (const auto* target : recipients) {
+                viewer = target;
+                packet = build();
+                runtime::BlockMessage own;
+                own.audience.push_back(target->key);
+                if (!packet) return {};
+                own.packet = std::move(*packet);
+                if (!staged.send(std::move(own))) return {};
+            }
+            if (!effects.append_messages(std::move(staged))) return {};
+            return count;
+        }
     } else {
         auto name = actor != context.online.end() ? display(*actor)
             : source.message_author ? author(*source.message_author, modern) : Tag::string("Server");
@@ -266,11 +342,15 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     caller.force_game_mode = world.force_game_mode();
     caller.allow_spawnpoint = caller.allow_experience = true;
     caller.allow_transport = true;
+    caller.allow_operations = true;
+    caller.permission = 2;
+    caller.answer_tags = [](const TagAnswer&) { return true; };
     caller.world_spawn_column = world.world_spawn_column();
     caller.allow_modes = caller.allow_effects = caller.allow_kill = true;
     caller.difficulty = world.difficulty();
     caller.sender.origin = Vec3{pos.x + .5, pos.y + .5, pos.z + .5};
     caller.sender.dimension = world.dimension();
+    if (source.server) caller.sender.origin = Vec3{double(pos.x), double(pos.y), double(pos.z)};
     if (source.vehicle.value) {
         const auto* cart = world.peek_entity(source.vehicle);
         if (!cart || cart->kind != gameplay::EntityKind::minecart ||
@@ -293,7 +373,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         command.contains("clear") || command.contains("item") || command.contains("loot"))
         caller.summon_wire = &wire();
     caller.message_wire = wire;
-    caller.message_author = &memory;
+    caller.message_author = source.server ? nullptr : &memory;
     caller.inventory_access = {true, true, true, true, true, true};
     caller.open_inventory = [&](PlayerKey key, gameplay::PlayerInventory& result) {
         const auto* inventory = world.peek_player(key);
@@ -363,9 +443,66 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     const auto writes = queue.drain();
     std::size_t applied{};
     auto successes = static_cast<std::int32_t>(planned->block_tests);
+    // Everyone hears a roll, also from a command block.
+    const auto announce = [&](const StoredPlacement& command, const gameplay::PlacementResult& result) {
+        const auto* roll = command.operation ? std::get_if<RandomAction>(&*command.operation) : nullptr;
+        if (!roll || roll->kind != RandomAction::Kind::roll) return;
+        view::command_feedback::OperationLabels labels;
+        labels.names.push_back(source.server ? Tag::string("Server") : author(memory, modern));
+        const auto label = view::command_feedback::operation_reply(*command.operation, result, labels, modern);
+        runtime::BlockMessage message;
+        message.broadcast = true;
+        if (label) message.packet = wire().system_chat(*label);
+        if (label) (void)source.effects.send(std::move(message));
+    };
+    // Operators read what a command block changed, under its name.
+    const auto rule = [&](const char* name) {
+        const auto found = source.rules.find(name);
+        return found == source.rules.end() || found->second != 0;
+    };
+    std::optional<Tag> last;
+    const auto report = [&](const Tag& message) {
+        last = message;
+        if (source.server || !rule("commandBlockOutput") || !rule("sendCommandFeedback")) return;
+        runtime::BlockMessage line{.broadcast = true, .operators = true};
+        line.packet = wire().system_chat(view::operator_line(author(memory, modern), message));
+        (void)source.effects.send(std::move(line));
+    };
+    std::size_t clock{};
+    const auto describe = [&](const Command& write, const gameplay::PlacementResult* result) {
+        using namespace view::command_feedback;
+        if (std::holds_alternative<SetDayTime>(write.body) || std::holds_alternative<SetWeather>(write.body)) {
+            while (clock < planned->clocks.size() && !planned->clocks[clock].admission) ++clock;
+            if (clock < planned->clocks.size()) report(calendar_reply(planned->clocks[clock++].result, modern));
+        } else if (const auto* setting = std::get_if<SetGameRule>(&write.body)) {
+            const auto* known = world.bundle().schema.game_rule(setting->name);
+            const auto boolean = known && known->type == GameRuleType::boolean;
+            report(translated("commands.gamerule.set", strings({setting->name,
+                boolean ? std::string(setting->value ? "true" : "false") : std::to_string(setting->value)})));
+        } else if (const auto* command = std::get_if<StoredPlacement>(&write.body);
+                   command && result && result->status == gameplay::PlacementStatus::placed) {
+            if (command->operation) {
+                // Replies that name an entity need the view's labels.
+                const auto& operation = *command->operation;
+                if (std::holds_alternative<CloneAction>(operation) || std::holds_alternative<FillBiome>(operation) ||
+                    std::holds_alternative<ScheduleFunction>(operation) || std::holds_alternative<ClearSchedule>(operation))
+                    if (const auto label = operation_reply(operation, *result, {}, modern)) report(*label);
+            } else if (!command->effect && command->actors.empty() && !command->summon && !command->loot) {
+                report(command->fill ? numbered("commands.fill.success", {result->value(false)}, modern)
+                                     : numbered("commands.setblock.success", {command->from.x, command->from.y, command->from.z}, modern));
+            }
+        }
+    };
     const auto apply_until = [&](std::size_t end) {
         bool changed{};
-        while (applied < end) changed |= source.apply(writes.at(applied++)).success;
+        while (applied < end) {
+            const auto& write = writes.at(applied++);
+            const auto result = source.apply(write);
+            if (const auto* command = std::get_if<StoredPlacement>(&write.body); command && result.placement && result.success)
+                announce(*command, *result.placement);
+            if (result.success) describe(write, result.placement);
+            changed |= result.success;
+        }
         return changed;
     };
     for (const auto& branch : planned->block_branches) {
@@ -374,6 +511,17 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     }
     apply_until(writes.size());
     if (planned->silent_return) return Reply{successes};
+    if (last && memory.track) {
+        // Official servers put the wall clock into "text".
+        auto extra = Tag::list(last->type());
+        extra.push(std::move(*last));
+        auto line = Tag::compound();
+        line.set("extra", std::move(extra));
+        line.set("text", Tag::string(""));
+        // Escapes can make the JSON text of 1.21.4 longer than its parts.
+        auto output = modern ? std::move(line) : Tag::string(component_json(line));
+        if (protocol::nbt::encodable(output)) return Reply{successes, command_text(output)};
+    }
     return reply(source, memory, successes, successes ? "Command completed" : "Command failed");
 }
 } // namespace

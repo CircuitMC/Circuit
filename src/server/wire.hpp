@@ -286,6 +286,7 @@ public:
     // Append one unframed packet to a caller-owned output buffer.
     // For chunks and light, the section encoder writes the rest in place.
     void begin_chunk(protocol::Writer& out) const;
+    void begin_biomes(protocol::Writer& out) const;
     void begin_light(protocol::Writer& out, std::int32_t x, std::int32_t z) const;
     void chunk_center(protocol::Writer& out, std::int32_t x, std::int32_t z) const;
     void chunk_batch_finished(protocol::Writer& out, std::int32_t count) const;

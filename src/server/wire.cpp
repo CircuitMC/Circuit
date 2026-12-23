@@ -55,6 +55,7 @@ Wire::Wire(std::int32_t protocol, protocol::ComponentContext components) : proto
     ids->chunk_batch_finished = cb(State::play, "chunk_batch_finished");
     ids->level_chunk = cb(State::play, "level_chunk_with_light");
     ids->light_update = cb(State::play, "light_update");
+    ids->chunk_biomes = cb(State::play, "chunks_biomes");
     ids->forget_chunk = cb(State::play, "forget_level_chunk");
     ids->block_update = cb(State::play, "block_update");
     ids->block_event = cb(State::play, "block_event");

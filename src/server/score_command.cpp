@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "score_command.hpp"
-#include "entity_target.hpp"
+#include "entity_selector.hpp"
 #include "anvil_scores.hpp"
 #include "../view/title.hpp"
 #include "score_criterion.hpp"
@@ -109,7 +109,7 @@ Parsed objectives(Words fields, int protocol_id) {
     if (!Scoreboard::valid_objective(id)) return std::unexpected(invalid_name);
     if (verb == "remove" && fields.rest.empty()) return Mutation{Mutation::Remove{id}};
     if (verb == "add") {
-        const auto criterion = fields.take();
+        const auto criterion = full_criterion(fields.take());
         if (!valid_criterion(criterion, protocol_id)) return std::unexpected(syntax);
         Mutation::Create def{id, id, std::string(criterion)};
         if (!fields.rest.empty()) {
@@ -148,7 +148,7 @@ struct Binding {
     std::vector<std::string> wildcard{};
     bool selector(Text token, bool multiple) const {
         return valid_player_selector(token, multiple) ||
-               (tables && validate_entity_target(token, *tables, multiple, true));
+               (tables && !selector::check(token, *tables, multiple));
     }
 };
 
