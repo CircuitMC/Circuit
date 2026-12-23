@@ -13,6 +13,7 @@
 #include "scaffolding.hpp"
 #include "pottery.hpp"
 #include "bell.hpp"
+#include "growth.hpp"
 #include "internal.hpp"
 #include "gateway.hpp"
 #include "tripwire.hpp"
@@ -77,6 +78,7 @@ void run_scheduled_tick(RuleContext& ctx, TickList list, const ScheduledTick& ti
         case BlockJob::cauldron: tick_cauldron(ctx, tick.pos, s); break;
         case BlockJob::eyeblossom: (void)turn_eyeblossom(ctx, tick.pos, s); break;
         case BlockJob::falling: tick_falling_block(ctx, tick.pos, s); break;
+        case BlockJob::chorus: growth::support_tick(ctx, tick.pos, s); break;
         }
         break;
     default: break;

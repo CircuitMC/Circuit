@@ -12,6 +12,7 @@
 #include "scaffolding.hpp"
 #include "pottery.hpp"
 #include "bell.hpp"
+#include "growth.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/copper_bulb.hpp>
 #include "mob_blocks.hpp"
@@ -338,7 +339,7 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
         else if (*d == Direction::down && ctx.bundle().rules->id == contracts::portal_rules && is_campfire(s))
             camp::adjust(ctx, target, s);
         else if (is_bubble_column(s) || is_bubble_base(s)) bubble_shape_update(ctx, target, s, *d);
-        else if (falls(s) || (ctx.bundle().rules->id == contracts::portal_rules && brushable(s)))
+        else if (falls(s) || (ctx.bundle().rules->id == contracts::portal_rules && (brushable(s) || growth::dragon_egg(s))))
             schedule_fall(ctx, target);
         else if (is_connector(s)) connector_shape_update(ctx, target, s, *d);
         else if (is_stairs(s)) stairs_shape_update(ctx, target, s, *d);
@@ -352,6 +353,7 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
         else if (is_snowy_dirt(s)) snowy_shape_update(ctx, target, s, *d);
         else if (is_leaves(s)) leaves_shape_update(ctx, target, s, *d);
         else if (is_pointed_dripstone(s)) dripstone_shape_update(ctx, target, s, *d);
+        else if (growth::live(ctx) && growth::shape_update(ctx, target, s, *d)) {}
         else portal_shape_update(ctx, target, s, *d);
         break;
     default: break;
@@ -428,7 +430,7 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
         if (is_lava(state)) lava_changed(ctx, pos, state);
         else if (is_bubble_base(state)) schedule(ctx, TickList::block, pos, state.type(), 20, 0);
         else if (falls(state) || (ctx.bundle().rules->id == contracts::portal_rules &&
-                                  brushable(state) && !same_block(state, previous))) schedule_fall(ctx, pos);
+                                  (brushable(state) || growth::dragon_egg(state)) && !same_block(state, previous))) schedule_fall(ctx, pos);
         // TNT placed or moved in where redstone reaches it is primed.
         else if (is_tnt(state) && !is_tnt(previous)) check_tnt(ctx, pos);
         else if (is_fire(state) || is_soul_fire(state)) fire_placed(ctx, pos, state, previous);
