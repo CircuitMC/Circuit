@@ -23,6 +23,16 @@ option_end()
 if not is_mode("release") and not has_config("full_symbols") then
     add_cxflags("-g1", {force = true})
 end
+-- The names of large templates fill the debug sections of every object, and
+-- the BFD linker keeps them all in memory. Compress them, and link with gold
+-- where it is installed: it needs a fraction of the memory and time.
+if not is_mode("release") and is_plat("linux") then
+    add_cxflags("-gz=zlib", {force = true})
+    add_ldflags("-gz=zlib", {force = true})
+    if os.isfile("/usr/bin/ld.gold") then
+        add_ldflags("-fuse-ld=gold", {force = true})
+    end
+end
 
 -- PACE, the network library (networking only; the compute scheduler is
 -- Circuit's own). An exact release: only the integrator moves it.
