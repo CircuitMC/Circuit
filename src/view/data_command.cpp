@@ -539,14 +539,16 @@ struct Display {
         case TagType::float_:
             // An item can store a saturation Float rounded from a very
             // large Double. Numeric queries still reject nonfinite results.
-            if (stacks && std::isinf(t.real())) {
+        case TagType::double_: {
+            const bool narrow = t.type() == TagType::float_;
+            if ((stacks || storage) && std::isinf(t.real())) {
                 extra.push(label("gold", t.real() < 0 ? "-Infinity" : "Infinity"));
-                extra.push(label("red", "f"));
+                extra.push(label("red", narrow ? "f" : "d"));
                 return true;
             }
-            return (stacks || avatar) && floating(static_cast<float>(t.real()), "f");
-        case TagType::double_:
-            return (stacks || avatar) && floating(t.real(), "d");
+            if (!stacks && !avatar && !storage) return false;
+            return narrow ? floating(static_cast<float>(t.real()), "f") : floating(t.real(), "d");
+        }
         case TagType::byte_array:
         case TagType::long_array:
         case TagType::int_array: {
@@ -568,13 +570,19 @@ struct Display {
             return true;
         }
         case TagType::string:
-            if (stacks) {
+            if (stacks || storage) {
                 const auto& value = t.text();
                 if (value.size() > budget) return false;
                 const auto quote = value.find_first_of("'\"");
                 const char delimiter = quote != value.npos && value[quote] == '"' ? '\'' : '"';
                 std::string escaped;
                 for (const unsigned char c : value) {
+                    // The grammar of 1.21.8 has escapes for these.
+                    constexpr std::string_view controls = "\b\f\n\r\t", names = "bfnrt";
+                    if (const auto at = controls.find(static_cast<char>(c)); modern && at != controls.npos) {
+                        (escaped += '\\') += names[at];
+                        continue;
+                    }
                     if (c < 32 || c == 127) return false;
                     if (c == delimiter || c == '\\') escaped.push_back('\\');
                     escaped.push_back(static_cast<char>(c));

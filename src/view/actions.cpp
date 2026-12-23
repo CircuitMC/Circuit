@@ -253,6 +253,7 @@ void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::
 
 std::uint64_t Sessions::process(net::Inbox& inbox, net::Outbox& out, const runtime::Engine& engine,
                                 const Dispatch& fallback, Clock::time_point now) {
+    const Selecting selecting(selecting_, engine);
     const auto cutoff = consume(inbox, out, [&](std::uint64_t arrival, const Player& p, const server::Intent& intent) {
         handle(arrival, players_.at(p.id), intent, out, engine, fallback);
     }, now, &engine);

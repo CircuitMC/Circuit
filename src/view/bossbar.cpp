@@ -264,6 +264,12 @@ std::expected<Write, CommandError> boss_write(bool permitted, int protocol, std:
         const auto* end = args.data() + args.size();
         const auto [next, error] = std::from_chars(args.data(), end, number);
         if (error != std::errc{} || next != end) return reject(cursor);
+        if (const auto low = option == "max" ? 1 : 0; number < low) {
+            auto with = Tag::list(protocol::nbt::TagType::int_);
+            with.push(Tag::int_(low));
+            with.push(Tag::int_(number));
+            return std::unexpected(CommandError{translated("argument.integer.low", std::move(with)), cursor});
+        }
         if (option == "max") return finish(Write::Maximum{number});
         return finish(Write::Value{number});
     }

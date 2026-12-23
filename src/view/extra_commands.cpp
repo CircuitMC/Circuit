@@ -535,6 +535,7 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
               [&](const BoundActor& actor) -> std::optional<nbt::Tag> { return display_name(connected({actor.high, actor.low}), modern); }, modern)
         : changed
         ? effect_reply(std::format("commands.effect.{}.success.{}", operation, many ? "multiple" : "single"), which, subject)
+        : spoken ? command_feedback::red_line(message(std::format("commands.effect.{}.failed", operation)))
         : message(std::format("commands.effect.{}.failed", operation));
     sender.effect_feedback.push_back(wire_.system_chat(feedback));
     return true;

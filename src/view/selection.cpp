@@ -3,15 +3,19 @@
 #include "sessions.hpp"
 #include "command_feedback.hpp"
 #include "data_command.hpp"
+#include "message_text.hpp"
+#include "player_label.hpp"
 #include "operation_feedback.hpp"
 #include "../server/command_reader.hpp"
 #include "../server/command_target.hpp"
 #include "../server/entity_selector.hpp"
 #include "../server/functions.hpp"
 #include "../server/server_data.hpp"
+#include <circuit/protocol/framing.hpp>
 #include <circuit/runtime/engine.hpp>
 
 namespace circuit::view {
+using protocol::nbt::Tag;
 namespace {
 constexpr std::size_t max_visits = 65536;
 
@@ -37,6 +41,13 @@ constexpr Argument arguments[]{
 
 bool Sessions::refuse_target(const Player& sender, std::string_view text, std::span<const std::string_view> words, net::Outbox& out) const {
     if (words.empty()) return false;
+    const auto refuse = [&](std::size_t cursor, server::CommandFailure failure) {
+        failure.cursor = cursor;
+        const bool modern = bundle_.protocol == 772;
+        const auto reply = command_feedback::diagnostic(text, command_feedback::command_failure(failure, modern), modern);
+        out.send(sender.id, wire_.system_chat(reply.message));
+        if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
+    };
     const auto check = [&](std::size_t at, bool several, bool players) {
         if (at >= words.size() || !words[at].starts_with('@')) return false;
         auto fault = server::selector::check(words[at], tables_, several, players);
@@ -44,10 +55,7 @@ bool Sessions::refuse_target(const Player& sender, std::string_view text, std::s
         server::CommandFailure failure{std::string(fault->key), {}, fault->whole ? 0 : words[at].data() - text.data() + fault->offset};
         if (!fault->detail.empty()) failure.arguments.emplace_back(std::move(fault->detail));
         if (!fault->expected.empty()) failure.arguments.emplace_back(std::move(fault->expected));
-        const bool modern = bundle_.protocol == 772;
-        const auto reply = command_feedback::diagnostic(text, command_feedback::command_failure(failure, modern), modern);
-        out.send(sender.id, wire_.system_chat(reply.message));
-        if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
+        refuse(*failure.cursor, failure);
         return true;
     };
     for (const auto& argument : arguments)
@@ -55,19 +63,23 @@ bool Sessions::refuse_target(const Player& sender, std::string_view text, std::s
             return check(argument.at, argument.several, argument.players);
     if (words[0] == "tp" || words[0] == "teleport") {
         const bool moves = words.size() > 2;
-        return check(1, moves, false) || (words.size() == 3 && check(2, false, false));
+        if (check(1, moves, false)) return true;
+        if (words.size() != 3 || !words[2].starts_with('@')) return false;
+        // Several destinations read as an argument of no known form.
+        const auto fault = server::selector::check(words[2], tables_, false, false);
+        if (!fault || fault->key != "argument.entity.toomany") return check(2, false, false);
+        refuse(words[2].data() - text.data(), {"command.unknown.argument"});
+        return true;
     }
     if ((words[0] == "data" || words[0] == "item") && words.size() > 3 && words[2] == "entity") return check(3, words[0] == "item", false);
     return false;
 }
 
-std::vector<contracts::PlayerKey> Sessions::audience(const Player& sender, std::string_view token) const {
+std::optional<std::vector<server::EntityTarget>> Sessions::selected(const Player& sender, std::string_view token,
+                                                                    const server::selector::Selector& parsed) const {
+    if (!selecting_) return {};
     const auto roster = command_roster(token);
-    if (!token.starts_with('@') || server::valid_player_selector(token, true))
-        return server::select_command_audience(token, sender.key(), roster, selector_scores(token));
-    std::size_t end{}, visits = max_visits;
-    const auto parsed = server::selector::read(token, tables_, end);
-    if (!parsed || end != token.size() || !selecting_) return {};
+    std::size_t visits = max_visits;
     server::selector::World world{tables_, *selecting_, roster, config_.data && config_.data->packs ? &*config_.data->packs : nullptr,
                                   selector_scores(token), static_cast<std::uint64_t>(selecting_->time()) * 64 + ++selections_};
     world.read_player = [&](contracts::PlayerKey key, std::string_view field) -> std::optional<protocol::nbt::Tag> {
@@ -79,12 +91,84 @@ std::vector<contracts::PlayerKey> Sessions::audience(const Player& sender, std::
         return player_data_source(*inventory, target.held, true, field, tables_, wire_);
     };
     const auto key = sender.key();
-    const auto found = server::selector::match(*parsed, world, sender.dimension, sender.position,
-                                               server::EntityTarget{sender.dimension, {}, {key.hi, key.lo}}, visits);
+    auto found = server::selector::match(parsed, world, sender.dimension, sender.position,
+                                         server::EntityTarget{sender.dimension, {}, {key.hi, key.lo}}, visits);
+    if (!found) return {};
+    return std::move(*found);
+}
+
+std::vector<contracts::PlayerKey> Sessions::audience(const Player& sender, std::string_view token) const {
+    if (!token.starts_with('@') || server::valid_player_selector(token, true))
+        return server::select_command_audience(token, sender.key(), command_roster(token), selector_scores(token));
+    std::size_t end{};
+    const auto parsed = server::selector::read(token, tables_, end);
     std::vector<contracts::PlayerKey> players;
-    if (found)
+    if (!parsed || end != token.size()) return players;
+    if (const auto found = selected(sender, token, *parsed))
         for (const auto& ref : *found)
             if (!ref.id.value) players.push_back({ref.uuid.high, ref.uuid.low});
     return players;
+}
+
+std::expected<std::optional<Tag>, server::CommandFailure> Sessions::named_message(const Player& sender, std::string_view text,
+                                                                                std::size_t start) const {
+    const bool modern = bundle_.protocol == 772;
+    const auto body = text.substr(start);
+    std::vector<Tag> pieces;
+    std::string_view prefix;
+    std::size_t cursor{}, bytes{};
+    bool any{};
+    for (auto at = body.find('@'); at != body.npos; at = body.find('@', at)) {
+        // Any other letter leaves the text as it is.
+        if (at + 1 == body.size() || !std::string_view("apnres").contains(body[at + 1])) {
+            ++at;
+            continue;
+        }
+        std::size_t size{};
+        const auto parsed = server::selector::read(body.substr(at), tables_, size);
+        if (!parsed) {
+            const auto& fault = parsed.error();
+            server::CommandFailure failure{fault.key, {}, fault.whole ? 0 : start + at + fault.offset};
+            if (!fault.detail.empty()) failure.arguments.emplace_back(fault.detail);
+            if (!fault.expected.empty()) failure.arguments.emplace_back(fault.expected);
+            return std::unexpected(std::move(failure));
+        }
+        const auto found = selected(sender, body.substr(at, size), *parsed);
+        if (!found) return std::unexpected(server::CommandFailure{"command.unknown.argument", {}, start + at});
+        if (!any) prefix = body.substr(0, at);
+        else if (at > cursor) pieces.push_back(Tag::string(std::string(body.substr(cursor, at - cursor))));
+        any = true;
+        std::vector<Tag> names;
+        for (const auto& who : *found) {
+            std::optional<Tag> name;
+            if (!who.id.value) {
+                const auto player = online_.find({who.uuid.high, who.uuid.low});
+                if (player != online_.end()) name = display_name(players_.at(player->second), modern);
+            } else if (const auto entity = selecting_->entity(who.dimension, who.id)) {
+                name = data_entity_name(*entity, tables_);
+                if (name && scores_) name = entity_label(&scores_->board(), {who.uuid.high, who.uuid.low}, std::move(*name));
+            }
+            if (!name) return std::unexpected(server::CommandFailure{"command.unknown.argument", {}, start + at});
+            if (!names.empty()) {
+                auto separator = Tag::compound();
+                separator.set("color", Tag::string("gray"));
+                separator.set("text", Tag::string(", "));
+                names.push_back(std::move(separator));
+            }
+            protocol::Writer encoded;
+            protocol::nbt::write_network(encoded, *name);
+            bytes += encoded.size();
+            if (bytes > protocol::FrameLimits{}.max_frame / 2)
+                return std::unexpected(server::CommandFailure{"Message too large.", {}, {}});
+            names.push_back(std::move(*name));
+        }
+        if (names.empty()) pieces.push_back(Tag::string(""));
+        else if (names.size() == 1) pieces.push_back(std::move(names.front()));
+        else pieces.push_back(message_text::expanded("", std::move(names)));
+        cursor = at = at + size;
+    }
+    if (!any) return std::nullopt;
+    if (cursor < body.size()) pieces.push_back(Tag::string(std::string(body.substr(cursor))));
+    return message_text::expanded(prefix, std::move(pieces));
 }
 } // namespace circuit::view

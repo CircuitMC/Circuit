@@ -1336,6 +1336,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
                 view_.finish_births(items, out);
                 frozen_vitals(out);
             }
+            late_replies(out);
             return;
         }
         ordered(engine, out, observe, after_slots, pistons, cages, shooter, volley, released);
@@ -1464,6 +1465,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (const auto duration = c.avatar->combat.advance()) out.send(id, wire_.combat_end(*duration));
         if (avatars()) avatar_finish(players_.at(id), out);
     }
+    late_replies(out);
 }
 
 } // namespace circuit::view

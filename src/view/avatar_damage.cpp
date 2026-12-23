@@ -335,7 +335,10 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
     const bool modern = bundle_.protocol >= 772;
     auto with = Tag::list(protocol::nbt::TagType::compound);
     with.push(display_name(p, modern));
-    if (attacker) with.push(display_name(*attacker, modern));
+    // A command names any attacker for any type.
+    const bool named = command_wound_ && command_wound_->attacker;
+    if (named) with.push(*command_wound_->attacker);
+    else if (attacker) with.push(display_name(*attacker, modern));
     const bool crystal = source_kind == gameplay::EntityKind::end_crystal;
     const bool cart = source_kind == gameplay::EntityKind::minecart;
     const bool ball = harm == Harm::wither_skull || harm == Harm::mob_projectile || harm == Harm::spit || harm == Harm::wind_charge || harm == Harm::fireball || harm == Harm::unattributed_fireball ||
@@ -348,8 +351,8 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
     const bool mob_arrow = harm == Harm::arrow && (source_kind == EntityKind::skeleton || source_kind == EntityKind::stray ||
                                                     source_kind == EntityKind::bogged || source_kind == EntityKind::arrow ||
                                                     source_kind == EntityKind::pillager || source_kind == EntityKind::illusioner);
-    if (harm == Harm::mob_attack || harm == Harm::sonic_boom || harm == Harm::guardian_ray ||
-        (harm == Harm::thorns && !attacker && source_kind) || creeper || ((splash || fireworks || trident || mob_arrow || ball) && !attacker)) {
+    if (!named && (harm == Harm::mob_attack || harm == Harm::sonic_boom || harm == Harm::guardian_ray ||
+        (harm == Harm::thorns && !attacker && source_kind) || creeper || ((splash || fireworks || trident || mob_arrow || ball) && !attacker))) {
         const auto name_id = source_kind == gameplay::EntityKind::trident ? "trident" :
             creeper ? "creeper" :
             fireworks ? "firework_rocket" :

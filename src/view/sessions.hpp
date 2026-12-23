@@ -22,7 +22,8 @@
 #include <tuple>
 #include <variant>
 
-namespace circuit::server { struct ServerData; struct CommandSource; }
+namespace circuit::server { struct ServerData; struct CommandSource; struct CommandFailure; struct EntityTarget; }
+namespace circuit::server::selector { struct Selector; }
 
 namespace circuit::runtime { struct BlockEffects; }
 namespace circuit::auth { class ChatTrust; }
@@ -329,9 +330,26 @@ private:
     [[nodiscard]] Player* command_target(Player& sender, std::string_view name);
     // The players a command names. A selector can read every option.
     [[nodiscard]] std::vector<contracts::PlayerKey> audience(const Player& sender, std::string_view token) const;
+    // Players and entities of a selector, or nothing while it cannot be told.
+    [[nodiscard]] std::optional<std::vector<server::EntityTarget>> selected(const Player& sender, std::string_view token,
+                                                                            const server::selector::Selector&) const;
+    // The text of a message with its selectors replaced by names. It is empty
+    // when the message has none.
+    [[nodiscard]] std::expected<std::optional<protocol::nbt::Tag>, server::CommandFailure> named_message(
+        const Player& sender, std::string_view text, std::size_t start) const;
     // Answers a malformed or misplaced selector as the official servers do.
     bool refuse_target(const Player& sender, std::string_view text, std::span<const std::string_view> words, net::Outbox&) const;
-    const runtime::Engine* selecting_{}; // while a client's command runs
+    const runtime::Engine* selecting_{}; // while a client's packets or commands run
+    class Selecting {
+    public:
+        Selecting(const runtime::Engine*& slot, const runtime::Engine& engine) : slot_(slot), before_(std::exchange(slot, &engine)) {}
+        ~Selecting() { slot_ = before_; }
+        Selecting(const Selecting&) = delete;
+        Selecting& operator=(const Selecting&) = delete;
+    private:
+        const runtime::Engine*& slot_;
+        const runtime::Engine* before_;
+    };
     mutable std::uint64_t selections_{};
     bool request_respawn(Player&, const runtime::Engine&);
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);
@@ -881,6 +899,14 @@ private:
         command_feedback::OperationLabels labels{};
     };
     std::deque<PlacementRequest> placement_requests_;
+    struct LateReply {
+        PlacementRequest request;
+        contracts::StoredPlacement command;
+        gameplay::PlacementResult result;
+    };
+    std::vector<LateReply> late_replies_;
+    void placement_reply(const PlacementRequest&, const contracts::StoredPlacement&, const gameplay::PlacementResult&, net::Outbox&);
+    void late_replies(net::Outbox&);
     std::size_t placement_scores_{}, placement_storage_{};
     std::size_t storage_bytes_{};
     // The latest durable stacks for one open command phase. A new
@@ -1100,6 +1126,13 @@ private:
     [[nodiscard]] bool published_slot(const Client&, std::size_t index, const contracts::TraceRecord&) const;
     std::optional<contracts::Tick> published_;
     Clock::time_point now_{};
+    // What the last command_wound record says about the hurt that follows.
+    struct CommandWound {
+        std::uint64_t root{};
+        gameplay::Harm type{};
+        std::optional<protocol::nbt::Tag> attacker{};
+    };
+    std::optional<CommandWound> command_wound_{};
     std::uint64_t nonce_{}, sound_seed_{};
     std::uint64_t animal_sound_state_{};
 };

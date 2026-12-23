@@ -340,6 +340,12 @@ std::optional<command_feedback::CommandError> misread(std::string_view text, con
     const auto at = [&](std::size_t i, std::string key, Args args = {}) {
         return Fault{say(std::move(key), std::move(args), names), static_cast<std::size_t>(words[i].data() - text.data())};
     };
+    // Some arguments are read whole before they are judged.
+    const auto behind = [&](std::size_t i, std::string key, Args args = {}) {
+        auto fault = at(i, std::move(key), std::move(args));
+        *fault.cursor += words[i].size();
+        return fault;
+    };
     // The command ends before a required argument.
     const auto incomplete = [&] { return Fault{translated("command.unknown.command"), text.size()}; };
     const auto integer = [&](std::size_t i, std::int64_t low) -> std::optional<Fault> {
@@ -379,7 +385,7 @@ std::optional<command_feedback::CommandError> misread(std::string_view text, con
                 if (!server::valid_criterion(server::full_criterion(words[4]), names.modern ? 772 : 769)) return at(4, "argument.criteria.invalid", {plain(words[4])});
             } else if (verb == "setdisplay") {
                 if (n < 4) return incomplete();
-                if (!std::ranges::contains(slots, words[3])) return at(3, "argument.scoreboardDisplaySlot.invalid", {plain(words[3])});
+                if (!std::ranges::contains(slots, words[3])) return behind(3, "argument.scoreboardDisplaySlot.invalid", {plain(words[3])});
             } else if (verb == "modify") {
                 if (n < 5 || (n < 6 && words[4] != "numberformat")) return incomplete();
                 if (words[4] == "rendertype" && words[5] != "hearts" && words[5] != "integer") return at(5, "command.unknown.argument");
@@ -411,10 +417,11 @@ std::optional<command_feedback::CommandError> misread(std::string_view text, con
         const auto verb = words[1];
         if ((verb == "add" || verb == "remove" || verb == "empty" || verb == "join" || verb == "leave") && n < 3) return incomplete();
         if (verb == "join" && n > 4) return at(4, "command.unknown.argument");
+        if (verb == "join" && n == 4 && text.ends_with(' ')) return behind(3, "command.unknown.argument");
         if (verb == "modify") {
             if (n < 5) return incomplete();
             if (words[3] == "color" && !std::ranges::contains(team_colors, words[4]))
-                return at(4, "argument.color.invalid", {plain(words[4])});
+                return behind(4, "argument.color.invalid", {plain(words[4])});
             const auto listed = [&](const auto& values) { return std::ranges::contains(values, words[4]); };
             if ((words[3] == "nametagVisibility" || words[3] == "deathMessageVisibility") && !listed(team_visibility))
                 return at(4, "command.unknown.argument");

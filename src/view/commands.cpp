@@ -38,41 +38,6 @@
 namespace circuit::view {
 using namespace contracts;
 namespace {
-protocol::nbt::Tag function_schedule(const std::vector<std::string>& names) {
-    using namespace command_feedback;
-    if (names.size() == 1) return translated("commands.function.scheduled.single", strings({names.front()}));
-    auto parts = Tag::list(protocol::nbt::TagType::compound);
-    for (const auto& name : names) {
-        if (!parts.items().empty()) parts.push(protocol::nbt::colored_text(", ", "gray"));
-        auto text = Tag::compound();
-        text.set("", Tag::string(name));
-        parts.push(std::move(text));
-    }
-    auto list = Tag::compound();
-    list.set("text", Tag::string(""));
-    list.set("extra", std::move(parts));
-    auto args = Tag::list(protocol::nbt::TagType::compound);
-    args.push(std::move(list));
-    return translated("commands.function.scheduled.multiple", std::move(args));
-}
-
-protocol::nbt::Tag function_error(const server::CommandReport::FunctionFailure& failure) {
-    using namespace command_feedback;
-    Tag arguments;
-    if (!failure.arguments.empty()) {
-        arguments = Tag::list(TagType::string);
-        for (const auto& part : failure.arguments) arguments.push(Tag::string(part));
-    }
-    auto reason = translated(failure.key, std::move(arguments));
-    if (failure.member.empty()) return red_line(std::move(reason));
-    auto member = Tag::compound();
-    member.set("", Tag::string(failure.member));
-    auto context = Tag::list(TagType::compound);
-    context.push(std::move(member));
-    context.push(std::move(reason));
-    return red_line(translated("commands.function.instantiationFailure", std::move(context)));
-}
-
 bool bolt_type(std::string_view name) {
     return name == "lightning_bolt" || name == "minecraft:lightning_bolt";
 }
@@ -437,14 +402,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         function = "function " + name;
         text = function;
     }
-    struct Selecting {
-        const runtime::Engine*& slot;
-        ~Selecting() { slot = nullptr; }
-    } selecting{selecting_};
-    selecting_ = &engine;
+    const Selecting selecting(selecting_, engine);
     // The dispatcher checks the caller against the required root permission.
     // Use complete tokens and never interpret an arbitrary target as the sender.
-    if (text.size() > 1024) return;
+    // The packet itself carries at most 32,767 UTF-16 units.
+    if (text.size() > 1024 && (reward || !config_.command_help || !operation_commands(*config_.command_help))) return;
     if (avatars() && config_.local_seed && text == "seed") {
         out.send(sender.id, wire_.system_chat(seed_reply(*config_.local_seed, bundle_.protocol == 772)));
         return;
@@ -619,7 +581,26 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             return admit(zombie_summon(bundle_, wire_, *type, execution_world, origin, point, literal));
         }
     }
-    if (!args.empty() && (team || entity_status || entity_score || change_block || component || args.front() == "function" || args.front() == "execute" ||
+    // The session moves one player to another place. Everything else about
+    // movement, including every refusal, belongs to the general executor.
+    const auto general_movement = [&] {
+        if (!operations || args.empty() || (root != "tp" && root != "teleport" && root != "rotate")) return false;
+        const bool turn = root == "rotate";
+        const auto n = args.size();
+        const auto player = [&](std::string_view token) { return token.empty() ? nullptr : command_target(sender, token); };
+        const auto one = [&](std::string_view token) {
+            return player(token) && (!token.starts_with('@') || server::valid_player_selector(token, false));
+        };
+        const auto facing = turn ? 2u : 5u;
+        if (turn) return true;
+        if (n == 2 || n == 3) return !one(args.back()) || (n == 3 && !one(args[1])) || player(args.back()) == (n == 3 ? player(args[1]) : &sender);
+        if (n == 4) return !command_point(std::span(args).subspan(1, 3), origin, 0, 0) || !within_border(*command_point(std::span(args).subspan(1, 3), origin, 0, 0));
+        if ((n != 5 && n != 7 && n != 8 && n != 9) || !one(args[1])) return true;
+        const auto to = command_point(std::span(args).subspan(2, 3), origin, 0, 0);
+        if (!to || !within_border(*to)) return true;
+        return n > 7 && args[facing] == "facing" && args[facing + 1] == "entity" && !one(args[facing + 2]);
+    };
+    if (!args.empty() && (team || entity_status || general_movement() || entity_score || change_block || component || args.front() == "function" || args.front() == "execute" ||
                           (scores_ && args.front() == "locate" && config_.command_help && locate_commands(*config_.command_help)) ||
                           (scores_ && args.front() == "return") ||
                           (operations && (server::operation_command(args.front()) || root == "setblock" || root == "fill")) ||
@@ -708,6 +689,16 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 return draft.reserve_reply(data_reply.size());
             };
         }
+        if (source.spoken)
+            source.read_session = [&](std::string_view query, bool visible) -> std::optional<std::int32_t> {
+                if (query == "seed") {
+                    if (!config_.local_seed) return {};
+                    if (visible) out.send(sender.id, wire_.system_chat(seed_reply(*config_.local_seed, bundle_.protocol == 772)));
+                    return static_cast<std::int32_t>(*config_.local_seed);
+                }
+                if (visible) directory_command(sender, query, out);
+                return static_cast<std::int32_t>(listing_order_.size());
+            };
         const command_feedback::ActorName actor_name = [&](const BoundActor& actor) -> std::optional<protocol::nbt::Tag> {
             if (!actor.id.value) {
                 const auto found = online_.find({actor.high, actor.low});
@@ -1001,7 +992,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         bool announced{};
         if (source.spoken && result->reply == Reply::function && !(result->scheduled.empty() && result->function.starts_with('#'))) {
             if (result->scheduled.empty()) result->scheduled.push_back(result->function.contains(':') ? result->function : "minecraft:" + result->function);
-            out.send(sender.id, wire_.system_chat(function_schedule(result->scheduled)));
+            out.send(sender.id, wire_.system_chat(command_feedback::function_schedule(result->scheduled)));
             announced = true;
         }
         publish_messages(result->notifications, out);
@@ -1081,15 +1072,16 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 const auto* single = audience.size() == 1 ? &players_.at(online_.at({audience[0].hi, audience[0].lo})) : nullptr;
                 return title_reply(sender, args[2], single, audience.size(), out);
             }
+            if (source.spoken) return; // each leaf has answered for itself
             return message(std::format("Queued {} changes, processed {} score queries and {} clock operations, "
                                        "skipped {} branches.", result->admissions, result->reads,
                                        result->clocks.size(), result->skipped), "gray");
         case Reply::function:
             if (pending_return || !result->returns.empty() || result->expanded_function || result->function_failure) {
                 if (!result->scheduled.empty() && !announced)
-                    out.send(sender.id, wire_.system_chat(function_schedule(result->scheduled)));
+                    out.send(sender.id, wire_.system_chat(command_feedback::function_schedule(result->scheduled)));
                 if (result->function_failure)
-                    out.send(sender.id, wire_.system_chat(function_error(*result->function_failure)));
+                    out.send(sender.id, wire_.system_chat(command_feedback::function_error(*result->function_failure)));
                 for (const auto& value : result->returns)
                     out.send(sender.id, wire_.system_chat(command_feedback::function_result(value.name, value.value)));
                 return;

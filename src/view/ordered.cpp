@@ -7,6 +7,7 @@
 #include <circuit/gameplay/trial_cell.hpp>
 #include "cart_sound.hpp"
 #include "data_command.hpp"
+#include "player_label.hpp"
 #include "../server/cart_data.hpp"
 #include <circuit/contracts/enderman.hpp>
 #include <circuit/contracts/sign_event.hpp>
@@ -1093,6 +1094,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
     std::size_t newborn = events.size(), reward = events.size();
     for (std::size_t i = 0; i < events.size(); ++i) {
         const auto& e = events[i];
+        if (command_wound_ && (e.key.phase != Phase::commands || e.key.root != command_wound_->root)) command_wound_.reset();
         if (fatal_impact && (e.dimension != fatal_impact->first || e.key.phase != Phase::entities ||
                              e.key.root != fatal_root || e.kind == TraceKind::arrow_hit_sound ||
                              e.kind == TraceKind::crossbow_hit_sound || e.kind == TraceKind::trident_hit_sound ||
@@ -3686,6 +3688,20 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (p.dimension != level) break;
             if (landing) avatar_damage(p, unpack(*landed), e.c, pos, out);
             if (current_projection) protected_hit(p, e.key, out);
+            break;
+        }
+        case command_wound: {
+            if ((e.a & 255) >= gameplay::harm_count) throw std::logic_error("invalid command wound");
+            auto& wound = command_wound_.emplace(CommandWound{e.key.root, static_cast<gameplay::Harm>(e.a & 255)});
+            if (const EntityId id{e.a >> 8}; id.value) {
+                for (std::uint8_t i = 0; i < dimension_count && !wound.attacker; ++i)
+                    if (const auto body = engine.entity(static_cast<DimensionId>(i), id); body && body->uuid == entity::Uuid{e.b, e.c}) {
+                        wound.attacker = data_entity_name(*body, tables_);
+                        if (wound.attacker && scores_)
+                            wound.attacker = entity_label(&scores_->board(), {e.b, e.c}, std::move(*wound.attacker));
+                    }
+            } else if (const auto who = online_.find({e.b, e.c}); who != online_.end())
+                wound.attacker = display_name(players_.at(who->second), bundle_.protocol == 772);
             break;
         }
         case command_effect:

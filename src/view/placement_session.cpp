@@ -37,11 +37,29 @@ void Sessions::placement_commit(const runtime::PlacementUpdate& update, net::Out
         }
     }
     if (!owned) return;
-    const auto peer = placement_requests_.front().sender;
-    const bool fork = placement_requests_.front().fork;
-    auto function = std::move(placement_requests_.front().function);
-    const auto labels = std::move(placement_requests_.front().labels);
+    auto request = std::move(placement_requests_.front());
     placement_requests_.pop_front();
+    // The chat tells of a death before the command that caused it reports.
+    const auto user = [](const BoundActor& actor) { return !actor.id.value; };
+    const auto* harm = command.operation ? std::get_if<DamageAction>(&*command.operation) : nullptr;
+    const bool deadly = harm ? user(harm->target) : !command.effect && std::ranges::any_of(command.actors, user);
+    if (deadly || !late_replies_.empty())
+        late_replies_.push_back({std::move(request), command, result});
+    else placement_reply(request, command, result, outbox);
+}
+
+void Sessions::late_replies(net::Outbox& out) {
+    for (const auto& reply : std::exchange(late_replies_, {})) placement_reply(reply.request, reply.command, reply.result, out);
+}
+
+void Sessions::placement_reply(const PlacementRequest& request, const StoredPlacement& command,
+                               const gameplay::PlacementResult& result, net::Outbox& outbox) {
+    using enum gameplay::PlacementStatus;
+    using namespace command_feedback;
+    const auto& peer = request.sender;
+    const bool fork = request.fork;
+    const auto& function = request.function;
+    const auto& labels = request.labels;
     if (labels.broadcast && result.operation && result.status == placed) {
         broadcast(wire_.system_chat(*operation_reply(*command.operation, result, labels, bundle_.protocol == 772)), outbox);
         return;
