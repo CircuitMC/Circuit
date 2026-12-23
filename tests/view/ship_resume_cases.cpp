@@ -3,6 +3,7 @@
 #include "../support/scenario.hpp"
 #include "../support/ship_pack.hpp"
 #include "../support/structure_fixture.hpp"
+#include "../../src/server/server_data.hpp"
 #include <circuit/gameplay/structure_window.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <circuit/storage/checkpoint.hpp>
@@ -16,9 +17,14 @@ constexpr ChunkPos owner{}, adjacent{0,1};
 CIRCUIT_TEST("shipwreck decoration moves an existing start without rewriting its neighbouring cells") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) for (bool backwards : {false,true}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        // A world can only hold a sealed chest whose table it knows.
+        const auto content = server::load_server_data(bundle, {jar, {}}).value();
         DensityPack pack;
         ship::populate(pack, bundle, true, -64);
         runtime::EngineOptions options;
+        options.data = content.game;
         options.terrain = Terrain::cache_columns(ship::make(pack, bundle).value());
         options.structure_programs[0] = options.terrain->structures();
         WorldDump initial;

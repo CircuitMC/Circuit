@@ -3,6 +3,7 @@
 #include "../storage/memory_fs.hpp"
 #include "../support/scenario.hpp"
 #include "../support/portal_pack.hpp"
+#include "../../src/server/server_data.hpp"
 #include "../../src/storage/columns.hpp"
 #include <circuit/runtime/strict.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -58,11 +59,16 @@ CIRCUIT_TEST("ruined portal columns resume in both orders through native terrain
     using namespace storage::detail;
     for (const auto id : {"java-1.21.4","java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id,portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        // A world can only hold a sealed chest whose table it knows.
+        const auto content = server::load_server_data(bundle, {jar, {}}).value();
         DensityPack pack;
         rupo::write(pack,bundle,rupo::setup("on_land_surface"),{16,16,16});
         std::optional<ColumnStructures> known;
         for (bool owner_first : {false,true}) {
             runtime::EngineOptions options;
+            options.data = content.game;
             const auto bind = [&] {
                 options.terrain = Terrain::cache_columns(ship_sample::make(pack,bundle).value());
                 options.structure_programs[0] = options.terrain->structures();
