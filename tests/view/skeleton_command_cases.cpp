@@ -15,8 +15,9 @@ CIRCUIT_TEST("skeleton command validates the species, defaults and release-speci
         const server::Wire wire(bundle.protocol);
         const bool early = bundle.protocol == 769;
         require(view::skeleton_type("minecraft:skeleton") == skeleton && view::skeleton_type("stray") == stray &&
-                view::skeleton_type("minecraft:bogged") == bogged && !view::skeleton_type("other:skeleton") &&
-                !view::skeleton_type("wither_skeleton"), "only the three supported archers");
+                view::skeleton_type("minecraft:bogged") == bogged && view::skeleton_type("wither_skeleton") == SkeletonSpecies::wither_skeleton &&
+                !view::skeleton_type("other:skeleton") && !view::skeleton_type("skeleton_horse"),
+                "the three archers and the wither skeleton");
         constexpr std::array<std::string_view, 3> at{"2", "1", "-2.25"};
         const auto parse = [&](SkeletonSpecies type, std::string_view literal) {
             return view::skeleton_summon(bundle, wire, type, level, spawn, at, literal);

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../support/check.hpp"
+#include <format>
+#include <set>
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/block_registry.hpp>
+#include "../../src/gameplay/block_jobs.hpp"
 
 namespace {
 using namespace circuit::test;
@@ -41,7 +44,9 @@ CIRCUIT_TEST("precise scheduled targets require the release and an executable re
         ScheduledTick job{{}, BlockType::other};
         for (auto name : {"sand", "soul_sand", "bubble_column", "cactus", "big_dripleaf", "farmland", "fire",
                           "frosted_ice", "birch_leaves", "pointed_dripstone", "cauldron", "water_cauldron",
-                          "open_eyeblossom", "potted_closed_eyeblossom"}) {
+                          "open_eyeblossom", "potted_closed_eyeblossom", "scaffolding", "tripwire", "tripwire_hook",
+                          "command_block", "sculk_sensor", "sculk_shrieker", "sculk_catalyst", "lightning_rod",
+                          "sniffer_egg", "frogspawn", "suspicious_sand", "suspicious_gravel"}) {
             job.registry_target = registry_tick_target(registry_block(name));
             require(job.registry_target && valid_tick_target(current, TickList::block, job), name);
             require(!valid_tick_target(previous, TickList::block, job) && !valid_tick_target(current, TickList::fluid, job),
@@ -58,6 +63,30 @@ CIRCUIT_TEST("precise scheduled targets require the release and an executable re
         job.registry_target = 0;
         require(valid_tick_target(current, TickList::block, job) && valid_tick_target(previous, TickList::block, job) &&
                     valid_tick_target(current, TickList::fluid, job), "no inference from the current cell");
+    }
+}
+
+CIRCUIT_TEST("every block with a scheduled job can be loaded with that job pending") {
+    using circuit::gameplay::detail::BlockJob;
+    using circuit::gameplay::detail::block_job;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        std::set<BlockJob> seen;
+        for (std::uint32_t raw = 1; raw <= registry::state_count(); ++raw) {
+            const auto state = BlockState::registered(raw);
+            const auto block = registry::block_of(raw);
+            if (!state.is(BlockType::other) || !block ||
+                registry::find_block(bundle.schema.content_release, registry::game_name(*block)) != block) continue;
+            const auto job = block_job(state, true);
+            seen.insert(job);
+            const ScheduledTick tick{{}, BlockType::other, 1, 0, 0, registry_tick_target(state)};
+            require(valid_tick_target(bundle, TickList::block, tick) == (job != BlockJob::none),
+                    std::format("{} state {}", registry::game_name(*block), raw));
+        }
+        // Every job exists in some block of the release, so none is untested.
+        for (int job = 0; job <= static_cast<int>(BlockJob::falling); ++job)
+            require(seen.contains(static_cast<BlockJob>(job)) || (static_cast<BlockJob>(job) == BlockJob::dried_ghast &&
+                                                                 bundle.protocol == 769), std::format("{} job {}", id, job));
     }
 }
 

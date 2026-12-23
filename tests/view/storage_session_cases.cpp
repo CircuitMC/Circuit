@@ -15,10 +15,10 @@ CIRCUIT_TEST("storage declarations retain the release-specific command graph and
     // Prune unimplemented branches from the two operator declarations.
     // Clear the terminal flag where a whole player record is unavailable.
     constexpr std::string_view hashes[2][2] = {
-        {"d97e9693cdb4c442edda41954ce793091facc89c464bbc8a866f62edbb905aee",
-         "a7fad72f04befbcfedba92bb350eeb85c73d5dbaa2acb649ce112cc323510b45"},
-        {"3374c0630d1acbd85e63500bc91fad7381076b60dd45d638351e22bfa577901c",
-         "7dc094b9a492469e617b94b506bee6001faf0cab5e8595c8c64fe4aa50c63516"}
+        {"ddd60dd03c1c53343675193334e78c2f2ca5fcc5bee5162bf5cc3fff01cf10c0",
+         "bfa98b0780dd33dad4c9c5abf93160145f611bf080b36f54fea548ce940a8eca"},
+        {"6fc5f699b3fc7eb8fa388359209b4608e42c54fabf9dfd8df5886f8da24c74bd",
+         "255effe2421f3075ab6228ada254006764b5f391e29b7cc04e4558b12333fe92"}
     };
     constexpr view::ExtraCommands current{.effects = true, .spawnpoint = true, .recipes = true, .spectate = true,
         .attributes = true, .items = true, .clear = true, .default_mode = true, .give = true,
@@ -345,13 +345,15 @@ CIRCUIT_TEST("execute data resolves the published actor and container before inv
         }
         for (auto target : {"entity @s Unknown", "entity @n[type=cow] Brain", "entity @e[type=cod] Tags",
                             "entity @a SelectedItem", "entity absent Health", "entity @n[type=arrow] pickup",
-                            "block 12 -60 6 Items", "block 11 -60 6 LootTable", "block 4000 -60 6 Items"}) {
+                            "block 12 -60 6 Items", "block 4000 -60 6 Items"}) {
             h.command(std::format("execute unless data {} run setblock 1 2 3 stone", target));
             session.process(*h.engine);
             require(!h.queue.size(), target);
         }
         require(h.engine->dump() == baseline, "the data probes are read only");
+        // An open chest is readable and has no loot table.
         h.command("execute if data entity @s Health unless data entity @n[type=cod] Tags "
+                  "unless data block 11 -60 6 LootTable "
                   "if data block 11 -60 6 Items[{Slot:4b}].id run setblock 1 2 3 stone");
         session.process(*h.engine);
         require(h.queue.size() == 1, "all operands were available before the write");

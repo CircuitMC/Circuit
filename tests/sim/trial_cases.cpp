@@ -72,7 +72,8 @@ CIRCUIT_TEST("vault denial, single debit, saved payout order and viewer exclusio
                 "one wrong key sound and no debit");
         const auto last = rack.data().vault()->last_failure.value();
         rack.open(rack.strict->dump());
-        rack.before(last + 14);
+        // A use reads the preceding clock: this one is fourteen ticks later.
+        rack.before(last + 15);
         rack.step({use});
         require(rack.sounds().empty(), "rate limit survives restore");
         rack.step({use});
@@ -81,7 +82,7 @@ CIRCUIT_TEST("vault denial, single debit, saved payout order and viewer exclusio
         const auto after = *rack.data().vault();
         require(rack.sounds() == std::vector{Sound::unlock} && rack.state().phase == Mode::unlocking &&
                 after.rewarded == std::vector{alice} && after.connected.empty() && after.pending.size() == 2 &&
-                after.display == ItemStack{items::arrow, 5} && after.resumes == rack.strict->time() + 14 &&
+                after.display == ItemStack{items::arrow, 5} && after.resumes == rack.strict->time() - 1 + 14 &&
                 rack.strict->player(alice)->slots[hotbar_first] == ItemStack{items::trial_key, 1}, "one reward reservation");
         rack.before(after.resumes);
         rack.step();
@@ -122,7 +123,7 @@ CIRCUIT_TEST("trial egg use replaces both profiles and clears an earlier challen
         PlayerUse use{alice, offhand_slot, center, Direction::up, Direction::east, Direction::east, false, true, 3, 3};
         use.trial_egg_only = true;
         rack.step({PlayerPresence{alice, {4.5, 64, 7.5}}, PlayerMode{alice, 0},
-                   rack.make("trial_spawner", trial::Record(old)),
+                   rack.make("trial_spawner", trial::Record(old)), SetDifficulty{2},
                    SetPlayerSlot{alice, offhand_slot, {items::pig_spawn_egg, 2}}, use});
         auto s = *rack.data().spawner();
         require(s.players.empty() && !s.spawned && !s.ends && s.reward.empty() && s.items.empty() &&

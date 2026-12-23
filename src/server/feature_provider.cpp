@@ -38,7 +38,8 @@ int anchor(const Json& value, contracts::WorldShape shape) {
     if (value.kind() != Kind::object || value.members().size() != 1) unsupported("vertical feature anchor");
     const auto& key = value.members().front().first;
     if (key == "absolute") return integer(value, key, -4064, 4062);
-    const int offset = integer(value, key, 0, 4062);
+    // Built-in diamond and redstone ores start below the lowest layer.
+    const int offset = integer(value, key, -4064, 4062);
     if (key == "above_bottom") return shape.min_y + offset;
     if (key == "below_top") return shape.min_y + shape.height - 1 - offset;
     unsupported("feature height anchor");

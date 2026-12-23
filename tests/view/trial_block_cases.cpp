@@ -48,7 +48,7 @@ CIRCUIT_TEST("trial processors use positional draws and protect substrate tags b
         const auto& bundle = **BundleRegistry::select_for_replay(id,portal_rules);
         DensityPack pack;
         trial_sample::lamps(pack,bundle,protect);
-        const auto resources = trial_sample::resources(pack,bundle);
+        const auto resources = jigsaw::load(bundle,pack);
         const auto field = server::read_spatial_preset(bundle,resources,"lab:hollow",jigsaw::seed,true,
                                                         ClimateTies::column,true).value();
         const ChunkPos pos{-1,-1};

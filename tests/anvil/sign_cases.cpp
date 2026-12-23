@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "column_fixture.hpp"
 #include "../support/scenario.hpp"
+#include "../../src/server/anvil_living_fields.hpp"
 #include <circuit/gameplay/sign.hpp>
 #include <circuit/server/anvil.hpp>
 
@@ -90,7 +91,8 @@ CIRCUIT_TEST("Anvil signs read plain components and retain styled and extended r
             const auto again = fixture::read(restored);
             const auto& saved_sign = again.find("block_entities")->items().at(0);
             for (const auto& key : trial.keys())
-                require(saved_sign.find(key) && *saved_sign.find(key) == *trial.find(key), "all fields retained");
+                require(saved_sign.find(key) && circuit::server::anvil::living_nbt::same(*saved_sign.find(key), *trial.find(key)),
+                        "all fields retained in any key order");
         }
     }
 }

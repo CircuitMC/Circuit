@@ -102,7 +102,7 @@ Result<PlayerPresence> join(RuleContext& ctx, PlayerPresence p) {
 }
 
 Result<void> update(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, const CommandBody& body, player::Pose pose) {
-    if (const auto* m = std::get_if<PlayerMove>(&body); m && a.vehicle.value) {
+    if (const auto* m = contracts::get_if<PlayerMove>(&body); m && a.vehicle.value) {
         if (!contracts::finite(m->position) || !std::isfinite(m->yaw) || !std::isfinite(m->pitch))
             return std::unexpected(ErrorCode::invalid_argument);
         const auto* hull = ctx.peek_entity(a.vehicle);
@@ -112,11 +112,11 @@ Result<void> update(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, con
         if (hull->kind == EntityKind::boat) detail::boats::constrain(a, hull->boat().yaw);
         return {};
     }
-    if (auto* m = std::get_if<PlayerMove>(&body); m && a.sleeping_at && m->position != a.position)
+    if (auto* m = contracts::get_if<PlayerMove>(&body); m && a.sleeping_at && m->position != a.position)
         return std::unexpected(ErrorCode::not_usable);
-    if (auto* m = std::get_if<PlayerMove>(&body))
+    if (auto* m = contracts::get_if<PlayerMove>(&body))
         return player::move(ctx, inv, a, m->position, m->yaw, m->pitch, m->on_ground, m->sprinting, pose);
-    if (auto* m = std::get_if<PlayerMode>(&body)) {
+    if (auto* m = contracts::get_if<PlayerMode>(&body)) {
         if (!valid_player_mode(m->mode, (m->adventure || m->forced) && ctx.bundle().rules->id == portal_rules) ||
             (m->adventure && m->mode != 2)) return std::unexpected(ErrorCode::invalid_argument);
         if (a.vehicle.value && m->mode == 3) detail::boats::detach(ctx, m->player, true);
@@ -132,9 +132,9 @@ Result<void> update(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, con
         }
         return {};
     }
-    if (auto* h = std::get_if<PlayerHurt>(&body))
+    if (auto* h = contracts::get_if<PlayerHurt>(&body))
         return player::hurt(ctx, inv, a, static_cast<Harm>(h->kind), h->amount);
-    const auto& e = std::get<PlayerEffect>(body);
+    const auto& e = contracts::get<PlayerEffect>(body);
     return player::effect(ctx, inv, a, e.id, e.amplifier, e.duration, e.hidden, e.ambient);
 }
 } // namespace
@@ -151,12 +151,12 @@ bool PlayerPortalState::valid(contracts::DimensionId dim) const noexcept {
                                                     : nether_entry->y >= 0 && nether_entry->y < 256;
 }
 
-bool valid_avatars(const WorldDump& state, bool players, bool travel, bool adventure) {
+bool valid_avatars(const WorldDump& state, bool players, bool travel, bool adventure, bool locator) {
     std::map<PlayerKey, const PlayerAvatar*> by_key;
     for (const auto& inv : state.players) {
         if (!inv.avatar) continue;
         if (!inv.avatar->footsteps.valid()) return false;
-        if (!inv.avatar->locator.read().valid(true) || (!adventure && inv.avatar->locator.read().active())) return false;
+        if (!inv.avatar->locator.read().valid(true) || (!locator && inv.avatar->locator.read().active())) return false;
         if (!travel && (inv.avatar->has_travel_data() || inv.avatar->has_motion_data())) return false;
         if (!players || inv.player == PlayerKey{} || !valid_player_mode(inv.avatar->game_mode, adventure) ||
             !living::valid(*inv.avatar) ||
@@ -241,12 +241,12 @@ bool apply_transport(RuleContext& ctx, const PlayerTransport& move, DimensionId 
 }
 
 bool avatar_input(const CommandBody& b) {
-    return std::holds_alternative<PlayerPresence>(b) || std::holds_alternative<PlayerMove>(b) ||
-           std::holds_alternative<PlayerMode>(b) || std::holds_alternative<PlayerHurt>(b) ||
-           std::holds_alternative<PlayerEffect>(b) || std::holds_alternative<PlayerResume>(b) ||
-           std::holds_alternative<PlayerRespawn>(b) || std::holds_alternative<PlayerSneak>(b) ||
-           std::holds_alternative<PlayerWake>(b) || std::holds_alternative<PlayerShield>(b) ||
-           std::holds_alternative<PlayerFrozenTick>(b) || std::holds_alternative<PlayerGlide>(b);
+    return contracts::holds_alternative<PlayerPresence>(b) || contracts::holds_alternative<PlayerMove>(b) ||
+           contracts::holds_alternative<PlayerMode>(b) || contracts::holds_alternative<PlayerHurt>(b) ||
+           contracts::holds_alternative<PlayerEffect>(b) || contracts::holds_alternative<PlayerResume>(b) ||
+           contracts::holds_alternative<PlayerRespawn>(b) || contracts::holds_alternative<PlayerSneak>(b) ||
+           contracts::holds_alternative<PlayerWake>(b) || contracts::holds_alternative<PlayerShield>(b) ||
+           contracts::holds_alternative<PlayerFrozenTick>(b) || contracts::holds_alternative<PlayerGlide>(b);
 }
 
 void AvatarPoses::sample(RuleContext& ctx, PlayerKey key, Vec3 feet, bool spectator) {
@@ -281,7 +281,7 @@ player::TickState AvatarPoses::get(PlayerKey key) const {
 }
 
 Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, AvatarPoses& poses, AttackHands& hands) {
-    if (const auto* p = std::get_if<PlayerPresence>(&body)) {
+    if (const auto* p = contracts::get_if<PlayerPresence>(&body)) {
         const auto result = join(ctx, *p);
         if (result && enabled(ctx)) {
             const auto prior = ctx.presence_of(p->player);
@@ -292,7 +292,7 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         return result;
     }
     if (!enabled(ctx)) return std::unexpected(ErrorCode::unknown_command);
-    if (const auto* p = std::get_if<PlayerShield>(&body)) {
+    if (const auto* p = contracts::get_if<PlayerShield>(&body)) {
         if (ctx.bundle().rules->id != portal_rules) return std::unexpected(ErrorCode::unknown_command);
         const auto prior = ctx.presence_of(p->player);
         const auto* inv = ctx.peek_player(p->player);
@@ -306,7 +306,7 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         poses.guard(p->player, p->slot);
         return PlayerPresence{p->player, prior->position, false, true, prior->held};
     }
-    if (const auto* p = std::get_if<PlayerWake>(&body)) {
+    if (const auto* p = contracts::get_if<PlayerWake>(&body)) {
         const auto prior = ctx.presence_of(p->player);
         if (!prior || prior->spectator) return std::unexpected(ErrorCode::not_usable);
         auto& a = ctx.player(p->player).avatar.value();
@@ -315,13 +315,13 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         poses.reset_pose(p->player);
         return PlayerPresence{p->player, a.position, false, true, prior->held};
     }
-    if (const auto* p = std::get_if<PlayerSneak>(&body)) {
+    if (const auto* p = contracts::get_if<PlayerSneak>(&body)) {
         const auto prior = ctx.presence_of(p->player);
         if (!prior || prior->spectator) return std::unexpected(ErrorCode::not_usable);
         poses.sneak(p->player, p->held);
         return PlayerPresence{p->player, prior->position, false, true, prior->held};
     }
-    if (const auto* p = std::get_if<PlayerRespawn>(&body)) {
+    if (const auto* p = contracts::get_if<PlayerRespawn>(&body)) {
         const auto* inv = ctx.peek_player(p->player);
         if (!inv || !inv->avatar || (!inv->avatar->living.dead && !inv->avatar->awaiting_credits))
             return std::unexpected(ErrorCode::not_usable);
@@ -373,7 +373,7 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         poses.forget(p->player);
         return PlayerPresence{p->player, fresh.position, fresh.game_mode == 3, true, fresh.held};
     }
-    if (const auto* p = std::get_if<PlayerResume>(&body)) {
+    if (const auto* p = contracts::get_if<PlayerResume>(&body)) {
         if (p->held > 8) return std::unexpected(ErrorCode::invalid_argument);
         const auto* inv = ctx.peek_player(p->player);
         if (!inv || !inv->avatar || inv->avatar->living.dead || inv->avatar->awaiting_credits ||
@@ -394,20 +394,20 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         return PlayerPresence{p->player, a.position, a.game_mode == 3, true, p->held};
     }
     PlayerKey key;
-    if (const auto* m = std::get_if<PlayerMove>(&body)) key = m->player;
-    else if (const auto* mode = std::get_if<PlayerMode>(&body)) key = mode->player;
-    else if (const auto* h = std::get_if<PlayerHurt>(&body)) key = h->player;
-    else if (const auto* e = std::get_if<PlayerEffect>(&body)) key = e->player;
-    else if (const auto* glide = std::get_if<PlayerGlide>(&body)) {
+    if (const auto* m = contracts::get_if<PlayerMove>(&body)) key = m->player;
+    else if (const auto* mode = contracts::get_if<PlayerMode>(&body)) key = mode->player;
+    else if (const auto* h = contracts::get_if<PlayerHurt>(&body)) key = h->player;
+    else if (const auto* e = contracts::get_if<PlayerEffect>(&body)) key = e->player;
+    else if (const auto* glide = contracts::get_if<PlayerGlide>(&body)) {
         if (ctx.bundle().rules->id != portal_rules) return std::unexpected(ErrorCode::unknown_command);
         key = glide->player;
-    } else if (const auto* turn = std::get_if<PlayerFrozenTick>(&body)) {
+    } else if (const auto* turn = contracts::get_if<PlayerFrozenTick>(&body)) {
         if (ctx.bundle().rules->id != portal_rules) return std::unexpected(ErrorCode::unknown_command);
         key = turn->player;
     }
     else return std::unexpected(ErrorCode::unknown_command);
     if (!ctx.presence_of(key)) {
-        const auto* mode = std::get_if<PlayerMode>(&body);
+        const auto* mode = contracts::get_if<PlayerMode>(&body);
         const auto* known = ctx.peek_player(key);
         if (!mode || !mode->forced || !known || !known->avatar || known->avatar->dimension != ctx.dimension() ||
             (!known->avatar->living.dead && !known->avatar->awaiting_credits))
@@ -424,12 +424,12 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
     auto& inv = ctx.player(key);
     auto& a = inv.avatar.value();
     const auto from = a.position;
-    if (std::holds_alternative<PlayerGlide>(body)) {
+    if (contracts::holds_alternative<PlayerGlide>(body)) {
         if (a.dimension != ctx.dimension() || a.living.dead || a.awaiting_credits || a.sleeping_at)
             return std::unexpected(ErrorCode::not_usable);
         if (a.vehicle.value) return std::unexpected(ErrorCode::not_usable);
         detail::request_glide(ctx, inv, a, poses.get(key).pose);
-    } else if (std::holds_alternative<PlayerFrozenTick>(body)) {
+    } else if (contracts::holds_alternative<PlayerFrozenTick>(body)) {
         // Level time, sleepers, portal travel, and the independently driven
         // Riptide clock must not advance with this player's living state.
         const auto state = poses.get(key);
@@ -446,7 +446,7 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         return std::unexpected(r.error());
     }
     inv.profile.enter();
-    if (std::holds_alternative<PlayerMove>(body) && a.game_mode != 3 && ctx.bundle().rules->id == portal_rules) {
+    if (contracts::holds_alternative<PlayerMove>(body) && a.game_mode != 3 && ctx.bundle().rules->id == portal_rules) {
         a.recent_motion = {a.position.x - from.x, a.position.y - from.y, a.position.z - from.z};
         if (from != a.position && (ctx.bundle().protocol == 772 || a.spin_ticks))
             poses.moved(key, {ctx.dimension(), from, a.position});

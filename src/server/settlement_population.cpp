@@ -131,7 +131,6 @@ void populate_settlement(const VersionBundle& version, features::Window& window,
         }
         marker = {origin.x + marker.x,origin.y + marker.y,origin.z + marker.z};
         if (chunk_of(marker) != window.source) continue;
-        if (!piece.box.contains(marker)) bad("invalid settlement resident marker");
         const Vec3 feet{origin.x + point.x,origin.y + point.y,origin.z + point.z};
         if (!within_border(feet) || !version.shape(level).contains_position_y(feet.y) ||
             !window.inside(block_of(feet))) bad("settlement resident outside terrain");

@@ -367,7 +367,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         // retaining an override after the simulation has drained it.
         mode = engine->globals().default_game_mode.value_or(config_.initial_game_mode);
         (void)commands_.all_pending([&](auto, const CommandBody& body, auto) {
-            if (const auto* change = std::get_if<SetDefaultGameMode>(&body)) mode = change->mode;
+            if (const auto* change = contracts::get_if<SetDefaultGameMode>(&body)) mode = change->mode;
             return true;
         });
     }
@@ -633,7 +633,9 @@ void Sessions::request_animal(Player& p, const server::intent::Interact& use, co
                        animal->kind == gameplay::EntityKind::happy_ghast;
     PlayerUseAnimal touch{p.key(), target->second, hand, true};
     if (use.point) touch.hit_height = use.point->y;
-    if (!label && (mount || stand || (bundle_.protocol == 772 && animal->leash_body())))
+    // Older rules have no leads or mounts, and their commands no such field.
+    if (!label && bundle_.rules->id == portal_rules &&
+        (mount || stand || (bundle_.protocol == 772 && animal->leash_body())))
         touch.sneaking = use.sneaking;
     CommandBody command = touch;
     if ((animal->village_family() || animal->merchant_actor()) && client.tool(hand ? offhand_slot : hotbar_first + p.held).item != gameplay::items::name_tag) {
@@ -1284,8 +1286,9 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
     auto& turn = clients_.at(event.from);
     const auto allowance = work_allowance(turn);
     auto left = allowance;
+    const auto size = fields.remaining();
     const auto decoded = wire_.parse_play(packet->id, fields, &left);
-    spend_work(turn, allowance - left);
+    spend_work(turn, allowance - left, size - fields.remaining());
     if (!decoded) return malformed();
     if (!*decoded) return;
     const auto& intent = **decoded;

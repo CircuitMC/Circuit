@@ -153,6 +153,64 @@ CIRCUIT_TEST("components that are costly to decode are limited per turn") {
     }
 }
 
+CIRCUIT_TEST("the names of a compound count towards the decoding limit of a turn") {
+    for (auto version : releases) {
+        Host h(version, portal_rules, nullptr, 1);
+        h.join();
+        h.tick();
+        const auto& codec = *protocol::ComponentCodec::for_protocol(h.bundle.protocol);
+        const auto type = codec.type_id("custom_data").value();
+        // Names are allocated, compared and sorted: each costs more than a tag.
+        protocol::Writer w;
+        w.u8(10);
+        for (int i = 0; i < 30'000; ++i) {
+            const auto key = std::format("{:05}", i);
+            w.u8(1).u16(static_cast<std::uint16_t>(key.size())).raw(protocol::as_bytes(key)).u8(1);
+        }
+        w.u8(0);
+        const auto named = ComponentPatch::make(h.bundle.protocol, {{type, w.take()}}, {}, {});
+        for (int i = 0; i < 4; ++i) h.input(creative(h, 36 + i, items::stone, named));
+        h.tick();
+        const auto slots = h.engine->player(player)->slots;
+        require(slots[36].components == named, "one large compound fits into the allowance");
+        require(slots[37].empty() && slots[38].empty() && slots[39].empty(), "the rest is refused");
+        h.input(creative(h, 37, items::stone, named));
+        h.tick();
+        require(h.engine->player(player)->slots[37].components == named && h.sessions.find(h.id),
+                "the next turn has a new allowance");
+    }
+}
+
+CIRCUIT_TEST("the component bytes decoded in a turn are limited across connections") {
+    for (auto version : releases) {
+        Host h(version, portal_rules, nullptr, 1, false, {}, false, 3);
+        h.join();
+        std::vector<net::ConnId> peers{h.id};
+        for (std::uint64_t i = 0; i < 2; ++i) {
+            const auto peer = h.network.connect(h.bundle.protocol);
+            h.network.admit({peer, {protocol::Uuid{2, 6 + i}.text(), std::format("Bob{}", i), false, {}}, "en_us", 2, 127, 1});
+            h.network.receive(peer->id(), h.play("accept_teleportation").varint(1).take());
+            peers.push_back(peer->id());
+        }
+        h.tick();
+        const auto large = bulky(h.bundle.protocol, (1u << 20) - 64);
+        for (const auto peer : peers)
+            for (int i = 0; i < 8; ++i) h.network.receive(peer, creative(h, 36 + i, items::stone, large));
+        h.tick();
+        const auto held = [&] {
+            std::size_t n = 0;
+            for (const auto key : {player, PlayerKey{2, 6}, PlayerKey{2, 7}})
+                for (int i = 36; i < 44; ++i) n += h.engine->player(key)->slots[static_cast<std::size_t>(i)].components == large;
+            return n;
+        };
+        require(held() == 16, std::format("16 MiB are decoded, not {}", held()));
+        for (const auto peer : peers) require(h.sessions.find(peer), "every player stays");
+        for (int i = 0; i < 8; ++i) h.network.receive(peers.back(), creative(h, 36 + i, items::stone, large));
+        h.tick();
+        require(held() == 24, "the next turn has a new allowance");
+    }
+}
+
 CIRCUIT_TEST("an inventory larger than one frame is delivered in parts") {
     for (auto version : releases) {
         for (bool window : {false, true}) {
@@ -320,6 +378,46 @@ CIRCUIT_TEST("a persistent world logs every tick of a flood of large creative st
                                             .varint(0).varint(0).take());
             turn(true);
             require(world.read_engine().player(player)->slots[37].item == items::stone, "later input is accepted again");
+        }
+    }
+}
+
+CIRCUIT_TEST("command text of any script is echoed or ignored up to the packet's own limit") {
+    for (auto version : releases) {
+        for (const bool allowed : {false, true}) {
+            Host h(version, portal_rules, nullptr, 1, allowed);
+            h.join();
+            h.tick();
+            const auto chat = h.packet("system_chat");
+            (void)h.selected({chat});
+            std::size_t echoed = 0;
+            // One, two and three bytes a unit, and a pair of units that takes
+            // four bytes here and six in a tag, whose strings hold 65535.
+            for (const std::string_view letter : {"a", "\xC3\xA9", "\xE2\x82\xAC", "\xF0\x90\x8D\x88"}) {
+                const std::size_t units = letter.size() == 4 ? 2 : 1;
+                for (const std::string_view root : {"", "say ", "me ", "msg Alice ", "tellraw @s ", "title @s title ", "data get entity ",
+                        "data modify storage a:b c set value ", "data get storage a:b ", "scoreboard objectives add ", "bossbar add a:b ",
+                        "item replace entity @s ", "give ", "gamerule ", "time ", "function ", "execute ", "forceload ", "tp ", "help ",
+                        "gamemode ", "difficulty ", "seed ", "effect ", "attribute "}) {
+                    for (const std::size_t limit : {std::size_t{1024}, std::size_t{98301}}) {
+                        std::string text(root);
+                        std::size_t used = root.size();
+                        while (text.size() + letter.size() <= limit && used + units <= 32767) {
+                            text += letter;
+                            used += units;
+                        }
+                        h.command(text);
+                    }
+                }
+                h.tick();
+                h.tick();
+                echoed += h.selected({chat}).size();
+                require(h.sessions.find(h.id) && !h.network.delivered(h.id).kicked, "the connection stays open");
+            }
+            require(echoed > 0, "errors quote the input");
+            h.give(36, items::stone);
+            h.tick();
+            require(h.engine->player(player)->slots[36].item == items::stone, "later input is accepted");
         }
     }
 }

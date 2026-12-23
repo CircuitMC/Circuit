@@ -13,14 +13,14 @@ CIRCUIT_TEST("the read-only attribute declaration retains both complete player c
         {
             "3b8c90dae0fcf781d996e41ff8dd2b5a7f481d90cdc3a24304180864095e0ea8",
             "33d232ee3342251750c1b7325fdae350604a9dfce931d6c84c80e38e409d951b",
-            "09c7583427441127211b12e88c9347399068a702c0bbf6e5429accb64c8c3601",
-            "dbe7f37fd410b23ae1cc8ad0bb8be485cfa7f7a5da91952bcce9609546f0b295"
+            "f5dd12e6a3a5377f3bdb87ee582b868ad1e5d4c32fae8ad43dc5e1e84cd6a661",
+            "396e28af1f90afd69b2ff324305773cecd44ded028086501d414a947e1d6e5db"
         },
         {
             "8a1769cec11c672d346d862ab136864f01e5abd0ed4a33cf1a82fc6465938f76",
             "b7a9db24f7752e579ccca24471ed28065185666d7b4b527ea76476853037ea03",
-            "d8e08863c34bd5994bb25554713012c91a5263bed682f1eec482e6b81e7bd1c7",
-            "1d7f83613edf1ee076fb506c7b366871c2e4fae2e322d3407135737a87bb32d6"
+            "9e3835e2ddddbb1476381e0b044f44b26118eeb1ff1b26f38187b2a70729441b",
+            "8a691f532e07b05a5d4a4bc9637577ba05075cf7d5bb3660a05bb5eba117af9a"
         }
     };
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {

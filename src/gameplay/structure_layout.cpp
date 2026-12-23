@@ -80,8 +80,17 @@ bool valid(StructureSet& set) {
            !set.distance && !set.spread && !set.count;
 }
 
-ChunkPos preferred(ChunkPos center, const StructureSet& set, LevelRandom local, const StructureLayout::BiomeAt& biome) {
+ChunkPos preferred(ChunkPos center, const StructureSet& set, LevelRandom local, const StructureLayout::BiomeAt& biome,
+                   bool fixed) {
     if (set.preferred.empty()) return center;
+    if (fixed) {
+        // 34 sites of eight recorded worlds, flat and with a single biome.
+        if (!std::ranges::binary_search(set.preferred, biome(0, 0, 0))) return center;
+        constexpr int reach = 112;
+        const int x = center.x * 16 + 8 - reach + local.next_int(2 * reach + 1);
+        const int z = center.z * 16 + 8 - reach + local.next_int(2 * reach + 1);
+        return {x >> 4, z >> 4};
+    }
     int count = 0;
     auto result = center;
     // Probe a 112-block square radius in quart space. Reservoir selection
@@ -95,7 +104,8 @@ ChunkPos preferred(ChunkPos center, const StructureSet& set, LevelRandom local, 
     return result;
 }
 
-std::vector<ChunkPos> concentric(const StructureSet& set, std::uint64_t seed, const StructureLayout::BiomeAt& biome) {
+std::vector<ChunkPos> concentric(const StructureSet& set, std::uint64_t seed, const StructureLayout::BiomeAt& biome,
+                                 bool fixed) {
     constexpr auto tau = 2. * std::numbers::pi;
     LevelRandom cursor(std::bit_cast<std::int64_t>(seed));
     auto angle = cursor.next_double() * tau;
@@ -106,7 +116,7 @@ std::vector<ChunkPos> concentric(const StructureSet& set, std::uint64_t seed, co
     for (int i = 0; i < set.count; ++i) {
         const auto radius = set.distance * (4. + ring * 6.) + (cursor.next_double() - .5) * set.distance * 2.5;
         const ChunkPos center{rounded(std::cos(angle) * radius), rounded(std::sin(angle) * radius)};
-        const auto chosen = preferred(center, set, LevelRandom(cursor.next_long()), biome);
+        const auto chosen = preferred(center, set, LevelRandom(cursor.next_long()), biome, fixed);
         if (in_world(chosen)) result.push_back(chosen);
         angle += tau / spread;
         if (++placed == spread) {
@@ -154,7 +164,8 @@ LevelRandom StructureLayout::start_random(std::uint64_t seed, ChunkPos pos) noex
 }
 
 std::expected<StructureLayout::Handle, std::string> StructureLayout::compile(
-    std::uint64_t seed, contracts::DimensionId dimension, std::vector<StructureSet> sets, const BiomeAt& source) {
+    std::uint64_t seed, contracts::DimensionId dimension, std::vector<StructureSet> sets, const BiomeAt& source,
+    const Rings& rings) {
     if (static_cast<unsigned>(dimension) >= contracts::dimension_count || sets.size() > StructureSettings::max_sets)
         return std::unexpected("invalid structure layout");
     auto result = std::shared_ptr<StructureLayout>(new StructureLayout);
@@ -198,7 +209,7 @@ std::expected<StructureLayout::Handle, std::string> StructureLayout::compile(
     for (std::size_t i = 0; i < sets.size(); ++i) {
         if (sets[i].pattern != Pattern::concentric) continue;
         auto& cache = result->cache_[i];
-        cache.rings = concentric(sets[i], seed, source);
+        cache.rings = concentric(sets[i], rings.seed.value_or(seed), source, rings.fixed_biome);
         cache.sorted = cache.rings;
         std::ranges::sort(cache.sorted);
     }

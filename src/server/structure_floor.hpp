@@ -5,6 +5,6 @@
 #include "structure_program.hpp"
 
 namespace circuit::server {
-bool has_ground_structure(const data::DataPacks&);
+bool needs_structure_stages(const data::DataPacks&);
 StructureFloor structure_floor(SpatialDensity, contracts::WorldShape, int sea, std::optional<Aquifer>);
 } // namespace circuit::server

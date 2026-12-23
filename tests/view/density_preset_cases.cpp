@@ -8,6 +8,12 @@ using namespace circuit;
 using test::DensityPack;
 using test::require;
 
+std::vector<gameplay::BlockState> states(const gameplay::Terrain& source, const gameplay::Terrain::Cells& cells) {
+    std::vector<gameplay::BlockState> result;
+    for (auto cell : cells) result.push_back(source.palette()[cell]);
+    return result;
+}
+
 data::DataPacks read(const contracts::VersionBundle& version, const DensityPack& pack) {
     pack.save();
     auto loaded = data::DataPacks::load(version, {{}, {pack.root}}, {});
@@ -133,7 +139,7 @@ CIRCUIT_TEST("a dry fixed biome can carry the same complete tree feature on shap
                 pack.replace(pack.settings, R"("sea_level":-64)", R"("sea_level":-63)");
                 pack.replace(pack.placement, "WORLD_SURFACE_WG", "OCEAN_FLOOR_WG");
                 break;
-            case 4: pack.replace(pack.tree, R"("upper_size":1)", R"("upper_size":2)"); break;
+            case 4: pack.replace(pack.tree, R"("upper_size":1)", R"("upper_size":17)"); break;
             }
             const auto result = server::read_spatial_preset(b, read(b, pack), "lab:hollow", 41, true);
             if (which == 3) {
@@ -194,7 +200,11 @@ CIRCUIT_TEST("woodland membership belongs to the selected placement at the root 
         pack.files[pack.placement] = saved;
         pack.replace(pack.placement, R"({"type":"minecraft:biome"})",
                      R"({"type":"minecraft:biome"},{"type":"minecraft:biome"})");
-        require(!compile(), "a duplicate filter cannot hide a malformed placement");
+        // A filter draws nothing, so naming it twice keeps every tree.
+        const auto twice = compile().value();
+        for (const contracts::ChunkPos pos : {contracts::ChunkPos{-1, 0}, contracts::ChunkPos{0, 0}})
+            require(states(*twice, twice->column(pos)) == states(*woods, woods->column(pos)),
+                "a repeated biome filter");
         pack.files[pack.placement] = saved;
         auto& other = pack.files["data/minecraft/worldgen/biome/desert.json"];
         other = pack.files[pack.plains];
@@ -323,7 +333,13 @@ CIRCUIT_TEST("woodland placement applies surface water depth between horizontal 
         }
         pack.files[pack.placement] = valid;
         pack.replace(pack.placement, height, std::string(depth) + "," + height);
-        require(!compile(), "reject duplicate depth modifiers");
+        // Modifiers form a pipeline, so passing the same check twice changes
+        // nothing. This also runs the general program, whose generation
+        // heightmap must not see the trees planted earlier in the column.
+        // The two programs number their palettes differently.
+        const auto twice = compile().value();
+        pack.files[pack.placement] = valid;
+        require(states(*twice, twice->column({0, 0})) == states(*compile().value(), dry), "repeated depth modifiers");
     }
 }
 
@@ -758,7 +774,7 @@ CIRCUIT_TEST("tree soil is sampled before decoration and survives opposite visit
     }
 }
 
-CIRCUIT_TEST("tree soil predicates reject unsupported offsets, extra fields, stages and states") {
+CIRCUIT_TEST("tree soil predicates follow an offset and reject extra fields, stages and states") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
         for (int i = 0; i < 5; ++i) {
@@ -767,7 +783,20 @@ CIRCUIT_TEST("tree soil predicates reject unsupported offsets, extra fields, sta
             pack.replace(pack.placement, R"("WORLD_SURFACE_WG"})",
                 R"("WORLD_SURFACE_WG"},{"type":"minecraft:block_predicate_filter","predicate":{
                 "type":"minecraft:would_survive","state":{"Name":"minecraft:oak_sapling","Properties":{"stage":"0"}}}})");
-            if (i == 0) pack.replace(pack.placement, R"("predicate":{)", R"("predicate":{"offset":[1,0,0],)");
+            if (i == 0) {
+                // The ground is level, so the next root answers the same.
+                const auto near = server::read_spatial_preset(bundle, read(bundle, pack), "lab:hollow", 41, true).value();
+                const auto cells = states(*near, near->column({0, 0}));
+                pack.replace(pack.placement, R"("predicate":{)", R"("predicate":{"offset":[1,0,0],)");
+                const auto aside = server::read_spatial_preset(bundle, read(bundle, pack), "lab:hollow", 41, true).value();
+                require(aside->has_trees() && states(*aside, aside->column({0, 0})) == cells, "a neighboring root");
+                pack.replace(pack.placement, R"([1,0,0])", R"([0,1,0])");
+                const auto above = server::read_spatial_preset(bundle, read(bundle, pack), "lab:hollow", 41, true).value();
+                pack.files[pack.plains] = DensityPack().files.at(pack.plains);
+                const auto bare = server::read_spatial_preset(bundle, read(bundle, pack), "lab:hollow", 41, true).value();
+                require(states(*above, above->column({0, 0})) == states(*bare, bare->column({0, 0})), "no soil above the ground");
+                continue;
+            }
             if (i == 1) pack.replace(pack.placement, R"("stage":"0")", R"("stage":"1","age":"1")");
             if (i == 2) pack.replace(pack.placement, "minecraft:oak_sapling", "minecraft:stone");
             if (i == 3) pack.replace(pack.placement, R"("stage":"0")", R"("stage":"2")");

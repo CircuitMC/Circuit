@@ -182,6 +182,7 @@ CIRCUIT_TEST("dialog commands are advertised only on 772 and separate screen upd
         require(usage && *usage == std::vector<std::string>{
             "/dialog show <targets> <dialog>", "/dialog clear <targets>"}, "distinct show and clear argument trees");
         h.join();
+        h.tick(); // the presence and tickets of the join are already admitted
         h.selected({});
         const auto before = h.queue.next_admission();
         h.command(R"(dialog show @s {type:"notice",title:"Notice"})");

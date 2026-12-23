@@ -410,15 +410,26 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
         if (e.kind == contracts::TraceKind::lead_change) leashing.insert(e.key.root);
     for (const auto& e : result.events)
         if (e.kind == contracts::TraceKind::merchant_closed) closing.insert(e.key.root);
+    // An experience orb draws its first motion from the identity it gets at
+    // birth, after the snapshot. The spawn records hold the final motion.
+    const auto birth = [&](std::size_t i, gameplay::Entity image) {
+        if (image.kind != gameplay::EntityKind::experience_orb) return image;
+        if (i + 2 >= result.events.size() || result.events[i + 2].kind != contracts::TraceKind::entity_spawn_velocity)
+            throw std::logic_error("missing frozen orb motion");
+        const auto& motion = result.events[i + 2];
+        image.velocity = {std::bit_cast<double>(motion.a), std::bit_cast<double>(motion.b),
+                          std::bit_cast<double>(motion.c)};
+        return image;
+    };
     for (std::size_t i = 0; i < result.events.size(); ++i) {
         const auto& event = result.events[i];
         const auto* input = event.key.phase == contracts::Phase::commands && event.key.root >= first_root &&
             event.key.root - first_root < admitted.size() ? &admitted[event.key.root - first_root] : nullptr;
         if (input) {
             using namespace contracts;
-            const auto* use = std::get_if<PlayerUse>(&input->body);
-            const auto* visit = std::get_if<PlayerVisit>(&input->body);
-            const auto* trade = std::get_if<PlayerMerchant>(&input->body);
+            const auto* use = contracts::get_if<PlayerUse>(&input->body);
+            const auto* visit = contracts::get_if<PlayerVisit>(&input->body);
+            const auto* trade = contracts::get_if<PlayerMerchant>(&input->body);
             const bool released = closing.contains(event.key.root);
             if (event.kind == TraceKind::lead_change) {
                 const EntityId id{event.a};
@@ -447,26 +458,26 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
                 if (it == inventories.end()) throw std::logic_error("missing frozen refund");
                 result.trades.insert_or_assign(buyer, it->second.merchant.read());
             }
-            if ((visit || trade || (released && std::holds_alternative<PlayerMove>(input->body))) &&
+            if ((visit || trade || (released && contracts::holds_alternative<PlayerMove>(input->body))) &&
                 event.kind == TraceKind::entity_spawned) {
                 const auto it = appearances.find({event.dimension, {event.a}});
                 if (it == appearances.end() || it->second.id.value != event.a ||
                     (!it->second.village_family() && it->second.kind != gameplay::EntityKind::experience_orb &&
                      it->second.kind != gameplay::EntityKind::item))
                     throw std::logic_error("invalid frozen trade birth");
-                result.trade_births.push_back(it->second);
+                result.trade_births.push_back(birth(i, it->second));
             }
-            const auto* mount = std::get_if<PlayerMount>(&input->body);
+            const auto* mount = contracts::get_if<PlayerMount>(&input->body);
             const bool horse = event.kind == TraceKind::mount_board || event.kind == TraceKind::mount_leave ||
                                event.kind == TraceKind::mount_equipment || event.kind == TraceKind::mount_open ||
                                event.kind == TraceKind::pack_slot || event.kind == TraceKind::pack_chest;
-            const auto* action = std::get_if<PlayerCart>(&input->body);
-            const auto* boat = std::get_if<PlayerBoat>(&input->body);
+            const auto* action = contracts::get_if<PlayerCart>(&input->body);
+            const auto* boat = contracts::get_if<PlayerBoat>(&input->body);
             const bool launch = boat && boat->action == PlayerBoat::Action::place;
-            const auto* click = std::get_if<ContainerClick>(&input->body);
-            const auto* close = std::get_if<CloseContainer>(&input->body);
+            const auto* click = contracts::get_if<ContainerClick>(&input->body);
+            const auto* close = contracts::get_if<CloseContainer>(&input->body);
             const bool placing = use && use->cart_only;
-            const auto* edit = std::get_if<EditCommandBlock>(&input->body);
+            const auto* edit = contracts::get_if<EditCommandBlock>(&input->body);
             const bool linked = leashing.contains(event.key.root);
             if (linked && event.kind == TraceKind::entity_spawned &&
                 event.c == std::to_underlying(gameplay::EntityKind::item)) {
@@ -481,7 +492,7 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
             const bool mobile = placing || action || (boat && !linked) || (edit && edit->cart.value) || (click && click->cart.value) ||
                                 (close && close->cart.value);
             if (event.kind == TraceKind::mount_equipment && event.b <= 1 && !event.c &&
-                std::holds_alternative<PlayerUseAnimal>(input->body)) unfastened.insert(event.key.root);
+                contracts::holds_alternative<PlayerUseAnimal>(input->body)) unfastened.insert(event.key.root);
             if ((mobile || unfastened.contains(event.key.root)) && event.kind == TraceKind::entity_spawned) {
                 const auto it = appearances.find({event.dimension, {event.a}});
                 if (it == appearances.end() || it->second.id.value != event.a ||
@@ -560,11 +571,11 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
             }
         }
         if (input && event.kind == contracts::TraceKind::command_applied) {
-            if (const auto* journal = std::get_if<contracts::KnowRecipes>(&input->body); journal && journal->journal) {
+            if (const auto* journal = contracts::get_if<contracts::KnowRecipes>(&input->body); journal && journal->journal) {
                 const auto it = inventories.find(journal->player);
                 if (it != inventories.end()) result.journals[journal->player] = it->second.knowledge;
             }
-            if (const auto* grant = std::get_if<contracts::KnowRecipes>(&input->body);
+            if (const auto* grant = contracts::get_if<contracts::KnowRecipes>(&input->body);
                 grant && grant->known && !grant->replace && !grant->recipes.empty()) {
                 auto& indices = result.recipe_grants[grant->player];
                 indices.insert(indices.end(), grant->recipes.begin(), grant->recipes.end());
@@ -572,7 +583,7 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
         }
         if (input && event.kind == contracts::TraceKind::entity_spawned &&
             event.c == std::to_underlying(gameplay::EntityKind::item)) {
-            if (const auto* use = std::get_if<contracts::PlayerUse>(&input->body); use && use->block_only()) {
+            if (const auto* use = contracts::get_if<contracts::PlayerUse>(&input->body); use && use->block_only()) {
                 const auto it = appearances.find({event.dimension, {event.a}});
                 if (it == appearances.end() || it->second.kind != gameplay::EntityKind::item ||
                     it->second.id.value != event.a)
@@ -581,7 +592,7 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
             }
         }
         if (input && event.kind == contracts::TraceKind::command_applied) {
-            const auto* action = std::get_if<contracts::PlayerStatistic>(&input->body);
+            const auto* action = contracts::get_if<contracts::PlayerStatistic>(&input->body);
             if (action && action->action == contracts::StatisticAction::death_screen) {
                 const auto it = inventories.find(action->player);
                 if (it == inventories.end() || !it->second.avatar || !it->second.avatar->living.dead ||
@@ -589,8 +600,8 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
                     throw std::logic_error("invalid frozen death screen");
             }
         }
-        if (input && std::holds_alternative<contracts::PlayerFrozenTick>(input->body)) {
-            const auto player = std::get<contracts::PlayerFrozenTick>(input->body).player;
+        if (input && contracts::holds_alternative<contracts::PlayerFrozenTick>(input->body)) {
+            const auto player = contracts::get<contracts::PlayerFrozenTick>(input->body).player;
             if (event.kind == contracts::TraceKind::command_applied) {
                 const auto it = inventories.find(player);
                 if (it == inventories.end() || !it->second.avatar ||
@@ -602,14 +613,14 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
                     (it->second.kind != gameplay::EntityKind::item &&
                      it->second.kind != gameplay::EntityKind::experience_orb))
                     throw std::logic_error("invalid frozen player drop");
-                result.frozen_drops.push_back(it->second);
+                result.frozen_drops.push_back(birth(i, it->second));
             } else if (event.kind == contracts::TraceKind::death_protection) {
                 const auto it = protections.find(event.key);
                 if (it == protections.end()) throw std::logic_error("missing frozen protection");
                 result.frozen_protections.emplace(*it);
             }
         }
-        if (input && std::holds_alternative<contracts::PlayerFishing>(input->body) &&
+        if (input && contracts::holds_alternative<contracts::PlayerFishing>(input->body) &&
             event.kind == contracts::TraceKind::entity_spawned) {
             using enum gameplay::EntityKind;
             const auto it = appearances.find({event.dimension, {event.a}});
@@ -617,9 +628,11 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
                 (it->second.kind != fishing_bobber && it->second.kind != item && it->second.kind != experience_orb) ||
                 std::to_underlying(it->second.kind) != event.c || gameplay::entity_payload(it->second) != event.b)
                 throw std::logic_error("inconsistent frozen fishing appearance");
+            // Fishing receipts keep the orb as it was before that draw. Their
+            // reader repeats the draw to check the motion.
             result.fishing_entities.push_back(it->second);
         }
-        if (input && std::holds_alternative<contracts::PlayerSpinTick>(input->body)) {
+        if (input && contracts::holds_alternative<contracts::PlayerSpinTick>(input->body)) {
             if (event.kind == contracts::TraceKind::player_strike) {
                 const contracts::PlayerKey victim{event.a, event.b};
                 const auto it = inventories.find(victim);
@@ -634,7 +647,7 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
                      it->second.kind != gameplay::EntityKind::experience_orb) ||
                     std::to_underlying(it->second.kind) != event.c)
                     throw std::logic_error("inconsistent frozen Riptide drop");
-                result.spin_drops.push_back(it->second);
+                result.spin_drops.push_back(birth(i, it->second));
             }
         }
         const bool shot = event.kind == contracts::TraceKind::crossbow_shot_sound;
@@ -703,8 +716,8 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
     // The world may hold many offline players. Look up only the hands
     // that could have started or advanced Riptide in these commands.
     for (const auto& input : admitted) {
-        const auto* spin = std::get_if<contracts::PlayerSpinTick>(&input.body);
-        const auto* release = std::get_if<contracts::PlayerTrident>(&input.body);
+        const auto* spin = contracts::get_if<contracts::PlayerSpinTick>(&input.body);
+        const auto* release = contracts::get_if<contracts::PlayerTrident>(&input.body);
         if (!spin && !release) continue;
         const auto key = spin ? spin->player : release->player;
         const auto it = inventories.find(key);

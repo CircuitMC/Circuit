@@ -83,6 +83,7 @@ CIRCUIT_TEST("frozen trial egg contact validates its cell and replays the debit 
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
         h.join();
+        h.tick(); // the joining player's chunks load
         h.tick({place(target, registry_block("trial_spawner")),
                 SetPlayerSlot{player, hotbar_first, {items::pig_spawn_egg, 2}}});
         h.tick();
@@ -96,7 +97,7 @@ CIRCUIT_TEST("frozen trial egg contact validates its cell and replays the debit 
         auto closed = engine_under_test()(h.bundle, 7, options, &before);
         h.sessions.process(h.network, h.out, *closed);
         const auto commands = h.queue.drain();
-        require(commands.size() == 1 && std::get<PlayerUse>(commands[0].body).trial_egg_only, "restricted egg intent");
+        require(commands.size() == 1 && contracts::get<PlayerUse>(commands[0].body).trial_egg_only, "restricted egg intent");
         const auto receipt = h.engine->apply_command_prefix(commands);
         require(receipt.trials.size() == 1 && receipt.trials.at({level, target}).spawner(), "same cell changed");
         for (bool omit : {true, false}) {

@@ -62,7 +62,7 @@ CIRCUIT_TEST("ruined portal chests across columns follow the centre decoration s
         require(record.find("Mirror")->text()=="FRONT_BACK" &&
                 record.find("Rotation")->text()=="COUNTERCLOCKWISE_90" &&
                 record.find("TPY")->integer()==loc.y-2, "one immutable portal start");
-        const auto after = pass->resume(owner,origin,ship_sample::empty).value();
+        const auto after = ship_sample::resume(*pass, owner, origin).value();
         require(after.index == pass->column(owner,ship_sample::empty).value().index &&
                 after.adjustments.empty(), "the final height is independent of activation order");
         const auto cells = field->column(owner);

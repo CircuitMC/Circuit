@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "structure_floor.hpp"
+#include "settlement_catalog.hpp"
 #include "structure_json.hpp"
 #include <mutex>
 
@@ -49,18 +50,25 @@ std::optional<int> scan(const SpatialDensity& field, const std::optional<Aquifer
 }
 } // namespace
 
-bool has_ground_structure(const data::DataPacks& packs) {
+bool needs_structure_stages(const data::DataPacks& packs) {
     const auto* files = packs.resources("worldgen/structure");
     if (!files) return false;
     std::size_t budget = 16u << 20;
     for (const auto& [key, bytes] : *files) {
-        const auto value = structure_json::load(files, key, budget);
-        const auto& type = structure_json::text(structure_json::field(value, "type"));
-        const auto name = structure_json::id(type);
-        if (name == "minecraft:nether_fossil" || name == "minecraft:buried_treasure" ||
-            name == "minecraft:shipwreck" || name == "minecraft:igloo" || name == "minecraft:ocean_ruin" ||
-            name == "minecraft:ruined_portal")
-            return true;
+        auto value = structure_json::load(files, key, budget);
+        const auto type = structure_json::id(structure_json::text(structure_json::field(value, "type")));
+        // The program for undecorated terrain only knows rigid jigsaws on
+        // the surface. Everything else needs the density stages.
+        if (type != "minecraft:jigsaw") return true;
+        const auto step = structure_json::text(structure_json::field(value, "step"));
+        if (step != "surface_structures") return true;
+        const auto* adaptation = value.find("terrain_adaptation");
+        const auto relief = adaptation ? structure_json::text(*adaptation) : std::string("none");
+        try {
+            if (jigsaw::settlement_profile({type, step, relief, {}, std::move(value)}, packs)) return true;
+        } catch (const std::invalid_argument&) {
+            // The program reports a broken pool if a set selects it.
+        }
     }
     return false;
 }

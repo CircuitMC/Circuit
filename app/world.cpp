@@ -343,7 +343,7 @@ void check_items(const server::Wire& wire, const storage::Recovery& recovery, co
     }
     for (const auto& input : recovery.inputs)
         for (const auto& command : input.commands)
-            std::visit([&](const auto& body) {
+            contracts::visit([&](const auto& body) {
                 if constexpr (requires { body.stack.components; }) check(body.stack.components);
             }, command.body);
 }
@@ -549,7 +549,7 @@ std::expected<gameplay::StructureProgram::Handle, std::string> World::recover_st
     if ((v != 5 && v != 6) || !floor || !r.raw(24)) // spawn XYZ, admission and ticket counters
         return std::unexpected("compact structures need explicit flat layers");
     const auto identity = r.string(64);
-    if (!identity || identity->size() != 64 || r.boolean() != true)
+    if (!identity || identity->empty() || *identity == "none" || r.boolean() != true)
         return std::unexpected("invalid structure source identity");
     const auto count = r.length(bundle_.world.height, 2);
     if (!count || !*count) return std::unexpected("missing structure layers");
@@ -582,7 +582,12 @@ std::expected<gameplay::StructureProgram::Handle, std::string> World::recover_st
 
 void World::select_data(gameplay::ClimateTies ties, bool stage_structures) {
     if (!data_) {
-        loaded_ = load_world_data(config_);
+        // Reading the data validates the options as a whole. The preset has
+        // already moved to its own member, for a new and a saved world. A
+        // saved height-only preset has become layers, which are compared below.
+        auto named = config_;
+        if (named.density_preset.empty() && named.flat_layers.empty()) named.density_preset = density_preset_;
+        loaded_ = load_world_data(named);
         data_ = loaded_.get();
     }
     check_selection(config_, bundle_, *data_);
@@ -1268,7 +1273,7 @@ World::FrozenBatch World::frozen_batch() const {
     bool use = false;
     std::set<PlayerKey> recipients;
     const bool supported = commands_.all_pending([&](std::uint64_t, const CommandBody& body, DimensionId level) {
-        if (const auto* grant = std::get_if<KnowRecipes>(&body)) {
+        if (const auto* grant = contracts::get_if<KnowRecipes>(&body)) {
             // The ordinary path can create an inventory. Frozen unlocks
             // only extend an existing player's crafting knowledge.
             if (bundle_.rules->id != portal_rules || !valid_dimension(static_cast<std::uint8_t>(level)) ||
@@ -1280,48 +1285,48 @@ World::FrozenBatch World::frozen_batch() const {
             use = true;
             return true;
         }
-        const auto* action = std::get_if<PlayerUseAnimal>(&body);
-        const auto* drop = std::get_if<DropItem>(&body);
-        const bool flight = std::holds_alternative<PlayerGlide>(body) || std::holds_alternative<PlayerBoost>(body);
-        const bool rod = std::holds_alternative<PlayerFishing>(body);
-        const bool projectile = std::holds_alternative<PlayerCrossbow>(body) ||
-            std::holds_alternative<PlayerTrident>(body) || std::holds_alternative<PlayerSpinTick>(body);
-        const auto* block = std::get_if<PlayerUse>(&body);
-        const auto* bucket = std::get_if<PlayerUseItem>(&body);
-        const bool ignite = std::holds_alternative<PlayerIgniteCreeper>(body);
+        const auto* action = contracts::get_if<PlayerUseAnimal>(&body);
+        const auto* drop = contracts::get_if<DropItem>(&body);
+        const bool flight = contracts::holds_alternative<PlayerGlide>(body) || contracts::holds_alternative<PlayerBoost>(body);
+        const bool rod = contracts::holds_alternative<PlayerFishing>(body);
+        const bool projectile = contracts::holds_alternative<PlayerCrossbow>(body) ||
+            contracts::holds_alternative<PlayerTrident>(body) || contracts::holds_alternative<PlayerSpinTick>(body);
+        const auto* block = contracts::get_if<PlayerUse>(&body);
+        const auto* bucket = contracts::get_if<PlayerUseItem>(&body);
+        const bool ignite = contracts::holds_alternative<PlayerIgniteCreeper>(body);
         // Summons share the normal entity publication boundary, with
         // or without stores. A frozen prefix cannot publish them early.
-        if (const auto* receipt = std::get_if<StoredPlacement>(&body); receipt && (receipt->summon || !receipt->actors.empty())) return false;
-        const bool placement = std::holds_alternative<StoredPlacement>(body);
-        const bool reveal = std::holds_alternative<ResolveLoot>(body);
-        const auto* statistic = std::get_if<PlayerStatistic>(&body);
+        if (const auto* receipt = contracts::get_if<StoredPlacement>(&body); receipt && (receipt->summon || !receipt->actors.empty())) return false;
+        const bool placement = contracts::holds_alternative<StoredPlacement>(body);
+        const bool reveal = contracts::holds_alternative<ResolveLoot>(body);
+        const auto* statistic = contracts::get_if<PlayerStatistic>(&body);
         const bool death_screen = statistic && statistic->action == StatisticAction::death_screen;
-        const bool sign_edit = std::holds_alternative<PlayerSignUpdate>(body);
-        const bool program = std::holds_alternative<BindPlayerName>(body) ||
-                             std::holds_alternative<ChangeBlockData>(body) ||
-                             std::holds_alternative<EditCommandBlock>(body);
-        const bool horn = std::holds_alternative<PlayerHorn>(body);
-        const auto* click = std::get_if<ContainerClick>(&body);
-        const auto* close = std::get_if<CloseContainer>(&body);
-        const bool trading = std::holds_alternative<PlayerVisit>(body) || std::holds_alternative<PlayerMerchant>(body);
-        const bool cart = std::holds_alternative<PlayerCart>(body) || std::holds_alternative<PlayerBoat>(body) ||
+        const bool sign_edit = contracts::holds_alternative<PlayerSignUpdate>(body);
+        const bool program = contracts::holds_alternative<BindPlayerName>(body) ||
+                             contracts::holds_alternative<ChangeBlockData>(body) ||
+                             contracts::holds_alternative<EditCommandBlock>(body);
+        const bool horn = contracts::holds_alternative<PlayerHorn>(body);
+        const auto* click = contracts::get_if<ContainerClick>(&body);
+        const auto* close = contracts::get_if<CloseContainer>(&body);
+        const bool trading = contracts::holds_alternative<PlayerVisit>(body) || contracts::holds_alternative<PlayerMerchant>(body);
+        const bool cart = contracts::holds_alternative<PlayerCart>(body) || contracts::holds_alternative<PlayerBoat>(body) ||
                           (block && block->cart_only) ||
                           (click && click->cart.value) || (close && close->cart.value);
-        const bool modern = (cart || trading || horn || sign_edit || program || placement || reveal || death_screen || projectile || flight || ignite || rod || std::holds_alternative<PlayerFrozenTick>(body) ||
+        const bool modern = (cart || trading || horn || sign_edit || program || placement || reveal || death_screen || projectile || flight || ignite || rod || contracts::holds_alternative<PlayerFrozenTick>(body) ||
                              (drop && drop->bundle_index >= 0) || (block && block->restricted()) ||
                              (bucket && bucket->fish_bucket)) &&
                             bundle_.rules->id == portal_rules && valid_player_extension(body, level);
         const bool hand = (action && action->inspect_hand) || modern;
         const bool global = bundle_.rules->id == portal_rules &&
-            (std::holds_alternative<ScoreMutation>(body) || std::holds_alternative<BossMutation>(body) ||
-             std::holds_alternative<CommandStorage>(body));
+            (contracts::holds_alternative<ScoreMutation>(body) || contracts::holds_alternative<BossMutation>(body) ||
+             contracts::holds_alternative<CommandStorage>(body));
         use |= hand || global;
-        const bool input = std::holds_alternative<PlayerMove>(body) ||
-                           std::holds_alternative<PlayerSneak>(body) || std::holds_alternative<PlayerResume>(body);
+        const bool input = contracts::holds_alternative<PlayerMove>(body) ||
+                           contracts::holds_alternative<PlayerSneak>(body) || contracts::holds_alternative<PlayerResume>(body);
         if (level == overworld) return hand || global || input;
         return bundle_.rules->id == portal_rules && valid_dimension(static_cast<std::uint8_t>(level)) &&
                (input || (modern && (cart || trading || horn || sign_edit || program || placement || reveal || death_screen || flight || ignite || rod || (block && block->block_only()) ||
-                                     std::holds_alternative<PlayerFrozenTick>(body))));
+                                     contracts::holds_alternative<PlayerFrozenTick>(body))));
     });
     if (!supported) return FrozenBatch::defer;
     return use ? FrozenBatch::apply : FrozenBatch::stage;
@@ -1362,13 +1367,13 @@ std::optional<World::AppliedCommands> World::apply_teleports(std::uint64_t next_
         if (!world) world = level;
         if (level != *world || !valid_dimension(static_cast<std::uint8_t>(level)) ||
             (level != overworld && bundle_.rules->id != portal_rules)) return false;
-        if (const auto* player = std::get_if<PlayerPresence>(&body)) {
+        if (const auto* player = contracts::get_if<PlayerPresence>(&body)) {
             relocation = true;
             return player->present && player->player != PlayerKey{} && player->held < 9;
         }
-        if (const auto* add = std::get_if<AddTicket>(&body))
+        if (const auto* add = contracts::get_if<AddTicket>(&body))
             return !add->lifetime && (add->type == TicketType::player_loading || add->type == TicketType::player_simulation);
-        return std::holds_alternative<RemoveTicket>(body);
+        return contracts::holds_alternative<RemoveTicket>(body);
     });
     if (!supported || !relocation) return {};
     staged_ = commands_.drain();
@@ -1423,10 +1428,10 @@ void World::advance() {
     auto radius = scheduled_radius_.value_or(spawn_chunk_radius_);
     auto home = shared_home_ ? shared_home_->position : spawn_;
     for (const auto& command : input.commands) {
-        if (const auto* move = std::get_if<SetWorldSpawn>(&command.body);
+        if (const auto* move = contracts::get_if<SetWorldSpawn>(&command.body);
             move && bundle_.rules->id == portal_rules && command.dimension == overworld && move->valid())
             home = move->position;
-        const auto* rule = std::get_if<SetGameRule>(&command.body);
+        const auto* rule = contracts::get_if<SetGameRule>(&command.body);
         if (rule && rule->name == "spawnChunkRadius" && valid_dimension(static_cast<std::uint8_t>(command.dimension)) &&
             gameplay::check_game_rule(bundle_, *rule))
             radius = rule->value;

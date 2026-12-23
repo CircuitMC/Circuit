@@ -76,7 +76,9 @@ private:
 void write_patch(std::vector<std::byte>& out, const ComponentPatch& patch);
 // Reads what `write_patch` wrote from the front of `in`, advancing it. Checks
 // the structure only (counts, order and lengths); the protocol layer checks
-// the values. nullopt when malformed or beyond `max_bytes` of values.
-std::optional<ComponentPatch> read_patch(std::span<const std::byte>& in, std::size_t max_bytes = 1u << 20);
+// the values. nullopt when malformed. The size has no limit of its own, since
+// `write_patch` has none: a container's item holds every stack inside it, and
+// an edit can grow any item. The input and the record around it bound both.
+std::optional<ComponentPatch> read_patch(std::span<const std::byte>& in);
 
 } // namespace circuit::contracts

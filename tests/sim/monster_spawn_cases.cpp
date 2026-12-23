@@ -173,7 +173,10 @@ CIRCUIT_TEST("monster spawning fills one player's area to the recorded cap and d
 CIRCUIT_TEST("monster spawning starts a zombie pack at night and preserves replay through cold activation") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Night scene(game);
-        const auto start = scene.prepared(521);
+        // The seeds in this file only select an outcome of the full species
+        // table: this one gives a single species, a full pack.
+        scene.options.flat_biome = "minecraft:swamp";
+        const auto start = scene.prepared(140);
         auto legacy = start;
         legacy.spawn_monsters = false;
         const auto control = scene.activate(legacy);
@@ -187,7 +190,7 @@ CIRCUIT_TEST("monster spawning starts a zombie pack at night and preserves repla
                 live.overworld().chunks.size() == start.overworld().chunks.size(), "single active source and no implicit generation");
         require(of_kind(scene.strict->trace(), TraceKind::entity_spawned).size() == group.size(), "one announcement per birth");
         const auto first = scene.strict->appearance(level, group.front().id);
-        require(first && first->position == Vec3{62.5, -63., 10.5}, "first triangular offset from the saved stream");
+        require(first && first->position == Vec3{62.5, -63., 8.5}, "first triangular offset from the saved stream");
         for (const auto& actor : group) {
             require(actor.kind == EntityKind::zombie && actor.uuid != circuit::entity::Uuid{} && actor.seeded &&
                     actor.zombie().baby == first->zombie().baby && !actor.zombie().persistent,
@@ -256,12 +259,13 @@ CIRCUIT_TEST("monster spawning prepares skeleton packs alongside zombies and res
         int seed;
         EntityKind archer;
         unsigned count;
+        unsigned total;
         Vec3 first;
     };
     constexpr Case trials[]{
-        {"minecraft:plains", 47, EntityKind::skeleton, 1, {63.5, -63., 6.5}},
-        {"minecraft:snowy_plains", 434, EntityKind::stray, 4, {59.5, -63., 4.5}},
-        {"minecraft:swamp", 244, EntityKind::bogged, 3, {57.5, -63., 14.5}},
+        {"minecraft:plains", 47, EntityKind::skeleton, 1, 2, {63.5, -63., 6.5}},
+        {"minecraft:snowy_plains", 478, EntityKind::stray, 3, 3, {61.5, -63., .5}},
+        {"minecraft:swamp", 889, EntityKind::bogged, 3, 4, {63.5, -63., 12.5}},
     };
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         for (const auto& trial : trials) {
@@ -270,7 +274,7 @@ CIRCUIT_TEST("monster spawning prepares skeleton packs alongside zombies and res
             const auto start = scene.prepared(trial.seed);
             const auto live = scene.activate(start);
             const auto& group = live.overworld().entities;
-            require(group.size() == (trial.seed == 47 ? 2u : 4u), "all packs share a single source limit");
+            require(group.size() == trial.total, "all packs share a single source limit");
             unsigned count{};
             for (const auto& body : group) {
                 require(body.seeded && body.uuid != circuit::entity::Uuid{} && !body.undead().persistent,

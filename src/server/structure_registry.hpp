@@ -24,6 +24,7 @@ struct StructureRegistry {
 std::expected<StructureRegistry, std::string> compile_structure_registry(
     const data::DataPacks& packs, std::uint64_t seed, contracts::DimensionId dimension,
     std::span<const std::string> possible_biomes, const gameplay::StructureLayout::BiomeAt& source,
-    std::optional<std::span<const std::string>> overrides = {});
+    std::optional<std::span<const std::string>> overrides = {},
+    const gameplay::StructureLayout::Rings& rings = {});
 
 } // namespace circuit::server

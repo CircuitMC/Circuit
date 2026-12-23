@@ -388,11 +388,13 @@ CIRCUIT_TEST("Nether lava schedules ten ticks and loses one level in the v15 cha
             }
             input.push_back(place(start.relative(Direction::west), blocks::stone()));
             input.push_back(place(start, lava_source()));
+            // The command reads the clock before the tick, so its delay ends
+            // one tick earlier than counted from the tick it is applied in.
             const auto due = world.strict->time() + (hot ? 10 : 30);
             world.step(std::move(input));
             const auto checkpoint = world.strict->dump();
             world.restore(checkpoint);
-            while (world.strict->time() < due) world.step();
+            while (world.strict->time() + 1 < due) world.step();
             const auto at = start.relative(east);
             require(world.read(at).is_air(), "pending source survived checkpoint");
             world.step();

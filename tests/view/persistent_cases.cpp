@@ -775,8 +775,8 @@ CIRCUIT_TEST("persistent view preserves interleaved peer admissions when a login
         const auto commands = h.queue.drain();
         std::vector<PlayerResume> order;
         for (const auto& command : commands)
-            if (const auto* slot = std::get_if<PlayerResume>(&command.body)) order.push_back(*slot);
-        require(std::holds_alternative<PlayerMove>(commands.at(0).body) &&
+            if (const auto* slot = contracts::get_if<PlayerResume>(&command.body)) order.push_back(*slot);
+        require(contracts::holds_alternative<PlayerMove>(commands.at(0).body) &&
                 order == std::vector<PlayerResume>{{bob, 2}, {player, 0}, {bob, 4}, {player, 5}},
                 "restore and slot commands retain global order");
         h.engine->advance(commands);

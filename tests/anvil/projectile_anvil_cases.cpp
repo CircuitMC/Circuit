@@ -866,7 +866,17 @@ CIRCUIT_TEST("Anvil keeps rejecting incomplete arrows, embedded arrows and cross
         reject("Duration", Tag::int_(-2));
         reject("Duration", Tag::short_(201));
         reject("damage", Tag::double_(2.5));
-        reject("pickup", Tag::byte(0));
+        // Creatures shoot arrows that nobody can pick up, so the same
+        // record with this byte names a creature and never a player.
+        auto creature = actor;
+        creature.set("pickup", Tag::byte(0));
+        auto shots = Tag::list(TagType::compound);
+        shots.push(std::move(creature));
+        replace(path, root, std::move(shots));
+        const auto fired = anvil::import_world(path, bundle, {.entity_namespace = realm});
+        require(fired && fired->state.overworld().entities.size() == 1, fired ? "one shot" : fired.error());
+        const auto& other = *fired->state.overworld().entities.front().arrow().shot;
+        require(other.pickup_disabled && other.player_owner() == PlayerKey{} && other.mob_owner() != circuit::entity::Uuid{}, "a creature's arrow has no player owner");
         reject("inGround", Tag::boolean(true));
         reject("HasBeenShot", Tag::byte(2));
         reject("LeftOwner", Tag::boolean(true));

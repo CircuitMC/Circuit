@@ -82,9 +82,14 @@ CIRCUIT_TEST("a profile certificate binds the owner, expiry and key and messages
     Profile profile{{3, 4}, 10000, player.der(), {}};
     const auto binding = Writer().uuid(owner).i64(10000).raw(profile.public_key).take();
     profile.certificate = issuer.sign(EVP_sha1(), binding);
-    require(!Chain::start(roots, {2, 2}, profile, 0, now) && !Chain::start(roots, owner, profile, 10000, now),
+    require(!Chain::start(roots, {2, 2}, profile, 0) && !Chain::start(roots, owner, profile, 10000),
             "different owner and expired certificate");
-    auto chain = Chain::start(roots, owner, profile, 0, now);
+    // A connected player renews its key long after the last login read
+    // the directory.
+    auth::ChatTrust old;
+    require(old.update(issuer.directory(), now - std::chrono::hours(2)) && !old.fresh(now) &&
+            Chain::start(old, owner, profile, 0).has_value(), "the last verified directory stays in force");
+    auto chain = Chain::start(roots, owner, profile, 0);
     require(chain.has_value(), "accept signed binding");
     const auto body = Writer().i32(1).uuid(owner).uuid({3, 4}).i32(0).i64(-42).i64(1)
         .i32(3).u8('a').u8(0xc3).u8(0xa9).i32(0).take();

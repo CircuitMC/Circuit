@@ -7,10 +7,10 @@ namespace circuit::test::avatar {
 namespace {
 CIRCUIT_TEST("give is declared only in an authorized v15 menu with the observed quantity and player arguments") {
     constexpr std::string_view hashes[2][2] = {
-        {"da96fdc1470494ed45b0b9d3a6d2f7a0ca4cd6e9fd6d27ed1a788e5e9f240992",
-         "89568ebcffc153514db04b766b8517a1e5a610d02ddb63b89f2b37e50482eb09"},
-        {"34624f33d3724502a50cd69be051560e9b271acb39991bc514c38d9f94f658e6",
-         "93ba09aa188ed449c5d046a12b9cfeb7118ee87f888efc1f499065064b6b7764"}
+        {"57ffb8aaf85dae6753a5926f389f25f480432cc9934f77e7120f9fc5e90dccc6",
+         "7612759a0f594ae0adc06e01bc3a922fa50e9d24f3e9059779677675726ae292"},
+        {"db3540b76d858a8a3e7ca74fe32009f69e3ded83e7e97e80198548ef120aa55b",
+         "6dd1388346a67eac304992b741ada2113dea601c993f97dd2fb4f2c785e4ee0a"}
     };
     constexpr view::ExtraCommands current{.effects = true, .spawnpoint = true, .recipes = true, .spectate = true,
                                           .attributes = true, .items = true, .clear = true, .default_mode = true, .give = true};

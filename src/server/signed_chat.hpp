@@ -62,7 +62,7 @@ private:
 class Chain {
 public:
     [[nodiscard]] static std::optional<Chain> start(const auth::ChatTrust& roots, protocol::Uuid owner,
-        Profile profile, std::int64_t now_ms, auth::ChatTrust::Clock::time_point now);
+        Profile profile, std::int64_t now_ms);
     [[nodiscard]] const Profile& profile() const { return profile_; }
     [[nodiscard]] std::optional<std::int32_t> accept(std::string_view text, std::int64_t timestamp_ms,
         std::int64_t salt, std::span<const Reference> seen, const Signature& signature, std::int64_t now_ms);

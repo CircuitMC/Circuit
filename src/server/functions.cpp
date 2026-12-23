@@ -1380,9 +1380,6 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
     const bool capture = std::ranges::any_of(step.modifiers, [](const Modifier& modifier) {
         return store_modifier(modifier) || std::holds_alternative<ReturnRun>(modifier);
     });
-    if (args.front() != "function" && args.front() != "scoreboard" && args.front() != "time" && args.front() != "weather" &&
-        args.front() != "setblock" && args.front() != "fill" && capture)
-        return std::unexpected("this command has no predictable result during admission");
     if (args.front() == "summon") {
         if (!bundle.rules || bundle.rules->id != portal_rules ||
             (args.size() != 2 && args.size() < 5) || args[1].empty())
@@ -1433,6 +1430,8 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             return std::unexpected("expected a valid scoreboard statement");
         step.action = ScoreLine{std::string(tail)};
     } else if (args.front() == "place") {
+        // Every other command below delivers its result to the frame.
+        if (capture) return std::unexpected("this command has no predictable result during admission");
         const auto op = parse_template(args, bundle, models);
         if (!op) return std::unexpected(op.error());
         step.action = *op;
@@ -1475,7 +1474,7 @@ bool CommandSource::entity_reads_ready(const CommandQueue& commands) const {
     return settled && commands.next_admission() >= *settled &&
            commands.next_admission() - *settled == commands.size() &&
            commands.all_pending([](auto, const auto& body, auto) {
-               return std::holds_alternative<contracts::CommandStorage>(body);
+               return contracts::holds_alternative<contracts::CommandStorage>(body);
            });
 }
 
@@ -1742,10 +1741,10 @@ bool readable(const CommandSource& source, const CommandQueue& queue) {
     auto pending = queue;
     for (const auto& command : pending.drain()) {
         const auto& body = command.body;
-        if (!std::holds_alternative<PlayerMove>(body) && !std::holds_alternative<PlayerSneak>(body) &&
-            !std::holds_alternative<PlayerResume>(body) && !std::holds_alternative<SetDayTime>(body) &&
-            !std::holds_alternative<SetWeather>(body) && !std::holds_alternative<SetGameRule>(body) &&
-            !std::holds_alternative<SetDifficulty>(body) && !std::holds_alternative<CommandStorage>(body)) return false;
+        if (!contracts::holds_alternative<PlayerMove>(body) && !contracts::holds_alternative<PlayerSneak>(body) &&
+            !contracts::holds_alternative<PlayerResume>(body) && !contracts::holds_alternative<SetDayTime>(body) &&
+            !contracts::holds_alternative<SetWeather>(body) && !contracts::holds_alternative<SetGameRule>(body) &&
+            !contracts::holds_alternative<SetDifficulty>(body) && !contracts::holds_alternative<CommandStorage>(body)) return false;
     }
     return true;
 }
@@ -2077,7 +2076,7 @@ struct Plan {
         auto& pending = storage ? queued_storage : queued_scores;
         if (!pending)
             pending = !queue.all_pending([storage](auto, const CommandBody& body, auto) {
-                const auto* placement = std::get_if<StoredPlacement>(&body);
+                const auto* placement = contracts::get_if<StoredPlacement>(&body);
                 return !placement || std::ranges::none_of(placement->stores, [storage](const StoreDestination& dest) {
                     return storage ? std::holds_alternative<StorePath>(dest.target)
                                    : std::holds_alternative<std::vector<ScoreKey>>(dest.target);
@@ -2092,7 +2091,7 @@ struct Plan {
             return std::unexpected("Placement results are pending. Retry after publication.");
         if (!checked_scores) {
             if (source.pending_scores || !queue.all_pending([](auto, const CommandBody& body, auto) {
-                    return !std::holds_alternative<ScoreMutation>(body);
+                    return !contracts::holds_alternative<ScoreMutation>(body);
                 }))
                 return std::unexpected("Score writes are pending. Retry after publication.");
             checked_scores = true;

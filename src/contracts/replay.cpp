@@ -69,7 +69,7 @@ public:
         // trailer without materializing repeated copies of shared values.
         count(4);
         if (!patch.empty()) {
-            if (patch.added().size() > UINT16_MAX || patch.removed().size() > UINT16_MAX || patch.value_bytes() > (1u << 20)) {
+            if (patch.added().size() > UINT16_MAX || patch.removed().size() > UINT16_MAX) {
                 too_large = true;
                 return;
             }
@@ -290,88 +290,88 @@ private:
 // A single byte through tag 254. Escape 255 introduces a little-endian
 // u16 tag, with no second representation for the old command bytes.
 std::uint16_t tag_of(const CommandBody& body) {
-    if (const auto* set = std::get_if<SetBlock>(&body); set && set->heart) return 297;
-    if (const auto* set = std::get_if<SetBlock>(&body); set && set->hive) return 292;
-    if (const auto* set = std::get_if<SetBlock>(&body); set && set->treasure) return 255;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->brush_only) return 254;
-    if (const auto* edit = std::get_if<ScoreMutation>(&body)) {
+    if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->heart) return 297;
+    if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->hive) return 292;
+    if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->treasure) return 255;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->brush_only) return 254;
+    if (const auto* edit = contracts::get_if<ScoreMutation>(&body)) {
         if (std::holds_alternative<TeamWrite>(edit->write)) return 212;
         if (const auto* def = std::get_if<ScoreMutation::Create>(&edit->write); def && def->extended()) return 213;
         return std::holds_alternative<ScoreControl>(edit->write) ? 214 : 71;
     }
-    if (std::holds_alternative<BossMutation>(body)) return 72;
-    if (std::holds_alternative<CommandStorage>(body)) return 95;
-    if (const auto* set = std::get_if<SetCommandBlocks>(&body)) return set->force_modes ? 202 : 168;
-    if (const auto* change = std::get_if<ChangeBlockData>(&body)) return change->output ? 196 : 172;
-    if (std::holds_alternative<BindPlayerName>(body)) return 178;
-    if (const auto* set = std::get_if<SetBlock>(&body); set && set->trial) return set->trial.vault() ? 177 : 176;
-    if (const auto* set = std::get_if<SetBlock>(&body); set && set->program) return 169;
-    if (const auto* edit = std::get_if<EditCommandBlock>(&body)) return edit->cart.value ? 194 : 170;
-    if (const auto* place = std::get_if<StoredPlacement>(&body))
+    if (contracts::holds_alternative<BossMutation>(body)) return 72;
+    if (contracts::holds_alternative<CommandStorage>(body)) return 95;
+    if (const auto* set = contracts::get_if<SetCommandBlocks>(&body)) return set->force_modes ? 202 : 168;
+    if (const auto* change = contracts::get_if<ChangeBlockData>(&body)) return change->output ? 196 : 172;
+    if (contracts::holds_alternative<BindPlayerName>(body)) return 178;
+    if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->trial) return set->trial.vault() ? 177 : 176;
+    if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->program) return 169;
+    if (const auto* edit = contracts::get_if<EditCommandBlock>(&body)) return edit->cart.value ? 194 : 170;
+    if (const auto* place = contracts::get_if<StoredPlacement>(&body))
         return place->effect ? 211 : !place->actors.empty() ? 210 : place->summon ? 209 : place->loot ? 199 : place->writes_block_data() ? 197 : place->program ? 171 : place->conditional() ? 124 : 122;
-    if (std::holds_alternative<PlayerFishing>(body)) return 123;
-    if (std::holds_alternative<PlayerMove>(body)) return 49;
-    if (const auto* mode = std::get_if<PlayerMode>(&body)) return mode->forced ? 84 : mode->adventure ? 82 : 50;
-    if (std::holds_alternative<PlayerHurt>(body)) return 51;
-    if (const auto* e = std::get_if<PlayerEffect>(&body)) return e->hidden || e->ambient ? 56 : 52;
-    if (std::holds_alternative<PlayerResume>(body)) return 53;
-    if (std::holds_alternative<PlayerRespawn>(body)) return 54;
-    if (const auto* hit = std::get_if<PlayerAttackAnimal>(&body)) return hit->dragon_part ? 157 : 88;
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->dragon) return 156;
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->cart)
+    if (contracts::holds_alternative<PlayerFishing>(body)) return 123;
+    if (contracts::holds_alternative<PlayerMove>(body)) return 49;
+    if (const auto* mode = contracts::get_if<PlayerMode>(&body)) return mode->forced ? 84 : mode->adventure ? 82 : 50;
+    if (contracts::holds_alternative<PlayerHurt>(body)) return 51;
+    if (const auto* e = contracts::get_if<PlayerEffect>(&body)) return e->hidden || e->ambient ? 56 : 52;
+    if (contracts::holds_alternative<PlayerResume>(body)) return 53;
+    if (contracts::holds_alternative<PlayerRespawn>(body)) return 54;
+    if (const auto* hit = contracts::get_if<PlayerAttackAnimal>(&body)) return hit->dragon_part ? 157 : 88;
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->dragon) return 156;
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->cart)
         return summon->cart->loot ? 299 : std::holds_alternative<CommandCart>(summon->cart->device) ? 193 :
                std::holds_alternative<std::monostate>(summon->cart->device) ? 154 : 164;
-    if (const auto* close = std::get_if<CloseContainer>(&body); close && close->cart.value) return 155;
-    if (std::holds_alternative<PlayerMount>(body)) return 242;
-    if (const auto* boat = std::get_if<PlayerBoat>(&body)) {
+    if (const auto* close = contracts::get_if<CloseContainer>(&body); close && close->cart.value) return 155;
+    if (contracts::holds_alternative<PlayerMount>(body)) return 242;
+    if (const auto* boat = contracts::get_if<PlayerBoat>(&body)) {
         if (boat->action == PlayerBoat::Action::place) return 204;
         if (boat->action == PlayerBoat::Action::rail_input) return 301;
         return boat->action >= PlayerBoat::Action::paddles ? 207 : 206;
     }
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->boat) return summon->boat->loot ? 300 : 205;
-    if (const auto* cart = std::get_if<PlayerCart>(&body)) return cart->stoke ? 166 : 151;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->trial_egg_only) return 174;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->vault_key_only) return 175;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->place_item) return 167;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->cart_only)
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->boat) return summon->boat->loot ? 300 : 205;
+    if (const auto* cart = contracts::get_if<PlayerCart>(&body)) return cart->stoke ? 166 : 151;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->trial_egg_only) return 174;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->vault_key_only) return 175;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->place_item) return 167;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->cart_only)
         return use->cart_item == CartItem::command ? 195 : use->cart_item == CartItem::standard ? 152 : 165;
-    if (const auto* click = std::get_if<ContainerClick>(&body); click && click->cart.value) return 153;
-    if (std::holds_alternative<PlayerHorn>(body)) return 147;
-    if (std::holds_alternative<PlayerSignUpdate>(body)) return 146;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && (use->sign_only || use->place_sign_only)) return 145;
-    if (std::holds_alternative<PlayerStatistic>(body)) return 142;
-    if (std::holds_alternative<LootGrant>(body)) return 143;
-    if (std::holds_alternative<ResolveLoot>(body)) return 135;
-    if (const auto* item = std::get_if<InsertItem>(&body)) return item->replace ? 89 : 2;
-    if (std::holds_alternative<PlayerGive>(body)) return 87;
-    if (std::holds_alternative<PlayerShield>(body)) return 86;
-    if (std::holds_alternative<PlayerSnowball>(body)) return 91;
-    if (std::holds_alternative<PlayerEgg>(body)) return 92;
-    if (std::holds_alternative<PlayerBottle>(body)) return 93;
-    if (std::holds_alternative<PlayerPearl>(body)) return 94;
-    if (std::holds_alternative<PlayerLingering>(body)) return 200;
-    if (std::holds_alternative<PlayerWindCharge>(body)) return 192;
-    if (std::holds_alternative<PlayerSplash>(body)) return 97;
-    if (const auto* spawn = std::get_if<SpawnZombie>(&body))
+    if (const auto* click = contracts::get_if<ContainerClick>(&body); click && click->cart.value) return 153;
+    if (contracts::holds_alternative<PlayerHorn>(body)) return 147;
+    if (contracts::holds_alternative<PlayerSignUpdate>(body)) return 146;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && (use->sign_only || use->place_sign_only)) return 145;
+    if (contracts::holds_alternative<PlayerStatistic>(body)) return 142;
+    if (contracts::holds_alternative<LootGrant>(body)) return 143;
+    if (contracts::holds_alternative<ResolveLoot>(body)) return 135;
+    if (const auto* item = contracts::get_if<InsertItem>(&body)) return item->replace ? 89 : 2;
+    if (contracts::holds_alternative<PlayerGive>(body)) return 87;
+    if (contracts::holds_alternative<PlayerShield>(body)) return 86;
+    if (contracts::holds_alternative<PlayerSnowball>(body)) return 91;
+    if (contracts::holds_alternative<PlayerEgg>(body)) return 92;
+    if (contracts::holds_alternative<PlayerBottle>(body)) return 93;
+    if (contracts::holds_alternative<PlayerPearl>(body)) return 94;
+    if (contracts::holds_alternative<PlayerLingering>(body)) return 200;
+    if (contracts::holds_alternative<PlayerWindCharge>(body)) return 192;
+    if (contracts::holds_alternative<PlayerSplash>(body)) return 97;
+    if (const auto* spawn = contracts::get_if<SpawnZombie>(&body))
         return spawn->husk ? 144 : spawn->zombified_piglin ? 114 : spawn->drowned ? 107 : 103;
-    if (const auto* spawn = std::get_if<SpawnSkeleton>(&body))
+    if (const auto* spawn = contracts::get_if<SpawnSkeleton>(&body))
         return spawn->species == SkeletonSpecies::wither_skeleton ? 144 : 111;
-    if (const auto* resident = std::get_if<SpawnResident>(&body)) {
+    if (const auto* resident = contracts::get_if<SpawnResident>(&body)) {
         if (!resident->history.empty()) return resident->infected ? 237 : 236;
         return resident->infected ? 184 : 183;
     }
-    if (std::holds_alternative<PlayerVisit>(body)) return 185;
-    if (const auto* trade = std::get_if<PlayerMerchant>(&body)) return trade->extended() ? 238 : 186;
-    if (std::holds_alternative<SpawnFish>(body)) return 115;
-    if (std::holds_alternative<PlayerBow>(body)) return 85;
-    if (std::holds_alternative<PlayerCrossbow>(body)) return 104;
-    if (std::holds_alternative<PlayerTrident>(body)) return 108;
-    if (std::holds_alternative<PlayerSpinTick>(body)) return 109;
-    if (std::holds_alternative<PlayerFrozenTick>(body)) return 117;
-    if (std::holds_alternative<PlayerGlide>(body)) return 118;
-    if (std::holds_alternative<PlayerBoost>(body)) return 119;
-    if (std::holds_alternative<SpawnSpider>(body)) return 126;
-    if (const auto* mob = std::get_if<SpawnGroundMob>(&body))
+    if (contracts::holds_alternative<PlayerVisit>(body)) return 185;
+    if (const auto* trade = contracts::get_if<PlayerMerchant>(&body)) return trade->extended() ? 238 : 186;
+    if (contracts::holds_alternative<SpawnFish>(body)) return 115;
+    if (contracts::holds_alternative<PlayerBow>(body)) return 85;
+    if (contracts::holds_alternative<PlayerCrossbow>(body)) return 104;
+    if (contracts::holds_alternative<PlayerTrident>(body)) return 108;
+    if (contracts::holds_alternative<PlayerSpinTick>(body)) return 109;
+    if (contracts::holds_alternative<PlayerFrozenTick>(body)) return 117;
+    if (contracts::holds_alternative<PlayerGlide>(body)) return 118;
+    if (contracts::holds_alternative<PlayerBoost>(body)) return 119;
+    if (contracts::holds_alternative<SpawnSpider>(body)) return 126;
+    if (const auto* mob = contracts::get_if<SpawnGroundMob>(&body))
         return mob->species == GroundSpecies::horse ? 215 :
                mob->species == GroundSpecies::armor_stand ? 218 :
                mob->species == GroundSpecies::camel ? 221 :
@@ -431,15 +431,15 @@ std::uint16_t tag_of(const CommandBody& body) {
                mob->species == GroundSpecies::warden ? 150 :
                mob->species == GroundSpecies::enderman ? 148 :
                slime_species(mob->species) ? 139 : mob->species == GroundSpecies::iron_golem ? 131 : 130;
-    if (std::holds_alternative<SpawnCreeper>(body)) return 120;
-    if (std::holds_alternative<PlayerIgniteCreeper>(body)) return 121;
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->ominous_item) return 187;
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->eye) return 298;
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->exhibit) return 294;
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->hanging) return 293;
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->fangs) return 262;
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->crystal) return 149;
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->projectile) {
+    if (contracts::holds_alternative<SpawnCreeper>(body)) return 120;
+    if (contracts::holds_alternative<PlayerIgniteCreeper>(body)) return 121;
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->ominous_item) return 187;
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->eye) return 298;
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->exhibit) return 294;
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->hanging) return 293;
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->fangs) return 262;
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->crystal) return 149;
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->projectile) {
         if (summon->projectile->lingering) return 201;
         if (summon->projectile->directional)
             return summon->type == "minecraft:wither_skull" ? 269 :
@@ -450,15 +450,15 @@ std::uint16_t tag_of(const CommandBody& body) {
                    summon->type == "minecraft:dragon_fireball" ? 159 : summon->type == "minecraft:small_fireball" ? 160 : 161;
         return summon->projectile->flight ? 112 : 110;
     }
-    if (std::holds_alternative<SetDefaultGameMode>(body)) return 83;
-    if (std::holds_alternative<PlayerWake>(body)) return 80;
-    if (std::holds_alternative<SetPlayerSpawn>(body)) return 79;
-    if (std::holds_alternative<WaypointChange>(body)) return 302;
-    if (std::holds_alternative<SetWorldSpawn>(body)) return 203;
-    if (std::holds_alternative<PlayerTransport>(body)) return 208;
-    if (std::holds_alternative<PlayerAttack>(body)) return 55;
-    if (const auto* key = std::get_if<PlayerSneak>(&body)) return key->held ? 58 : 66;
-    if (const auto* animal = std::get_if<SpawnAnimal>(&body)) {
+    if (contracts::holds_alternative<SetDefaultGameMode>(body)) return 83;
+    if (contracts::holds_alternative<PlayerWake>(body)) return 80;
+    if (contracts::holds_alternative<SetPlayerSpawn>(body)) return 79;
+    if (contracts::holds_alternative<WaypointChange>(body)) return 302;
+    if (contracts::holds_alternative<SetWorldSpawn>(body)) return 203;
+    if (contracts::holds_alternative<PlayerTransport>(body)) return 208;
+    if (contracts::holds_alternative<PlayerAttack>(body)) return 55;
+    if (const auto* key = contracts::get_if<PlayerSneak>(&body)) return key->held ? 58 : 66;
+    if (const auto* animal = contracts::get_if<SpawnAnimal>(&body)) {
         if (animal->pig) return 243;
         if (animal->natural) return 98;
         if (animal->variant != AnimalVariant::temperate) return 96;
@@ -468,64 +468,64 @@ std::uint16_t tag_of(const CommandBody& body) {
         if (animal->controlled_livestock) return animal->species == AnimalSpecies::sheep ? 74 : 75;
         return animal->mobile_cow ? 73 : animal->controlled_cow ? 69 : 59;
     }
-    if (const auto* use = std::get_if<PlayerUseAnimal>(&body))
+    if (const auto* use = contracts::get_if<PlayerUseAnimal>(&body))
         return use->knot ? 253 : use->hit_height ? 219 : use->sneaking ? 216 : use->inspect_hand ? 68 : 64;
-    if (std::holds_alternative<PlayerFeedAnimal>(body)) return 65;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && (use->cook_only || use->place_campfire_only)) return 140;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && (use->ring_bell_only || use->mount_bell_only)) return 138;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->scaffold_only) return 141;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->sponge_only) return 137;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->decorated_pot_only) return 134;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->tripwire_only) return 133;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->flower_pot_only) return 132;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->jukebox_only) return 129;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->launch_only) return 105;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->cooling) return 99;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) return 60;
-    if (const auto* mine = std::get_if<PlayerBreak>(&body); mine && mine->wear_stream) return 61;
-    if (const auto* item = std::get_if<SpawnItem>(&body); item && item->command_summon)
+    if (contracts::holds_alternative<PlayerFeedAnimal>(body)) return 65;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && (use->cook_only || use->place_campfire_only)) return 140;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && (use->ring_bell_only || use->mount_bell_only)) return 138;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->scaffold_only) return 141;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->sponge_only) return 137;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->decorated_pot_only) return 134;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->tripwire_only) return 133;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->flower_pot_only) return 132;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->jukebox_only) return 129;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->launch_only) return 105;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->cooling) return 99;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->wear_stream) return 60;
+    if (const auto* mine = contracts::get_if<PlayerBreak>(&body); mine && mine->wear_stream) return 61;
+    if (const auto* item = contracts::get_if<SpawnItem>(&body); item && item->command_summon)
         return item->no_gravity ? 70 : 63;
-    if (const auto* set = std::get_if<SetBlock>(&body); set && set->spawner)
+    if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->spawner)
         return set->spawner->extended() ? 125 : 81;
-    if (const auto* set = std::get_if<SetBlock>(&body); set && set->command_placement) return 62;
-    if (const auto* wear = std::get_if<WearArmor>(&body); wear && wear->spared != std::array<std::int32_t, 4>{}) return 48;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->spared) return 47;
-    if (const auto* broken = std::get_if<PlayerBreak>(&body); broken && broken->spared) return 46;
-    if (std::holds_alternative<LoseExperience>(body)) return 45;
-    if (std::holds_alternative<WearHeld>(body)) return 44;
-    if (std::holds_alternative<WearArmor>(body)) return 43;
-    if (const auto* c = std::get_if<ConsumeItem>(&body)) return c->resolved ? 100 : c->with_components ? 57 : 42;
-    if (std::holds_alternative<SetBeacon>(body)) return 41;
-    if (std::holds_alternative<SwapHands>(body)) return 40;
-    if (std::holds_alternative<EditBook>(body)) return 39;
-    if (const auto* update = std::get_if<KnowRecipes>(&body)) return update->journal ? 136 : 38;
-    if (std::holds_alternative<PlaceRecipe>(body)) return 37;
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && (summon->value != 0 || summon->count != 1 || summon->age != 0))
+    if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->command_placement) return 62;
+    if (const auto* wear = contracts::get_if<WearArmor>(&body); wear && wear->spared != std::array<std::int32_t, 4>{}) return 48;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->spared) return 47;
+    if (const auto* broken = contracts::get_if<PlayerBreak>(&body); broken && broken->spared) return 46;
+    if (contracts::holds_alternative<LoseExperience>(body)) return 45;
+    if (contracts::holds_alternative<WearHeld>(body)) return 44;
+    if (contracts::holds_alternative<WearArmor>(body)) return 43;
+    if (const auto* c = contracts::get_if<ConsumeItem>(&body)) return c->resolved ? 100 : c->with_components ? 57 : 42;
+    if (contracts::holds_alternative<SetBeacon>(body)) return 41;
+    if (contracts::holds_alternative<SwapHands>(body)) return 40;
+    if (contracts::holds_alternative<EditBook>(body)) return 39;
+    if (const auto* update = contracts::get_if<KnowRecipes>(&body)) return update->journal ? 136 : 38;
+    if (contracts::holds_alternative<PlaceRecipe>(body)) return 37;
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && (summon->value != 0 || summon->count != 1 || summon->age != 0))
         return 31;
-    if (std::holds_alternative<ChangeExperience>(body)) return 33;
-    if (std::holds_alternative<RenameItem>(body)) return 32;
-    if (std::holds_alternative<SetSlotEnabled>(body)) return 30;
-    if (const auto* button = std::get_if<ContainerButton>(&body)) return button->creative ? 34 : 29;
-    if (const auto* close = std::get_if<CloseContainer>(&body); close && close->container) return 35;
-    if (const auto* close = std::get_if<CloseContainer>(&body); close && close->drop) return 28;
-    if (std::holds_alternative<SummonEntity>(body)) return 23;
-    if (std::holds_alternative<PlayerUse>(body)) return 25;
-    if (const auto* use = std::get_if<PlayerUseItem>(&body))
+    if (contracts::holds_alternative<ChangeExperience>(body)) return 33;
+    if (contracts::holds_alternative<RenameItem>(body)) return 32;
+    if (contracts::holds_alternative<SetSlotEnabled>(body)) return 30;
+    if (const auto* button = contracts::get_if<ContainerButton>(&body)) return button->creative ? 34 : 29;
+    if (const auto* close = contracts::get_if<CloseContainer>(&body); close && close->container) return 35;
+    if (const auto* close = contracts::get_if<CloseContainer>(&body); close && close->drop) return 28;
+    if (contracts::holds_alternative<SummonEntity>(body)) return 23;
+    if (contracts::holds_alternative<PlayerUse>(body)) return 25;
+    if (const auto* use = contracts::get_if<PlayerUseItem>(&body))
         return use->extra ? 128 : use->fish_bucket ? 116 : use->trace_view ? 67 : 26;
-    if (std::holds_alternative<SetDifficulty>(body)) return 27;
-    if (const auto* spawn = std::get_if<SpawnItem>(&body); spawn && (spawn->pickup_delay != 0 || spawn->age != 0)) return 22;
-    if (std::holds_alternative<SetGameRule>(body)) return 19;
-    if (std::holds_alternative<SetDayTime>(body)) return 20;
-    if (std::holds_alternative<SetWeather>(body)) return 21;
-    if (std::holds_alternative<AddTicket>(body)) return 16;
-    if (const auto* presence = std::get_if<PlayerPresence>(&body)) return presence->held != 0 ? 36 : 17;
-    if (std::holds_alternative<LevelsStarted>(body)) return 18;
-    if (const auto* set = std::get_if<SetPlayerSlot>(&body)) return set->ender ? 198 : set->extra ? 127 : 10;
-    if (std::holds_alternative<PickUp>(body)) return 11;
-    if (const auto* action = std::get_if<DropItem>(&body)) return action->bundle_index == -1 ? 12 : 102;
-    if (const auto* action = std::get_if<ContainerClick>(&body)) return action->bundle_index == -1 ? 13 : 101;
-    if (std::holds_alternative<CloseContainer>(body)) return 14;
-    if (std::holds_alternative<PlayerDeath>(body)) return 15;
+    if (contracts::holds_alternative<SetDifficulty>(body)) return 27;
+    if (const auto* spawn = contracts::get_if<SpawnItem>(&body); spawn && (spawn->pickup_delay != 0 || spawn->age != 0)) return 22;
+    if (contracts::holds_alternative<SetGameRule>(body)) return 19;
+    if (contracts::holds_alternative<SetDayTime>(body)) return 20;
+    if (contracts::holds_alternative<SetWeather>(body)) return 21;
+    if (contracts::holds_alternative<AddTicket>(body)) return 16;
+    if (const auto* presence = contracts::get_if<PlayerPresence>(&body)) return presence->held != 0 ? 36 : 17;
+    if (contracts::holds_alternative<LevelsStarted>(body)) return 18;
+    if (const auto* set = contracts::get_if<SetPlayerSlot>(&body)) return set->ender ? 198 : set->extra ? 127 : 10;
+    if (contracts::holds_alternative<PickUp>(body)) return 11;
+    if (const auto* action = contracts::get_if<DropItem>(&body)) return action->bundle_index == -1 ? 12 : 102;
+    if (const auto* action = contracts::get_if<ContainerClick>(&body)) return action->bundle_index == -1 ? 13 : 101;
+    if (contracts::holds_alternative<CloseContainer>(body)) return 14;
+    if (contracts::holds_alternative<PlayerDeath>(body)) return 15;
     return static_cast<std::uint8_t>(body.index());
 }
 
@@ -1232,7 +1232,7 @@ void encode_command(Writer& w, const Command& c) {
     w.put(static_cast<std::uint8_t>(tag < 255 ? tag : 255));
     if (tag >= 255) w.put(tag);
     w.put(static_cast<std::uint8_t>(c.dimension));
-    std::visit([&](const auto& body) {
+    contracts::visit([&](const auto& body) {
         using T = std::decay_t<decltype(body)>;
         if constexpr (std::is_same_v<T, ScoreMutation>) {
             encode_score(w, body);
@@ -2314,7 +2314,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
     case 183: case 184: return decode_resident(r, c, tag == 184);
     case 236: case 237: {
         if (!decode_resident(r, c, tag == 237)) return false;
-        auto& resident = std::get<SpawnResident>(c.body);
+        auto& resident = contracts::get<SpawnResident>(c.body);
         return !resident.natural && decode_history(r, resident.history) && valid_extension(c);
     }
     case 186: case 238: {
@@ -3578,7 +3578,7 @@ Result<void> check_structure(const ReplayLog& log, const ReplayLimits& limits) {
         if (t.commands.size() > limits.max_commands_per_tick) return std::unexpected(ErrorCode::record_too_large);
         for (const auto& c : t.commands) {
             if (!valid_dimension(static_cast<std::uint8_t>(c.dimension))) return std::unexpected(ErrorCode::malformed_record);
-            if (const auto* p = std::get_if<PlayerPresence>(&c.body); p && !has_player_rules(log.rules_id) &&
+            if (const auto* p = contracts::get_if<PlayerPresence>(&c.body); p && !has_player_rules(log.rules_id) &&
                 (p->held > 8 || !finite(p->position))) return std::unexpected(ErrorCode::malformed_record);
             const auto tag = tag_of(c.body);
             if (tag >= 49 && !has_player_rules(log.rules_id)) return std::unexpected(ErrorCode::rules_mismatch);

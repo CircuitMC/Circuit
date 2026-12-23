@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "pale_heart.hpp"
 #include "hive.hpp"
+#include "block_jobs.hpp"
 #include "command_tick.hpp"
 #include "sensor.hpp"
 #include "shrieker.hpp"
@@ -54,33 +55,29 @@ void run_scheduled_tick(RuleContext& ctx, TickList list, const ScheduledTick& ti
     case BlockType::chest: case BlockType::barrel: case BlockType::ender_chest: tick_viewers(ctx, tick.pos); break;
     case BlockType::composter: tick_composter(ctx, tick.pos, s); break;
     case BlockType::other:
-        if (ctx.bundle().rules->id == contracts::portal_rules && (hooks::strand(s) || hooks::hook(s)))
-            hooks::tick(ctx, tick.pos, s);
-        else if (ctx.bundle().rules->id == contracts::portal_rules && command_cell::mode(s))
-            command_cell::tick(ctx, tick.pos, s);
-        else if (ctx.bundle().rules->id == contracts::portal_rules && scaffold::present(s))
-            scaffold::tick(ctx, tick.pos, s);
-        else if (ctx.bundle().rules->id == contracts::portal_rules && vibration::sensor(s))
-            vibration::expire(ctx, tick.pos, s);
-        else if (ctx.bundle().rules->id == contracts::portal_rules && vibration::shrieker(s))
-            detail::shriek::expire(ctx, tick.pos, s);
-        else if (ctx.bundle().rules->id == contracts::portal_rules && catalyst::block(s))
-            detail::catalysts::expire(ctx, tick.pos, s);
-        else if (lightning_rod(s)) reset_rod(ctx, tick.pos, s);
-        else if (is_bubble_column(s) || is_bubble_base(s)) tick_bubble_column(ctx, tick.pos, s);
-        else if (checks_later(s)) support_tick(ctx, tick.pos, s);
-        else if (is_big_dripleaf(s)) tick_dripleaf(ctx, tick.pos, s);
-        else if (is_farmland(s)) tick_farmland(ctx, tick.pos);
-        else if (is_fire(s)) tick_fire(ctx, tick.pos, s);
-        else if (ctx.bundle().rules->id == contracts::portal_rules && nests::pending(s)) nests::tick(ctx, tick.pos, s);
-        else if (is_dried_ghast(s)) tick_dried_ghast(ctx, tick.pos, s);
-        else if (is_frosted_ice(s)) tick_frosted_ice(ctx, tick.pos, s);
-        else if (is_leaves(s)) tick_leaves(ctx, tick.pos, s);
-        else if (is_pointed_dripstone(s)) tick_dripstone(ctx, tick.pos, s);
-        else if (is_cauldron(s)) tick_cauldron(ctx, tick.pos, s);
-        else if (is_growing_plant(s) && registry::game_name(*registry::block_of(s.registry_state())).ends_with("eyeblossom"))
-            (void)turn_eyeblossom(ctx, tick.pos, s);
-        else tick_falling_block(ctx, tick.pos, s);
+        switch (block_job(s, ctx.bundle().rules->id == contracts::portal_rules)) {
+        case BlockJob::none: break;
+        case BlockJob::tripwire: hooks::tick(ctx, tick.pos, s); break;
+        case BlockJob::command: command_cell::tick(ctx, tick.pos, s); break;
+        case BlockJob::scaffold: scaffold::tick(ctx, tick.pos, s); break;
+        case BlockJob::sensor: vibration::expire(ctx, tick.pos, s); break;
+        case BlockJob::shrieker: shriek::expire(ctx, tick.pos, s); break;
+        case BlockJob::catalyst: catalysts::expire(ctx, tick.pos, s); break;
+        case BlockJob::rod: reset_rod(ctx, tick.pos, s); break;
+        case BlockJob::bubble: tick_bubble_column(ctx, tick.pos, s); break;
+        case BlockJob::support: support_tick(ctx, tick.pos, s); break;
+        case BlockJob::dripleaf: tick_dripleaf(ctx, tick.pos, s); break;
+        case BlockJob::farmland: tick_farmland(ctx, tick.pos); break;
+        case BlockJob::fire: tick_fire(ctx, tick.pos, s); break;
+        case BlockJob::nest: nests::tick(ctx, tick.pos, s); break;
+        case BlockJob::dried_ghast: tick_dried_ghast(ctx, tick.pos, s); break;
+        case BlockJob::frosted_ice: tick_frosted_ice(ctx, tick.pos, s); break;
+        case BlockJob::leaves: tick_leaves(ctx, tick.pos, s); break;
+        case BlockJob::dripstone: tick_dripstone(ctx, tick.pos, s); break;
+        case BlockJob::cauldron: tick_cauldron(ctx, tick.pos, s); break;
+        case BlockJob::eyeblossom: (void)turn_eyeblossom(ctx, tick.pos, s); break;
+        case BlockJob::falling: tick_falling_block(ctx, tick.pos, s); break;
+        }
         break;
     default: break;
     }

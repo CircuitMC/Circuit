@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/storage/columns.hpp"
 #include "../support/check.hpp"
+#include "format_records.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/jukebox.hpp>
 #include <circuit/storage/world_directory.hpp>
@@ -31,12 +32,12 @@ CIRCUIT_TEST("jukebox column 157 separates no record, paused inventory and a pla
         auto& be = column.block_entities.emplace_back(at, BlockEntity{}).second;
         be.kind = BlockType::other;
         const auto prior = encode_column(column, 55);
-        require(prior.at(11) != std::byte{157} && decode_column(prior, key, 55) == column, "opaque data stays on its old format");
+        require(prior.at(11) != std::byte{157} && decode_column(prior, key, 55) == circuit::test::column_payload(column), "opaque data stays on its old format");
         be.slots.resize(1);
         be.jukebox_ticks = -1;
         const auto check = [&] {
             const auto bytes = encode_column(column, 55);
-            require(bytes.at(11) == std::byte{157} && decode_column(bytes, key, 55) == column, "native column round trip");
+            require(bytes.at(11) == std::byte{157} && decode_column(bytes, key, 55) == circuit::test::column_payload(column), "native column round trip");
             auto invalid = bytes;
             invalid.at(11) = std::byte{156};
             require(!decode_column(invalid, key, 55), "a previous reader cannot treat a new clock as inventory");

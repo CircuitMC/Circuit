@@ -81,6 +81,8 @@ CIRCUIT_TEST("reactor admission reads a published access snapshot and never a pe
     changed.banned.emplace(player, Ban{"Alice", "Server", "example", {}, {}});
     require(book.commit(File::banned, changed) &&
             book.rejection(player, "::1", false, {}).value().contains("example"), "ban before whitelist");
+    require(book.rejection(player, "::1", false, {}) == "You are banned from this server\nReason: example",
+            "separate lines, not an escaped line break");
 }
 
 CIRCUIT_TEST("address bans normalize mapped addresses and honor the signed time zone offset") {

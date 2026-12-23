@@ -40,11 +40,13 @@ CIRCUIT_TEST("score selectors distinguish syntax, missing targets and disallowed
     for (auto text : {"scoreboard players set @r S 1", "scoreboard players set @a[name=Bob,name=Alice] S 1",
                       "scoreboard players operation @a S /= #v S", "scoreboard players operation @a S %= @s S",
                       "scoreboard players operation Alice S /= @a N", "scoreboard players operation Alice S %= @a N",
-                      "scoreboard players operation Alice S = @e N", "scoreboard players operation @a S = * N",
+                      "scoreboard players operation Alice S = @e N",
                       "scoreboard players reset @a[sort=random]", "scoreboard players add @a[limit=-1] S 2",
                       "scoreboard players get @a S", "scoreboard players list @a[name=Alice]"}) {
         require(!parse_score_batch(text, src) && !valid_score_write(text), text);
     }
+    constexpr auto everyone = "scoreboard players operation @a S = * N";
+    require(valid_score_write(everyone) && !parse_score_batch(everyone, src), "a wildcard needs the known holders");
     require(!parse_score_batch("scoreboard players reset @s", console) &&
             !parse_score_batch("scoreboard players reset @p", console) &&
             !parse_score_batch("scoreboard players reset @a[distance=0..]", console) &&

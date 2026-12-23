@@ -177,18 +177,18 @@ Sessions::Client::Hands& Sessions::project_hands(ConnId id, std::uint64_t admiss
 }
 
 void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::BlockState> mined) {
-    const auto* click = std::get_if<ContainerClick>(&body);
+    const auto* click = contracts::get_if<ContainerClick>(&body);
     const bool creative = click && click->creative;
-    const bool closing = std::holds_alternative<CloseContainer>(body);
-    const bool recipe = std::holds_alternative<PlaceRecipe>(body);
+    const bool closing = contracts::holds_alternative<CloseContainer>(body);
+    const bool recipe = contracts::holds_alternative<PlaceRecipe>(body);
     // A selected bundle needs the cursor from the preceding click even
     // on servers without wear enchantments. Preserve the prediction
     // through the last click in the same input batch.
-    const bool menu = (click || closing || recipe || std::holds_alternative<ContainerButton>(body)) &&
+    const bool menu = (click || closing || recipe || contracts::holds_alternative<ContainerButton>(body)) &&
         (config_.tool_seed || (bundle_.rules->id == portal_rules &&
             (!clients_.at(action.id).highlights.empty() || clients_.at(action.id).pending_hands)));
-    auto* digging = std::get_if<PlayerBreak>(&body);
-    auto* using_item = std::get_if<PlayerUse>(&body);
+    auto* digging = contracts::get_if<PlayerBreak>(&body);
+    auto* using_item = contracts::get_if<PlayerUse>(&body);
     const auto wear = [&](auto* command, bool use) {
         if (!command || !command->survival || !config_.tool_seed) return;
         const auto stream = wear_seed(*config_.tool_seed, command->player, commands_.next_admission());
@@ -210,8 +210,8 @@ void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::
     if (block_use) worn = using_item->slot;
     else if (digging && digging->survival && !digging->spared) worn = digging->slot;
     auto level = players_.at(action.id).dimension;
-    if (std::holds_alternative<SetDifficulty>(body)) level = DimensionId::overworld;
-    if (std::holds_alternative<PlayerRespawn>(body)) {
+    if (contracts::holds_alternative<SetDifficulty>(body)) level = DimensionId::overworld;
+    if (contracts::holds_alternative<PlayerRespawn>(body)) {
         const auto& point = clients_.at(action.id).avatar->previous->respawn;
         level = point ? point->dimension : DimensionId::overworld;
     }

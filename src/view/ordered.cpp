@@ -2316,7 +2316,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             break;
         case sign_open:
         case sign_action:
-            if (current_projection && (!prefix_ || i >= prefix_->records)) play_sign(e, out);
+            // Sent before the block changes of this tick.
+            if (current_projection && e.key.phase != Phase::commands) throw std::logic_error("invalid sign cue");
             break;
         case campfire_sound:
             if (current_projection && (!prefix_ || i >= prefix_->records)) play_campfire(e, out);

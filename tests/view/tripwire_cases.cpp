@@ -36,6 +36,7 @@ CIRCUIT_TEST("frozen tripwire placement publishes each hook once and rejects cor
         const auto hook = block("tripwire_hook");
         const auto string = BlockState::registered(registry::block(block("tripwire")).default_state);
         const std::array<registry::Property, 1> face{{{"facing", "north"}}};
+        h.tick(); // the player's arrival loads the column
         h.tick({place(base, blocks::stone()), place({0, 0, 6}, blocks::stone()),
                 place(far, BlockState::registered(registry::state_of(hook, face).value())),
                 place({0, 0, 4}, string), place({0, 0, 3}, string),
@@ -51,7 +52,7 @@ CIRCUIT_TEST("frozen tripwire placement publishes each hook once and rejects cor
                 .f32(.5f).f32(.5f).f32(1.f).boolean(false).boolean(false).varint(1).take());
         h.sessions.process(h.network, h.out, *closed);
         const auto commands = h.queue.drain();
-        require(commands.size() == 1 && std::get<PlayerUse>(commands.front().body).tripwire_only, "one hand placement");
+        require(commands.size() == 1 && contracts::get<PlayerUse>(commands.front().body).tripwire_only, "one hand placement");
         const auto receipt = h.engine->apply_command_prefix(commands);
         const auto cues = of_kind(receipt.events, TraceKind::tripwire_sound);
         require(cues.size() == 2 && cues[0].pos == far && cues[1].pos == BlockPos{0, 0, 2}, "remote hook first");

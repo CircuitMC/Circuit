@@ -100,7 +100,8 @@ CIRCUIT_TEST("tripwire cutting pulses unless shears disarm the removed strand") 
         line.sounds(shears ? detach : power_on, {right, left});
         require(line.strict->block(line.level, at) == blocks::air() && line.flag(left, "attached") == !shears &&
                 line.flag(right, "powered") == !shears, "cut response");
-        for (int i = 1; i <= 9; ++i) line.step();
+        // The cut is a command: its ten ticks count from the preceding clock.
+        for (int i = 2; i <= 9; ++i) line.step();
         require(line.flag(left, "powered") == !shears, "pulse survives nine ticks");
         line.step();
         if (shears) line.sounds(detach, {});

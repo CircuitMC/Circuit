@@ -12,7 +12,7 @@ CIRCUIT_TEST("a spatial trial archive binds named processors and their nested pr
         const auto& bundle = **BundleRegistry::select_for_replay(id,portal_rules);
         DensityPack pack;
         trial_sample::lamps(pack,bundle);
-        const auto resources = trial_sample::resources(pack,bundle);
+        const auto resources = jigsaw::load(bundle,pack);
         const auto source = server::anvil::WorldgenSource::select(bundle,{{},{pack.root}},resources,"lab:hollow").value();
         for (const auto* key : {trial_sample::operator_rules,trial_sample::gate,"data/lab/tags/block/substrate.json"}) {
             column_fixture::Directory world;

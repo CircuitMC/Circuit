@@ -103,7 +103,12 @@ CIRCUIT_TEST("read-only living data reproduces typed animal and undead fields wi
             const auto source = [&](std::string_view key) {
                 return view::entity_data_source(actor, key, bundle, tables, wire, palette);
             };
-            require(!source("") && !source("Brain") && !source("HurtByTimestamp") && before == actor,
+            // An undead record is complete, so a missing key is known to be absent.
+            const auto absent = source("Unknown"), brain = source("Brain"), hurt = source("HurtByTimestamp");
+            require(!source("") && before == actor &&
+                    (actor.undead_family() ? absent && absent->keys().empty() && brain && brain->find("Brain") &&
+                                                 hurt && hurt->find("HurtByTimestamp")
+                                           : !absent && !brain && !hurt),
                     "unknown living fields stay unavailable and inspection is read only");
         };
         Entity calf{EntityKind::cow};
@@ -305,7 +310,8 @@ CIRCUIT_TEST("player data exposes signed UUID words and only recoverable frozen 
                     resource->find("locator_bar_icon")->find("style")->text() == "demo:purple" &&
                     !source("locator_bar_icon", false), "only a settled avatar exposes its marker");
             const auto value = query(R"(attributes[{id:"minecraft:waypoint_receive_range"}].base)");
-            require(value.find("translate") && value.find("translate")->text() == "commands.data.entity.get",
+            // `commands.data.entity.get` belongs to a query with a scale.
+            require(value.find("translate") && value.find("translate")->text() == "commands.data.entity.query",
                     "attribute id matcher selects a saved base value");
             locator = {};
         }

@@ -274,8 +274,10 @@ public:
           assembled_{{}, first.box, first.origin.y + 1}, subspaces_(root.settlement.has_value()),
           expansion_(root.settlement && root.settlement->expansion), margin_(root.margin()), surface_(surface) {
         const auto& box = first.box;
-        const BlockPos center{box.low.x + (box.high.x - box.low.x + 1) / 2, assembled_.ground,
-                              box.low.z + (box.high.z - box.low.z + 1) / 2};
+        // An even width has two middle columns, and the lower one counts. This
+        // decides whether a piece at the limit still fits. Recorded cities do
+        // not tell truncation from flooring at negative coordinates.
+        const BlockPos center{(box.low.x + box.high.x) / 2, assembled_.ground, (box.low.z + box.high.z) / 2};
         const auto n = root.max_distance;
         const BlockPos extent{n,n,n};
         space_ = {subtract(center, extent), add(center, extent)};

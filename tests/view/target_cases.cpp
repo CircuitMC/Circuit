@@ -396,4 +396,19 @@ CIRCUIT_TEST("a persistent audience distinguishes an empty score or location res
             "a relative distance needs a ready source even when it is not itself in the audience");
 }
 
+
+CIRCUIT_TEST("a command target ends after its option list and loses only optional spaces") {
+    using circuit::server::compact_player_target;
+    using circuit::server::player_target_size;
+    const auto rest = [](std::string_view text) { return text.substr(player_target_size(text)); };
+    require(rest("Bob hi") == " hi" && rest("@a hi") == " hi" && rest("@a") == "" && rest("") == "", "plain targets");
+    require(rest("@a[name=Bob, limit = 1] hi") == " hi", "spaces between options");
+    require(rest("@a[scores={a=1.., b=2}, name=\"x ] y\"] [hi]") == " [hi]", "nested lists and quoted brackets");
+    require(rest("@a[name='a\\'] b'] c") == " c", "escaped quote");
+    for (auto open : {"@a[", "@a[name=Bob hi", "@a[scores={a=1] hi", "@a[name=\"Bob] hi"})
+        require(player_target_size(open) == std::string_view::npos, "unterminated list");
+    require(compact_player_target("@a[ name = Bob , scores = { a = 1.. } ]") == "@a[name=Bob,scores={a=1..}]", "option spaces");
+    require(compact_player_target("@a[name=\"x , y\"]") == "@a[name=\"x , y\"]", "quoted spaces stay");
+    require(compact_player_target("@a[name=x y]") == "@a[name=x y]", "a split word stays invalid");
+}
 } // namespace

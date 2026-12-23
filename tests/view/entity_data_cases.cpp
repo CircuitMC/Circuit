@@ -15,12 +15,13 @@ namespace shots = circuit::server::anvil::projectiles;
 CIRCUIT_TEST("only authorized v15 entity reads add the terminal target to the existing data tree") {
     // The four previous menus keep their byte hashes. In this larger
     // command set only executable bits change, on one target and ten
-    // source nodes for from and string across the five operations.
+    // source nodes for from and string across the five operations. The
+    // trees include setworldspawn and match the official commands reports.
     constexpr std::string_view hashes[2][2] = {
-        {"ba0858b75d112050f8ccaabcb237fb6c540fbb837553e3837a344fa4e950b61f",
-         "32bbf1fd0a7ffdce7150cd5edb5ef4fa3c40d0380207564dfd1fa3d12ecba1f8"},
-        {"4d30587654d1577373ea74cc3a25dad65cd979333abe4dbf7cfca389b93f1c16",
-         "95c6e2123276f2a652642800b0e846d23145711dc13239857ca0e09807f1c7b2"}
+        {"35521085ba160bf820aa5e76cd5691029e57af84df133a00f627c8e85ad719b1",
+         "376c9c86c15ad5404c1606ba023253e79d3a2fe965835d601b14fbec042b758e"},
+        {"49db93290ac91d926e4e40dc66feca60415044ee8ea44eb0b83676a5e85a0a50",
+         "9fa9ff351069929950777e91d4926002caa1ccd300ef4a2f2e556069987b0b75"}
     };
     constexpr view::ExtraCommands current{.effects = true, .spawnpoint = true, .recipes = true, .spectate = true,
         .attributes = true, .items = true, .clear = true, .default_mode = true, .give = true,
