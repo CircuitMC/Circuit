@@ -63,8 +63,9 @@ std::expected<Decoded, std::string> read(const Tag& root, int protocol, bool pla
     for (std::size_t i = 0; i < root.keys().size(); ++i) {
         const auto& key = root.keys()[i];
         if (key == "locator_bar_icon") continue;
-        if (key == "attributes" && (sent || received)) result.set(key, std::move(rest));
-        else result.set(key, root.items()[i]);
+        if (key != "attributes" || (!sent && !received)) result.set(key, root.items()[i]);
+        // A creature without attributes of its own saves an untyped empty list.
+        else result.set(key, rest.items().empty() ? Tag::list(Type::end) : std::move(rest));
     }
     return out;
 }
