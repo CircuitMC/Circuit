@@ -58,14 +58,6 @@ std::optional<PortalContact> touched(RuleContext& ctx, const Entity& e, contract
 }
 } // namespace
 
-bool carries_player(const Entity& e) {
-    const contracts::PlayerKey none{};
-    if (e.is_vehicle())
-        return std::ranges::any_of(e.vehicle_ride().read().seats, [&](const BoatSeat& s) { return s.player != none; });
-    return mounts::rideable(e.kind) &&
-           std::ranges::any_of(mounts::passengers(e), [&](contracts::PlayerKey key) { return key != none; });
-}
-
 bool eligible(const Entity& e, int protocol) noexcept {
     return e.kind != EntityKind::item && !e.returns && !stays(e.kind, protocol) && !fixed_animal(e);
 }
@@ -92,7 +84,7 @@ bool departs(RuleContext& ctx, EntityId id, bool after_turn) {
     const auto* e = ctx.peek_entity(id);
     if (!e || !e->gateway_cell || e->gateway_wait || ctx.bundle().rules->id != contracts::portal_rules) return false;
     if (leaves_at_once(e->kind) != after_turn || (e->last_tick == ctx.now()) != after_turn) return false;
-    if (!eligible(*e, ctx.bundle().protocol) || ctx.vehicle_of(id).value || carries_player(*e)) return false;
+    if (!eligible(*e, ctx.bundle().protocol) || ctx.vehicle_of(id).value) return false;
     for (const auto rider : riders(*e))
         if (const auto* body = ctx.peek_entity(rider); !body || fixed_animal(*body)) return false;
     return route(ctx, *e) != Route::none;
@@ -138,6 +130,16 @@ std::vector<EntityId> riders(const Entity& e) {
         for (const auto& seat : e.vehicle_ride().read().seats)
             if (seat.creature.value) out.push_back(seat.creature);
     } else if (const auto rider = e.jockey(); rider.value) out.push_back(rider);
+    return out;
+}
+
+std::vector<contracts::PlayerKey> seated_players(const Entity& e) {
+    std::vector<contracts::PlayerKey> out;
+    const auto take = [&](contracts::PlayerKey key) { if (key != contracts::PlayerKey{}) out.push_back(key); };
+    if (e.is_vehicle())
+        for (const auto& seat : e.vehicle_ride().read().seats) take(seat.player);
+    else if (mounts::rideable(e.kind))
+        for (const auto key : mounts::passengers(e)) take(key);
     return out;
 }
 
@@ -256,6 +258,38 @@ void ride_along(const Entity& lead, Entity& rider, float turned) {
     rider.velocity = {};
     rider.on_ground = false;
     rider.fall_distance = 0;
+}
+
+void rise(RuleContext& ctx, contracts::PlayerKey key) {
+    auto hand = ctx.player(key).avatar->position;
+    hand.y += 1.32;
+    plan_close(ctx, {key, hand, {}}).value()();
+}
+
+Presence settle(RuleContext& ctx, const Entity& lead, contracts::PlayerKey key, float turned) {
+    auto& inv = ctx.player(key);
+    auto& a = inv.avatar.value();
+    inv.profile.enter();
+    if (ctx.dimension() == DimensionId::the_nether) inv.profile.entered_nether = a.position;
+    else inv.profile.entered_nether.reset();
+    a.dimension = ctx.dimension();
+    a.position = boats::player_seat(lead);
+    a.yaw += turned;
+    a.clear_motion();
+    a.on_ground = false;
+    a.fall_distance = 0;
+    a.portal = {}; // Only the vehicle has a cooldown.
+    return {key, a.position, false, a.held};
+}
+
+void follow_seats(RuleContext& ctx, const Entity& lead) {
+    for (const auto key : seated_players(lead)) {
+        const auto feet = boats::player_seat(lead);
+        auto& a = *ctx.player(key).avatar;
+        a.position = feet;
+        a.fall_distance = 0;
+        ctx.relocate_player(key, feet);
+    }
 }
 
 } // namespace circuit::gameplay::detail::travel

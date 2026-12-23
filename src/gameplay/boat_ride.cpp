@@ -294,6 +294,10 @@ void removed(RuleContext& ctx, EntityId id) {
     }
 }
 
+Vec3 player_seat(const Entity& hull) {
+    return hull.is_vehicle() ? rider_feet(hull) : mounts::seat(hull);
+}
+
 Vec3 seat_of(const Entity& hull, const Entity& rider) {
     if (hull.jockey() == rider.id) return mounts::jockey_seat(hull);
     if (hull.kind == EntityKind::minecart) return rail_passenger(hull, rider.kind);

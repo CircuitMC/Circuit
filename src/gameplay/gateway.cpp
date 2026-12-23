@@ -33,6 +33,7 @@ bool player_contact(RuleContext& ctx, BlockPos source, const physics::Aabb& area
         const auto& a = *inv->avatar;
         if (a.living.dead || a.awaiting_credits || a.sleeping_at || a.game_mode == 3 ||
             a.dimension != ctx.dimension() || a.position != p.position) continue;
+        if (a.vehicle.value) continue; // Travels with the vehicle only.
         if (a.portal.cooldown) {
             ctx.player(p.player).avatar->portal.cooldown = PlayerPortalState::cooldown_ticks;
             continue;
@@ -42,7 +43,6 @@ bool player_contact(RuleContext& ctx, BlockPos source, const physics::Aabb& area
         visitor.portal = {};
         visitor.portal.cooldown = PlayerPortalState::cooldown_ticks;
         if (!to) continue;
-        if (visitor.vehicle.value) boats::detach(ctx, p.player);
         visitor.position = center(*to);
         visitor.on_ground = false;
         ctx.relocate_player(p.player, visitor.position);
@@ -119,10 +119,9 @@ void visit(RuleContext& ctx, EntityId id) {
     const auto to = contracts::chunk_of(*destination);
     if (from != to) ctx.record(TraceKind::entity_changed_chunk, *destination, id.value,
                                contracts::pack_chunk(from), contracts::pack_chunk(to));
-    // Creatures ride along. No recording shows a seated player yet, who gets off.
-    if (travel::carries_player(*ctx.peek_entity(id))) boats::removed(ctx, id);
     ctx.relocate_entity(id, center(*destination));
     for (const auto rider : travel::riders(*ctx.peek_entity(id))) boats::follow(ctx, rider);
+    travel::follow_seats(ctx, *ctx.peek_entity(id));
     pulse(ctx, source);
 }
 } // namespace circuit::gameplay::detail::gates

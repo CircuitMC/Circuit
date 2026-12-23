@@ -35,9 +35,9 @@ void close_turn(RuleContext& ctx, EntityId id, contracts::Vec3 start);
 // The rest of its turn does not happen in that case.
 [[nodiscard]] bool leaving(RuleContext& ctx, const Entity& e, contracts::Vec3 start, contracts::Vec3 end);
 
-[[nodiscard]] bool carries_player(const Entity& e);
 // Creatures it carries, in seat order.
 [[nodiscard]] std::vector<EntityId> riders(const Entity& e);
+[[nodiscard]] std::vector<contracts::PlayerKey> seated_players(const Entity& e);
 
 [[nodiscard]] float yaw(const Entity& e) noexcept;
 void face(Entity& e, float angle);
@@ -51,5 +51,13 @@ void enter_level(Entity& e, contracts::DimensionId to);
 void start_cooldown(Entity& e);
 // Places a rider on the arrived `lead`. A rider has no cooldown of its own.
 void ride_along(const Entity& lead, Entity& rider, float turned);
+
+// A seated player leaves the level with the vehicle. The caller moves the
+// presence: out of the old level after `rise`, into the new one with the
+// result of `settle`.
+void rise(RuleContext& ctx, contracts::PlayerKey key);
+[[nodiscard]] Presence settle(RuleContext& ctx, const Entity& lead, contracts::PlayerKey key, float turned);
+// Moves the seated players of a vehicle that jumped within its level.
+void follow_seats(RuleContext& ctx, const Entity& lead);
 
 } // namespace circuit::gameplay::detail::travel

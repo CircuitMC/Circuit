@@ -1950,6 +1950,11 @@ void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
     std::vector<EntityId> members{id};
     if (lead.kind != EntityKind::item)
         for (const auto rider : travel::riders(lead)) members.push_back(rider);
+    if (lead.kind != EntityKind::item)
+        for (const auto key : travel::seated_players(lead)) {
+            travel::rise(*ctx_, key);
+            source.presences.erase(key);
+        }
     Party party;
     for (const auto member : members) {
         auto node = source.entities.extract(member);
@@ -2003,6 +2008,13 @@ void Oracle::settle_party(DimensionId level, Party& party, float turned) {
         if (!inserted) throw std::logic_error("oracle: duplicate traveller");
         appearances_.emplace(std::pair{level, id}, it->second);
         gameplay::detail::record_arrival(*ctx_, it->second);
+    }
+    const auto& hull = lv.entities.at(lead);
+    if (hull.kind == EntityKind::item) return;
+    for (const auto key : gameplay::detail::travel::seated_players(hull)) {
+        const auto p = gameplay::detail::travel::settle(*ctx_, hull, key, turned);
+        if (!gameplay::detail::add_presence(lv.presences, lv.section_occupants(), p))
+            throw std::logic_error("oracle: duplicate seated player");
     }
 }
 

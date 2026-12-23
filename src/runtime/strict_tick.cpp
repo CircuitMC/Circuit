@@ -579,6 +579,11 @@ StrictWorld::Party StrictWorld::take_party(EntityId id) {
     std::vector<EntityId> members{id};
     if (const auto* lead = lv.find(id); lead->kind != gameplay::EntityKind::item)
         std::ranges::copy(gameplay::detail::travel::riders(*lead), std::back_inserter(members));
+    if (const auto& lead = *lv.find(id); lead.kind != gameplay::EntityKind::item)
+        for (const auto key : gameplay::detail::travel::seated_players(lead)) {
+            gameplay::detail::travel::rise(*this, key);
+            if (lv.players.erase(key)) lv.random_order.reset();
+        }
     Party party;
     for (const auto member : members) {
         const auto* e = lv.find(member);
@@ -620,6 +625,13 @@ void StrictWorld::publish_party(Party party, float turned) {
         publish_traveller(std::move(member));
         if (rider) bind_vehicle(id, lead);
     }
+    if (const auto& hull = *lv.find(lead); hull.kind != gameplay::EntityKind::item)
+        for (const auto key : gameplay::detail::travel::seated_players(hull)) {
+            const auto p = gameplay::detail::travel::settle(*this, hull, key, turned);
+            if (!gameplay::detail::add_presence(lv.players, lv.section_occupants(), p))
+                throw std::logic_error("strict: duplicate seated player");
+            lv.random_order.reset();
+        }
 }
 
 void StrictWorld::change_level(EntityId id, bool& return_ready) {
