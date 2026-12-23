@@ -29,7 +29,7 @@ class Projection {
     StructureEdits render_;
     int bottom_;
     mutable std::mutex lock_;
-    mutable std::array<Slot, 32> memo_{};
+    mutable std::array<Slot, 1024> memo_{};
 public:
     Projection(std::span<const BlockState> palette, StructureEdits render, int bottom)
         : render_(std::move(render)), bottom_(bottom) {
@@ -37,7 +37,7 @@ public:
             slots_.emplace(palette[i].raw(), static_cast<Terrain::MaterialId>(i));
     }
     std::shared_ptr<const Row> row(ChunkPos pos) const {
-        auto& slot = memo_[(pos.x & 7) + (pos.z & 3) * 8];
+        auto& slot = memo_[static_cast<std::size_t>((pos.x & 31) + (pos.z & 31) * 32)];
         {
             const std::lock_guard lock(lock_);
             if (slot.edits && slot.key == pos) return slot.edits;
