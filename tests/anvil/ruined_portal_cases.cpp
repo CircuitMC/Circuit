@@ -45,8 +45,8 @@ CIRCUIT_TEST("Anvil retains the complete ruined portal configuration and require
         const auto& copy = loaded.state.overworld().pending_structures.at({});
         require(copy==changed && rupo::piece(copy.structures()).find("Properties")->find("cold")->integer()==1,
                 "a cold flag survives lossless import even when it disagrees with the local biome");
-        require(!program->resume({},copy,ship_sample::empty) &&
-                program->resume({},owner,ship_sample::empty).has_value(),
+        require(!ship_sample::resume(*program,{},copy) &&
+                ship_sample::resume(*program,{},owner).has_value(),
                 "only a compatible configuration can complete the column");
     }
 }

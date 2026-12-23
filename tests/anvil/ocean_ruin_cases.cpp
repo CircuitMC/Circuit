@@ -45,7 +45,7 @@ CIRCUIT_TEST("Anvil keeps settled and untouched ocean ruin pieces together with 
         require(phases[0] == 90 && phases[3] == 48 && phases[5] == 48 && phases[6] == 90 &&
                 received.structures().start("lab:frame")->references == 4 && received == kept,
                 "an opaque stage remains byte-identical across region compression");
-        require(!pass->resume(reef::owner,received,ship_sample::empty),
+        require(!ship_sample::resume(*pass,reef::owner,received),
                 "preservation cannot grant permission to regenerate unrecognised work");
     }
 }
