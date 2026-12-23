@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "trident_use.hpp"
 #include "entity_bearing.hpp"
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/survival.hpp>
 #include <bit>
@@ -90,7 +91,7 @@ contracts::Result<std::function<void()>> spin(RuleContext& ctx, const contracts:
     if (a.on_ground) {
         const physics::ShapeAt shapes = [&](BlockPos cell) -> std::span<const registry::Box> {
             if (!ctx.world().contains_y(cell.y) || !contracts::within_border(cell)) return {};
-            return physics::collision_boxes(ctx.block(cell), ctx.bundle().schema.content_release);
+            return physics::collision_boxes(ctx.block(cell), cell, ctx.bundle());
         };
         landing.y += physics::collide(body, {0, 1.1999999284744263, 0}, shapes).y;
         if (!ctx.world().contains_position_y(landing.y)) return std::unexpected(contracts::ErrorCode::out_of_bounds);
@@ -134,7 +135,7 @@ contracts::Result<std::function<void()>> spin(RuleContext& ctx, const contracts:
 Vec3 spin_path(RuleContext& ctx, const physics::Aabb& box, Vec3 impulse) {
     const physics::ShapeAt shapes = [&](BlockPos cell) -> std::span<const registry::Box> {
         if (!ctx.world().contains_y(cell.y) || !contracts::within_border(cell)) return {};
-        return physics::collision_boxes(ctx.block(cell), ctx.bundle().schema.content_release);
+        return physics::collision_boxes(ctx.block(cell), cell, ctx.bundle());
     };
     auto path = physics::collide(box, {0, impulse.y, 0}, shapes);
     const auto clip_x = [&] { path.x = physics::collide(box.move(path), {impulse.x, 0, 0}, shapes).x; };

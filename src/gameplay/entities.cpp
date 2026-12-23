@@ -12,6 +12,7 @@
 #include "precipitation.hpp"
 #include "zombie.hpp"
 #include "cauldron_contact.hpp"
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/contracts/cauldron_contact.hpp>
 #include "animal_internal.hpp"
 #include "endermite.hpp"
@@ -84,7 +85,7 @@ physics::ShapeAt shapes(RuleContext& ctx, std::optional<double> strider_feet = {
             moving->push_back(detail::moving_block_boxes(ctx, p));
             return moving->back();
         }
-        return physics::collision_boxes(s, ctx.bundle().schema.content_release);
+        return physics::collision_boxes(s, p, ctx.bundle());
     };
 }
 

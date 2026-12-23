@@ -23,6 +23,7 @@
 #include "block_ray.hpp"
 #include "slime.hpp"
 #include "player_internal.hpp"
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/avatars.hpp>
@@ -340,7 +341,7 @@ void hit_player_blast(RuleContext& ctx, PlayerInventory& inv, const Entity& sour
         if (y < 0.) {
             const physics::ShapeAt shapes = [&](BlockPos block) {
                 if (!ctx.world().contains_y(block.y) || !contracts::within_border(block)) return std::span<const registry::Box>{};
-                return physics::collision_boxes(ctx.block(block), ctx.bundle().schema.content_release);
+                return physics::collision_boxes(ctx.block(block), block, ctx.bundle());
             };
             if (ground || physics::collide(box, {0., y, 0.}, shapes).y != y) y = 0.;
         }
