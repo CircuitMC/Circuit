@@ -203,12 +203,13 @@ bool explore_map(RuleContext& ctx, MapData& map, contracts::PlayerKey player, co
 
 void forget_map_holders(RuleContext& ctx) {
     for (const auto id : ctx.map_ids()) {
-        auto* map = ctx.map(id);
-        if (!map || map->holders.empty()) continue;
-        std::erase_if(map->holders, [&](const MapHolder& h) {
+        const auto lost = [&](const MapHolder& h) {
             const auto* inv = ctx.peek_player(h.player);
             return !inv || !carries(ctx.data(), *inv, id);
-        });
+        };
+        // Borrow only a map that changes, since every tick visits them all.
+        const auto* map = ctx.peek_map(id);
+        if (map && std::ranges::any_of(map->holders, lost)) std::erase_if(ctx.map(id)->holders, lost);
     }
 }
 

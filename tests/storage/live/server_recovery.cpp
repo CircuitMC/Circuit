@@ -14,7 +14,10 @@
 #include <format>
 #include <limits>
 #include <fstream>
+#include <iterator>
+#include <map>
 #include <optional>
+#include <unistd.h>
 
 namespace {
 using namespace circuit;
@@ -4194,3 +4197,264 @@ CIRCUIT_TEST("Anvil tree conversion rejects missing selections, changed layers a
         require(rejected(c), "a changed tree resource cannot be substituted");
     }
 }
+
+namespace {
+// A world of either version and rule generation for the recovery cases.
+app::Config recovery_config(const char* version, int rules, const std::filesystem::path& path) {
+    auto c = app::parse_config("floor-y=0\nseed=41\nlog-sync-ticks=20\ngame-rule.spawnChunkRadius=0\n");
+    c.version = version;
+    c.world = path;
+    if (rules >= 13) c.set("entity-namespace", ns);
+    if (rules >= 14) c.set("player-rules", rules == 15 ? "v15" : "true");
+    return c;
+}
+
+std::map<std::string, std::string> files_of(const std::filesystem::path& world) {
+    std::map<std::string, std::string> out;
+    for (const auto& entry : std::filesystem::directory_iterator(world)) {
+        std::ifstream in(entry.path(), std::ios::binary);
+        out[entry.path().filename().string()] = {std::istreambuf_iterator<char>(in), {}};
+    }
+    out.erase("session.lock");
+    return out;
+}
+
+std::size_t rejected_files(const std::filesystem::path& world) {
+    std::size_t count = 0;
+    for (const auto& [name, _] : files_of(world)) count += name.starts_with("rejected-");
+    return count;
+}
+
+std::string startup_error(const app::Config& c, const server::ServerData& data, World::Open mode = World::Open::play) {
+    try {
+        World w(c, data, mode);
+    } catch (const std::exception& e) {
+        return e.what();
+    }
+    return {};
+}
+
+// The day time cannot pass this value, so this input deterministically fails.
+constexpr SetDayTime fatal{std::numeric_limits<std::int64_t>::max()};
+
+CIRCUIT_TEST("server restarts at the last good tick after an input the simulation cannot execute") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto rules : {12, 13, 14, 15}) {
+            Temp directory;
+            const auto c = recovery_config(version, rules, directory.path);
+            const auto data = server::load_server_data(c.bundle(), {}).value();
+            WorldDump good;
+            std::uint64_t admission{};
+            {
+                World w(c, data, World::Open::play);
+                w.commands().admit(ticket(1000, {}, 0)).value();
+                w.advance();
+                w.commands().admit(place({4, 1, 4}, blocks::glass())).value();
+                w.advance();
+                good = w.engine().dump();
+                w.commands().admit(place({5, 1, 4}, blocks::glass())).value();
+                w.commands().admit(fatal).value();
+                admission = w.commands().next_admission();
+                bool failed = false;
+                try {
+                    w.advance();
+                } catch (const std::overflow_error&) {
+                    failed = true;
+                }
+                require(failed, "the live tick fails after its input is logged");
+            }
+            const auto crashed = files_of(c.world);
+            {
+                World reader(c, data, World::Open::existing);
+                require(reader.engine().dump() == good, "a reader sees the last good tick");
+            }
+            require(files_of(c.world) == crashed, "a reader keeps the log as it is");
+            {
+                World w(c, data, World::Open::play);
+                require(w.engine().dump() == good, "exactly the state before the input");
+                require(w.commands().next_admission() >= admission, "no admission is used twice");
+                require(rejected_files(c.world) == 3, "the input, the state before it and the reason are kept");
+                w.commands().admit(place({6, 1, 4}, blocks::glass())).value();
+                w.advance();
+                good = w.engine().dump();
+            }
+            // Neither the log nor the fallback generation reaches the input.
+            require(startup_error(c, data, World::Open::existing).empty(), "restart");
+            damage_latest_generation(c.world);
+            World w(c, data, World::Open::play);
+            require(w.engine().dump() == good && rejected_files(c.world) == 3, "fallback and exact replay of the new history");
+        }
+    }
+}
+
+CIRCUIT_TEST("server keeps the acknowledged prefix of a tick whose last input cannot be executed") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Temp directory;
+        auto c = recovery_config(version, 15, directory.path);
+        c.offline = c.allow_local_commands = true;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        constexpr PlayerKey alex{4, 2};
+        const auto move = [&](World& w) {
+            w.commands().admit(PlayerPresence{alex, {9.5, 1., 9.5}}).value();
+            const auto group = w.apply_teleports(1100);
+            require(group && w.has_open_tick(), "the relocation is synced and acknowledged");
+        };
+        WorldDump expected;
+        {
+            Temp other;
+            auto same = c;
+            same.world = other.path;
+            World w(same, data, World::Open::play);
+            w.commands().admit(PlayerPresence{alex, {.5, 1., .5}}).value();
+            w.advance();
+            move(w);
+            w.advance();
+            expected = w.engine().dump();
+        }
+        {
+            World w(c, data, World::Open::play);
+            w.commands().admit(PlayerPresence{alex, {.5, 1., .5}}).value();
+            w.advance();
+            move(w);
+            w.commands().admit(fatal).value();
+            bool failed = false;
+            try {
+                w.advance();
+            } catch (const std::overflow_error&) {
+                failed = true;
+            }
+            require(failed, "the tail fails");
+        }
+        World w(c, data, World::Open::play);
+        require(w.engine().time() == expected.time && w.engine().dump() == expected, "the tick closes with its acknowledged prefix alone");
+        require(rejected_files(c.world) == 3, "the tail is kept");
+    }
+}
+
+CIRCUIT_TEST("server refuses to drop logged input without proof that it is the last one and at fault") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Temp directory;
+        const auto c = recovery_config(version, 13, directory.path);
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        {
+            World w(c, data, World::Open::play);
+            w.advance();
+            w.save(1000, World::SavePoint::shutdown);
+        }
+        storage::PosixFilesystem fs;
+        const auto rewrite = [&](auto edit, std::initializer_list<TickInput> inputs) {
+            storage::WorldDirectory dir(fs, c.world, c.version, std::string(c.bundle().rules->id), c.entity_namespace);
+            auto r = dir.recover().value().value();
+            require(r.inputs.empty(), "a clean base");
+            edit(r.checkpoint.state);
+            dir.checkpoint_columns(r.checkpoint).value();
+            for (const auto& in : inputs) dir.append(in, true).value();
+        };
+        const auto nothing = [](WorldDump&) {};
+        const auto refuses = [&](std::string_view text) {
+            const auto before = files_of(c.world);
+            const auto error = startup_error(c, data);
+            require(error.contains(text), std::format("expected \"{}\": {}", text, error));
+            require(files_of(c.world) == before, "a refusal changes no file");
+        };
+        const auto original = directory.path.string() + "-copy";
+        std::filesystem::copy(c.world, original);
+        const auto reset = [&] {
+            std::filesystem::remove_all(c.world);
+            std::filesystem::copy(original, c.world);
+        };
+        rewrite(nothing, {{2, {{900, fatal}}}, {3, {}}});
+        refuses("log continues to tick 3");
+        reset();
+        rewrite([](WorldDump& d) { d.day_time = fatal.time; }, {{2, {}}});
+        refuses("even without input");
+        reset();
+        // An unreadable log is an I/O error, not a bad input.
+        rewrite(nothing, {{2, {{900, fatal}}}});
+        std::filesystem::path log;
+        for (const auto& entry : std::filesystem::directory_iterator(c.world))
+            if (entry.path().filename().string().starts_with("wal-")) log = std::max(log, entry.path());
+        std::filesystem::permissions(log, std::filesystem::perms::none);
+        if (::access(log.c_str(), R_OK) != 0) {
+            const auto error = startup_error(c, data);
+            require(error.contains("cannot read"), "report the I/O error: " + error);
+        }
+        std::filesystem::permissions(log, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
+        require(rejected_files(c.world) == 0, "nothing set aside so far");
+        require(startup_error(c, data).empty() && rejected_files(c.world) == 3, "the same log opens once it is readable");
+        std::filesystem::remove_all(original);
+    }
+}
+
+CIRCUIT_TEST("server restarts with a zero-filled log tail and after a failed save") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto rules : {12, 13, 14, 15}) {
+            Temp directory;
+            const auto c = recovery_config(version, rules, directory.path);
+            const auto data = server::load_server_data(c.bundle(), {}).value();
+            WorldDump last;
+            std::filesystem::path log;
+            {
+                World w(c, data, World::Open::play);
+                w.commands().admit(ticket(1000, {}, 0)).value();
+                for (int i = 0; i < 25; ++i) {
+                    w.commands().admit(place({i % 16, 2, 3}, blocks::glass())).value();
+                    w.advance();
+                }
+                last = w.engine().dump();
+                // No new file can be created, so the save fails and the
+                // server would end here. The log itself stays writable.
+                std::filesystem::permissions(c.world, std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec);
+                bool failed = false;
+                try {
+                    w.save(1100);
+                } catch (const std::runtime_error&) {
+                    failed = true;
+                }
+                std::filesystem::permissions(c.world, std::filesystem::perms::owner_all);
+                require(failed || ::geteuid() == 0, "the save reports the error");
+            }
+            for (const auto& entry : std::filesystem::directory_iterator(c.world))
+                if (entry.path().filename().string().starts_with("wal-")) log = std::max(log, entry.path());
+            {
+                std::ofstream tail(log, std::ios::binary | std::ios::app);
+                tail << std::string(512, '\0');
+                require(tail.good(), "extend the log");
+            }
+            World w(c, data, World::Open::play);
+            require(w.engine().dump() == last, "every logged tick");
+            w.advance();
+        }
+    }
+}
+
+CIRCUIT_TEST("server creates its world again if power failed before the first manifest") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Temp directory;
+        const auto c = recovery_config(version, 14, directory.path / "world");
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        { World w(c, data, World::Open::play); }
+        std::filesystem::remove(c.world / "manifest");
+        const auto wal = c.world / storage::segment_name(0, 1);
+        std::ofstream(c.world / ("col-" + std::string(64, 'a') + ".bin.tmp")) << "partial";
+        std::ofstream(c.world / "manifest.tmp") << "circuit-world 2\n";
+        require(startup_error(c, data).empty() && std::filesystem::exists(c.world / "manifest"), "nothing had been saved yet");
+        require(!std::filesystem::exists(c.world / ("col-" + std::string(64, 'a') + ".bin.tmp")), "leftovers are removed");
+        // The same files with logged input had a manifest once.
+        {
+            World w(c, data, World::Open::play);
+            w.advance();
+        }
+        std::filesystem::remove(c.world / "manifest");
+        const auto before = files_of(c.world);
+        require(startup_error(c, data).contains("manifest") && files_of(c.world) == before, "a lost manifest is not a new world");
+        for (const auto& entry : std::filesystem::directory_iterator(c.world))
+            if (entry.path().filename() != "session.lock") std::filesystem::remove(entry.path());
+        std::ofstream(wal, std::ios::binary) << std::string(16, '\0') << "input";
+        require(startup_error(c, data).contains("manifest"), "a first log that holds input");
+        std::filesystem::remove(wal);
+        std::ofstream(c.world / "session.lock", std::ios::binary) << "\xE2\x98\x83";
+        require(startup_error(c, data).contains("manifest"), "another game's lock file");
+    }
+}
+} // namespace

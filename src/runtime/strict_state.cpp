@@ -60,20 +60,14 @@ void validate_entity(const Entity& e, const contracts::WorldShape& shape, const 
     if (const auto fault = gameplay::entity_payload_fault(e)) invalid(*fault);
 }
 
-// Refresh retains untouched columns in canonical order and appends the
-// replacements. Only the latter need sorting when the prefix is long.
-// Leave bulk rebuilds and the other fields to the ordinary full sort.
+// The stores append their blocks in canonical order. Do not sort millions
+// of cells again; the ordinary full sort takes the other fields.
 void canonicalize_snapshot(WorldDump& state) {
     std::array<decltype(LevelDump::blocks), contracts::dimension_count> ordered;
     const auto by_pos = [](const auto& b) { return b.first; };
     for (auto& level : state.levels) {
         auto& blocks = level.blocks;
-        const auto tail = std::ranges::is_sorted_until(blocks, {}, by_pos);
-        if (tail - blocks.begin() < blocks.end() - tail) continue;
-        if (tail != blocks.end()) {
-            std::ranges::sort(tail, blocks.end(), {}, by_pos);
-            std::ranges::inplace_merge(blocks, tail, {}, by_pos);
-        }
+        if (!std::ranges::is_sorted(blocks, {}, by_pos)) throw std::logic_error("strict: blocks out of order");
         ordered[static_cast<std::size_t>(level.dimension)].swap(blocks);
     }
     gameplay::canonicalize(state);
@@ -228,7 +222,13 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
         decorations = std::move(*cells);
     }
     level(DimensionId::overworld).store.set_flat_terrain(terrain, decorations);
-    current = snapshot(true);
+#ifdef NDEBUG
+    constexpr bool audit = false;
+#else
+    constexpr bool audit = true;
+#endif
+    for (auto id : contracts::level_order) level(id).store.track(header.time, audit);
+    current = headers();
     previous = current;
 }
 
@@ -427,51 +427,23 @@ void StrictWorld::restore(const WorldDump& state) {
             invalid("incompatible player profile");
         if (!p.knowledge.empty() && (bundle().rules->id != contracts::portal_rules || p.player == contracts::PlayerKey{}))
             invalid("incompatible player knowledge");
-        if (!p.valid_extra_equipment(bundle()) || !valid_inventory(p) || !inventories.emplace(p.player, p).second) invalid("player inventory");
+        if (!p.valid_extra_equipment(bundle()) || !valid_inventory(p) || !inventories.restore(p.player, p)) invalid("player inventory");
     }
     if (state.last_map_id < -1) invalid("last map id");
     for (const auto& m : state.maps)
         if (m.id < 0 || m.id > state.last_map_id || m.scale > gameplay::max_map_scale ||
             !contracts::valid_dimension(static_cast<std::uint8_t>(m.dimension)) || !m.valid_markers() || m.colors.size() != gameplay::map_pixels ||
-            !maps.emplace(m.id, m).second) invalid("map");
+            !maps.restore(m.id, m)) invalid("map");
 }
 
-WorldDump StrictWorld::snapshot(bool initial) {
+WorldDump StrictWorld::headers() const {
     auto out = header;
     out.tickets = tickets.list();
-    for (const auto& [key, p] : inventories) out.players.push_back(p);
-    for (const auto& [key, m] : maps) out.maps.push_back(m);
+    std::ranges::sort(out.tickets, {}, &gameplay::Ticket::id);
     for (auto id : contracts::level_order) {
-        auto& src = level(id);
-        if (initial) src.store.append_to(out.level(id), header.time);
-        else if (src.store.modified())
-            src.store.refresh(out.level(id), std::as_const(previous).level(id), header.time);
-    }
-    canonicalize_snapshot(out);
-    for (auto id : contracts::level_order) {
-        auto& src = level(id);
-        auto& columns = reuse[static_cast<std::size_t>(id)];
-        const auto was_unchanged = std::exchange(columns.same_payload, initial || !src.store.modified());
+        const auto& src = level(id);
         if (src.store.empty() && src.players.empty() && !src.last_active && src.sequences.empty()) continue;
         auto& dst = out.level(id);
-        // The buffers rotate at tick start. An unchanged payload can be
-        // two ticks old. Repair both sets of clocks on that path, including
-        // columns the last player just left.
-        const auto publish_clock = [&](ChunkPos pos) {
-            auto it = std::ranges::lower_bound(dst.chunks, pos, {}, &LevelDump::Chunk::pos);
-            if (it == dst.chunks.end() || it->pos != pos) throw std::logic_error("strict: missing inhabited column");
-            it->inhabited_time = src.store.record(pos)->inhabited_time;
-        };
-        if (!initial && columns.same_payload && !src.store.empty()) {
-            if (was_unchanged) {
-                dst = std::move(current.level(id));
-                for (auto pos : src.prior_inhabited) publish_clock(pos);
-            } else {
-                dst = std::as_const(previous).level(id);
-            }
-        }
-        for (auto pos : columns.inhabited) publish_clock(pos);
-        src.store.published();
         dst.last_active = src.last_active;
         dst.random = src.random.state();
         dst.random_tick = src.random_tick;
@@ -479,10 +451,62 @@ WorldDump StrictWorld::snapshot(bool initial) {
         dst.next_block_entity_order = src.next_block_entity;
         dst.block_events.assign(src.events.begin(), src.events.end());
         dst.sequences.assign(src.sequences.begin(), src.sequences.end());
-        dst.presences.clear();
         for (const auto& [key, p] : src.players) dst.presences.push_back(p);
     }
     return out;
+}
+
+WorldDump StrictWorld::dump() const {
+    auto out = current;
+    for (auto& entry : out.levels) level(entry.dimension).store.append_to(entry, header.time);
+    for (const auto& [key, p] : inventories)
+        if (!p.empty()) out.players.push_back(p);
+    for (const auto& [key, m] : maps) out.maps.push_back(m);
+    canonicalize_snapshot(out);
+    return out;
+}
+
+std::optional<PlayerInventory> StrictWorld::saved_player(PlayerKey key) const {
+    const auto* p = inventories.find(key);
+    if (!p || p->empty()) return std::nullopt;
+    return *p;
+}
+
+// Closes the tick: changes_between() and persistence_between() of the dumps
+// at its two ends, from the parts that the tick touched.
+void StrictWorld::publish() {
+    current = headers();
+    published = {};
+    auto& [feed, dirty, work, gone, found] = published;
+    for (auto id : contracts::level_order) {
+        level(id).store.publish(header.time, published);
+        const auto& before = std::as_const(previous).level(id);
+        const auto& after = std::as_const(current).level(id);
+        if (has_level(previous, id) != has_level(current, id) || level_changed(before, after) || level(id).store.pending_changed()) dirty.levels.push_back(id);
+        if (!std::ranges::equal(before.presences, after.presences, {}, &Presence::player, &Presence::player)) {
+            for (const auto& p : before.presences) gone.add(p);
+            for (const auto& p : after.presences) found.add(p);
+        }
+    }
+    feed.world = world_changed(previous, current);
+    dirty.world = world_header_changed(previous, current);
+    inventories.publish([&](const PlayerInventory* old, const PlayerInventory* now) {
+        ++work.records;
+        // The state leaves out an inventory with nothing in it.
+        if (old && old->empty()) old = nullptr;
+        if (now->empty()) now = nullptr;
+        if (!old && !now) return;
+        if (!old || !now || *old != *now) feed.world = dirty.world = true;
+        else if (!same_inventory(*old, *now)) dirty.world = true;
+        if (old) gone.add(*old);
+        if (now) found.add(*now);
+    });
+    maps.publish([&](const MapData* old, const MapData* now) {
+        ++work.records;
+        if (!old || *old != *now) feed.world = dirty.world = true;
+        if (old) gone.add(*old);
+        found.add(*now);
+    });
 }
 
 } // namespace circuit::runtime::detail

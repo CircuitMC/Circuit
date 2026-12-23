@@ -50,39 +50,11 @@ struct Reservations {
 };
 
 Reservations reservations(const gameplay::WorldDump& world, std::span<const contracts::PlayerKey> reserved_players) {
-    Reservations result;
-    auto& players = result.players;
-    const auto reserve = [&](contracts::PlayerKey key) { players.insert({key.hi, key.lo}); };
-    for (auto player : reserved_players) reserve(player);
-    for (const auto& inventory : world.players) {
-        reserve(inventory.player);
-        // A player-only credit can outlive a departed attacker. The other
-        // UUID is deliberately untyped and may name a resident monster.
-        const auto owner = inventory.profile.contact.player;
-        if (owner != contracts::PlayerKey{}) reserve(owner);
-    }
-    for (const auto& map : world.maps)
-        for (const auto& holder : map.holders) reserve(holder.player);
-    for (const auto& level : world.levels) {
-        for (const auto& presence : level.presences) reserve(presence.player);
-        // A shooter may be absent, in a different dimension or referenced
-        // by several projectiles. Keep player and mob identities separate.
-        for (const auto& e : level.entities) {
-            if (e.kind == gameplay::EntityKind::trident && e.matches_kind()) {
-                const auto& shot = e.trident();
-                if (shot.owner != contracts::PlayerKey{}) reserve(shot.owner);
-                if (shot.mob_owner != Uuid{}) result.mobs.insert(shot.mob_owner);
-            } else if (e.kind == gameplay::EntityKind::splash && e.matches_kind()) {
-                if (const auto owner = e.splash().mob_owner(); owner != Uuid{}) result.mobs.insert(owner);
-            } else if (e.kind == gameplay::EntityKind::arrow && e.matches_kind() && e.arrow().shot) {
-                const auto& shot = *e.arrow().shot;
-                if (const auto key = shot.player_owner(); key != contracts::PlayerKey{}) reserve(key);
-                if (const auto mob = shot.mob_owner(); mob != Uuid{}) result.mobs.insert(mob);
-            }
-        }
-        for (const auto& block : level.block_entities)
-            for (auto viewer : block.second.viewers) reserve(viewer);
-    }
+    References refs;
+    refs.add(world);
+    Reservations result{{refs.players.begin(), refs.players.end()}, {refs.mobs.begin(), refs.mobs.end()}};
+    for (const auto& inventory : world.players) result.players.insert({inventory.player.hi, inventory.player.lo});
+    for (auto key : reserved_players) result.players.insert({key.hi, key.lo});
     return result;
 }
 
@@ -240,20 +212,88 @@ std::expected<IdentityPlan, std::string> plan_format_53(const gameplay::WorldDum
     return plan;
 }
 
+void References::add(const gameplay::PlayerInventory& inventory) {
+    players.push_back({inventory.player.hi, inventory.player.lo});
+    // A player-only credit can outlive a departed attacker. The other
+    // UUID is deliberately untyped and may name a resident monster.
+    if (const auto owner = inventory.profile.contact.player; owner != contracts::PlayerKey{})
+        players.push_back({owner.hi, owner.lo});
+}
+
+void References::add(const gameplay::MapData& map) {
+    for (const auto& holder : map.holders) players.push_back({holder.player.hi, holder.player.lo});
+}
+
+void References::add(const gameplay::Presence& presence) {
+    players.push_back({presence.player.hi, presence.player.lo});
+}
+
+void References::add(const gameplay::BlockEntity& block) {
+    for (auto viewer : block.viewers) players.push_back({viewer.hi, viewer.lo});
+}
+
+void References::add(const gameplay::Entity& e) {
+    if (!e.matches_kind()) return;
+    const auto player = [&](contracts::PlayerKey key) {
+        if (key != contracts::PlayerKey{}) players.push_back({key.hi, key.lo});
+    };
+    const auto mob = [&](Uuid id) {
+        if (id != Uuid{}) mobs.push_back(id);
+    };
+    // A shooter may be absent, in a different dimension or referenced
+    // by several projectiles. Keep player and mob identities separate.
+    if (e.kind == gameplay::EntityKind::trident) {
+        player(e.trident().owner);
+        mob(e.trident().mob_owner);
+    } else if (e.kind == gameplay::EntityKind::splash) {
+        mob(e.splash().mob_owner());
+    } else if (e.kind == gameplay::EntityKind::arrow && e.arrow().shot) {
+        player(e.arrow().shot->player_owner());
+        mob(e.arrow().shot->mob_owner());
+    }
+}
+
+void References::add(const gameplay::WorldDump& state) {
+    // The canonical state leaves out an inventory with nothing in it.
+    for (const auto& inventory : state.players)
+        if (!inventory.empty()) add(inventory);
+    for (const auto& map : state.maps) add(map);
+    for (const auto& level : state.levels) {
+        for (const auto& presence : level.presences) add(presence);
+        for (const auto& entity : level.entities) add(entity);
+        for (const auto& block : level.block_entities) add(block.second);
+    }
+}
+
 IdentityIndex::IdentityIndex(const gameplay::WorldDump& state) {
     Reservations refs;
     auto occupied = restore_state(state, {}, &refs);
     if (!occupied) throw std::invalid_argument(occupied.error());
     namespace_ = *state.entity_namespace;
     entities_ = std::move(*occupied);
-    players_ = std::move(refs.players);
-    mob_owners_ = std::move(refs.mobs);
+    begin(state);
 }
 
 void IdentityIndex::begin(const gameplay::WorldDump& state) {
-    auto refs = reservations(state, {});
-    players_ = std::move(refs.players);
-    mob_owners_ = std::move(refs.mobs);
+    References refs;
+    refs.add(state);
+    held_.clear();
+    mob_owners_.clear();
+    begin({}, refs);
+}
+
+void IdentityIndex::begin(const References& gone, const References& found) {
+    admitted_.clear();
+    const auto update = [](auto& held, const std::vector<Uuid>& removed, const std::vector<Uuid>& added) {
+        for (auto uuid : added) ++held[uuid];
+        for (auto uuid : removed) {
+            const auto it = held.find(uuid);
+            if (it == held.end()) throw std::logic_error("releasing an unknown reference");
+            if (!--it->second) held.erase(it);
+        }
+    };
+    update(held_, gone.players, found.players);
+    update(mob_owners_, gone.mobs, found.mobs);
 }
 
 bool IdentityIndex::admit(const contracts::CommandBody& body) {
@@ -261,7 +301,7 @@ bool IdentityIndex::admit(const contracts::CommandBody& body) {
         if constexpr (requires { command.player.hi; command.player.lo; }) {
             const Uuid uuid{command.player.hi, command.player.lo};
             if (entity_occupied(uuid)) return false;
-            players_.insert(uuid);
+            admitted_.insert(uuid);
         }
         return true;
     }, body);
@@ -275,7 +315,7 @@ bool IdentityIndex::can_birth(contracts::EntityId first, unsigned count) const {
     for (unsigned i = 0; i < count; ++i) {
         const auto end = chosen.begin() + i;
         const auto candidate = birth_identity(namespace_, {first.value + i}, [&](Uuid u) {
-            return std::find(chosen.begin(), end, u) != end || entity_occupied(u) || players_.contains(u);
+            return std::find(chosen.begin(), end, u) != end || entity_occupied(u) || player_reserved(u);
         });
         if (!candidate) return false;
         chosen[i] = candidate->uuid;
@@ -285,7 +325,7 @@ bool IdentityIndex::can_birth(contracts::EntityId first, unsigned count) const {
 
 Uuid IdentityIndex::birth(contracts::EntityId id) {
     const auto born = birth_identity(namespace_, id, [this](Uuid u) {
-        return entity_occupied(u) || players_.contains(u);
+        return entity_occupied(u) || player_reserved(u);
     });
     if (!born) throw std::overflow_error(born.error());
     entities_.insert(born->uuid);

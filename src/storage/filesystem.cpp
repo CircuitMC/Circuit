@@ -107,8 +107,32 @@ Status ColumnWrites::flush() {
 
 Status PosixFilesystem::create_directories(const Path& dir) {
     std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
+    auto path = std::filesystem::absolute(dir, ec).lexically_normal();
     if (ec) return std::unexpected(std::format("create {}: {}", dir.string(), ec.message()));
+    if (!path.has_filename()) path = path.parent_path();
+    std::vector<Path> missing;
+    for (auto at = path; at.has_relative_path() && !std::filesystem::exists(at, ec); at = at.parent_path()) missing.push_back(at);
+    std::filesystem::create_directories(path, ec);
+    if (ec) return std::unexpected(std::format("create {}: {}", dir.string(), ec.message()));
+    // Sync the entry of the directory itself even if it exists: an earlier
+    // attempt may have ended between creating and syncing it.
+    if (missing.empty() && path.has_relative_path()) {
+        const auto parent = path.parent_path();
+        if (::access(parent.c_str(), R_OK) == 0) return sync_directory(parent);
+        return {};
+    }
+    for (const auto& made : missing) {
+        const auto parent = made.parent_path();
+        if (::access(parent.c_str(), R_OK) == 0) {
+            if (auto ok = sync_directory(parent); !ok) return ok;
+            continue;
+        }
+        // A directory without read permission cannot be opened for a sync.
+        // Its entries are on the file system of the directory just made.
+        Fd f{::open(made.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC)};
+        if (f.fd < 0) return fail("open", made);
+        if (::syncfs(f.fd) != 0) return fail("syncfs", made);
+    }
     return {};
 }
 

@@ -261,9 +261,41 @@ An active column directory can accept one optional preparation request between s
 
 The owner waits for any worker before saving, recovering or releasing ownership. The next save reports any preparation error separately and still stages the current snapshot using the full change history since the last committed checkpoint. It checks the bytes of prewritten files against the new payloads. An interrupted preparation can leave unreferenced files for a later successful save to collect.
 
-At a tick boundary the writer syncs the old WAL, stages immutable columns, the new index and a fresh WAL, then syncs the directory. It replaces and syncs the manifest before removing files unused by either generation. Recovery selects a complete generation and replays its WAL in order. If the current checkpoint is damaged it can fall back to the previous checkpoint and the retained logs. Damage to a column needed by both prevents opening the directory. An incomplete WAL tail is reported and discarded. A new checkpoint starts a fresh segment before further appends.
+At a tick boundary the writer syncs the old WAL, stages immutable columns, the new index and a fresh WAL, then syncs the directory. It replaces and syncs the manifest before removing files unused by either generation. Recovery selects a complete generation and replays its WAL in order. If the current checkpoint is damaged it can fall back to the previous checkpoint and the retained logs. Damage to a column needed by both prevents opening the directory. An incomplete WAL tail is reported and discarded. If a checkpoint was taken before the end of the preceding segment, the ticks behind it are ignored with a note. A new checkpoint starts a fresh segment before further appends.
 
-Each tick holds at most 1,048,576 commands and 64 MiB of encoded input. The writer rejects larger inputs before appending and leaves the tick available for retry. The server also checks the next command admission number after including any derived ticket commands. It must fit the signed 64-bit checkpoint field, so the last admission a server can log is `2^63 − 2`. Recovery stops with an error if a required segment is missing or unreadable, if the next segment starts at the wrong tick, or if a complete record with a valid checksum cannot be decoded or skips a tick. Keep the original files for diagnosis. In ordinary logs a short write or a failed checksum ends the readable prefix of a segment.
+Each tick holds at most 1,048,576 commands and 64 MiB of encoded input. The writer rejects larger inputs before appending and leaves the tick available for retry. The server also checks the next command admission number after including any derived ticket commands. It must fit the signed 64-bit checkpoint field, so the last admission a server can log is `2^63 − 2`. Recovery stops with an error if a required segment is missing or unreadable, if the next segment starts at the wrong tick, or if a complete record with a valid checksum cannot be decoded or skips a tick. Keep the original files for diagnosis.
+
+### Recovery after power loss
+
+A crash loses at most the inputs since the last log sync (`log-sync-ticks`, 20 by default). Power loss can leave the unsynced end of the log short, filled with zeros, or with some sectors written and earlier ones missing. Recovery replays the records before the first unreadable one, reports what it discarded and keeps the segment as `damaged-<name>`. It does not end the history at damage that a power loss cannot explain. Startup then fails and changes no file in these cases:
+- An intact record follows an unreadable one in an ordinary log, and no sector between them reads as zeros.
+- A record follows a tick that `log-sync-ticks` had scheduled for a sync, and that tick or an earlier one is unreadable. If you lowered the interval after the crash, restore the previous value for the first start.
+- In a WAL 19 segment, a complete frame is damaged and no lost sector explains it, or a later frame shows that a damaged one was already synced.
+
+A damaged last record of an ordinary log has no record behind it, so it cannot be told apart from a torn write. It ends the history with a message.
+
+After a failed log sync the server never appends to that segment again. The kernel can discard the affected data and report the next sync as successful. The server stops, and the next start saves the recovered state as a new generation.
+
+A save that fails or that the encoder rejects leaves the manifest, the previous generation and the log unchanged. The server stops with the error, and the next start replays the log. If the encoder also rejects the replayed state, startup fails without changing the manifest or the log. Keep the directory and start it with a build that can save the state.
+
+The first save of a new world can be interrupted before a manifest exists. The next start creates the world again. A directory with no manifest that holds a later generation, or a log with input, is refused.
+
+### Input that cannot be executed
+
+The server logs an input before executing it. If the simulation fails on that input, the server stops and the log ends with it. At the next start the server withdraws the input if all of these hold:
+- it is the last record of the log;
+- it fails again with the same error in a new engine at the previous tick;
+- the world at the previous tick can advance without input.
+
+The world continues from the last good tick. If clients had already received results from earlier prefixes of the same tick, those prefixes are kept when they can be executed alone. Startup prints the error and the number of withdrawn commands. Before the first save it keeps three files, which later saves never remove:
+
+| File | Content |
+| --- | --- |
+| `rejected-<tick>-<generation>.bin` | The state before the tick, as a single-file checkpoint |
+| `rejected-<tick>-<generation>.log` | A log segment with the complete input of the tick |
+| `rejected-<tick>-<generation>.txt` | The error and what was withdrawn |
+
+Any other replay failure stops startup without changes. This includes a failure in front of later records, exhausted memory and I/O errors. An export opens the world at the last good tick, prints the same message and leaves the files as they are. A fault that ends the process without a C++ exception is not handled.
 
 ### Optional WAL for input prefixes
 
@@ -275,7 +307,7 @@ To activate WAL 19, call `checkpoint_with_prefix` on a writable column history. 
 
 The version 2 manifest marks the activation segment with `wal19 <name> first` and later segments with `wal19 <name>`. The 52-byte little-endian header contains `CIRCPFX`, version byte 19, the base tick, generation, world namespace (high then low), last logged admission and a CRC-32 of the first 48 bytes. Each number before the checksum occupies eight bytes. If an older history supplies no admission bound, activation records zero. Later segments retain the last logged admission even across empty saves.
 
-Each frame carries a 32-bit length, its bitwise complement and a CRC-32 of the body. The body contains a kind byte (whole, prefix or tail), a consecutive ordinal starting at zero, the namespace, base tick, generation and the ordinary encoded tick input. Recovery rejects complete corrupt frames and an activation missing its first prefix. It reports and discards an incomplete trailing frame. If the last complete frame is a prefix, recovery combines all prefixes of that tick into one input and reports the implicit close. After an uncertain publication or append, recover the directory before writing again. Replay recovered inputs once, then checkpoint the completed state to resume logging.
+Each frame carries a 32-bit length, its bitwise complement and a CRC-32 of the body. The body contains a kind byte (whole, prefix or tail), a consecutive ordinal starting at zero, the namespace, base tick, generation and the ordinary encoded tick input. Recovery rejects complete corrupt frames, except for [sectors lost at the end of the log](#recovery-after-power-loss), and an activation missing its first prefix. It reports and discards an incomplete trailing frame. If the last complete frame is a prefix, recovery combines all prefixes of that tick into one input and reports the implicit close. After an uncertain publication or append, recover the directory before writing again. Replay recovered inputs once, then checkpoint the completed state to resume logging.
 
 The serving loop opens player worlds with prefix support. Opening or saving an ordinary world alone leaves its WAL format unchanged. A frozen clock can activate the new format on the first supported hand interaction. With player rules and local commands enabled, an eligible group of coordinate teleports can also activate it between ticks. The server synchronizes the group before sending early position confirmations. Recovery closes an interrupted tick from its last complete prefix, so it can recover the move even if the confirmation did not reach the client. Earlier versions of the server cannot reopen this history. Keep an independent backup before switching binaries.
 
@@ -1233,7 +1265,7 @@ Block data sections come from the Chest (3135926), Hopper (3131269), Redstone Co
 
 | Check | What it covers |
 | --- | --- |
-| `storage_tests` | Includes crash-injection checks: <ul><li>checkpoint round trips of every scenario state, rejection of every flipped byte and truncation, and fuzzed bodies with valid digests;</li><li>the world directory: recovery, previous-checkpoint fallback, torn and damaged log tails;</li><li>a crash at every file operation of three logging policies, with and without torn unsynced data, each recovered and continued;</li><li>a failure at every operation, including short writes.</li></ul> |
+| `storage_tests` | Includes crash-injection checks: <ul><li>checkpoint round trips of every scenario state, rejection of every flipped byte and truncation, and fuzzed bodies with valid digests;</li><li>the world directory: recovery, previous-checkpoint fallback, torn and damaged log tails;</li><li>a crash at every file operation of three logging policies, with intact, torn, zero-filled and reordered unsynced data, each recovered and continued;</li><li>a failure at every operation, including short writes.</li></ul> |
 | `anvil_tests` | <ul><li>export and import of the scenario states, with scheduled ticks, item entities and moving pistons, and a falling block in the air; primed TNT exported mid-fuse, imported, exploding on time;</li><li>both versions of forced chunk saved data, including empty selections, unsupported tickets and border checks;</li><li>both policies on hand-made worlds;</li><li>malformed and damaged region files;</li><li>the world tools.</li></ul> |
 | First generation (`pre-refactor`) | `server_tests`: a world saved and restored with a player's position, the server binary killed with `SIGKILL` while a player acts and recovered with every synced change, a world of other rules refused; `simulation_tests`: engines restored from a dump continued exactly. Both return with the new runtime and server. |
 
