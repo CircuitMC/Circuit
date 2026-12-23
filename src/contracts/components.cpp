@@ -132,17 +132,16 @@ void write_patch(std::vector<std::byte>& out, const ComponentPatch& patch) {
     put(out, static_cast<std::uint32_t>(t.max_damage.value_or(0)), 4);
 }
 
-std::optional<ComponentPatch> read_patch(std::span<const std::byte>& in, std::size_t max_bytes) {
+std::optional<ComponentPatch> read_patch(std::span<const std::byte>& in) {
     std::uint64_t protocol{}, count{}, v{};
     if (!get(in, protocol, 4)) return std::nullopt;
     if (protocol == 0) return ComponentPatch{};
     if (protocol > 0x7FFFFFFF || !get(in, count, 2)) return std::nullopt;
     std::vector<ComponentPatch::Added> added(count);
-    std::size_t total = 0;
     for (std::size_t i = 0; i < added.size(); ++i) {
         std::uint64_t type{}, length{};
         if (!get(in, type, 2) || !get(in, length, 4)) return std::nullopt;
-        if ((i > 0 && type <= added[i - 1].type) || length > in.size() || (total += length) > max_bytes) return std::nullopt;
+        if ((i > 0 && type <= added[i - 1].type) || length > in.size()) return std::nullopt;
         added[i].type = static_cast<std::uint16_t>(type);
         added[i].value.assign(in.begin(), in.begin() + static_cast<std::ptrdiff_t>(length));
         in = in.subspan(length);

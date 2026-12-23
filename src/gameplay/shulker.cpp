@@ -15,6 +15,7 @@
 #include <circuit/gameplay/game_data.hpp>
 #include <algorithm>
 #include <array>
+#include <iterator>
 
 namespace circuit::gameplay::detail {
 namespace {
@@ -39,13 +40,17 @@ std::optional<std::uint8_t> shulker_box_color(std::uint16_t item) {
 
 bool is_shulker_box_item(std::uint16_t item) { return shulker_box_color(item).has_value(); }
 
-ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s) {
+ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s, std::vector<ItemStack>& spilled) {
     ItemStack box{box_items()[s.variant() % names.size()], 1};
     const auto* be = ctx.peek_block_entity(pos);
     const auto* data = ctx.data();
     if (!be || !data || !data->with_container) return box;
     // Its name and other components, and its contents.
     if (const auto patch = data->with_container(be->components, be->slots)) box.components = *patch;
+    else {
+        box.components = be->components;
+        std::ranges::copy_if(be->slots, std::back_inserter(spilled), [](const ItemStack& st) { return !st.empty(); });
+    }
     return box;
 }
 

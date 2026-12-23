@@ -61,7 +61,8 @@ public:
     // creative slots). Errors name the component and the reason. Reading a
     // small value can cost much more than its bytes suggest. `work` limits
     // this for untrusted input: each schema node and NBT tag takes one from
-    // it, and the read fails once it is used up.
+    // it and each name in a compound two more, and the read fails once it is
+    // used up.
     [[nodiscard]] std::expected<WirePatch, std::string> read(Reader& r, const ComponentContext& ctx, bool length_prefixed = false,
                                                              std::size_t* work = nullptr) const;
     // Writes them back, the damage among the others in type order.
