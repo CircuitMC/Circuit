@@ -3074,8 +3074,8 @@ private:
                     target_id = key;
                 }
             } else if (gameplay::block_ticks_scheduled(*state) ||
-                       (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
-                        (gameplay::catalyst::block(*state) || gameplay::vibration::sensor(*state) || gameplay::vibration::shrieker(*state))))
+                       gameplay::valid_tick_target(bundle_, contracts::TickList::block,
+                                                   {pos, BlockType::other, 0, 0, 0, gameplay::registry_tick_target(*state)}))
                 type = BlockType::other;
         }
         if (!type) {

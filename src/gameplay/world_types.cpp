@@ -5,6 +5,7 @@
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/contracts/command_storage.hpp>
 #include "cow_breeding.hpp"
+#include "block_jobs.hpp"
 #include "boat.hpp"
 #include "internal.hpp"
 #include "tripwire.hpp"
@@ -81,11 +82,7 @@ bool valid_tick_target(const contracts::VersionBundle& bundle, TickList list, co
     if (!block || registry::block(*block).default_state != tick.registry_target) return false;
     const auto name = registry::game_name(*block);
     if (registry::find_block(bundle.schema.content_release, name) != block) return false;
-    const auto state = BlockState::registered(tick.registry_target);
-    return command_cell::mode(state) || catalyst::block(state) || vibration::shrieker(state) || vibration::sensor(state) ||
-        detail::hooks::strand(state) || detail::hooks::hook(state) ||
-        block_ticks_scheduled(state) || detail::is_pointed_dripstone(state) || detail::is_cauldron(state)
-        || (name.ends_with("eyeblossom") && detail::is_growing_plant(state));
+    return detail::block_job(BlockState::registered(tick.registry_target), true) != detail::BlockJob::none;
 }
 
 bool is_passive_spawner(BlockState state) noexcept {
