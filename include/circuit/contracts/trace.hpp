@@ -1052,6 +1052,7 @@ inline constexpr auto coded_mask = 31U << 20;
 enum class Environment : std::uint8_t {
     drown = 1, in_wall = 2, cactus = 3, hot_floor = 4,
     in_fire = 5, campfire = 6, freeze = 7, sweet_berry_bush = 8, lightning_bolt = 9, starve = 10, dry_out = 11,
+    generic = 12,
 };
 [[nodiscard]] constexpr std::uint32_t environment_flags(Environment source) noexcept {
     return static_cast<std::uint32_t>(source) << 14;
@@ -1125,7 +1126,7 @@ inline constexpr std::uint32_t variant_guard = zombie | drowned | zombified_pigl
                             creeper | creeper_silent | undead_silent;
     const auto cause = (static_cast<std::uint32_t>(c) & ~actors) >> 14;
     const auto source = c & (wither | instant_damage);
-    if (next == TraceKind::animal_environment_hurt) return !source && cause >= 1 && (cause <= 9 || (cause == 10 && vex));
+    if (next == TraceKind::animal_environment_hurt) return !source && cause >= 1 && (cause <= 9 || (cause == 10 && vex) || cause == 12);
     if (cause) return false;
     if (next == TraceKind::animal_magic_hurt) return source != (wither | instant_damage);
     return !source && (next == TraceKind::animal_arrow_burn || next == TraceKind::animal_lava_hurt ||

@@ -2,6 +2,8 @@
 #pragma once
 #include <circuit/contracts/trace.hpp>
 #include <circuit/gameplay/context.hpp>
+#include <optional>
+#include <string_view>
 
 namespace circuit::gameplay::animal {
 
@@ -33,5 +35,18 @@ void hit_environment(RuleContext&, contracts::EntityId, contracts::animal_arrow_
 void burn_creature(RuleContext&, contracts::EntityId);
 void lava_hurt(RuleContext&, contracts::EntityId);
 void conduit_hit(RuleContext&, contracts::EntityId);
+
+// A wound that a command asks for by its damage type, with no source.
+struct NamedWound {
+    contracts::TraceKind kind;
+    std::uint32_t source{};
+    bool heat{};
+};
+[[nodiscard]] std::optional<NamedWound> named_wound(std::string_view damage_type) noexcept;
+// Creatures with health. Vehicles, items and stands follow other rules.
+[[nodiscard]] bool woundable(const Entity&) noexcept;
+// Whether the wound would land now. Nothing changes.
+[[nodiscard]] bool vulnerable(RuleContext&, const Entity&, const NamedWound&, float amount);
+void wound(RuleContext&, contracts::EntityId, const NamedWound&, float amount);
 
 } // namespace circuit::gameplay::animal

@@ -273,6 +273,55 @@ void detach(RuleContext& ctx, PlayerKey player, bool dismount) {
     ctx.player(player).avatar->vehicle = {};
 }
 
+namespace {
+std::optional<std::size_t> free_seat(const Entity* hull) {
+    if (!hull || !hull->is_vehicle() || hull->returns) return {};
+    const bool rail = hull->kind == EntityKind::minecart;
+    if (rail && hull->minecart().load.type() != CartType::passenger) return {};
+    const auto& ride = hull->vehicle_ride().read();
+    const std::size_t index = ride.seats[0].occupied();
+    if (ride.seats[index].occupied() || (index && (rail || hull->boat().chest()))) return {};
+    return index;
+}
+} // namespace
+
+Plan seat_user(RuleContext& ctx, EntityId id, PlayerKey key) {
+    const auto* hull = ctx.peek_entity(id);
+    const auto index = free_seat(hull);
+    if (!index || rider_feet(*hull).y < -4096 || rider_feet(*hull).y > 4096) return std::unexpected(ErrorCode::not_usable);
+    return [&ctx, id, key, index = *index] {
+        auto& boat = *ctx.entity(id);
+        auto& actor = *ctx.player(key).avatar;
+        actor.clear_motion();
+        actor.vehicle = id;
+        boat.vehicle_ride().edit().seats[index].player = key;
+        sync(ctx, boat);
+        ctx.record(TraceKind::boat_board, block_of(boat.position), id.value, key.hi, key.lo);
+    };
+}
+
+Plan seat_creature(RuleContext& ctx, EntityId id, EntityId creature) {
+    const auto* hull = ctx.peek_entity(id);
+    const auto* body = ctx.peek_entity(creature);
+    const auto index = free_seat(hull);
+    if (!index || !body || body->returns || body->leash() || !can_carry(*body, hull->kind == EntityKind::minecart))
+        return std::unexpected(ErrorCode::not_usable);
+    return [&ctx, id, creature, index = *index] {
+        auto& boat = *ctx.entity(id);
+        boat.vehicle_ride().edit().seats[index].creature = creature;
+        ctx.bind_vehicle(creature, id);
+        ctx.record(TraceKind::boat_pickup, block_of(boat.position), id.value, creature.value);
+        follow(ctx, creature);
+    };
+}
+
+void leave_seat(RuleContext& ctx, EntityId creature) {
+    auto* hull = ctx.entity(ctx.vehicle_of(creature));
+    if (!hull) return;
+    if (hull->is_vehicle()) unseat(ctx, *hull, hull->vehicle_ride().read().seats[0].creature == creature ? 0 : 1, true);
+    else removed(ctx, creature);
+}
+
 void removed(RuleContext& ctx, EntityId id) {
     if (const auto* e = ctx.peek_entity(id); e && e->is_vehicle()) {
         if (!e->vehicle_ride().read().seats[0].occupied()) return;

@@ -45,6 +45,7 @@ bool detail::world_changed(const gameplay::WorldDump& before, const gameplay::Wo
     return before.day_time != after.day_time || before.weather != after.weather || before.difficulty != after.difficulty
         || before.spawn_monsters != after.spawn_monsters
         || before.traders != after.traders
+        || before.schedule != after.schedule
         || before.insomnia_delay != after.insomnia_delay
         || before.patrol_delay != after.patrol_delay
         || before.raids != after.raids

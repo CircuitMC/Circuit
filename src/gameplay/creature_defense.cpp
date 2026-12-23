@@ -76,6 +76,7 @@ std::string_view environment(TraceKind kind, std::uint32_t source) {
     case lightning_bolt: return "minecraft:lightning_bolt";
     case starve: return "minecraft:starve";
     case dry_out: return "minecraft:dry_out";
+    case generic: return "minecraft:generic";
     }
     return {};
 }

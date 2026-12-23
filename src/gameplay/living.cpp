@@ -61,6 +61,38 @@ constexpr DamageType types[] = {
     {{}, true, true, false},             // wither skull
     {{}, true, true, false},             // mob projectile
     {{}, false, true, false},            // guardian indirect magic
+    {{}, false, true, false},            // generic
+    {{}, false, true, false},            // cramming
+    {"fireDamage", true, true, true},    // campfire
+    {{}, false, true, false},            // outside the border
+    {{}, true, true, false},             // drying out
+    {"fallDamage", false, true, false},   // stalagmite
+    {{}, true, true, false},             // falling anvil
+    {{}, true, true, false},             // falling block
+    {{}, true, true, false},             // falling stalactite
+    {{}, true, true, false},             // sting
+    {{}, true, true, false},             // thrown
+    {{}, true, true, false},             // mace smash
+    {{}, true, true, false}, // arrow without a source
+    {{}, true, true, false}, // bad respawn point without a source
+    {{}, false, true, false}, // dragon breath without a source
+    {"fallDamage", false, true, false}, // ender pearl without a source
+    {{}, true, true, false}, // explosion without a source
+    {"fireDamage", true, true, true}, // fireball without a source
+    {{}, true, true, false}, // fireworks without a source
+    {{}, false, true, false}, // indirect magic without a source
+    {{}, true, true, false}, // mob attack without a source
+    {{}, true, true, false}, // mob attack no aggro without a source
+    {{}, true, true, false}, // mob projectile without a source
+    {{}, true, true, false}, // player attack without a source
+    {{}, true, true, false}, // player explosion without a source
+    {{}, false, true, false}, // sonic boom without a source
+    {{}, true, true, false}, // spit without a source
+    {{}, true, true, false}, // thorns without a source
+    {{}, true, true, false}, // trident without a source
+    {"fireDamage", true, true, true}, // unattributed fireball without a source
+    {{}, true, true, false}, // wind charge without a source
+    {{}, true, true, false}, // wither skull without a source
 };
 static_assert(std::size(types) == harm_count);
 
@@ -302,7 +334,7 @@ Hit hurt(LivingState& s, Harm harm, float amount, const Equipment& items, Defens
             applied = damage::after_resistance(applied, *level);
             resisted = previous - applied;
         }
-        if (harm != Harm::sonic_boom) applied = damage::after_enchantments(applied, defense.protection);
+        if (harm != Harm::sonic_boom && harm != Harm::bare_sonic_boom) applied = damage::after_enchantments(applied, defense.protection);
     }
     const float absorbed = std::min(s.absorption, applied);
     s.absorption -= absorbed;
