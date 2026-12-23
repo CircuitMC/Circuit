@@ -139,20 +139,24 @@ With `player-rules=v15` and local commands, players, functions and command block
 | `tag` | At most 1,024 tags for each entity, as on official servers. Tags survive unloading, travel and restarts. |
 | `random` | Named sequences keep their state in the world. |
 | `schedule` | At most 4,096 pending functions, with names of at most 256 bytes. |
-| `ride` | Boats, minecarts and mounts that Circuit's players can already use. |
+| `ride` | Players on boats, minecarts, pigs and other mounts, and creatures in minecarts. Other pairs, such as a pig on a pig, answer "Not supported for this target". |
 | `enchant` | Players and creatures with a main hand item. |
-| `damage` | A subset of creature types. |
+| `damage` | Every damage type, for players and creatures. Armor stands, items and vehicles cannot be damaged. Players are not pushed. |
 | `clone` | Both areas must be loaded and fit the block budget of a command. Pending block ticks are not copied. |
 | `fillbiome` | At most 256 biomes in a filter. Flat worlds with the fixed plains habitat refuse it. |
-| `spreadplayers` | Loaded columns only. |
+| `spreadplayers` | Loaded columns only, and other entities stay in their dimension. |
+| `setblock`, `fill` | Every state, mode and filter, with `strict` on 1.21.8. Contents such as chest items or sign text are refused, except the data of command blocks and comparators. |
+| `tp`, `rotate` | Players and other entities. Other entities need loaded chunks and stay in their dimension. |
 
 `debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players and not inside `execute` or functions. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. `debug function`, `place feature`, `place jigsaw`, `place structure`, `reload`, `datapack`, `test`, `worldborder` and `item modify` are not available. The server leaves them out of the command list.
 
-Target selectors accept all options of the target version. A predicate option supports entity property conditions on the type and combinations of them. Text components in `tellraw` and `title` can contain selectors, scores and NBT.
+Target selectors accept all options of the target version. A predicate option supports entity property conditions on the type and combinations of them. Text components in `tellraw` and `title` can contain selectors, scores and NBT. In names of teams, objectives and boss bars they cannot, and `show_item` and `show_entity` hover events are not available in typed text.
+
+A player's function is planned as a whole when it is called. A line that depends on entities or results that an earlier line changes is refused, for example `kill @e[type=pig]` after `summon pig`. Functions that a command block calls directly and scheduled functions run line by line and have no such limit.
 
 A command block or command minecart accepts up to 32,767 characters, and at most 65,535 bytes of the encoding that world files use. A command of three-byte letters is limited to 21,845 of them. The editor reports a longer one and keeps the previous command. The official servers accept it and fail later, when they save it or show it in chat.
 
-The client receives the command list for its permission level and can request suggestions for arguments. After a successful change, the other operators see the reply in gray. `sendCommandFeedback=false` hides replies, and `commandBlockOutput=false` hides those of command blocks. Command blocks currently report changes to blocks, biomes, the clock, the weather, game rules and scheduled functions.
+The client receives the command list for its permission level and can request suggestions for arguments. After a successful change, the other operators see the reply in gray. `sendCommandFeedback=false` hides replies, and `commandBlockOutput=false` hides those of command blocks. Command blocks currently report changes to blocks, biomes, the clock, the weather, game rules, scheduled functions and the functions they call. A command block that calls a function counts a success only if the function ends with `return` and a value.
 
 ### Conditions in local commands and functions
 
