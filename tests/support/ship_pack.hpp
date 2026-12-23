@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/gameplay/structure_program.hpp>
 #include "jigsaw_pack.hpp"
 #include "../../src/server/density_preset.hpp"
 #include "../../src/server/structure_ship.hpp"
@@ -118,6 +119,14 @@ inline auto make(const DensityPack& pack, const VersionBundle& bundle, bool enab
 }
 
 inline std::optional<ColumnStructures> empty(ChunkPos) { return {}; }
+// Finishes a pending column that knows only its own structures.
+inline auto resume(const gameplay::StructureProgram& program, ChunkPos owner,
+                   const gameplay::PendingStructureColumn& stage) {
+    return program.resume(owner, stage, [&](ChunkPos pos) -> std::optional<ColumnStructures> {
+        if (pos == owner) return stage.structures();
+        return {};
+    });
+}
 
 inline int y(const ColumnStructures& index) {
     const auto* frame = index.start("lab:frame");

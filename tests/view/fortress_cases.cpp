@@ -47,7 +47,7 @@ CIRCUIT_TEST("ocean monument topology, sponge seams and elder owners follow the 
         const auto source=field->structures();
         auto upper=field->column({-1,-1});
         const auto outside=source->column({-1,-1},empty).value();
-        const auto start=source->resume({},outside.origins.at({}),empty).value();
+        const auto start=ship_sample::resume(*source, {}, outside.origins.at({})).value();
         const auto& part=start.index.start("lab:frame")->pieces.front();
         require(part.id=="minecraft:omb" && part.orientation==0 && part.box.low==BlockPos{-29,39,-29} &&
                 part.box.high==BlockPos{28,61,28},"single monument envelope");
@@ -81,7 +81,10 @@ CIRCUIT_TEST("ocean monument topology, sponge seams and elder owners follow the 
         pack.files[tag]=R"({"replace":true,"values":["minecraft:plains"]})";
         pack.save();
         const auto veto=ship_sample::make(pack,bundle).value();
-        require(!veto->structures()->initial({}).value().structures().start("lab:frame"),"disallowed coast vetoes start");
+        // A column where nothing starts has no first stage to save.
+        const auto vetoed=veto->structures()->initial({});
+        require(!vetoed && vetoed.error()=="expected a structure origin" &&
+                veto->structures()->column({-1,-1},empty).value().origins.empty(),"disallowed coast vetoes start");
     }
 }
 
@@ -103,7 +106,7 @@ CIRCUIT_TEST("temple markers settle to the surveyed floor and own each undergrou
         require(record && record->pieces.front().box.low.y==64 &&
                 record->pieces.front().id==(jungle ? "minecraft:tejp" : "minecraft:tedp"),"unsettled start");
         const auto prior=field->column({1,0});
-        const auto active=source->resume({},origin,empty).value();
+        const auto active=ship_sample::resume(*source, {}, origin).value();
         const auto& piece=active.index.start("lab:frame")->pieces.front();
         require(piece.orientation==0 && piece.box.low.y==(jungle ? 96 : 94) &&
                 marker(active.index,0,jungle ? "placedTrap2" : "hasPlacedChest3"),"settled start");
@@ -182,7 +185,7 @@ CIRCUIT_TEST("mineshaft passages, supports and loot devices use a stable owner")
         require(marker(marked,18,"hps") && !marker(marked,28,"hps"),"advance only the installed cage");
         require(!index.settle_devices(bundle,{{"lab:frame",{18}}},{-2,2}) &&
                 !marked.settle_devices(bundle,{{"lab:frame",{18}}},tile),"edge and repeat do not place a second cage");
-        const auto resumed = source->resume({},first.origins.at(ChunkPos{}),empty).value();
+        const auto resumed = ship_sample::resume(*source, {}, first.origins.at(ChunkPos{})).value();
         require(marker(resumed.index,18,"hps") && field->column(tile)==near,"edge-first continuation");
         const auto cars = field->initial_entities({0,-1});
         require(std::ranges::any_of(cars,[](const auto& e) {
@@ -252,7 +255,7 @@ CIRCUIT_TEST("stronghold branches and room devices retain their source column ac
         const auto first = index.settle_devices(version,{{"lab:frame",{5}}},{-1,1}).value();
         require(marker(first,5,"Chest") && !first.settle_devices(version,{{"lab:frame",{5}}},{-1,1}) &&
                 !index.settle_devices(version,{{"lab:frame",{13}}},{-3,1}),"opposite chest flag and exact tile");
-        const auto after = source->resume({},split.origins.at(ChunkPos{}),empty).value();
+        const auto after = ship_sample::resume(*source, {}, split.origins.at(ChunkPos{})).value();
         require(marker(after.index,13,"Mob") && field->column(tile)==cells,"edge-first restore");
     }
 }
@@ -296,7 +299,7 @@ CIRCUIT_TEST("a seed 543209 fortress has two blaze galleries and six sealed ches
         const auto& owner = split.origins.at(ChunkPos{});
         require(!marker(index,2,"Mob") && marker(owner.structures(),2,"Mob") &&
                 marker(owner.structures(),11,"Chest"),"only the device in the requested column advanced");
-        const auto resumed = source->resume({},owner,empty).value();
+        const auto resumed = ship_sample::resume(*source, {}, owner).value();
         const auto owner_first = source->column({},empty).value();
         const auto lookup = [&](ChunkPos p) -> std::optional<ColumnStructures> {
             if (p==ChunkPos{}) return owner_first.index;

@@ -45,7 +45,7 @@ CIRCUIT_TEST("igloo rotation and cellar depth share the front step while the tem
             const auto& before = igloo(origin.structures()).pieces;
             require(std::ssize(before) == count && before.back().box.low.y == 90 &&
                     before.front().box.low.y == 90 - count*3, "unplaced marker ranges");
-            const auto placed = pass->resume(key,origin,empty).value();
+            const auto placed = ship_sample::resume(*pass, key, origin).value();
             const auto& after = igloo(placed.index).pieces;
             require(after.size() == before.size() && placed.writes.empty(), "no late decoration pass");
             for (std::size_t k = 0; k < before.size(); ++k)
@@ -93,7 +93,7 @@ CIRCUIT_TEST("a neighbouring igloo slice settles only the sections reaching that
         const auto boxes = world->initial_blocks(edge,world->column(edge));
         require(boxes.at({-34,27,7}).loot.seed == -819588315434170042LL, "the adjacent stream owns the chest");
         const auto expected = pass->column(owner, empty).value().index;
-        const auto resumed = pass->resume(owner,partial,empty).value();
+        const auto resumed = ship_sample::resume(*pass, owner, partial).value();
         require(resumed.index == expected, "the complete index is independent of the first slice");
         const auto initial = pass->initial(owner).value();
         const auto lookup = [&](ChunkPos p) -> std::optional<ColumnStructures> {

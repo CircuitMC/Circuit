@@ -39,7 +39,7 @@ CIRCUIT_TEST("hut pieces move to the mean surface and select the two population 
             const auto origin = pass->initial(key).value();
             const auto& before = cabin(origin.structures());
             require(before.box.low.y == 64 && before.orientation == o, "initial marker and orientation");
-            const auto placed = pass->resume(key,origin,empty).value();
+            const auto placed = ship_sample::resume(*pass, key, origin).value();
             const auto& box = cabin(placed.index).box;
             require(box == StructureBox{{-32,y,rows[o]*16},
                 {-32+(o&1 ? 8 : 6), y+6, rows[o]*16+(o&1 ? 6 : 8)}}, "saved inclusive footprint");

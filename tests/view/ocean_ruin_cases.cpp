@@ -41,7 +41,7 @@ CIRCUIT_TEST("ocean ruins resolve observed satellite rotations, three cold layer
         require(!owner.structures().settle_ruins(bundle, {{"lab:frame",wrong}}), "impossible floor");
         wrong.front() = 57;
         const auto forged = owner.structures().settle_ruins(bundle, {{"lab:frame",wrong}}).value();
-        require(!plans->resume(reef::owner, owner.with_index(bundle, forged).value(), ship::empty),
+        require(!ship_sample::resume(*plans, reef::owner, owner.with_index(bundle, forged).value()),
                 "an internally valid record must also agree with the original terrain");
     }
 }
