@@ -8,12 +8,12 @@ namespace circuit::server::signed_chat {
 using protocol::CodecError;
 
 std::optional<Chain> Chain::start(const auth::ChatTrust& roots, protocol::Uuid owner, Profile profile,
-                                  std::int64_t now_ms, auth::ChatTrust::Clock::time_point now) {
+                                  std::int64_t now_ms) {
     if (profile.expires_ms <= now_ms || profile.public_key.empty() || profile.public_key.size() > 4096 ||
         profile.certificate.empty() || profile.certificate.size() > 4096) return {};
     protocol::Writer certificate;
     certificate.uuid(owner).i64(profile.expires_ms).raw(profile.public_key);
-    if (!roots.certificate(certificate.bytes(), profile.certificate, now)) return {};
+    if (!roots.certificate(certificate.bytes(), profile.certificate)) return {};
     auto key = auth::ChatKey::player(profile.public_key);
     if (!key) return {};
     return Chain(owner, std::move(profile), std::move(*key));

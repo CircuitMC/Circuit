@@ -2,7 +2,7 @@
 
 Circuit can run a local, single-threaded simulation for Java Edition 1.21.4 or 1.21.8. Each process serves one version. Offline login accepts unverified identities. Keep the server on loopback or an isolated test network.
 
-The default login mode checks player sessions with the official session service over HTTPS. The server also reads the official player certificate directory over HTTPS after successful verification, sharing the result across logins for one hour. The server needs working DNS, trusted system certificates and outbound HTTPS for this mode. A failed lookup denies login. Use `--online` to override an offline configuration file. Account verification does not establish a signed chat session.
+The default login mode checks player sessions with the official session service over HTTPS. The server also reads the official player certificate directory over HTTPS after successful verification, sharing the result across logins for one hour. Connected players may renew their chat keys later than that: the last directory a login read stays in force until the next one replaces it. The server needs working DNS, trusted system certificates and outbound HTTPS for this mode. A failed lookup denies login. Use `--online` to override an offline configuration file. Account verification does not establish a signed chat session.
 
 The examples below use `--offline` for isolated tests. Keep verified and offline saves separate because the same name can correspond to different player UUIDs.
 

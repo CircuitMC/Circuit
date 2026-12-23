@@ -34,8 +34,7 @@ void Sessions::update_chat_key(Player& player, protocol::Reader& fields, net::Ou
     if (profile && previous && *profile == *previous) return;
     if (profile && client.conversation && config_.chat_trust &&
         (!previous || profile->expires_ms >= previous->expires_ms)) {
-        auto chain = Chain::start(*config_.chat_trust, player.profile.uuid, std::move(*profile), epoch_ms(),
-                                  auth::ChatTrust::Clock::now());
+        auto chain = Chain::start(*config_.chat_trust, player.profile.uuid, std::move(*profile), epoch_ms());
         if (chain) {
             previous = std::make_shared<Profile>(chain->profile());
             client.conversation->chain = std::move(chain);
