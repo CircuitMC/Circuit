@@ -1380,9 +1380,6 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
     const bool capture = std::ranges::any_of(step.modifiers, [](const Modifier& modifier) {
         return store_modifier(modifier) || std::holds_alternative<ReturnRun>(modifier);
     });
-    if (args.front() != "function" && args.front() != "scoreboard" && args.front() != "time" && args.front() != "weather" &&
-        args.front() != "setblock" && args.front() != "fill" && capture)
-        return std::unexpected("this command has no predictable result during admission");
     if (args.front() == "summon") {
         if (!bundle.rules || bundle.rules->id != portal_rules ||
             (args.size() != 2 && args.size() < 5) || args[1].empty())
@@ -1433,6 +1430,8 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             return std::unexpected("expected a valid scoreboard statement");
         step.action = ScoreLine{std::string(tail)};
     } else if (args.front() == "place") {
+        // Every other command below delivers its result to the frame.
+        if (capture) return std::unexpected("this command has no predictable result during admission");
         const auto op = parse_template(args, bundle, models);
         if (!op) return std::unexpected(op.error());
         step.action = *op;
