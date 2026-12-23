@@ -148,6 +148,27 @@ CIRCUIT_TEST("milk posture advances on separate frozen prefixes even without a s
     }
 }
 
+// Both official releases, 40 frozen pairs: only a turn that ends between the
+// uses separates the outcomes, not the time between them. The eyes of a use
+// are the ones the last turn left.
+CIRCUIT_TEST("a turn that ends between two uses decides which posture the second one has") {
+    for (auto version : releases) for (bool first_low : {false, true}) for (bool boundary : {false, true}) {
+        Host h(version, player_rules);
+        const auto id = prepare(h, edge_cow, 16);
+        key(h, true);
+        h.tick();
+        use(h, id, first_low);
+        h.input(h.play("client_tick_end").take());
+        if (boundary) prefix(h);
+        use(h, id, true);
+        h.tick();
+        const auto slots = h.engine->player(player)->slots;
+        const bool stood = boundary && !first_low;
+        require(slots[36] == ItemStack{items::bucket, static_cast<std::uint8_t>(stood ? 15 : 14)} && slots[37] == milk &&
+                (stood ? slots[38].empty() : slots[38] == milk), "one bucket less when the player stood up in between");
+    }
+}
+
 CIRCUIT_TEST("milk rejects retired identities, immature animals, spectators and other species") {
     for (auto version : releases) {
         Host h(version, player_rules);
