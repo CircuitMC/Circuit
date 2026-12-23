@@ -1120,6 +1120,8 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
                 args = args.subspan(4);
                 continue;
             }
+            if (error && args.front() != "if" && args.front() != "unless")
+                error->failure = CommandFailure{"command.unknown.argument", {}, static_cast<std::size_t>(args.front().data() - text.data())};
             if (args.size() < 3 || (args.front() != "if" && args.front() != "unless"))
                 return std::unexpected("expected as, at, in, positioned, align, rotated, anchored, facing, if, unless or run");
             Condition condition;
@@ -1550,7 +1552,8 @@ bool CommandSource::entity_reads_ready(const CommandQueue& commands) const {
     return settled && commands.next_admission() >= *settled &&
            commands.next_admission() - *settled == commands.size() &&
            commands.all_pending([](auto, const auto& body, auto) {
-               return std::holds_alternative<contracts::CommandStorage>(body);
+               // Recipe books hold no entities.
+               return std::holds_alternative<contracts::CommandStorage>(body) || std::holds_alternative<contracts::KnowRecipes>(body);
            });
 }
 
@@ -2018,6 +2021,9 @@ struct Plan {
 
     static bool actor_target(const Frame& frame, std::string_view token) {
         if (self_selector(token)) return frame.entity || !valid_player_selector(token, false);
+        // Tags, distances and the like also match other entities.
+        if ((token.starts_with("@e") || token.starts_with("@n")) && !token.contains("type=player") &&
+            !token.contains("type=minecraft:player")) return true;
         if (token.starts_with('@')) return !valid_player_selector(token, true);
         return selector::loose_uuid(token).has_value();
     }
@@ -2065,8 +2071,10 @@ struct Plan {
         const bool own = self_selector(token) && self && !self->id.value;
         if (!entities_ready) entities_ready = source.entity_reads_ready(queue);
         if (frame.uncertain || (!own && (!source.read_entity || !*entities_ready || entities_stale ||
-            (!frame.exact && (!caller() || !caller()->positioned)))))
+            (!frame.exact && (!caller() || !caller()->positioned))))) {
+            if (source.item_error) source.item_error->pending = !frame.uncertain && !entities_stale && source.read_entity;
             return std::unexpected("A settled entity source is required.");
+        }
         const auto* tables = protocol::ContentTables::for_protocol(source.bundle.protocol);
         if (!tables) return std::unexpected("Unknown entity registry.");
         if (const auto uuid = selector::loose_uuid(token)) {
@@ -2381,6 +2389,7 @@ struct Plan {
             if (root) apply_container_variant(*root, *state);
         } else {
             if (!entities_ready) entities_ready = source.entity_reads_ready(queue);
+            if (source.item_error) source.item_error->pending = !*entities_ready;
             if (!*entities_ready || report.writes != slot_writes + block_data_writes)
                 return std::unexpected("Entity changes may be pending. Retry after a complete tick.");
             Actors selected;
@@ -2945,6 +2954,7 @@ struct Plan {
         // rights and projectile origins do not satisfy "on owner".
         if (relation == Relation::owner || (!frame.entity && relation != Relation::attacker)) return false;
         if (!entities_ready) entities_ready = source.entity_reads_ready(queue);
+        if (source.item_error) source.item_error->pending = source.read_entity && !*entities_ready;
         if (!source.read_entity || !*entities_ready || entities_stale || !target_budget)
             return std::unexpected("A settled entity source is required.");
         --target_budget;
@@ -3253,7 +3263,16 @@ struct Plan {
             group.entries.push_back(ScoreMutation{ScoreMutation::Set{key, result}});
         const auto staged = stage_score(group, false, true);
         if (!staged) return std::unexpected(staged.error());
-        if (!*staged) return std::unexpected("Score destination no longer available.");
+        if (!*staged) {
+            const auto board = read_board();
+            const auto blocked = [&](const ScoreKey& key) {
+                const auto found = (**board).objectives().find(key.objective());
+                return found != (**board).objectives().end() && readonly_score(found->second.settings.criterion);
+            };
+            if (source.spoken && source.item_error && board && std::ranges::any_of(output.keys, blocked))
+                source.item_error->failure = CommandFailure{"command.failed", {"Cannot modify read-only score"}};
+            return std::unexpected("Score destination no longer available.");
+        }
         return {};
     }
 
@@ -4581,10 +4600,10 @@ struct Plan {
                 op.targets.push_back({body.id, body.uuid.high, body.uuid.low, body.dimension});
                 if (looking) {
                     const auto from = turn ? source.engine.entity(body.dimension, body.id)->position : *op.to;
-                    const auto [yaw, pitch] = geometry::facing_angles(from, base.look->point);
+                    const auto [yaw, pitch] = geometry::body_facing(from, base.look->point);
                     op.looks.push_back({yaw, pitch});
                 } else if (turn || destination || args.size() > rotation)
-                    op.looks.push_back({std::fmod(base.yaw, 360.f), std::clamp(base.pitch, -90.f, 90.f)});
+                    op.looks.push_back({turn ? std::fmod(base.yaw, 360.f) : wrap(base.yaw), std::clamp(base.pitch, -90.f, 90.f)});
             }
             StoredPlacement job;
             job.from = job.to = block_of(origin(frame));
@@ -4614,8 +4633,8 @@ struct Plan {
             const auto target = turn ? current->dimension : level;
             auto inventory = inventory_for(*current);
             if (!inventory) return std::unexpected(inventory.error());
+            report.travels |= target != current->dimension; // queueing moves the projected player
             if (!queue_body(target, op)) return std::unexpected("Too many movement admissions.");
-            report.travels |= target != current->dimension;
             ++slot_writes;
             ++count;
             if (op.mode == Mode::rotate) continue;
@@ -4952,7 +4971,15 @@ struct Plan {
             if (!source.sender.allowed || !source.summon_wire || frame.uncertain ||
                 report.writes >= max_writes)
                 return std::unexpected("Summoning needs an authorized, settled v15 frame.");
-            auto built = prepare_summon(source.bundle, *source.summon_wire, summon->text, frame.level, origin(frame));
+            auto text = summon->text;
+            if (const auto words = command_words(text); words.size() > 4 && words[2].starts_with('^')) {
+                const auto point = exact_point({std::string(words[2]), std::string(words[3]), std::string(words[4])}, frame);
+                if (!point) return std::unexpected("The direction of the execution source is unknown.");
+                const auto from = static_cast<std::size_t>(words[2].data() - text.data());
+                const auto to = static_cast<std::size_t>(words[4].data() + words[4].size() - text.data());
+                text.replace(from, to - from, std::format("{:.17f} {:.17f} {:.17f}", point->x, point->y, point->z));
+            }
+            auto built = prepare_summon(source.bundle, *source.summon_wire, text, frame.level, origin(frame));
             if (!built.body || !supports_extension({0, *built.body, frame.level}, portal_rules, source.bundle.id)) {
                 if (frame.capturing()) return deliver(frame, false, 0);
                 return std::unexpected("Invalid summon.");
@@ -5221,6 +5248,8 @@ std::expected<CommandReport, std::string> Functions::execute(
                           !((words.front() == "team" || words.front() == "trigger") && source.sender.allowed && source.scores) &&
                           !(words.front() == "data" && words.size() >= 6 && words[2] == "block" &&
                             words[1] != "get" && source.sender.allowed && source.read_block) &&
+                          !(source.sender.allowed && source.read_entity && source.spoken && words.front() == "data" &&
+                            words.size() >= 4 && words[1] == "get" && words[2] == "entity") &&
                           !(source.sender.allowed && source.read_entity &&
                             (words.front() == "scoreboard" || (source.allow_kill && words.front() == "kill") ||
                              (source.allow_effects && words.front() == "effect"))) &&

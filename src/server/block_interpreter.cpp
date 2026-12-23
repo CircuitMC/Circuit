@@ -154,10 +154,10 @@ std::string component_json(const Tag& value) {
     case TagType::compound:
         if (value.keys().size() == 1 && value.keys().front().empty()) return component_json(value.items().front());
         // Content comes first, then the parts, then the style with the color last.
-        for (const int part : {0, 1, 2, 3})
+        for (const int part : {0, 1, 2, 3, 4})
             for (std::size_t i = 0; i < value.keys().size(); ++i) {
                 const auto& key = value.keys()[i];
-                if (part != (key == "text" || key == "translate" || key == "with" ? 0 : key == "extra" ? 1 : key == "color" ? 3 : 2)) continue;
+                if (part != (key == "text" || key == "translate" ? 0 : key == "with" ? 1 : key == "extra" ? 2 : key == "color" ? 4 : 3)) continue;
                 out += (out.empty() ? "" : ",") + quoted(key) + ":" + component_json(value.items()[i]);
             }
         return "{" + out + "}";
@@ -618,9 +618,12 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
             if (command->operation) {
                 // Replies that name an entity need the view's labels.
                 const auto& operation = *command->operation;
-                if (std::holds_alternative<CloneAction>(operation) || std::holds_alternative<FillBiome>(operation) ||
+                if (std::holds_alternative<CloneAction>(operation) || std::holds_alternative<FillBlocks>(operation) || std::holds_alternative<FillBiome>(operation) ||
                     std::holds_alternative<ScheduleFunction>(operation) || std::holds_alternative<ClearSchedule>(operation))
                     if (const auto label = operation_reply(operation, *result, {}, modern)) report(*label);
+                // A drawn value is for the block alone.
+                if (const auto* draw = std::get_if<RandomAction>(&operation); draw && draw->kind == RandomAction::Kind::value && !quiet)
+                    last = operation_reply(operation, *result, {}, modern);
             } else if (!command->effect && command->actors.empty() && !command->summon && !command->loot) {
                 report(command->fill ? numbered("commands.fill.success", {result->value(false)}, modern)
                                      : numbered("commands.setblock.success", {command->from.x, command->from.y, command->from.z}, modern));

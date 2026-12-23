@@ -251,9 +251,29 @@ void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::
     actions_.emplace(*admission, std::move(action));
 }
 
+void Sessions::resume_commands(const runtime::Engine& engine, net::Outbox& out) {
+    for (auto& command : std::exchange(waiting_commands_, {})) {
+        const auto sender = players_.find(command.sender);
+        if (sender == players_.end()) continue;
+        // An earlier one of the same sender can wait again.
+        const auto blocked = std::ranges::contains(waiting_commands_, command.sender, &WaitingCommand::sender);
+        if (blocked) {
+            waiting_commands_.push_back(std::move(command));
+            continue;
+        }
+        const std::string_view line = command.text;
+        if (permission(sender->second) < server::access::required(line.substr(0, line.find(' ')))) continue;
+        resuming_ = command.turns;
+        auto told = echo(command.sender, out);
+        local_command(sender->second, command.text, told, engine);
+        resuming_.reset();
+    }
+}
+
 std::uint64_t Sessions::process(net::Inbox& inbox, net::Outbox& out, const runtime::Engine& engine,
                                 const Dispatch& fallback, Clock::time_point now) {
     const Selecting selecting(selecting_, engine);
+    resume_commands(engine, out);
     const auto cutoff = consume(inbox, out, [&](std::uint64_t arrival, const Player& p, const server::Intent& intent) {
         handle(arrival, players_.at(p.id), intent, out, engine, fallback);
     }, now, &engine);

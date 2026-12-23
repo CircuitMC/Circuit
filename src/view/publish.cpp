@@ -1174,6 +1174,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         // out of the queue without becoming visible in the read engine.
         settled_admission_ = commands_.next_admission();
         weather(engine, out);
+        read_wounds(engine);
         if (avatars()) update_avatars(engine, out);
         else {
             for (auto& [id, c] : clients_) {

@@ -3691,17 +3691,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             break;
         }
         case command_wound: {
-            if ((e.a & 255) >= gameplay::harm_count) throw std::logic_error("invalid command wound");
-            auto& wound = command_wound_.emplace(CommandWound{e.key.root, static_cast<gameplay::Harm>(e.a & 255)});
-            if (const EntityId id{e.a >> 8}; id.value) {
-                for (std::uint8_t i = 0; i < dimension_count && !wound.attacker; ++i)
-                    if (const auto body = engine.entity(static_cast<DimensionId>(i), id); body && body->uuid == entity::Uuid{e.b, e.c}) {
-                        wound.attacker = data_entity_name(*body, tables_);
-                        if (wound.attacker && scores_)
-                            wound.attacker = entity_label(&scores_->board(), {e.b, e.c}, std::move(*wound.attacker));
-                    }
-            } else if (const auto who = online_.find({e.b, e.c}); who != online_.end())
-                wound.attacker = display_name(players_.at(who->second), bundle_.protocol == 772);
+            command_wound_ = wound_of(engine, e);
             break;
         }
         case command_effect:

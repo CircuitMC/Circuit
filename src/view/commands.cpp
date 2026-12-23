@@ -402,6 +402,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         function = "function " + name;
         text = function;
     }
+    if (!reward && !resuming_ && waiting_commands_.size() < max_waiting_commands &&
+        std::ranges::contains(waiting_commands_, sender.id, &WaitingCommand::sender)) {
+        waiting_commands_.push_back({sender.id, std::string(text)});
+        return;
+    }
     const Selecting selecting(selecting_, engine);
     // The dispatcher checks the caller against the required root permission.
     // Use complete tokens and never interpret an arbitrary target as the sender.
@@ -472,8 +477,15 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return give_command(sender, text, args, engine, out);
     const bool change_block = root == "data" && args.size() >= 6 && args[2] == "block" && args[1] != "get" &&
         scores_ && config_.command_help && data_commands(*config_.command_help) && bundle_.rules->id == portal_rules;
+    // The planner reads every option of a selector for entities.
+    const bool choose_entity = root == "data" && args.size() >= 4 && args[1] == "get" && args[2] == "entity" && scores_ &&
+        config_.command_help && operation_commands(*config_.command_help) && bundle_.rules->id == portal_rules &&
+        (args[3].starts_with("@e[") || args[3].starts_with("@n[")) && !args[3].contains("type=player") &&
+        !args[3].contains("type=minecraft:player") &&
+        std::ranges::any_of(std::array<std::string_view, 9>{"tag=", "nbt=", "team=", "scores=", "name=", "predicate=", "advancements=", "level=", "gamemode="},
+                            [&](auto option) { return args[3].contains(option); });
     if (config_.command_help && ((root == "item" && item_commands(*config_.command_help)) ||
-                                 (root == "data" && !change_block && data_commands(*config_.command_help))))
+                                 (root == "data" && !change_block && !choose_entity && data_commands(*config_.command_help))))
         return item_command(sender, text, args, engine, out);
     if (root == "attribute" && config_.command_help && attribute_commands(*config_.command_help))
         return attribute_command(sender, text, args, engine, out);
@@ -600,7 +612,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         if (!to || !within_border(*to)) return true;
         return n > 7 && args[facing] == "facing" && args[facing + 1] == "entity" && !one(args[facing + 2]);
     };
-    if (!args.empty() && (team || entity_status || general_movement() || entity_score || change_block || component || args.front() == "function" || args.front() == "execute" ||
+    if (!args.empty() && (team || entity_status || general_movement() || entity_score || change_block || choose_entity || component || args.front() == "function" || args.front() == "execute" ||
                           (scores_ && args.front() == "locate" && config_.command_help && locate_commands(*config_.command_help)) ||
                           (scores_ && args.front() == "return") ||
                           (operations && (server::operation_command(args.front()) || root == "setblock" || root == "fill")) ||
@@ -861,6 +873,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                                                request.mode == Mode::fork, std::move(request.function), std::move(labels)});
             }
         }
+        if (!result && item_error.pending && !reward && waiting_commands_.size() < max_waiting_commands &&
+            resuming_.value_or(0) < max_waiting_turns) {
+            waiting_commands_.push_back({sender.id, std::string(text), resuming_.value_or(0) + 1});
+            return;
+        }
         if (reward && !result) return;
         if (item_error.failure && !reward) {
             if (result && result->last_score)
@@ -1044,7 +1061,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         for (const auto& said : result->statements) {
             auto line = wire_.system_chat(command_feedback::statement(said, actor_name, bundle_.protocol == 772));
             // An advancement for the journey is announced first.
-            if (result->travels) late_lines_.emplace_back(sender.id, std::move(line));
+            if (result->travels) late_lines_.push_back({sender.id, std::move(line), 1}); // told a tick after the arrival
             else out.send(sender.id, std::move(line));
         }
         if (result->silent_return || !result->births.empty() || !result->statements.empty()) return;
@@ -1253,9 +1270,12 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             const auto name = [&](const BoundActor& actor) -> std::optional<protocol::nbt::Tag> {
                 return display_name(players_.at(online_.at({actor.high, actor.low})), bundle_.protocol == 772);
             };
-            out.send(sender.id, wire_.system_chat(command_feedback::statement(
+            auto line = wire_.system_chat(command_feedback::statement(
                 other ? server::action_reply::moved(moved, target(*other)) : server::action_reply::moved(moved, to),
-                name, bundle_.protocol == 772)));
+                name, bundle_.protocol == 772));
+            // As above for planned commands: after the news of the arrival.
+            if (execution_world != p.dimension) late_lines_.push_back({sender.id, std::move(line), 1});
+            else out.send(sender.id, std::move(line));
         };
         // Validate all inputs and reserve room for both ticket pairs, the
         // relocation and any immediate turn before changing view state.
@@ -1263,8 +1283,9 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         if (execution_world != p.dimension) {
             std::optional<std::pair<float, float>> angles;
             if (turn) angles.emplace(std::fmod(yaw, 360.f), std::clamp(pitch, -90.f, 90.f));
+            done();
             teleport_level(p, execution_world, to, angles, engine);
-            return done();
+            return;
         }
         const auto column = chunk_of(block_of(to));
         const bool turn_here = avatars() && turn && engine.column({p.dimension, column}).has_value();

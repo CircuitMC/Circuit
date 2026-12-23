@@ -201,6 +201,15 @@ Tag typed_arguments(std::string key, std::vector<Tag> arguments, bool modern) {
 }
 
 CommandError command_failure(const server::CommandFailure& failure, bool modern) {
+    if (failure.key == "command.failed") {
+        // An unexpected error of the official servers: its text is a hint.
+        auto text = translated(failure.key);
+        auto hover = Tag::compound();
+        hover.set("action", Tag::string("show_text"));
+        hover.set(modern ? "value" : "contents", Tag::string(std::get<std::string>(failure.arguments.front())));
+        text.set(modern ? "hover_event" : "hoverEvent", std::move(hover));
+        return {std::move(text), failure.cursor};
+    }
     std::vector<Tag> arguments;
     for (const auto& a : failure.arguments)
         arguments.push_back(std::visit([]<class T>(const T& v) {

@@ -49,9 +49,9 @@ std::string qualified(View id) { return id.contains(':') ? std::string(id) : "mi
 
 // Whether `text` or one of its words starts with `prefix`.
 bool matches(View prefix, View text) {
-    const auto whole = lower(text);
+    const auto whole = lower(text), start = lower(prefix);
     View rest = whole;
-    while (!rest.starts_with(prefix)) {
+    while (!rest.starts_with(start)) {
         const auto split = rest.find_first_of("_./");
         if (split == npos) return false;
         rest.remove_prefix(split + 1);
@@ -144,7 +144,7 @@ public:
         for (const auto child : tree_[place.node].children) {
             const auto& node = tree_[child];
             if (kind(node) == literal) {
-                if (View(node.name).starts_with(folded)) exact(place.start, {{node.name}});
+                if (lower(node.name).starts_with(folded)) exact(place.start, {{node.name}});
                 continue;
             }
             auto [offset, options] = list(node, rest, place.path);
@@ -218,6 +218,10 @@ private:
         bool failed{};
         for (const auto child : candidates) {
             const auto& node = tree_[child];
+            if (!allowed(path, child)) {
+                failed = true;
+                continue;
+            }
             const auto length = kind(node) == literal ? word.size() : measure(node, rest);
             if (length == npos || (length < rest.size() && rest[length] != ' ')) {
                 failed = true;
@@ -235,6 +239,26 @@ private:
         }
         if (best) return std::move(*best);
         return {id, pos, false, failed || candidates.empty() ? !children.empty() : false, std::move(path)};
+    }
+
+    // Whether the caller's own tree has the child behind these nodes. The
+    // official servers name commands a player may not use, but suggest
+    // nothing for their arguments.
+    bool allowed(const Path& path, std::int32_t child) const {
+        const auto own = source_.permitted;
+        if (own.empty()) return true;
+        std::int32_t at = 0;
+        const auto step = [&](const Node& wanted) {
+            for (const auto next : own[at].children)
+                if (own[next].name == wanted.name && kind(own[next]) == kind(wanted)) {
+                    at = own[next].redirect >= 0 ? own[next].redirect : next;
+                    return true;
+                }
+            return false;
+        };
+        for (const auto& [id, text] : path)
+            if (!step(tree_[id])) return false;
+        return step(tree_[child]);
     }
 
     static std::optional<double> number(View s) {
@@ -270,7 +294,7 @@ private:
 
     std::optional<View> block_id(View s, std::size_t& end) const {
         end = circuit::view::run(s, id_char);
-        if (!end || !source_.tables || !source_.tables->default_state(s.substr(0, end))) return {};
+        if (!end || !source_.tables || !source_.tables->default_state(qualified(s.substr(0, end)))) return {};
         return s.substr(0, end);
     }
 
@@ -746,8 +770,8 @@ private:
         const bool known = any || (tag ? source_.data && source_.data->packs && source_.data->packs->tag("item", qualified(id)) :
                                          !id.empty() && source_.tables && source_.tables->item_id(qualified(id)));
         if (!known) {
-            if (n < s.size()) return offer(0, {});
-            if (tag) return offer(1, filter_ids(tag_names("item"), id));
+            // Capitals end an id, but still find names.
+            if (tag) return n < s.size() ? offer(0, {}) : offer(1, filter_ids(tag_names("item"), id));
             auto hints = filter_ids(registry_names("item"), s);
             if (predicate && s.empty()) add(hints, of({"#", "*"}));
             return offer(0, std::move(hints));
@@ -885,7 +909,12 @@ private:
             if (asks) return at(plain(asked(node, command, path), s));
             [[fallthrough]];
         case entity: case score_holder: {
-            if (!s.starts_with('@')) return at(people(s));
+            if (!s.starts_with('@')) {
+                auto found = people(s);
+                if (!source_.selectors) std::erase_if(found, [](const Suggestion& hint) { return hint.text.starts_with('@'); });
+                return at(std::move(found));
+            }
+            if (!source_.selectors) return {};
             auto found = selector(s);
             return {found.start, std::move(found.hints)};
         }
@@ -919,6 +948,7 @@ private:
                 for (const auto name : protocol::detail::sound_table(source_.bundle.protocol)) names.push_back(qualified(name));
                 return at(filter_ids(std::move(names), s));
             }
+            if (command == "attribute") return {};
             if (command == "bossbar" || node.name == "id") return at(filter_ids(live(NameList::bossbars), s));
             if (command == "place") return at(filter_ids(registry_names("structure"), s));
             if (command == "random") return at(filter_ids(live(NameList::sequences), s));

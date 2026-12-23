@@ -2,9 +2,11 @@
 #include "sessions.hpp"
 #include "command_echo.hpp"
 #include "command_feedback.hpp"
+#include "data_command.hpp"
 #include "inventory_line.hpp"
 #include "operation_feedback.hpp"
 #include "../server/server_data.hpp"
+#include <algorithm>
 #include <stdexcept>
 
 namespace circuit::view {
@@ -42,16 +44,33 @@ void Sessions::placement_commit(const runtime::PlacementUpdate& update, net::Out
     // The chat tells of a death before the command that caused it reports.
     const auto user = [](const BoundActor& actor) { return !actor.id.value; };
     const auto* harm = command.operation ? std::get_if<DamageAction>(&*command.operation) : nullptr;
-    const bool deadly = harm ? user(harm->target) : !command.effect && std::ranges::any_of(command.actors, user);
+    const bool deadly = harm ? user(harm->target) || harm->direct : !command.effect && std::ranges::any_of(command.actors, user);
     if (deadly || !late_replies_.empty())
         late_replies_.push_back({std::move(request), command, result});
     else placement_reply(request, command, result, outbox);
 }
 
+// The entity can be gone after its first turn, so its birth names it.
+std::optional<protocol::nbt::Tag> Sessions::summon_line(const runtime::Engine& engine, std::uint64_t admission) const {
+    const auto& events = engine.events();
+    const auto found = std::ranges::find_if(events, [&](const auto& e) { return e.kind == TraceKind::command_applied && e.a == admission; });
+    if (found == events.end() || std::next(found) == events.end() || std::next(found)->kind != TraceKind::entity_spawned) return {};
+    const auto& birth = *std::next(found);
+    const auto body = engine.appearance(birth.dimension, {birth.a});
+    auto name = body ? data_entity_name(*body, tables_) : std::nullopt;
+    if (!name) return {};
+    auto with = protocol::nbt::Tag::list(protocol::nbt::TagType::compound);
+    with.push(std::move(*name));
+    return command_feedback::translated("commands.summon.success", std::move(with));
+}
+
 void Sessions::late_replies(net::Outbox& out) {
     for (const auto& reply : std::exchange(late_replies_, {})) placement_reply(reply.request, reply.command, reply.result, out);
-    for (auto& [peer, line] : std::exchange(late_lines_, {}))
-        if (players_.contains(peer)) echo(peer, out).send(peer, std::move(line));
+    for (auto& line : std::exchange(late_lines_, {})) {
+        if (!players_.contains(line.peer)) continue;
+        if (line.wait) late_lines_.push_back({line.peer, std::move(line.packet), line.wait - 1});
+        else echo(line.peer, out).send(line.peer, std::move(line.packet));
+    }
 }
 
 void Sessions::placement_reply(const PlacementRequest& request, const StoredPlacement& command,

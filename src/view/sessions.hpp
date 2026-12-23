@@ -260,6 +260,18 @@ private:
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine,
                        std::optional<std::size_t> reward = {});
     void run_reward_functions(const runtime::Engine&, net::Outbox&);
+    // Commands that read entities while other commands of the same tick are
+    // still to run. They and what their sender types next wait for a tick.
+    struct WaitingCommand {
+        net::ConnId sender{};
+        std::string text{};
+        int turns{};
+    };
+    static constexpr std::size_t max_waiting_commands = 256;
+    static constexpr int max_waiting_turns = 20;
+    std::vector<WaitingCommand> waiting_commands_{};
+    std::optional<int> resuming_{}; // the turns of the one that runs now
+    void resume_commands(const runtime::Engine&, net::Outbox&);
     std::vector<std::pair<contracts::PlayerKey, std::size_t>> pending_reward_functions_{};
     // A suggestion request whose answer waits for pending changes.
     struct CommandHint {
@@ -690,7 +702,8 @@ private:
                           net::Outbox&);
     void attribute_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&,
                            net::Outbox&);
-    void attribute_matches(Player&, const server::Wire::Completion&, const runtime::Engine&, net::Outbox&);
+    // The modifiers a target has; false for any other part of the command.
+    bool attribute_matches(Player&, const server::Wire::Completion&, const runtime::Engine&, net::Outbox&);
     void spectate_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&,
                           net::Outbox&);
     void advancement_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&);
@@ -905,7 +918,13 @@ private:
         gameplay::PlacementResult result;
     };
     std::vector<LateReply> late_replies_;
-    std::vector<std::pair<net::ConnId, net::Bytes>> late_lines_;
+    struct LateLine {
+        net::ConnId peer{};
+        net::Bytes packet;
+        int wait{}; // publications to pass first
+    };
+    std::vector<LateLine> late_lines_;
+    [[nodiscard]] std::optional<protocol::nbt::Tag> summon_line(const runtime::Engine&, std::uint64_t admission) const;
     void placement_reply(const PlacementRequest&, const contracts::StoredPlacement&, const gameplay::PlacementResult&, net::Outbox&);
     void late_replies(net::Outbox&);
     std::size_t placement_scores_{}, placement_storage_{};
@@ -1134,6 +1153,10 @@ private:
         std::optional<protocol::nbt::Tag> attacker{};
     };
     std::optional<CommandWound> command_wound_{};
+    // The same by victim, until its death is announced after the events.
+    std::map<net::ConnId, CommandWound> named_wounds_{};
+    [[nodiscard]] CommandWound wound_of(const runtime::Engine&, const contracts::TraceRecord&) const;
+    void read_wounds(const runtime::Engine&);
     std::uint64_t nonce_{}, sound_seed_{};
     std::uint64_t animal_sound_state_{};
 };

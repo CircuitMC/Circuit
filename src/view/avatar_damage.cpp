@@ -6,6 +6,7 @@
 #include <circuit/contracts/container_use.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/contracts/tool_use.hpp>
+#include "data_command.hpp"
 #include "player_label.hpp"
 #include "team_text.hpp"
 #include "sessions.hpp"
@@ -317,6 +318,36 @@ void Sessions::combat_damage(const Player& p, net::Outbox& out, bool living_sour
     if (combat.hurt(living_source)) out.send(p.id, wire_.combat_enter());
 }
 
+Sessions::CommandWound Sessions::wound_of(const runtime::Engine& engine, const TraceRecord& e) const {
+    if ((e.a & 255) >= gameplay::harm_count) throw std::logic_error("invalid command wound");
+    CommandWound wound{e.key.root, static_cast<Harm>(e.a & 255)};
+    if (const EntityId id{e.a >> 8}; id.value) {
+        for (std::uint8_t i = 0; i < dimension_count && !wound.attacker; ++i)
+            if (const auto body = engine.entity(static_cast<DimensionId>(i), id); body && body->uuid == entity::Uuid{e.b, e.c}) {
+                wound.attacker = data_entity_name(*body, tables_);
+                if (wound.attacker && scores_)
+                    wound.attacker = entity_label(&scores_->board(), {e.b, e.c}, std::move(*wound.attacker));
+            }
+    } else if (const auto who = online_.find({e.b, e.c}); who != online_.end())
+        wound.attacker = display_name(players_.at(who->second), bundle_.protocol == 772);
+    return wound;
+}
+
+// Deaths are announced before the events are read in order.
+void Sessions::read_wounds(const runtime::Engine& engine) {
+    named_wounds_.clear();
+    std::optional<CommandWound> last;
+    for (const auto& e : engine.events()) {
+        if (last && (e.key.phase != Phase::commands || e.key.root != last->root)) last.reset();
+        if (e.kind == TraceKind::command_wound) last = wound_of(engine, e);
+        if (e.kind != TraceKind::player_hurt) continue;
+        const auto who = online_.find({e.a, e.b});
+        if (who == online_.end()) continue;
+        named_wounds_.erase(who->second);
+        if (last && static_cast<Harm>(e.c & 255) == last->type) named_wounds_.emplace(who->second, *last);
+    }
+}
+
 void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player* attacker, net::Outbox& out,
                             std::optional<protocol::Uuid> source, std::optional<gameplay::EntityKind> source_kind, bool owned_fang) {
     const bool splash = owned_fang || source_kind == gameplay::EntityKind::splash || source_kind == gameplay::EntityKind::witch ||
@@ -336,8 +367,9 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
     auto with = Tag::list(protocol::nbt::TagType::compound);
     with.push(display_name(p, modern));
     // A command names any attacker for any type.
-    const bool named = command_wound_ && command_wound_->attacker;
-    if (named) with.push(*command_wound_->attacker);
+    const auto wound = named_wounds_.find(p.id);
+    const bool named = wound != named_wounds_.end() && wound->second.type == harm && wound->second.attacker;
+    if (named) with.push(*wound->second.attacker);
     else if (attacker) with.push(display_name(*attacker, modern));
     const bool crystal = source_kind == gameplay::EntityKind::end_crystal;
     const bool cart = source_kind == gameplay::EntityKind::minecart;

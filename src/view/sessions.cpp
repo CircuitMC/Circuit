@@ -1172,6 +1172,9 @@ void Sessions::player_receipts(const runtime::Engine& engine, net::Outbox& out, 
                 else if (notice.kind == PlayerNotice::Kind::spawnpoint && notice.rejected)
                     out.send(notice.sender, wire_.system_chat(
                         protocol::nbt::colored_text("Could not set all personal spawn points.", "red")));
+                else if (notice.kind == PlayerNotice::Kind::item && notice.applied)
+                    // An advancement for the item is announced first.
+                    late_lines_.push_back({notice.sender, std::move(notice.reply)});
                 else if (notice.kind == PlayerNotice::Kind::kill || notice.applied)
                     out.send(notice.sender, notice.reply);
                 else if (notice.kind == PlayerNotice::Kind::points)
@@ -1217,8 +1220,8 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         const bool attributes = engine && config_.command_help && attribute_commands(*config_.command_help);
         auto request = wire_.read_completion(fields);
         if (!request) return malformed();
-        if (attributes && (request->text.starts_with("/attribute ") || request->text.starts_with("attribute ")))
-            return attribute_matches(p, *request, *engine, out);
+        if (attributes && (request->text.starts_with("/attribute ") || request->text.starts_with("attribute ")) &&
+            attribute_matches(p, *request, *engine, out)) return;
         complete_command(event.from, *request, engine, out);
         return;
     }

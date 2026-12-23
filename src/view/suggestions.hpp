@@ -28,6 +28,9 @@ struct SuggestionSource {
     // `subject` is the score holder of `unprimed` and the selector of
     // `entity_tags`; empty for the other lists.
     std::function<std::vector<std::string>(NameList, std::string_view subject)> names;
+    // The tree of the caller's level, when it is not the whole one.
+    std::span<const menu_detail::Node> permitted{};
+    bool selectors{true};
 };
 
 struct Suggestion {

@@ -116,7 +116,8 @@ std::vector<std::string> Sessions::tags_of(const Player& sender, std::string_vie
 void Sessions::suggest_command(const Player& sender, const CommandHint& request, const runtime::Engine* engine, net::Outbox& out) {
     const auto level = permission(sender);
     const auto& scoped = config_.permission_help.at(level);
-    const auto& help = scoped ? scoped : config_.command_help;
+    const auto& all = config_.permission_help.back();
+    const auto& help = all ? all : scoped ? scoped : config_.command_help;
     if (!help && plain_tree_.empty()) plain_tree_ = recorded_tree(bundle_, {});
     const auto answer = [&](const Suggestions& found) {
         std::vector<std::string_view> matches;
@@ -133,7 +134,7 @@ void Sessions::suggest_command(const Player& sender, const CommandHint& request,
     bool waits{};
     const SuggestionSource source{bundle_, &tables_, config_.data.get(), [&](NameList list, std::string_view subject) {
         return names_for(sender, list, subject, engine, waits);
-    }};
+    }, all && scoped && scoped != all ? std::span<const menu_detail::Node>(scoped->nodes) : std::span<const menu_detail::Node>{}, level >= 2};
     const auto found = suggest(help ? help->nodes : plain_tree_, request.text, source);
     const bool pending = !score_requests_.empty() || !bar_requests_.empty() || !storage_requests_.empty() || !placement_requests_.empty();
     if (engine && waits && pending) {

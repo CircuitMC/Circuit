@@ -95,6 +95,9 @@ struct CommandSource {
         std::optional<std::pair<int, int>> limit{};
         // Set instead of the fields above except the cursor.
         std::optional<CommandFailure> failure{};
+        // Only commands of this very tick stand in the way: the same text
+        // can be answered after them.
+        bool pending{};
     };
     ItemError* item_error{};
     const protocol::ComponentContext* components{};
