@@ -41,6 +41,29 @@ animal::GroundView walking_surface(RuleContext& ctx, bool strider = false) {
             }};
 }
 
+// A body at rest on the edge of a block has its center over the drop
+// beside it. Its route starts on the supported cell it overlaps most.
+BlockPos foothold(const animal::GroundView& map, const Entity& e, float width, BlockPos from) {
+    using animal::GroundCell;
+    const auto open = [&](BlockPos p) {
+        return map.world.contains_y(p.y) && contracts::within_border(p) && map.available(contracts::chunk_of(p)) &&
+               map.read(p) == GroundCell::open;
+    };
+    if (!e.on_ground || width > 1.f || !open({from.x, from.y - 1, from.z})) return from;
+    const double reach = static_cast<double>(width) * .5 - 1e-7;
+    auto best = from;
+    double nearest = 4.;
+    for (int x = -1; x <= 1; ++x) for (int z = -1; z <= 1; ++z) {
+        const BlockPos p{from.x + x, from.y, from.z + z}, below{p.x, p.y - 1, p.z};
+        const double dx = p.x + .5 - e.position.x, dz = p.z + .5 - e.position.z;
+        if (std::abs(dx) >= .5 + reach || std::abs(dz) >= .5 + reach || dx*dx + dz*dz >= nearest || !open(p) ||
+            !map.world.contains_y(below.y) || map.read(below) != GroundCell::solid) continue;
+        nearest = dx*dx + dz*dz;
+        best = p;
+    }
+    return best;
+}
+
 AnimalMotionEffects thrust(RuleContext& ctx, const Entity& e, GroundWalker profile, float yaw, Vec3& speed) {
     const float angle = yaw * (std::numbers::pi_v<float> / 180.f);
     // At .25 speed, the two releases add .06125 and .0625. At
@@ -91,16 +114,19 @@ bool steer_ground(RuleContext& ctx, Entity& e, GroundWalker profile, BlockPos go
     }
     // Limit dry-ground routing to nearby, already loaded support.
     const auto map = walking_surface(ctx, strider);
+    if (!strider) from = foothold(map, e, profile.width, from);
     const auto radius = static_cast<std::uint8_t>(std::clamp(std::ceil(profile.follow), 1., 128.));
     const animal::GroundLimits limits{{profile.width, profile.height}, 1, 3, radius, 384};
     BlockPos step{};
+    if (from == goal) heading = 0;
     if (heading) {
         const auto code = heading - 1;
         const auto ahead = animal::ground_step(map, limits, from, code % 3 - 1, code / 3 - 1);
         if (ahead && ahead->y == from.y) step = *ahead;
         else heading = 0;
     }
-    if (!heading) {
+    if (from == goal) step = goal;
+    else if (!heading) {
         const auto path = animal::ground_path(map, limits, from, goal);
         if (path.nodes.size() < 2) {
             if (!wall_pursuit || path.end == animal::PathEnd::incomplete ||
