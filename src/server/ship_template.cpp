@@ -7,6 +7,8 @@
 #include "structure_resource.hpp"
 #include "nested_argument.hpp"
 #include "sign_data.hpp"
+#include "wire.hpp"
+#include <circuit/auth/json.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/block_registry.hpp>
@@ -115,6 +117,50 @@ Hull::Material material(const VersionBundle& version, const Tag& tag, Purpose pu
     return out;
 }
 
+// The built-in templates write each line as a component with a text field and
+// repeat the lines as filtered_messages. Both releases save the placed sign
+// with plain lines and without an equal filtered copy.
+Tag sign_line(const Tag& line, int protocol) {
+    if (line.type() == TagType::compound) {
+        const auto* text = line.find("text");
+        if (!fields(line, {"text"}) || !text || text->type() != TagType::string) bad("styled structure sign");
+        return *text;
+    }
+    if (line.type() != TagType::string) bad("invalid sign text");
+    if (protocol != 769) return line;
+    const auto json = auth::Json::parse(line.text(), 2);
+    if (!json || json->kind() != auth::Json::Kind::object) return line;
+    const auto* text = json->find("text");
+    if (!text || text->kind() != auth::Json::Kind::string || json->members().size() != 1) bad("styled structure sign");
+    return Tag::string("\"" + json_escape(text->as_string()) + "\"");
+}
+
+Tag placed_sign(const Tag& source, int protocol) {
+    auto out = source;
+    for (const auto side : {"front_text", "back_text"}) {
+        const auto* face = source.find(side);
+        if (!face || face->type() != TagType::compound) continue;
+        const auto lines = [&](const Tag& list) {
+            if (list.type() != TagType::list) bad("invalid sign text");
+            auto plain = Tag::list(TagType::string);
+            for (const auto& line : list.items()) plain.push(sign_line(line, protocol));
+            return plain;
+        };
+        auto settled = Tag::compound();
+        for (std::size_t i = 0; i < face->keys().size(); ++i) {
+            const auto& key = face->keys()[i];
+            if (key == "messages") settled.set(key, lines(face->items()[i]));
+            else if (key != "filtered_messages") settled.set(key, face->items()[i]);
+        }
+        if (const auto* filtered = face->find("filtered_messages")) {
+            const auto* messages = settled.find("messages");
+            if (!messages || lines(*filtered) != *messages) bad("filtered structure sign");
+        }
+        out.set(side, std::move(settled));
+    }
+    return out;
+}
+
 std::shared_ptr<const gameplay::BlockEntity> interior_object(
     const VersionBundle& version, const Tag& data, BlockState state, bool allow_stock = false) {
     auto out = std::make_shared<gameplay::BlockEntity>();
@@ -129,7 +175,7 @@ std::shared_ptr<const gameplay::BlockEntity> interior_object(
         out->saved = Blob(saved.take());
     } else if (type == "sign") {
         if (!fields(data, {"id", "front_text", "back_text", "is_waxed"})) bad("unsupported sign data");
-        const auto sign = read_sign_data(data, version.protocol, false);
+        const auto sign = read_sign_data(placed_sign(data, version.protocol), version.protocol, false);
         if (!sign || !gameplay::is_sign(state)) bad("invalid sign text");
         out->sign = *sign;
     } else if (type == "furnace" || type == "smoker" || type == "blast_furnace") {

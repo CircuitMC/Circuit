@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../support/scenario.hpp"
 #include "../support/igloo_pack.hpp"
+#include "../../src/server/ship_template.hpp"
+#include "../../src/server/structure_resource.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/structure_window.hpp>
 #include <circuit/storage/checkpoint.hpp>
@@ -129,6 +131,33 @@ CIRCUIT_TEST("igloo templates bind their contents and reject unrepresentable res
         const auto& oven = boxes.at({3,48,5});
         require(oven.kind == BlockType::furnace && oven.slots.size() == 3 && !oven.lit_time &&
                 !oven.cook_time && oven.recipes_used.empty(), "structured inactive furnace");
+    }
+}
+
+CIRCUIT_TEST("the basement sign of a built-in igloo has the lines that official servers save") {
+    // Black-box servers of both releases placed the template and generated
+    // six basements. Every saved sign had plain lines, no filtered copy, no
+    // wax and black text without a glow.
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto packs = data::DataPacks::load(bundle, {jar, {}},
+            [](std::string_view, std::string_view) -> std::optional<bool> { return true; }).value();
+        const std::string name = "minecraft:igloo/bottom";
+        const auto root = server::template_nbt::load(bundle, packs, name, server::template_nbt::read_root).value();
+        const auto hull = server::jigsaw::load_igloo(bundle, packs, name,
+                                                     server::template_nbt::coordinates(root.find("size")).value());
+        int signs = 0;
+        for (const auto& cell : hull->cells) {
+            if (!cell.object || !cell.object->sign) continue;
+            ++signs;
+            const auto& text = *cell.object->sign;
+            require(text.front.lines == std::array<std::string, 4>{"", "<----", "---->", ""} &&
+                    text.back.lines == std::array<std::string, 4>{} && !text.waxed && !text.front.glowing &&
+                    !text.back.glowing && text.front.color == 15 && text.back.color == 15, "recorded sign");
+        }
+        require(signs == 1, "one sign in the basement");
     }
 }
 } // namespace
