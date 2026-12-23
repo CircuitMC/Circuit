@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/gameplay/context.hpp>
 #include <circuit/gameplay/terrain.hpp>
+#include "projection.hpp"
 #include <algorithm>
 #include <array>
 #include <set>
@@ -21,6 +22,8 @@ namespace circuit::gameplay::detail { class PortalSearch; }
 namespace circuit::runtime::detail {
 
 // One 16x16x16 section. An untouched section is all air and owns no allocation.
+// A copy shares the storage until either side writes, so the images of a
+// published tick and the light solver's blocks cost nothing while unchanged.
 // The executor supplies a callback that drops its RuleContext cursor if it
 // points here. A write into the word array alone keeps that cursor valid.
 class Section {
@@ -36,6 +39,15 @@ public:
         for (std::uint16_t i = 0; i < size_; ++i)
             if (uses_[i] && !palette_[i].is_air()) return true;
         return false;
+    }
+
+    // The cells that hold anything but ordinary air.
+    [[nodiscard]] std::size_t block_count() const noexcept {
+        std::size_t count = 0;
+        if (bits_)
+            for (std::uint16_t i = 0; i < size_; ++i)
+                if (palette_[i] != air) count += uses_[i];
+        return count;
     }
 
     [[nodiscard]] bool includes(gameplay::BlockState a, gameplay::BlockState b) const noexcept {
@@ -58,9 +70,27 @@ public:
         write_raw(index, state, [] {});
     }
 
-    // Copy an immutable terrain section for its first private write.
+    // An independent copy with storage of its own.
     [[nodiscard]] Section clone() const;
     [[nodiscard]] bool same_blocks(const Section& other) const noexcept;
+    // Both read the same arrays. Equal sections may still be stored apart.
+    [[nodiscard]] bool shares(const Section& other) const noexcept { return words_ == other.words_; }
+
+    // Calls out(index) for each cell that differs from `before`.
+    template <class Out>
+    void diff(const Section& before, Out out) const {
+        if (shares(before)) return;
+        const auto old = before.view(), now = view();
+        // Below equal palettes an equal word holds equal cells.
+        const bool aligned = bits_ && bits_ == before.bits_ &&
+            std::equal(palette_.get(), palette_.get() + std::min(size_, before.size_), before.palette_.get());
+        const std::uint32_t step = aligned ? 64 / bits_ : cells;
+        for (std::uint32_t first = 0, word = 0; first < cells; first += step, ++word) {
+            if (aligned && words_[word] == before.words_[word]) continue;
+            for (auto i = first; i < std::min(cells, first + step); ++i)
+                if (now.at(i) != old.at(i)) out(i);
+        }
+    }
 
     // Transfer the storage to the saved column. Its old slot becomes empty.
     template <class DropCursor>
@@ -76,9 +106,10 @@ public:
 private:
     static constexpr auto air = gameplay::blocks::air();
     static constexpr std::uint32_t cells = 4096;
-    std::unique_ptr<gameplay::BlockState[]> palette_;
-    std::unique_ptr<std::uint16_t[]> uses_;
-    std::unique_ptr<std::uint64_t[]> words_;
+    // Shared by copies of this section and immutable while they exist.
+    std::shared_ptr<gameplay::BlockState[]> palette_;
+    std::shared_ptr<std::uint16_t[]> uses_;
+    std::shared_ptr<std::uint64_t[]> words_;
     std::uint16_t size_{1};
     std::uint16_t random_ticking_{};
     std::uint8_t bits_{};
@@ -88,10 +119,14 @@ private:
         if (index >= cells) throw std::out_of_range("section index");
         if (state.is_unloaded()) throw std::invalid_argument("cannot store an unloaded block");
         const auto old = slot(index);
-        const auto* palette = view().palette;
-        const auto before = palette[old];
+        const auto before = view().palette[old];
         if (before == state) return;
+        if (words_.use_count() > 1) {
+            drop_cursor();
+            *this = clone();
+        }
 
+        const auto* palette = view().palette;
         const auto* end = palette + size_;
         const auto* found = std::find(palette, end, state);
         auto next = static_cast<std::uint16_t>(found - palette);
@@ -179,18 +214,39 @@ public:
     void return_entities(contracts::Tick now, std::uint64_t& next_id,
                          const std::function<void(contracts::EntityId, const gameplay::Entity&)>& observe);
 
-    // Append all column-owned data, including saved columns. The caller
-    // canonicalizes the whole dump before publishing it.
+    // Append all column-owned data, including saved columns. The blocks are
+    // in canonical order; the caller canonicalizes the other lists.
     void append_to(gameplay::LevelDump& level, contracts::Tick now) const;
-
-    // Refresh only columns that could have changed. The candidate set
-    // also includes mutable borrows, so it is not a persistence delta.
-    void touch(contracts::ChunkPos pos) { modified_.insert(pos); }
-    [[nodiscard]] bool inhabit(contracts::ChunkPos pos);
-    [[nodiscard]] bool modified() const { return !modified_.empty(); }
     [[nodiscard]] bool empty() const { return columns_.empty(); }
-    void published() { modified_.clear(); }
-    void refresh(gameplay::LevelDump& dst, const gameplay::LevelDump& previous, contracts::Tick now) const;
+
+    // A tracked store remembers what it last published of each loaded
+    // column, its image. publish() compares the touched columns with their
+    // images and reports the differences, so its cost follows the changes.
+    // Every mutation of a column needs a touch() in the same tick, and one
+    // of an unloaded column, which has no image, needs it beforehand. An
+    // audited store also keeps the images of unloaded columns and throws
+    // when a column changed without its mark.
+    void track(contracts::Tick now, bool audit);
+    void touch(contracts::ChunkPos pos) {
+        if (tracked_ && modified_.insert(pos).second) remember(pos);
+    }
+    bool inhabit(contracts::ChunkPos pos);
+    void begin_tick() { starts_.clear(); }
+    void publish(contracts::Tick now, Published& out);
+    // The entities whose last step was in the last published tick, by ID.
+    [[nodiscard]] std::span<const gameplay::EntityHeader> stepped() const { return stepped_; }
+
+    // Reads of the state at the start of the current tick or, between two
+    // ticks, of the last one.
+    [[nodiscard]] std::optional<contracts::Generation> start_generation(contracts::ChunkPos pos) const;
+    [[nodiscard]] std::optional<std::uint8_t> start_piston(contracts::BlockPos pos) const;
+    [[nodiscard]] std::vector<contracts::ChunkPos> start_columns() const;
+
+    // For the light solver's blocks: make `pos` a loaded column that shares
+    // the sections `live` has, or had at the start; and drop it again.
+    void share_start(contracts::ChunkPos pos, const ColumnStore& live);
+    void share(contracts::ChunkPos pos, const ColumnStore& live);
+    void forget(contracts::ChunkPos pos) { columns_.erase(pos); }
 
     // Rules may retain pointers across other insertions and removals in
     // the same root. Keep the per-column lists dense and the pointees fixed.
@@ -216,8 +272,8 @@ private:
         Section section;
     };
     struct Sections {
-        // Sorted by absolute section Y. Moving a Section moves its owning
-        // pointers, never the arrays borrowed by a SectionView.
+        // Sorted by absolute section Y. Moving or copying a Section never
+        // moves the arrays borrowed by a SectionView.
         std::vector<Entry> entries;
         [[nodiscard]] const Section* find(std::int32_t y) const;
         Section* find_or_create(std::int32_t y, bool create);
@@ -249,7 +305,48 @@ private:
     void visit(contracts::ChunkPos pos) const;
     std::unordered_map<contracts::ChunkPos, Entities> awaiting_;
     std::unordered_map<contracts::ChunkPos, Column> columns_;
+
+    // What the last publish said of one column. The sections are shared
+    // with the column until it writes to them.
+    struct Image {
+        bool exists{}; // false while its entities await the first load
+        gameplay::LevelDump::Chunk record;
+        Sections blocks;
+        bool generated{};
+        std::vector<std::pair<contracts::BlockPos, gameplay::BlockEntity>> block_entities; // by position
+        std::vector<gameplay::Entity> entities;                                            // by ID
+        std::array<std::vector<gameplay::ScheduledTick>, 2> ticks;                         // in heap order
+        gameplay::TurnOffs turn_offs;
+    };
+    // What a changed column was before the last publish.
+    struct Start {
+        gameplay::LevelDump::Chunk record;
+        Sections blocks;
+        bool generated{};
+        std::vector<std::pair<contracts::BlockPos, std::uint8_t>> pistons; // moving, by position
+    };
+    // The changed cells of one section: bit z of rows[x << 4 | y].
+    struct Edit {
+        contracts::ChunkPos pos;
+        std::int32_t y;
+        Section cells;
+        std::array<std::uint16_t, 256> rows{};
+    };
+    bool tracked_{}, audit_{};
+    std::vector<Edit> edits_; // of the publish in progress
     std::unordered_set<contracts::ChunkPos> modified_;
+    std::vector<contracts::ChunkPos> inhabited_;
+    std::unordered_map<contracts::ChunkPos, Image> images_;
+    std::unordered_map<contracts::ChunkPos, Start> starts_;
+    std::vector<gameplay::EntityHeader> stepped_;
+    void remember(contracts::ChunkPos pos);
+    [[nodiscard]] Image image_of(contracts::ChunkPos pos, contracts::Tick now) const;
+    void require_marked(contracts::ChunkPos pos, contracts::Tick now) const;
+    void compare(contracts::ChunkPos pos, contracts::Tick now, Published& out);
+    void report_edits(ChangeFeed& feed);
+    [[nodiscard]] const Section* section_of(const Sections& own, bool generated, std::int32_t y) const;
+    void share(contracts::ChunkPos pos, const ColumnStore& live, const Sections& own, bool generated);
+    void append_blocks(gameplay::LevelDump& level) const;
     void append_column(gameplay::LevelDump& level, contracts::ChunkPos pos, contracts::Tick now) const;
     Column& owner(contracts::BlockPos pos);
     [[nodiscard]] const Column* loaded(contracts::ChunkPos pos) const;

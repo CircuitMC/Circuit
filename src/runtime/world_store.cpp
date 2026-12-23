@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "world_store.hpp"
 #include "../gameplay/nether_travel.hpp"
+#include <bit>
+#include <format>
+#include <tuple>
 
 #ifdef CIRCUIT_BENCH_RESOURCES
 #include "../../tools/bench/resources.hpp"
@@ -47,9 +50,9 @@ Section Section::clone() const {
     const auto capacity = 1u << bits_;
     const auto per = 64u / bits_;
     const auto words = (cells + per - 1) / per;
-    result.palette_ = std::make_unique_for_overwrite<gameplay::BlockState[]>(capacity);
-    result.uses_ = std::make_unique<std::uint16_t[]>(capacity);
-    result.words_ = std::make_unique_for_overwrite<std::uint64_t[]>(words);
+    result.palette_ = std::make_shared_for_overwrite<gameplay::BlockState[]>(capacity);
+    result.uses_ = std::make_shared<std::uint16_t[]>(capacity);
+    result.words_ = std::make_shared_for_overwrite<std::uint64_t[]>(words);
     std::copy_n(palette_.get(), size_, result.palette_.get());
     std::copy_n(uses_.get(), size_, result.uses_.get());
     std::copy_n(words_.get(), words, result.words_.get());
@@ -63,9 +66,9 @@ void Section::grow() {
     const auto width = bits_ + 1;
     const auto capacity = 1u << width;
     const auto per = 64 / width;
-    auto palette = std::make_unique<gameplay::BlockState[]>(capacity);
-    auto uses = std::make_unique<std::uint16_t[]>(capacity);
-    auto words = std::make_unique<std::uint64_t[]>((cells + per - 1) / per);
+    auto palette = std::make_shared<gameplay::BlockState[]>(capacity);
+    auto uses = std::make_shared<std::uint16_t[]>(capacity);
+    auto words = std::make_shared<std::uint64_t[]>((cells + per - 1) / per);
     if (bits_) {
         std::copy_n(palette_.get(), size_, palette.get());
         std::copy_n(uses_.get(), size_, uses.get());
@@ -275,6 +278,7 @@ bool ColumnStore::inhabit(ChunkPos pos) {
     auto& age = columns_.at(pos).record.inhabited_time;
     if (age == INT64_MAX) return false;
     ++age;
+    if (tracked_) inhabited_.push_back(pos);
     return true;
 }
 
@@ -542,13 +546,6 @@ void ColumnStore::append_column(LevelDump& level, ChunkPos pos, Tick now) const 
     auto record = column.record;
     if (record.resumes <= now) record.resumes = 0;
     level.chunks.push_back(record);
-    const auto append = [&](const Entry& entry) {
-        entry.section.append_blocks(contracts::chunk_origin(pos, entry.y * 16), level);
-    };
-    if (column.generated)
-        for (const auto& entry : flat_.entries)
-            if (!column.blocks.find(entry.y)) append(entry);
-    for (const auto& entry : column.blocks.entries) append(entry);
     if (!column.payload) return;
     const auto& data = *column.payload;
     for (const auto& [at, be] : data.block_entities) level.block_entities.emplace_back(at, *be);
@@ -558,30 +555,411 @@ void ColumnStore::append_column(LevelDump& level, ChunkPos pos, Tick now) const 
     level.turn_offs.insert(level.turn_offs.end(), data.turn_offs.begin(), data.turn_offs.end());
 }
 
+const Section* ColumnStore::section_of(const Sections& own, bool generated, std::int32_t y) const {
+    if (const auto* section = own.find(y)) return section;
+    return generated ? flat_.find(y) : nullptr;
+}
+
+// Walks the columns of one chunk X together, so that the cells come out by
+// X, Y and Z and a large world needs no sort.
+void ColumnStore::append_blocks(LevelDump& level) const {
+    std::vector<std::pair<ChunkPos, const Column*>> order;
+    order.reserve(columns_.size());
+    for (const auto& [pos, column] : columns_) order.emplace_back(pos, &column);
+    std::ranges::sort(order, {}, [](const auto& entry) { return entry.first; });
+    std::size_t count = level.blocks.size();
+    for (const auto& [pos, column] : order) {
+        for (const auto& entry : column->blocks.entries) count += entry.section.block_count();
+        if (column->generated)
+            for (const auto& entry : flat_.entries)
+                if (!column->blocks.find(entry.y)) count += entry.section.block_count();
+    }
+    level.blocks.reserve(count);
+    // Per section height, the origin Z and cells of each occupied section.
+    std::vector<std::vector<std::pair<std::int32_t, gameplay::SectionView>>> layers(shape_.sections());
+    for (auto first = order.begin(); first != order.end();) {
+        const auto x = first->first.x;
+        const auto last = std::find_if(first, order.end(), [x](const auto& entry) { return entry.first.x != x; });
+        for (int i = 0; i < shape_.sections(); ++i) {
+            layers[i].clear();
+            for (auto it = first; it != last; ++it)
+                if (const auto* s = section_of(it->second->blocks, it->second->generated, (shape_.min_y >> 4) + i))
+                    if (const auto view = s->view(); view.bits) layers[i].emplace_back(it->first.z * 16, view);
+        }
+        for (int dx = 0; dx < 16; ++dx)
+            for (int i = 0; i < shape_.sections(); ++i)
+                for (int dy = 0; dy < 16; ++dy)
+                    for (const auto& [z, cells] : layers[i])
+                        for (int dz = 0; dz < 16; ++dz) {
+                            const auto state = cells.at(contracts::section_local_index({dx, dy, dz}));
+                            if (state != gameplay::blocks::air())
+                                level.blocks.emplace_back(BlockPos{x * 16 + dx, shape_.min_y + i * 16 + dy, z + dz}, state.raw());
+                        }
+        first = last;
+    }
+}
+
 void ColumnStore::append_to(LevelDump& level, Tick now) const {
     level.chunks.reserve(level.chunks.size() + columns_.size());
+    append_blocks(level);
     for (const auto& [pos, entries] : awaiting_) append_column(level, pos, now);
     for (const auto& [pos, column] : columns_) append_column(level, pos, now);
 }
 
-void ColumnStore::refresh(LevelDump& dst, const LevelDump& previous, Tick now) const {
-    // Both ends of a move are touched. Remove the old payload by its
-    // previous owner before reading the new payload, even across unloads.
-    const auto retain = [&](auto& target, const auto& source, auto column) {
-        target.reserve(source.size());
-        for (const auto& value : source)
-            if (!modified_.contains(column(value))) target.push_back(value);
+namespace {
+constexpr auto by_pos = [](const auto& entry) { return entry.first; };
+
+// Bring one sorted list of an image up to date with the column. Reports
+// out(old, now) for each difference, null where one side has no such key.
+// Unchanged elements stay where they are.
+template <class T, class Live, class Key, class LiveKey, class Same, class Make, class Out>
+void reconcile(std::vector<T>& image, std::span<const Live> live, Key key, LiveKey live_key, Same same, Make make, Out out) {
+    if (std::ranges::equal(image, live, {}, key, live_key)) {
+        for (std::size_t i = 0; i < image.size(); ++i) {
+            if (same(image[i], live[i])) continue;
+            auto next = make(live[i]);
+            out(&image[i], &next);
+            image[i] = std::move(next);
+        }
+        return;
+    }
+    std::vector<T> result;
+    result.reserve(live.size());
+    std::size_t i = 0;
+    for (const auto& entry : live) {
+        for (; i < image.size() && key(image[i]) < live_key(entry); ++i) out(&image[i], static_cast<const T*>(nullptr));
+        const bool both = i < image.size() && key(image[i]) == live_key(entry);
+        if (both && same(image[i], entry)) {
+            result.push_back(std::move(image[i++]));
+            continue;
+        }
+        result.push_back(make(entry));
+        out(both ? &image[i++] : nullptr, &result.back());
+    }
+    for (; i < image.size(); ++i) out(&image[i], static_cast<const T*>(nullptr));
+    image = std::move(result);
+}
+
+using LiveBlockEntity = std::pair<BlockPos, const gameplay::BlockEntity*>;
+
+std::vector<LiveBlockEntity> sorted_block_entities(const ColumnStore::Payload* data) {
+    std::vector<LiveBlockEntity> out;
+    if (data)
+        for (const auto& [pos, be] : data->block_entities) out.emplace_back(pos, be.get());
+    std::ranges::sort(out, {}, by_pos);
+    return out;
+}
+
+std::vector<const gameplay::Entity*> sorted_entities(const ColumnStore::Entities* entities) {
+    std::vector<const gameplay::Entity*> out;
+    if (entities)
+        for (const auto& e : *entities) out.push_back(e.get());
+    std::ranges::sort(out, {}, &gameplay::Entity::id);
+    return out;
+}
+
+// A heap can hold the same ticks in another order.
+bool same_ticks(std::vector<ScheduledTick> a, std::vector<ScheduledTick> b) {
+    if (a == b) return true;
+    if (a.size() != b.size()) return false;
+    std::ranges::sort(a, gameplay::tick_before);
+    std::ranges::sort(b, gameplay::tick_before);
+    return a == b;
+}
+
+bool same_turn_offs(gameplay::TurnOffs a, gameplay::TurnOffs b) {
+    std::ranges::sort(a);
+    std::ranges::sort(b);
+    return a == b;
+}
+} // namespace
+
+void ColumnStore::track(Tick now, bool audit) {
+    tracked_ = true;
+    audit_ = audit;
+    const auto step = [&](const Entities& entities) {
+        for (const auto& e : entities)
+            if (e->last_tick == now && !e->returns) stepped_.push_back(*e);
     };
-    const auto at = [](const auto& value) { return contracts::chunk_of(value.first); };
-    retain(dst.chunks, previous.chunks, [](const auto& c) { return c.pos; });
-    retain(dst.blocks, previous.blocks, at);
-    retain(dst.block_entities, previous.block_entities, at);
-    retain(dst.turn_offs, previous.turn_offs, at);
-    retain(dst.ticks, previous.ticks, [](const auto& p) { return contracts::chunk_of(p.tick.pos); });
-    retain(dst.entities, previous.entities, [](const auto& e) {
-        return contracts::chunk_of(contracts::block_of(e.position));
-    });
-    for (auto pos : modified_) append_column(dst, pos, now);
+    for (const auto& [pos, entities] : awaiting_) {
+        if (!entities.empty()) images_.emplace(pos, image_of(pos, now));
+        step(entities);
+    }
+    for (const auto& [pos, column] : columns_) {
+        if (audit_ || column.record.level != ChunkLevel::unloaded) images_.emplace(pos, image_of(pos, now));
+        if (column.payload) step(column.payload->entities);
+    }
+    std::ranges::sort(stepped_, {}, &gameplay::EntityHeader::id);
+}
+
+ColumnStore::Image ColumnStore::image_of(ChunkPos pos, Tick now) const {
+    Image image;
+    const Payload* data = nullptr;
+    const Entities* entities = nullptr;
+    if (const auto it = columns_.find(pos); it != columns_.end()) {
+        image.exists = true;
+        image.record = it->second.record;
+        if (image.record.resumes <= now) image.record.resumes = 0;
+        image.blocks = it->second.blocks;
+        image.generated = it->second.generated;
+        if ((data = it->second.payload.get())) entities = &data->entities;
+    } else if (const auto waiting = awaiting_.find(pos); waiting != awaiting_.end()) {
+        entities = &waiting->second;
+    }
+    for (const auto& [at, be] : sorted_block_entities(data)) image.block_entities.emplace_back(at, *be);
+    for (const auto* e : sorted_entities(entities)) image.entities.push_back(*e);
+    if (data) {
+        image.ticks = data->ticks;
+        image.turn_offs = data->turn_offs;
+    }
+    return image;
+}
+
+// An unloaded column drops its image when the tick closes. Take it again
+// before the first change; the column is still as last published.
+void ColumnStore::remember(ChunkPos pos) {
+    const auto it = columns_.find(pos);
+    if (it == columns_.end() || it->second.record.level != ChunkLevel::unloaded) return;
+    if (!audit_) images_.try_emplace(pos, image_of(pos, 0));
+    else require_marked(pos, 0);
+}
+
+void ColumnStore::require_marked(ChunkPos pos, Tick now) const {
+    static const Image none;
+    const auto it = images_.find(pos);
+    const auto& said = it == images_.end() ? none : it->second;
+    const auto live = image_of(pos, now);
+    const auto sections = [](const Entry& a, const Entry& b) { return a.y == b.y && a.section.same_blocks(b.section); };
+    if (said.exists != live.exists || said.record != live.record || said.generated != live.generated ||
+        !std::ranges::equal(said.blocks.entries, live.blocks.entries, sections) ||
+        said.block_entities != live.block_entities || !std::ranges::equal(said.entities, live.entities, same_entity) ||
+        said.ticks != live.ticks || said.turn_offs != live.turn_offs)
+        throw std::logic_error(std::format("strict: missed dirty mark on column [{},{}]", pos.x, pos.z));
+}
+
+void ColumnStore::publish(Tick now, Published& out) {
+    stepped_.clear();
+    starts_.clear();
+    if (audit_) {
+        const std::unordered_set<ChunkPos> aged(inhabited_.begin(), inhabited_.end());
+        for (const auto& [pos, column] : columns_)
+            if (!modified_.contains(pos) && !aged.contains(pos)) require_marked(pos, now);
+        for (const auto& [pos, entities] : awaiting_)
+            if (!modified_.contains(pos)) require_marked(pos, now);
+    }
+    auto& feed = out.feed;
+    const auto block_entities = feed.block_entities.size(),
+               entities = feed.entities.size(), chunks = feed.chunks.size(), dirty = out.dirty.columns.size();
+    for (const auto pos : inhabited_) {
+        if (modified_.contains(pos)) continue;
+        images_.at(pos).record.inhabited_time = columns_.at(pos).record.inhabited_time;
+        feed.chunks.emplace_back(dimension_, pos);
+        out.dirty.columns.push_back({dimension_, pos});
+        ++out.work.columns;
+    }
+    inhabited_.clear();
+    for (const auto pos : modified_) compare(pos, now, out);
+    modified_.clear();
+    report_edits(feed);
+
+    // The touched columns come in no order. Each list names a thing once,
+    // also an entity that moved from one column to another.
+    const auto order = [](auto& list, std::size_t from, auto key) {
+        std::ranges::sort(list.begin() + static_cast<std::ptrdiff_t>(from), list.end(), {}, key);
+    };
+    order(feed.block_entities, block_entities, std::identity{});
+    order(feed.entities, entities, std::identity{});
+    feed.entities.erase(std::unique(feed.entities.begin() + static_cast<std::ptrdiff_t>(entities), feed.entities.end()),
+                        feed.entities.end());
+    order(feed.chunks, chunks, std::identity{});
+    order(out.dirty.columns, dirty, std::identity{});
+    std::ranges::sort(stepped_, {}, &gameplay::EntityHeader::id);
+}
+
+// Newly loaded columns change millions of cells. Take the sections of one
+// chunk X together and walk their rows by X, Y and Z instead of sorting.
+void ColumnStore::report_edits(ChangeFeed& feed) {
+    std::ranges::sort(edits_, {}, [](const Edit& e) { return std::tuple{e.pos.x, e.y, e.pos.z}; });
+    std::size_t count = feed.blocks.size();
+    for (const auto& e : edits_)
+        for (const auto row : e.rows) count += static_cast<std::size_t>(std::popcount(row));
+    feed.blocks.reserve(count);
+    for (auto group = edits_.begin(); group != edits_.end();) {
+        const auto end = std::find_if_not(group, edits_.end(), [x = group->pos.x](const Edit& e) { return e.pos.x == x; });
+        for (int x = 0; x < 16; ++x)
+            for (auto layer = group; layer != end;) {
+                const auto next = std::find_if_not(layer, end, [y = layer->y](const Edit& e) { return e.y == y; });
+                for (int y = 0; y < 16; ++y)
+                    for (auto e = layer; e != next; ++e)
+                        for (auto row = e->rows[x << 4 | y]; row; row &= row - 1) {
+                            const int z = std::countr_zero(row);
+                            feed.blocks.push_back({dimension_, {e->pos.x * 16 + x, e->y * 16 + y, e->pos.z * 16 + z},
+                                                   e->cells.view().at(contracts::section_local_index({x, y, z}))});
+                        }
+                layer = next;
+            }
+        group = end;
+    }
+    edits_.clear();
+}
+
+void ColumnStore::compare(ChunkPos pos, Tick now, Published& out) {
+    visit(pos);
+    ++out.work.columns;
+    auto& image = images_[pos];
+    const auto it = columns_.find(pos);
+    const auto* column = it == columns_.end() ? nullptr : &it->second;
+    const auto* data = column ? column->payload.get() : nullptr;
+    const auto* waiting = data ? &data->entities : nullptr;
+    if (!column)
+        if (const auto at = awaiting_.find(pos); at != awaiting_.end()) waiting = &at->second;
+    bool dirty = false, visible = false; // visible to the readers of the start
+
+    Start start{image.record, image.blocks, image.generated, {}};
+    for (const auto& [at, be] : image.block_entities)
+        if (be.kind == gameplay::BlockType::moving_piston) start.pistons.emplace_back(at, be.motion);
+
+    if (column) {
+        auto record = column->record;
+        if (record.resumes <= now) record.resumes = 0;
+        if (!image.exists || record != image.record) {
+            out.feed.chunks.emplace_back(dimension_, pos);
+            image.exists = visible = dirty = true;
+            image.record = std::move(record);
+        }
+        const auto unchanged = [](const Entry& a, const Entry& b) { return a.y == b.y && a.section.shares(b.section); };
+        if (image.generated != column->generated ||
+            !std::ranges::equal(image.blocks.entries, column->blocks.entries, unchanged)) {
+            static const Section air;
+            for (auto y = shape_.min_y >> 4; y < (shape_.min_y + shape_.height) >> 4; ++y) {
+                const auto* old = section_of(image.blocks, image.generated, y);
+                const auto* next = section_of(column->blocks, column->generated, y);
+                if (!old) old = &air;
+                if (!next) next = &air;
+                if (next->shares(*old)) continue;
+                out.work.blocks += 4096;
+                Edit edit{pos, y, *next};
+                bool changed = false;
+                next->diff(*old, [&](std::uint32_t i) {
+                    edit.rows[(i & 15) << 4 | i >> 8] |= static_cast<std::uint16_t>(1u << ((i >> 4) & 15));
+                    changed = true;
+                });
+                if (!changed) continue;
+                visible = dirty = true;
+                edits_.push_back(std::move(edit));
+            }
+            image.blocks = column->blocks;
+            image.generated = column->generated;
+        }
+    }
+
+    const auto live_blocks = sorted_block_entities(data);
+    out.work.records += std::max(live_blocks.size(), image.block_entities.size());
+    using Placed = std::pair<BlockPos, gameplay::BlockEntity>;
+    reconcile(image.block_entities, std::span(live_blocks), by_pos, by_pos,
+        [](const Placed& a, const LiveBlockEntity& b) { return a.second == *b.second; },
+        [](const LiveBlockEntity& b) { return Placed{b.first, *b.second}; },
+        [&](const Placed* old, const Placed* next) {
+            out.feed.block_entities.emplace_back(dimension_, (next ? next : old)->first);
+            dirty = true;
+            for (const auto* side : {old, next})
+                if (side && side->second.kind == gameplay::BlockType::moving_piston) visible = true;
+            if (old) out.gone.add(old->second);
+            if (next) out.found.add(next->second);
+        });
+
+    const auto live = sorted_entities(waiting);
+    out.work.records += std::max(live.size(), image.entities.size());
+    for (const auto* e : live)
+        if (e->last_tick == now && !e->returns) stepped_.push_back(*e);
+    reconcile(image.entities, std::span(live), std::mem_fn(&gameplay::Entity::id), std::mem_fn(&gameplay::Entity::id),
+        [](const gameplay::Entity& a, const gameplay::Entity* b) { return same_entity(a, *b); },
+        [](const gameplay::Entity* b) { return *b; },
+        [&](const gameplay::Entity* old, const gameplay::Entity* next) {
+            dirty = true;
+            // The feed compares numbers and a checkpoint compares bits.
+            if (!old || !next || *old != *next) out.feed.entities.emplace_back(dimension_, (next ? next : old)->id);
+            if (old) out.gone.add(*old);
+            if (next) out.found.add(*next);
+        });
+
+    static const Payload none;
+    const auto& rest = data ? *data : none;
+    for (std::size_t i = 0; i < rest.ticks.size(); ++i) {
+        out.work.records += std::max(rest.ticks[i].size(), image.ticks[i].size());
+        if (image.ticks[i] == rest.ticks[i]) continue;
+        dirty |= !same_ticks(image.ticks[i], rest.ticks[i]);
+        image.ticks[i] = rest.ticks[i];
+    }
+    if (image.turn_offs != rest.turn_offs) {
+        dirty |= !same_turn_offs(image.turn_offs, rest.turn_offs);
+        image.turn_offs = rest.turn_offs;
+    }
+
+    if (dirty) out.dirty.columns.push_back({dimension_, pos});
+    if (visible) starts_.emplace(pos, std::move(start));
+    if (column ? !audit_ && column->record.level == ChunkLevel::unloaded : image.entities.empty()) images_.erase(pos);
+}
+
+std::optional<contracts::Generation> ColumnStore::start_generation(ChunkPos pos) const {
+    const LevelDump::Chunk* record = nullptr;
+    if (const auto start = starts_.find(pos); start != starts_.end()) record = &start->second.record;
+    else if (const auto image = images_.find(pos); image != images_.end()) record = &image->second.record;
+    if (!record || record->level == ChunkLevel::unloaded) return std::nullopt;
+    return contracts::Generation{record->generation};
+}
+
+std::optional<std::uint8_t> ColumnStore::start_piston(BlockPos pos) const {
+    const auto chunk = contracts::chunk_of(pos);
+    if (const auto start = starts_.find(chunk); start != starts_.end()) {
+        const auto& pistons = start->second.pistons;
+        const auto it = std::ranges::lower_bound(pistons, pos, {}, by_pos);
+        if (it != pistons.end() && it->first == pos) return it->second;
+        return std::nullopt;
+    }
+    const auto find = [&](const auto& entries, auto value) -> std::optional<std::uint8_t> {
+        for (const auto& entry : entries)
+            if (entry.first == pos && value(entry).kind == gameplay::BlockType::moving_piston) return value(entry).motion;
+        return std::nullopt;
+    };
+    if (const auto image = images_.find(chunk); image != images_.end())
+        return find(image->second.block_entities, [](const auto& entry) -> const auto& { return entry.second; });
+    // An untouched unloaded column is still as it was.
+    if (const auto it = columns_.find(chunk); it != columns_.end() && it->second.payload)
+        return find(it->second.payload->block_entities, [](const auto& entry) -> const auto& { return *entry.second; });
+    return std::nullopt;
+}
+
+std::vector<ChunkPos> ColumnStore::start_columns() const {
+    std::vector<ChunkPos> out;
+    for (const auto& [pos, image] : images_)
+        if (start_generation(pos)) out.push_back(pos);
+    for (const auto& [pos, start] : starts_)
+        if (!images_.contains(pos) && start_generation(pos)) out.push_back(pos);
+    return out;
+}
+
+void ColumnStore::share(ChunkPos pos, const ColumnStore& live, const Sections& own, bool generated) {
+    auto& column = columns_[pos];
+    column.record = {.pos = pos, .level = ChunkLevel::entity_ticking, .load = 31, .simulation = 31};
+    column.blocks = own;
+    // This store has no template, so take the generated sections as well.
+    if (generated)
+        for (const auto& entry : live.flat_.entries)
+            if (!own.find(entry.y)) *column.blocks.find_or_create(entry.y, true) = entry.section;
+}
+
+void ColumnStore::share_start(ChunkPos pos, const ColumnStore& live) {
+    if (const auto start = live.starts_.find(pos); start != live.starts_.end())
+        share(pos, live, start->second.blocks, start->second.generated);
+    else if (const auto image = live.images_.find(pos); image != live.images_.end())
+        share(pos, live, image->second.blocks, image->second.generated);
+    else share(pos, live, {}, false);
+}
+
+void ColumnStore::share(ChunkPos pos, const ColumnStore& live) {
+    const auto& column = live.columns_.at(pos);
+    share(pos, live, column.blocks, column.generated);
 }
 
 } // namespace circuit::runtime::detail

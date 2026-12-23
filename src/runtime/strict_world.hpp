@@ -3,6 +3,7 @@
 #include <circuit/entity/identity_index.hpp>
 #include "projection.hpp"
 #include "ticket_levels.hpp"
+#include "tracked_map.hpp"
 #include "world_store.hpp"
 #include "../gameplay/item_travel.hpp"
 #include <circuit/gameplay/avatars.hpp>
@@ -44,7 +45,6 @@ struct StrictLevel {
     StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state);
     ColumnStore store;
     ColumnLevels loaded;
-    std::vector<ChunkPos> prior_inhabited;
     bool reconcile{true};
     bool tickets_changed{true};
     std::vector<ChunkPos> command_writes;
@@ -75,11 +75,11 @@ struct StrictLevel {
 // needs at most a one-column halo around a queried column.
 class StartLight final : public gameplay::LightWorld {
 public:
-    StartLight(const contracts::VersionBundle& bundle, DimensionId id, const LevelDump& level);
+    StartLight(const contracts::VersionBundle& bundle, DimensionId id, const ColumnStore& live);
     BlockState block(BlockPos pos) const override;
     bool loaded(ChunkPos chunk) const override;
     bool empty(ChunkPos chunk, std::int32_t section) const override;
-    void refresh(DimensionId id, const ChangeFeed& changes, const ColumnStore& live, Tick now);
+    void refresh(DimensionId id, const ChangeFeed& changes, const ColumnStore& live);
     const gameplay::LightField& around(ChunkPos chunk);
     void copy(ChunkPos chunk, std::vector<SectionLight>& out);
     [[nodiscard]] std::optional<std::uint32_t> coverage(ChunkPos pos) const {
@@ -113,14 +113,21 @@ public:
     std::vector<ScoreUpdate> score_updates;
     std::vector<BossUpdate> boss_updates;
     std::vector<StorageUpdate> storage_updates;
+    // The world and level headers at both ends of the last tick, or at its
+    // start while one is open. They leave out what the columns, inventories
+    // and maps hold; dump() adds it.
     WorldDump previous;
     WorldDump current;
-    ColumnReuseByLevel reuse{};
+    Published published;
+    [[nodiscard]] WorldDump dump() const;
+    [[nodiscard]] const MapData* saved_map(std::int32_t id) const { return maps.find(id); }
+    [[nodiscard]] std::optional<PlayerInventory> saved_player(PlayerKey key) const;
 
 private:
     StrictLevel& active() const { return level(dimension()); }
     void restore(const WorldDump& initial);
-    [[nodiscard]] WorldDump snapshot(bool initial = false);
+    [[nodiscard]] WorldDump headers() const;
+    void publish();
     void root(Phase phase, std::uint64_t index);
     struct CommandState {
         explicit CommandState(gameplay::Rng rng) : weather(rng) {}
@@ -234,8 +241,8 @@ private:
     std::array<std::unique_ptr<StrictLevel>, contracts::dimension_count> levels;
     mutable std::array<std::unique_ptr<StartLight>, contracts::dimension_count> lights;
     gameplay::TicketSet tickets;
-    std::map<PlayerKey, PlayerInventory> inventories;
-    std::map<std::int32_t, MapData> maps;
+    TrackedMap<PlayerKey, PlayerInventory> inventories;
+    TrackedMap<std::int32_t, MapData> maps;
     Phase phase{};
     DimensionId phase_level{};
     std::uint64_t root_index{};

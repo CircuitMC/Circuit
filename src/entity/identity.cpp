@@ -46,17 +46,11 @@ std::expected<Uuid, std::string> candidate(Uuid world_namespace, contracts::Enti
 }
 
 std::set<Uuid> player_reservations(const gameplay::WorldDump& world, std::span<const contracts::PlayerKey> reserved_players) {
-    std::set<Uuid> players;
-    const auto reserve = [&](contracts::PlayerKey key) { players.insert({key.hi, key.lo}); };
-    for (auto player : reserved_players) reserve(player);
-    for (const auto& inventory : world.players) reserve(inventory.player);
-    for (const auto& map : world.maps)
-        for (const auto& holder : map.holders) reserve(holder.player);
-    for (const auto& level : world.levels) {
-        for (const auto& presence : level.presences) reserve(presence.player);
-        for (const auto& block : level.block_entities)
-            for (auto viewer : block.second.viewers) reserve(viewer);
-    }
+    References refs;
+    refs.add(world);
+    std::set<Uuid> players(refs.players.begin(), refs.players.end());
+    for (const auto& inventory : world.players) players.insert({inventory.player.hi, inventory.player.lo});
+    for (auto key : reserved_players) players.insert({key.hi, key.lo});
     return players;
 }
 
@@ -186,16 +180,58 @@ std::expected<IdentityPlan, std::string> plan_format_53(const gameplay::WorldDum
     return plan;
 }
 
+void References::add(const gameplay::PlayerInventory& inventory) {
+    players.push_back({inventory.player.hi, inventory.player.lo});
+}
+
+void References::add(const gameplay::MapData& map) {
+    for (const auto& holder : map.holders) players.push_back({holder.player.hi, holder.player.lo});
+}
+
+void References::add(const gameplay::Presence& presence) {
+    players.push_back({presence.player.hi, presence.player.lo});
+}
+
+void References::add(const gameplay::BlockEntity& block) {
+    for (auto viewer : block.viewers) players.push_back({viewer.hi, viewer.lo});
+}
+
+void References::add(const gameplay::WorldDump& state) {
+    // The canonical state leaves out an inventory with nothing in it.
+    for (const auto& inventory : state.players)
+        if (!inventory.empty()) add(inventory);
+    for (const auto& map : state.maps) add(map);
+    for (const auto& level : state.levels) {
+        for (const auto& presence : level.presences) add(presence);
+        for (const auto& entity : level.entities) add(entity);
+        for (const auto& block : level.block_entities) add(block.second);
+    }
+}
+
 IdentityIndex::IdentityIndex(const gameplay::WorldDump& state) {
     auto occupied = restore_occupied_uuids(state);
     if (!occupied) throw std::invalid_argument(occupied.error());
     namespace_ = *state.entity_namespace;
     entities_ = std::move(*occupied);
+    begin(state);
     for (auto uuid : player_reservations(state, {})) entities_.erase(uuid);
 }
 
 void IdentityIndex::begin(const gameplay::WorldDump& state) {
-    players_ = player_reservations(state, {});
+    References refs;
+    refs.add(state);
+    held_.clear();
+    begin({}, refs);
+}
+
+void IdentityIndex::begin(const References& gone, const References& found) {
+    admitted_.clear();
+    for (auto uuid : found.players) ++held_[uuid];
+    for (auto uuid : gone.players) {
+        const auto it = held_.find(uuid);
+        if (it == held_.end()) throw std::logic_error("releasing an unknown player reference");
+        if (!--it->second) held_.erase(it);
+    }
 }
 
 bool IdentityIndex::admit(const contracts::CommandBody& body) {
@@ -203,7 +239,7 @@ bool IdentityIndex::admit(const contracts::CommandBody& body) {
         if constexpr (requires { command.player.hi; command.player.lo; }) {
             const Uuid uuid{command.player.hi, command.player.lo};
             if (entities_.contains(uuid)) return false;
-            players_.insert(uuid);
+            admitted_.insert(uuid);
         }
         return true;
     }, body);
@@ -217,7 +253,7 @@ bool IdentityIndex::can_birth(contracts::EntityId first, unsigned count) const {
     for (unsigned i = 0; i < count; ++i) {
         const auto end = chosen.begin() + i;
         const auto candidate = birth_identity(namespace_, {first.value + i}, [&](Uuid u) {
-            return std::find(chosen.begin(), end, u) != end || entities_.contains(u) || players_.contains(u);
+            return std::find(chosen.begin(), end, u) != end || entities_.contains(u) || player_reserved(u);
         });
         if (!candidate) return false;
         chosen[i] = candidate->uuid;
@@ -227,7 +263,7 @@ bool IdentityIndex::can_birth(contracts::EntityId first, unsigned count) const {
 
 Uuid IdentityIndex::birth(contracts::EntityId id) {
     const auto born = birth_identity(namespace_, id, [this](Uuid u) {
-        return entities_.contains(u) || players_.contains(u);
+        return entities_.contains(u) || player_reserved(u);
     });
     if (!born) throw std::overflow_error(born.error());
     entities_.insert(born->uuid);
