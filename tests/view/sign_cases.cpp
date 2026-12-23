@@ -74,8 +74,8 @@ CIRCUIT_TEST("sign editor ownership and two-way updates are identical during fro
             h.sessions.process(h.network, h.out, *closed);
             const auto commands = h.queue.drain();
             require(commands.size() == 1, "one input");
-            require(step ? std::holds_alternative<PlayerSignUpdate>(commands.front().body) :
-                    std::get<PlayerUse>(commands.front().body).place_sign_only, "sign input routes");
+            require(step ? contracts::holds_alternative<PlayerSignUpdate>(commands.front().body) :
+                    contracts::get<PlayerUse>(commands.front().body).place_sign_only, "sign input routes");
             const auto receipt = h.engine->apply_command_prefix(commands);
             require(receipt.signs.size() == 1, "one final sign");
             for (unsigned fault = 0; fault < 6; ++fault) {

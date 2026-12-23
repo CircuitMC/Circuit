@@ -114,7 +114,7 @@ CIRCUIT_TEST("default game mode matches sender feedback and does not change conn
                     h.engine->globals().default_game_mode == old, command);
             if (accepted) {
                 require(t.replies().empty() && h.queue.all_pending([&](auto, const CommandBody& body, auto dimension) {
-                    return dimension == level && std::get<SetDefaultGameMode>(body).mode == expected;
+                    return dimension == level && contracts::get<SetDefaultGameMode>(body).mode == expected;
                 }), "a write waits for the simulation verdict");
                 t.commit();
                 require(h.engine->globals().default_game_mode == expected, command);
@@ -257,9 +257,9 @@ CIRCUIT_TEST("force game mode reapplies an unchanged default and confirms the gr
             std::size_t index{};
             require(h.queue.all_pending([&](auto, const CommandBody& body, auto dimension) {
                 if (dimension != level) return false;
-                if (!index++) return std::get<SetDefaultGameMode>(body).mode == 2;
+                if (!index++) return contracts::get<SetDefaultGameMode>(body).mode == 2;
                 const auto target = repeated ? bob : players.at(index - 2);
-                return std::get<PlayerMode>(body) == PlayerMode{target, 2, false, true};
+                return contracts::get<PlayerMode>(body) == PlayerMode{target, 2, false, true};
             }) && index == (repeated ? 2 : 6), "one global change followed by just the affected players");
             for (std::size_t i = 0; i < players.size(); ++i)
                 require(h.selected(ids[i], read[i], types).empty(), "no early mode confirmation");
@@ -395,7 +395,7 @@ CIRCUIT_TEST("a rejected personal mode cannot mask a forced mode before respawn"
         t.process();
         std::vector<PlayerMode> changes;
         (void)h.queue.all_pending([&](auto, const CommandBody& body, auto) {
-            if (const auto* m = std::get_if<PlayerMode>(&body); m && m->player == bob) changes.push_back(*m);
+            if (const auto* m = contracts::get_if<PlayerMode>(&body); m && m->player == bob) changes.push_back(*m);
             return true;
         });
         require(changes == std::vector<PlayerMode>{{bob, 1}, {bob, 1, false, true}},

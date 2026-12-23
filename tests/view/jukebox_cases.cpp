@@ -126,7 +126,7 @@ CIRCUIT_TEST("frozen jukebox publishes a single eject, validates its birth and d
             h.click();
             h.sessions.process(h.network, h.out, *closed);
             const auto commands = h.queue.drain();
-            require(commands.size() == 1 && std::get<PlayerUse>(commands.front().body).jukebox_only, "one restricted intent");
+            require(commands.size() == 1 && contracts::get<PlayerUse>(commands.front().body).jukebox_only, "one restricted intent");
             const auto receipt = h.engine->apply_command_prefix(commands);
             auto bad = receipt;
             if (cue == 1011) bad.block_use_drops.clear();

@@ -285,7 +285,7 @@ std::optional<FixtureReport> enchant(Prepared& p, const FixtureExecutor& exec) {
         for (const auto& [name, level] : t.enchantments) levels.emplace_back(name, level);
         auto patch = data->enchanted(levels);
         if (!patch) return report(Outcome::unsupported, std::format("line {}: an enchantment the data packs do not define", t.line));
-        std::get<contracts::SetPlayerSlot>(p.inputs[t.tick][t.index].body).stack.components = std::move(*patch);
+        contracts::get<contracts::SetPlayerSlot>(p.inputs[t.tick][t.index].body).stack.components = std::move(*patch);
     }
     for (const auto& b : p.books) {
         const auto* data = exec.data();
@@ -293,7 +293,7 @@ std::optional<FixtureReport> enchant(Prepared& p, const FixtureExecutor& exec) {
             return report(Outcome::unsupported, std::format("line {}: written pages need the official data packs (--vanilla-jar)", b.line));
         auto patch = data->writable_book(b.pages);
         if (!patch) return report(Outcome::unsupported, std::format("line {}: no writable book content", b.line));
-        std::get<contracts::SetPlayerSlot>(p.inputs[b.tick][b.index].body).stack.components = std::move(*patch);
+        contracts::get<contracts::SetPlayerSlot>(p.inputs[b.tick][b.index].body).stack.components = std::move(*patch);
     }
     for (const auto& b : p.bottles) {
         const auto* data = exec.data();
@@ -301,7 +301,7 @@ std::optional<FixtureReport> enchant(Prepared& p, const FixtureExecutor& exec) {
             return report(Outcome::unsupported, std::format("line {}: potions need the official data packs (--vanilla-jar)", b.line));
         auto patch = data->with_potion({}, b.potion);
         if (!patch) return report(Outcome::unsupported, std::format("line {}: a potion the potion registry lacks", b.line));
-        std::get<contracts::InsertItem>(p.inputs[b.tick][b.index].body).stack.components = std::move(*patch);
+        contracts::get<contracts::InsertItem>(p.inputs[b.tick][b.index].body).stack.components = std::move(*patch);
     }
     return std::nullopt;
 }
@@ -392,7 +392,7 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
             auto bodies = forceload(a.command, forced, next_ticket);
             if (!bodies) return fail_line(a.line, bodies.error());
             for (auto& body : *bodies) {
-                if (const auto* rule = std::get_if<contracts::SetGameRule>(&body); rule && rule->name == "spawnChunkRadius") {
+                if (const auto* rule = contracts::get_if<contracts::SetGameRule>(&body); rule && rule->name == "spawnChunkRadius") {
                     if (!has_spawn) return fail_line(a.line, "declare the initial spawnChunkRadius in the header");
                     if (!gameplay::check_game_rule(p.bundle, *rule))
                         return std::unexpected(report(Outcome::invalid, std::format("line {}: spawnChunkRadius must be in 0-32", a.line)));
@@ -484,7 +484,7 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
             auto next = radius;
             std::uint64_t source = 0;
             for (const auto& command : commands) {
-                const auto* rule = std::get_if<contracts::SetGameRule>(&command.body);
+                const auto* rule = contracts::get_if<contracts::SetGameRule>(&command.body);
                 if (rule && rule->name == "spawnChunkRadius") {
                     next = rule->value;
                     source = command.admission;
@@ -897,7 +897,7 @@ FixtureReport evaluate_fixture(const Fixture& f, const ExecutorFactory& factory)
         // its tickets so the first unload cannot look like a no-op.
         gameplay::TicketSet initial;
         for (const auto& command : p.inputs.at(1)) {
-            const auto* ticket = std::get_if<contracts::AddTicket>(&command.body);
+            const auto* ticket = contracts::get_if<contracts::AddTicket>(&command.body);
             if (ticket && !initial.add(*ticket, contracts::DimensionId::overworld, 1, p.bundle.limits))
                 return report(Outcome::invalid, "invalid setup ticket");
         }

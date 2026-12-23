@@ -34,7 +34,7 @@ CIRCUIT_TEST("execute at changes the branch world and origin while as changes on
         require(writes.size() == 3, "one block per player");
         for (std::size_t i = 0; i < writes.size(); ++i)
             require(writes[i].dimension == roster[i].dimension &&
-                    std::get<SetBlock>(writes[i].body).pos == block_of(roster[i].position),
+                    contracts::get<SetBlock>(writes[i].body).pos == block_of(roster[i].position),
                     "each entry keeps its branch dimension");
         const auto next = h.queue.next_admission();
         require(!run("execute at @a run fill ~ 255 ~ ~ 256 ~ stone") && !h.queue.size() && h.queue.next_admission() == next,
@@ -46,7 +46,7 @@ CIRCUIT_TEST("execute at changes the branch world and origin while as changes on
                 run("execute at Bob in the_end run setblock ~ ~ ~ stone").value().writes == 1, "both horizontal scale directions");
         const auto scaled = h.queue.drain();
         const auto check = [&](int i, DimensionId d, BlockPos p) {
-            require(scaled.at(i).dimension == d && std::get<SetBlock>(scaled[i].body).pos == p, "floor after scaling");
+            require(scaled.at(i).dimension == d && contracts::get<SetBlock>(scaled[i].body).pos == p, "floor after scaling");
         };
         check(0, nether, {0, 68, -1});
         check(1, level, {-4, 68, 6});

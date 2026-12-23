@@ -114,10 +114,10 @@ CIRCUIT_TEST("play sessions send the initial view before chunks and continue bat
         s.sessions.prepare_tick();
         const auto commands = s.queue.drain();
         require(commands.size() == 6 &&
-                std::get<AddTicket>(commands[0].body) == AddTicket{1000, {-1, 0}, 3, TicketType::player_loading, 31} &&
-                std::get<AddTicket>(commands[1].body) == AddTicket{1001, {-1, 0}, 0, TicketType::player_simulation, 29} &&
-                std::get<AddTicket>(commands[2].body) == AddTicket{1002, {1, 0}, 3, TicketType::player_loading, 31} &&
-                std::get<PlayerPresence>(commands[4].body) == PlayerPresence{{1, 1}, west}, "ticket and presence order");
+                contracts::get<AddTicket>(commands[0].body) == AddTicket{1000, {-1, 0}, 3, TicketType::player_loading, 31} &&
+                contracts::get<AddTicket>(commands[1].body) == AddTicket{1001, {-1, 0}, 0, TicketType::player_simulation, 29} &&
+                contracts::get<AddTicket>(commands[2].body) == AddTicket{1002, {1, 0}, 3, TicketType::player_loading, 31} &&
+                contracts::get<PlayerPresence>(commands[4].body) == PlayerPresence{{1, 1}, west}, "ticket and presence order");
         engine->advance(commands);
         s.sessions.publish(*engine, s.out);
         s.out.flush();
@@ -170,9 +170,9 @@ CIRCUIT_TEST("play sessions detach one prefix and process input before leave eve
         require(!s.sessions.find(a) && s.packet(b, 5) == s.wire.player_info_remove({alice.uuid}), "removed from roster");
         s.sessions.prepare_tick();
         const auto commands = s.queue.drain();
-        require(commands.size() == 12 && std::get<AddTicket>(commands[6].body).center == ChunkPos{0, 0} &&
-                std::get<PlayerPresence>(commands[10].body) == PlayerPresence{{1, 1}, {}, false, false} &&
-                std::get<PlayerPresence>(commands[11].body) == PlayerPresence{{1, 2}, east}, "resume without ghost");
+        require(commands.size() == 12 && contracts::get<AddTicket>(commands[6].body).center == ChunkPos{0, 0} &&
+                contracts::get<PlayerPresence>(commands[10].body) == PlayerPresence{{1, 1}, {}, false, false} &&
+                contracts::get<PlayerPresence>(commands[11].body) == PlayerPresence{{1, 2}, east}, "resume without ghost");
     }
 }
 
@@ -343,8 +343,8 @@ CIRCUIT_TEST("view distance separates the server loading cap from the signed cam
             const auto commands = s.queue.drain();
             require(s.sessions.find(id)->allow_server_listings == narrow, "retain configuration consent");
             require(s.sessions.find(id)->view_distance == 2 && commands.size() == 2 &&
-                    std::get<AddTicket>(commands[0].body).radius == cap &&
-                    std::get<AddTicket>(commands[1].body).level == 27, "fixed server loading and simulation radii");
+                    contracts::get<AddTicket>(commands[0].body).radius == cap &&
+                    contracts::get<AddTicket>(commands[1].body).level == 27, "fixed server loading and simulation radii");
             const auto dimension = server::registry_index(*server::synced_registries(s.bundle.protocol),
                                                           "minecraft:dimension_type", "minecraft:overworld").value();
             require(s.packet(id, 0) == s.wire.join_game({1, 2, cap, 4, dimension, 0}), "login advertises the server cap");
@@ -362,7 +362,7 @@ CIRCUIT_TEST("view distance separates the server loading cap from the signed cam
                     s.queue.size() == 0, "a small camera cannot cross the server ticket boundary");
             require(s.sessions.position(id, {-border, 5, border - 1}), "last valid server center");
             const auto moved = s.queue.drain();
-            require(moved.size() == 4 && std::get<AddTicket>(moved[2].body).radius == cap,
+            require(moved.size() == 4 && contracts::get<AddTicket>(moved[2].body).radius == cap,
                     "movement retains the full server loading radius");
         }
     }

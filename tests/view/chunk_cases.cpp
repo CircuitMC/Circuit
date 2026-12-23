@@ -418,8 +418,8 @@ CIRCUIT_TEST("first-generation projection changes the chunk stream while keeping
             sessions.take(network, out, {});
             sessions.prepare_tick();
             const auto commands = queue.drain();
-            require(commands.size() == 6 && std::get<AddTicket>(commands[0].body) ==
-                    AddTicket{1000, {}, 6, TicketType::player_loading, 31} && std::get<AddTicket>(commands[1].body) ==
+            require(commands.size() == 6 && contracts::get<AddTicket>(commands[0].body) ==
+                    AddTicket{1000, {}, 6, TicketType::player_loading, 31} && contracts::get<AddTicket>(commands[1].body) ==
                     AddTicket{1001, {}, 0, TicketType::player_simulation, 27}, "unchanged server loading and simulation");
             engine->advance(commands);
             for (int i = 0; i < 4; ++i) {

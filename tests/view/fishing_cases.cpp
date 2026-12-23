@@ -37,7 +37,7 @@ struct Angler : Host {
         sessions.prepare_frozen();
         const auto batch = queue.drain();
         require(batch.size() == 1, "one use per fishing action");
-        const auto& action = std::get<PlayerFishing>(batch.front().body);
+        const auto& action = contracts::get<PlayerFishing>(batch.front().body);
         require(action.player == player && action.slot == (off ? 45 : 36) && !action.pitch && !action.yaw,
                 "the actual hand and cast heading reach simulation");
         return batch;

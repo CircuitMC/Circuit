@@ -114,8 +114,8 @@ CIRCUIT_TEST("nested inventory conditions validate the full chain and use the ea
         const auto report = invoke("function probe:outer").value();
         const auto changes = h.queue.drain();
         require(report.admissions == 2 && report.writes == 1 && !report.items &&
-                std::holds_alternative<ScoreMutation>(changes.at(0).body) &&
-                std::get<SetBlock>(changes.at(1).body).pos == BlockPos{1, 2, 3} && !board.size(),
+                contracts::holds_alternative<ScoreMutation>(changes.at(0).body) &&
+                contracts::get<SetBlock>(changes.at(1).body).pos == BlockPos{1, 2, 3} && !board.size(),
                 "nested reads use the selected actor and never publish the preview");
     }
 }
@@ -182,14 +182,14 @@ CIRCUIT_TEST("configured spawners require a complete single-species command in t
         h.sessions.process(h.network, h.out, *h.engine);
         const auto records = h.queue.drain();
         require(records.size() == 3, "both plain forms and a configured spawner");
-        const auto& first = std::get<SetBlock>(records[0].body);
+        const auto& first = contracts::get<SetBlock>(records[0].body);
         const auto block = gameplay::registry::find_block(h.bundle.schema.content_release, "spawner").value();
         const auto state = BlockState::registered(gameplay::registry::block(block).default_state);
         require(first == SetBlock{{14,-59,6}, state.raw(), {}, true,
                                  PassiveSpawner{AnimalSpecies::cow, 1, 200, 200, 4, 6, 16, 4}},
                 "the complete observed command, including timing and range");
         for (auto i : {1, 2}) {
-            const auto& plain = std::get<SetBlock>(records[i].body);
+            const auto& plain = contracts::get<SetBlock>(records[i].body);
             require(plain.state == first.state && plain.command_placement && !plain.spawner, "no implicit cage data");
         }
         for (const auto rules : {identity_rules, player_rules}) {
@@ -207,7 +207,7 @@ CIRCUIT_TEST("configured spawners require a complete single-species command in t
             h.sessions.process(h.network, h.out, *h.engine);
             const auto writes = h.queue.drain();
             require(writes.size() == 1, "one direct mob spawner placement");
-            const auto& configured = std::get<SetBlock>(writes.front().body);
+            const auto& configured = contracts::get<SetBlock>(writes.front().body);
             auto expected = first;
             require(gameplay::set_spawner_target(*expected.spawner, kind) && configured == expected,
                     "a change of the canonical species id preserves every other field");
@@ -252,7 +252,7 @@ CIRCUIT_TEST("spawner functions preserve properties, reject malformed resources 
         require(report.writes == 4 && report.admissions == 4 && commands.size() == 4, "one command per placement");
         std::size_t index = 1;
         for (auto species : {AnimalSpecies::sheep, AnimalSpecies::pig, AnimalSpecies::chicken}) {
-            const auto& set = std::get<SetBlock>(commands[index++].body);
+            const auto& set = contracts::get<SetBlock>(commands[index++].body);
             require(set.pos == BlockPos{4, 5, 2} && set.command_placement &&
                     set.spawner == PassiveSpawner{species, -1, 2, 9, 3, 2, 8, 5}, "nested call keeps the typed shape");
         }
@@ -389,7 +389,7 @@ CIRCUIT_TEST("nested score reads see only earlier writes and never enter an admi
                 many->last_score == 4 && !many->query && h.queue.size() == 1 && !invoke("function probe:missing"),
                 "the nested query observes its own write and cannot inspect a later queue");
         auto batch = h.queue.drain();
-        require(batch.size() == 1 && std::holds_alternative<ScoreMutation>(batch.front().body),
+        require(batch.size() == 1 && contracts::holds_alternative<ScoreMutation>(batch.front().body),
                 "only the real write can reach the world log");
         const auto zeros = invoke("function probe:zeros");
         require(zeros && zeros->reads == 1 && zeros->last_read && *zeros->last_read == 0 &&
@@ -457,12 +457,12 @@ CIRCUIT_TEST("execute as changes the actor while at changes only the position of
         const auto report = invoke("function probe:outer");
         const auto writes = h.queue.drain();
         require(report && report->admissions == 6 && report->skipped == 1 && writes.size() == 6 &&
-                std::get<SetBlock>(writes[0].body).pos == BlockPos{0, 5, 0} &&
-                std::get<SetBlock>(writes[3].body).pos == BlockPos{-3, 10, 0} &&
-                std::get<SetBlock>(writes[5].body).pos == BlockPos{1, 5, 0}, "position, negative floor and caller restoration");
-        require(std::get<ScoreMutation>(writes[1].body) == ScoreMutation{ScoreMutation::Set{{"bob", "S"}, 5}} &&
-                std::get<ScoreMutation>(writes[2].body) == ScoreMutation{ScoreMutation::Add{{"Alice", "S"}, 2}} &&
-                std::get<ScoreMutation>(writes[4].body) == ScoreMutation{ScoreMutation::Add{{"bob", "S"}, 4}} &&
+                contracts::get<SetBlock>(writes[0].body).pos == BlockPos{0, 5, 0} &&
+                contracts::get<SetBlock>(writes[3].body).pos == BlockPos{-3, 10, 0} &&
+                contracts::get<SetBlock>(writes[5].body).pos == BlockPos{1, 5, 0}, "position, negative floor and caller restoration");
+        require(contracts::get<ScoreMutation>(writes[1].body) == ScoreMutation{ScoreMutation::Set{{"bob", "S"}, 5}} &&
+                contracts::get<ScoreMutation>(writes[2].body) == ScoreMutation{ScoreMutation::Add{{"Alice", "S"}, 2}} &&
+                contracts::get<ScoreMutation>(writes[4].body) == ScoreMutation{ScoreMutation::Add{{"bob", "S"}, 4}} &&
                 board.size() == 0, "admissions own resolved names and never a selector");
         const auto folded = invoke("execute as bob at @s if entity @s[distance=0] run scoreboard players get @s S");
         require(folded && folded->query && folded->query->holder == "bob", "the next modifier observes the previous one");
@@ -503,7 +503,7 @@ CIRCUIT_TEST("execute positions keep fractions until block access and scale afte
             const auto result = run(text);
             const auto writes = h.queue.drain();
             require(result && result->writes == 1 && writes.size() == 1 && writes[0].dimension == level &&
-                    std::get<SetBlock>(writes[0].body).pos == expected, text);
+                    contracts::get<SetBlock>(writes[0].body).pos == expected, text);
         };
         placement("execute positioned -1 -58 -2 positioned ~.5 ~ ~.5 run setblock ~ ~ ~ glass", {0, -58, -1});
         placement("execute positioned -1.25 -58.1 4.8 align xy positioned ~.5 ~.9 ~.5 run setblock ~ ~ ~ glass", {-2, -59, 5});
@@ -516,7 +516,7 @@ CIRCUIT_TEST("execute positions keep fractions until block access and scale afte
         for (std::size_t i = 0; i < online.size(); ++i) {
             auto expected = block_of(online[i].position);
             expected.y += 2;
-            require(writes.at(i).dimension == level && std::get<SetBlock>(writes[i].body).pos == expected,
+            require(writes.at(i).dimension == level && contracts::get<SetBlock>(writes[i].body).pos == expected,
                     "independent destinations in roster order");
         }
     }
@@ -561,10 +561,10 @@ CIRCUIT_TEST("execute origin changes retain unresolved axes and cannot authorize
         rules["maxCommandForkCount"] = 2;
         require(run("function probe:entry").value().writes == 4, "the same group fits at the exact limit");
         const auto writes = h.queue.drain();
-        require(writes.size() == 4 && std::get<SetBlock>(writes[0].body).pos == BlockPos{9, 2, 6} &&
-                std::get<SetBlock>(writes[1].body).pos == BlockPos{9, 2, 6} &&
-                std::get<SetBlock>(writes[2].body).pos == BlockPos{-1, 2, 6} &&
-                std::get<SetBlock>(writes[3].body).pos == BlockPos{-1, 2, 6}, "each nested line restores its origin");
+        require(writes.size() == 4 && contracts::get<SetBlock>(writes[0].body).pos == BlockPos{9, 2, 6} &&
+                contracts::get<SetBlock>(writes[1].body).pos == BlockPos{9, 2, 6} &&
+                contracts::get<SetBlock>(writes[2].body).pos == BlockPos{-1, 2, 6} &&
+                contracts::get<SetBlock>(writes[3].body).pos == BlockPos{-1, 2, 6}, "each nested line restores its origin");
         source.moving = true;
         require(run("execute positioned 8 ~ 6 positioned ~ -60 ~ if entity @s[name=alice]").has_value(),
                 "absolute coordinates resolve independent axes");
@@ -751,9 +751,9 @@ CIRCUIT_TEST("a nested operation sees every earlier source and admits its comple
                 "a nested chain retains a single silent marker");
         const auto all = h.queue.drain();
         for (std::size_t i = 0; i < 6; ++i)
-            require(board.apply(std::get<ScoreMutation>(all[i].body)).has_value(), "ordinary mutation");
+            require(board.apply(contracts::get<ScoreMutation>(all[i].body)).has_value(), "ordinary mutation");
         require(board.get({"Alice", "S"}) == 9 && board.get({"bob", "S"}) == 24 &&
-                std::get<SetBlock>(all.back().body).pos == BlockPos{1, 2, 3}, "same simulation and planning order");
+                contracts::get<SetBlock>(all.back().body).pos == BlockPos{1, 2, 3}, "same simulation and planning order");
     }
 }
 
@@ -908,7 +908,7 @@ CIRCUIT_TEST("local functions expand in caller order and reuse the placement com
             const auto check = [&](std::size_t index, BlockPos pos, BlockState block) {
                 const auto& write = admitted.at(index);
                 require(write.admission == first + index && write.dimension == level &&
-                        std::get<SetBlock>(write.body) == SetBlock{pos, block.raw(), {}, rules == player_rules},
+                        contracts::get<SetBlock>(write.body) == SetBlock{pos, block.raw(), {}, rules == player_rules},
                         "preserve each write, including repeated positions and the rules-specific history tag");
             };
             check(0, {1, 3, 2}, blocks::stone());
@@ -927,7 +927,7 @@ CIRCUIT_TEST("local functions expand in caller order and reuse the placement com
             require(selected.size() == static_cast<std::size_t>(rules == player_rules) + (h.bundle.protocol == 772),
                     "the selected release and command grammar apply at load time");
             if (rules == player_rules)
-                require(std::get<SetBlock>(selected.front().body).state == blocks::piston(Direction::up).raw(),
+                require(contracts::get<SetBlock>(selected.front().body).state == blocks::piston(Direction::up).raw(),
                         "ordinary omitted-property completion");
         }
     }
@@ -1031,7 +1031,7 @@ CIRCUIT_TEST("function calls bound dependency work, dynamic coordinates, game ru
         require(run("probe:depth31").value() == 1 && queue.next_admission() == 103, "depth 32 is allowed");
         const auto writes = queue.drain();
         require(writes.size() == 2 && writes[0].admission == 101 && writes[1].admission == 102 &&
-                std::get<SetBlock>(writes[0].body).pos == BlockPos{3, 3, 3}, "failed calls preserve prior work");
+                contracts::get<SetBlock>(writes[0].body).pos == BlockPos{3, 3, 3}, "failed calls preserve prior work");
         require(run("probe:pair", {{"maxCommandChainLength", 3}, {"commandModificationBlockLimit", 4}}).value() == 5,
                 "all three constraints at equality");
         queue = CommandQueue(5, INT64_MAX);
@@ -1202,11 +1202,11 @@ CIRCUIT_TEST("function clock commands stage updates in order and publish only af
         h.sessions.process(h.network, h.out, *h.engine);
         h.out.flush();
         const auto writes = h.queue.drain();
-        require(writes.size() == 5 && std::get<SetDayTime>(writes[0].body).time == 1000 &&
-                std::get<SetDayTime>(writes[1].body).time == 1010 &&
-                std::get<SetWeather>(writes[2].body) == SetWeather{WeatherKind::rain, 20} &&
-                std::get<SetBlock>(writes[3].body).pos == BlockPos{2, 3, 2} &&
-                std::get<SetDayTime>(writes[4].body).time == 1012, "wall-clock independent program order");
+        require(writes.size() == 5 && contracts::get<SetDayTime>(writes[0].body).time == 1000 &&
+                contracts::get<SetDayTime>(writes[1].body).time == 1010 &&
+                contracts::get<SetWeather>(writes[2].body) == SetWeather{WeatherKind::rain, 20} &&
+                contracts::get<SetBlock>(writes[3].body).pos == BlockPos{2, 3, 2} &&
+                contracts::get<SetDayTime>(writes[4].body).time == 1012, "wall-clock independent program order");
         const auto age = h.engine->time();
         const bool running = h.engine->globals().daylight_cycle;
         require(h.selected({clock}) == std::vector<Bytes>{h.wire.set_time(age, 1000, running),
@@ -1260,15 +1260,15 @@ CIRCUIT_TEST("function tags share the caller's work budget, position and atomic 
                 "two tag calls overflow the remaining queue space without leaking a prefix");
         const auto original = queue.drain();
         require(original[0].admission == 101 && original[1].admission == 102 &&
-                std::get<SetBlock>(original[0].body).pos == BlockPos{3, 0, 0} &&
-                std::get<SetBlock>(original[1].body).pos == BlockPos{2, 0, 0}, "first-occurrence order is stable");
+                contracts::get<SetBlock>(original[0].body).pos == BlockPos{3, 0, 0} &&
+                contracts::get<SetBlock>(original[1].body).pos == BlockPos{2, 0, 0}, "first-occurrence order is stable");
         const auto repeated = invoke("function probe:call", 10);
         require(repeated && repeated->steps == 10 && repeated->writes == 4, "each explicit tag call executes again");
         const auto writes = queue.drain();
-        require(writes.size() == 4 && std::get<SetBlock>(writes[0].body).pos == BlockPos{9, 2, -2} &&
-                std::get<SetBlock>(writes[1].body).pos == BlockPos{8, 2, -2} &&
-                std::get<SetBlock>(writes[2].body).pos == BlockPos{3, 0, 0} &&
-                std::get<SetBlock>(writes[3].body).pos == BlockPos{2, 0, 0}, "positioned origin is scoped to one tag");
+        require(writes.size() == 4 && contracts::get<SetBlock>(writes[0].body).pos == BlockPos{9, 2, -2} &&
+                contracts::get<SetBlock>(writes[1].body).pos == BlockPos{8, 2, -2} &&
+                contracts::get<SetBlock>(writes[2].body).pos == BlockPos{3, 0, 0} &&
+                contracts::get<SetBlock>(writes[3].body).pos == BlockPos{2, 0, 0}, "positioned origin is scoped to one tag");
     }
 }
 
@@ -1355,9 +1355,9 @@ CIRCUIT_TEST("local function tags are explicit commands with the caller's author
         const auto batch = h.queue.drain();
         require(h.selected({chat}) == std::vector<Bytes>{h.wire.system_chat(protocol::nbt::colored_text(
                     "Queued 3 block writes for function #probe:run.", "gray"))}, "one reply names the tag");
-        require(batch.size() == 3 && std::get<SetBlock>(batch[0].body).state == blocks::stone().raw() &&
-                std::get<SetBlock>(batch[1].body).state == blocks::glass().raw() &&
-                std::get<SetBlock>(batch[2].body).state == blocks::air().raw(), "nested first-occurrence order");
+        require(batch.size() == 3 && contracts::get<SetBlock>(batch[0].body).state == blocks::stone().raw() &&
+                contracts::get<SetBlock>(batch[1].body).state == blocks::glass().raw() &&
+                contracts::get<SetBlock>(batch[2].body).state == blocks::air().raw(), "nested first-occurrence order");
         h.engine->advance(batch);
         h.sessions.publish(*h.engine, h.out);
         require(h.engine->block(level, {1, 3, 2}) == blocks::air(), "queued writes reach the same tick");
@@ -1405,7 +1405,7 @@ CIRCUIT_TEST("execute chains evaluate each guard at its own position and bound m
         const auto positioned = run("execute positioned 1 ~ 1 positioned ~ 2 ~ if block ~ ~ ~ stone run setblock ~1 ~ ~ glass", true);
         require(positioned && positioned->writes == 1 && queue.next_admission() == 4, "resolved all three axes");
         const auto writes = queue.drain();
-        require(std::get<SetBlock>(writes.at(0).body).pos == BlockPos{2, 2, 1}, "admitted in the final frame");
+        require(contracts::get<SetBlock>(writes.at(0).body).pos == BlockPos{2, 2, 1}, "admitted in the final frame");
     }
 }
 
@@ -1440,9 +1440,9 @@ CIRCUIT_TEST("execute chains stage function tag effects and reject a read after 
         require(ok && ok->steps == 4 && ok->writes == 3 && !invoke("execute unless loaded 99999 2 1", 1),
                 "a later invocation cannot inspect the previous input snapshot after a queued write");
         const auto writes = queue.drain();
-        require(writes.size() == 3 && std::get<SetBlock>(writes[0].body).pos == BlockPos{2, 2, 1} &&
-                std::get<SetBlock>(writes[1].body).pos == BlockPos{3, 2, 1} &&
-                std::get<SetBlock>(writes[2].body).pos == BlockPos{1, 3, 2}, "sibling frames are independent");
+        require(writes.size() == 3 && contracts::get<SetBlock>(writes[0].body).pos == BlockPos{2, 2, 1} &&
+                contracts::get<SetBlock>(writes[1].body).pos == BlockPos{3, 2, 1} &&
+                contracts::get<SetBlock>(writes[2].body).pos == BlockPos{1, 3, 2}, "sibling frames are independent");
         require(!invoke("execute if loaded 1 2 1", 1), "draining the queue cannot settle pending writes");
     }
 }
@@ -1500,8 +1500,8 @@ CIRCUIT_TEST("local execute chains keep command access and the former repeated-c
                 continue;
             }
             require(batch.size() == 2 && updates.size() == 1 && batch[0].admission == first &&
-                    std::get<SetDayTime>(batch[0].body).time == 1000 && batch[1].admission == first + 1 &&
-                    std::get<SetBlock>(batch[1].body).pos == BlockPos{2, 3, 1}, "conditional time and placement stay ordered");
+                    contracts::get<SetDayTime>(batch[0].body).time == 1000 && batch[1].admission == first + 1 &&
+                    contracts::get<SetBlock>(batch[1].body).pos == BlockPos{2, 3, 1}, "conditional time and placement stay ordered");
         }
     }
 }
@@ -1587,7 +1587,7 @@ CIRCUIT_TEST("function score selectors observe earlier writes without exposing t
         require(!invoke("execute unless entity @a[scores={S=3}] run setblock 1 2 3 stone") &&
                 h.queue.size() == 3, "a separate command cannot read the queue as a completed update");
         for (const auto& command : h.queue.drain())
-            require(board.apply(std::get<ScoreMutation>(command.body)).has_value(), "real normalized mutation");
+            require(board.apply(contracts::get<ScoreMutation>(command.body)).has_value(), "real normalized mutation");
         require(board.get({"bob", "S"}) == 6 && !board.get({"Alice", "S"}), "replay needs no selector state");
     }
 }
@@ -1620,8 +1620,8 @@ CIRCUIT_TEST("execute groups retain every original branch and apply each modifie
         const auto result = run("execute as @a at @s run setblock ~ ~1 ~ glass");
         auto changes = h.queue.drain();
         require(result && result->steps == 2 && changes.size() == 2 &&
-                std::get<SetBlock>(changes[0].body).pos == BlockPos{0, 3, 0} &&
-                std::get<SetBlock>(changes[1].body).pos == BlockPos{-2, 4, 0}, "admission order and per-player origins");
+                contracts::get<SetBlock>(changes[0].body).pos == BlockPos{0, 3, 0} &&
+                contracts::get<SetBlock>(changes[1].body).pos == BlockPos{-2, 4, 0}, "admission order and per-player origins");
         const auto simultaneous = run("execute as @a if score shared S matches 0 run scoreboard players add shared S 1");
         require(simultaneous && simultaneous->admissions == 2 && simultaneous->reply == Reply::group &&
                 simultaneous->last_score == h.queue.next_admission() - 1 && h.queue.drain().size() == 2 &&
@@ -1641,7 +1641,7 @@ CIRCUIT_TEST("execute groups retain every original branch and apply each modifie
         require(run(group).value().admissions == 4, "both limits and queue capacity can be met exactly");
         changes = h.queue.drain();
         for (std::size_t i = 0; i < changes.size(); ++i)
-            require(changes[i].admission == next + i && std::get<ScoreMutation>(changes[i].body) ==
+            require(changes[i].admission == next + i && contracts::get<ScoreMutation>(changes[i].body) ==
                     ScoreMutation{ScoreMutation::Add{{online[i / 2].name, "S"}, 1}}, "outer actor before inner position");
         const auto end = h.queue.next_admission();
         online[1].positioned = false;
@@ -1688,9 +1688,9 @@ CIRCUIT_TEST("forked function tags inherit an isolated actor and commit together
         const auto changes = h.queue.drain();
         require(result && result->reads == 2 && result->last_read && *result->last_read == 1 &&
                 changes.size() == 3 && board.size() == 0, "read the tentative result of each tag call");
-        require(std::get<ScoreMutation>(changes[0].body) == ScoreMutation{ScoreMutation::Add{{"Alice", "S"}, 1}} &&
-                std::get<ScoreMutation>(changes[1].body) == ScoreMutation{ScoreMutation::Add{{"bob", "S"}, 1}} &&
-                std::get<ScoreMutation>(changes[2].body) == ScoreMutation{ScoreMutation::Add{{"Alice", "S"}, 2}},
+        require(contracts::get<ScoreMutation>(changes[0].body) == ScoreMutation{ScoreMutation::Add{{"Alice", "S"}, 1}} &&
+                contracts::get<ScoreMutation>(changes[1].body) == ScoreMutation{ScoreMutation::Add{{"bob", "S"}, 1}} &&
+                contracts::get<ScoreMutation>(changes[2].body) == ScoreMutation{ScoreMutation::Add{{"Alice", "S"}, 2}},
                 "restore the caller for a sibling function line");
     }
 }
@@ -1749,7 +1749,7 @@ CIRCUIT_TEST("execute local axes use the selected orientation and source and tar
             const auto result = run(text);
             const auto writes = h.queue.drain();
             require(result && result->writes == 1 && writes.size() == 1 && writes[0].dimension == level &&
-                    std::get<SetBlock>(writes[0].body).pos == expected, text);
+                    contracts::get<SetBlock>(writes[0].body).pos == expected, text);
         };
         // Both versions, with the caller facing south and Bob facing up and west.
         placement("execute positioned ^1 ^2 ^3 run setblock ~ ~ ~ glass", {9, -58, 9});
@@ -1773,14 +1773,14 @@ CIRCUIT_TEST("execute local axes use the selected orientation and source and tar
         require(run("execute rotated as @a positioned ^ ^2 ^6 run setblock ~ ~ ~ glass").value().writes == 3,
                 "one plan per rotation");
         auto writes = h.queue.drain();
-        require(writes.size() == 3 && std::get<SetBlock>(writes[0].body).pos == BlockPos{8, -58, 12} &&
-                std::get<SetBlock>(writes[1].body).pos == BlockPos{5, -55, 6} &&
-                std::get<SetBlock>(writes[2].body).pos == BlockPos{8, -58, 12}, "origin is not rebound");
+        require(writes.size() == 3 && contracts::get<SetBlock>(writes[0].body).pos == BlockPos{8, -58, 12} &&
+                contracts::get<SetBlock>(writes[1].body).pos == BlockPos{5, -55, 6} &&
+                contracts::get<SetBlock>(writes[2].body).pos == BlockPos{8, -58, 12}, "origin is not rebound");
         require(run("execute facing entity @a[name=!alice] feet positioned ^ ^3 ^6 run setblock ~ ~ ~ stone")
                     .value().writes == 2, "two facing branches");
         writes = h.queue.drain();
-        require(writes.size() == 2 && std::get<SetBlock>(writes[0].body).pos == BlockPos{14, -57, 6} &&
-                std::get<SetBlock>(writes[1].body).pos == BlockPos{2, -57, 6}, "independent look vectors");
+        require(writes.size() == 2 && contracts::get<SetBlock>(writes[0].body).pos == BlockPos{14, -57, 6} &&
+                contracts::get<SetBlock>(writes[1].body).pos == BlockPos{2, -57, 6}, "independent look vectors");
         require(run("execute rotated as @a[name=absent] if entity @s").value().reply == Reply::skipped &&
                 run("execute facing entity @a[name=absent] eyes if entity @s").value().reply == Reply::skipped,
                 "valid empty groups skip");
@@ -1832,10 +1832,10 @@ CIRCUIT_TEST("execute rotation branches preflight all targets and restore local 
         rules["maxCommandForkCount"] = 2;
         require(run("execute rotated 90 0 run function probe:turn").value().writes == 2, "nested rotation");
         const auto writes = h.queue.drain();
-        require(writes.size() == 2 && std::get<SetBlock>(writes[0].body).pos == BlockPos{8, 2, 4} &&
-                std::get<SetBlock>(writes[1].body).pos == BlockPos{6, 2, 6}, "sibling inherits caller");
+        require(writes.size() == 2 && contracts::get<SetBlock>(writes[0].body).pos == BlockPos{8, 2, 4} &&
+                contracts::get<SetBlock>(writes[1].body).pos == BlockPos{6, 2, 6}, "sibling inherits caller");
         require(run("execute as bob anchored eyes positioned ^ ^0.6 ^ run setblock ~ ~ ~ glass").value().writes == 1 &&
-                std::get<SetBlock>(h.queue.drain().at(0).body).pos == BlockPos{8, 3, 6}, "execution entity is crouching");
+                contracts::get<SetBlock>(h.queue.drain().at(0).body).pos == BlockPos{8, 3, 6}, "execution entity is crouching");
         Host legacy(version, player_rules);
         const server::Functions old;
         const server::CommandSource prior{{}, legacy.bundle, {}, rules, *legacy.engine, 0, 1, false, level,
@@ -1887,7 +1887,7 @@ CIRCUIT_TEST("local block arguments apply full rotations and anchor offsets befo
                 !run("execute if block ^ ^ ^ air"), "pending writes still block reads");
         const auto rows = queue.drain();
         for (int i = 0; i < 3; ++i)
-            require(std::get<SetBlock>(rows.at(i).body).pos == BlockPos{-3+i, 2, 0}, "resolved box order");
+            require(contracts::get<SetBlock>(rows.at(i).body).pos == BlockPos{-3+i, 2, 0}, "resolved box order");
     }
 }
 
@@ -1906,7 +1906,7 @@ CIRCUIT_TEST("local setblock and fill share the authorized live frame and reject
                                                    {-2, 3, 1}, {-1, 3, 1}, {-3, 1, 0}}};
         require(rows.size() == expected.size(), "local and mixed corner fills");
         for (std::size_t i = 0; i < rows.size(); ++i) {
-            const auto& block = std::get<SetBlock>(rows[i].body);
+            const auto& block = contracts::get<SetBlock>(rows[i].body);
             require(block.command_placement && block.pos == expected[i], "exact local block and recorded placement");
         }
         for (const auto& [rules, allowed] : {std::pair{player_rules, true}, std::pair{portal_rules, false}}) {
@@ -2166,7 +2166,7 @@ CIRCUIT_TEST("typed execution binds an actor independently of dimensions, origin
             require(result && result->writes == 1, command);
             const auto writes = h.queue.drain();
             require(writes.size() == 1 && writes[0].dimension == world &&
-                    std::get<SetBlock>(writes[0].body).pos == pos, command);
+                    contracts::get<SetBlock>(writes[0].body).pos == pos, command);
         };
         position("function probe:start", {1, 2, 5});
         position("execute as @n[type=cod] run setblock ^ ^ ^2 glass", {0, 0, 2});
@@ -2187,7 +2187,7 @@ CIRCUIT_TEST("typed execution binds an actor independently of dimensions, origin
         require(writes.size() == 4, "both worlds provide exactly one UUID each");
         Scoreboard preview = board;
         for (const auto& command : writes)
-            require(preview.apply(std::get<ScoreMutation>(command.body)).has_value(), "score input");
+            require(preview.apply(contracts::get<ScoreMutation>(command.body)).has_value(), "score input");
         require(preview.get({west, "seen"}) == 5 && preview.get({east, "seen"}) == 5 && preview.size() == 2,
                 "the connected operator is not a substitute holder");
         require(decode_tick_input(encode_tick_input({1, writes}))->commands == writes, "resolved keys survive replay");
@@ -2241,8 +2241,8 @@ CIRCUIT_TEST("execute redirects preserve one authorized frame, parser budget and
         const auto report = run("function probe:nested").value();
         const auto writes = h.queue.drain();
         require(report.writes == 2 && writes.size() == 2 &&
-                std::get<SetBlock>(writes[0].body).pos == BlockPos{0, 2, 0} &&
-                std::get<SetBlock>(writes[1].body).pos == BlockPos{4, 2, 0}, "nested writes use the two target frames");
+                contracts::get<SetBlock>(writes[0].body).pos == BlockPos{0, 2, 0} &&
+                contracts::get<SetBlock>(writes[1].body).pos == BlockPos{4, 2, 0}, "nested writes use the two target frames");
     }
 }
 
@@ -2308,7 +2308,7 @@ CIRCUIT_TEST("biome conditions follow saved quart cells and both versions' seede
         require(queue.next_admission() == 1 && !queue.size(), "invalid predicates consumed no admissions");
         require(run("function probe:desert").value().writes == 1, "loaded nested tag in a redirected function");
         require(!run("execute unless biome 184 -52 12 desert"), "unsettled changes suppress negative branches");
-        require(std::get<SetBlock>(queue.drain().front().body).pos == BlockPos{211, -50, 12}, "positioned origin");
+        require(contracts::get<SetBlock>(queue.drain().front().body).pos == BlockPos{211, -50, 12}, "positioned origin");
     }
 }
 
@@ -2373,7 +2373,7 @@ CIRCUIT_TEST("score stores in functions feed later selectors and reject invalid 
         require(ok && ok->admissions == 5 && ok->last_score == 5 && !ok->direct_score &&
                 ok->reads == 1 && ok->last_read.value().value() == -5 && !board.size(), "preview only");
         for (const auto& cmd : h.queue.drain())
-            require(board.apply(std::get<ScoreMutation>(cmd.body)).has_value(), "each score command is ordinary");
+            require(board.apply(contracts::get<ScoreMutation>(cmd.body)).has_value(), "each score command is ordinary");
         require(board.get({"Alice", "out"}) == 4, "the stored result was visible to the following line");
     }
 }
@@ -2426,7 +2426,7 @@ data modify storage probe:f "two words" set from storage probe:f tail)");
         h.command("function probe:main");
         const auto input = execute();
         require(input.commands.size() == 10 && std::ranges::all_of(input.commands, [](const Command& command) {
-                    return std::holds_alternative<CommandStorage>(command.body);
+                    return contracts::holds_alternative<CommandStorage>(command.body);
                 }), "only complete storage values enter the world log");
         const auto replay = decode_tick_input(encode_tick_input(input));
         require(replay && *replay == input, "each stored result uses the existing input format");
@@ -2448,7 +2448,7 @@ data modify storage probe:f "two words" set from storage probe:f tail)");
             h.command(std::string("function probe:") + failed);
             const auto skipped = execute();
             require(h.engine->storage_snapshot().image() == image && std::ranges::none_of(skipped.commands,
-                    [](const Command& command) { return std::holds_alternative<CommandStorage>(command.body); }),
+                    [](const Command& command) { return contracts::holds_alternative<CommandStorage>(command.body); }),
                     "invalid syntax, unavailable fields and over-budget plans cannot publish a partial prefix");
         }
     }
@@ -2550,7 +2550,7 @@ CIRCUIT_TEST("function returns distinguish zero, failure, skipped calls and side
             auto report = data->functions.execute(cmd, source, queue);
             require(report.has_value(), report ? cmd : std::string_view(report.error()));
             for (const auto& op : queue.drain())
-                require(output.apply(std::get<ScoreMutation>(op.body)).has_value(), "ordinary score admissions");
+                require(output.apply(contracts::get<ScoreMutation>(op.body)).has_value(), "ordinary score admissions");
             return *report;
         };
         for (auto cmd : {"scoreboard objectives add v dummy", "scoreboard players set Alice v 3",
@@ -2716,7 +2716,7 @@ return 21)");
         packets = h.selected({chat});
         const auto pending = h.queue.drain();
         require(packets.size() == 1 && pending.size() == 3 &&
-                std::get<StoredPlacement>(pending.back().body).conditional() &&
+                contracts::get<StoredPlacement>(pending.back().body).conditional() &&
                 !board().get({"OK", "v"}), "only scheduling is visible before the real result");
         const auto receipt = h.engine->apply_command_prefix(pending);
         sessions.commit_prefix(pending, receipt);
@@ -2785,7 +2785,7 @@ return 21)");
         h.read = 0;
         const auto reconnect = tick();
         require(h.id.slot == old.slot && h.id.generation != old.generation && !reconnect.commands.empty() &&
-                std::get<StoredPlacement>(reconnect.commands.front().body).return_only &&
+                contracts::get<StoredPlacement>(reconnect.commands.front().body).return_only &&
                 h.selected({chat}).empty(), "a reused connection slot never receives an old return");
         h.command("function probe:bare");
         process();
@@ -3068,7 +3068,7 @@ CIRCUIT_TEST("execute on follows loaded projectile and combat actors without cha
                     "the replay contains only concrete resolved inputs");
             auto preview = board;
             for (const auto& input : writes)
-                require(preview.apply(std::get<ScoreMutation>(input.body)).has_value(), "score preview");
+                require(preview.apply(contracts::get<ScoreMutation>(input.body)).has_value(), "score preview");
             const auto value = preview.get({"result", "v"});
             require((expected ? value == *expected : !value) && !preview.get({"leaked", "v"}) &&
                     !preview.get({"skipped", "v"}), command);
@@ -3110,7 +3110,7 @@ CIRCUIT_TEST("execute on follows loaded projectile and combat actors without cha
                         " run setblock ~ ~ ~ glass").has_value(), suffix);
             const auto writes = queue.drain();
             require(writes.size() == 1 && writes[0].dimension == world &&
-                    std::get<SetBlock>(writes[0].body).pos == at, "only at moves the position and world");
+                    contracts::get<SetBlock>(writes[0].body).pos == at, "only at moves the position and world");
         };
         positions("", level, {0, 0, 0});
         positions("at @s", nether, {9, 73, 2});

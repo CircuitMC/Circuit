@@ -23,6 +23,7 @@
 #include <circuit/contracts/bossbar.hpp>
 #include <circuit/contracts/command_storage.hpp>
 #include <circuit/contracts/knowledge.hpp>
+#include <circuit/contracts/one_of.hpp>
 #include <circuit/contracts/projectile.hpp>
 #include <circuit/contracts/skeleton.hpp>
 #include <circuit/contracts/fish.hpp>
@@ -1563,17 +1564,19 @@ struct PlayerEffect {
     bool operator==(const PlayerEffect&) const = default;
 };
 
-using CommandBody = std::variant<SetBlock, UseBlock, InsertItem, SpawnItem, RemoveEntity, AddTicket, RemoveTicket,
-                                 PlayerUse, PlayerBreak, SetPlayerSlot, PickUp, DropItem, ContainerClick, CloseContainer,
-                                 PlayerDeath, PlayerPresence, LevelsStarted, SetGameRule, SetDayTime, SetWeather, SummonEntity, PlayerUseItem,
-                                 SetDifficulty, ContainerButton, SetSlotEnabled, RenameItem, ChangeExperience, PlaceRecipe, KnowRecipes, EditBook, SwapHands,
-                                 SetBeacon, ConsumeItem, WearArmor, WearHeld, LoseExperience, PlayerMove, PlayerMode, PlayerHurt, PlayerEffect,
-                                 PlayerResume, PlayerRespawn, PlayerAttack, PlayerSneak, SpawnAnimal, PlayerUseAnimal, PlayerFeedAnimal,
-                                 ScoreMutation, BossMutation, SetPlayerSpawn, PlayerWake, SetDefaultGameMode, PlayerBow, PlayerShield,
-                                 PlayerGive, PlayerAttackAnimal, PlayerSnowball, PlayerEgg, PlayerBottle, PlayerPearl, CommandStorage,
-                                 PlayerSplash, SpawnZombie, PlayerCrossbow, PlayerTrident, PlayerSpinTick, SpawnSkeleton, SpawnFish, PlayerFrozenTick,
-                                 PlayerGlide, PlayerBoost, SpawnCreeper, PlayerIgniteCreeper, StoredPlacement, PlayerFishing, SpawnSpider,
-                                 SpawnGroundMob, ResolveLoot, PlayerStatistic, LootGrant, PlayerSignUpdate, PlayerHorn, PlayerCart, SetCommandBlocks, EditCommandBlock, BindPlayerName, ChangeBlockData, PlayerWindCharge, PlayerLingering, PlayerTransport, SetWorldSpawn, PlayerBoat, SpawnResident, PlayerVisit, PlayerMerchant, PlayerMount, WaypointChange>;
+struct CommandKinds : Alternatives<SetBlock, UseBlock, InsertItem, SpawnItem, RemoveEntity, AddTicket, RemoveTicket,
+                                   PlayerUse, PlayerBreak, SetPlayerSlot, PickUp, DropItem, ContainerClick, CloseContainer,
+                                   PlayerDeath, PlayerPresence, LevelsStarted, SetGameRule, SetDayTime, SetWeather, SummonEntity, PlayerUseItem,
+                                   SetDifficulty, ContainerButton, SetSlotEnabled, RenameItem, ChangeExperience, PlaceRecipe, KnowRecipes, EditBook, SwapHands,
+                                   SetBeacon, ConsumeItem, WearArmor, WearHeld, LoseExperience, PlayerMove, PlayerMode, PlayerHurt, PlayerEffect,
+                                   PlayerResume, PlayerRespawn, PlayerAttack, PlayerSneak, SpawnAnimal, PlayerUseAnimal, PlayerFeedAnimal,
+                                   ScoreMutation, BossMutation, SetPlayerSpawn, PlayerWake, SetDefaultGameMode, PlayerBow, PlayerShield,
+                                   PlayerGive, PlayerAttackAnimal, PlayerSnowball, PlayerEgg, PlayerBottle, PlayerPearl, CommandStorage,
+                                   PlayerSplash, SpawnZombie, PlayerCrossbow, PlayerTrident, PlayerSpinTick, SpawnSkeleton, SpawnFish, PlayerFrozenTick,
+                                   PlayerGlide, PlayerBoost, SpawnCreeper, PlayerIgniteCreeper, StoredPlacement, PlayerFishing, SpawnSpider,
+                                   SpawnGroundMob, ResolveLoot, PlayerStatistic, LootGrant, PlayerSignUpdate, PlayerHorn, PlayerCart, SetCommandBlocks, EditCommandBlock, BindPlayerName, ChangeBlockData, PlayerWindCharge, PlayerLingering, PlayerTransport, SetWorldSpawn, PlayerBoat, SpawnResident, PlayerVisit, PlayerMerchant, PlayerMount, WaypointChange> {};
+using CommandBody = OneOf<CommandKinds>;
+extern template class OneOf<CommandKinds>; // commands.cpp
 
 // Admission order is the recorded decision that orders inputs from different
 // sources. Network arrival timing on a particular thread never orders commands.
@@ -1589,122 +1592,122 @@ struct Command {
 // Tags from 59 onward require a player history. The corresponding direct
 // writes and precomputed wear decisions keep their old behavior.
 [[nodiscard]] constexpr bool player_extension(const CommandBody& body) noexcept {
-    if (const auto* update = std::get_if<KnowRecipes>(&body); update && update->journal) return true;
-    if (std::holds_alternative<LootGrant>(body) || std::holds_alternative<PlayerSignUpdate>(body)) return true;
-    if (const auto* close = std::get_if<CloseContainer>(&body)) return close->cart.value != 0;
-    if (std::holds_alternative<PlayerCart>(body) || std::holds_alternative<PlayerBoat>(body) ||
-        std::holds_alternative<PlayerMount>(body)) return true;
-    if (std::holds_alternative<PlayerTransport>(body)) return true;
-    if (std::holds_alternative<SetWorldSpawn>(body)) return true;
-    if (std::holds_alternative<SetCommandBlocks>(body) || std::holds_alternative<EditCommandBlock>(body)) return true;
-    if (std::holds_alternative<BindPlayerName>(body)) return true;
-    if (std::holds_alternative<ChangeBlockData>(body)) return true;
-    if (std::holds_alternative<WaypointChange>(body)) return true;
-    if (std::holds_alternative<PlayerHorn>(body)) return true;
-    if (std::holds_alternative<ResolveLoot>(body) || std::holds_alternative<PlayerStatistic>(body)) return true;
-    if (std::holds_alternative<PlayerFishing>(body)) return true;
-    if (std::holds_alternative<StoredPlacement>(body)) return true;
-    if (std::holds_alternative<PlayerGive>(body) || std::holds_alternative<PlayerAttackAnimal>(body)) return true;
-    if (std::holds_alternative<PlayerSnowball>(body) || std::holds_alternative<PlayerEgg>(body) ||
-        std::holds_alternative<PlayerBottle>(body) || std::holds_alternative<PlayerPearl>(body) ||
-        std::holds_alternative<PlayerLingering>(body) ||
-        std::holds_alternative<PlayerSplash>(body) || std::holds_alternative<PlayerWindCharge>(body)) return true;
-    if (std::holds_alternative<PlayerBow>(body) || std::holds_alternative<PlayerCrossbow>(body) ||
-        std::holds_alternative<PlayerTrident>(body) || std::holds_alternative<PlayerSpinTick>(body) ||
-        std::holds_alternative<PlayerShield>(body) || std::holds_alternative<PlayerFrozenTick>(body) ||
-        std::holds_alternative<PlayerGlide>(body) || std::holds_alternative<PlayerBoost>(body)) return true;
-    if (std::holds_alternative<SetDefaultGameMode>(body)) return true;
-    if (std::holds_alternative<PlayerWake>(body) || std::holds_alternative<SetPlayerSpawn>(body)) return true;
-    if (const auto* mode = std::get_if<PlayerMode>(&body)) return mode->adventure || mode->forced;
-    if (const auto* key = std::get_if<PlayerSneak>(&body)) return !key->held;
-    if (const auto* item = std::get_if<InsertItem>(&body)) return item->replace;
-    if (const auto* item = std::get_if<SpawnItem>(&body)) return item->command_summon || item->no_gravity;
-    if (const auto* set = std::get_if<SetBlock>(&body)) return set->command_placement || set->spawner || set->program || set->trial || set->treasure || set->hive || set->heart;
-    if (const auto* click = std::get_if<ContainerClick>(&body)) return click->cart.value || click->bundle_index != -1;
-    if (const auto* drop = std::get_if<DropItem>(&body)) return drop->bundle_index != -1;
-    if (const auto* eat = std::get_if<ConsumeItem>(&body)) return eat->resolved;
-    if (const auto* set = std::get_if<SetPlayerSlot>(&body)) return set->extra || set->ender;
-    if (const auto* item = std::get_if<PlayerUseItem>(&body)) return item->trace_view || item->fish_bucket || item->extra;
-    if (const auto* use = std::get_if<PlayerUse>(&body)) return use->restricted() || use->cart_item != CartItem::standard || use->cooling || use->wear_stream.has_value();
-    if (const auto* mine = std::get_if<PlayerBreak>(&body)) return mine->wear_stream.has_value();
-    if (std::holds_alternative<CommandStorage>(body)) return true;
-    if (const auto* summon = std::get_if<SummonEntity>(&body)) return summon->projectile.has_value() || summon->crystal.has_value() || summon->cart.has_value() || summon->dragon.has_value() || summon->ominous_item.has_value() || summon->boat.has_value() || summon->fangs.has_value() || summon->hanging.has_value() || summon->exhibit.has_value() || summon->eye.has_value();
-    if (std::holds_alternative<SpawnZombie>(body) || std::holds_alternative<SpawnSkeleton>(body)) return true;
-    if (std::holds_alternative<SpawnResident>(body) || std::holds_alternative<PlayerVisit>(body) ||
-        std::holds_alternative<PlayerMerchant>(body)) return true;
-    if (std::holds_alternative<SpawnFish>(body)) return true;
-    if (std::holds_alternative<SpawnSpider>(body)) return true;
-    if (std::holds_alternative<SpawnGroundMob>(body)) return true;
-    if (std::holds_alternative<SpawnCreeper>(body) || std::holds_alternative<PlayerIgniteCreeper>(body)) return true;
-    if (std::holds_alternative<ScoreMutation>(body) || std::holds_alternative<BossMutation>(body)) return true;
-    return std::holds_alternative<SpawnAnimal>(body) || std::holds_alternative<PlayerUseAnimal>(body) ||
-           std::holds_alternative<PlayerFeedAnimal>(body);
+    if (const auto* update = contracts::get_if<KnowRecipes>(&body); update && update->journal) return true;
+    if (contracts::holds_alternative<LootGrant>(body) || contracts::holds_alternative<PlayerSignUpdate>(body)) return true;
+    if (const auto* close = contracts::get_if<CloseContainer>(&body)) return close->cart.value != 0;
+    if (contracts::holds_alternative<PlayerCart>(body) || contracts::holds_alternative<PlayerBoat>(body) ||
+        contracts::holds_alternative<PlayerMount>(body)) return true;
+    if (contracts::holds_alternative<PlayerTransport>(body)) return true;
+    if (contracts::holds_alternative<SetWorldSpawn>(body)) return true;
+    if (contracts::holds_alternative<SetCommandBlocks>(body) || contracts::holds_alternative<EditCommandBlock>(body)) return true;
+    if (contracts::holds_alternative<BindPlayerName>(body)) return true;
+    if (contracts::holds_alternative<ChangeBlockData>(body)) return true;
+    if (contracts::holds_alternative<WaypointChange>(body)) return true;
+    if (contracts::holds_alternative<PlayerHorn>(body)) return true;
+    if (contracts::holds_alternative<ResolveLoot>(body) || contracts::holds_alternative<PlayerStatistic>(body)) return true;
+    if (contracts::holds_alternative<PlayerFishing>(body)) return true;
+    if (contracts::holds_alternative<StoredPlacement>(body)) return true;
+    if (contracts::holds_alternative<PlayerGive>(body) || contracts::holds_alternative<PlayerAttackAnimal>(body)) return true;
+    if (contracts::holds_alternative<PlayerSnowball>(body) || contracts::holds_alternative<PlayerEgg>(body) ||
+        contracts::holds_alternative<PlayerBottle>(body) || contracts::holds_alternative<PlayerPearl>(body) ||
+        contracts::holds_alternative<PlayerLingering>(body) ||
+        contracts::holds_alternative<PlayerSplash>(body) || contracts::holds_alternative<PlayerWindCharge>(body)) return true;
+    if (contracts::holds_alternative<PlayerBow>(body) || contracts::holds_alternative<PlayerCrossbow>(body) ||
+        contracts::holds_alternative<PlayerTrident>(body) || contracts::holds_alternative<PlayerSpinTick>(body) ||
+        contracts::holds_alternative<PlayerShield>(body) || contracts::holds_alternative<PlayerFrozenTick>(body) ||
+        contracts::holds_alternative<PlayerGlide>(body) || contracts::holds_alternative<PlayerBoost>(body)) return true;
+    if (contracts::holds_alternative<SetDefaultGameMode>(body)) return true;
+    if (contracts::holds_alternative<PlayerWake>(body) || contracts::holds_alternative<SetPlayerSpawn>(body)) return true;
+    if (const auto* mode = contracts::get_if<PlayerMode>(&body)) return mode->adventure || mode->forced;
+    if (const auto* key = contracts::get_if<PlayerSneak>(&body)) return !key->held;
+    if (const auto* item = contracts::get_if<InsertItem>(&body)) return item->replace;
+    if (const auto* item = contracts::get_if<SpawnItem>(&body)) return item->command_summon || item->no_gravity;
+    if (const auto* set = contracts::get_if<SetBlock>(&body)) return set->command_placement || set->spawner || set->program || set->trial || set->treasure || set->hive || set->heart;
+    if (const auto* click = contracts::get_if<ContainerClick>(&body)) return click->cart.value || click->bundle_index != -1;
+    if (const auto* drop = contracts::get_if<DropItem>(&body)) return drop->bundle_index != -1;
+    if (const auto* eat = contracts::get_if<ConsumeItem>(&body)) return eat->resolved;
+    if (const auto* set = contracts::get_if<SetPlayerSlot>(&body)) return set->extra || set->ender;
+    if (const auto* item = contracts::get_if<PlayerUseItem>(&body)) return item->trace_view || item->fish_bucket || item->extra;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body)) return use->restricted() || use->cart_item != CartItem::standard || use->cooling || use->wear_stream.has_value();
+    if (const auto* mine = contracts::get_if<PlayerBreak>(&body)) return mine->wear_stream.has_value();
+    if (contracts::holds_alternative<CommandStorage>(body)) return true;
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body)) return summon->projectile.has_value() || summon->crystal.has_value() || summon->cart.has_value() || summon->dragon.has_value() || summon->ominous_item.has_value() || summon->boat.has_value() || summon->fangs.has_value() || summon->hanging.has_value() || summon->exhibit.has_value() || summon->eye.has_value();
+    if (contracts::holds_alternative<SpawnZombie>(body) || contracts::holds_alternative<SpawnSkeleton>(body)) return true;
+    if (contracts::holds_alternative<SpawnResident>(body) || contracts::holds_alternative<PlayerVisit>(body) ||
+        contracts::holds_alternative<PlayerMerchant>(body)) return true;
+    if (contracts::holds_alternative<SpawnFish>(body)) return true;
+    if (contracts::holds_alternative<SpawnSpider>(body)) return true;
+    if (contracts::holds_alternative<SpawnGroundMob>(body)) return true;
+    if (contracts::holds_alternative<SpawnCreeper>(body) || contracts::holds_alternative<PlayerIgniteCreeper>(body)) return true;
+    if (contracts::holds_alternative<ScoreMutation>(body) || contracts::holds_alternative<BossMutation>(body)) return true;
+    return contracts::holds_alternative<SpawnAnimal>(body) || contracts::holds_alternative<PlayerUseAnimal>(body) ||
+           contracts::holds_alternative<PlayerFeedAnimal>(body);
 }
 
 [[nodiscard]] inline bool valid_player_extension(const CommandBody& body, DimensionId dimension) noexcept {
-    if (const auto* placement = std::get_if<StoredPlacement>(&body)) return placement->valid(dimension);
-    if (const auto* mode = std::get_if<SetDefaultGameMode>(&body))
+    if (const auto* placement = contracts::get_if<StoredPlacement>(&body)) return placement->valid(dimension);
+    if (const auto* mode = contracts::get_if<SetDefaultGameMode>(&body))
         return dimension == DimensionId::overworld && mode->mode <= 3;
-    if (const auto* storage = std::get_if<CommandStorage>(&body))
+    if (const auto* storage = contracts::get_if<CommandStorage>(&body))
         return dimension == DimensionId::overworld && storage->valid();
-    if (const auto* bar = std::get_if<BossMutation>(&body))
+    if (const auto* bar = contracts::get_if<BossMutation>(&body))
         return dimension == DimensionId::overworld && bar->valid();
-    if (const auto* score = std::get_if<ScoreMutation>(&body))
+    if (const auto* score = contracts::get_if<ScoreMutation>(&body))
         return dimension == DimensionId::overworld && score->valid();
     const bool level = valid_dimension(static_cast<std::uint8_t>(dimension));
-    if (const auto* update = std::get_if<KnowRecipes>(&body); update && update->journal)
+    if (const auto* update = contracts::get_if<KnowRecipes>(&body); update && update->journal)
         return level && update->player != PlayerKey{};
-    if (const auto* grant = std::get_if<LootGrant>(&body)) return level && grant->valid();
-    if (const auto* move = std::get_if<PlayerTransport>(&body)) return level && move->valid();
-    if (const auto* home = std::get_if<SetWorldSpawn>(&body))
+    if (const auto* grant = contracts::get_if<LootGrant>(&body)) return level && grant->valid();
+    if (const auto* move = contracts::get_if<PlayerTransport>(&body)) return level && move->valid();
+    if (const auto* home = contracts::get_if<SetWorldSpawn>(&body))
         return dimension == DimensionId::overworld && home->valid();
-    if (const auto* setting = std::get_if<SetCommandBlocks>(&body))
+    if (const auto* setting = contracts::get_if<SetCommandBlocks>(&body))
         return dimension == DimensionId::overworld && (setting->enabled || !setting->force_modes);
-    if (const auto* binding = std::get_if<BindPlayerName>(&body)) return level && binding->valid();
-    if (const auto* edit = std::get_if<EditCommandBlock>(&body)) return level && edit->valid();
-    if (const auto* edit = std::get_if<ChangeBlockData>(&body)) return level && edit->valid();
-    if (const auto* edit = std::get_if<WaypointChange>(&body)) return level && edit->valid();
-    if (const auto* sign = std::get_if<PlayerSignUpdate>(&body)) return level && sign->valid();
-    if (const auto* horn = std::get_if<PlayerHorn>(&body)) return level && horn->valid();
-    if (const auto* stat = std::get_if<PlayerStatistic>(&body)) return level && stat->valid();
-    if (const auto* loot = std::get_if<ResolveLoot>(&body))
+    if (const auto* binding = contracts::get_if<BindPlayerName>(&body)) return level && binding->valid();
+    if (const auto* edit = contracts::get_if<EditCommandBlock>(&body)) return level && edit->valid();
+    if (const auto* edit = contracts::get_if<ChangeBlockData>(&body)) return level && edit->valid();
+    if (const auto* edit = contracts::get_if<WaypointChange>(&body)) return level && edit->valid();
+    if (const auto* sign = contracts::get_if<PlayerSignUpdate>(&body)) return level && sign->valid();
+    if (const auto* horn = contracts::get_if<PlayerHorn>(&body)) return level && horn->valid();
+    if (const auto* stat = contracts::get_if<PlayerStatistic>(&body)) return level && stat->valid();
+    if (const auto* loot = contracts::get_if<ResolveLoot>(&body))
         return level && within_border(loot->pos) && loot->expected_seed != 0;
-    if (const auto* item = std::get_if<InsertItem>(&body); item && item->replace) {
+    if (const auto* item = contracts::get_if<InsertItem>(&body); item && item->replace) {
         // One addressed block, even when two halves share a menu.
         return level && within_border(item->pos) && item->slot < 27 &&
                (item->stack.empty() ? item->stack == ItemStack{} : item->stack.count <= max_stack_size);
     }
-    if (const auto* give = std::get_if<PlayerGive>(&body))
+    if (const auto* give = contracts::get_if<PlayerGive>(&body))
         return level && give->player != PlayerKey{} && give->unit.item && give->unit.count == 1 &&
                give->count && give->count <= 100 * max_stack_size;
-    if (const auto* hit = std::get_if<PlayerAttackAnimal>(&body))
+    if (const auto* hit = contracts::get_if<PlayerAttackAnimal>(&body))
         return level && hit->player != PlayerKey{} && hit->target.value && hit->target.value != UINT64_MAX && hit->charge_ticks >= 0 && hit->dragon_part <= 8;
-    if (const auto* shield = std::get_if<PlayerShield>(&body))
+    if (const auto* shield = contracts::get_if<PlayerShield>(&body))
         return level && shield->player != PlayerKey{} && shield->slot >= hotbar_first && shield->slot <= offhand_slot;
     const auto throw_vector = [](Vec3 position, Vec3 velocity) {
         return within_border(position) && position.y >= -4096 && position.y <= 4098 &&
                std::abs(velocity.x) <= 1.0 && std::abs(velocity.y) <= 1.0 && std::abs(velocity.z) <= 1.0;
     };
-    if (const auto* close = std::get_if<CloseContainer>(&body); close && close->cart.value)
+    if (const auto* close = contracts::get_if<CloseContainer>(&body); close && close->cart.value)
         return level && close->player != PlayerKey{} && close->cart.value != UINT64_MAX &&
                !close->container && !close->drop && throw_vector(close->drop_position, close->drop_velocity);
-    if (const auto* click = std::get_if<ContainerClick>(&body); click && click->cart.value) {
+    if (const auto* click = contracts::get_if<ContainerClick>(&body); click && click->cart.value) {
         const bool selection = click->mode == 0 && click->button == 1 && click->slot >= 0 &&
                                click->bundle_index >= 0 && click->bundle_index < 256;
         return level && click->player != PlayerKey{} && click->cart.value != UINT64_MAX && !click->container &&
                click->mode <= 6 && (click->slot == -999 || (click->slot >= 0 && click->slot < 63)) &&
                (click->bundle_index == -1 || selection) && throw_vector(click->drop_position, click->drop_velocity);
     }
-    if (const auto* click = std::get_if<ContainerClick>(&body); click && click->bundle_index != -1)
+    if (const auto* click = contracts::get_if<ContainerClick>(&body); click && click->bundle_index != -1)
         return level && click->player != PlayerKey{} && click->mode == 0 && click->button == 1 &&
                click->bundle_index >= 0 && click->bundle_index < 256 && click->slot >= 0 &&
                (click->container ? within_border(*click->container) && click->slot < 90 : click->slot < player_slots) &&
                throw_vector(click->drop_position, click->drop_velocity);
-    if (const auto* drop = std::get_if<DropItem>(&body); drop && drop->bundle_index != -1)
+    if (const auto* drop = contracts::get_if<DropItem>(&body); drop && drop->bundle_index != -1)
         return level && drop->player != PlayerKey{} && drop->whole_stack &&
                drop->slot >= hotbar_first && drop->slot <= offhand_slot &&
                drop->bundle_index >= 0 && drop->bundle_index < 256 && throw_vector(drop->position, drop->velocity);
-    if (const auto* eat = std::get_if<ConsumeItem>(&body); eat && eat->resolved) {
+    if (const auto* eat = contracts::get_if<ConsumeItem>(&body); eat && eat->resolved) {
         const auto protocol = eat->stack.components.protocol();
         return level && !eat->with_components && eat->player != PlayerKey{} &&
                eat->slot >= hotbar_first && eat->slot <= offhand_slot && !eat->stack.empty() &&
@@ -1715,33 +1718,33 @@ struct Command {
         return level && action.player != PlayerKey{} && action.slot >= hotbar_first && action.slot <= offhand_slot &&
                std::abs(action.yaw) <= 360.0f && std::abs(action.pitch) <= 90.0f;
     };
-    if (const auto* snow = std::get_if<PlayerSnowball>(&body)) return aimed(*snow);
-    if (const auto* egg = std::get_if<PlayerEgg>(&body)) return aimed(*egg);
-    if (const auto* bottle = std::get_if<PlayerBottle>(&body)) return aimed(*bottle);
-    if (const auto* pearl = std::get_if<PlayerPearl>(&body)) return aimed(*pearl);
-    if (const auto* wind = std::get_if<PlayerWindCharge>(&body)) return aimed(*wind);
-    if (const auto* linger = std::get_if<PlayerLingering>(&body)) return aimed(*linger);
-    if (const auto* splash = std::get_if<PlayerSplash>(&body)) return aimed(*splash);
-    if (const auto* bow = std::get_if<PlayerBow>(&body)) return aimed(*bow);
-    if (const auto* bow = std::get_if<PlayerCrossbow>(&body)) return aimed(*bow);
-    if (const auto* tick = std::get_if<PlayerSpinTick>(&body)) return level && tick->player != PlayerKey{};
-    if (const auto* tick = std::get_if<PlayerFrozenTick>(&body)) return level && tick->player != PlayerKey{};
-    if (const auto* glide = std::get_if<PlayerGlide>(&body)) return level && glide->player != PlayerKey{};
-    if (const auto* boost = std::get_if<PlayerBoost>(&body))
+    if (const auto* snow = contracts::get_if<PlayerSnowball>(&body)) return aimed(*snow);
+    if (const auto* egg = contracts::get_if<PlayerEgg>(&body)) return aimed(*egg);
+    if (const auto* bottle = contracts::get_if<PlayerBottle>(&body)) return aimed(*bottle);
+    if (const auto* pearl = contracts::get_if<PlayerPearl>(&body)) return aimed(*pearl);
+    if (const auto* wind = contracts::get_if<PlayerWindCharge>(&body)) return aimed(*wind);
+    if (const auto* linger = contracts::get_if<PlayerLingering>(&body)) return aimed(*linger);
+    if (const auto* splash = contracts::get_if<PlayerSplash>(&body)) return aimed(*splash);
+    if (const auto* bow = contracts::get_if<PlayerBow>(&body)) return aimed(*bow);
+    if (const auto* bow = contracts::get_if<PlayerCrossbow>(&body)) return aimed(*bow);
+    if (const auto* tick = contracts::get_if<PlayerSpinTick>(&body)) return level && tick->player != PlayerKey{};
+    if (const auto* tick = contracts::get_if<PlayerFrozenTick>(&body)) return level && tick->player != PlayerKey{};
+    if (const auto* glide = contracts::get_if<PlayerGlide>(&body)) return level && glide->player != PlayerKey{};
+    if (const auto* boost = contracts::get_if<PlayerBoost>(&body))
         return level && boost->player != PlayerKey{} && boost->slot >= hotbar_first && boost->slot <= offhand_slot;
-    if (const auto* spear = std::get_if<PlayerTrident>(&body)) return aimed(*spear);
-    if (const auto* rod = std::get_if<PlayerFishing>(&body)) return aimed(*rod);
-    if (const auto* mode = std::get_if<PlayerMode>(&body); mode && mode->forced)
+    if (const auto* spear = contracts::get_if<PlayerTrident>(&body)) return aimed(*spear);
+    if (const auto* rod = contracts::get_if<PlayerFishing>(&body)) return aimed(*rod);
+    if (const auto* mode = contracts::get_if<PlayerMode>(&body); mode && mode->forced)
         return level && !mode->adventure && mode->mode <= 3 && mode->player != PlayerKey{};
-    if (const auto* mode = std::get_if<PlayerMode>(&body); mode && mode->adventure)
+    if (const auto* mode = contracts::get_if<PlayerMode>(&body); mode && mode->adventure)
         return level && mode->mode == 2 && mode->player != PlayerKey{};
-    if (const auto* wake = std::get_if<PlayerWake>(&body))
+    if (const auto* wake = contracts::get_if<PlayerWake>(&body))
         return dimension == DimensionId::overworld && wake->player != PlayerKey{};
-    if (const auto* target = std::get_if<SetPlayerSpawn>(&body))
+    if (const auto* target = contracts::get_if<SetPlayerSpawn>(&body))
         return level && target->player != PlayerKey{} && valid_spawn_point(target->position, target->angle);
-    if (const auto* key = std::get_if<PlayerSneak>(&body); key && !key->held)
+    if (const auto* key = contracts::get_if<PlayerSneak>(&body); key && !key->held)
         return level && key->player != PlayerKey{};
-    if (const auto* item = std::get_if<SpawnItem>(&body); item && (item->command_summon || item->no_gravity)) {
+    if (const auto* item = contracts::get_if<SpawnItem>(&body); item && (item->command_summon || item->no_gravity)) {
         if (!item->command_summon) return false;
         // Supported launch speeds. Command text normalizes signed zeros before admission.
         const auto speed = [](double v) { return std::abs(v) <= 1.0 && (v != 0.0 || !std::signbit(v)); };
@@ -1750,17 +1753,17 @@ struct Command {
                !item->stack.empty() && item->stack.count <= 64 && !item->stack.damage && item->stack.components.empty() &&
                item->pickup_delay <= 32767 && item->age >= -32768 && item->age <= 32767;
     }
-    if (const auto* set = std::get_if<SetPlayerSlot>(&body); set && set->ender) {
+    if (const auto* set = contracts::get_if<SetPlayerSlot>(&body); set && set->ender) {
         return level && !set->extra && set->player != PlayerKey{} && set->slot >= ender_first &&
                set->slot < ender_first + ender_slots && (!set->stack.empty() || set->stack == ItemStack{});
     }
-    if (const auto* set = std::get_if<SetPlayerSlot>(&body); set && set->extra) {
+    if (const auto* set = contracts::get_if<SetPlayerSlot>(&body); set && set->extra) {
         const auto& s = set->stack;
         return level && set->player != PlayerKey{} && set->slot >= extra_equipment_first &&
                set->slot < extra_equipment_first + extra_equipment_slots &&
                (s.empty() ? s == ItemStack{} : s.components.empty() || s.components.protocol() == 772);
     }
-    if (const auto* use = std::get_if<PlayerUseItem>(&body); use && (use->trace_view || use->fish_bucket || use->extra)) {
+    if (const auto* use = contracts::get_if<PlayerUseItem>(&body); use && (use->trace_view || use->fish_bucket || use->extra)) {
         if (!use->trace_view || (use->fish_bucket && use->extra)) return false;
         // Admitted feet are within +/-4096 and the eye is less than two blocks higher.
         return level && use->player != PlayerKey{} && use->slot >= hotbar_first && use->slot <= offhand_slot &&
@@ -1771,10 +1774,10 @@ struct Command {
     const auto valid_target = [level](const auto& c) {
         return level && c.player != PlayerKey{} && c.target.value && c.target.value != UINT64_MAX && c.hand <= 1;
     };
-    if (const auto* use = std::get_if<PlayerVisit>(&body)) return valid_target(*use);
-    if (const auto* use = std::get_if<PlayerMerchant>(&body)) return level && use->valid();
-    if (const auto* mob = std::get_if<SpawnResident>(&body)) return level && mob->valid();
-    if (const auto* use = std::get_if<PlayerUseAnimal>(&body)) {
+    if (const auto* use = contracts::get_if<PlayerVisit>(&body)) return valid_target(*use);
+    if (const auto* use = contracts::get_if<PlayerMerchant>(&body)) return level && use->valid();
+    if (const auto* mob = contracts::get_if<SpawnResident>(&body)) return level && mob->valid();
+    if (const auto* use = contracts::get_if<PlayerUseAnimal>(&body)) {
         if (use->knot)
             return level && use->player != PlayerKey{} && use->target == EntityId{} && use->hand <= 1 &&
                    use->inspect_hand && !use->hit_height && within_border(*use->knot) &&
@@ -1782,10 +1785,10 @@ struct Command {
         return !use->punch_knot && !use->click_fence && valid_target(*use) && ((!use->sneaking && !use->hit_height) || use->inspect_hand) &&
                (!use->hit_height || std::isfinite(*use->hit_height));
     }
-    if (const auto* feed = std::get_if<PlayerFeedAnimal>(&body)) return valid_target(*feed);
-    if (const auto* ride = std::get_if<PlayerBoat>(&body)) return level && ride->valid();
-    if (const auto* ride = std::get_if<PlayerMount>(&body)) return level && ride->valid();
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->eye)
+    if (const auto* feed = contracts::get_if<PlayerFeedAnimal>(&body)) return valid_target(*feed);
+    if (const auto* ride = contracts::get_if<PlayerBoat>(&body)) return level && ride->valid();
+    if (const auto* ride = contracts::get_if<PlayerMount>(&body)) return level && ride->valid();
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->eye)
         return level && within_border(summon->position) && std::abs(summon->velocity.x) <= 64 &&
                std::abs(summon->velocity.y) <= 64 && std::abs(summon->velocity.z) <= 64 &&
                summon->fuse == 80 && summon->fire >= INT16_MIN && summon->fire <= INT16_MAX &&
@@ -1793,7 +1796,7 @@ struct Command {
                !summon->crystal && !summon->projectile && !summon->cart && !summon->ominous_item &&
                !summon->boat && !summon->fangs && !summon->hanging && !summon->exhibit &&
                summon->type == "minecraft:eye_of_ender" && summon->eye->valid();
-    if (const auto* s = std::get_if<SummonEntity>(&body); s && s->exhibit) {
+    if (const auto* s = contracts::get_if<SummonEntity>(&body); s && s->exhibit) {
         const auto t = exhibit_type(s->type);
         return level && t && s->type == exhibit_types[std::to_underlying(*t)] &&
                within_border(s->position) && finite(s->velocity) && s->fuse == 80 &&
@@ -1802,7 +1805,7 @@ struct Command {
                !s->ominous_item && !s->fangs && !s->hanging && s->exhibit->object.valid(*t) &&
                valid_projectile_tags(s->exhibit->tags);
     }
-    if (const auto* s = std::get_if<SummonEntity>(&body); s && s->hanging) {
+    if (const auto* s = contracts::get_if<SummonEntity>(&body); s && s->hanging) {
         const auto& wall = *s->hanging;
         const bool art = s->type == "minecraft:painting";
         return level && within_border(s->position) && s->velocity == Vec3{} &&
@@ -1812,57 +1815,57 @@ struct Command {
                s->type == "minecraft:glow_item_frame") && wall.object.valid(art) &&
                within_border(wall.object.center(art)) && valid_projectile_tags(wall.tags);
     }
-    if (const auto* s = std::get_if<SummonEntity>(&body); s && s->fangs)
+    if (const auto* s = contracts::get_if<SummonEntity>(&body); s && s->fangs)
         return level && within_border(s->position) && std::abs(s->velocity.x) <= 64 &&
                std::abs(s->velocity.y) <= 64 && std::abs(s->velocity.z) <= 64 &&
                s->fuse == 80 && s->fire >= INT16_MIN && s->fire <= INT16_MAX && !s->value &&
                s->count == 1 && !s->age && !s->dragon && !s->crystal && !s->projectile &&
                !s->cart && !s->boat && !s->ominous_item && s->type == "minecraft:evoker_fangs" && s->fangs->valid();
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->boat)
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->boat)
         return level && within_border(summon->position) && std::abs(summon->velocity.x) <= 64 &&
                std::abs(summon->velocity.y) <= 64 && std::abs(summon->velocity.z) <= 64 &&
                summon->fuse == 80 && !summon->fire && !summon->value && summon->count == 1 && !summon->age &&
                !summon->dragon && !summon->crystal && !summon->projectile && !summon->cart &&
                !summon->ominous_item && summon->boat->valid(summon->type);
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->ominous_item)
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->ominous_item)
         return level && within_border(summon->position) && std::abs(summon->velocity.x) <= 64 &&
                std::abs(summon->velocity.y) <= 64 && std::abs(summon->velocity.z) <= 64 &&
                summon->fuse == 80 && summon->fire >= INT16_MIN && summon->fire <= INT16_MAX &&
                !summon->value && summon->count == 1 && !summon->age && !summon->dragon &&
                !summon->crystal && !summon->projectile && !summon->cart &&
                summon->type == "minecraft:ominous_item_spawner" && summon->ominous_item->valid();
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->dragon)
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->dragon)
         return level && within_border(summon->position) && std::abs(summon->velocity.x) <= 64 &&
                std::abs(summon->velocity.y) <= 64 && std::abs(summon->velocity.z) <= 64 &&
                summon->fuse == 80 && !summon->fire && !summon->value && summon->count == 1 && !summon->age &&
                !summon->crystal && !summon->projectile && !summon->cart &&
                summon->type == "minecraft:ender_dragon" && summon->dragon->valid();
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->cart)
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->cart)
         return level && within_border(summon->position) && std::abs(summon->velocity.x) <= 64 &&
                std::abs(summon->velocity.y) <= 64 && std::abs(summon->velocity.z) <= 64 &&
                summon->fuse == 80 && !summon->fire && !summon->value && summon->count == 1 && !summon->age &&
                !summon->crystal && !summon->projectile && summon->cart->valid(summon->type);
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->crystal)
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->crystal)
         return level && within_border(summon->position) && std::abs(summon->velocity.x) <= 64 &&
                std::abs(summon->velocity.y) <= 64 && std::abs(summon->velocity.z) <= 64 &&
                summon->fuse == 80 && !summon->fire && !summon->value && summon->count == 1 && !summon->age &&
                !summon->projectile && summon->type == "minecraft:end_crystal" && summon->crystal->valid();
-    if (const auto* summon = std::get_if<SummonEntity>(&body); summon && summon->projectile)
+    if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && summon->projectile)
         return level && within_border(summon->position) && std::abs(summon->velocity.x) <= 64 &&
                std::abs(summon->velocity.y) <= 64 && std::abs(summon->velocity.z) <= 64 &&
                summon->fuse == 80 && !summon->fire && !summon->value && summon->count == 1 && !summon->age &&
                summon->projectile->valid(summon->type);
-    if (const auto* z = std::get_if<SpawnZombie>(&body)) return level && z->valid();
-    if (const auto* s = std::get_if<SpawnSkeleton>(&body)) return level && s->valid();
-    if (const auto* f = std::get_if<SpawnFish>(&body)) return level && f->valid();
-    if (const auto* c = std::get_if<SpawnSpider>(&body)) return level && c->valid();
-    if (const auto* c = std::get_if<SpawnGroundMob>(&body)) return level && c->valid();
-    if (const auto* c = std::get_if<SpawnCreeper>(&body)) return level && c->valid();
-    if (const auto* cart = std::get_if<PlayerCart>(&body))
+    if (const auto* z = contracts::get_if<SpawnZombie>(&body)) return level && z->valid();
+    if (const auto* s = contracts::get_if<SpawnSkeleton>(&body)) return level && s->valid();
+    if (const auto* f = contracts::get_if<SpawnFish>(&body)) return level && f->valid();
+    if (const auto* c = contracts::get_if<SpawnSpider>(&body)) return level && c->valid();
+    if (const auto* c = contracts::get_if<SpawnGroundMob>(&body)) return level && c->valid();
+    if (const auto* c = contracts::get_if<SpawnCreeper>(&body)) return level && c->valid();
+    if (const auto* cart = contracts::get_if<PlayerCart>(&body))
         return valid_target(*cart) && (cart->attack ? !cart->stoke && !cart->hand && cart->charge_ticks >= 0 :
                                                       !cart->charge_ticks);
-    if (const auto* use = std::get_if<PlayerIgniteCreeper>(&body)) return valid_target(*use);
-    if (const auto* animal = std::get_if<SpawnAnimal>(&body)) {
+    if (const auto* use = contracts::get_if<PlayerIgniteCreeper>(&body)) return valid_target(*use);
+    if (const auto* animal = contracts::get_if<SpawnAnimal>(&body)) {
         if (animal->pig) {
             const auto& p = *animal->pig;
             if (animal->natural || animal->species != AnimalSpecies::pig ||
@@ -1892,9 +1895,9 @@ struct Command {
         return modes == 1 && flock == (animal->controlled_livestock || animal->mobile_livestock) && dimension == DimensionId::overworld &&
                animal->age >= 0 && animal->in_love >= 0 && (!animal->age || !animal->in_love);
     }
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->cart_item != CartItem::standard &&
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->cart_item != CartItem::standard &&
         (!use->cart_only || use->cart_item > CartItem::command)) return false;
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && (use->wear_stream || use->cooling || use->restricted() || use->scaffold_inside)) {
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && (use->wear_stream || use->cooling || use->restricted() || use->scaffold_inside)) {
         if (use->scaffold_inside && !use->scaffold_only) return false;
         if (use->launch_only + use->jukebox_only + use->flower_pot_only + use->tripwire_only +
             use->brush_only + use->decorated_pot_only + use->sponge_only + use->ring_bell_only + use->mount_bell_only +
@@ -1910,9 +1913,9 @@ struct Command {
                inside(use->cursor_x) && inside(use->cursor_y) && inside(use->cursor_z) &&
                use->yaw >= -360.0f && use->yaw <= 360.0f;
     }
-    if (const auto* mine = std::get_if<PlayerBreak>(&body); mine && mine->wear_stream)
+    if (const auto* mine = contracts::get_if<PlayerBreak>(&body); mine && mine->wear_stream)
         return level && !mine->spared;
-    if (const auto* set = std::get_if<SetBlock>(&body)) {
+    if (const auto* set = contracts::get_if<SetBlock>(&body)) {
         if (set->heart) return level && set->command_placement && !set->spawner && !set->program &&
             !set->trial && !set->treasure && !set->hive && set->heart->portable();
         if (set->hive) return level && set->command_placement && !set->spawner && !set->program &&
@@ -1931,30 +1934,30 @@ struct Command {
 // update or write. Decoding bytes alone does not select a rule set.
 [[nodiscard]] inline bool supports_extension(const Command& command, std::string_view rules,
                                              std::string_view bundle_id = {}) noexcept {
-    if (const auto* mode = std::get_if<PlayerMode>(&command.body); mode && (mode->adventure || mode->forced) && rules != portal_rules)
+    if (const auto* mode = contracts::get_if<PlayerMode>(&command.body); mode && (mode->adventure || mode->forced) && rules != portal_rules)
         return false;
-    if (const auto* update = std::get_if<KnowRecipes>(&command.body); update && update->journal && rules != portal_rules)
+    if (const auto* update = contracts::get_if<KnowRecipes>(&command.body); update && update->journal && rules != portal_rules)
         return false;
-    if (std::holds_alternative<LootGrant>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<PlayerSignUpdate>(command.body) && rules != portal_rules) return false;
-    if (const auto* close = std::get_if<CloseContainer>(&command.body); close && close->cart.value && rules != portal_rules)
+    if (contracts::holds_alternative<LootGrant>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<PlayerSignUpdate>(command.body) && rules != portal_rules) return false;
+    if (const auto* close = contracts::get_if<CloseContainer>(&command.body); close && close->cart.value && rules != portal_rules)
         return false;
-    if (std::holds_alternative<PlayerCart>(command.body) && rules != portal_rules) return false;
-    if ((std::holds_alternative<PlayerBoat>(command.body) || std::holds_alternative<PlayerMount>(command.body)) &&
+    if (contracts::holds_alternative<PlayerCart>(command.body) && rules != portal_rules) return false;
+    if ((contracts::holds_alternative<PlayerBoat>(command.body) || contracts::holds_alternative<PlayerMount>(command.body)) &&
         rules != portal_rules) return false;
-    if (std::holds_alternative<BindPlayerName>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<ChangeBlockData>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<WaypointChange>(command.body) && (rules != portal_rules || (!bundle_id.empty() && bundle_id != "java-1.21.8"))) return false;
-    if (std::holds_alternative<PlayerTransport>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<SetWorldSpawn>(command.body) && rules != portal_rules) return false;
-    if ((std::holds_alternative<SetCommandBlocks>(command.body) || std::holds_alternative<EditCommandBlock>(command.body))
+    if (contracts::holds_alternative<BindPlayerName>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<ChangeBlockData>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<WaypointChange>(command.body) && (rules != portal_rules || (!bundle_id.empty() && bundle_id != "java-1.21.8"))) return false;
+    if (contracts::holds_alternative<PlayerTransport>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<SetWorldSpawn>(command.body) && rules != portal_rules) return false;
+    if ((contracts::holds_alternative<SetCommandBlocks>(command.body) || contracts::holds_alternative<EditCommandBlock>(command.body))
         && rules != portal_rules) return false;
-    if (std::holds_alternative<PlayerHorn>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<PlayerStatistic>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<ResolveLoot>(command.body) && rules != portal_rules) return false;
-    if (const auto* item = std::get_if<InsertItem>(&command.body); item && item->replace && rules != portal_rules)
+    if (contracts::holds_alternative<PlayerHorn>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<PlayerStatistic>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<ResolveLoot>(command.body) && rules != portal_rules) return false;
+    if (const auto* item = contracts::get_if<InsertItem>(&command.body); item && item->replace && rules != portal_rules)
         return false;
-    if (const auto* set = std::get_if<SetBlock>(&command.body); set && (set->spawner || set->program || set->trial || set->treasure || set->hive || set->heart)) {
+    if (const auto* set = contracts::get_if<SetBlock>(&command.body); set && (set->spawner || set->program || set->trial || set->treasure || set->hive || set->heart)) {
         if (rules != portal_rules) return false;
         if (set->spawner && set->spawner->mob == SpawnerMob::happy_ghast &&
             !bundle_id.empty() && bundle_id != "java-1.21.8") return false;
@@ -1966,42 +1969,42 @@ struct Command {
             if (!set->trial.valid(bundle_id == "java-1.21.4" ? 769 : 772)) return false;
         }
     }
-    if ((std::holds_alternative<PlayerGive>(command.body) || std::holds_alternative<PlayerAttackAnimal>(command.body)) &&
+    if ((contracts::holds_alternative<PlayerGive>(command.body) || contracts::holds_alternative<PlayerAttackAnimal>(command.body)) &&
         rules != portal_rules) return false;
-    if (const auto* click = std::get_if<ContainerClick>(&command.body); click && (click->cart.value || click->bundle_index != -1) && rules != portal_rules)
+    if (const auto* click = contracts::get_if<ContainerClick>(&command.body); click && (click->cart.value || click->bundle_index != -1) && rules != portal_rules)
         return false;
-    if (const auto* drop = std::get_if<DropItem>(&command.body); drop && drop->bundle_index != -1 && rules != portal_rules)
+    if (const auto* drop = contracts::get_if<DropItem>(&command.body); drop && drop->bundle_index != -1 && rules != portal_rules)
         return false;
-    if (const auto* eat = std::get_if<ConsumeItem>(&command.body); eat && eat->resolved) {
+    if (const auto* eat = contracts::get_if<ConsumeItem>(&command.body); eat && eat->resolved) {
         if (rules != portal_rules) return false;
         const auto version = eat->stack.components.protocol() == 769 ? "java-1.21.4" : "java-1.21.8";
         if (!bundle_id.empty() && bundle_id != version) return false;
     }
-    if (std::holds_alternative<PlayerShield>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<PlayerPearl>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<PlayerWindCharge>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<PlayerLingering>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<PlayerSplash>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<PlayerBottle>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<PlayerEgg>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<PlayerSnowball>(command.body) && rules != portal_rules) return false;
-    if ((std::holds_alternative<PlayerBow>(command.body) || std::holds_alternative<PlayerCrossbow>(command.body) ||
-         std::holds_alternative<PlayerTrident>(command.body) || std::holds_alternative<PlayerSpinTick>(command.body) ||
-         std::holds_alternative<PlayerFrozenTick>(command.body) || std::holds_alternative<PlayerGlide>(command.body) ||
-         std::holds_alternative<PlayerBoost>(command.body) || std::holds_alternative<PlayerFishing>(command.body)) &&
+    if (contracts::holds_alternative<PlayerShield>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<PlayerPearl>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<PlayerWindCharge>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<PlayerLingering>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<PlayerSplash>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<PlayerBottle>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<PlayerEgg>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<PlayerSnowball>(command.body) && rules != portal_rules) return false;
+    if ((contracts::holds_alternative<PlayerBow>(command.body) || contracts::holds_alternative<PlayerCrossbow>(command.body) ||
+         contracts::holds_alternative<PlayerTrident>(command.body) || contracts::holds_alternative<PlayerSpinTick>(command.body) ||
+         contracts::holds_alternative<PlayerFrozenTick>(command.body) || contracts::holds_alternative<PlayerGlide>(command.body) ||
+         contracts::holds_alternative<PlayerBoost>(command.body) || contracts::holds_alternative<PlayerFishing>(command.body)) &&
         rules != portal_rules) return false;
-    if (const auto* use = std::get_if<PlayerUse>(&command.body); use && (use->cooling || use->restricted()) && rules != portal_rules)
+    if (const auto* use = contracts::get_if<PlayerUse>(&command.body); use && (use->cooling || use->restricted()) && rules != portal_rules)
         return false;
-    if (std::holds_alternative<SetDefaultGameMode>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<PlayerWake>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<SetPlayerSpawn>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<BossMutation>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<StoredPlacement>(command.body) && rules != portal_rules) return false;
-    if (const auto* op = std::get_if<StoredPlacement>(&command.body);
+    if (contracts::holds_alternative<SetDefaultGameMode>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<PlayerWake>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<SetPlayerSpawn>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<BossMutation>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<StoredPlacement>(command.body) && rules != portal_rules) return false;
+    if (const auto* op = contracts::get_if<StoredPlacement>(&command.body);
         op && op->summon && !supports_extension(op->summon.command(), rules, bundle_id)) return false;
-    if (std::holds_alternative<CommandStorage>(command.body) && rules != portal_rules) return false;
-    if (std::holds_alternative<ScoreMutation>(command.body) && rules != portal_rules) return false;
-    if (const auto* summon = std::get_if<SummonEntity>(&command.body); summon && (summon->cart || summon->boat)) {
+    if (contracts::holds_alternative<CommandStorage>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<ScoreMutation>(command.body) && rules != portal_rules) return false;
+    if (const auto* summon = contracts::get_if<SummonEntity>(&command.body); summon && (summon->cart || summon->boat)) {
         if (rules != portal_rules) return false;
         const auto matches = [&](const ComponentPatch& patch) {
             return patch.empty() || bundle_id.empty() ||
@@ -2011,10 +2014,10 @@ struct Command {
         const auto& slots = summon->cart ? summon->cart->slots : summon->boat->slots;
         for (const auto& slot : slots) if (!matches(slot.components)) return false;
     }
-    if (const auto* summon = std::get_if<SummonEntity>(&command.body);
+    if (const auto* summon = contracts::get_if<SummonEntity>(&command.body);
         summon && (summon->crystal || summon->dragon || summon->ominous_item || summon->fangs ||
                    summon->hanging || summon->exhibit || summon->eye) && rules != portal_rules) return false;
-    if (const auto* summon = std::get_if<SummonEntity>(&command.body); summon && summon->projectile) {
+    if (const auto* summon = contracts::get_if<SummonEntity>(&command.body); summon && summon->projectile) {
         if (rules != portal_rules) return false;
         if (!bundle_id.empty() && ((summon->type == "minecraft:potion" && bundle_id != "java-1.21.4") ||
                                    ((summon->type == "minecraft:splash_potion" ||
@@ -2033,11 +2036,11 @@ struct Command {
             if (bundle_id == "java-1.21.8" && flight->fire < 0) return false;
         }
     }
-    if (const auto* use = std::get_if<PlayerUseAnimal>(&command.body);
+    if (const auto* use = contracts::get_if<PlayerUseAnimal>(&command.body);
         use && (use->sneaking || use->hit_height || use->knot) && rules != portal_rules) return false;
-    if ((std::holds_alternative<PlayerVisit>(command.body) || std::holds_alternative<PlayerMerchant>(command.body)) &&
+    if ((contracts::holds_alternative<PlayerVisit>(command.body) || contracts::holds_alternative<PlayerMerchant>(command.body)) &&
         rules != portal_rules) return false;
-    if (const auto* resident = std::get_if<SpawnResident>(&command.body)) {
+    if (const auto* resident = contracts::get_if<SpawnResident>(&command.body)) {
         if (rules != portal_rules || (!bundle_id.empty() && bundle_id != "java-1.21.4" && bundle_id != "java-1.21.8"))
             return false;
         const auto fits = [&](const ComponentPatch& components) {
@@ -2049,8 +2052,8 @@ struct Command {
         for (const auto& row : resident->profile.offers)
             if (!fits(row.buy.components) || !fits(row.sell.components) || !fits(row.second.components)) return false;
     }
-    if (std::holds_alternative<PlayerIgniteCreeper>(command.body) && rules != portal_rules) return false;
-    if (const auto* mob = std::get_if<SpawnGroundMob>(&command.body)) {
+    if (contracts::holds_alternative<PlayerIgniteCreeper>(command.body) && rules != portal_rules) return false;
+    if (const auto* mob = contracts::get_if<SpawnGroundMob>(&command.body)) {
         if (rules != portal_rules) return false;
         if (mob->species == GroundSpecies::happy_ghast &&
             !bundle_id.empty() && bundle_id != "java-1.21.8") return false;
@@ -2068,19 +2071,19 @@ struct Command {
         if (!mob->name.empty() && !bundle_id.empty() &&
             bundle_id != (mob->name.protocol() == 769 ? "java-1.21.4" : "java-1.21.8")) return false;
     }
-    if (const auto* mob = std::get_if<SpawnSpider>(&command.body)) {
+    if (const auto* mob = contracts::get_if<SpawnSpider>(&command.body)) {
         if (rules != portal_rules) return false;
         if (!bundle_id.empty() && bundle_id != "java-1.21.4" && bundle_id != "java-1.21.8") return false;
         if (!mob->name.empty() && !bundle_id.empty() &&
             bundle_id != (mob->name.protocol() == 769 ? "java-1.21.4" : "java-1.21.8")) return false;
     }
-    if (const auto* mob = std::get_if<SpawnCreeper>(&command.body)) {
+    if (const auto* mob = contracts::get_if<SpawnCreeper>(&command.body)) {
         if (rules != portal_rules) return false;
         if (!bundle_id.empty() && bundle_id != "java-1.21.4" && bundle_id != "java-1.21.8") return false;
         if (!mob->name.empty() && !bundle_id.empty() &&
             bundle_id != (mob->name.protocol() == 769 ? "java-1.21.4" : "java-1.21.8")) return false;
     }
-    if (const auto* fish = std::get_if<SpawnFish>(&command.body)) {
+    if (const auto* fish = contracts::get_if<SpawnFish>(&command.body)) {
         if (rules != portal_rules) return false;
         if (!bundle_id.empty() && bundle_id != "java-1.21.4" && bundle_id != "java-1.21.8") return false;
         if (bundle_id == "java-1.21.8" && fish->species == FishSpecies::tropical_fish &&
@@ -2089,13 +2092,13 @@ struct Command {
             bundle_id != (fish->name.protocol() == 769 ? "java-1.21.4" : "java-1.21.8")) return false;
     }
     const bool extra_slots = rules == portal_rules && (bundle_id.empty() || bundle_id == "java-1.21.8");
-    if (const auto* set = std::get_if<SetPlayerSlot>(&command.body); set && set->extra && !extra_slots) return false;
-    if (const auto* set = std::get_if<SetPlayerSlot>(&command.body); set && set->ender) {
+    if (const auto* set = contracts::get_if<SetPlayerSlot>(&command.body); set && set->extra && !extra_slots) return false;
+    if (const auto* set = contracts::get_if<SetPlayerSlot>(&command.body); set && set->ender) {
         if (rules != portal_rules) return false;
         if (!set->stack.components.empty() && !bundle_id.empty() &&
             bundle_id != (set->stack.components.protocol() == 769 ? "java-1.21.4" : "java-1.21.8")) return false;
     }
-    if (const auto* item = std::get_if<PlayerUseItem>(&command.body); item &&
+    if (const auto* item = contracts::get_if<PlayerUseItem>(&command.body); item &&
         ((item->fish_bucket && rules != portal_rules) || (item->extra && !extra_slots))) return false;
     const auto check_undead = [&](const auto& body) {
         if (rules != portal_rules) return false;
@@ -2108,9 +2111,9 @@ struct Command {
         }
         return true;
     };
-    if (const auto* z = std::get_if<SpawnZombie>(&command.body); z && !check_undead(*z)) return false;
-    if (const auto* s = std::get_if<SpawnSkeleton>(&command.body); s && !check_undead(*s)) return false;
-    if (const auto* animal = std::get_if<SpawnAnimal>(&command.body)) {
+    if (const auto* z = contracts::get_if<SpawnZombie>(&command.body); z && !check_undead(*z)) return false;
+    if (const auto* s = contracts::get_if<SpawnSkeleton>(&command.body); s && !check_undead(*s)) return false;
+    if (const auto* animal = contracts::get_if<SpawnAnimal>(&command.body)) {
         if (animal->natural && rules != portal_rules) return false;
         if (animal->pig) {
             const auto& gear = *animal->pig;
@@ -2125,7 +2128,7 @@ struct Command {
              animal->mobile_livestock) && rules != portal_rules)
             return false;
     }
-    if (const auto* item = std::get_if<SpawnItem>(&command.body); item && item->no_gravity && rules != portal_rules)
+    if (const auto* item = contracts::get_if<SpawnItem>(&command.body); item && item->no_gravity && rules != portal_rules)
         return false;
     return !player_extension(command.body) ||
            (has_player_rules(rules) && valid_player_extension(command.body, command.dimension));
@@ -2148,27 +2151,27 @@ public:
         if (!valid_player_extension(body, dimension)) return std::unexpected(ErrorCode::invalid_argument);
         if (pending_.size() >= capacity_) return std::unexpected(ErrorCode::capacity_exceeded);
         // Records store a game rule's name in at most 64 letters.
-        if (const auto* rule = std::get_if<SetGameRule>(&body);
+        if (const auto* rule = contracts::get_if<SetGameRule>(&body);
             rule && (rule->name.empty() || rule->name.size() > max_game_rule_name
                      || !std::ranges::all_of(rule->name, [](char ch) { return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z'); })))
             return std::unexpected(ErrorCode::invalid_argument);
-        if (const auto* day = std::get_if<SetDayTime>(&body); day && day->time < 0) return std::unexpected(ErrorCode::invalid_argument);
-        if (const auto* know = std::get_if<KnowRecipes>(&body); know && know->recipes.size() > max_known_recipes)
+        if (const auto* day = contracts::get_if<SetDayTime>(&body); day && day->time < 0) return std::unexpected(ErrorCode::invalid_argument);
+        if (const auto* know = contracts::get_if<KnowRecipes>(&body); know && know->recipes.size() > max_known_recipes)
             return std::unexpected(ErrorCode::invalid_argument);
-        if (const auto* edit = std::get_if<EditBook>(&body);
+        if (const auto* edit = contracts::get_if<EditBook>(&body);
             edit && (edit->pages.size() > max_book_pages || edit->author.size() > max_author_bytes
                      || std::ranges::any_of(edit->pages, [](const std::string& p) { return p.size() > 3 * max_page_units; })
                      || (edit->title && edit->title->size() > 3 * max_title_units)))
             return std::unexpected(ErrorCode::invalid_argument);
-        if (const auto* set = std::get_if<SetDifficulty>(&body); set && set->difficulty > max_difficulty)
+        if (const auto* set = contracts::get_if<SetDifficulty>(&body); set && set->difficulty > max_difficulty)
             return std::unexpected(ErrorCode::invalid_argument);
-        if (const auto* summon = std::get_if<SummonEntity>(&body); summon && !valid_entity_type(summon->type))
+        if (const auto* summon = contracts::get_if<SummonEntity>(&body); summon && !valid_entity_type(summon->type))
             return std::unexpected(ErrorCode::invalid_argument);
-        if (const auto* beacon = std::get_if<SetBeacon>(&body);
+        if (const auto* beacon = contracts::get_if<SetBeacon>(&body);
             beacon && std::ranges::any_of(std::array{beacon->primary, beacon->secondary},
                                           [](std::optional<std::int32_t> e) { return e && (*e < 0 || *e > max_beacon_effect); }))
             return std::unexpected(ErrorCode::invalid_argument);
-        if (const auto* weather = std::get_if<SetWeather>(&body);
+        if (const auto* weather = contracts::get_if<SetWeather>(&body);
             weather && (static_cast<std::uint8_t>(weather->kind) >= weather_kind_count || weather->duration < 0))
             return std::unexpected(ErrorCode::invalid_argument);
         if (next_ == UINT64_MAX) return std::unexpected(ErrorCode::counter_overflow);

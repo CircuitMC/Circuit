@@ -359,7 +359,7 @@ Status WorldDirectory::Progress::consume(const contracts::TickInput& input, std:
             return std::unexpected("invalid admission in prefix log");
         // The application synthesizes the net spawn ticket at the end
         // of an ordinary tick. A recovered prefix has no such tail.
-        if (const auto* rule = std::get_if<contracts::SetGameRule>(&cmd.body);
+        if (const auto* rule = contracts::get_if<contracts::SetGameRule>(&cmd.body);
             prefix && rule && rule->name == "spawnChunkRadius")
             return std::unexpected("spawn ticket changes require a complete tick");
         admission = cmd.admission;
@@ -1065,17 +1065,17 @@ Status WorldDirectory::encode_record(const contracts::TickInput& input, bool pre
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(cmd.dimension)))
             return std::unexpected("command in unknown dimension");
         if (!contracts::has_player_rules(rules_id_)) {
-            if (const auto* p = std::get_if<contracts::PlayerPresence>(&cmd.body); p && (p->held > 8 || !contracts::finite(p->position)))
+            if (const auto* p = contracts::get_if<contracts::PlayerPresence>(&cmd.body); p && (p->held > 8 || !contracts::finite(p->position)))
                 return std::unexpected("invalid legacy presence");
         }
     }
     if (!contracts::has_player_rules(rules_id_) && std::ranges::any_of(input.commands, [](const auto& cmd) {
-            if (const auto* c = std::get_if<contracts::ConsumeItem>(&cmd.body)) return c->with_components;
-            return std::holds_alternative<contracts::PlayerMove>(cmd.body) || std::holds_alternative<contracts::PlayerMode>(cmd.body) ||
-                   std::holds_alternative<contracts::PlayerHurt>(cmd.body) || std::holds_alternative<contracts::PlayerEffect>(cmd.body) ||
-                   std::holds_alternative<contracts::PlayerResume>(cmd.body) || std::holds_alternative<contracts::PlayerRespawn>(cmd.body) ||
-                   std::holds_alternative<contracts::PlayerAttack>(cmd.body) || std::holds_alternative<contracts::PlayerSneak>(cmd.body) ||
-                   std::holds_alternative<contracts::PlayerWake>(cmd.body);
+            if (const auto* c = contracts::get_if<contracts::ConsumeItem>(&cmd.body)) return c->with_components;
+            return contracts::holds_alternative<contracts::PlayerMove>(cmd.body) || contracts::holds_alternative<contracts::PlayerMode>(cmd.body) ||
+                   contracts::holds_alternative<contracts::PlayerHurt>(cmd.body) || contracts::holds_alternative<contracts::PlayerEffect>(cmd.body) ||
+                   contracts::holds_alternative<contracts::PlayerResume>(cmd.body) || contracts::holds_alternative<contracts::PlayerRespawn>(cmd.body) ||
+                   contracts::holds_alternative<contracts::PlayerAttack>(cmd.body) || contracts::holds_alternative<contracts::PlayerSneak>(cmd.body) ||
+                   contracts::holds_alternative<contracts::PlayerWake>(cmd.body);
         })) return std::unexpected("player command requires a player history");
     if (input.tick != last_tick_ + 1) return std::unexpected(std::format("tick {} does not follow {}", input.tick, last_tick_));
     const auto payload = contracts::encode_tick_input(input, framed ? next.remaining() : wal_limits);

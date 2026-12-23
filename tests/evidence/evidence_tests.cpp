@@ -319,15 +319,15 @@ int main(int argc, char** argv) {
         const auto decoded = decode_replay(*bytes);
         require(decoded && *decoded == replay, "spawn radius commands survive replay");
         const auto& maximum = rows.at(3);
-        require(maximum.size() == 3 && std::get<SetGameRule>(maximum[0].body).value == 1 &&
-                    std::get<SetGameRule>(maximum[1].body).value == 32, "every rule change survives");
-        const auto ticket = std::get<AddTicket>(maximum[2].body);
+        require(maximum.size() == 3 && circuit::contracts::get<SetGameRule>(maximum[0].body).value == 1 &&
+                    circuit::contracts::get<SetGameRule>(maximum[1].body).value == 32, "every rule change survives");
+        const auto ticket = circuit::contracts::get<AddTicket>(maximum[2].body);
         require(ticket.type == TicketType::start && ticket.center == ChunkPos{} && ticket.level == 0 && ticket.radius == 0,
                 "maximum radius starts at level zero");
         require(rows.at(4).size() == 2 && rows.at(5).size() == 3 && rows.at(6).size() == 2, "at most one net transition");
-        require(std::get<RemoveTicket>(rows.at(5)[1].body).ticket == ticket.ticket &&
-                    std::get<AddTicket>(rows.at(5)[2].body).level == 30 &&
-                    std::get<RemoveTicket>(rows.at(6)[1].body).ticket == ticket.ticket, "replace and remove the same start ticket");
+        require(circuit::contracts::get<RemoveTicket>(rows.at(5)[1].body).ticket == ticket.ticket &&
+                    circuit::contracts::get<AddTicket>(rows.at(5)[2].body).level == 30 &&
+                    circuit::contracts::get<RemoveTicket>(rows.at(6)[1].body).ticket == ticket.ticket, "replace and remove the same start ticket");
         for (const auto* value : {"-1", "33", "2147483648", "1x", "false"}) {
             require(!fixture_inputs(parse(head + value + "\n")), "invalid initial radius");
             require(!fixture_inputs(parse(head + "1\nat 1 command gamerule spawnChunkRadius " + value + "\n")), "invalid update");

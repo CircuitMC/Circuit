@@ -82,7 +82,7 @@ struct Range : Host {
         if (repeat) sessions.prepare_tick(*engine);
         const auto batch = queue.drain();
         for (const auto& entry : batch)
-            if (auto* action = std::get_if<PlayerCrossbow>(&entry.body)) actions.push_back(*action);
+            if (auto* action = contracts::get_if<PlayerCrossbow>(&entry.body)) actions.push_back(*action);
         engine->advance(batch);
         sessions.publish(*engine, out);
         out.flush();
@@ -262,8 +262,8 @@ CIRCUIT_TEST("crossbow frozen latches and shots publish once, survive reconnect 
             const auto inputs = h.queue.drain();
             const bool load = pulse == (automatic ? 1 : 2);
             if (load || pulse == 3) {
-                require(inputs.size() == 1 && std::holds_alternative<PlayerCrossbow>(inputs[0].body) &&
-                        std::get<PlayerCrossbow>(inputs[0].body).ticks == (load ? 1 : 0),
+                require(inputs.size() == 1 && contracts::holds_alternative<PlayerCrossbow>(inputs[0].body) &&
+                        contracts::get<PlayerCrossbow>(inputs[0].body).ticks == (load ? 1 : 0),
                         "one irreversible action per hand input");
                 const auto group = h.engine->apply_command_prefix(inputs);
                 const auto refuse = [&](auto edit) {

@@ -93,7 +93,7 @@ CIRCUIT_TEST("a wet conduit sends one empty tile and only bystanders hear the pl
             auto closed = engine_under_test()(h.bundle, 7, options, &before);
             h.sessions.process(h.network, h.out, *closed);
             const auto commands = h.queue.drain();
-            require(commands.size() == 1 && std::get<PlayerUse>(commands[0].body).place_item == items::conduit,
+            require(commands.size() == 1 && contracts::get<PlayerUse>(commands[0].body).place_item == items::conduit,
                     "restricted placement retains the item");
             const auto receipt = h.engine->apply_command_prefix(commands);
             require(receipt.conduits.size() == 1 && !receipt.conduits.at({level, target}), "new empty target");

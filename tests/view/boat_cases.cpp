@@ -297,11 +297,11 @@ CIRCUIT_TEST("frozen boarding and steering bind player and vehicle snapshots and
             h.sessions.process(h.network, h.out, *baseline);
             auto commands = h.queue.drain();
             const auto rides = std::ranges::stable_partition(commands, [](const Command& c) {
-                return !std::holds_alternative<AddTicket>(c.body) && !std::holds_alternative<RemoveTicket>(c.body);
+                return !contracts::holds_alternative<AddTicket>(c.body) && !contracts::holds_alternative<RemoveTicket>(c.body);
             });
             tickets.insert(tickets.end(), rides.begin(), rides.end());
             commands.erase(rides.begin(), rides.end());
-            require(commands.size() == 1 && std::get<PlayerBoat>(commands.front().body).action == kind,
+            require(commands.size() == 1 && contracts::get<PlayerBoat>(commands.front().body).action == kind,
                     "single boat command");
             const auto receipt = h.engine->apply_command_prefix(commands);
             require((receipt.events.front().kind == TraceKind::command_applied) == accepted, "frozen verdict");

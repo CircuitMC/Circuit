@@ -297,7 +297,7 @@ void IdentityIndex::begin(const References& gone, const References& found) {
 }
 
 bool IdentityIndex::admit(const contracts::CommandBody& body) {
-    return std::visit([this](const auto& command) {
+    return contracts::visit([this](const auto& command) {
         if constexpr (requires { command.player.hi; command.player.lo; }) {
             const Uuid uuid{command.player.hi, command.player.lo};
             if (entity_occupied(uuid)) return false;

@@ -20,7 +20,7 @@ CIRCUIT_TEST("block commands use the recorded placement path only under player r
             const bool active = rules == player_rules;
             require(commands.size() == (active ? 5u : 3u), "legacy commands require the original explicit states");
             const auto check = [&](int i, BlockPos pos, BlockState state) {
-                const auto* entry = std::get_if<SetBlock>(&commands[i].body);
+                const auto* entry = contracts::get_if<SetBlock>(&commands[i].body);
                 require(commands[i].dimension == level && entry && *entry == SetBlock{pos, state.raw(), {}, active},
                         "declared placement identity and box traversal");
             };
@@ -55,7 +55,7 @@ CIRCUIT_TEST("block commands admit the chunk ticking controls with a retracted u
             require(writes.size() == (placement ? 124u : 122u), "box and all supported block commands");
             std::size_t index = 0;
             const auto check = [&](BlockPos pos, BlockState state) {
-                const auto& write = std::get<SetBlock>(writes.at(index++).body);
+                const auto& write = contracts::get<SetBlock>(writes.at(index++).body);
                 require(write == SetBlock{pos, state.raw(), {}, placement}, "placement, position and exact state");
             };
             for (int z = 4; z <= 12; ++z)
@@ -64,7 +64,7 @@ CIRCUIT_TEST("block commands admit the chunk ticking controls with a retracted u
                 check({56, -60, 6}, blocks::lamp());
                 check({56, -60, 9}, blocks::piston(Direction::up));
             }
-            const auto soil = BlockState::decode(std::get<SetBlock>(writes.at(index).body).state).value();
+            const auto soil = BlockState::decode(contracts::get<SetBlock>(writes.at(index).body).state).value();
             require(gameplay::block_notation(soil) == "minecraft:farmland[moisture=7]", "fully hydrated farmland");
             check({59, -61, 6}, soil);
             check({59, -60, 6}, blocks::wheat());
@@ -114,7 +114,7 @@ CIRCUIT_TEST("block commands complete only omitted placement properties under pl
                     return;
                 }
                 require(writes.size() == 1 && writes.front().admission == first && writes.front().dimension == level &&
-                        std::get<SetBlock>(writes.front().body) == SetBlock{{4, 5, 2}, expected.raw(), {}, active}, input);
+                        contracts::get<SetBlock>(writes.front().body) == SetBlock{{4, 5, 2}, expected.raw(), {}, active}, input);
             };
             for (const auto& row : examples) {
                 const auto full = mapping.notation(row.base);
@@ -158,7 +158,7 @@ CIRCUIT_TEST("block commands preserve versioned registry defaults and reject for
                 const auto state = mapping.block(expected);
                 require(state && mapping.notation(*state) == expected && writes.size() == 1 &&
                         writes[0].admission == first &&
-                        std::get<SetBlock>(writes[0].body) == SetBlock{{4, 5, 2}, state->raw(), {}, rules == player_rules}, input);
+                        contracts::get<SetBlock>(writes[0].body) == SetBlock{{4, 5, 2}, state->raw(), {}, rules == player_rules}, input);
             };
             check("creaking_heart[axis=x]", current ? "minecraft:creaking_heart[axis=x,creaking_heart_state=uprooted,natural=false]"
                                                      : "minecraft:creaking_heart[active=false,axis=x,natural=false]");
@@ -198,12 +198,12 @@ CIRCUIT_TEST("block commands preserve permission, legacy piston spelling and ato
                     continue;
                 }
                 const auto north = blocks::piston(Direction::north).raw(), up = blocks::piston(Direction::up, true).raw();
-                require(writes.size() == 5 && std::get<SetBlock>(writes[0].body) == SetBlock{{4, 5, 2}, north, {}, true} &&
-                        std::get<SetBlock>(writes[1].body) == SetBlock{{4, 5, 2}, north, {}, true} &&
-                        std::get<SetBlock>(writes[2].body) == SetBlock{{4, 5, 2}, up, {}, true},
+                require(writes.size() == 5 && contracts::get<SetBlock>(writes[0].body) == SetBlock{{4, 5, 2}, north, {}, true} &&
+                        contracts::get<SetBlock>(writes[1].body) == SetBlock{{4, 5, 2}, north, {}, true} &&
+                        contracts::get<SetBlock>(writes[2].body) == SetBlock{{4, 5, 2}, up, {}, true},
                         "omitted facing or extension uses the default");
                 for (int i = 0; i < 2; ++i)
-                    require(std::get<SetBlock>(writes[3 + i].body) == SetBlock{{5 + i, 5, 2}, blocks::hopper().raw(), {}, true},
+                    require(contracts::get<SetBlock>(writes[3 + i].body) == SetBlock{{5 + i, 5, 2}, blocks::hopper().raw(), {}, true},
                             "fill applies the same resolved hopper to every cell");
                 h.queue = CommandQueue(2, h.queue.next_admission());
                 h.command("setblock 4 5 2 piston");
@@ -211,7 +211,7 @@ CIRCUIT_TEST("block commands preserve permission, legacy piston spelling and ato
                 h.sessions.process(h.network, h.out, *h.engine);
                 const auto retained = h.queue.drain();
                 require(retained.size() == 1 && retained.front().admission == first + 5 &&
-                        std::get<SetBlock>(retained.front().body) == SetBlock{{4, 5, 2}, north, {}, true},
+                        contracts::get<SetBlock>(retained.front().body) == SetBlock{{4, 5, 2}, north, {}, true},
                         "a saturated queue rolls back the entire abbreviated fill and preserves the earlier write");
             }
         }
@@ -252,7 +252,7 @@ CIRCUIT_TEST("command placement validates observer properties, permissions and c
                 continue;
             }
             require(writes.size() == 1 && writes[0].admission == first &&
-                    std::get<SetBlock>(writes[0].body) == SetBlock{{4, 5, 2}, blocks::observer(Direction::up).raw(), {}, true},
+                    contracts::get<SetBlock>(writes[0].body) == SetBlock{{4, 5, 2}, blocks::observer(Direction::up).raw(), {}, true},
                     "full queue rolls back the partial fill while retaining the preceding write");
         }
     }
