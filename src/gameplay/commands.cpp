@@ -197,8 +197,11 @@ Plan plan(RuleContext& ctx, const contracts::SetBlock& c, bool* changed = nullpt
             if (!ctx.available_block_entity_order()) return std::unexpected(ErrorCode::counter_overflow);
         }
     }
-    // Piston heads, moving pistons and extended pistons only arise from piston actions.
-    if (state->is(BlockType::piston_head) || state->is(BlockType::moving_piston) || (is_piston(state->type()) && state->flag()))
+    // A moving piston needs the block it carries, which only a piston's
+    // action gives. Earlier rules refuse heads and extended bases too.
+    if (state->is(BlockType::moving_piston) ||
+        (ctx.bundle().rules->id != contracts::portal_rules &&
+         (state->is(BlockType::piston_head) || (is_piston(state->type()) && state->flag()))))
         return std::unexpected(ErrorCode::invalid_block_state);
     if (c.command_placement && state->is(BlockType::observer)) {
         return [&ctx, pos = c.pos, s = *state, changed] {
