@@ -82,8 +82,8 @@ Denial Book::check(Uuid player, std::string_view ip, bool full, Time now) const 
 std::optional<std::string> Book::rejection(Uuid player, std::string_view ip, bool full, Time now) const {
     const auto snapshot = published_.load();
     const auto ban_text = [](const char* what, const Ban& ban) {
-        auto text = std::format("{}\\nReason: {}", what, ban.reason);
-        if (ban.expires) text += "\\nExpires: " + date(*ban.expires);
+        auto text = std::format("{}\nReason: {}", what, ban.reason);
+        if (ban.expires) text += "\nExpires: " + date(*ban.expires);
         return text;
     };
     switch (evaluate(*snapshot, player, ip, full, now)) {
