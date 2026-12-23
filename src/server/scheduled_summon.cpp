@@ -31,12 +31,19 @@ PreparedSummon prepare_summon(const VersionBundle& bundle, const Wire& wire, std
             return {};
         return {block_of(actor->position), std::make_shared<CommandBody>(std::move(*actor))};
     };
-    if (cart_data::type(name) != gameplay::CartType::passenger)
+    if (cart_data::type(name) != gameplay::CartType::passenger || !cart_data::vessel_id(name).empty())
         return wrap(view::cart_summon(bundle, wire, name, level, source, point, tag));
     if (name == "end_crystal" || name == "minecraft:end_crystal")
         return wrap(view::crystal_summon(bundle, level, source, point, tag));
     if (name == "ender_dragon" || name == "minecraft:ender_dragon")
         return wrap(view::dragon_summon(bundle, level, source, point, tag));
+    const auto kind = name.starts_with("minecraft:") ? name.substr(10) : name;
+    if (kind == "eye_of_ender") return wrap(view::eye_summon(bundle, wire, level, source, point, tag));
+    if (kind == "ominous_item_spawner") return wrap(view::ominous_item_summon(bundle, wire, level, source, point, tag));
+    if (kind == "evoker_fangs") return wrap(view::fang_summon(bundle, level, source, point, tag));
+    if (kind == "painting" || kind == "item_frame" || kind == "glow_item_frame")
+        return wrap(view::wall_summon(bundle, wire, kind, level, source, point, tag));
+    if (exhibit_type(name)) return wrap(view::exhibit_summon(bundle, wire, kind, level, source, point, tag));
     if (name == "lightning_bolt" || name == "minecraft:lightning_bolt") {
         if (!tag.empty() && tag != "{}") return {};
         return wrap(std::optional{SummonEntity{"minecraft:lightning_bolt", *position, {}}});
