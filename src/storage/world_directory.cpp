@@ -87,6 +87,53 @@ bool misplaced_prefix(std::span<const std::byte> tail) {
            crc32_of(tail.subspan(12, size)) == get(tail, 8, 4);
 }
 
+// Whether power loss can explain unreadable bytes in [from, to) of an
+// append-only file: a sector was never written, so all of it that could have
+// been appended with or after these bytes reads as zeros.
+bool lost_sector(std::span<const std::byte> in, std::size_t from, std::size_t to) {
+    constexpr std::size_t sector = 512;
+    while (from < std::min(to, in.size())) {
+        const auto end = std::min(in.size(), (from / sector + 1) * sector);
+        if (std::ranges::all_of(in.subspan(from, end - from), [](std::byte b) { return b == std::byte{}; })) return true;
+        from = end;
+    }
+    return false;
+}
+
+struct FrameOrigin {
+    entity::Uuid world;
+    std::uint64_t ordinal{}, base{}, generation{};
+};
+struct LaterRecord {
+    std::size_t at{};
+    std::uint64_t tick{};
+    std::byte kind{};
+};
+// Intact records behind an unreadable one at `at`, which would have held
+// tick `next`. Lengths there cannot be trusted, so try every offset. The
+// smallest record bounds the ticks that fit before one.
+std::vector<LaterRecord> later_records(std::span<const std::byte> in, std::size_t at, std::uint64_t next,
+                                       const std::optional<FrameOrigin>& frames) {
+    const std::size_t header = frames ? 12 : 8, identity = frames ? frame_identity : 0;
+    const auto least = identity + tick_header;
+    std::vector<LaterRecord> found;
+    for (auto o = at + 1; o < in.size() && in.size() - o >= header + least; ++o) {
+        const auto length = static_cast<std::size_t>(get(in, o, 4));
+        if (length < least || length > in.size() - o - header || length > wal_limits.max_bytes + identity) continue;
+        if (frames && (length ^ get(in, o + 4, 4)) != UINT32_MAX) continue;
+        const auto payload = in.subspan(o + header, length);
+        const auto tick = get(payload, identity, 8);
+        if (tick < next || tick - next > (o - at) / (header + least)) continue;
+        if (frames && (get(payload, 1, 8) <= frames->ordinal || get(payload, 9, 8) != frames->world.high ||
+                       get(payload, 17, 8) != frames->world.low || get(payload, 25, 8) != frames->base ||
+                       get(payload, 33, 8) != frames->generation)) continue;
+        if (crc32_of(payload) != get(in, o + header - 4, 4)) continue;
+        found.push_back({o, tick, frames ? payload.front() : whole_kind});
+        o += header + length - 1;
+    }
+    return found;
+}
+
 std::vector<std::byte> segment_header(std::uint64_t tick, bool players = false, WalMode mode = WalMode::ordinary) {
     std::vector<std::byte> header(segment_magic_size);
     const auto magic = mode == WalMode::prefixes ? prefix_magic : segment_prefix;
@@ -321,9 +368,10 @@ Status WorldDirectory::Progress::consume(const contracts::TickInput& input, std:
     return {};
 }
 
-Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick, std::vector<contracts::TickInput>& out,
-                                    std::vector<std::string>& notes, std::set<std::string>& damaged,
-                                    SegmentKind kind, Progress& progress) const {
+Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick, Recovery& recovery, std::set<std::string>& damaged,
+                                    SegmentKind kind, Progress& progress, bool last, std::uint64_t sync_interval) const {
+    auto& out = recovery.inputs;
+    auto& notes = recovery.notes;
     const auto data = fs_.read_file(root_ / name);
     if (!data) return std::unexpected(std::format("cannot read {}: {}", name, data.error()));
     const std::span<const std::byte> in(*data);
@@ -361,20 +409,31 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
         progress.base = tick;
         progress.generation = generation;
     }
+    // A frame has a redundant header and a checksum. Accept a damaged one as
+    // torn only if a lost sector explains it. The first prefix of an
+    // activation is older than the manifest that names it.
+    const auto torn_frame = [&](std::size_t size) {
+        return (kind != SegmentKind::activation || progress.ordinal) && lost_sector(in, at, at + size);
+    };
     while (at < in.size()) {
         const auto available = in.size() - at;
         if (available < 8) break;
         const auto length = static_cast<std::size_t>(get(in, at, 4));
         const std::size_t header = framed ? 12 : 8;
         if (framed && ((length ^ get(in, at + 4, 4)) != UINT32_MAX ||
-                       length < tick_header + frame_identity || length > progress.remaining().max_bytes + frame_identity))
+                       length < tick_header + frame_identity || length > progress.remaining().max_bytes + frame_identity)) {
+            if (torn_frame(header)) break;
             return std::unexpected(std::format("{}: invalid frame length after tick {}", name, tick));
+        }
         if (available < header || available - header < length) break;
         if (!framed && length > wal_limits.max_bytes) return std::unexpected(std::format("{}: oversized record after tick {}", name, tick));
+        // Zeros carry the checksum of an empty record. No record is empty.
+        if (!length) break;
         const auto crc = static_cast<std::uint32_t>(get(in, at + header - 4, 4));
         auto payload = in.subspan(at + header, length);
         if (crc32_of(payload) != crc) {
-            if (framed) return std::unexpected(std::format("{}: invalid frame checksum after tick {}", name, tick));
+            if (framed && !torn_frame(header + length))
+                return std::unexpected(std::format("{}: invalid frame checksum after tick {}", name, tick));
             break;
         }
         const bool prefix = framed && payload.front() == prefix_kind;
@@ -408,12 +467,36 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
         if (!prefix) tick = input->tick;
         if (continuation) {
             auto& commands = out.back().commands;
+            recovery.last_joined = commands.size();
             commands.insert(commands.end(), std::make_move_iterator(input->commands.begin()),
                             std::make_move_iterator(input->commands.end()));
         } else {
             out.push_back(std::move(*input));
+            recovery.last_joined = 0;
         }
         at += header + length;
+    }
+    // Everything before a completed sync is durable, and the writer appends
+    // nothing until a sync completes. So an intact record behind the damage
+    // can prove that this is not a torn write but lost history.
+    std::uint64_t discarded_through = 0;
+    if (last && at < in.size()) {
+        std::optional<FrameOrigin> frames;
+        if (framed) frames = {*expected_namespace_, progress.ordinal, progress.base, progress.generation};
+        if (const auto later = later_records(in, at, tick + 1, frames); !later.empty()) {
+            discarded_through = later.back().tick;
+            bool synced = !framed && !lost_sector(in, at, later.front().at);
+            // A prefix is always synced before the next record.
+            for (std::size_t i = 0; i < later.size(); ++i)
+                synced |= later[i].kind == tail_kind || (later[i].kind == prefix_kind && i + 1 < later.size());
+            const bool scheduled = sync_interval && discarded_through - tick > sync_interval - tick % sync_interval;
+            if (synced || scheduled)
+                return std::unexpected(std::format(
+                    "{}: damaged record after tick {}, but intact records follow up to tick {}. Synced history was damaged; "
+                    "restore a backup{}", name, tick, discarded_through,
+                    synced ? "" : std::format(" (or, if the log was synced less often than every {} ticks, the former interval)",
+                                               sync_interval)));
+        }
     }
     if (kind == SegmentKind::activation && !progress.ordinal)
         return std::unexpected("missing durable first prefix");
@@ -428,18 +511,21 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
     if (at < in.size()) {
         if (!framed && misplaced_prefix(in.subspan(at)))
             return std::unexpected("WAL version 19 data inside an ordinary log");
-        notes.push_back(std::format("{}: discarded {} bytes of an incomplete or damaged tail after tick {}", name, in.size() - at, tick));
+        notes.push_back(std::format("{}: discarded {} bytes of an incomplete or damaged tail after tick {}{}", name, in.size() - at, tick,
+                                    discarded_through ? std::format(", including unsynced records up to tick {}", discarded_through) : ""));
         damaged.insert(name);
     }
     return {};
 }
 
-std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover(const TerrainLoader& terrain) {
+std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover(const TerrainLoader& terrain,
+                                                                                    std::uint64_t sync_interval) {
     std::lock_guard lock(mutex_);
-    return recover_locked(terrain);
+    return recover_locked(terrain, sync_interval);
 }
 
-std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_locked(const TerrainLoader& terrain) {
+std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_locked(const TerrainLoader& terrain,
+                                                                                           std::uint64_t sync_interval) {
     const auto warning = finish_preparation();
     if (auto ok = acquire(); !ok) return std::unexpected(ok.error());
     // Until recovery succeeds, neither an old writer nor a checkpoint may
@@ -497,8 +583,22 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
         auto kind = SegmentKind::ordinary;
         if (m.prefix_from && generation >= *m.prefix_from)
             kind = m.has_activation && generation == *m.prefix_from ? SegmentKind::activation : SegmentKind::framed;
-        if (auto ok = read_segment(*seg, tick, r.inputs, r.notes, damaged, kind, progress_); !ok)
+        const auto after = std::next(seg);
+        const bool last = after == m.segments.end();
+        if (auto ok = read_segment(*seg, tick, r, damaged, kind, progress_, last, sync_interval); !ok)
             return std::unexpected(ok.error());
+        if (last) break;
+        // A checkpoint can end the history before the log it follows: after
+        // a failed append whose record is complete all the same, or when an
+        // input was abandoned. The manifest that names it has decided.
+        const auto resumed = parse_segment(*after)->tick, base_tick = r.checkpoint.state.time;
+        if (resumed < tick && resumed >= base_tick) {
+            r.notes.push_back(std::format("{}: ignored {} ticks after tick {}, where the next checkpoint was taken",
+                                          *seg, tick - resumed, resumed));
+            r.inputs.resize(resumed - base_tick);
+            r.last_joined = 0;
+            tick = resumed;
+        }
     }
     broken_ = false;
     damaged_ = std::move(damaged);
@@ -515,6 +615,52 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     }
     last_tick_ = tick;
     return std::optional<Recovery>{std::move(r)};
+}
+
+// A failed sync can leave the lost pages marked clean, and a later sync of
+// the file then succeeds without them. Never log to this segment again. In
+// ordinary mode a checkpoint of the current state replaces it.
+Status WorldDirectory::sync_segment() {
+    if (segment_.empty()) return {};
+    auto ok = fs_.append(root_ / segment_, {}, true);
+    if (!ok) {
+        segment_.clear();
+        if (manifest_ && manifest_->prefix_from) broken_ = true;
+    }
+    return ok;
+}
+
+Status WorldDirectory::set_aside(const Checkpoint& base, const contracts::TickInput& input, std::uint64_t end,
+                                 std::string_view reason) {
+    std::lock_guard lock(mutex_);
+    if (!lock_ || !manifest_ || broken_ || pending_ || !segment_.empty())
+        return std::unexpected("only a recovered world can set an input aside");
+    const auto time = base.state.time;
+    if (time < parse_checkpoint(manifest_->checkpoint)->tick || time + 1 != input.tick || input.tick != last_tick_ ||
+        end < time || end > input.tick)
+        return std::unexpected("only the last recovered input can be set aside");
+    if (base.bundle_id != bundle_id_ || base.rules_id != rules_id_ || base.state.entity_namespace != expected_namespace_)
+        return std::unexpected("the set aside state belongs to another world");
+    if (const auto format = detail::saving_format(base); !format) return std::unexpected(format.error());
+    const auto payload = contracts::encode_tick_input(input, wal_limits);
+    if (!payload) return std::unexpected(std::format("cannot encode the rejected input: {}", contracts::error_name(payload.error())));
+    auto log = segment_header(time, contracts::has_player_rules(rules_id_));
+    put32(log, static_cast<std::uint32_t>(payload->size()));
+    put32(log, crc32_of(*payload));
+    log.insert(log.end(), payload->begin(), payload->end());
+    // A retry after an interruption has the same generation and content.
+    const auto name = std::format("rejected-{:020}-{:010}", input.tick, generation_);
+    const auto keep = [&](std::string_view suffix, std::span<const std::byte> data) -> Status {
+        const auto path = root_ / (name + std::string(suffix)), tmp = root_ / (name + ".tmp");
+        if (auto ok = fs_.write_file(tmp, data); !ok) return ok;
+        return fs_.rename(tmp, path);
+    };
+    if (auto ok = keep(".bin", encode_checkpoint(base)); !ok) return ok;
+    if (auto ok = keep(".log", log); !ok) return ok;
+    if (auto ok = keep(".txt", bytes_of(reason)); !ok) return ok;
+    if (auto ok = fs_.sync_directory(root_); !ok) return ok;
+    last_tick_ = end;
+    return {};
 }
 
 std::expected<PendingCheckpoint, std::string> WorldDirectory::begin_checkpoint(std::uint64_t tick) {
@@ -538,8 +684,7 @@ std::expected<PendingCheckpoint, std::string> WorldDirectory::begin_checkpoint(s
             return std::unexpected(std::format("checkpoint at tick {} does not match the history at tick {}", tick, last_tick_));
     }
     // The fallback replays the current segment, so it must be complete.
-    if (!segment_.empty())
-        if (auto ok = fs_.append(root_ / segment_, {}, true); !ok) return std::unexpected(ok.error());
+    if (auto ok = sync_segment(); !ok) return std::unexpected(ok.error());
     // A new generation never reuses a name the durable manifest refers to.
     const auto generation = generation_ + 1;
     const auto header = segment_header(tick, contracts::has_player_rules(rules_id_));
@@ -602,6 +747,8 @@ Status WorldDirectory::finish_checkpoint(const PendingCheckpoint& pending, std::
     Manifest next;
     {
         std::lock_guard lock(mutex_);
+        // A recovery meanwhile has ended this checkpoint.
+        if (!pending_ || pending.generation != generation_) return std::unexpected("stale checkpoint writer");
         pending_ = false;
         if (broken_) return std::unexpected("world history is unknown; recover first");
         next.checkpoint = pending.name;
@@ -624,8 +771,10 @@ Status WorldDirectory::finish_checkpoint(const PendingCheckpoint& pending, std::
             return ok;
         }
         manifest_ = next;
+        // Still under the lock: the next checkpoint must not start a segment
+        // that this manifest does not name while the directory is cleaned.
+        remove_unreferenced(next);
     }
-    remove_unreferenced(next);
     return {};
 }
 
@@ -817,8 +966,7 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
     }
     // A single cut with the log. A failure before the manifest switch
     // leaves the original segment as the only writable history.
-    if (!segment_.empty())
-        if (auto ok = fs_.append(root_ / segment_, {}, true); !ok) return ok;
+    if (auto ok = sync_segment(); !ok) return ok;
     // A policy change requires a fresh comparison, including previously
     // unmodified columns which may now use a different representation.
     const bool tracked = flat == last_flat_ && tracked_through_ == tick && manifest_ && tick > parse_checkpoint(next.previous)->tick;
