@@ -151,12 +151,12 @@ bool PlayerPortalState::valid(contracts::DimensionId dim) const noexcept {
                                                     : nether_entry->y >= 0 && nether_entry->y < 256;
 }
 
-bool valid_avatars(const WorldDump& state, bool players, bool travel, bool adventure) {
+bool valid_avatars(const WorldDump& state, bool players, bool travel, bool adventure, bool locator) {
     std::map<PlayerKey, const PlayerAvatar*> by_key;
     for (const auto& inv : state.players) {
         if (!inv.avatar) continue;
         if (!inv.avatar->footsteps.valid()) return false;
-        if (!inv.avatar->locator.read().valid(true) || (!adventure && inv.avatar->locator.read().active())) return false;
+        if (!inv.avatar->locator.read().valid(true) || (!locator && inv.avatar->locator.read().active())) return false;
         if (!travel && (inv.avatar->has_travel_data() || inv.avatar->has_motion_data())) return false;
         if (!players || inv.player == PlayerKey{} || !valid_player_mode(inv.avatar->game_mode, adventure) ||
             !living::valid(*inv.avatar) ||
