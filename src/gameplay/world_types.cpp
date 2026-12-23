@@ -4480,6 +4480,12 @@ float Entity::saved_yaw() const {
     return inactive ? inactive->yaw : 0.0f;
 }
 
+Entity::Entity(const Entity&) = default;
+Entity::Entity(Entity&&) noexcept = default;
+Entity& Entity::operator=(const Entity&) = default;
+Entity& Entity::operator=(Entity&&) noexcept = default;
+Entity::~Entity() = default;
+
 bool Entity::operator==(const Entity& b) const {
     if (static_cast<const EntityHeader&>(*this) != static_cast<const EntityHeader&>(b)) return false;
     if (!matches_kind() || !b.matches_kind()) return payload_ == b.payload_;

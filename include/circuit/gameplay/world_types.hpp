@@ -1714,6 +1714,13 @@ struct EntityFields {
 struct Entity : EntityHeader {
     Entity() = default;
     explicit Entity(EntityKind k) { set_kind(k); }
+    // Defined in one file. The payload has over a hundred alternatives, and
+    // copying it inline doubled every object file that handles an entity.
+    Entity(const Entity&);
+    Entity(Entity&&) noexcept;
+    Entity& operator=(const Entity&);
+    Entity& operator=(Entity&&) noexcept;
+    ~Entity();
     [[nodiscard]] bool fish_family() const noexcept { return fish_species(kind) != contracts::FishSpecies::none; }
     FishPayload& fish();
     const FishPayload& fish() const;
