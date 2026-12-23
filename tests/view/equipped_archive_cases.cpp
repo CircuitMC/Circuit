@@ -8,10 +8,14 @@
 #include "../../src/server/anvil_undead.hpp"
 #include "../../src/server/settlement_resident.hpp"
 #include "../../src/server/settlement_catalog.hpp"
+#include "../../src/data/structure_archive.hpp"
+#include "../../src/server/structure_assembly.hpp"
 #include "../../src/server/structure_json.hpp"
 #include "../../src/server/structure_resource.hpp"
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/structure_layout.hpp>
+#include <format>
 
 namespace circuit::test {
 namespace {
@@ -368,7 +372,8 @@ CIRCUIT_TEST("both archives assemble the complete bastion and ancient city pool 
         const auto& bundle = **BundleRegistry::select_for_replay(release,portal_rules);
         const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
         if (!jar) continue;
-        const auto packs = data::DataPacks::load(bundle,{jar,{}},{}).value();
+        const auto lookup = [](std::string_view,std::string_view) -> std::optional<bool> { return true; };
+        const auto packs = data::DataPacks::load(bundle,{jar,{}},lookup).value();
         for (bool nether : {false,true}) {
             const std::string key = nether ? "minecraft:bastion_remnant" : "minecraft:ancient_city";
             const auto stage = nether ? "surface_structures" : "underground_decoration";
@@ -398,6 +403,80 @@ CIRCUIT_TEST("both archives assemble the complete bastion and ancient city pool 
             }
             require(nether ? (cages==1 && residents==5) : (sensors==10 && !library.features.empty()),
                     "devices and residents retained through the connector graph");
+        }
+    }
+}
+
+CIRCUIT_TEST("ancient cities have the pieces of recorded official cities and pass over an absent template") {
+    // Recorded with black-box servers of both releases, seed 5, in a flat
+    // world whose pack allows a city every 20 chunks. The digest covers the
+    // key, rotation, origin and box of every saved piece, in saved order.
+    // Both releases saved the same 2,329 pieces.
+    struct City { ChunkPos start; std::size_t pieces; std::uint64_t digest; };
+    constexpr std::array cities{
+        City{{-40, -38}, 100, 0x0c623aa11dc9f532ULL},
+        City{{-39, -11}, 91, 0xaf8d59e7f73382abULL},
+        City{{-36, 6}, 82, 0x695d86f398799917ULL},
+        City{{-34, 23}, 83, 0x041b6e4cf69966edULL},
+        City{{-31, 48}, 88, 0x056b9cb7089cf42eULL},
+        City{{-17, -31}, 80, 0x70247ae2ddd7838cULL},
+        City{{-15, -14}, 101, 0xea3142689eb677f9ULL},
+        City{{-15, 21}, 99, 0x8c916d9a31168dd3ULL},
+        City{{-15, 51}, 97, 0x601dbfc5a77f5f90ULL},
+        City{{-14, 2}, 100, 0x857c08725f161f35ULL},
+        City{{0, -19}, 91, 0x5bd5fd8028d665e6ULL},
+        City{{5, 49}, 89, 0x6ebcd40c1ac02785ULL},
+        City{{6, 9}, 95, 0xb13f886a368e49b4ULL},
+        City{{10, 27}, 89, 0xee1c1a14f0698d96ULL},
+        City{{11, -38}, 93, 0x9a3cd887bb48c4e9ULL},
+        City{{21, 20}, 103, 0x1b3fd6b9bab250bdULL},
+        City{{25, -39}, 96, 0x35be130fde3db3f1ULL},
+        City{{28, -18}, 96, 0x4f7310613c349c90ULL},
+        City{{29, 48}, 89, 0xd7c072b9df4cf88dULL},
+        City{{31, 7}, 103, 0x09d47cf4f1edc4ebULL},
+        City{{40, 41}, 86, 0x26402732a830bf5bULL},
+        City{{42, 1}, 88, 0x9d54f7671b290b50ULL},
+        City{{42, 30}, 97, 0xef41f1f01ae67a84ULL},
+        City{{48, -39}, 88, 0xf24d05491d8c3d29ULL},
+        City{{48, -14}, 105, 0x9051401e71565771ULL},
+    };
+    namespace pieces = server::jigsaw;
+    for (const auto release : {"java-1.21.4","java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(release,portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto lookup = [](std::string_view,std::string_view) -> std::optional<bool> { return true; };
+        const auto packs = data::DataPacks::load(bundle,{jar,{}},lookup).value();
+        const std::string walls = "minecraft:ancient_city/walls/intact_horizontal_wall_stairs_";
+        require(data::StructureArchive::lacks(packs,bundle,walls + "5") &&
+                !data::StructureArchive::lacks(packs,bundle,walls + "4") &&
+                !data::StructureArchive::lacks(packs,bundle,"lab:missing"), "only the archive can declare an absence");
+        pieces::Catalog catalog;
+        catalog.level = DimensionId::overworld;
+        pieces::SettlementLibrary library;
+        std::size_t bytes = 16u<<20, slots = 4096, cells = 1u<<20, links = 65536;
+        int radius{};
+        const auto spec = server::structure_json::load(packs.resources("worldgen/structure"),"minecraft:ancient_city",bytes);
+        const server::StructureRegistry::Definition definition{
+            "minecraft:jigsaw","underground_decoration","beard_box",{},spec};
+        const auto root = pieces::settlement_root(bundle,packs,library,definition,catalog,0,radius,bytes,slots,cells,links);
+        for (const auto& city : cities) {
+            auto random = StructureLayout::start_random(5,city.start);
+            std::size_t budget = 1u<<20;
+            const auto built = pieces::assemble(bundle,catalog,root,city.start,random,budget,{},5,
+                                                [](int,int) { return 36; });
+            require(built && built->pieces.size() == city.pieces, "piece count of a recorded city");
+            std::uint64_t digest = 14695981039346656037ULL;
+            for (const auto& piece : built->pieces) {
+                const auto& [low,high] = piece.box;
+                const auto& settled = *piece.element->settlement;
+                const auto line = std::format("{} {} {} {} {} {} {} {} {} {} {}\n",
+                    settled.feature.empty() ? piece.element->location : settled.feature,
+                    std::to_underlying(piece.rotation), piece.origin.x, piece.origin.y, piece.origin.z,
+                    low.x, low.y, low.z, high.x, high.y, high.z);
+                for (const unsigned char c : line) digest = (digest ^ c) * 1099511628211ULL;
+            }
+            require(digest == city.digest, "pieces of a recorded city");
         }
     }
 }

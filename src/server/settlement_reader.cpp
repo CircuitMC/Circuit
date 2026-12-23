@@ -201,6 +201,11 @@ std::shared_ptr<const Hall> load_hall(const VersionBundle& version,const data::D
 }
 std::shared_ptr<const SettlementSource> load_settlement(
     const contracts::VersionBundle& version, const data::DataPacks& packs, const std::string& id, std::size_t& cells) {
+    // A pool of the ancient city names a stair wall that neither release
+    // ships. A generated city passes over it, since nothing can connect to it.
+    const auto* files = packs.resources("structure");
+    if ((!files || !files->contains(id)) && data::StructureArchive::lacks(packs,version,id))
+        return std::make_shared<const SettlementSource>();
     const auto root = template_nbt::load(version,packs,id,template_nbt::read_root);
     if (!root) bad(id + " " + root.error());
     try {

@@ -534,18 +534,31 @@ std::expected<std::pair<bool, std::vector<TagValue>>, std::string> parse_tag(
 }
 } // namespace
 
+namespace {
+constexpr std::string_view builtin = "minecraft:";
+std::string template_path(std::string_view id) {
+    return std::format("data/minecraft/structure/{}.nbt", id.substr(builtin.size()));
+}
+bool verified(const auto& archive, const contracts::VersionBundle& bundle) {
+    return archive && bundle.rules && bundle.rules->id == contracts::portal_rules &&
+           archive->protocol == bundle.protocol && archive->data_version == bundle.data_version &&
+           archive->release == bundle.id && archive->digest == bundle.schema.server_jar_sha1;
+}
+} // namespace
+
+bool StructureArchive::lacks(const DataPacks& packs, const contracts::VersionBundle& bundle, std::string_view id) {
+    const auto& archive = packs.templates_;
+    return verified(archive, bundle) && id.starts_with(builtin) && bounded_id(id) &&
+           !archive->paths.contains(template_path(id));
+}
+
 std::expected<std::string, std::string> StructureArchive::read(
     const DataPacks& packs, const contracts::VersionBundle& bundle, std::string_view id) {
     const auto& archive = packs.templates_;
-    if (!archive || !bundle.rules || bundle.rules->id != contracts::portal_rules ||
-        archive->protocol != bundle.protocol || archive->data_version != bundle.data_version ||
-        archive->release != bundle.id || archive->digest != bundle.schema.server_jar_sha1)
-        return std::unexpected("no verified structure archive for this release");
-    constexpr std::string_view prefix = "minecraft:";
-    if (!id.starts_with(prefix) || !bounded_id(id))
+    if (!verified(archive, bundle)) return std::unexpected("no verified structure archive for this release");
+    if (!id.starts_with(builtin) || !bounded_id(id))
         return std::unexpected("invalid built-in structure identifier");
-    const auto path = std::format("data/minecraft/structure/{}.nbt", id.substr(prefix.size()));
-    const auto found = archive->paths.find(path);
+    const auto found = archive->paths.find(template_path(id));
     if (found == archive->paths.end()) return std::unexpected("missing built-in structure template");
     const auto& entry = archive->directory.entries()[found->second];
     auto bytes = archive->directory.read(entry, structure_limit);
