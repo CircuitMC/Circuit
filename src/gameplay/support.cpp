@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "growth.hpp"
 #include <array>
 #include <string>
 #include <string_view>
@@ -549,7 +550,7 @@ bool block_supported(BlockState s, const std::function<BlockState(contracts::Dir
         release);
 }
 bool block_ticks_scheduled(BlockState s) {
-    return brushable(s) || detail::lightning_rod(s) || detail::falls(s) || detail::checks_later(s) || detail::is_big_dripleaf(s) || detail::is_farmland(s) || detail::is_fire(s)
+    return brushable(s) || detail::growth::checks_support(s) || detail::growth::dragon_egg(s) || detail::lightning_rod(s) || detail::falls(s) || detail::checks_later(s) || detail::is_big_dripleaf(s) || detail::is_farmland(s) || detail::is_fire(s)
         || detail::nests::pending(s) || detail::is_dried_ghast(s) || detail::is_frosted_ice(s) || detail::is_leaves(s) || detail::is_bubble_column(s) || detail::is_bubble_base(s);
 }
 bool block_supported_near(BlockState s, const std::function<BlockState(contracts::BlockPos offset)>& near, std::string_view release,

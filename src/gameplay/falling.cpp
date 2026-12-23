@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "growth.hpp"
 #include "scaffolding.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <array>
@@ -107,11 +108,16 @@ BlockState dusted(BlockState s, std::uint8_t stage) {
 
 bool falls(BlockState s) { return gravity_of(s) != Gravity::none; }
 
-void schedule_fall(RuleContext& ctx, BlockPos pos) { schedule(ctx, TickList::block, pos, BlockType::other, 2, 0); }
+void schedule_fall(RuleContext& ctx, BlockPos pos) {
+    // A dragon egg waits five ticks (dragon_egg).
+    const bool egg = growth::live(ctx) && growth::dragon_egg(ctx.block(pos));
+    schedule(ctx, TickList::block, pos, BlockType::other, egg ? 5 : 2, 0);
+}
 
 void tick_falling_block(RuleContext& ctx, BlockPos pos, BlockState s) {
     const bool fragile = ctx.bundle().rules->id == contracts::portal_rules && brushable(s);
-    if ((!fragile && !falls(s)) || pos.y < ctx.world().min_y) return;
+    const bool egg = growth::live(ctx) && growth::dragon_egg(s);
+    if ((!fragile && !egg && !falls(s)) || pos.y < ctx.world().min_y) return;
     if (fragile) {
         // A partial excavation also needs to check its support. Keep the
         // two-tick gravity cadence even during a long brush cooldown.

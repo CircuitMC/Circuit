@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "growth.hpp"
 #include <algorithm>
 #include <optional>
 #include <string>
@@ -87,6 +88,8 @@ bool vine_room(BlockState s, const Vine& v) { return v.head == "kelp" ? water_so
 bool apply_bone_meal(RuleContext& ctx, BlockPos pos) {
     auto s = ctx.block(pos);
     if (s.is_unloaded()) return false;
+    if (growth::live(ctx))
+        if (const auto acted = growth::bone_meal(ctx, pos, s)) return *acted;
     const auto n = s.is(BlockType::wheat) ? std::string_view("wheat") : name_of(s);
     // Crops and stems.
     if (n == "wheat" || n == "carrots" || n == "potatoes" || n == "melon_stem" || n == "pumpkin_stem" || n == "beetroots") {

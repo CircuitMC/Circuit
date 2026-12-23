@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "growth.hpp"
 #include "storm.hpp"
 #include "precipitation.hpp"
 #include <algorithm>
@@ -174,6 +175,7 @@ void run_random_ticks(RuleContext& ctx, ChunkPos chunk, std::int32_t sections) {
                 detail::lava_random_tick(ctx, pos);
                 detail::lava_random_tick(ctx, pos);
             }
+            else if (detail::growth::live(ctx)) (void)detail::growth::random_tick(ctx, pos, s);
         }
     }
 }
