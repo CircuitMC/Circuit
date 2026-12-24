@@ -1161,6 +1161,13 @@ void Sessions::publish_messages(const runtime::BlockEffects& commands, net::Outb
     }
 }
 
+void Sessions::prefix_shown() {
+    prefix_->pending = false;
+    prefix_->notices.clear();
+    prefix_->snapshot.changed.clear();
+    prefix_->updates.clear();
+}
+
 void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
     if (!config_.presentation_fault) return present(engine, out, observe);
     recovery::Bundles bundles(out, protocol::Writer().varint(wire_.ids().id(
@@ -1172,6 +1179,13 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         present(recovery::Reads(engine), bundles, observe);
     } catch (const recovery::EngineFailure& failure) {
         std::rethrow_exception(failure.cause);
+    } catch (const std::exception& fault) {
+        // Only the group that was shown last can fail while the world stands
+        // still. The next publication shows the state after it.
+        if (published_ != engine.time() || !ticking_.frozen || !prefix_ || !recover(fault, "a frozen publication")) throw;
+        for (const auto& [id, _] : clients_) stale(id);
+        prefix_shown();
+        end_turn();
     }
 }
 
@@ -1180,8 +1194,15 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
     const bool paused = ticking_.frozen && (!ticking_.steps || (advanced && ticking_.steps == 1));
     if (advanced && prefix_) {
         if (prefix_->pending || engine.time() != prefix_->target || engine.events().size() < prefix_->records ||
-            engine.events()[prefix_->records - 1] != prefix_->last)
-            throw std::logic_error("incomplete frozen command publication");
+            engine.events()[prefix_->records - 1] != prefix_->last) {
+            const std::logic_error error("incomplete frozen command publication");
+            if (!recover(error, "the end of a freeze", engine.events(), 0)) throw error;
+            // The turn begins with the records of the freeze, shown or not.
+            for (const auto& [id, _] : clients_) stale(id);
+            stale_blocks(engine);
+            prefix_->records = std::min(prefix_->records, engine.events().size());
+            if (!prefix_->records) prefix_.reset();
+        }
     }
     if (scores_) publish_hud(engine, out, advanced);
     if (advanced && bundle_.rules && bundle_.rules->id == portal_rules)
@@ -1463,12 +1484,7 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
     }, paused, shooter, !advanced && prefix_ ? &prefix_->snapshot : nullptr);
     if (prefix_) {
         if (advanced) prefix_.reset();
-        else {
-            prefix_->pending = false;
-            prefix_->notices.clear();
-            prefix_->snapshot.changed.clear();
-            prefix_->updates.clear();
-        }
+        else prefix_shown();
     }
     inventories(engine, out);
     // The shot bundles precede the empty weapon, then tracking repeats

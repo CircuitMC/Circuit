@@ -484,6 +484,94 @@ CIRCUIT_TEST("a frozen world shows the state after a receipt that cannot be chec
     }
 }
 
+// Leaves something out of a receipt or changes one of its records.
+template <class Pick> std::string damage(runtime::CommandPrefix& receipt, Pick pick) {
+    const std::vector<std::pair<const char*, std::function<void()>>> parts{
+        {"target", [&] { ++receipt.target; }}, {"first root", [&] { ++receipt.first_root; }},
+        {"all records", [&] { receipt.events.clear(); }}, {"drops", [&] { receipt.frozen_drops.clear(); }},
+        {"players", [&] { receipt.frozen_players.clear(); }}, {"block drops", [&] { receipt.block_use_drops.clear(); }},
+        {"carts", [&] { receipt.carts.clear(); }}, {"passengers", [&] { receipt.passengers.clear(); }},
+        {"riders", [&] { receipt.riders.clear(); }}, {"spins", [&] { receipt.spin_vitals.clear(); }}};
+    if (const auto choice = pick(3 * parts.size()); choice < parts.size()) {
+        parts[choice].second();
+        return parts[choice].first;
+    }
+    const auto at = pick(receipt.events.size());
+    auto& e = receipt.events[at];
+    auto text = describe(e);
+    switch (pick(6)) {
+    case 0: receipt.events.erase(receipt.events.begin() + static_cast<std::ptrdiff_t>(at)); return "without " + text;
+    case 1: e.a ^= std::uint64_t{1} << pick(64); break;
+    case 2: e.b ^= std::uint64_t{1} << pick(64); break;
+    case 3: e.c ^= std::uint64_t{1} << pick(64); break;
+    case 4: e.kind = receipt.events[pick(receipt.events.size())].kind; break;
+    default: e.pos.y += 5000; break;
+    }
+    return text + " => " + describe(e);
+}
+
+CIRCUIT_TEST("damaged receipts of a frozen world never stop a recovering server nor leave a wrong view") {
+    std::size_t reports{};
+    for (auto version : releases) for (unsigned seed = 1; seed <= 6; ++seed) {
+        std::string last;
+        Scene h(version, 0, [&](std::string_view text) { ++reports; last = text; });
+        Mirror client(h);
+        std::mt19937 random(seed);
+        const auto pick = [&](std::size_t n) { return static_cast<std::size_t>(random() % n); };
+        h.run("fill -3 -1 -3 6 -1 6 stone");
+        for (const auto* text : {"summon oak_boat 2.5 0 0.5", "summon minecart 0.5 0 2.5", "summon chest_minecart 2.5 0 2.5",
+                                 "summon pig 3.5 0 1.5", "summon cow 1.5 0 3.5", "summon creeper 3.5 0 3.5 {NoAI:1b}",
+                                 "effect give @s resistance 1000 4 true"}) h.run(text);
+        h.tick({SetGameRule{"doImmediateRespawn", 1}, h.cell({2, 0, -2}, "chest"), h.cell({3, 0, -2}, "lever[face=floor]"),
+                SpawnAnimal{AnimalSpecies::sheep, {-1.5, 0, 1.5}}, SetPlayerSlot{player, hotbar_first, {items::stone, 64}},
+                SetPlayerSlot{player, hotbar_first + 1, {items::red_dye, 9}}, SetPlayerSlot{player, hotbar_first + 2, {items::wheat, 9}},
+                SetPlayerSlot{player, hotbar_first + 3, {items::ender_pearl, 9}}, SetPlayerSlot{player, hotbar_first + 4, {items::bucket, 3}}});
+        client.read();
+        {
+            Frozen world(h);
+            int sequence = 0;
+            for (int i = 0; i < 60; ++i) {
+                h.input(h.play("set_carried_item").i16(static_cast<std::int16_t>(pick(5))).take());
+                const auto body = client.bodies.empty() ? 0 : std::next(client.bodies.begin(), static_cast<int>(pick(client.bodies.size())))->first;
+                switch (pick(6)) {
+                case 0: h.input(h.play("player_action").varint(4).position({0, 0, 0}).u8(0).varint(++sequence).take()); break;
+                case 1: h.input(h.play("interact").varint(body).varint(1).boolean(false).take()); break;
+                case 2: h.input(h.play("interact").varint(body).varint(0).varint(0).boolean(false).take()); break;
+                case 3: h.input(h.play("use_item").varint(0).varint(++sequence).f32(0).f32(60).take()); break;
+                case 4: h.input(h.play("player_command").varint(1).varint(0).varint(0).take()); break;
+                default:
+                    h.input(h.play("use_item_on").varint(0).position({static_cast<int>(pick(4)), pick(2) ? -1 : 0, static_cast<int>(pick(4)) - 2})
+                                .varint(1).f32(.5f).f32(1).f32(.5f).boolean(false).boolean(false).varint(++sequence).take());
+                }
+                std::string edit = "nothing";
+                const auto error = thrown([&] {
+                    h.sessions.process(h.network, h.out, *world.still);
+                    h.sessions.prepare_frozen_players(*world.still);
+                    if (const auto commands = h.queue.drain(); !commands.empty()) {
+                        auto receipt = h.engine->apply_command_prefix(commands);
+                        if (pick(2)) edit = damage(receipt, pick);
+                        h.sessions.commit_prefix(commands, receipt);
+                    }
+                    // Now and then the group is not shown before the next one.
+                    if (pick(8)) h.sessions.publish(*world.still, h.out);
+                    h.out.flush();
+                });
+                const auto what = std::format("seed {} turn {} on {} after {}", seed, i, version, edit);
+                require(error.empty(), what + ": " + error);
+                client.read();
+                require(!client.open && !h.network.delivered(h.id).kicked, what + "\n" + last);
+            }
+            const auto error = thrown([&] {
+                world.thaw();
+                for (int i = 0; i < 45; ++i) h.tick();
+            });
+            require(error.empty(), std::format("the thaw of seed {} on {}: {}", seed, version, error));
+        }
+        client.check(std::format("seed {} on {}", seed, version));
+    }
+    require(reports > 20, "the changes cause mismatches");
+}
+
 CIRCUIT_TEST("an item that no packet can hold is shown without its data and sent once") {
     for (auto version : releases) for (bool unknown : {false, true}) for (bool strict : {true, false}) {
         std::vector<std::string> reports;

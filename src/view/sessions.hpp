@@ -867,6 +867,7 @@ private:
     void stale(net::ConnId id);
     void settle(const contracts::TraceRecord& verdict);
     void refresh_stale(net::Outbox& out);
+    void prefix_shown();
     void catch_up(std::span<const contracts::TraceRecord> root, std::size_t shown, const runtime::Engine&, net::Outbox&);
     void acknowledge(const contracts::TraceRecord& verdict, const Action&, const runtime::Engine&, net::Outbox&);
     [[nodiscard]] static const contracts::TraceRecord* loot_receipt(std::span<const contracts::TraceRecord> events, std::size_t i);

@@ -95,10 +95,8 @@ void Sessions::stale_blocks(const runtime::Engine& engine) {
             clients_.at(id).stale->insert(column);
         }
     };
-    if (published_ == engine.time()) {
-        if (prefix_) for (const auto& [_, cell] : prefix_->blocks) mark({cell.level, chunk_of(cell.pos)});
-        return;
-    }
+    if (prefix_) for (const auto& [_, cell] : prefix_->blocks) mark({cell.level, chunk_of(cell.pos)});
+    if (published_ == engine.time()) return;
     for (const auto& change : engine.changes().blocks) mark({change.level, chunk_of(change.pos)});
     for (const auto& [level, pos] : engine.changes().block_entities) mark({level, chunk_of(pos)});
 }
