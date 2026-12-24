@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "../server/wire.hpp"
 #include <circuit/net/link.hpp>
 #include <circuit/runtime/engine.hpp>
 #include <algorithm>
@@ -21,6 +22,17 @@ struct EngineFailure {
 // True for the errors the presentation raises about the records it was given,
 // including an absent entry it looked up and a value no packet can carry.
 [[nodiscard]] bool mismatch(const std::exception& e) noexcept;
+
+// The client data of a block. A block whose data cannot be encoded is shown
+// with an empty compound when the tolerance allows that.
+template <class Make> auto tile_data(const server::Tolerance& tolerance, std::string_view part, Make make) -> decltype(make()) {
+    try {
+        return make();
+    } catch (const std::exception& e) {
+        if (!tolerance || !tolerance(e, part)) throw;
+        return protocol::nbt::Tag::compound();
+    }
+}
 
 // Forwards every read and marks what the engine throws.
 class Reads : public runtime::Engine {

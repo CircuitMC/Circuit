@@ -31,11 +31,24 @@ bool Sessions::recover(const std::exception& e, std::string_view stage, std::spa
     return true;
 }
 
+bool Sessions::first_fault(std::string kind) {
+    constexpr std::size_t kinds = 256;
+    return faults_.size() < kinds && faults_.insert(std::move(kind)).second;
+}
+
+bool Sessions::tolerate(const std::exception& e, std::string_view part, std::string_view effect) {
+    if (!config_.presentation_fault || !recovery::mismatch(e)) return false;
+    if (first_fault(std::format("{}/{}", part, e.what())))
+        config_.presentation_fault(std::format("Presentation mismatch in {}: {}. {} Further cases of this kind are "
+                                               "not reported.", part, e.what(), effect));
+    return true;
+}
+
 void Sessions::report_fault(std::string_view what, std::string_view stage, std::span<const TraceRecord> events, std::size_t at) {
     const auto* record = at < events.size() ? &events[at] : nullptr;
     const auto kind = std::format("{}/{}/{}", stage, record ? static_cast<int>(record->kind) : -1, what);
-    constexpr std::size_t kinds = 256, context = 12;
-    if (faults_.size() >= kinds || !faults_.insert(kind).second) return;
+    constexpr std::size_t context = 12;
+    if (!first_fault(kind)) return;
     auto text = std::format("Presentation mismatch in {}: {}. The records are not shown and their viewers get the "
                             "current state. Further cases of this kind are not reported.", stage, what);
     if (record) {
@@ -65,6 +78,22 @@ void Sessions::stale(std::span<const TraceRecord> events) {
 void Sessions::stale(ConnId id) {
     auto& mark = clients_.at(id).stale;
     if (!mark) mark.emplace();
+}
+
+// The blocks of a turn whose updates were lost.
+void Sessions::stale_blocks(const runtime::Engine& engine) {
+    const auto mark = [&](ChunkKey column) {
+        for (auto id : view_.columns().watchers(column)) if (clients_.contains(id)) {
+            stale(id);
+            clients_.at(id).stale->insert(column);
+        }
+    };
+    if (published_ == engine.time()) {
+        if (prefix_) for (const auto& [_, cell] : prefix_->blocks) mark({cell.level, chunk_of(cell.pos)});
+        return;
+    }
+    for (const auto& change : engine.changes().blocks) mark({change.level, chunk_of(change.pos)});
+    for (const auto& [level, pos] : engine.changes().block_entities) mark({level, chunk_of(pos)});
 }
 
 // What the session itself waits for ends with the verdict, shown or not.

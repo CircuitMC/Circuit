@@ -101,10 +101,14 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
         throw std::invalid_argument("invalid session configuration");
     if (bundle.rules && bundle.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
         scores_.emplace(bundle.protocol, gameplay::Scoreboard::Image{});
-    if (config_.presentation_fault)
+    if (config_.presentation_fault) {
+        const auto part = [this](const std::exception& e, std::string_view name) { return tolerate(e, name); };
+        wire_.tolerate(part);
+        view_.tolerate(part);
         view_.recover([this](const std::exception& e, ConnId, const gameplay::Entity& body) {
             return recover(e, std::format("the appearance of {}", gameplay::entity_kind_name(body.kind)));
         });
+    }
     if (config_.motd && config_.chunk_projection == ChunkProjection::current)
         server_data_ = wire_.server_data(*config_.motd);
     const auto* game = config_.data ? config_.data->game.get() : nullptr;

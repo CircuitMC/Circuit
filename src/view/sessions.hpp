@@ -723,6 +723,7 @@ private:
     const net::Bytes& recipe_data();
     std::int32_t item_number(std::uint16_t) const;
     bool has_book() const;
+    void send_recipes(net::ConnId, std::span<const std::pair<std::size_t, std::uint8_t>> shown, bool replace, net::Outbox&);
     void book_start(const Player&, Client&, const gameplay::PlayerInventory&, net::Outbox&);
     [[nodiscard]] protocol::nbt::Tag advancement_name(const server::BookAdvancement&) const;
     void announce_advancement(const Player&, const server::BookAdvancement&, net::Outbox&);
@@ -847,7 +848,11 @@ private:
                  std::span<const contracts::TraceRecord> events = {}, std::size_t at = 0);
     void report_fault(std::string_view what, std::string_view stage, std::span<const contracts::TraceRecord> events = {},
                       std::size_t at = 0);
+    // The same for one part of a packet, which then goes out without its data.
+    bool tolerate(const std::exception& e, std::string_view part, std::string_view effect = "It is shown without its data.");
+    bool first_fault(std::string kind);
     void stale(std::span<const contracts::TraceRecord> events);
+    void stale_blocks(const runtime::Engine& engine);
     void stale(net::ConnId id);
     void settle(const contracts::TraceRecord& verdict);
     void refresh_stale(net::Outbox& out);

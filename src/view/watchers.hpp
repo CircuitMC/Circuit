@@ -57,6 +57,11 @@ public:
     [[nodiscard]] std::vector<net::ConnId> watchers(contracts::ChunkKey key) const;
     [[nodiscard]] std::vector<net::ConnId> watchers(contracts::ChunkKey key, std::uint32_t generation) const;
 
+    void tolerate(const server::Tolerance& tolerance) {
+        wire_.tolerate(tolerance);
+        chunks_.tolerate(tolerance);
+    }
+
 private:
     struct Observer {
         std::shared_ptr<net::Peer> peer;

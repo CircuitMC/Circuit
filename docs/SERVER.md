@@ -639,7 +639,7 @@ Each side may span up to 48 blocks. The template decoder accepts at most 32,768 
 
 ### Presentation faults
 
-A report that starts with `Presentation mismatch` on the error output means that Circuit simulated a turn but could not turn its records into packets. The server keeps running. It leaves out the effects of the affected action and sends nearby players the current blocks, entities and inventory again. The world and its saves are not affected. Each kind is reported once until the server restarts, together with the records that led to it. Please include the whole report in an issue. Errors of the simulation, the storage and the world state still stop the server.
+A report that starts with `Presentation mismatch` on the error output means that Circuit simulated a turn but could not turn its records into packets. The server keeps running. It leaves out the effects of the affected action and sends nearby players the current blocks, entities and inventory again. The world and its saves are not affected. An item, block, chunk, trade, recipe or map that no packet can hold is shown without its data, or left out if nothing else is possible. Each kind is reported once until the server restarts, together with the records that led to it. Please include the whole report in an issue. Errors of the simulation, the storage and the world state still stop the server.
 
 ## Configuration
 

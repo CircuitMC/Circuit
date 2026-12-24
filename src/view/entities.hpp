@@ -49,6 +49,10 @@ public:
     // Decides whether an entity that cannot be shown is left out for now.
     using Fault = std::function<bool(const std::exception&, net::ConnId, const gameplay::Entity&)>;
     void recover(Fault fault) { fault_ = std::move(fault); }
+    void tolerate(const server::Tolerance& tolerance) {
+        wire_.tolerate(tolerance);
+        chunks_.tolerate(tolerance);
+    }
     void leave(net::ConnId id);
 
     // Includes chunk publication. Call after every tick, also when paused

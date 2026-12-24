@@ -22,8 +22,27 @@ struct Tampered final : view::recovery::Reads {
         if (body && change) change(*body);
         return body;
     }
+    std::optional<PlayerInventory> player(PlayerKey key) const override {
+        auto image = Reads::player(key);
+        if (image && carried) carried(*image);
+        return image;
+    }
+    Result<std::optional<BlockEntity>> block_entity(DimensionId d, BlockPos p) const override {
+        auto image = Reads::block_entity(d, p);
+        if (image && *image && tile) tile(**image);
+        return image;
+    }
+    std::optional<runtime::ColumnSnapshot> column(ChunkKey key) const override {
+        auto image = Reads::column(key);
+        if (image && tile) for (auto& [_, entity] : image->block_entities) tile(entity);
+        if (image && cells) cells(*image);
+        return image;
+    }
     std::vector<TraceRecord> records;
     std::function<void(Entity&)> change;
+    std::function<void(PlayerInventory&)> carried;
+    std::function<void(BlockEntity&)> tile;
+    std::function<void(runtime::ColumnSnapshot&)> cells;
     bool failing{};
 };
 
@@ -255,6 +274,129 @@ CIRCUIT_TEST("a frozen world shows the state after a receipt that cannot be chec
         });
         require(later.empty() && reports >= 1, "the next group and the thaw: " + later);
         client.check("after the thaw");
+    }
+}
+
+CIRCUIT_TEST("an item that no packet can hold is shown without its data and sent once") {
+    for (auto version : releases) for (bool unknown : {false, true}) for (bool strict : {true, false}) {
+        std::vector<std::string> reports;
+        const auto sink = [&](std::string_view text) { reports.emplace_back(text); };
+        Scene h(version, 0, strict ? std::function<void(std::string_view)>{} : sink);
+        const auto foreign = ComponentPatch::make(h.bundle.protocol == 769 ? 772 : 769, {{5, {std::byte{8}, std::byte{0}, std::byte{0}}}}, {}, {});
+        const auto bad = [&](Tampered& world) {
+            world.carried = [&](PlayerInventory& all) {
+                auto& stack = all.slots[hotbar_first + 3];
+                if (stack.empty()) return;
+                if (unknown) stack.item = 65000;
+                else stack.components = foreign;
+            };
+        };
+        std::vector<Bytes> sent;
+        const auto error = thrown([&] {
+            turn(h, bad, {SetPlayerSlot{player, hotbar_first + 3, {items::stone, 7}}});
+            sent = h.selected({h.packet("container_set_slot"), h.packet("container_set_content")});
+            for (int i = 0; i < 25; ++i) turn(h, bad);
+        });
+        if (strict) {
+            require(!error.empty(), "a test fails hard");
+            continue;
+        }
+        require(error.empty() && reports.size() == 1 && reports.front().contains(unknown ? "circuit:item_65000" : "minecraft:stone"),
+                std::format("one report with the item, {} of them: {}", reports.size(), error));
+        require(sent.size() == 1, std::format("one update of the slot, not {}", sent.size()));
+        auto opened = protocol::open_packet(sent.front()).value();
+        auto& r = opened.fields;
+        (void)r.varint().value();
+        (void)r.varint().value();
+        require(r.i16().value() == hotbar_first + 3, "the changed slot");
+        if (unknown) require(r.varint().value() == 0 && !r.remaining(), "nothing for an item without a number");
+        else require(r.varint().value() == 7 && r.varint().value() == h.item(items::stone) && r.varint().value() == 0 &&
+                     r.varint().value() == 0 && !r.remaining(), "the item without components");
+        require(h.selected({h.packet("container_set_slot"), h.packet("container_set_content")}).empty(), "nothing is sent again");
+        require(!h.network.delivered(h.id).kicked, "the player stays");
+    }
+}
+
+CIRCUIT_TEST("a block or chunk that no packet can hold is shown without its data") {
+    for (auto version : releases) {
+        std::vector<std::string> reports;
+        const auto sink = [&](std::string_view text) { reports.emplace_back(text); };
+        const auto broken_sign = [](Tampered& world) {
+            world.tile = [](BlockEntity& e) {
+                if (!e.sign) return;
+                auto text = *e.sign;
+                text.front.color = 99;
+                e.sign = SignRecord(std::move(text));
+            };
+        };
+        {
+            Scene h(version);
+            require(thrown([&] { turn(h, broken_sign, {h.cell({3, 0, 3}, "oak_sign")}); }) == "invalid sign", "a test fails hard");
+        }
+        Scene h(version, 1, sink);
+        turn(h, broken_sign, {h.cell({3, 0, 3}, "oak_sign")});
+        const auto tiles = h.selected({h.packet("block_entity_data")});
+        require(tiles.size() == 1, "the sign is announced");
+        auto opened = protocol::open_packet(tiles.front()).value();
+        (void)opened.fields.i64().value();
+        require(opened.fields.varint().value() == 7 && opened.fields.u8().value() == 10 && opened.fields.u8().value() == 0 &&
+                !opened.fields.remaining(), "an empty compound");
+        require(reports.size() == 1 && reports.front().contains("a sign"), "one report");
+
+        const auto rejoin = [&](auto edit) {
+            h.network.leave(h.id);
+            h.join();
+            h.read = 0;
+            for (int i = 0; i < 40; ++i) turn(h, edit);
+            require(!h.network.delivered(h.id).kicked, "the player stays");
+            return h.selected({h.packet("level_chunk_with_light")}).size();
+        };
+        const auto whole = rejoin([](Tampered&) {});
+        require(whole > 4 && reports.size() == 1, "a valid view");
+        require(rejoin(broken_sign) == whole && reports.size() == 1, "the chunk of the sign arrives, reported already");
+        const auto dark = rejoin([](Tampered& world) {
+            world.cells = [](runtime::ColumnSnapshot& column) { if (column.key.pos == ChunkPos{1, 1}) column.light.emplace_back(), column.light.emplace_back(); };
+        });
+        require(dark == whole && reports.size() == 2, std::format("chunks without light, {} of {}", dark, whole));
+        const auto absent = rejoin([](Tampered& world) {
+            world.cells = [](runtime::ColumnSnapshot& column) { if (column.key.pos == ChunkPos{1, 1}) column.sections.pop_back(); };
+        });
+        require(absent + 1 == whole && reports.size() == 3, std::format("one chunk is missing, {} of {}", absent, whole));
+    }
+}
+
+CIRCUIT_TEST("a recipe that no packet can hold is missing in the book of the client") {
+    for (auto version : releases) for (bool strict : {true, false}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        auto book = std::make_shared<server::RecipeBook>(*data->recipe_book);
+        auto& planks = book->recipes.at(book->by_id.at("minecraft:oak_planks"));
+        planks.display.result.kind = server::SlotDisplay::Kind::tag;
+        planks.display.result.tag.assign(40000, 'x');
+        data->recipe_book = std::move(book);
+        std::vector<std::string> reports;
+        const auto sink = [&](std::string_view text) { reports.emplace_back(text); };
+        const auto error = thrown([&] {
+            Host h(version, portal_rules, nullptr, 0, true, data, false, 2, false, runtime::server_engine_factory(),
+                   std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, {},
+                   strict ? std::function<void(std::string_view)>{} : sink);
+            h.join();
+            h.tick();
+            h.selected({});
+            h.tick({SetPlayerSlot{player, 9, {items::oak_log, 3}}});
+            for (int i = 0; i < 5; ++i) h.tick();
+            require(!h.selected({h.packet("recipe_book_add")}).empty(), "the other recipes arrive");
+            const auto before = reports.size();
+            h.network.leave(h.id);
+            h.join();
+            for (int i = 0; i < 5; ++i) h.tick();
+            require(reports.size() == before && !h.network.delivered(h.id).kicked, "the book is sent again");
+        });
+        if (strict) require(error.contains("string exceeds"), "a test fails hard: " + error);
+        else require(error.empty() && reports.size() == 1 && reports.front().contains("The recipe book does not show it"),
+                     std::format("one report, {} of them: {}", reports.size(), error));
     }
 }
 
