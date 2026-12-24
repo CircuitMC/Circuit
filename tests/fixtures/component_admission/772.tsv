@@ -1,6 +1,6 @@
 # What an official 1.21.8 server did with this component in a creative slot (black-box, creative_slot packet of a protocol client).
 # kept: the item entered the inventory; refused: the server closed the connection.
-# outcome, component, case, value as network NBT (lore: one line; book: one page)
+# outcome, component, case, value as network NBT (lore: one line; book: one page; enchantments, stored_enchantments: the whole component)
 kept	custom_name	string	08000178
 kept	custom_name	empty string	080000
 refused	custom_name	int 1	0300000001
@@ -331,3 +331,37 @@ refused	block_entity_data	block {}	0a00
 refused	block_entity_data	block int	0300000001
 kept	block_entity_data	block ok	0a08000269640005636865737400
 kept	block_entity_data	block bad id	0a080002696400027a7a00
+kept	enchantments	one	010301
+kept	enchantments	same twice	0203010301
+kept	enchantments	twice 1 2	0203010302
+kept	enchantments	twice 2 1	0203020301
+kept	enchantments	three	03030504010302
+kept	enchantments	level first bad	020380020302
+refused	enchantments	unknown id	01f40301
+kept	enchantments	empty	00
+refused	enchantments	level 0	010300
+refused	enchantments	level -1	0103ffffffff0f
+kept	enchantments	level 1	010301
+kept	enchantments	level 255	0103ff01
+refused	enchantments	level 256	01038002
+refused	enchantments	level 257	01038102
+refused	enchantments	level 32767	0103ffff01
+refused	enchantments	level 2147483647	0103ffffffff07
+refused	enchantments	level -2147483648	01038080808008
+kept	stored_enchantments	one	010301
+kept	stored_enchantments	same twice	0203010301
+kept	stored_enchantments	twice 1 2	0203010302
+kept	stored_enchantments	twice 2 1	0203020301
+kept	stored_enchantments	three	03030504010302
+kept	stored_enchantments	level first bad	020380020302
+refused	stored_enchantments	unknown id	01f40301
+kept	stored_enchantments	empty	00
+refused	stored_enchantments	level 0	010300
+refused	stored_enchantments	level -1	0103ffffffff0f
+kept	stored_enchantments	level 1	010301
+kept	stored_enchantments	level 255	0103ff01
+refused	stored_enchantments	level 256	01038002
+refused	stored_enchantments	level 257	01038102
+refused	stored_enchantments	level 32767	0103ffff01
+refused	stored_enchantments	level 2147483647	0103ffffffff07
+refused	stored_enchantments	level -2147483648	01038080808008

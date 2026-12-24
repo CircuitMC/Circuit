@@ -67,6 +67,21 @@ constexpr FishPattern fish_patterns[]{
 constexpr std::string_view salmon_sizes[]{"small", "medium", "large"};
 constexpr std::string_view axolotl_variants[]{"lucy", "wild", "gold", "cyan", "blue"};
 
+// The entries of an enchantment list, each enchantment once: with the last of
+// its levels, in the place of its first.
+std::optional<std::vector<std::pair<std::uint32_t, std::int32_t>>> merged_levels(Reader& r, std::int32_t count) {
+    std::vector<std::pair<std::uint32_t, std::int32_t>> out;
+    for (std::int32_t i = 0; i < count; ++i) {
+        const auto id = r.varint();
+        const auto level = r.varint();
+        if (!id || !level) return {};
+        const auto known = std::ranges::find(out, static_cast<std::uint32_t>(*id), &std::pair<std::uint32_t, std::int32_t>::first);
+        if (known == out.end()) out.emplace_back(static_cast<std::uint32_t>(*id), *level);
+        else known->second = *level;
+    }
+    return out;
+}
+
 // Reads one value of a schema node and writes its canonical form, checking
 // registry ids, enumerations and mapped values on the way.
 class Transcoder {
@@ -277,6 +292,26 @@ public:
         return true;
     }
 
+    // Enchantments from a client. As recorded on both official releases, the
+    // last level given for an enchantment counts, and each level that remains
+    // must be from 1 to 255 (tests/fixtures/component_admission). This comes
+    // before the entries are sorted.
+    bool admit_enchantments(Reader& r, Writer& w, std::uint32_t schema, std::string_view component) {
+        const auto count = r.varint();
+        if (!count || *count < 0 || *count > max_entries) return fail("array length");
+        const auto levels = merged_levels(r, *count);
+        if (!levels) return fail("truncated varint");
+        Writer merged;
+        merged.varint(static_cast<std::int32_t>(levels->size()));
+        for (const auto& [id, level] : *levels) {
+            if (level < 1 || level > 255) return fail("enchantment level");
+            merged.varint(static_cast<std::int32_t>(id)).varint(level);
+        }
+        if (s_.protocol == 769 && !copy(r, merged, 1)) return false; // whether the tooltip shows them
+        Reader in(merged.bytes());
+        return node(in, w, schema, component);
+    }
+
     // One component value of `type`.
     bool value(Reader& r, Writer& w, std::uint16_t type) {
         const auto saved = std::exchange(frames_, {});
@@ -284,7 +319,9 @@ public:
         field_ = "";
         const auto start = w.bytes().size();
         const std::string_view name = schema_string(s_.components[type].name);
-        bool ok = node(r, w, s_.components[type].node, name);
+        const bool enchantments = name == "enchantments" || name == "stored_enchantments";
+        bool ok = ctx_.admit && enchantments ? admit_enchantments(r, w, s_.components[type].node, name)
+                                             : node(r, w, s_.components[type].node, name);
         // Validate the same view that simulation and presentation will use.
         const auto bytes = std::span(w.bytes()).subspan(start);
         if (ok && name == "equippable" && !contracts::equippable_value(s_.protocol, bytes))
@@ -1346,12 +1383,13 @@ std::vector<std::pair<std::uint32_t, std::int32_t>> ComponentCodec::enchantments
         if (a.type != *type) continue;
         Reader r(a.value);
         const auto count = r.varint();
-        for (std::int32_t i = 0; count && i < *count; ++i) {
-            const auto id = r.varint();
-            const auto level = r.varint();
-            if (!id || !level) return {};
-            out.emplace_back(static_cast<std::uint32_t>(*id), *level);
-        }
+        if (!count) continue;
+        auto levels = merged_levels(r, *count);
+        if (!levels) return {};
+        out = std::move(*levels);
+        // Worlds from before the check on admission may hold other levels.
+        std::erase_if(out, [](const auto& entry) { return entry.second < 1; });
+        for (auto& [_, level] : out) level = std::min(level, 255);
     }
     return out;
 }

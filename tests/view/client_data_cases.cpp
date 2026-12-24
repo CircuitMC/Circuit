@@ -5,6 +5,7 @@
 #include <circuit/gameplay/rng.hpp>
 #include <circuit/protocol/content.hpp>
 #include <circuit/storage/checkpoint.hpp>
+#include <chrono>
 #include <fstream>
 #include <set>
 #include <sstream>
@@ -314,6 +315,46 @@ CIRCUIT_TEST("a stack with text that a client cannot read never reaches another 
             require(!bytes.contains("RED"), "the observer is not sent the unreadable part");
         }
         require(s.here(), "the sender stays");
+    }
+}
+
+Bytes enchantment_list(int protocol, std::initializer_list<std::pair<int, int>> tail, int repeats = 0, int id = 0) {
+    protocol::Writer w;
+    w.varint(repeats + static_cast<int>(tail.size()));
+    for (int i = 0; i < repeats; ++i) w.varint(id).varint(1 + i % 3);
+    for (const auto& [other, level] : tail) w.varint(other).varint(level);
+    if (protocol == 769) w.boolean(true);
+    return w.take();
+}
+
+CIRCUIT_TEST("an enchantment that a client names many times counts once and an anvil stays quick") {
+    for (auto version : releases) {
+        const auto* jar = jar_of(version);
+        if (!jar) continue;
+        Live s(version, jar);
+        const auto protocol = s.config.bundle().protocol;
+        const auto& codec = *protocol::ComponentCodec::for_protocol(protocol);
+        const auto levels = [&](const ItemStack& stack) { return codec.enchantments_of(stack.components, false); };
+        using List = std::vector<std::pair<std::uint32_t, std::int32_t>>;
+        const auto plate = kind("diamond_chestplate");
+        s.take(36, plate, "enchantments", enchantment_list(protocol, {{3, 5}, {4, 1}, {3, 2}}));
+        s.turn();
+        require(levels(s.slot(36)) == List{{3, 2}, {4, 1}}, "the last level counts");
+        require(s.slot(36).components.value_bytes() < 16, "the stack holds each once");
+        for (const int slot : {36, 37}) {
+            s.take(slot, plate, "enchantments", enchantment_list(protocol, {{3, 2}}, 43'000, 3));
+            s.turn();
+            require(!s.slot(slot).empty(), "a long list is taken");
+        }
+        s.turn({place({ground.x, ground.y - 1, ground.z}, blocks::stone()), place(ground, registry_block("anvil"))});
+        const auto began = std::chrono::steady_clock::now();
+        s.turn({ContainerClick{player, ground, 30, 0, 1, false, {}, {}}});
+        s.turn({ContainerClick{player, ground, 31, 0, 1, false, {}, {}}});
+        const auto took = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+        const auto inventory = s.world->read_engine().player(player).value();
+        require(!inventory.anvil[0].empty() && !inventory.anvil[1].empty(), "both plates lie in the anvil");
+        require(levels(inventory.anvil[2]) == List{{3, 3}}, "two plates of level 2 make level 3");
+        require(took < 5, std::format("the anvil took {:.1f} s", took));
     }
 }
 } // namespace
