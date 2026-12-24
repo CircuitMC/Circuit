@@ -557,25 +557,26 @@ struct TradeImages {
 } // namespace
 void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::CommandPrefix& receipt) {
     if (!avatars() || config_.chunk_projection != ChunkProjection::current ||
-        !ticking_.frozen || ticking_.steps ||
-        !published_ || *published_ == UINT64_MAX || receipt.target != *published_ + 1 || admitted.empty() || receipt.events.empty() ||
-        receipt.first_root != (prefix_ ? prefix_->roots : 0) || admitted.size() > UINT64_MAX - receipt.first_root ||
-        (prefix_ && (prefix_->pending || receipt.events.size() > SIZE_MAX - prefix_->records)))
+        !ticking_.frozen || ticking_.steps || !published_ || *published_ == UINT64_MAX || admitted.empty())
         throw std::logic_error("unexpected frozen command group");
-
-    PrefixImages images;
+    std::optional<PrefixImages> images;
     try {
+        if (receipt.target != *published_ + 1 || receipt.events.empty() ||
+            receipt.first_root != (prefix_ ? prefix_->roots : 0) || admitted.size() > UINT64_MAX - receipt.first_root ||
+            (prefix_ && (prefix_->pending || receipt.events.size() > SIZE_MAX - prefix_->records)))
+            throw std::logic_error("unlinked frozen command group");
         images = check_prefix(admitted, receipt);
     } catch (const std::exception& e) {
         const auto refused = std::ranges::find(receipt.events, TraceKind::command_rejected, &TraceRecord::kind);
         if (!recover(e, "a frozen command group", receipt.events,
                      refused == receipt.events.end() ? 0 : static_cast<std::size_t>(refused - receipt.events.begin()))) throw;
+        for (const auto& [id, _] : clients_) stale(id);
+        if (receipt.events.empty()) return;
         images = bare_prefix(receipt);
         for (const auto& event : receipt.events)
             if (event.kind == TraceKind::command_applied || event.kind == TraceKind::command_rejected) settle(event);
-        for (const auto& [id, _] : clients_) stale(id);
     }
-    store_prefix(admitted, receipt, std::move(images));
+    store_prefix(admitted, receipt, std::move(*images));
 }
 
 Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted, const runtime::CommandPrefix& receipt) const {
@@ -1652,6 +1653,14 @@ Sessions::PrefixImages Sessions::bare_prefix(const runtime::CommandPrefix& recei
             const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(e.b));
             if (state && *state != gameplay::BlockState::unloaded_sentinel())
                 images.blocks.insert_or_assign({e.dimension, e.pos}, runtime::ChangeFeed::Block{e.dimension, e.pos, *state});
+        } else if (e.kind == TraceKind::sign_text || e.kind == TraceKind::brush_update ||
+                   e.kind == TraceKind::trial_update || e.kind == TraceKind::campfire_slot) {
+            // The block stays and its client data changes. The upper half of
+            // the record of a sign names the side.
+            const auto raw = e.kind == TraceKind::campfire_slot ? e.c : e.a;
+            const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(raw));
+            if (state && *state != gameplay::BlockState::unloaded_sentinel())
+                images.blocks.try_emplace({e.dimension, e.pos}, runtime::ChangeFeed::Block{e.dimension, e.pos, *state});
         }
     }
     return images;
@@ -1666,6 +1675,8 @@ void Sessions::store_prefix(std::span<const Command> admitted, const runtime::Co
     prefix_->last = receipt.events.back();
     prefix_->pending = true;
     prefix_->notices = std::move(images.notices);
+    for (const auto& event : receipt.events)
+        if (event.kind == TraceKind::command_applied || event.kind == TraceKind::command_rejected) prefix_->verdicts.push_back(event);
     prefix_->snapshot.spawned.merge(images.spawned);
     prefix_->spin_roots.merge(images.spin_roots);
     prefix_->fish_roots.merge(images.fish_roots);

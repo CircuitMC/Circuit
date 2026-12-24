@@ -700,6 +700,7 @@ private:
     // keeps them in `postponed`.
     std::vector<std::size_t> send_contents(net::ConnId, Client&, std::int32_t window, std::int32_t state,
                                            std::vector<server::WireStack>, server::WireStack carried, net::Outbox&);
+    static void limit_names(std::vector<gameplay::MapMarker>&);
     // Sends a merchant's trades. False when they have to wait for a later turn.
     [[nodiscard]] bool send_offers(net::ConnId, Client&, std::int32_t window, const contracts::VillageProfile&,
                                    int standing, unsigned hero, bool regular, net::Outbox&);
@@ -884,6 +885,15 @@ private:
     void stale(net::ConnId id);
     void settle(const contracts::TraceRecord& verdict);
     void refresh_stale(net::Outbox& out);
+    void prefix_shown();
+    void settle_prefix();
+    void catch_up(std::span<const contracts::TraceRecord> root, std::size_t shown, const runtime::Engine&, net::Outbox&);
+    void acknowledge(const contracts::TraceRecord& verdict, const Action&, const runtime::Engine&, net::Outbox&);
+    [[nodiscard]] static const contracts::TraceRecord* loot_receipt(std::span<const contracts::TraceRecord> events, std::size_t i);
+    void summon_failure(net::ConnId, net::Outbox&);
+    [[nodiscard]] protocol::Bytes summon_success(const gameplay::Entity& born) const;
+    void arrive(net::ConnId, contracts::DimensionId, contracts::Vec3 at, net::Outbox&);
+    void dismiss(net::ConnId, contracts::EntityId merchant, net::Outbox&);
     recovery::Bundles* bundles_{}; // during a recoverable publish()
     std::set<std::string> faults_;
     std::uint64_t publications_{};
@@ -1207,6 +1217,7 @@ private:
         // Transient effects belong to the next publication only. Store
         // simulation identities and resolve each live audience at delivery.
         std::vector<FrozenNotice> notices;
+        std::vector<contracts::TraceRecord> verdicts;
         EntityView::FrozenEntities snapshot;
         std::set<std::uint64_t> spin_roots;
         std::set<std::uint64_t> fish_roots, fishing_roots, block_use_roots;

@@ -50,9 +50,7 @@ void spawn_info(Writer& w, const Wire::JoinGame& j) {
     w.boolean(j.last_death.has_value());
     if (const auto& death = j.last_death) {
         const auto pos = death->position;
-        const WirePosition packed{pos.x, pos.y, pos.z};
-        if (!protocol::packable(packed)) throw std::invalid_argument("invalid death location");
-        w.string(dimension_key(death->dimension)).position(packed);
+        w.string(dimension_key(death->dimension)).position(protocol::folded({pos.x, pos.y, pos.z}));
     }
     w.varint(j.portal_cooldown);
     w.varint(j.sea_level);

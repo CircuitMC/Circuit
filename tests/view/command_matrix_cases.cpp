@@ -1,101 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "scene_fixture.hpp"
+#include "matrix_fixture.hpp"
 #include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/player.hpp>
-#include <map>
-#include <set>
 
 // Commands produce sequences of records that no other rule produces. Every
 // kind of entity goes through them, and the sessions must accept each record.
 namespace circuit::test::scene {
 namespace {
-// Runs commands by blocks that are placed in one tick, in the given order.
-// A world that failed is replaced, so one case reports every failure.
-struct Matrix {
-    explicit Matrix(const char* release, std::uint8_t mode) : version(release), mode(mode) { open(); }
-    void open() {
-        h = std::make_unique<Scene>(version, mode);
-        h->tick({SetGameRule{"keepInventory", 1}, SetGameRule{"doImmediateRespawn", 1}, SetGameRule{"doMobLoot", 0},
-                 SetGameRule{"mobGriefing", 0}, SetGameRule{"doFireTick", 0}});
-        used = 0;
-    }
-    // Returns how many of the commands succeeded, or nothing after a failure.
-    std::optional<int> run(const std::string& what, const std::vector<std::string>& commands, int ticks) {
-        try {
-            std::vector<CommandBody> bodies;
-            for (std::size_t i = 0; i < used; ++i) bodies.push_back(h->cell(at(i), "air"));
-            const auto user = h->engine->player(player);
-            if (user && user->avatar && user->avatar->living.dead) {
-                h->input(h->play("client_command").varint(0).take());
-                h->tick();
-            }
-            if (used) h->tick(std::move(bodies));
-            bodies.clear();
-            for (std::size_t i = 0; i < commands.size(); ++i)
-                bodies.push_back(h->cell(at(i), std::format("command_block{{auto:1b,Command:'{}'}}", commands[i])));
-            used = commands.size();
-            h->tick(std::move(bodies));
-            h->tick();
-            int passed = 0;
-            for (std::size_t i = 0; i < used; ++i) {
-                const auto box = h->engine->block_entity(level, at(i));
-                require(box && *box && (**box).program, "the command block is in place");
-                passed += (**box).program->success > 0;
-            }
-            for (int i = 0; i < ticks; ++i) h->tick();
-            for (const auto& frame : h->selected({h->packet("keep_alive")}))
-                h->input(h->play("keep_alive").i64(protocol::open_packet(frame)->fields.i64().value()).take());
-            return passed;
-        } catch (const std::exception& e) {
-            failures[std::format("{}: {}", version, e.what())].insert(what);
-            open();
-            return {};
-        }
-    }
-    static BlockPos at(std::size_t i) { return {-6 + static_cast<int>(i % 6), 0, -6 + static_cast<int>(i / 6)}; }
-    const char* version;
-    std::uint8_t mode;
-    std::unique_ptr<Scene> h;
-    std::size_t used{};
-    std::map<std::string, std::set<std::string>> failures;
-};
-
-// Runs the same commands on every release and reports all failures at once.
-template <class Body> void sweep(std::uint8_t mode, Body body) {
-    std::map<std::string, std::set<std::string>> failures;
-    for (auto version : releases) {
-        Matrix m(version, mode);
-        body(m);
-        failures.merge(m.failures);
-    }
-    std::string text;
-    for (const auto& [error, places] : failures) {
-        text += "\n" + error + " (" + std::to_string(places.size()) + ")";
-        int shown = 0;
-        for (const auto& place : places) if (shown++ < 12) text += "\n    " + place;
-    }
-    require(failures.empty(), text);
-}
-
-// All combinations take half an hour. A normal run takes a part of them, with
-// other kinds on each release. CIRCUIT_MATRIX=full runs everything.
-bool full() {
-    const char* choice = std::getenv("CIRCUIT_MATRIX");
-    return choice && std::string_view(choice) == "full";
-}
-
-std::vector<std::string> kinds(const Matrix& m, std::size_t stride) {
-    std::vector<std::string> out;
-    for (std::uint8_t i = 0; i < entity_kind_count; ++i)
-        if (const auto name = entity_kind_name(static_cast<EntityKind>(i)); !name.empty() && name != "player")
-            out.emplace_back(name.starts_with("minecraft:") ? name.substr(10) : name);
-    std::ranges::sort(out);
-    out.erase(std::ranges::unique(out).begin(), out.end());
-    if (full()) return out;
-    std::vector<std::string> part;
-    for (std::size_t i = m.version == releases[0] ? 0 : stride / 2; i < out.size(); i += stride) part.push_back(out[i]);
-    return part;
-}
 std::string summon(const std::string& kind, int x = 5, int z = 5) { return std::format("summon {} {}.5 0 {}.5", kind, x, z); }
 // Not every kind takes tags at its birth.
 std::string label(const std::string& kind, int n) {

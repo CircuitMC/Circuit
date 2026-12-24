@@ -62,7 +62,9 @@ Bytes Wire::merchant_offers(std::int32_t window, const contracts::VillageProfile
     };
     for (const auto& quote : profile.offers) {
         cost(quote.buy);
-        slot(w, convert(quote.sell));
+        const auto result = convert(quote.sell);
+        if (result.item <= 0 || result.count <= 0) throw std::invalid_argument("unrepresentable trade result");
+        slot(w, result);
         w.boolean(!quote.second.empty());
         if (!quote.second.empty()) cost(quote.second);
         w.boolean(quote.uses >= quote.max_uses).i32(quote.uses).i32(quote.max_uses).i32(quote.xp)

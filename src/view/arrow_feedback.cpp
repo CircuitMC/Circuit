@@ -480,7 +480,7 @@ void Sessions::direct_hit(const runtime::Engine& engine, std::span<const TraceRe
             kind == animal_arrow_hurt || kind == animal_snowball_hit ||
             kind == undead_variant_projectile_hurt ||
             kind == endermite_projectile_hurt || kind == hostile_projectile_hurt ||
-            kind == blaze_hurt || kind == ghast_hurt || kind == witch_hurt || kind == cat_hurt ||
+            kind == blaze_hurt || kind == ghast_hurt || kind == breeze_hurt || kind == witch_hurt || kind == cat_hurt ||
                 kind == villager_hurt || kind == zombie_villager_hurt ||
                 contracts::equipped_species(contracts::strike::ground_species(kind)) ||
             kind == warden_projectile_hurt || kind == enderman_projectile_hurt ||
