@@ -3337,7 +3337,7 @@ private:
                 if (options_.entity_namespace && imported_.contains(c.pos)) {
                     const contracts::EntityId local{result_.state.next_entity_id + entities_.size()};
                     if (auto body = projectiles::read(e, out.uuid, source_uuid(e, "Owner"), local, c.pos,
-                                                      bundle_, dimension_, projectile_stacks(content_), true)) {
+                                                      bundle_, dimension_, projectile_stacks(content_), true, options_.known_player)) {
                         body->gateway_wait = out.gateway_wait;
                         body->last_tick = time_;
                         entities_.push_back(std::move(*body));
@@ -5768,8 +5768,10 @@ Tag default_block_entity(std::uint32_t state, std::string_view release) {
 
 std::expected<gameplay::Entity, std::string> read_entity(const contracts::VersionBundle& bundle,
                                                          const std::optional<protocol::ComponentContext>& components,
-                                                         contracts::DimensionId level, Tag saved, std::uint64_t now) {
+                                                         contracts::DimensionId level, Tag saved, std::uint64_t now,
+                                                         const std::function<std::optional<bool>(entity::Uuid)>& known_player) {
     ImportOptions options;
+    options.known_player = known_player;
     options.components = components;
     options.entity_namespace = entity::Uuid{1, 1};
     try {

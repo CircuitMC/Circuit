@@ -23,6 +23,11 @@ struct EntityOrigin {
     std::uint64_t now{};
     // Uniform in [0, bound), for fields that a new entity draws.
     std::function<std::int32_t(std::int32_t bound)> draw;
+    // Whether the UUID of an owner is one of a player or of another entity.
+    // Empty when the world knows neither.
+    std::function<std::optional<bool>(entity::Uuid)> player;
+    // Whether the level has a raid with this number.
+    std::function<bool(std::int32_t)> raid;
 };
 using EntityLoader = std::function<std::expected<std::vector<LoadedEntity>, OperationFault>(
     const contracts::VersionBundle&, const contracts::SummonData&, const EntityOrigin&)>;

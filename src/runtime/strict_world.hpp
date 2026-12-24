@@ -298,6 +298,8 @@ private:
     const gameplay::WorldGenerator* generator() const noexcept override { return world_generator.get(); }
     const gameplay::EntityLoader* entity_loader() const noexcept override { return load_entity ? &load_entity : nullptr; }
     bool can_claim(entity::Uuid uuid) const override { return identities && identities->can_claim(uuid); }
+    std::optional<bool> known_player(entity::Uuid uuid) const override { return identities ? identities->known_player(uuid) : std::nullopt; }
+    bool can_refer(const Entity& e) const override { return identities && identities->can_refer(e); }
     EntityId claim_entity(const Entity& prototype) override {
         identities->claim(prototype.uuid);
         return enter_entity(prototype, true);

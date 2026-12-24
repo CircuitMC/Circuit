@@ -340,6 +340,10 @@ public:
     // Whether an entity may take this UUID, and a birth that keeps the one of
     // its prototype.
     [[nodiscard]] virtual bool can_claim(entity::Uuid) const { return false; }
+    // Whether a UUID names a player (true) or another entity (false) of this
+    // world, and whether an entity refers to known owners in their own roles.
+    [[nodiscard]] virtual std::optional<bool> known_player(entity::Uuid) const { return {}; }
+    [[nodiscard]] virtual bool can_refer(const Entity&) const { return false; }
     virtual EntityId claim_entity(const Entity&) { throw std::logic_error("claims unavailable"); }
     [[nodiscard]] virtual bool can_transfer(unsigned) const { return false; }
     virtual void park_entity(EntityId) { throw std::logic_error("parking unavailable"); }
