@@ -133,7 +133,7 @@ void Sessions::check_fish(const Command& command, std::span<const TraceRecord> e
             };
             if (!entry.a || entry.a != body.id.value || entry.c != std::to_underlying(body.kind) ||
                 entry.b != gameplay::entity_payload(body) || !within_border(body.position) ||
-                !bundle_.shape(level).contains_position_y(body.position.y) || entry.pos != block_of(body.position) ||
+                !gameplay::entity_level(bundle_, bundle_.shape(level), body.position.y) || entry.pos != block_of(body.position) ||
                 events[i + 1].kind != entity_spawn_position || !matches(events[i + 1], body.position) ||
                 events[i + 2].kind != entity_spawn_velocity || !matches(events[i + 2], body.velocity) ||
                 (prefix_ && prefix_->snapshot.spawned.contains(target)) ||

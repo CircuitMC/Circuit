@@ -88,7 +88,7 @@ std::optional<Hand> current(RuleContext& ctx, PlayerKey player, std::uint8_t slo
 }
 
 bool can_add(RuleContext& ctx, contracts::Vec3 feet) {
-    return contracts::within_border(feet) && ctx.world().contains_position_y(feet.y) &&
+    return contracts::within_border(feet) && entity_level(ctx, feet.y) &&
            ctx.chunk_generation(contracts::chunk_of(contracts::block_of(feet))) &&
            ctx.final_ids() && ctx.can_spawn_linked(1);
 }
@@ -289,7 +289,7 @@ contracts::Vec3 landing(RuleContext& ctx, EntityKind kind, BlockPos target, bool
 Plan retarget(RuleContext& ctx, Hand hand, BlockPos pos) {
     const auto* cage = ctx.peek_block_entity(pos);
     if (ctx.dimension() != contracts::DimensionId::overworld ||
-        !cage || !cage->spawner || !cage->spawner->valid())
+        !cage || !cage->spawner || !cage->spawner->valid() || cage->plan) // what an egg leaves of a plan is not recorded
         return std::unexpected(ErrorCode::not_usable);
     auto next = *cage->spawner;
     if (!set_spawner_target(next, hand.kind)) return std::unexpected(ErrorCode::not_usable);

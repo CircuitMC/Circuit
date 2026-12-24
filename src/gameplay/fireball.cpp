@@ -306,7 +306,9 @@ void run_fireball(RuleContext& ctx, EntityId id, Entity& e) {
         projectile::remove(ctx, id, at, RemovalReason::despawned);
         return;
     }
-    if (!contracts::within_border(to) || !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(to)))) {
+    // Without gravity it never comes back from beyond the entity heights.
+    if (!contracts::within_border(to) || !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(to))) ||
+        to.y != entity_height(ctx.world(), to.y)) {
         projectile::remove(ctx, id, from, RemovalReason::unloaded);
         return;
     }
@@ -322,7 +324,7 @@ void run_fireball(RuleContext& ctx, EntityId id, Entity& e) {
 static bool launch_ball(RuleContext& ctx, const Entity& shooter, EntityKind type, Vec3 muzzle, Vec3 direction) {
     if (shooter.uuid == entity::Uuid{} ||
         ctx.bundle().rules->id != contracts::portal_rules || !contracts::within_border(muzzle) ||
-        !ctx.world().contains_position_y(muzzle.y) || !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(muzzle))) ||
+        !entity_level(ctx, muzzle.y) || !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(muzzle))) ||
         !ctx.can_spawn_linked(1)) return false;
     const auto v = unit(direction);
     if (v == Vec3{}) return false;

@@ -156,9 +156,9 @@ CIRCUIT_TEST("player projectile summons select their command world and acknowled
         h.tick();
         h.tick();
         h.selected({});
-        for (auto text : {"summon egg 1 1", "summon egg 0 -200 0", "summon egg 100000 1 0",
+        for (auto text : {"summon egg 1 1", "summon egg 0 -140000 0", "summon egg 100000 1 0",
                           "summon egg 2 3 4 {NoGravity:1b}", "summon snowball 3 4 5 {Item:{id:stone}}",
-                          "execute in missing run summon egg 2 2 2", "execute in the_nether run summon egg 2 -1 3"})
+                          "execute in missing run summon egg 2 2 2", "execute in the_nether run summon egg 2 -140000 3"})
             h.command(text);
         h.tick();
         const auto empty = h.engine->dump();

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "internal.hpp"
 #include "trident_use.hpp"
 #include "entity_bearing.hpp"
 #include <circuit/gameplay/level_random.hpp>
@@ -93,7 +94,7 @@ contracts::Result<std::function<void()>> spin(RuleContext& ctx, const contracts:
             return physics::collision_boxes(ctx.block(cell), ctx.bundle().schema.content_release);
         };
         landing.y += physics::collide(body, {0, 1.1999999284744263, 0}, shapes).y;
-        if (!ctx.world().contains_position_y(landing.y)) return std::unexpected(contracts::ErrorCode::out_of_bounds);
+        if (!entity_level(ctx, landing.y)) return std::unexpected(contracts::ErrorCode::out_of_bounds);
     }
     constexpr auto radians = std::numbers::pi_v<float> / 180.f;
     const float yaw = action.yaw * radians, pitch = action.pitch * radians;
@@ -214,7 +215,7 @@ contracts::Result<std::function<void()>> plan_trident(
     auto at = a.position;
     at.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
     at.y -= 0.1f;
-    if (!contracts::within_border(at) || !ctx.world().contains_position_y(at.y)) return std::unexpected(ErrorCode::out_of_bounds);
+    if (!contracts::within_border(at) || !entity_level(ctx, at.y)) return std::unexpected(ErrorCode::out_of_bounds);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(at)))) return std::unexpected(ErrorCode::unloaded_chunk);
     if (!ctx.final_ids() || !ctx.can_spawn_linked(1)) return std::unexpected(ErrorCode::not_usable);
     LevelRandom random(std::bit_cast<std::int64_t>(action.stream));

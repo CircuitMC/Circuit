@@ -29,7 +29,7 @@ void shoot(RuleContext& ctx, Entity& actor, const focus::Target& prey) {
     const auto x = prey.feet.x - p.x, z = prey.feet.z - p.z;
     const auto y = prey.feet.y + prey.eyes - 1.1 - start.y + .2 * std::hypot(x, z);
     const auto length = std::hypot(x, y, z);
-    if (length < 1.e-4 || actor.uuid == entity::Uuid{} || !ctx.world().contains_position_y(start.y) ||
+    if (length < 1.e-4 || actor.uuid == entity::Uuid{} || !entity_level(ctx, start.y) ||
         !ctx.final_ids() || !ctx.can_spawn_linked(1)) return;
     const auto thrower = actor.id;
     const bool silent = actor.mob().silent;

@@ -79,7 +79,7 @@ std::optional<Vec3> spit(RuleContext& ctx, Entity& body) {
     // scales with the young animal's width. Motion starts at eye level.
     const double offset = (.5 + size.width * .5) / std::max(distance, .0001);
     const Vec3 muzzle{origin.x + dx * offset, eyes.y - .1, origin.z + dz * offset};
-    if (!within_border(muzzle) || !ctx.world().contains_position_y(muzzle.y) ||
+    if (!within_border(muzzle) || !entity_level(ctx, muzzle.y) ||
         !ctx.chunk_generation(chunk_of(block_of(muzzle)))) return origin;
     const double x = point.x - muzzle.x, z = point.z - muzzle.z;
     const double y = point.y - muzzle.y + .2 * std::hypot(x, z);

@@ -279,12 +279,14 @@ private:
     using Party = std::vector<std::unique_ptr<Entity>>;
     std::vector<Party> end_arrivals;
     void tick_entities();
-    void accept_end_arrivals();
+    void accept_end_arrivals(std::vector<Presence>& later);
     std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals;
-    void accept_nether_arrivals();
+    void accept_nether_arrivals(std::vector<Presence>& later);
     void publish_traveller(std::unique_ptr<Entity> item);
     [[nodiscard]] Party take_party(EntityId id);
-    void publish_party(Party party, float turned);
+    // The seated players of a party that arrives in a level whose avatars
+    // are still to take their turn go to `later`. They had theirs at home.
+    void publish_party(Party party, float turned, std::vector<Presence>* later = nullptr);
     void change_level(EntityId id, bool& return_ready);
     void tick_block_entities();
 

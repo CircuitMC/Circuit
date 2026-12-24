@@ -243,6 +243,35 @@ CIRCUIT_TEST("changed and missing records never stop a recovering server nor lea
     require(reports > 20, "the changes cause mismatches");
 }
 
+CIRCUIT_TEST("an End crystal still explodes after the records of another one were dropped") {
+    for (auto version : releases) {
+        std::vector<std::string> reports;
+        Scene h(version, 0, [&](std::string_view text) { reports.emplace_back(text); });
+        h.run("fill -4 -1 -4 4 -1 6 obsidian");
+        h.run("gamemode creative @s");
+        for (bool broken : {true, false}) {
+            Mirror client(h);
+            client.cursor = h.network.delivered(h.id).frames.size();
+            h.command("summon minecraft:end_crystal 0.5 0 2.5");
+            h.tick();
+            client.read();
+            require(client.bodies.size() == 1, "a visible crystal");
+            const auto before = h.selected({h.packet("explode")}).size();
+            h.input(h.play("interact").varint(client.bodies.begin()->first).varint(1).boolean(false).take());
+            bool changed{};
+            turn(h, [&](Tampered& world) {
+                for (auto& e : world.records) if (e.kind == TraceKind::crystal_blast_source) {
+                    changed = true;
+                    if (broken) e.a ^= 1;
+                }
+            });
+            require(changed, "the crystal explodes in the world");
+            require(reports.size() == 1, std::format("{} reports on {}: {}", reports.size(), version, reports.back()));
+            require(h.selected({h.packet("explode")}).size() == before + !broken, "a valid explosion is shown");
+        }
+    }
+}
+
 CIRCUIT_TEST("a frozen world shows the state after a receipt that cannot be checked") {
     for (auto version : releases) for (bool strict : {false, true}) {
         int reports{};

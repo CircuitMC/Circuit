@@ -539,7 +539,7 @@ void set_boat(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t slot
         const auto c = center(pos);
         Entity boat{EntityKind::boat};
         boat.position = {c.x + step.dx * 1.25, c.y + step.dy * 1.125 + (wet ? 1 : 0), c.z + step.dz * 1.25};
-        if (!contracts::within_border(boat.position) || !ctx.world().contains_position_y(boat.position.y) ||
+        if (!contracts::within_border(boat.position) || !entity_level(ctx, boat.position.y) ||
             !loaded_in_world(ctx, contracts::block_of(boat.position)) || !ctx.can_spawn_linked(1) ||
             !boats::from_item(boat, stack, ctx.bundle().protocol)) return;
         boat.boat().yaw = facing == Direction::north ? 180.f : facing == Direction::south ? 0.f :
@@ -604,7 +604,7 @@ bool dispense_projectile(RuleContext& ctx, BlockPos pos, Direction facing, Entit
     const bool charge = wind || kind == EntityKind::small_fireball;
     const Vec3 at = charge ? center(pos.relative(facing)) :
         Vec3{c.x + .7 * axis.dx, c.y + (.7 * axis.dy + .1), c.z + .7 * axis.dz};
-    if (!contracts::within_border(at) || !ctx.world().contains_position_y(at.y) ||
+    if (!contracts::within_border(at) || !entity_level(ctx, at.y) ||
         !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(at))) ||
         !ctx.final_ids() || !ctx.can_spawn_linked(1)) return false;
 

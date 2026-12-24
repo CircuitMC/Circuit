@@ -3348,7 +3348,39 @@ int main() {
             };
             auto hostile = profile("minecraft:zombie");
             hostile.set("SpawnPotentials", *profile("minecraft:drowned").find("SpawnPotentials"));
-            reject(std::move(hostile));
+            // Both official servers save such a list and draw from it (spawnerA).
+            const auto planned = [&](Tag be, std::size_t count, bool drawn) {
+                const auto source = create(std::move(be));
+                require(!anvil::import_world(source, version, active), "passive-only activation stays narrow");
+                const auto live = anvil::import_world(source, version, expanded).value();
+                const auto& cell = live.state.overworld().block_entities.front().second;
+                require(cell.spawner && cell.plan && cell.plan->potentials.size() == count && cell.plan->drawn() == drawn, "candidates");
+                const auto copy = dir / std::format("plan-{}-{}", count, drawn);
+                fs::remove_all(copy);
+                anvil::export_world(live.state, version, copy, out).value();
+                require(anvil::import_world(copy, version, expanded).value().state.overworld().block_entities ==
+                        live.state.overworld().block_entities, "candidates survive export and import");
+            };
+            planned(std::move(hostile), 1, true);
+            auto pair = profile("minecraft:cow");
+            {
+                auto choices = *profile("minecraft:sheep").find("SpawnPotentials");
+                auto choice = profile("minecraft:zombie").find("SpawnPotentials")->items()[0];
+                choice.set("weight", Tag::int_(7));
+                auto data = *choice.find("data");
+                auto subject = *data.find("entity");
+                subject.set("IsBaby", Tag::byte(1));
+                subject.set("PersistenceRequired", Tag::byte(1));
+                data.set("entity", std::move(subject));
+                data.set("custom_spawn_rules", Tag::compound());
+                choice.set("data", std::move(data));
+                choices.push(std::move(choice));
+                pair.set("SpawnPotentials", std::move(choices));
+            }
+            planned(pair, 2, true);
+            auto undrawn = Tag::compound();
+            for (const auto& name : pair.keys()) if (name != "SpawnData") undrawn.set(name, *pair.find(name));
+            planned(std::move(undrawn), 2, false);
             hostile = profile("minecraft:creeper");
             hostile.set("Delay", Tag::short_(-2));
             reject(std::move(hostile));
@@ -3358,7 +3390,7 @@ int main() {
             reject(cow, false);
             reject(cow, true, false);
             reject(profile("minecraft:warden"));
-            wrong("SpawnPotentials", *profile("minecraft:sheep").find("SpawnPotentials"));
+            wrong("SpawnPotentials", *profile("minecraft:warden").find("SpawnPotentials"));
             wrong("SpawnPotentials", Tag::list(TagType::compound));
             wrong("Delay", Tag::int_(31));
             wrong("Delay", Tag::short_(-2));

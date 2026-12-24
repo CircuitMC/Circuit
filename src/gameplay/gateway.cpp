@@ -89,6 +89,7 @@ void tick(RuleContext& ctx, BlockPos pos) {
             continue;
         }
         ctx.entity(id)->gateway_cell = pos;
+        ctx.entity(id)->contact_kind = PortalContactKind::gateway;
     }
 }
 
@@ -97,17 +98,24 @@ void visit(RuleContext& ctx, EntityId id) {
     if (!actor->gateway_cell) return;
     const auto source = *actor->gateway_cell;
     actor->gateway_cell.reset();
+    actor->contact_kind = {};
     if (!eligible(ctx, *actor)) return;
+    const auto start_cooldown = [](Entity& e) {
+        if (e.kind == EntityKind::item) e.item().portal = {false, 301}; // the upcoming item turn consumes one
+        else e.gateway_wait = travel::cooldown(e.kind);
+    };
     const auto destination = landing(ctx, source);
-    if (!destination) return;
+    if (!destination) {
+        // A gate replaced since the contact moves nobody, but counts as used.
+        if (!gateway::block(ctx.block(source))) start_cooldown(*ctx.entity(id));
+        return;
+    }
     // Landing may have attached an entire island. The source must not
     // retain pointers to the old tables during that operation.
     actor = ctx.entity(id);
     if (!actor) return;
-    if (actor->kind == EntityKind::item)
-        actor->item().portal = {false, 301}; // the upcoming item turn consumes one
-    else {
-        actor->gateway_wait = travel::cooldown(actor->kind);
+    start_cooldown(*actor);
+    if (actor->kind != EntityKind::item) {
         travel::forget_way(*actor);
         // Recorded for pearls without an owner only.
         if (actor->kind == EntityKind::ender_pearl && actor->ender_pearl().thrown && actor->ender_pearl().thrown->ownerless) {
