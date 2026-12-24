@@ -498,7 +498,7 @@ Structure inventories can keep a named loot table and nonzero seed until first u
 
 Tables can reference other tables and use weighted entries, empty entries, ordered item tags, alternatives, groups and sequences. Supported modifiers include item counts and limits, durability, smelting, enchantments, potion types, stew effects, instruments and ominous bottle levels. Unsupported conditions or modifiers, including exploration maps that need a structure search, make the whole table unavailable. A saved named chest, trapped chest or barrel needs a nonzero `LootTableSeed`, the selected pack and no explicit item list. A successful player opening can earn a container loot criterion. Automated access resolves the contents without awarding player credit.
 
-Use `/setworldspawn [x y z] [angle]` with player rules v15 to move the shared overworld spawn. Omit the coordinates to use the command position. The angle defaults to zero and a relative angle uses the execution rotation. The command can point into unloaded terrain or outside the build layers. Choose a safe landing area within the session’s movement range. Executing it in another dimension returns zero and leaves the overworld unchanged.
+Use `/setworldspawn [x y z] [angle]` with player rules v15 to move the shared overworld spawn. Omit the coordinates to use the command position. The angle defaults to zero and a relative angle uses the execution rotation. The command can point into unloaded terrain or outside the build layers. The compass of a client keeps twelve bits of the height, so 5000 is shown as 904, like on the official server. Choose a safe landing area within the session’s movement range. Executing it in another dimension returns zero and leaves the overworld unchanged.
 
 A moved spawn updates the client compass and the center of the start tickets. A scheduled command runs after the ticket phase, so its ticket change takes effect at the next chunk phase. Saving preserves the original generator reference separately from the spawn override. Anvil export writes the chosen foot height to `SpawnY`.
 
@@ -1752,7 +1752,7 @@ A happy ghast on 1.21.8 can carry four players with a harness. It can tow a boat
 
 On v15, hold a brush on suspicious sand or gravel. Ten effective strokes reveal the find through the first side brushed. Progress retreats after a pause. Breaking a block or removing its support can destroy the find. Desert wells and ocean ruins assign separate loot seeds to their finds.
 
-With local commands enabled, try `/setblock ~ ~ ~2 suspicious_sand{LootTable:"minecraft:archaeology/desert_pyramid",LootTableSeed:555L}` on a supported surface. The configured table must be available to the server. This also works with an explicit item such as `suspicious_gravel{item:{id:"minecraft:emerald",count:1}}`.
+With local commands enabled, try `/setblock ~ ~ ~2 suspicious_sand{LootTable:"minecraft:archaeology/desert_pyramid",LootTableSeed:555L}` on a supported surface. The configured table must be available to the server. This also works with an explicit item such as `suspicious_gravel{item:{id:"minecraft:emerald",count:1}}`. Java 1.21.4 refuses the command when it would change only the contents of the same block. Java 1.21.8 replaces them.
 
 ### Fish and water buckets
 

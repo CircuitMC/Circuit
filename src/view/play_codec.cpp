@@ -178,7 +178,7 @@ Bytes Wire::set_health(float health, std::int32_t food, float saturation) const 
 }
 Bytes Wire::set_held_slot(std::int32_t slot) const { return packet(id_->set_held_slot, Writer().varint(slot)); }
 Bytes Wire::spawn_position(WirePosition pos, float angle) const {
-    return packet(id_->spawn_position, Writer().position(pos).f32(angle));
+    return packet(id_->spawn_position, Writer().position(protocol::folded(pos)).f32(angle));
 }
 
 Bytes Wire::server_data(std::string_view motd) const {
@@ -750,7 +750,7 @@ Bytes Wire::wall_metadata(std::int32_t id, std::optional<std::uint8_t> flags, bo
 
 Bytes Wire::fireball_metadata(std::int32_t id, std::optional<std::uint8_t> flags, bool silent,
                               bool no_gravity, const std::optional<WireStack>& item, bool dangerous) const {
-    if (id <= 0 || (flags && (*flags & ~65)) || (item && item->count != 1) ||
+    if (id <= 0 || (flags && (*flags & ~65)) || (item && item->count < 1) ||
         (item && dangerous) || (!dangerous && !item && !flags && !silent && !no_gravity))
         throw std::invalid_argument("invalid fireball metadata");
     Writer w;

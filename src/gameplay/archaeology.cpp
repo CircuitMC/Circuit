@@ -21,6 +21,9 @@ Plan place(RuleContext& ctx, const contracts::SetBlock& c, BlockState state, boo
     const auto* previous = same_block(old, state) ? ctx.peek_block_entity(c.pos) : nullptr;
     if (previous && !previous->treasure) return std::unexpected(ErrorCode::unsupported);
     if (!previous && !ctx.available_block_entity_order()) return std::unexpected(ErrorCode::counter_overflow);
+    // The older release refuses a change of the contents alone, like that of a spawner.
+    if (previous && old == state && c.treasure && ctx.bundle().protocol == 769)
+        return std::unexpected(ErrorCode::not_usable);
     if (previous && old == state && (!c.treasure || previous->treasure == c.treasure)) return [] {};
     if (c.treasure) {
         BlockEntity test{};
