@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "fixtures.hpp"
 #include "../src/server/fixture_commands.hpp"
+#include "../src/server/server_data.hpp"
 #include "../src/server/storage_edit.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/evidence/fixture_runner.hpp>
@@ -24,7 +25,8 @@
 namespace circuit::app {
 namespace {
 
-constexpr const char* usage = "usage: circuit-fixture [--vanilla-jar <jar>] [--data-pack <dir>]... [--rules <id>|--live-rules] <command>\n"
+constexpr const char* usage = "usage: circuit-fixture [--vanilla-jar <jar>] [--data-pack <dir>]... [--experiment <name>]\n"
+                              "                       [--rules <id>|--live-rules] <command>\n"
                               "  --check-fixture <file> [--check-fixture <file> ...]\n"
                               "  --record-fixture <skeleton> --output <file>\n"
                               "  --diff-fixtures <first> <second> [--tolerance <blocks>]\n"
@@ -37,13 +39,20 @@ std::string read_text(const std::string& path) {
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
-// The data packs' data for each bundle, loaded once; none without packs.
-evidence::DataSource data_source(const data::PackOptions& packs) {
+// The data packs' data for each bundle, loaded once; none without packs. A
+// built-in experiment of the official jar may be switched on.
+evidence::DataSource data_source(const data::PackOptions& packs, const std::string& experiment) {
+    if (!experiment.empty() && packs.vanilla_jar.empty()) throw std::invalid_argument("--experiment requires --vanilla-jar");
     if (packs.vanilla_jar.empty() && packs.packs.empty()) return {};
     auto cache = std::make_shared<std::map<std::string, std::shared_ptr<const gameplay::GameData>>>();
-    return [packs, cache](const contracts::VersionBundle& bundle) -> std::shared_ptr<const gameplay::GameData> {
+    return [packs, experiment, cache](const contracts::VersionBundle& bundle) -> std::shared_ptr<const gameplay::GameData> {
         const std::string id(bundle.id);
         if (const auto it = cache->find(id); it != cache->end()) return it->second;
+        if (!experiment.empty()) {
+            auto data = server::load_experimental_server_data(bundle, packs, experiment);
+            if (!data) throw std::runtime_error("data packs: " + data.error());
+            return cache->emplace(id, data->game).first->second;
+        }
         auto loaded = server::load_game_data(bundle, packs);
         if (!loaded) throw std::runtime_error("data packs: " + loaded.error());
         return cache->emplace(id, *loaded).first->second;
@@ -127,7 +136,7 @@ int fixtures(int argc, char** argv, const runtime::EngineFactory& engine) {
     try {
         data::PackOptions packs;
         std::vector<std::string> checks;
-        std::string record, output, diff_first, diff_second, rules, game_version = "java-1.21.8";
+        std::string record, output, diff_first, diff_second, rules, experiment, game_version = "java-1.21.8";
         std::optional<double> tolerance;
         std::string command;
         for (int i = 1; i < argc; ++i) {
@@ -163,6 +172,7 @@ int fixtures(int argc, char** argv, const runtime::EngineFactory& engine) {
             } else if (arg == "--game-version") game_version = value();
             else if (arg == "--vanilla-jar") packs.vanilla_jar = value();
             else if (arg == "--data-pack") packs.packs.emplace_back(value());
+            else if (arg == "--experiment") experiment = value();
             else if (arg == "--rules") rules = value();
             else if (arg == "--live-rules") rules = contracts::portal_rules;
             else if (arg == "--workers") value();
@@ -180,7 +190,7 @@ int fixtures(int argc, char** argv, const runtime::EngineFactory& engine) {
             options.store_number = server::storage_edit::assign;
             return engine(bundle, seed, options, state);
         };
-        const auto executor = evidence::engine_executor(configured, data_source(packs));
+        const auto executor = evidence::engine_executor(configured, data_source(packs, experiment));
         const evidence::FixtureOptions options{server::fixture_commands(), rules};
         if (!record.empty()) {
             if (output.empty()) throw std::invalid_argument("--record-fixture requires --output");
