@@ -96,7 +96,8 @@ void Sessions::placement_reply(const PlacementRequest& request, const StoredPlac
     Tag reply;
     if (command.operation && result.operation) {
         const auto* language = config_.data && config_.data->packs ? &config_.data->packs->language() : nullptr;
-        out.send(*peer, wire_.system_chat(*operation_reply(*command.operation, result, labels, modern, language)));
+        if (const auto line = operation_reply(*command.operation, result, labels, modern, language))
+            out.send(*peer, wire_.system_chat(*line));
         return;
     }
     if (labels.success && result.status == placed) {

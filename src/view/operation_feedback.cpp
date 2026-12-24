@@ -64,6 +64,7 @@ struct Replies {
         default: return say("commands.random.reset.all.success", {value()});
         }
     }
+    Tag operator()(const RunCommand&) const { return common(); }
     Tag operator()(const ScheduleFunction& op) const {
         if (done())
             return say(op.tag ? "commands.schedule.created.tag" : "commands.schedule.created.function",
@@ -252,6 +253,8 @@ OperationLabels operation_labels(const WorldOperation& op, std::string typed, co
 std::optional<Tag> operation_reply(const WorldOperation& op, const gameplay::PlacementResult& result,
                                    const OperationLabels& labels, bool modern, const Language* language) {
     if (!result.operation) return {};
+    // Its own lines speak for it.
+    if (std::holds_alternative<RunCommand>(op) && result.status == gameplay::PlacementStatus::placed) return {};
     return std::visit(Replies{result, labels, modern, language}, op);
 }
 

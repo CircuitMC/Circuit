@@ -1136,7 +1136,7 @@ void Sessions::publish_messages(const runtime::BlockEffects& commands, net::Outb
         };
         if (message.broadcast) {
             for (const auto& [id, p] : players_)
-                if (!message.operators || permission(p) >= 1) deliver(id);
+                if ((!message.operators || permission(p) >= 1) && p.key() != message.except) deliver(id);
         } else {
             for (const auto key : message.audience)
                 if (const auto peer = online_.find({key.hi, key.lo}); peer != online_.end()) deliver(peer->second);

@@ -13,7 +13,7 @@ Bytes Wire::title_text(TitlePart part, const protocol::nbt::Tag& text) const {
     default: throw std::invalid_argument("invalid title channel");
     }
     protocol::Writer fields;
-    protocol::nbt::write_network(fields, text);
+    write_shown(fields, text);
     return packet(id, fields);
 }
 

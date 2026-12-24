@@ -621,6 +621,7 @@ public:
     gameplay::FunctionSchedule* function_schedule() noexcept override {
         return bundle().rules->id == contracts::portal_rules ? &o_.schedule_ : nullptr;
     }
+    std::vector<contracts::RunCommand>* running_commands() noexcept override { return o_.interpreter_ ? &o_.running_ : nullptr; }
     gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override {
         auto it = lv().sequences.find(id);
         if (it == lv().sequences.end())
@@ -1361,6 +1362,11 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
     // block-tick roots. Later block ticks continue their numbering. They see
     // the new game time but the day time before its step.
     std::uint64_t functions = 0;
+    for (const auto& command : std::exchange(running_, {})) {
+        ctx_->use_level(DimensionId::overworld);
+        ctx_->begin_root(Phase::block_ticks, functions++);
+        ctx_->command_program().run_command(command);
+    }
     for (;;) {
         const auto entry = schedule_.take_due(static_cast<std::int64_t>(time_));
         if (!entry) break;
