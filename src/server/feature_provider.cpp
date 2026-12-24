@@ -8,6 +8,7 @@
 namespace circuit::server::features {
 
 double Stream::precise() {
+    if (level) return level->next_double();
     const auto high = source.next_long() >> 38;
     const auto low = source.next_long() >> 37;
     return static_cast<double>((high << 27) + low) * 0x1.0p-53;

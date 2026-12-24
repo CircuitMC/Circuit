@@ -6,6 +6,9 @@
 # Environment read here:
 #   CIRCUIT_VANILLA_JAR_1_21_8    official server jars for the cases that need them
 #   CIRCUIT_VANILLA_JAR_1_21_4
+#   CIRCUIT_BIOME_REPORTS_1_21_8  reports directories of the official data generators
+#   CIRCUIT_BIOME_REPORTS_1_21_4
+#   CIRCUIT_GATE_COMPILER_CRASHES builds continued after an internal compiler error (default 5)
 #   CIRCUIT_GATE_BUILD_TIMEOUT    seconds for configure plus build (default 3600)
 #   CIRCUIT_GATE_TEST_TIMEOUT     seconds per test program (default 7200)
 #   CIRCUIT_GATE_SHARDS           "program=n ..." runs a program as n shards (CIRCUIT_TEST_SHARD=i/n)
@@ -20,11 +23,12 @@ GATE_PROGRAMS=(evidence_tests simulation_tests storage_tests rules_tests anvil_t
                data_tests contract_tests net_tests)
 
 # The programs that take minutes, split so that no shard bounds the side-by-side run.
-GATE_DEFAULT_SHARDS="evidence_tests=4 simulation_tests=4 storage_tests=3 content_tests=8"
+GATE_DEFAULT_SHARDS="evidence_tests=4 simulation_tests=4 storage_tests=3 content_tests=12"
 
 GATE_CASE_CHECK=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cases.py
 
 GATE_JAR_VARIABLES=(CIRCUIT_VANILLA_JAR_1_21_8 CIRCUIT_VANILLA_JAR_1_21_4)
+GATE_REPORT_VARIABLES=(CIRCUIT_BIOME_REPORTS_1_21_8 CIRCUIT_BIOME_REPORTS_1_21_4)
 
 # What a sanitizer prints when it has something to report.
 GATE_SANITIZER_PATTERN='ERROR: AddressSanitizer|ERROR: LeakSanitizer|LeakSanitizer: detected|WARNING: ThreadSanitizer|ThreadSanitizer: |ERROR: UndefinedBehaviorSanitizer|runtime error: |DEADLYSIGNAL'
@@ -60,9 +64,25 @@ gate_summary() {
     echo "RESULT: PASS ($passed steps)"
 }
 
-# gate_require_jars <prefix>: the jar variables must name readable files.
+# gate_require_jars <prefix>: the jar variables must name readable files, the report variables
+# the output directories of the data generators.
 gate_require_jars() {
-    local variable value missing=()
+    local variable value missing=() rc=0
+    for variable in "${GATE_REPORT_VARIABLES[@]}"; do
+        value=${!variable:-}
+        if [[ -z $value ]]; then
+            missing+=("$variable is not set")
+        elif [[ ! -s $value/blocks.json || ! -d $value/biome_parameters ]]; then
+            missing+=("$variable names no reports directory")
+        fi
+    done
+    if ((${#missing[@]})); then
+        gate_missing "${1}reports" "${missing[@]}"
+        rc=1
+    else
+        gate_record PASS "${1}reports" 0 "the official reports of both versions are readable"
+    fi
+    missing=()
     for variable in "${GATE_JAR_VARIABLES[@]}"; do
         value=${!variable:-}
         if [[ -z $value ]]; then
@@ -72,12 +92,19 @@ gate_require_jars() {
         fi
     done
     if ((${#missing[@]})); then
-        local joined
-        joined=$(printf '%s; ' "${missing[@]}")
-        gate_record FAIL "${1}jars" 0 "${joined%; }"
+        gate_missing "${1}jars" "${missing[@]}"
         return 1
     fi
     gate_record PASS "${1}jars" 0 "both official jars are readable"
+    return "$rc"
+}
+
+# gate_missing <step> <reason>...
+gate_missing() {
+    local step=$1 joined
+    shift
+    joined=$(printf '%s; ' "$@")
+    gate_record FAIL "$step" 0 "${joined%; }"
 }
 
 # An xmake compiler cache hit can leave a source-only .o.d with a
@@ -114,9 +141,9 @@ gate_build() {
     ) >"$log" 2>&1
     rc=$?
     # The compiler itself can crash at random on a loaded host. That says nothing about the
-    # tree, so the build continues from where it stopped, at most twice; the log keeps every
-    # attempt and the step says how often it happened. Any other failure is final.
-    while ((rc != 0 && crashes < 2)) && [[ $(grep -c 'internal compiler error' "$log") -gt $crashes ]]; do
+    # tree, so the build continues from where it stopped, a limited number of times; the log
+    # keeps every attempt and the step says how often it happened. Any other failure is final.
+    while ((rc != 0 && crashes < ${CIRCUIT_GATE_COMPILER_CRASHES:-5})) && [[ $(grep -c 'internal compiler error' "$log") -gt $crashes ]]; do
         crashes=$((crashes + 1))
         echo "== attempt $((crashes + 1)) after an internal compiler error" >>"$log"
         (cd "$tree" && timeout "${CIRCUIT_GATE_BUILD_TIMEOUT:-3600}" xmake build -y -j "$jobs" --all) >>"$log" 2>&1
@@ -424,4 +451,5 @@ gate_tree_checks() {
     gate_command_in "$tree" "${prefix}matrix-tools" "$logs/matrix-tools.log" python3 tests/tools/engine_matrix_tests.py
     gate_command_in "$tree" "${prefix}bench-tools" "$logs/bench-tools.log" python3 tests/tools/bench_table_tests.py
     gate_command_in "$tree" "${prefix}case-coverage" "$logs/case-coverage.log" bash tests/tools/gate_case_coverage_tests.sh
+    gate_command_in "$tree" "${prefix}gate-environment" "$logs/gate-environment.log" bash tests/tools/gate_environment_tests.sh
 }

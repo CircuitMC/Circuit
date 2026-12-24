@@ -9,36 +9,33 @@ std::optional<contracts::BlockPos> StructureProgram::eye_site(
     // Test ring candidates in distance order. A saved empty start rules
     // out prediction, including for a column that is currently suspended.
     constexpr std::string_view name = "minecraft:stronghold";
-    struct Candidate {
-        std::int64_t distance;
-        ChunkPos column;
-        contracts::BlockPos point;
-    };
-    std::vector<Candidate> order;
+    std::int64_t nearest = INT64_MAX;
+    std::optional<contracts::BlockPos> result;
     const auto& plan = layout();
     const auto sets = plan.sets();
     for (std::size_t i = 0; i < sets.size(); ++i) {
         const auto& set = sets[i];
         if (!set.active || set.pattern != StructureSet::Pattern::concentric ||
             std::ranges::none_of(set.members,[&](const auto& m){return m.name == name;})) continue;
-        for (auto col : plan.ring_positions(i)) {
+        plan.nearest_rings(i, at, [&](ChunkPos col) {
             const auto point = set.locate(col);
-            if (!contracts::within_border(point)) continue;
+            if (!contracts::within_border(point)) return false;
             const auto x = std::int64_t{point.x}-at.x, z = std::int64_t{point.z}-at.z;
-            order.push_back({x*x+z*z,col,point});
-        }
+            const auto distance = x*x+z*z;
+            if (distance >= nearest) return true;
+            if (const auto* column = saved(col)) {
+                const auto* known = column->start(name);
+                if (!known || !known->valid()) return false;
+            } else {
+                const auto predicted = predict(col);
+                if (!predicted || std::ranges::find(*predicted,name) == predicted->end()) return false;
+            }
+            nearest = distance;
+            result = point;
+            return true;
+        });
     }
-    std::ranges::stable_sort(order,{},&Candidate::distance);
-    for (const auto& c : order) {
-        if (const auto* column = saved(c.column)) {
-            const auto* known = column->start(name);
-            if (known && known->valid()) return c.point;
-        } else {
-            const auto predicted = predict(c.column);
-            if (predicted && std::ranges::find(*predicted,name) != predicted->end()) return c.point;
-        }
-    }
-    return {};
+    return result;
 }
 
 std::optional<contracts::BlockPos> StructureProgram::dolphin_site(
