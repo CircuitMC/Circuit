@@ -130,5 +130,32 @@ CIRCUIT_TEST("only operators change blocks around the world spawn once there is 
         require(dig(s.bob, 2, 1), "open again after the last operator");
     }
 }
+CIRCUIT_TEST("a hardcore player respawns in the old mode, then becomes a spectator, and stays hard") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const contracts::HostRules rules{.hardcore = true, .size = 50};
+        Host h(game, contracts::portal_rules, nullptr, 0, false, {}, false, 3, false, runtime::server_engine_factory(),
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, {}, {},
+               [&](view::Sessions::Config& config) {
+                   config.host_rules = rules;
+                   config.difficulty = 3;
+               });
+        h.join();
+        h.tick({contracts::SetHostRules{rules}, contracts::PlayerMode{player, 0}});
+        const auto login = h.selected({h.packet("login"), h.packet("initialize_border")});
+        require(login.size() == 2 && login[0].at(5) == std::byte{1} && login[1] == h.wire.initialize_border(50),
+                "the login flag and the bound of portals");
+        h.tick();
+        h.selected({});
+        h.queue.admit(PlayerHurt{player, 100, static_cast<std::uint8_t>(Harm::kill)}).value();
+        h.tick();
+        h.selected({});
+        h.input(h.play("client_command").varint(0).take());
+        h.tick();
+        const auto seen = h.selected({h.packet("respawn"), h.packet("game_event")});
+        require(seen.size() >= 2 && protocol::open_packet(seen.front())->id == h.packet("respawn") &&
+                seen.back() == h.wire.game_event(3, 3), "the mode changes after the respawn");
+        require(h.engine->player(player)->avatar->game_mode == 3 && h.sessions.find(h.id)->profile.game_mode == 3, "spectator");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

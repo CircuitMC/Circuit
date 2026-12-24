@@ -787,7 +787,7 @@ CIRCUIT_TEST("offline mode rejects invalid names and mismatched versions before 
             {hello(769), R"({"translate":"multiplayer.disconnect.incompatible","with":["1.21.8"]})"},
             {hello(754), R"({"translate":"multiplayer.disconnect.incompatible","with":["1.21.8"]})"},
             {hello(753), R"({"translate":"multiplayer.disconnect.outdated_client","with":["1.21.8"]})"},
-            {hello(772, "bad name"), R"({"translate":"disconnect.genericReason","with":["Internal Exception: )"
+            {hello(772, "bad name!"), R"({"translate":"disconnect.genericReason","with":["Internal Exception: )"
                                      R"(java.lang.IllegalStateException: Invalid characters in username"]})"}};
         for (const auto& [request, text] : requests) {
             Client client{co_await pace::tcp::connect(endpoint), -1};
@@ -2021,7 +2021,10 @@ CIRCUIT_TEST("a player above the packet rate leaves with the official reason and
             co_await fast.client.socket.write_all(burst);
             const auto one = protocol::encode_frame(play_settings(version, 1), -1);
             co_await slow.client.socket.write_all(one);
-            co_await io.sleep_for(1100ms);
+            for (int i = 0; i < 11; ++i) {
+                co_await io.sleep_for(100ms);
+                (void)inbox.take_batch(); // as the simulation does each tick
+            }
             co_await fast.client.socket.write_all(one);
             co_await slow.client.socket.write_all(one);
             require(co_await fast.client.next() == kick_packet(version, "translate:disconnect.exceeded_packet_rate"), "reason");

@@ -19,6 +19,8 @@ The console accepts `op`, `deop`, `kick`, `ban`, `ban-ip`, `banlist`, `pardon`, 
 
 With `enforce-whitelist`, everyone in play who is not on the whitelist leaves after `whitelist on`, `whitelist reload`, a successful `whitelist remove` or a successful `deop`. As on the official server, this includes operators, and the last three do it even while the whitelist is off. At login an operator does pass without an entry.
 
+Player names are 1 to 16 letters, digits or underscores. An official server in offline mode also lets in names with other visible characters, which Circuit's commands and saves cannot hold.
+
 A refused login shows the same translated text as the official server. A ban counts before the whitelist, then come address bans and the player limit. Only operators with `bypassesPlayerLimit` in `ops.json` may join a full server.
 
 Without `--properties`, console changes to the whitelist switch and the idle timeout are saved in `circuit-access.json`. Explicit settings take precedence at the next start.
