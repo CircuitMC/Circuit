@@ -24,6 +24,9 @@ inline void note_ignition(Entity& body) {
            kind == EntityKind::blaze || kind == EntityKind::ghast || kind == EntityKind::strider;
 }
 
+// 64 blocks below the floor every body takes 4 points, and again after ten ticks.
+[[nodiscard]] bool in_void(const RuleContext&, const Entity&);
+
 // The opening eye height determines oxygen loss before the ordinary
 // hurt and death countdown. The caller must reacquire the entity.
 void check_breathing(RuleContext&, const Entity&);

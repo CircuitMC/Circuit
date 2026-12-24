@@ -329,6 +329,236 @@ CIRCUIT_TEST("a piston does not move an area effect cloud") {
     }
 }
 
+// Observed on both releases with NoAI, NoGravity, both and neither: animals
+// stay where a command puts them, unhurt down to 64 blocks below the floor.
+// Farther down the void takes 4 points at once and then every ten ticks.
+CIRCUIT_TEST("animals teleported out of the build limits leave a world that runs and reopens") {
+    using animal::BreedOrigin;
+    for (auto game : games)
+        for (auto kind : {EntityKind::cow, EntityKind::pig, EntityKind::sheep, EntityKind::chicken})
+            for (auto origin : {BreedOrigin::stationary, BreedOrigin::born, BreedOrigin::walking_flock})
+                for (const bool floating : {false, true}) for (const double y : {330., 4000., -70., -100., -200.}) {
+        const bool fixed = origin == BreedOrigin::stationary;
+        fault_subject(std::format("a {}{} of origin {} at {} on {}", floating ? "floating " : "", entity_kind_name(kind),
+                                  int(origin), y, game));
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone())});
+        const auto id = put(state, kind).id;
+        auto& e = state.level(level).entities.back();
+        auto& body = e.animal();
+        body.timers.no_ai = fixed;
+        body.no_gravity = floating;
+        if (kind == EntityKind::chicken) body.timers.egg_lay_time = 6400;
+        if (origin == BreedOrigin::born) body.timers.age = -800;
+        body.activity.origin = origin == BreedOrigin::walking_flock && kind == EntityKind::cow ? BreedOrigin::mobile : origin;
+        require(e.set_animal_traits({.mobile = !fixed, .held_motion = fixed && !floating, .floating = !fixed && floating}), "a loaded body");
+        const auto full = e.animal_health();
+        const BoundActor cow{id, e.uuid.high, e.uuid.low, level};
+        f.open(state);
+        StoredPlacement go{{56, 64, 8}, {56, 64, 8}, 0, false, {}, {}};
+        go.return_only = true;
+        go.operation = MoveActors{Vec3{56.5, y, 8.5}, {cow}};
+        try {
+            state = f.step({go});
+            const auto* moved = find(state, id);
+            if (!moved || std::abs(moved->position.y - y) > 1.) note_fault("the command did not move it", "");
+            state = f.step();
+            const auto* now = find(state, id);
+            if (!now || now->animal_health() != (y < -128 ? full - 4 : full)) note_fault("another health", "");
+            for (int i = 0; i < 40; ++i) state = f.step();
+        } catch (const std::exception& error) { note_fault(error.what(), "in a tick"); }
+    }
+}
+
+// Observed on both releases: a frame, painting or knot goes to the block that
+// holds the point and faces as before. Exhibits go to the point itself. All
+// of them count as standing on the ground from then on.
+CIRCUIT_TEST("the move command takes frames, paintings and exhibits along") {
+    for (auto game : games)
+        for (auto kind : {EntityKind::item_frame, EntityKind::glow_item_frame, EntityKind::painting, EntityKind::interaction,
+                          EntityKind::marker, EntityKind::item_display, EntityKind::block_display, EntityKind::text_display})
+            for (const Vec3 goal : {Vec3{54.3, 66.3, 8.6}, Vec3{56.5, 400., 8.5}, Vec3{56.5, -100., 8.5}}) {
+        Field f(game);
+        auto state = f.step({place({56, 64, 7}, blocks::stone())});
+        auto& e = put(state, kind);
+        const auto id = e.id;
+        if (e.hanging()) {
+            e.wall().object.cell = {56, 64, 8};
+            e.wall().object.face = Direction::south;
+            e.position = e.wall().object.center(kind == EntityKind::painting);
+        }
+        const auto from = e.position;
+        const bool hangs = e.hanging();
+        const BoundActor who{id, e.uuid.high, e.uuid.low, level};
+        f.open(state);
+        StoredPlacement go{{56, 64, 8}, {56, 64, 8}, 0, false, {}, {}};
+        go.return_only = true;
+        go.operation = MoveActors{goal, {who}};
+        state = f.saved_step({go});
+        const auto* now = find(state, id);
+        const auto to = block_of(goal);
+        require(now && now->on_ground, std::format("a {} stays", entity_kind_name(kind)));
+        require(now->position == (hangs ? Vec3{from.x + (to.x - 56), from.y + (to.y - 64), from.z} : goal),
+                std::format("a {} at {} {} {}", entity_kind_name(kind), now->position.x, now->position.y, now->position.z));
+        for (int i = 0; i < 110; ++i) state = f.step();
+        require((find(state, id) == nullptr) == hangs, std::format("without a wall a {} falls", entity_kind_name(kind)));
+    }
+}
+
+// The middle of a painting two blocks wide lies on the edge of its block, and
+// may so belong to the next column, which need not be loaded. No official
+// record covers that. Here the command is refused.
+CIRCUIT_TEST("a wide painting does not move into a column that is not loaded") {
+    for (auto game : games) {
+        Field f(game);
+        auto state = f.step({place({56, 64, 7}, blocks::stone())});
+        auto& e = put(state, EntityKind::painting);
+        const auto id = e.id;
+        auto& object = e.wall().object;
+        object.cell = {56, 64, 8};
+        object.face = Direction::south;
+        while (circuit::contracts::paintings[object.variant].width % 2) ++object.variant;
+        e.position = object.center(true);
+        const auto from = e.position;
+        const BoundActor who{id, e.uuid.high, e.uuid.low, level};
+        std::int32_t last = 3;
+        const auto loaded = [&](std::int32_t x) {
+            return std::ranges::any_of(state.overworld().chunks, [&](const auto& c) { return c.pos == ChunkPos{x, 0}; });
+        };
+        while (loaded(last + 1)) ++last;
+        const double edge = last * 16 + 15.5;
+        f.open(state);
+        StoredPlacement go{{56, 64, 8}, {56, 64, 8}, 0, false, {}, {}};
+        go.return_only = true;
+        go.operation = MoveActors{Vec3{edge, 66, 8.5}, {who}};
+        state = f.saved_step({go});
+        require(find(state, id) && find(state, id)->position == from, "it stays where it hung");
+        go.operation = MoveActors{Vec3{edge - 1, 66, 8.5}, {who}};
+        state = f.saved_step({go});
+        require(find(state, id) && find(state, id)->position.x == edge - .5, "one block before it fits");
+        for (int i = 0; i < 12; ++i) {
+            go.operation = SpreadPlayers{static_cast<float>(edge), 8.5f, 0.f, 1.f, {}, false, {who}};
+            state = f.saved_step({go});
+            require(find(state, id) != nullptr, "spreading keeps it in the loaded part");
+        }
+    }
+}
+
+// An official world may hold a drop chance of -0. The two families of gear
+// record disagree about it.
+CIRCUIT_TEST("a piglin with a drop chance of minus zero can turn into a zombified piglin") {
+    for (auto game : games) {
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone())});
+        auto& m = put(state, EntityKind::piglin).mob();
+        m.persistent = true;
+        auto& profile = m.edit_equipped().profile;
+        profile.gear[0] = {items::golden_sword, 1};
+        profile.drop[0] = -0.f;
+        std::get<NetherData>(profile.data).overworld = 299;
+        f.open(state);
+        for (int i = 0; i < 3; ++i) state = f.saved_step();
+        const auto& all = state.level(level).entities;
+        require(std::ranges::contains(all, EntityKind::zombified_piglin, &Entity::kind) &&
+                !std::ranges::contains(all, EntityKind::piglin, &Entity::kind), "it has turned");
+    }
+}
+
+// Without game data nobody knows the effect on the tipped arrow of a stray
+// or a bogged. The arrow is left out; the death itself still has to work.
+CIRCUIT_TEST("archers that a player wounded die in lava without game data") {
+    for (auto game : games) for (auto kind : {EntityKind::stray, EntityKind::bogged}) {
+        Field f(game);
+        std::vector<CommandBody> floor{SetGameRule{"doMobLoot", 1}};
+        for (int x = 52; x < 62; ++x) for (int z = 6; z < 11; ++z) {
+            floor.push_back(place({x, 63, z}, blocks::stone()));
+            floor.push_back(place({x, 64, z}, part(f, "lava")));
+        }
+        auto state = f.step(std::move(floor));
+        for (int x = 53; x < 61; ++x) for (int z = 7; z < 10; ++z) {
+            put(state, kind, {x + .5, 64., z + .5});
+            auto& body = state.level(level).entities.back().undead();
+            body.no_ai = true;
+            body.health = 1;
+            body.player_credit = 100;
+        }
+        f.open(state);
+        bool credited = false;
+        for (int i = 0; i < 3; ++i) {
+            state = f.saved_step();
+            credited |= std::ranges::contains(state.level(level).entities, EntityKind::experience_orb, &Entity::kind);
+        }
+        require(std::ranges::none_of(state.level(level).entities, [&](const Entity& e) {
+            return e.kind == kind && e.undead().health > 0;
+        }), "all of them died");
+        require(credited, "and a player was given the credit");
+    }
+}
+
+CIRCUIT_TEST("a saved raider keeps the pause between its shots") {
+    for (auto game : games) for (auto kind : {EntityKind::pillager, EntityKind::illusioner}) {
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone())});
+        const auto id = put(state, kind, {56.5, 64., 8.5}).id;
+        auto& m = state.level(level).entities.back().mob();
+        m.no_ai = true;
+        m.edit_equipped().shot_delay = 17;
+        f.open(state);
+        state = f.saved_step();
+        const auto* now = find(state, id);
+        require(now && now->hostile_mob().health > 0, "the raider is there");
+    }
+}
+
+// Observed on both releases with stone and slime, and with TNT two blocks
+// away: neither position changes.
+CIRCUIT_TEST("pistons leave lightning and ominous item spawners in place, and blasts lightning and wind charges") {
+    for (auto game : games) for (const std::string_view load : {"stone", "slime_block"}) for (const bool bolt : {true, false}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 52; x < 62; ++x) for (int z = 6; z < 11; ++z) floor.push_back(place({x, 63, z}, part(f, "obsidian")));
+        floor.push_back(place({54, 64, 8}, blocks::piston(Direction::east)));
+        floor.push_back(place({55, 64, 8}, part(f, load)));
+        f.step(std::move(floor));
+        constexpr Vec3 at{56.3, 64., 8.5};
+        SummonEntity body{bolt ? "minecraft:lightning_bolt" : "minecraft:ominous_item_spawner", at, {}};
+        if (!bolt) {
+            auto& egg = body.ominous_item.emplace();
+            egg.item = {items::stone, 1};
+            egg.after = 200;
+        }
+        f.step({place({54, 64, 7}, blocks::redstone_block()), std::move(body)});
+        for (int i = 0; i < 4; ++i) {
+            const auto state = f.saved_step();
+            for (const auto& e : state.level(level).entities)
+                if (e.kind == EntityKind::lightning_bolt || e.kind == EntityKind::ominous_item_spawner)
+                    require(e.position == at && e.velocity == Vec3{}, "pistons move neither");
+        }
+    }
+    for (auto game : games) for (const std::string_view type : {"minecraft:lightning_bolt", "minecraft:wind_charge"})
+        for (const bool wind : {false, true}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 52; x < 62; ++x) for (int z = 6; z < 11; ++z) floor.push_back(place({x, 63, z}, part(f, "obsidian")));
+        f.step(std::move(floor));
+        constexpr Vec3 at{56.5, 64., 8.5};
+        SummonEntity body{std::string(type), at, {}};
+        if (type.ends_with("charge")) body.projectile.emplace().directional.emplace().acceleration = 0.;
+        SummonEntity blast{"minecraft:tnt", {58.5, 64., 8.5}, {}, 2};
+        if (wind) {
+            blast = {"minecraft:wind_charge", {58.5, 64.2, 8.5}, {0., -.5, 0.}};
+            blast.projectile.emplace().directional.emplace().acceleration = 0.;
+        }
+        f.step({std::move(body), std::move(blast)});
+        for (int i = 0; i < 4; ++i) {
+            const auto state = f.saved_step();
+            for (const auto& e : state.level(level).entities)
+                if (entity_kind_name(e.kind) == type && e.position == at)
+                    require(e.velocity == Vec3{}, std::string(type) + " takes no push");
+        }
+    }
+}
+
 CIRCUIT_TEST("many blasts in one tick keep a speed that a saved world accepts") {
     for (auto game : games) {
         Field f(game);
