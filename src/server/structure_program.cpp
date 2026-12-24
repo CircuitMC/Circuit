@@ -705,6 +705,7 @@ public:
         biome_map_ = biomes;
     }
     contracts::WorldShape generated() const noexcept override { return generated_; }
+    gameplay::BiomeField::Handle biomes() const noexcept override { return terrain() ? terrain()->biomes() : nullptr; }
 
     Result place_start(std::string_view id, ChunkPos pos, const Live& live, const data::DataPacks& packs) const override {
         using enum gameplay::GenerationFailure;
@@ -737,7 +738,8 @@ public:
         // The official servers lay the pieces out from the seed and the column,
         // the same on every run, and farther than any structure of their packs.
         root.max_distance = 128;
-        root.target = {request.target, request.pos};
+        // Every start piece has a ground level one above its lowest layer.
+        root.target = {request.target, request.pos.relative(contracts::Direction::down)};
         const auto pos = contracts::chunk_of(request.pos);
         auto remaining = allowance_;
         auto random = StructureLayout::start_random(this->layout().seed(), pos);
