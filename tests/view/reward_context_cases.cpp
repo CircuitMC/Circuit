@@ -58,8 +58,10 @@ CIRCUIT_TEST("a loot table reads the scores of the player it is for") {
         for (int i = 0; i < 3; ++i) h.tick();
         const auto diamonds = [&] {
             int n = 0;
-            for (const auto& stack : h.engine->player(player)->slots)
-                if (!stack.empty() && stack.item == gameplay::items::by_name("minecraft:diamond")) n += stack.count;
+            const auto owner = h.engine->player(player);
+            const auto diamond = gameplay::items::by_name("minecraft:diamond");
+            for (const auto& stack : owner->slots)
+                if (!stack.empty() && stack.item == diamond) n += stack.count;
             return n;
         };
         const auto run = [&](std::string_view command) {
