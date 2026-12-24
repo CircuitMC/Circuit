@@ -48,13 +48,19 @@ CIRCUIT_TEST("an animal that does not walk is saved in every dimension that a co
     for (const auto& [species, kind, data] : {
              Sample{"pig", EntityKind::pig, "NoAI:1b,NoGravity:1b"}, {"cow", EntityKind::cow, "NoAI:1b,NoGravity:1b"},
              {"sheep", EntityKind::sheep, "NoAI:1b,NoGravity:1b"}, {"chicken", EntityKind::chicken, "NoAI:1b,NoGravity:1b"},
-             {"cow", EntityKind::cow, "NoAI:0b,NoGravity:1b,PersistenceRequired:1b,attributes:[{id:'minecraft:movement_speed',base:0d}]"},
-             {"sheep", EntityKind::sheep, "NoAI:0b,NoGravity:1b,PersistenceRequired:1b,Color:0b,Sheared:0b,"
-                                          "attributes:[{id:'minecraft:movement_speed',base:0d}]"},
-             {"chicken", EntityKind::chicken, "NoAI:0b,NoGravity:1b,PersistenceRequired:1b,EggLayTime:6800,"
-                                              "attributes:[{id:'minecraft:movement_speed',base:0d}]"}})
+             {"pig", EntityKind::pig, ""}, {"cow", EntityKind::cow, ""}, {"sheep", EntityKind::sheep, ""}, {"chicken", EntityKind::chicken, ""}})
         on_both([&](World& w, bool) {
-            w(std::format("summon {} 8 70 8 {{{}}}", species, data));
+            if (data.empty()) {
+                // With AI and a speed of zero, as local commands create them.
+                circuit::contracts::SpawnAnimal still{
+                    .species = kind == EntityKind::pig ? AnimalSpecies::pig : kind == EntityKind::cow ? AnimalSpecies::cow :
+                        kind == EntityKind::sheep ? AnimalSpecies::sheep : AnimalSpecies::chicken,
+                    .position = {8.5, 70, 8.5}};
+                (kind == EntityKind::cow ? still.controlled_cow : still.controlled_livestock) = true;
+                if (kind == EntityKind::chicken) still.egg_lay_time = 6800;
+                w.step({still});
+                w.kept(species);
+            } else w(std::format("summon {} 8 70 8 {{{}}}", species, data));
             require(w.count(DimensionId::overworld, kind) == 1, std::format("{} with {} appears", species, data));
             for (const auto& [name, level] : {std::pair{"the_nether", DimensionId::the_nether}, {"the_end", DimensionId::the_end},
                                              {"overworld", DimensionId::overworld}}) {
