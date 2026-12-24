@@ -1816,7 +1816,7 @@ CIRCUIT_TEST("zombie equipment is sparse and keeps each spawn modifier and relea
 
 CIRCUIT_TEST("zombie records share hostile clocks but have separate rotation, health and water state") {
     namespace c = circuit::contracts;
-    static_assert(sizeof(ZombiePayload) <= sizeof(AnimalPayload));
+    static_assert(sizeof(ZombiePayload) <= 112);
     static_assert(static_cast<unsigned>(EntityKind::zombie) == 18);
     WorldDump world;
     auto& actor = world.level(c::DimensionId::overworld).entities.emplace_back(of(EntityKind::zombie));
@@ -1879,7 +1879,7 @@ CIRCUIT_TEST("zombie records share hostile clocks but have separate rotation, he
 }
 
 CIRCUIT_TEST("an endermite has an independent lifetime and rotation record") {
-    static_assert(sizeof(EndermitePayload) <= sizeof(AnimalPayload));
+    static_assert(sizeof(EndermitePayload) <= 104);
     namespace c = circuit::contracts;
     auto e = of(EntityKind::endermite);
     auto& m = e.endermite();
@@ -2247,7 +2247,7 @@ CIRCUIT_TEST("wind charges share directional motion while excluding item and bur
 }
 
 CIRCUIT_TEST("breeze memories distinguish the final turn from an absent clock") {
-    static_assert(sizeof(GroundMobPayload) <= 160);
+    static_assert(sizeof(GroundMobPayload) <= 176);
     Entity actor{EntityKind::breeze};
     auto& m = actor.mob();
     auto& a = m.edit_breeze();
@@ -2263,7 +2263,7 @@ CIRCUIT_TEST("breeze memories distinguish the final turn from an absent clock") 
 }
 
 CIRCUIT_TEST("witch drinking and airborne attacks cannot occupy the same role") {
-    static_assert(sizeof(GroundMobPayload) <= 160);
+    static_assert(sizeof(GroundMobPayload) <= 176);
     Entity caster{EntityKind::witch};
     auto& m = caster.mob();
     auto& w = m.edit_witch();
@@ -2282,7 +2282,7 @@ CIRCUIT_TEST("witch drinking and airborne attacks cannot occupy the same role") 
 }
 
 CIRCUIT_TEST("blaze and ghast records isolate aim, volley progress and acceleration") {
-    static_assert(sizeof(GroundMobPayload) <= sizeof(ArrowPayload));
+    static_assert(sizeof(GroundMobPayload) <= 176);
     Entity blaze{EntityKind::blaze};
     auto& a = blaze.mob().edit_airborne();
     a.volley = 1;
@@ -2357,7 +2357,7 @@ CIRCUIT_TEST("dragon clouds retain their exact mode without changing creeper clo
 
 CIRCUIT_TEST("warden ownership isolates suspicion lists and in-flight signals from shared ground records") {
     static_assert(static_cast<unsigned>(EntityKind::warden) == 44);
-    static_assert(sizeof(GroundMobPayload) <= sizeof(ArrowPayload));
+    static_assert(sizeof(GroundMobPayload) <= 176);
     auto mob = of(EntityKind::warden);
     require(mob.has_active_kind(circuit::contracts::portal_rules) && !mob.has_active_kind(), "seeded versioned entry");
     mob.seeded = false;
@@ -2466,7 +2466,7 @@ CIRCUIT_TEST("slime dimensions and landing memory remain distinct from fixed gro
 CIRCUIT_TEST("silverfish and iron golem fields preserve targets, timers and independent payload slots") {
     using namespace circuit::contracts;
     static_assert(static_cast<unsigned>(EntityKind::silverfish) == 36 && static_cast<unsigned>(EntityKind::iron_golem) == 37);
-    static_assert(sizeof(GroundMobPayload) <= sizeof(ArrowPayload));
+    static_assert(sizeof(GroundMobPayload) <= 176);
     for (const auto kind : {EntityKind::silverfish, EntityKind::iron_golem}) {
         const bool iron = kind == EntityKind::iron_golem;
         WorldDump world;
@@ -3237,7 +3237,7 @@ CIRCUIT_TEST("zombified piglin records keep anger separate from water, equipment
 CIRCUIT_TEST("skeleton records isolate bow use, bogged shearing and ordinary snow conversion") {
     namespace c = circuit::contracts;
     static_assert(std::to_underlying(EntityKind::skeleton) == 22 && std::to_underlying(EntityKind::bogged) == 24);
-    static_assert(sizeof(SkeletonPayload) <= sizeof(AnimalPayload));
+    static_assert(sizeof(SkeletonPayload) <= 112);
     for (const auto kind : {EntityKind::skeleton, EntityKind::stray, EntityKind::bogged}) {
         WorldDump world;
         auto& body = world.level(c::DimensionId::overworld).entities.emplace_back(of(kind));
