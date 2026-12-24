@@ -466,7 +466,7 @@ void on_removed(RuleContext& ctx, BlockPos pos, BlockState previous) {
 
 void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, BlockState cause) {
     const auto s = ctx.block(target);
-    if (ctx.bundle().rules->id == contracts::portal_rules && from.y < target.y && nests::pending(s)) {
+    if (ctx.bundle().rules->id == contracts::portal_rules && nests::pending(s)) {
         nests::neighbor(ctx, target, s);
         return;
     }

@@ -58,7 +58,7 @@ bool stands_on(BlockState s, BlockState below, std::string_view release) {
 
 bool sea_ground(BlockState below) {
     const auto state = physics::registry_state_of(below);
-    return name_of(below) != "magma_block" && state
+    return name_of(below) != "magma_block" && !is_leaves(below) && state
         && (face_sturdy(below, Direction::up) || registry::face_covered(*state, Direction::up));
 }
 

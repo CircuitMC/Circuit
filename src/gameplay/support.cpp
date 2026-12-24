@@ -435,7 +435,8 @@ void support_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Directio
     }
     // Pale hanging moss is the tip when no moss hangs under it.
     if (need_of(s) == Need::hanging_moss) {
-        if (d == Direction::up) check_support_later(ctx, pos, s);
+        // vine_hosts_more: moss that hangs on nothing goes after any update.
+        if (d == Direction::up || growth::live(ctx)) check_support_later(ctx, pos, s);
         if (d == Direction::down) {
             const auto tip = same_block(ctx.block(pos.relative(d)), s) ? "false" : "true";
             if (value_of(s, "tip") != tip) {
