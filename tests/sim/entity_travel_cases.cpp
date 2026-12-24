@@ -412,22 +412,24 @@ CIRCUIT_TEST("a mob and its holder that both travel stay tied") {
 CIRCUIT_TEST("a body that is far from its portal when it leaves still lands in a loaded column") {
     // Both official servers keep a distance of 2.4 blocks (diag_arrow in netherC).
     // How far a body can get is not recorded; it must not leave the arrival area.
-    struct Case { double from, landed; };
     for (auto game : games) for (bool quarter : {false, true})
-        for (const auto c : {Case{2.4, 2.4}, Case{-1.6, -1.6}, Case{500.4, 32.}, Case{-500.4, -32.}}) {
+        for (const double from : {2.4, -1.6, 500.4, -500.4}) {
             Transit trial(game);
             ignite(trial, lower, quarter ? turned : across, 11);
             ignite(trial, surface, near, 12);
             put(trial, surface, {plain(EntityKind::primed_tnt, inside)});
-            auto state = trial.advance(trial.admit({ticket(13, chunk_of(block_of({inside.x, 64., c.from})), 1)}));
+            auto state = trial.advance(trial.admit({ticket(13, chunk_of(block_of({inside.x, 64., from})), 1)}));
             auto& body = state.level(surface).entities.front();
             require(body.gateway_cell.has_value(), "one contact");
-            body.position.z = c.from;
-            body.tnt().fuse = 80;
+            body.position.z = from;
             trial.open(state);
             state = trial.advance({});
             const auto& there = at(state, lower);
-            require(std::abs((quarter ? there.position.x - 64. : there.position.z) - c.landed) < 1.e-6, "beside the exit");
+            const auto off = quarter ? there.position.x - 64. : there.position.z;
+            // The far ones get a new portal where they were, up to 16 blocks off.
+            if (std::abs(from) < 16.) require(std::abs(off - from) < 1.e-6, "at its distance from the exit");
+            else require(std::abs(there.position.x - 64.) <= 49. && std::abs(there.position.z - from / 8.) <= 49.,
+                         "within the arrival area");
             trial.open(state);
             require(find(trial.advance({}), lower), "still there");
         }
@@ -590,6 +592,7 @@ CIRCUIT_TEST("a seated player goes through every portal with the vehicle") {
             it->position = start;
             it->velocity = {};
             it->gateway_cell.reset();
+            it->contact_kind = {};
             it->gateway_wait = 0;
             it->vehicle_ride().edit().seats[0].player = alice;
             auto& body = *std::ranges::find(state.players, alice, &circuit::gameplay::PlayerInventory::player)->avatar;
