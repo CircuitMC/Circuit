@@ -13,7 +13,7 @@
 namespace {
 using namespace circuit::test;
 namespace rt = circuit::runtime;
-namespace cage = circuit::contracts::cage;
+namespace cage_plan = circuit::contracts::cage_plan;
 constexpr auto level = DimensionId::overworld;
 constexpr BlockPos pos{8, -62, 8};
 
@@ -57,22 +57,22 @@ struct Yard {
     }
 };
 
-cage::Candidate named(std::string id) {
-    cage::Candidate c;
+cage_plan::Candidate named(std::string id) {
+    cage_plan::Candidate c;
     c.creature.id = std::move(id);
     return c;
 }
 
-SetBlock spawner(cage::Plan plan, EntityKind kind) {
+SetBlock spawner(cage_plan::Plan plan, EntityKind kind) {
     PassiveSpawner clock{AnimalSpecies::cow, 1, 1, 1, 4, 64, 32, 4};
     require(circuit::gameplay::set_spawner_target(clock, kind), "known target");
-    return {pos, registry_block("spawner").raw(), {}, true, clock, {}, {}, {}, {}, {}, cage::Record(std::move(plan))};
+    return {pos, registry_block("spawner").raw(), {}, true, clock, {}, {}, {}, {}, {}, cage_plan::Record(std::move(plan))};
 }
 
 CIRCUIT_TEST("a spawner draws the creature of each next pulse by weight") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Yard yard(game);
-        const cage::Plan plan{named("minecraft:cow"), {{named("minecraft:pig"), 1}, {named("minecraft:sheep"), 3}}};
+        const cage_plan::Plan plan{named("minecraft:cow"), {{named("minecraft:pig"), 1}, {named("minecraft:sheep"), 3}}};
         yard.step({spawner(plan, EntityKind::cow)});
         std::map<EntityKind, int> pulses;
         std::optional<EntityKind> first;
@@ -96,7 +96,7 @@ CIRCUIT_TEST("a spawner draws the creature of each next pulse by weight") {
 CIRCUIT_TEST("a spawner without SpawnData draws before its first pulse") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Yard yard(game);
-        const cage::Plan plan{{}, {{named("minecraft:pig"), 1}, {named("minecraft:sheep"), 1000000}}};
+        const cage_plan::Plan plan{{}, {{named("minecraft:pig"), 1}, {named("minecraft:sheep"), 1000000}}};
         const auto placed = yard.step({spawner(plan, EntityKind::pig)});
         require(!placed.level(level).block_entities.at(0).second.plan->drawn(), "nothing drawn at placement");
         std::vector<Entity> group;
@@ -108,7 +108,7 @@ CIRCUIT_TEST("a spawner without SpawnData draws before its first pulse") {
 CIRCUIT_TEST("light rules and data of a candidate replace the usual ones") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         auto zombie = named("minecraft:zombie");
-        const auto births = [&](const cage::Candidate& c) {
+        const auto births = [&](const cage_plan::Candidate& c) {
             Yard yard(game);
             yard.step({spawner({c, {{c, 1}}}, EntityKind::zombie)});
             std::vector<Entity> out;
@@ -116,11 +116,11 @@ CIRCUIT_TEST("light rules and data of a candidate replace the usual ones") {
             return out;
         };
         require(births(zombie).empty(), "no zombie at noon");
-        zombie.light = cage::LightRule{};
+        zombie.light = cage_plan::LightRule{};
         require(!births(zombie).empty(), "any light will do");
-        zombie.light = cage::LightRule{0, 15, 0, 14};
+        zombie.light = cage_plan::LightRule{0, 15, 0, 14};
         require(births(zombie).empty(), "not under the open sky");
-        zombie.light = cage::LightRule{};
+        zombie.light = cage_plan::LightRule{};
         zombie.creature.no_ai = zombie.creature.persistent = zombie.creature.baby = true;
         zombie.creature.position = Vec3{11.5, -60., 11.5};
         const auto group = births(zombie);

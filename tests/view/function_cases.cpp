@@ -214,7 +214,7 @@ CIRCUIT_TEST("configured spawners require a complete single-species command in v
                 mixed->plan->current.creature.id == "minecraft:cow" && mixed->plan->potentials.size() == 2, "candidates and defaults");
         const auto& last = mixed->plan->potentials[1];
         require(last.weight == 3 && last.data.creature.baby && last.data.creature.no_ai &&
-                last.data.light == contracts::cage::LightRule{0, 7, 2, 9}, "data and light of a candidate");
+                last.data.light == contracts::cage_plan::LightRule{0, 7, 2, 9}, "data and light of a candidate");
         const auto open = plan(R"(setblock 14 -59 6 spawner{SpawnPotentials:[{weight:1,data:{entity:{id:pig}}}]})");
         require(open && open->plan && !open->plan->drawn() && open->spawner->species == AnimalSpecies::pig, "drawn at the first pulse");
         for (const auto* bad : {"{SpawnPotentials:[]}", "{SpawnPotentials:[{weight:0,data:{entity:{id:pig}}}]}",

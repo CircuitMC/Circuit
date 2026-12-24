@@ -162,10 +162,10 @@ public:
         at_ += size;
         return true;
     }
-    bool read_plan(cage::Record& value) {
+    bool read_plan(cage_plan::Record& value) {
         std::uint32_t size{};
         if (!get(size) || size > trial::max_payload || size > in_.size() - at_) return false;
-        auto decoded = cage::decode(in_.subspan(at_, size));
+        auto decoded = cage_plan::decode(in_.subspan(at_, size));
         if (!decoded) return false;
         value = std::move(*decoded);
         at_ += size;
@@ -1275,7 +1275,7 @@ void encode_command(Writer& w, const Command& c) {
             if (body.expected_generation) w.put(body.expected_generation->value);
             if (body.spawner) encode_spawner(w, *body.spawner);
             if (body.plan) {
-                const auto payload = cage::encode(body.plan);
+                const auto payload = cage_plan::encode(body.plan);
                 w.put(static_cast<std::uint32_t>(payload.size()));
                 w.raw(payload);
             }

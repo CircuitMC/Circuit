@@ -88,7 +88,7 @@ std::optional<Hand> current(RuleContext& ctx, PlayerKey player, std::uint8_t slo
 }
 
 bool can_add(RuleContext& ctx, contracts::Vec3 feet) {
-    return contracts::within_border(feet) && ctx.world().contains_position_y(feet.y) &&
+    return contracts::within_border(feet) && entity_level(ctx, feet.y) &&
            ctx.chunk_generation(contracts::chunk_of(contracts::block_of(feet))) &&
            ctx.final_ids() && ctx.can_spawn_linked(1);
 }

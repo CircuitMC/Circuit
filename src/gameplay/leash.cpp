@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "leash.hpp"
+#include "entity_travel.hpp"
 #include "internal.hpp"
 #include "item_wear.hpp"
+#include <circuit/gameplay/actor_action.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/player.hpp>
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <numbers>
 #include <limits>
 
@@ -69,6 +72,16 @@ std::optional<Holder> resolve(RuleContext& ctx, const Leash& link) {
     return {};
 }
 
+// A player who visits another level keeps hold of what stays behind.
+bool elsewhere(RuleContext& ctx, const Leash& link) {
+    if (link.fence) return false;
+    const PlayerKey key{link.holder.high, link.holder.low};
+    const auto* player = ctx.peek_player(key);
+    if (!player || !player->avatar || player->avatar->dimension == ctx.dimension()) return false;
+    const CommandActorLevel other(ctx, player->avatar->dimension);
+    return ctx.presence_of(key).has_value();
+}
+
 bool in_range(const Entity& e, const Holder& holder, bool current) {
     if (!current) return square(subtract(e.position, holder.feet)) <= 100.;
     const auto max = limit(e.kind);
@@ -106,6 +119,12 @@ void install(RuleContext& ctx, EntityId id, Leash link) {
     changed(ctx, body);
 }
 
+void drop_lead(RuleContext& ctx, Vec3 p) {
+    const auto x = ctx.random_double() * .2 - .1;
+    const auto z = ctx.random_double() * .2 - .1;
+    spawn_dropped(ctx, block_of(p), p, {x, .2, z}, {items::lead, 1}, 10);
+}
+
 void detach(RuleContext& ctx, EntityId id, bool drop, bool removing = false) {
     auto* e = ctx.entity(id);
     if (!e || !e->leash()) return;
@@ -117,10 +136,7 @@ void detach(RuleContext& ctx, EntityId id, bool drop, bool removing = false) {
         h.home = {};
     }
     if (!removing) changed(ctx, *e);
-    if (!drop) return;
-    const auto x = ctx.random_double() * .2 - .1;
-    const auto z = ctx.random_double() * .2 - .1;
-    spawn_dropped(ctx, block_of(p), p, {x, .2, z}, {items::lead, 1}, 10);
+    if (drop) drop_lead(ctx, p);
 }
 
 void cut(RuleContext& ctx, const Group& group, bool drop = true) {
@@ -333,21 +349,60 @@ void lose(RuleContext& ctx, EntityId id, bool drop) {
     detach(ctx, id, drop, true);
 }
 
+void carry(const Entity& from, Entity& to) {
+    if (from.leash() && !to.set_leash(*from.leash())) throw std::logic_error("invalid converted leash");
+}
+
+void duplicate(RuleContext& ctx, Vec3 at) { drop_lead(ctx, at); }
+
+void let_go(RuleContext& ctx, const Entity& holder) {
+    if (ctx.bundle().rules->id != portal_rules) return;
+    const bool drop = ctx.game_rule("doEntityDrops") != 0;
+    for (const auto held : attached(ctx, holder.position, holder.uuid)) {
+        if (!drop) {
+            detach(ctx, held, false);
+            continue;
+        }
+        auto link = *ctx.peek_entity(held)->leash();
+        link.missing = 100;
+        if (!ctx.entity(held)->set_leash(link)) throw std::logic_error("invalid orphaned leash");
+    }
+}
+
 void depart(RuleContext& ctx, EntityId id) {
     const auto* source = ctx.peek_entity(id);
     if (!source) return;
     // What it held lets go in its own next turn, unless it follows through
     // the same portal before that and finds the holder on the other side.
-    for (const auto held : attached(ctx, source->position, source->uuid)) {
+    // A passenger leaves together with its vehicle.
+    auto group = attached(ctx, source->position, source->uuid);
+    for (const auto rider : travel::riders(*source))
+        if (const auto* body = ctx.peek_entity(rider))
+            std::ranges::copy(attached(ctx, body->position, body->uuid), std::back_inserter(group));
+    const bool drop = ctx.game_rule("doEntityDrops") != 0;
+    for (const auto held : group) {
+        if (!drop && !ctx.peek_entity(held)->gateway_cell) {
+            detach(ctx, held, false);
+            continue;
+        }
         auto link = *ctx.peek_entity(held)->leash();
         link.missing = 100;
         if (!ctx.entity(held)->set_leash(link)) throw std::logic_error("invalid departing leash");
     }
-    if (const auto* own = ctx.peek_entity(id)->leash()) {
-        auto link = *own;
+    auto party = travel::riders(*ctx.peek_entity(id));
+    party.push_back(id);
+    for (const auto member : party) {
+        const auto* body = ctx.peek_entity(member);
+        if (!body || !body->leash()) continue;
+        auto link = *body->leash();
         link.missing = 0;
-        if (link.fence) link.fence_age = 102; // The knot stays behind.
-        if (!ctx.entity(id)->set_leash(link)) throw std::logic_error("invalid departing leash");
+        if (link.fence) {
+            // The knot stays behind, and its height may not exist in the
+            // other level. Any cell does for a lead that only has to drop.
+            link.fence = BlockPos{};
+            link.fence_age = 102;
+        }
+        if (!ctx.entity(member)->set_leash(link)) throw std::logic_error("invalid departing leash");
     }
 }
 
@@ -451,6 +506,8 @@ void advance(RuleContext& ctx, EntityId id) {
     auto link = *source->leash();
     const auto holder = resolve(ctx, link);
     if (!holder) {
+        // One that has just arrived itself waits like for any other holder.
+        if (!link.missing && !source->gateway_wait && elsewhere(ctx, link)) return;
         if (link.missing == 100) return detach(ctx, id, true);
         ++link.missing;
         if (!ctx.entity(id)->set_leash(link)) throw std::logic_error("invalid pending leash");

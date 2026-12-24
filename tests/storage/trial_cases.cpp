@@ -116,7 +116,7 @@ CIRCUIT_TEST("a raid keeps separate dimension ids, the original omen cell and ac
 }
 
 CIRCUIT_TEST("a spawner keeps its candidates under marker 297 and in replay tag 305") {
-    namespace cage = circuit::contracts::cage;
+    namespace cage_plan = circuit::contracts::cage_plan;
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         storage::Checkpoint c{game, std::string(portal_rules), 41, {}, {}};
         c.state.entity_namespace = circuit::entity::Uuid{14, 55};
@@ -134,15 +134,15 @@ CIRCUIT_TEST("a spawner keeps its candidates under marker 297 and in replay tag 
         level.block_entities = {{pos, box}};
         const auto plain = storage::encode_checkpoint(c);
         const auto digest_before = circuit::gameplay::digest(c.state);
-        cage::Plan plan;
+        cage_plan::Plan plan;
         plan.current.creature.id = "minecraft:cow";
-        plan.current.light = cage::LightRule{0, 7, 0, 15};
-        cage::Candidate zombie;
+        plan.current.light = cage_plan::LightRule{0, 7, 0, 15};
+        cage_plan::Candidate zombie;
         zombie.creature.id = "minecraft:zombie";
         zombie.creature.baby = zombie.creature.no_ai = true;
         plan.potentials = {{plan.current, 1}, {zombie, 3}};
         auto& cell = level.block_entities.front().second;
-        cell.plan = cage::Record(plan);
+        cell.plan = cage_plan::Record(plan);
         const auto bytes = storage::encode_checkpoint(c);
         require(bytes != plain && storage::decode_checkpoint(bytes) == c && circuit::gameplay::digest(c.state) != digest_before,
                 "exact candidates");
@@ -156,8 +156,8 @@ CIRCUIT_TEST("a spawner keeps its candidates under marker 297 and in replay tag 
         for (std::size_t n = 0; n < record.size(); ++n) require(!decode_tick_input(std::span(record).first(n)), "truncated record");
         require(supports_extensions(input.commands, portal_rules) && !supports_extensions(input.commands, player_rules), "v15 only");
 
-        const auto refused = [&](cage::Plan bad) {
-            cell.plan = cage::Record(std::move(bad));
+        const auto refused = [&](cage_plan::Plan bad) {
+            cell.plan = cage_plan::Record(std::move(bad));
             CommandQueue queue;
             auto body = set;
             body.plan = cell.plan;
@@ -171,7 +171,7 @@ CIRCUIT_TEST("a spawner keeps its candidates under marker 297 and in replay tag 
         bad.potentials[0].weight = 0;
         require(refused(bad), "weightless candidate");
         bad = plan;
-        bad.potentials[1].data.light = cage::LightRule{8, 7, 0, 15};
+        bad.potentials[1].data.light = cage_plan::LightRule{8, 7, 0, 15};
         require(refused(bad), "empty light range");
         bad = plan;
         bad.potentials.resize(circuit::contracts::trial::max_choices + 1, bad.potentials[0]);

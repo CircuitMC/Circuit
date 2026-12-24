@@ -18,8 +18,8 @@ using TrialWriteItem = std::function<std::optional<protocol::nbt::Tag>(const con
 
 // SpawnData and SpawnPotentials of an ordinary spawner. A single plain
 // creature leaves the plan empty; without SpawnData the first pulse draws.
-[[nodiscard]] bool read_spawner_plan(const protocol::nbt::Tag&, contracts::PassiveSpawner&, contracts::cage::Record&);
-[[nodiscard]] protocol::nbt::Tag spawner_candidate(const contracts::cage::Candidate&);
+[[nodiscard]] bool read_spawner_plan(const protocol::nbt::Tag&, contracts::PassiveSpawner&, contracts::cage_plan::Record&);
+[[nodiscard]] protocol::nbt::Tag spawner_candidate(const contracts::cage_plan::Candidate&);
 
 // A data query has the saved record, without the phase used for display.
 [[nodiscard]] std::optional<protocol::nbt::Tag> save_trial_cell(

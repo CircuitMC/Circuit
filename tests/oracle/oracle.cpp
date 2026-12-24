@@ -405,6 +405,7 @@ public:
         if (lv().level(contracts::chunk_of(contracts::block_of(position))) == ChunkLevel::unloaded)
             throw std::logic_error("oracle: relocation into an unloaded chunk");
         auto& e = lv().entities.at(id);
+        position.y = gameplay::entity_height(world(), position.y, e.rocket_ascent());
         gameplay::detail::order_mob(lv().presences, lv().section_occupants(), e, position);
         e.position = position;
     }
@@ -901,7 +902,7 @@ void Oracle::restore(const WorldDump& state) {
             if (!std::isfinite(e.fall_distance) || e.fall_distance < 0.0 || e.fall_distance > highest - lowest) bad("entity fall distance");
             if (const auto fault = entity_payload_fault(e)) bad(*fault);
             const auto owner = lv.chunks.find(contracts::chunk_of(contracts::block_of(e.position)));
-            if (animal_species(e.kind) && (owner == lv.chunks.end() || !circuit::gameplay::valid_animal_height(e, shape) || e.last_tick > time_))
+            if (animal_species(e.kind) && (owner == lv.chunks.end() || !circuit::gameplay::valid_animal_height(e, shape, bundle_.rules->id) || e.last_tick > time_))
                 bad("stationary animal host or tick");
             if (!e.supports_leash(bundle_, shape)) bad("unsupported leash");
             if (!e.supports_locator(bundle_)) bad("unsupported locator");

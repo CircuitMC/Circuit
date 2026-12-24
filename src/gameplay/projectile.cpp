@@ -198,7 +198,7 @@ void hatch(RuleContext& ctx, const Entity& egg, Vec3 impact, int face_axis) {
     if (face_axis == 0) feet.x -= sign(egg.velocity.x) * size.width / 2;
     if (face_axis == 1) feet.y -= sign(egg.velocity.y) * size.height / 2;
     if (face_axis == 2) feet.z -= sign(egg.velocity.z) * size.width / 2;
-    if (!contracts::within_border(feet) || !ctx.world().contains_position_y(feet.y) ||
+    if (!contracts::within_border(feet) || !entity_level(ctx, feet.y) ||
         !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(feet))) ||
         !ctx.final_ids() || !ctx.can_spawn_linked(count)) return;
     const auto& thrown = *egg.egg().thrown;

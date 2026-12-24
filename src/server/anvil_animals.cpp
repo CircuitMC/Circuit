@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "anvil_animals.hpp"
+#include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/items.hpp>
 #include "anvil_effects.hpp"
 #include <circuit/gameplay/animal_motion.hpp>
@@ -375,7 +376,7 @@ bool supported(const Entity& e, const VersionBundle& bundle, contracts::Dimensio
         !e.supports_animal_traits(bundle) || !e.supports_animal_variant(bundle) ||
         !e.supports_animal_attacker(bundle) ||
         !e.supports_animal_effect_profile(bundle) ||
-        !contracts::within_border(e.position) || !bundle.shape(level).contains_position_y(e.position.y) ||
+        !contracts::within_border(e.position) || !gameplay::entity_level(bundle, bundle.shape(level), e.position.y) ||
         !e.id.value || e.uuid == entity::Uuid{} || gameplay::entity_payload_fault(e)) return false;
     if (e.fall_distance > 131072. + bundle.shape(level).height + 4096. ||
         (bundle.protocol == 769 && e.fall_distance != static_cast<float>(e.fall_distance))) return false;
@@ -510,7 +511,7 @@ std::optional<Entity> read(const Tag& source, EntityKind species, entity::Uuid u
     if (!active(bundle, level) || (!mite && !gameplay::animal_species(species))) return {};
     const auto feet = vector(source.find("Pos"));
     const auto speed = vector(source.find("Motion"));
-    if (!feet || !contracts::within_border(*feet) || !bundle.shape(level).contains_position_y(feet->y) ||
+    if (!feet || !contracts::within_border(*feet) || !gameplay::entity_level(bundle, bundle.shape(level), feet->y) ||
         contracts::chunk_of(contracts::block_of(*feet)) != slot || !speed || !gameplay::valid_velocity(*speed)) return {};
     Entity e(species);
     e.assign_spawn_id(id);

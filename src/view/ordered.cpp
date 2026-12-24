@@ -1330,7 +1330,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const auto body = appearance(engine, spawn, at, velocity);
             if (!body || body->id.value != spawn.a || std::to_underlying(body->kind) != spawn.c ||
                 body->position != at || velocity != Vec3{} || body->velocity != velocity ||
-                !within_border(at) || !bundle_.shape(level).contains_position_y(at.y) || block_of(at) != pos)
+                !within_border(at) || !gameplay::entity_level(bundle_, bundle_.shape(level), at.y) || block_of(at) != pos)
                 throw std::logic_error("inconsistent spawn egg appearance");
             const auto species = gameplay::animal_species(body->kind);
             const PlayerKey key{e.b, e.c};

@@ -5,6 +5,7 @@
 #include <circuit/gameplay/entity_clock.hpp>
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <fstream>
 #include <sstream>
 
@@ -394,6 +395,35 @@ CIRCUIT_TEST("a lead parts when only one of its ends goes through a portal") {
     }
 }
 
+CIRCUIT_TEST("a passenger that leaves with its boat lets go of the mob it holds") {
+    // Both official servers drop the lead in the tick of the trip.
+    for (auto game : games) for (bool follows : {false, true}) for (bool drops : {true, false}) {
+        Transit trial(game);
+        trial.advance(trial.admit({SetGameRule{"doEntityDrops", drops}}));
+        ignite(trial, lower, across, 11);
+        ignite(trial, surface, near, 12);
+        auto boat = plain(EntityKind::boat, {512.9, 64., 0.5});
+        boat.on_ground = true;
+        auto guide = still_husk({512.9, 64.1875, 0.5}, 51), left = still_husk(follows ? Vec3{512.9, 64., 0.4} : Vec3{513.5, 64., 2.5}, 53);
+        guide.undead().no_gravity = false;
+        boat.boat().ride.edit().seats[0].creature = guide.id;
+        require(left.set_leash(Leash{.holder = guide.uuid}), "lead");
+        put(trial, surface, {boat, guide, left});
+        trial.advance({});
+        auto state = trial.advance({});
+        require(find(state, lower, 51), "the passenger has left");
+        const auto leads = [&](DimensionId where) {
+            return std::ranges::count_if(state.level(where).entities, [](const Entity& e) {
+                return e.kind == EntityKind::item && e.item().stack.item == items::lead;
+            });
+        };
+        if (follows) require(at(state, lower, 53).leash() && !leads(surface) && !leads(lower), "both went through");
+        else require(!at(state, surface, 53).leash() && leads(surface) == drops, "one free mob and its lead");
+        trial.open(state);
+        trial.advance({});
+    }
+}
+
 CIRCUIT_TEST("a mob and its holder that both travel stay tied") {
     for (auto game : games) {
         Transit trial(game);
@@ -433,6 +463,70 @@ CIRCUIT_TEST("a body that is far from its portal when it leaves still lands in a
             trial.open(state);
             require(find(trial.advance({}), lower), "still there");
         }
+}
+
+CIRCUIT_TEST("a knot below the floor of the Nether does not follow the mob it held") {
+    for (auto game : games) for (int height : {-30, 300}) for (bool seated : {false, true}) {
+        Transit trial(game);
+        const auto there = [](auto) { return lower; };
+        ignite(trial, lower, across, 11);
+        ignite(trial, surface, near, 12);
+        trial.advance(trial.admit({RemoveTicket{11}}, there));
+        auto husk = still_husk(inside);
+        require(husk.set_leash(Leash{.fence = BlockPos{515, height, 2}, .fence_age = 3}), "a lead");
+        auto boat = plain(EntityKind::boat, inside, 49);
+        auto list = seated ? std::vector{boat, husk} : std::vector{husk};
+        put(trial, surface, list);
+        auto state = trial.strict->dump();
+        // Neither the distance nor boarding cuts the lead before the trip.
+        for (auto& e : state.level(surface).entities) {
+            e.gateway_cell = block_of(inside);
+            e.contact_kind = PortalContactKind::nether;
+            if (seated && e.kind == EntityKind::boat) e.boat().ride.edit().seats[0].creature = husk.id;
+            if (seated && e.kind == EntityKind::husk) {
+                e.gateway_cell.reset();
+                e.contact_kind = {};
+                e.position = circuit::gameplay::detail::boats::seat_of(state.level(surface).entities.front(), e);
+            }
+        }
+        trial.open(state);
+        state = trial.advance({});
+        require(find(state, lower), "through the portal");
+        trial.open(state);
+        for (int i = 0; i < 3; ++i) trial.open(state = trial.advance({}));
+        require(!at(state, lower).leash() && std::ranges::count(state.level(lower).entities, EntityKind::item, &Entity::kind) == 1,
+                "one lead beside the mob");
+    }
+}
+
+CIRCUIT_TEST("a cow returns to a world spawn on the highest block") {
+    for (auto game : games) for (bool seated : {false, true}) {
+        Transit trial(game);
+        trial.config.overworld_spawn = {3, 319, 7};
+        put(trial, surface, {});
+        const auto there = [](auto) { return destination; };
+        trial.advance(trial.admit({ticket(2, {}, 1)}));
+        trial.advance(trial.admit({ticket(3, {}, 1)}, there));
+        trial.advance(trial.admit({place({3, 319, 7}, blocks::stone())}));
+        trial.advance(trial.admit({place(gate, registry_block("end_portal"))}, there));
+        Entity cow{EntityKind::cow};
+        cow.id = {50};
+        cow.uuid = {50, 7};
+        cow.seeded = true;
+        cow.animal().no_gravity = cow.animal().timers.no_ai = true;
+        cow.position = {0.5, 64.2, 0.5};
+        auto boat = plain(EntityKind::boat, cow.position, 49);
+        if (seated) {
+            boat.boat().ride.edit().seats[0].creature = cow.id;
+            cow.position = circuit::gameplay::detail::boats::seat_of(boat, cow);
+        }
+        put(trial, destination, seated ? std::vector{boat, cow} : std::vector{cow});
+        WorldDump state;
+        for (int i = 0; i < 3 && !find(state, surface); ++i) trial.open(state = trial.advance({}));
+        require(at(state, surface).position.y >= 319.5, "above the highest block");
+        for (int i = 0; i < 3; ++i) trial.open(state = trial.advance({}));
+        require(find(state, surface) && (!seated || at(state, surface, 49).vehicle_ride().read().seats[0].creature == cow.id), "and stays there");
+    }
 }
 
 CIRCUIT_TEST("a gateway takes each travelling kind with its own cooldown and keeps its motion") {

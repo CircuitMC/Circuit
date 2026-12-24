@@ -14,6 +14,6 @@ namespace circuit::gameplay::animal {
 // event. A successful attempt appends the actual body to this pulse.
 [[nodiscard]] bool place_caged_mob(RuleContext& ctx, EntityKind kind, Vec3 feet,
                                     std::vector<physics::Aabb>& occupied,
-                                    const contracts::cage::Candidate* candidate = nullptr);
+                                    const contracts::cage_plan::Candidate* candidate = nullptr);
 
 } // namespace circuit::gameplay::animal

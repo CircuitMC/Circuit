@@ -222,7 +222,7 @@ void place_passive(RuleContext& ctx, SpawnSite site, bool cage, bool baby) {
 }
 
 namespace {
-void draw_candidate(RuleContext& ctx, contracts::PassiveSpawner& cage, contracts::cage::Record* plan) {
+void draw_candidate(RuleContext& ctx, contracts::PassiveSpawner& cage, contracts::cage_plan::Record* plan) {
     if (!plan || !*plan || (*plan)->potentials.empty()) return;
     const auto& rows = (*plan)->potentials;
     std::int64_t total{};
@@ -234,11 +234,11 @@ void draw_candidate(RuleContext& ctx, contracts::PassiveSpawner& cage, contracts
     auto next = **plan;
     next.current = row->data;
     if (!set_spawner_target(cage, next.current.creature.id)) throw std::logic_error("unknown spawner candidate");
-    *plan = contracts::cage::Record(std::move(next));
+    *plan = contracts::cage_plan::Record(std::move(next));
 }
 
 void restart(RuleContext& ctx, BlockPos pos, contracts::PassiveSpawner& cage, EntityId cart,
-             contracts::cage::Record* plan = nullptr) {
+             contracts::cage_plan::Record* plan = nullptr) {
     const auto span = cage.max_delay - cage.min_delay;
     cage.delay = static_cast<std::int16_t>(cage.min_delay + (span ? ctx.random_int(span) : 0));
     // Recorded on both official servers (spawnerA): every pulse draws the
@@ -265,7 +265,7 @@ double cage_axis(RuleContext& ctx, int cell, int range) {
 
 namespace {
 // Light levels of a candidate replace the ground and light it needs otherwise.
-bool lit_site(RuleContext& ctx, SpawnSite site, std::span<const physics::Aabb> occupied, const contracts::cage::LightRule& rule) {
+bool lit_site(RuleContext& ctx, SpawnSite site, std::span<const physics::Aabb> occupied, const contracts::cage_plan::LightRule& rule) {
     const auto cell = block_of(site.feet);
     if (!contracts::within_border(site.feet) || !ctx.world().contains_y(cell.y) || !ctx.chunk_generation(chunk_of(cell)) ||
         !ctx.spawn_light_ready(chunk_of(cell))) return false;
@@ -277,7 +277,7 @@ bool lit_site(RuleContext& ctx, SpawnSite site, std::span<const physics::Aabb> o
 } // namespace
 
 static void cycle(RuleContext& ctx, BlockPos pos, contracts::PassiveSpawner& cage, EntityId cart,
-                  contracts::cage::Record* plan = nullptr) {
+                  contracts::cage_plan::Record* plan = nullptr) {
     const Vec3 center{pos.x + .5, pos.y + .5, pos.z + .5};
     if (cage.delay == -1) restart(ctx, pos, cage, cart, plan);
     if (cage.delay > 0) {
@@ -329,7 +329,7 @@ static void cycle(RuleContext& ctx, BlockPos pos, contracts::PassiveSpawner& cag
     }
 
     bool placed{};
-    const auto chosen = plan ? *plan : contracts::cage::Record{};
+    const auto chosen = plan ? *plan : contracts::cage_plan::Record{};
     const auto* candidate = chosen ? &chosen->current : nullptr;
     for (int i = 0; i < cage.count && nearby < cage.nearby; ++i) {
         auto x = cage_axis(ctx, pos.x, range);

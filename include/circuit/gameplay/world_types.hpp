@@ -145,7 +145,7 @@ struct BlockEntity {
     // opaque block entity from a previous history as this profile.
     std::optional<contracts::PassiveSpawner> spawner{};
     // The candidates of a spawner with more than one plain creature.
-    contracts::cage::Record plan{};
+    contracts::cage_plan::Record plan{};
     [[nodiscard]] bool valid_spawner() const;
     // Jukeboxes use one slot. An engaged clock distinguishes the
     // structured form from retained data on a legacy registry block.

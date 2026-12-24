@@ -326,7 +326,7 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
                     .i16(cage.count).i16(cage.nearby).i16(cage.activation_range).i16(cage.spawn_range);
                 if (format.spawner_plans) {
                     w.boolean(bool(be.plan));
-                    if (be.plan) w.prefixed_bytes(contracts::cage::encode(be.plan));
+                    if (be.plan) w.prefixed_bytes(contracts::cage_plan::encode(be.plan));
                 }
             } else w.u8(0);
         }
@@ -1967,7 +1967,7 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
             if (!contracts::within_border(e.position) ||
                 (e.kind == gameplay::EntityKind::item
                     ? e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0
-                    : !gameplay::valid_animal_height(e, shape)))
+                    : !gameplay::valid_animal_height(e, shape, c.rules_id)))
                 return std::unexpected("invalid hosted entity position");
             if (e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time))
                 return std::unexpected("invalid hosted entity tick");
@@ -4227,7 +4227,7 @@ bool decode_block_entities(BodyReader& b, gameplay::LevelDump& s) {
                     if (!b.get(b.r.u8(), planned) || planned > 1) return false;
                     if (planned) {
                         const auto bytes = b.r.prefixed_bytes(contracts::trial::max_payload);
-                        auto plan = bytes ? contracts::cage::decode(*bytes) : std::nullopt;
+                        auto plan = bytes ? contracts::cage_plan::decode(*bytes) : std::nullopt;
                         if (!plan) return false;
                         be.plan = std::move(*plan);
                     }

@@ -164,7 +164,7 @@ std::optional<Aim> aim_at(RuleContext& ctx, const Entity& actor, Vec3 target, do
     auto origin = actor.position;
     origin.y += eyes;
     origin.y -= .1f;
-    if (actor.uuid == entity::Uuid{} || !ctx.world().contains_position_y(origin.y) ||
+    if (actor.uuid == entity::Uuid{} || !entity_level(ctx, origin.y) ||
         !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(origin)))) return {};
     const double dx = target.x - origin.x;
     const double dz = target.z - origin.z;
@@ -763,7 +763,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
         // resident-chunk test or the relocation event below.
         e.on_ground = false;
         const Vec3 next{p.x + v.x, p.y + v.y, p.z + v.z};
-        if (contracts::within_border(next) && ctx.world().contains_position_y(next.y)) {
+        if (contracts::within_border(next) && entity_level(ctx, next.y)) {
             moved = v;
             p = next;
         } else v = {};

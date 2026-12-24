@@ -41,7 +41,8 @@ bool valid_inventory(const PlayerInventory& p) {
            std::ranges::all_of(p.drag_slots, [](auto slot) { return slot >= 0 && slot < 256; });
 }
 
-void validate_entity(const Entity& e, const contracts::WorldShape& shape, const WorldDump& state) {
+void validate_entity(const Entity& e, const contracts::WorldShape& shape, const WorldDump& state,
+                     std::string_view rules) {
     const auto floor = static_cast<double>(shape.min_y) - 131072;
     const auto ceiling = static_cast<double>(shape.min_y) + shape.height + 4096;
     const auto kind = static_cast<std::uint8_t>(e.kind);
@@ -50,7 +51,7 @@ void validate_entity(const Entity& e, const contracts::WorldShape& shape, const 
     if (e.returns && e.returns <= state.time) invalid("entity return");
     if (!contracts::within_border(e.position)) invalid("entity position");
     if (e.position.y < floor || e.position.y >= ceiling + e.rocket_ascent()) invalid("entity height");
-    if (gameplay::animal_species(e.kind) && (e.last_tick > state.time || !gameplay::valid_animal_height(e, shape)))
+    if (gameplay::animal_species(e.kind) && (e.last_tick > state.time || !gameplay::valid_animal_height(e, shape, rules)))
         invalid("stationary animal tick or position");
     if (!gameplay::valid_velocity(e.velocity)) invalid("entity velocity");
     if (e.piston_tick > state.time || !contracts::finite(e.piston_push) ||
@@ -332,7 +333,7 @@ void StrictWorld::restore(const WorldDump& state) {
             if (!present.insert(p.player).second) invalid("duplicate presence");
         }
         for (const auto& e : l.entities) {
-            validate_entity(e, shape, state);
+            validate_entity(e, shape, state, bundle().rules->id);
             if (!e.supports_leash(bundle(), shape)) invalid("unsupported leash");
             if (!e.supports_locator(bundle())) invalid("unsupported locator");
             if (!e.labels.values().empty() && !extended_players) invalid("command tags require v15");

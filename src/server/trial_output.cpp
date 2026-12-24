@@ -141,7 +141,7 @@ bool vault_data(Tag& out, const Vault& v, bool client, const TrialWriteItem& sav
 }
 } // namespace
 
-Tag spawner_candidate(const contracts::cage::Candidate& c) {
+Tag spawner_candidate(const contracts::cage_plan::Candidate& c) {
     auto t = mob_data(c.creature);
     if (!c.light) return t;
     // Both official servers leave out a limit that admits every level.

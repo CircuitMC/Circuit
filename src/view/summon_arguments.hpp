@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/gameplay/rules.hpp>
 #include <circuit/contracts/ids.hpp>
 #include <circuit/contracts/version.hpp>
 #include <charconv>
@@ -59,7 +60,7 @@ inline std::optional<Input> parse(const contracts::VersionBundle& bundle,
     if (arguments.size() < 4 || !contracts::valid_dimension(static_cast<std::uint8_t>(level))) return {};
     Input result{};
     const auto pos = position(arguments.first(3), source);
-    if (!pos || !contracts::within_border(*pos) || !bundle.shape(level).contains_position_y(pos->y)) return {};
+    if (!pos || !contracts::within_border(*pos) || !gameplay::entity_level(bundle, bundle.shape(level), pos->y)) return {};
     result.position = *pos;
     result.data = arguments[3];
     for (auto part : arguments.subspan(4)) {

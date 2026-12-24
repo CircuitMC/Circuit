@@ -159,7 +159,7 @@ std::optional<Record> decode(std::span<const std::byte> payload, bool vault) {
 }
 } // namespace circuit::contracts::trial
 
-namespace circuit::contracts::cage {
+namespace circuit::contracts::cage_plan {
 namespace {
 bool plan(auto& io, auto& p) {
     const auto candidate = [&](auto& c) {
@@ -187,4 +187,4 @@ std::optional<Record> decode(std::span<const std::byte> payload) {
     if (!plan(io, value) || !io.bytes.empty() || !value.valid()) return {};
     return Record(std::move(value));
 }
-} // namespace circuit::contracts::cage
+} // namespace circuit::contracts::cage_plan

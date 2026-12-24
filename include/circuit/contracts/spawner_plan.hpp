@@ -6,7 +6,7 @@
 // The creatures a spawner chooses from: what the 16 bytes of its clock and
 // target (PassiveSpawner) do not hold. A spawner of one plain creature has
 // no plan.
-namespace circuit::contracts::cage {
+namespace circuit::contracts::cage_plan {
 
 // Light levels that replace the usual rules for the place of a creature.
 struct LightRule {
@@ -56,4 +56,4 @@ public:
 [[nodiscard]] std::vector<std::byte> encode(const Record&);
 [[nodiscard]] std::optional<Record> decode(std::span<const std::byte>);
 
-} // namespace circuit::contracts::cage
+} // namespace circuit::contracts::cage_plan

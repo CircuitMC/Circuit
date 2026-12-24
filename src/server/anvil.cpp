@@ -1324,7 +1324,7 @@ std::expected<void, std::string> check_level_experiment(
 // The disk format includes both the selected entity and the weighted
 // alternatives. A cage without a plan has the same single entry in both
 // places. A payload with data that no candidate keeps is refused.
-Tag spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, const contracts::cage::Record& plan,
+Tag spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, const contracts::cage_plan::Record& plan,
                 const contracts::VersionBundle& bundle) {
     auto subject = Tag::compound();
     subject.set("id", Tag::string(std::string(gameplay::entity_kind_name(gameplay::spawner_kind(cage).value()))));
@@ -1364,7 +1364,7 @@ Tag spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, const contr
     return tag;
 }
 
-std::optional<contracts::PassiveSpawner> read_spawner(const Tag& be, BlockPos pos, contracts::cage::Record& plan,
+std::optional<contracts::PassiveSpawner> read_spawner(const Tag& be, BlockPos pos, contracts::cage_plan::Record& plan,
                                                       const contracts::VersionBundle& bundle, bool mobs) {
     contracts::PassiveSpawner cage;
     if (!read_spawner_plan(be, cage, plan) || ((cage.extended() || plan) && !mobs)) return {};

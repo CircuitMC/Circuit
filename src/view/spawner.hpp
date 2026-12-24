@@ -10,7 +10,7 @@ namespace circuit::view {
 
 // The next spawn entry, without the other candidates. Both the column and the later
 // block entity update use the same network compound, without save IDs.
-inline protocol::nbt::Tag spawner_data(const contracts::PassiveSpawner& cage, const contracts::cage::Record& plan = {}) {
+inline protocol::nbt::Tag spawner_data(const contracts::PassiveSpawner& cage, const contracts::cage_plan::Record& plan = {}) {
     if (!cage.valid()) throw std::logic_error("invalid spawner for display");
     const auto kind = gameplay::spawner_kind(cage).value();
     const auto* animal = gameplay::entity_descriptor(kind);

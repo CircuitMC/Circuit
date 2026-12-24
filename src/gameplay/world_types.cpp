@@ -1892,7 +1892,7 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(cage.min_delay); h.add(cage.max_delay); h.add(cage.count);
                 h.add(cage.nearby); h.add(cage.activation_range); h.add(cage.spawn_range);
                 if (be.plan) {
-                    const auto bytes = contracts::cage::encode(be.plan);
+                    const auto bytes = contracts::cage_plan::encode(be.plan);
                     h.add(0x706c616eULL); h.add(bytes.size());
                     for (auto byte : bytes) h.add(std::to_integer<std::uint8_t>(byte));
                 }

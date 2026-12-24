@@ -114,7 +114,7 @@ bool levels(const Tag* t, std::uint8_t& low, std::uint8_t& high) {
     return true;
 }
 
-bool candidate(const Tag& t, contracts::cage::Candidate& c) {
+bool candidate(const Tag& t, contracts::cage_plan::Candidate& c) {
     if (!potential(t, c.creature, true)) return false;
     const auto* rules = t.find("custom_spawn_rules");
     if (!rules) return true;
@@ -201,19 +201,19 @@ std::optional<contracts::trial::Config> read_trial_config(const Tag& body) {
     return out;
 }
 
-bool read_spawner_plan(const Tag& t, contracts::PassiveSpawner& cage, contracts::cage::Record& out) {
-    contracts::cage::Plan plan;
+bool read_spawner_plan(const Tag& t, contracts::PassiveSpawner& cage, contracts::cage_plan::Record& out) {
+    contracts::cage_plan::Plan plan;
     if (t.type() != TagType::compound) return false;
     if (const auto* data = t.find("SpawnData"); data && !candidate(*data, plan.current)) return false;
     if (!weights(t.find("SpawnPotentials"), plan.potentials, candidate) || !plan.valid()) return false;
     const auto& target = plan.drawn() ? plan.current : plan.potentials.front().data;
     const auto kind = gameplay::spawner_kind(target.creature.id);
     if (!kind || !gameplay::set_spawner_target(cage, *kind)) return false;
-    contracts::cage::Candidate plain;
+    contracts::cage_plan::Candidate plain;
     plain.creature.id = target.creature.id;
     const bool alone = target == plain && plan.drawn() && (plan.potentials.empty() ||
         (plan.potentials.size() == 1 && plan.potentials.front().weight == 1 && plan.potentials.front().data == plain));
-    out = alone ? contracts::cage::Record{} : contracts::cage::Record(std::move(plan));
+    out = alone ? contracts::cage_plan::Record{} : contracts::cage_plan::Record(std::move(plan));
     return true;
 }
 

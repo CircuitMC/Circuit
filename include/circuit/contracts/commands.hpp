@@ -61,7 +61,7 @@ struct SetBlock {
     Brushable treasure{}; // Extended tag 255, no active excavation.
     apiary::Record hive{}; // Extended tag 292.
     HeartRecord heart{}; // Extended tag 297.
-    cage::Record plan{}; // Extended tag 305, only with a spawner.
+    cage_plan::Record plan{}; // Extended tag 305, only with a spawner.
     bool operator==(const SetBlock&) const = default;
 };
 // Interaction with a block, as a player's use: toggles a lever, cycles a
@@ -899,7 +899,7 @@ struct CloseContainer {
 // enchantment that makes them vanish (the curse of vanishing), which are
 // gone. The crafting grids and the carried stack stay for the window's close
 // when the body goes (`CloseContainer` with `drop`; client/ench_curses).
-// Items dropped where no entity can exist, such as below the world, are lost.
+// Before v15, items dropped outside the build limits are lost.
 struct PlayerDeath {
     PlayerKey player;
     Vec3 position;
