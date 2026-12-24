@@ -89,6 +89,28 @@ CIRCUIT_TEST("the limit of chained neighbor updates cuts one change short") {
     }
 }
 
+CIRCUIT_TEST("a line of redstone keeps the recorded powers when small limits cut its updates short") {
+    // The powers at 0, 1, 6 and 12 blocks after the source came and went.
+    using Powers = std::array<int, 4>;
+    for (auto game : games)
+        for (const auto& [limit, expected] : {std::pair{0, Powers{}}, {1, Powers{}}, {2, Powers{}}, {14, Powers{11, 12, 0, 0}}, {-5, Powers{}}}) {
+            Host w(game, top);
+            std::vector<CommandBody> line;
+            for (int z = 2; z <= 14; ++z) line.push_back(place({4, 63, z}, blocks::stone()));
+            for (int z = 2; z <= 14; ++z) line.push_back(place({4, 64, z}, w.part("redstone_wire")));
+            line.insert(line.begin(), rules({.chain = limit}));
+            w.saved_step(std::move(line));
+            w.saved_step({place({4, 64, 1}, w.part("redstone_block"))});
+            for (int i = 0; i < 9; ++i) w.step();
+            auto state = w.saved_step({place({4, 64, 1}, blocks::air())});
+            for (int i = 0; i < 9; ++i) state = w.step();
+            Powers seen;
+            for (int i = 0; const int z : {2, 3, 8, 14})
+                seen[static_cast<std::size_t>(i++)] = static_cast<int>(state_at(state, {4, 64, z}, top).level());
+            require(seen == expected, std::format("limit {}: {} {} {} {}", limit, seen[0], seen[1], seen[2], seen[3]));
+        }
+}
+
 CIRCUIT_TEST("a hardcore world stays hard and returns the dead as spectators") {
     for (auto game : games) {
         Host w(game, top);

@@ -77,10 +77,10 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     listener.player_listing = listing;
     std::mt19937 listing_random(std::random_device{}());
     net::BoundedInbox inbox({.sessions = config.connections});
-    const auto difficulty = config.host_rules.hardcore ? contracts::max_difficulty : config.difficulty;
     net::Server server({{config.address, config.port}}, inbox, listener, true);
     auto out = server.outbox();
     world.start();
+    const auto difficulty = world.host_rules().hardcore ? contracts::max_difficulty : config.difficulty;
     // Only a started world may share its directory with these files.
     access->settle();
     if (properties) if (const auto status = properties->save(); !status) std::cerr << status.error() << '\n';
@@ -127,7 +127,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         .spawn_angle = world.spawn_angle(),
         .command_help = menu.help,
         .force_game_mode = config.force_game_mode,
-        .host_rules = config.host_rules,
+        .host_rules = world.host_rules(),
         .verified_only = !config.offline,
         .chat_trust = chat_trust,
         .secure_chat = listener.secure_chat,

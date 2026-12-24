@@ -15,7 +15,7 @@ The console accepts `op`, `deop`, `kick`, `ban`, `ban-ip`, `banlist`, `pardon`, 
 - Entries without a usable `uuid` (with dashes) or name are dropped at the next start. A missing operator `level` counts as 0, one above 4 as 4.
 - A broken `ops.json` or `whitelist.json` is reported and starts as an empty list. A broken operator file is replaced by an empty one. A broken ban list stops the start, because an empty one would admit the banned.
 - `whitelist reload` with a broken file reports the error in the log and leaves the whitelist empty.
-- `usercache.json` remembers the last 1,000 names for a month each, so that commands find players who are offline. Circuit writes it with each save.
+- `usercache.json` remembers the last 1,000 names for a month each, so that commands find players who are offline. Circuit writes it with each save. With verified logins a name that is neither there nor on a list is unknown: Circuit does not ask the account service for it.
 
 With `enforce-whitelist`, everyone in play who is not on the whitelist leaves after `whitelist on`, `whitelist reload`, a successful `whitelist remove` or a successful `deop`. As on the official server, this includes operators, and the last three do it even while the whitelist is off. At login an operator does pass without an entry.
 
@@ -727,7 +727,7 @@ game-rule.spawnChunkRadius=1
 | `enforce-whitelist` | `false` | Remove connected players outside the [whitelist](#access-lists) |
 | `enable-status` | `true` | Answer requests of the server list |
 | `rate-limit` | `0` | Average packets per second above which a player is disconnected, zero disables the limit |
-| `hardcore`, `pvp`, `allow-nether` | `false`, `true`, `true` | [World rules](#official-serverproperties) of the operator, with v15 |
+| `hardcore`, `pvp`, `allow-nether` | `false`, `true`, `true` | [World rules](#official-serverproperties) of the operator, with v15. A saved world keeps its `hardcore`. |
 | `max-world-size`, `max-chained-neighbor-updates` | 29999984, 1000000 | Their limits, with v15 |
 | `spawn-protection` | `0` | Distance from the world spawn within which only operators change blocks |
 | `entity-broadcast-range-percentage` | `100` | Scale of the entity tracking distances, from 10 to 1000 |
@@ -765,7 +765,7 @@ As on the official server, a missing file is created with the defaults, and ever
 | `spawn-protection` | Only operators change blocks this near to the world spawn in the overworld, at any height. It is off while there are no operators. |
 | `entity-broadcast-range-percentage` | Scales the distance at which entities are sent, up to the view distance |
 | `enable-query`, `query.port` | As officially |
-| `hardcore` | The world stays hard, whatever the `difficulty` command says, and a player who dies respawns as a spectator |
+| `hardcore` | Decided when the world is created. The world stays hard, whatever the `difficulty` command says, and a player who dies respawns as a spectator |
 | `pvp` | `false` stops all damage that a player causes to a player |
 | `allow-nether` | `false` closes Nether portals in the overworld. Commands still reach the Nether. |
 | `max-world-size` | The farthest coordinate at which a Nether portal lets anyone out. It does not move the world border. |

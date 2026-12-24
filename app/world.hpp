@@ -41,6 +41,8 @@ public:
     [[nodiscard]] server::GeneratorRevision generator_revision() const noexcept { return revision_; }
     [[nodiscard]] std::int64_t seed() const { return static_cast<std::int64_t>(config_.seed); }
     [[nodiscard]] std::int64_t hashed_seed() const;
+    // Final once the world has started.
+    [[nodiscard]] const contracts::HostRules& host_rules() const { return config_.host_rules; }
     [[nodiscard]] float spawn_angle() const { return shared_home_ ? shared_home_->angle : spawn_angle_; }
     [[nodiscard]] contracts::Vec3 spawn() const {
         if (shared_home_) {

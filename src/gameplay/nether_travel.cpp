@@ -102,13 +102,17 @@ NetherOpening build_nether_gate(RuleContext& ctx, BlockPos target, Direction alo
         const auto dy = std::int64_t{p.y} - target.y;
         return dx * dx + dz * dz + dy * dy;
     };
+    // Both feet of the opening stay within the largest world size.
+    const auto inside = [limit = ctx.host_rules().size](BlockPos p) {
+        return p.x >= -limit && p.x < limit && p.z >= -limit && p.z < limit;
+    };
     std::optional<BlockPos> open, narrow;
     // Visit concentric rings. Once the next ring cannot beat an open
     // site there is no need to read any more columns.
     const auto inspect = [&](int dx, int dz) {
         if (open && dx * dx + dz * dz >= distance(*open)) return;
         const int x = target.x + dx, z = target.z + dz;
-        if (!contracts::within_border(BlockPos{x, 0, z})) return;
+        if (!inside({x, 0, z}) || !inside(BlockPos{x, 0, z}.relative(along))) return;
         int clearance{};
         for (int y = ceiling; y >= shape.min_y; --y) {
             const BlockPos base{x, y + 1, z};

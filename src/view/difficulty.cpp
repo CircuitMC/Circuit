@@ -45,6 +45,7 @@ void Sessions::difficulty_command(const Player& sender, std::string_view input, 
         current = value;
         reply("commands.difficulty.success");
         current = contracts::max_difficulty;
+        broadcast(difficulty_packet(), out);
         return;
     }
     if (value == current) return send(red_line(translated("commands.difficulty.failure", strings({name}))));
