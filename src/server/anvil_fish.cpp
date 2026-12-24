@@ -3,7 +3,7 @@
 #include "anvil_living_fields.hpp"
 #include "anvil_animals.hpp"
 #include "anvil_tags.hpp"
-#include <circuit/gameplay/rules.hpp>
+#include <circuit/gameplay/entity_height.hpp>
 #include <algorithm>
 #include <cmath>
 #include <utility>

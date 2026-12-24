@@ -3,7 +3,7 @@
 #include "anvil_actor_body.hpp"
 #include "anvil_tags.hpp"
 #include "anvil_undead_gear.hpp"
-#include <circuit/gameplay/rules.hpp>
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include <algorithm>

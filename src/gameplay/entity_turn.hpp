@@ -58,7 +58,7 @@ inline void run_actor_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn 
             }
             if (e->kind != EntityKind::endermite &&
                 (e->has_breeding_activity() || e->animal().fixed_motion() || e->animal_traits().held_motion ||
-                 e->animal().timers.arrow_fire || !e->animal_effects().empty()))
+                 e->animal().timers.arrow_fire || !e->animal_effects().empty() || animal::in_void(ctx, *e)))
                 run_breeding_turn(ctx, id, turn);
             else run_entity(ctx, id);
             if (const auto* after = ctx.peek_entity(id); after && after->last_tick == ctx.now()) {

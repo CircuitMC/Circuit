@@ -507,10 +507,10 @@ CIRCUIT_TEST("marker 76 protects the descent before the first wound only in the 
         try { (void)encode_header(c, original); }
         catch (const std::invalid_argument&) { unmarked = true; }
         require(unmarked, "do not launder a falling cow through the old header");
-        // A shulker or a boat carries it there on both official servers.
+        // `/tp` leaves a cow on the ground at any height, on both official servers.
         actor.on_ground = true;
         require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c &&
-                decode_column(encode_column(l, 55), home, 55) == l, "a cow can stand below the floor");
+                decode_column(encode_column(l, 55), home, 55) == l, "a command may leave a cow standing below the floor");
         actor.on_ground = false;
         for (auto level : {contracts::DimensionId::the_nether, contracts::DimensionId::the_end}) {
             auto other = l;
@@ -2268,7 +2268,7 @@ CIRCUIT_TEST("eggs and chicken descendants require their actual host in checkpoi
         actor.position.y = 255.875;
         verify(102);
         actor.position.y = -.125;
-        actor.on_ground = true;
+        actor.on_ground = true; // as the official servers leave it after `/tp`
         verify(102);
         actor.on_ground = false;
         verify(102);

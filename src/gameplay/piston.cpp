@@ -437,6 +437,11 @@ physics::Aabb bounds(const std::vector<physics::Aabb>& boxes) {
     return b;
 }
 
+// Neither a stroke nor slime moves these (both official servers).
+bool unmoved(EntityKind kind) {
+    return kind == EntityKind::area_effect_cloud || kind == EntityKind::lightning_bolt || kind == EntityKind::ominous_item_spawner;
+}
+
 // Moves an entity as a piston does: against the blocks, at most 0.51 on
 // each axis in one tick from all pistons together. What moves at `mover`, a
 // block or a base's arm, lets through what it pushes itself, and so does what
@@ -522,8 +527,7 @@ void push_entities(RuleContext& ctx, BlockPos pos) {
     const auto o = contracts::offset(move->dir);
     for (const auto id : pushable(ctx, area)) {
         auto* e = ctx.entity(id);
-        // Neither a stroke nor slime moves a cloud (both official servers).
-        if (!e || e->kind == EntityKind::area_effect_cloud) continue;
+        if (!e || unmoved(e->kind)) continue;
         if (slime) {
             auto& v = e->velocity;
             if (o.dx != 0) v.x = o.dx;
@@ -567,7 +571,7 @@ void carry_stuck(RuleContext& ctx, BlockPos pos) {
                                    .move(o.dx * back, 0.0, o.dz * back);
     for (const auto id : pushable(ctx, area)) {
         const auto* e = ctx.peek_entity(id);
-        if (!e || !e->on_ground || e->kind == EntityKind::area_effect_cloud) continue;
+        if (!e || !e->on_ground || unmoved(e->kind)) continue;
         const auto& p = e->position;
         if (p.x < area.min_x || p.x > area.max_x || p.z < area.min_z || p.z > area.max_z) continue;
         piston_move(ctx, id, {o.dx * step, 0.0, o.dz * step});
