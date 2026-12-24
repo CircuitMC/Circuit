@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-namespace circuit::gameplay { class Scoreboard; }
+namespace circuit::gameplay { class Scoreboard; struct Entity; }
 
 namespace circuit::server {
 struct RecipeBook;
@@ -117,4 +117,7 @@ enum class SelectorReadiness { current, settled };
     bool existence, bool allow_position, std::optional<contracts::Vec3> origin,
     const gameplay::Scoreboard* scores = nullptr, std::optional<contracts::DimensionId> dimension = {});
 
+// The English name of an entity, for hosts without language data. Unknown for
+// composite names and for kinds that only the language data can name.
+[[nodiscard]] std::optional<std::string> actor_name(const gameplay::Entity&);
 } // namespace circuit::server

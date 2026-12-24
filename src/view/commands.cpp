@@ -870,7 +870,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 }
                 auto owner = reward || (request.mode == Mode::silent && !notify) ? std::nullopt : std::optional{sender.id};
                 placement_requests_.push_back({request.admission, owner, std::move(request.command),
-                                               request.mode == Mode::fork, std::move(request.function), std::move(labels)});
+                                               request.mode == Mode::fork || result->quiet, std::move(request.function), std::move(labels)});
             }
         }
         if (!result && item_error.pending && !reward && waiting_commands_.size() < max_waiting_commands &&
@@ -879,7 +879,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             return;
         }
         if (reward && !result) return;
-        if (item_error.failure && !reward) {
+        if (item_error.failure && !reward && !item_error.silent) {
             if (result && result->last_score)
                 score_requests_.push_back({result->last_score, sender.id, {}, true});
             const bool modern = bundle_.protocol == 772;
@@ -1076,7 +1076,9 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         case Reply::stored_placement:
         case Reply::score: return; // report success or failure only when committed
         case Reply::passed: return message("Test passed", "gray");
-        case Reply::failed: return message("Test failed");
+        case Reply::failed:
+            if (!result->quiet) message("Test failed");
+            return;
         case Reply::skipped: return message("Condition did not match.", "gray");
         case Reply::placement: return message(std::format("Queued {} block writes.", result->writes), "gray");
         case Reply::calendar:

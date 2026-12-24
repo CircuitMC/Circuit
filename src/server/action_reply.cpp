@@ -60,6 +60,8 @@ Statement home(std::span<const EntityTarget> targets, contracts::BlockPos point,
     return {form("commands.spawnpoint.success", targets), {point.x, point.y, point.z, angle, std::move(world), subject(targets)}};
 }
 
+Statement block_data(contracts::BlockPos point) { return {"commands.data.block.modified", {point.x, point.y, point.z}}; }
+
 Statement world_home(contracts::BlockPos point, float angle) {
     return {"commands.setworldspawn.success", {point.x, point.y, point.z, angle}};
 }

@@ -35,6 +35,7 @@ namespace action_reply {
 [[nodiscard]] Statement experience(std::span<const EntityTarget> targets, bool set, bool levels, std::int32_t amount);
 [[nodiscard]] Statement experience_read(const EntityTarget& player, bool levels, std::int32_t amount);
 [[nodiscard]] Statement home(std::span<const EntityTarget> targets, contracts::BlockPos point, float angle, std::string world);
+[[nodiscard]] Statement block_data(contracts::BlockPos point);
 [[nodiscard]] Statement world_home(contracts::BlockPos point, float angle);
 } // namespace action_reply
 } // namespace circuit::server

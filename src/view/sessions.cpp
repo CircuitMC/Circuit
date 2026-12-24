@@ -1283,7 +1283,8 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         if (!request) return malformed();
         if (attributes && (request->text.starts_with("/attribute ") || request->text.starts_with("attribute ")) &&
             attribute_matches(p, *request, *engine, out)) return;
-        complete_command(event.from, *request, engine, out);
+        // Earlier rules and recorded projections have no such channel.
+        if (scores_) complete_command(event.from, *request, engine, out);
         return;
     }
     auto& turn = clients_.at(event.from);

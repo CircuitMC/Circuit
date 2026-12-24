@@ -781,6 +781,16 @@ bool store_modifier(const Modifier& op) {
            std::holds_alternative<BlockTarget>(op);
 }
 
+// Once a modifier can yield any number of sources, official servers keep the
+// failures of the rest to themselves (tests/fixtures/commands/cond-*.txt).
+bool can_fork(std::span<const Modifier> modifiers, bool terminal) {
+    for (const auto& op : modifiers) {
+        if (std::holds_alternative<ExecutionPlayer>(op) || std::holds_alternative<Relation>(op)) return true;
+        if (std::holds_alternative<Condition>(op) && !(terminal && &op == &modifiers.back())) return true;
+    }
+    return false;
+}
+
 struct StorageOperation {
     storage_syntax::Instruction command;
     std::optional<DataRead> input{};
@@ -1048,8 +1058,11 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             }();
             if (selected) {
                 if (*selected != Mode::as && *selected != Mode::at) args = args.subspan(1);
-                if (!current || args.size() < 2 || !can_select(args[1], true, bundle))
+                if (!current || args.size() < 2 || !can_select(args[1], true, bundle)) {
+                    if (const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol); tables && args.size() > 1)
+                        explain_target(text, args[1], *tables, true, false, error);
                     return std::unexpected("expected an execution target under v15");
+                }
                 const bool group = !can_select(args[1], false, bundle);
                 const auto token = args[1];
                 args = args.subspan(2);
@@ -3495,20 +3508,22 @@ struct Plan {
         return {};
     }
 
-    std::expected<void, std::string> change_block(const StorageOperation& op, const Frame& frame, bool top,
+    std::expected<void, std::string> change_block(const StorageOperation& op, const Frame& frame, bool top, bool fork,
                                                   CommandSource::DataField input) {
         if (!current) current = readable(source, queue);
         if (!*current || report.writes != block_data_writes || report.writes >= max_writes)
             return std::unexpected("Expected a settled block data target.");
-        const auto fail = [&] {
+        const auto fail = [&](std::string_view key = "commands.data.merge.failed") {
+            if (source.spoken) return refuse({std::string(key)}, frame, top, fork);
             if (top) report.reply = Reply::failed;
             return deliver(frame, false, 0);
         };
         auto at = frame.origin;
         if ((op.block->relative_axes() & frame.uncertain) || !resolve(*op.block, frame, at)) return fail();
         auto found = source.engine.block_entity(frame.level, at);
-        if (!found || !*found || (!(**found).program && (**found).kind != gameplay::BlockType::comparator))
-            return fail();
+        if (!found || !*found) return fail("commands.data.block.invalid");
+        const bool editable = (**found).program || (**found).kind == gameplay::BlockType::comparator;
+        if (!editable && !source.spoken) return fail();
         auto& box = **found;
         project_opening(box, frame.level, at);
         auto root = source.read_block(box, at, {});
@@ -3518,6 +3533,7 @@ struct Plan {
         if (!edit) return fail();
         auto result = storage_edit::apply(*root, op.command.target.steps, *edit, version == 772);
         if (!result || !result->modified || !result->write) return fail();
+        if (!editable) return std::unexpected("Unsupported block data change.");
         const auto& write = *result->write;
         protocol::Reader reader(write.live ? write.live->bytes() : write.saved.bytes());
         const auto next = protocol::nbt::read_network(reader, {.reject_duplicate_keys = true});
@@ -3541,11 +3557,12 @@ struct Plan {
         ++report.admissions;
         ++block_data_writes;
         ++report.writes;
+        if (source.spoken && (top || fork)) report.statements.push_back(action_reply::block_data(at));
         if (top) report.reply = Reply::placement;
         return deliver(frame, true, result->modified);
     }
 
-    std::expected<void, std::string> mutate(const StorageOperation& op, const Frame& frame, bool top) {
+    std::expected<void, std::string> mutate(const StorageOperation& op, const Frame& frame, bool top, bool fork) {
         if (!authorized_actor() || !source.score_reply_available ||
             (op.block ? !source.read_block : (!source.read_storage || !source.modify_storage)))
             return std::unexpected("An authorized command storage source is required.");
@@ -3566,7 +3583,7 @@ struct Plan {
             }
             input = std::move(*root);
         }
-        if (op.block) return change_block(op, frame, top, std::move(input));
+        if (op.block) return change_block(op, frame, top, fork, std::move(input));
         const auto first = queue.next_admission();
         if (!first || first >= INT64_MAX - report.admissions)
             return std::unexpected("Command admission counter exhausted.");
@@ -3627,7 +3644,7 @@ struct Plan {
                 const bool counted = top && numeric;
                 const bool area = guard && std::holds_alternative<AreaTest>(guard->target);
                 const bool direct = top && terminal && guard && !numeric &&
-                    (frames.front().stores || area || std::holds_alternative<BiomeTest>(guard->target));
+                    (source.spoken || frames.front().stores || area || std::holds_alternative<BiomeTest>(guard->target));
                 if (direct) report.conditions.emplace();
                 if (counted) report.items.emplace().unless = guard->unless;
                 std::size_t size{};
@@ -3675,7 +3692,7 @@ struct Plan {
                         }
                         if (auto ok = deliver(current, *match, result); !ok) return ok;
                     }
-                    if (*match || frames.size() == 1) {
+                    if (*match || (source.spoken && top ? !report.quiet : frames.size() == 1)) {
                         if (counted) report.items->counts.push_back(last_count);
                         if (direct) report.conditions->push_back({*match, area ? last_area_count : std::nullopt});
                     }
@@ -3691,7 +3708,7 @@ struct Plan {
             }
             if (frames.empty()) {
                 if (top && source.bundle.rules->id == portal_rules &&
-                    (std::holds_alternative<std::monostate>(step.action) ||
+                    (source.spoken || std::holds_alternative<std::monostate>(step.action) ||
                      std::ranges::any_of(step.modifiers, store_modifier)))
                     report.conditions.emplace();
                 if (top) report.reply = Reply::skipped;
@@ -5074,7 +5091,7 @@ struct Plan {
             if (top) report.reply = Reply::placement;
             return place(*op, frame);
         } else if (const auto* edit = std::get_if<StorageAction>(&step.action)) {
-            return mutate(**edit, frame, top);
+            return mutate(**edit, frame, top, fork);
         } else if (const auto* read = std::get_if<DataRead>(&step.action)) {
             return data_get(*read, frame, top, fork);
         } else if (const auto* target = std::get_if<Locate>(&step.action)) {
@@ -5295,8 +5312,12 @@ std::expected<CommandReport, std::string> Functions::execute(
     frame.invocation = &invocation;
     plan.root_invocation = &invocation;
     plan.report.reply = CommandReport::Reply::group;
-    if (auto ok = plan.collect(*root, frame, true); !ok)
-        return std::unexpected(std::move(ok.error()));
+    plan.report.quiet = source.spoken && can_fork(root->modifiers, std::holds_alternative<std::monostate>(root->action));
+    const auto planned = plan.collect(*root, frame, true);
+    if (auto* error = source.item_error; error && plan.report.quiet)
+        // An error with a place in the text is one of syntax.
+        error->silent |= error->failure ? !error->failure->cursor : !error->key.empty() && !error->cursor;
+    if (!planned) return std::unexpected(planned.error());
     auto& report = plan.report;
     // A storage-only destination needs no extra scoreboard marker.
     if (report.direct_score == report.last_score) report.direct_score = 0;

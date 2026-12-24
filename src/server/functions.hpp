@@ -263,6 +263,7 @@ struct CommandReport {
     std::optional<FunctionFailure> function_failure{};
     bool expanded_function{};
     bool silent_return{};
+    bool quiet{}; // a modifier could fork the source, so failures stay silent
     // In-world calls are staged with ordinary writes. Each terminal
     // execution frame contributes at most one success even when a fill
     // writes hundreds of cells or a callback also stores the result.

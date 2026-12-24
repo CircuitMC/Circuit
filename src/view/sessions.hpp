@@ -304,7 +304,7 @@ private:
     void complete_command(net::ConnId, const server::Wire::Completion&, const runtime::Engine*, net::Outbox&);
     void suggest_command(const Player&, const CommandHint&, const runtime::Engine*, net::Outbox&);
     [[nodiscard]] std::vector<std::string> names_for(const Player&, NameList, std::string_view subject,
-                                                     const runtime::Engine*, bool& waits) const;
+                                                     const runtime::Engine*, bool& live) const;
     [[nodiscard]] std::vector<std::string> tags_of(const Player&, std::string_view target, const runtime::Engine&) const;
     std::vector<menu_detail::Node> plain_tree_{}; // for hosts without a command tree
     void score_command(std::optional<net::ConnId>, std::string_view, net::Outbox&);
