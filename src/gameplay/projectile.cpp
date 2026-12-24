@@ -694,14 +694,16 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
             auto& flight = live->ender_pearl();
             flight.in_water = water_at(ctx, entity_box(*live)).inside;
             const auto column = contracts::chunk_of(contracts::block_of(live->position));
-            if (column != contracts::chunk_of(contracts::block_of(start))) flight.ticket_delay = 0;
+            const bool entered = column != contracts::chunk_of(contracts::block_of(start));
+            if (entered) flight.ticket_delay = 0;
             else if (flight.ticket_delay) --flight.ticket_delay;
             if (!flight.thrown->ownerless && !flight.ticket_delay) {
                 // The owner may be in another level. The ticket belongs
                 // to the pearl's level and stays behind after departure.
                 const auto* inv = ctx.peek_player(flight.thrown->owner);
                 if (inv && inv->avatar && ctx.hold_pearl(column))
-                    ctx.entity(id)->ender_pearl().ticket_delay = EnderPearlPayload::renew_after;
+                    ctx.entity(id)->ender_pearl().ticket_delay =
+                        entered ? EnderPearlPayload::renew_after_entry : EnderPearlPayload::renew_after;
             }
         }
     }
