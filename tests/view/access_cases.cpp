@@ -234,6 +234,41 @@ CIRCUIT_TEST("admission checks the ban, the whitelist, the address and the limit
     require(book.commit(File::addresses, {}) && why() == Denial::full, "limit");
 }
 
+CIRCUIT_TEST("a cache of names that cannot be synced is reported and written again") {
+    MemoryFilesystem disk;
+    require(disk.create_directories("server").has_value(), "directory");
+    const Time now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+    Book book(disk, "server");
+    book.settle();
+    book.remember({5, 6}, "Bob", now);
+    for (std::size_t step = 0; step < 3; ++step) {
+        disk.fail_once(disk.operations() + step, "disk error");
+        bool threw = false;
+        try {
+            require(!book.save_names().has_value(), "the failure is reported");
+        } catch (const std::exception&) {
+            threw = true;
+        }
+        require(!threw, "a lost cache of names ends nothing");
+        const auto files = disk.list("server").value();
+        for (const auto& name : files) require(!name.contains(".pending-"), "no staging file stays");
+    }
+    require(book.save_names().has_value() && get(disk, "usercache.json").contains("Bob"), "the next save writes it");
+}
+
+CIRCUIT_TEST("lists left in another directory are named unless they are empty") {
+    MemoryFilesystem disk;
+    require(disk.create_directories("server").has_value(), "directory");
+    require(occupied(disk, "server").empty(), "no files");
+    put(disk, "ops.json", "[]");
+    put(disk, "whitelist.json", "[ \n]");
+    put(disk, "banned-players.json", R"([{"uuid":"40f5db53-a47a-33ee-b1f6-db0e20deded4","name":"Bob"}])");
+    put(disk, "banned-ips.json", "[{");
+    put(disk, "usercache.json", R"([{"name":"Bob"}])");
+    require(occupied(disk, "server") == std::vector<std::string>{"banned-players.json", "banned-ips.json"},
+            "an entry or broken text counts, a cache of names does not");
+}
+
 CIRCUIT_TEST("players seen before are found offline by their last spelling for one month") {
     MemoryFilesystem disk;
     require(disk.create_directories("server").has_value(), "directory");

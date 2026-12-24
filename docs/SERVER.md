@@ -10,12 +10,12 @@ The examples below use `--offline` for isolated tests. Keep verified and offline
 
 The console accepts `op`, `deop`, `kick`, `ban`, `ban-ip`, `banlist`, `pardon`, `pardon-ip`, `whitelist` and `setidletimeout`. Its replies are the English texts of the official server log. Operators in play read what the console changed, unless `broadcast-console-to-ops=false` or the `sendCommandFeedback` game rule is off.
 
-`ops.json`, `whitelist.json`, `banned-players.json`, `banned-ips.json` and `usercache.json` have the official format, so they can be copied from and to an official server. They are in the server directory when Circuit runs with [`--properties`](#official-serverproperties) and in the Circuit world directory otherwise. The first start creates the missing ones. A server without either directory keeps its lists in memory. Edit the files only while the server is stopped. `whitelist.json` is the exception: `whitelist reload` reads it again.
+`ops.json`, `whitelist.json`, `banned-players.json`, `banned-ips.json` and `usercache.json` have the official format, so they can be copied from and to an official server. They are in the server directory when Circuit runs with [`--properties`](#official-serverproperties) and in the Circuit world directory otherwise. The first start creates the missing ones. A server without either directory keeps its lists in memory. A server that moves to `--properties` does not read the lists in its world directory any more. It names those that still have entries at the start, so that you can move them. Edit the files only while the server is stopped. `whitelist.json` is the exception: `whitelist reload` reads it again.
 
 - Entries without a usable `uuid` (with dashes) or name are dropped at the next start. A missing operator `level` counts as 0, one above 4 as 4.
 - A broken `ops.json` or `whitelist.json` is reported and starts as an empty list. A broken operator file is replaced by an empty one. A broken ban list stops the start, because an empty one would admit the banned.
 - `whitelist reload` with a broken file reports the error in the log and leaves the whitelist empty.
-- `usercache.json` remembers the last 1,000 names for a month each, so that commands find players who are offline. Circuit writes it with each save. With verified logins a name that is neither there nor on a list is unknown: Circuit does not ask the account service for it.
+- `usercache.json` remembers the last 1,000 names for a month each, so that commands find players who are offline. Circuit writes it with each save and at every autosave interval, also after `save-off`. After a crash, a player who first joined since then is unknown until the next login. In offline mode a command takes an unknown name in lower case, as on the official server, so `ban Bob` then bans `bob` and not Bob. With verified logins a name that is neither there nor on a list is unknown: Circuit does not ask the account service for it.
 
 With `enforce-whitelist`, everyone in play who is not on the whitelist leaves after `whitelist on`, `whitelist reload`, a successful `whitelist remove` or a successful `deop`. As on the official server, this includes operators, and the last three do it even while the whitelist is off. At login an operator does pass without an entry.
 
@@ -764,7 +764,7 @@ As on the official server, a missing file is created with the defaults, and ever
 | `white-list`, `enforce-whitelist`, `op-permission-level`, `player-idle-timeout`, `broadcast-console-to-ops` | See [Access lists](#access-lists) |
 | `enable-status` | `false` closes requests of the server list without an answer |
 | `rate-limit` | Packets per second, averaged over the last seconds. A player above it is disconnected, operators too. 0 is off. |
-| `spawn-protection` | Only operators change blocks this near to the world spawn in the overworld, at any height. It is off while there are no operators. |
+| `spawn-protection` | Only operators change blocks this near to the world spawn in the overworld, at any height. The block or liquid in view decides, so water can still be poured into the square from a block outside it. It is off while there are no operators. |
 | `entity-broadcast-range-percentage` | Scales the distance at which entities are sent, up to the view distance |
 | `enable-query`, `query.port` | As officially |
 | `hardcore` | Decided when the world is created. The world stays hard, whatever the `difficulty` command says, and a player who dies respawns as a spectator |

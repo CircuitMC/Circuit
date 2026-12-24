@@ -108,7 +108,8 @@ public:
     // Configuration-file values can override the saved console settings.
     void configure(std::optional<bool> whitelist, std::optional<std::int32_t> idle_minutes);
 
-    // Most recent first. Kept in memory until save_names().
+    // Most recent first. Kept in memory until save_names(), which reports a
+    // failure and tries again when next called. Losing names is no reason to stop.
     void remember(Uuid player, std::string_view name, Time now);
     [[nodiscard]] const KnownName* known(std::string_view name, Time now) const;
     [[nodiscard]] storage::Status save_names();
@@ -123,8 +124,12 @@ private:
     std::vector<std::string> warnings_;
     std::atomic<std::shared_ptr<const Lists>> published_{std::make_shared<const Lists>()};
     [[nodiscard]] std::expected<std::string, std::string> read(std::string_view name) const;
+    [[nodiscard]] storage::Status place(std::string_view name, std::string_view text);
     [[nodiscard]] storage::Status replace(std::string_view name, std::string_view text);
     void load(File file);
     void publish();
 };
+// Access files in `dir` that hold something. Naming them tells an operator
+// that a server with its lists elsewhere does not read these.
+[[nodiscard]] std::vector<std::string> occupied(const storage::Filesystem& disk, const storage::Path& dir);
 } // namespace circuit::server::access

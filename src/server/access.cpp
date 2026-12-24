@@ -83,7 +83,7 @@ void Book::settle() {
             throw std::runtime_error(std::format("{}: {}", filename(file), status.error()));
     }
     names_changed_ = names_changed_ || !disk_->exists(root_ / names_file);
-    if (const auto status = save_names(); !status) throw std::runtime_error(status.error());
+    if (const auto status = save_names(); !status) warnings_.push_back(status.error());
 }
 
 void Book::configure(std::optional<bool> whitelist, std::optional<std::int32_t> idle_minutes) {
@@ -155,17 +155,21 @@ storage::Status Book::reload_whitelist() {
     return status;
 }
 
-storage::Status Book::replace(std::string_view name, std::string_view text) {
+// Puts the file in its place without making that durable.
+storage::Status Book::place(std::string_view name, std::string_view text) {
     const auto path = root_ / name;
     auto stage = path;
     stage += ".pending-";
     for (auto byte : auth::random_bytes(12)) stage += std::format("{:02x}", std::to_integer<unsigned>(byte));
     if (disk_->exists(stage)) return std::unexpected("occupied access staging path");
-    if (auto status = disk_->write_file(stage, std::as_bytes(std::span(text))); !status) return status;
-    if (auto status = disk_->rename(stage, path); !status) {
-        (void)disk_->remove(stage);
-        return status;
-    }
+    auto status = disk_->write_file(stage, std::as_bytes(std::span(text)));
+    if (status) status = disk_->rename(stage, path);
+    if (!status) (void)disk_->remove(stage);
+    return status;
+}
+
+storage::Status Book::replace(std::string_view name, std::string_view text) {
+    if (auto status = place(name, text); !status) return status;
     // Once the rename succeeds the visible file has changed. Report
     // any durability failure without continuing with a divergent list.
     if (auto status = disk_->sync_directory(root_); !status)
@@ -216,8 +220,26 @@ const KnownName* Book::known(std::string_view name, Time now) const {
 
 storage::Status Book::save_names() {
     if (!disk_ || !names_changed_) return {};
-    if (auto status = replace(names_file, encode(names_)); !status) return status;
+    auto status = place(names_file, encode(names_));
+    if (status) status = disk_->sync_directory(root_);
+    if (!status) return std::unexpected(std::format("cannot save {}: {}", names_file, status.error()));
     names_changed_ = false;
     return {};
+}
+
+std::vector<std::string> occupied(const storage::Filesystem& disk, const storage::Path& dir) {
+    std::vector<std::string> found;
+    for (const auto file : {File::operators, File::allowed, File::banned, File::addresses, File::settings}) {
+        const auto path = dir / filename(file);
+        if (!disk.exists(path)) continue;
+        const auto bytes = disk.read_file(path);
+        // Lists without entries lose nothing. What cannot be read may.
+        if (bytes) {
+            const std::string_view text(reinterpret_cast<const char*>(bytes->data()), bytes->size());
+            if (text.find_first_not_of("[] \t\r\n") == std::string_view::npos) continue;
+        }
+        found.emplace_back(filename(file));
+    }
+    return found;
 }
 } // namespace circuit::server::access
