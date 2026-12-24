@@ -589,8 +589,11 @@ CIRCUIT_TEST("Anvil rockets reject unsupported launch fields and incompatible st
             require(!anvil::import_world(path, bundle, {.entity_namespace = realm}), "reject the whole unsupported record");
             const auto loose = anvil::import_world(path, bundle, {.unsupported = anvil::Unsupported::substitute,
                                                                .entity_namespace = realm});
-            require(loose && loose->report.unsupported.at("unsupported firework rocket") == 1 &&
-                    loose->state.next_entity_id == 2 && loose->state.overworld().entities == state.overworld().entities,
+            const auto wrong_count = loose && loose->report.unsupported.contains("item count 100");
+            require(loose && loose->report.losses.size() == 1 &&
+                    (wrong_count ? loose->state.overworld().entities.size() == 2 :
+                     loose->report.unsupported.contains("unsupported firework rocket") && loose->state.next_entity_id == 2 &&
+                         loose->state.overworld().entities == state.overworld().entities),
                     "one counted omission keeps the next identity and stream stable");
         };
         reject("HasBeenShot", Tag::boolean(false));

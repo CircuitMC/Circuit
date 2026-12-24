@@ -42,7 +42,7 @@ CIRCUIT_TEST("Anvil preserves unopened bonus chests separately from the creation
         const auto loaded = anvil::import_world(path, bundle, in);
         require(loaded && loaded->report.bonus_chest == requested &&
                 loaded->state.overworld().block_entities.at(0).second.loot == be.loot, "independent table and option");
-        const auto malformed = [&](const char* field, Tag value) {
+        const auto malformed = [&](const char* field, Tag value, bool sealed) {
             auto sample = fixture::basic(bundle.data_version);
             for (const auto& part : column.find("sections")->items()) {
                 if (part.find("Y")->integer() != 0) continue;
@@ -57,13 +57,17 @@ CIRCUIT_TEST("Anvil preserves unopened bonus chests separately from the creation
             fixture::write(path, sample);
             auto tolerant = in;
             tolerant.unsupported = anvil::Unsupported::substitute;
-            require(!anvil::import_world(path, bundle, in) && !anvil::import_world(path, bundle, tolerant),
-                    "ambiguous loot must not silently become empty");
+            require(!anvil::import_world(path, bundle, in), "ambiguous loot must not silently become empty");
+            const auto read = anvil::import_world(path, bundle, tolerant);
+            require(read && fixture::names(read->report, " block ", "minecraft:chest"), read ? "a named chest" : read.error());
+            const auto& box = read->state.overworld().block_entities.at(0).second;
+            require(sealed == (box.loot == be.loot) && box.slots.size() == 27, "sealed where its table is known");
         };
-        malformed("Items", Tag::list(TagType::compound));
-        malformed("LootTableSeed", Tag::long_(0));
-        malformed("LootTableSeed", Tag::int_(1));
-        malformed("LootTable", Tag::string("example:chests/other"));
+        malformed("Items", Tag::list(TagType::compound), true);
+        malformed("LootTableSeed", Tag::int_(1), false);
+        malformed("LootTable", Tag::string("example:chests/other"), false);
+        // The official servers leave out a zero seed and draw at the opening.
+        malformed("lock", Tag::string("key"), true);
         struct EmptyTable final : circuit::gameplay::RewardTable {
             const std::string& sequence() const noexcept override {
                 static const std::string empty;

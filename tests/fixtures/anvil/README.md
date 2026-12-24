@@ -10,4 +10,4 @@ Three small flat worlds (seed 1), recorded on 2026-12-24 with unmodified officia
 
 Each world holds two of every block entity (one without data), about eighty kinds of item components, one of every entity that can be summoned and about eighty entities with data. `session.lock`, the point-of-interest files and unfinished outer columns are left out.
 
-`*.losses.txt` lists what the importer changes or leaves out of each world; `tests/anvil/official_world_cases.cpp` compares it.
+`*.losses.txt` lists what the importer changes or leaves out of each world; `tests/anvil/official_loss_cases.cpp` compares it.

@@ -320,6 +320,14 @@ std::string describe(const Kept& a, const Kept& b) {
 }
 } // namespace
 
+namespace {
+std::string losses_of(const anvil::ImportReport& report) {
+    std::string out;
+    for (const auto& loss : report.losses) out += "; " + anvil::loss_text(loss);
+    return out;
+}
+} // namespace
+
 int main() {
     Suite suite("anvil_tests");
     const auto root = temporary_directory();
@@ -2040,9 +2048,13 @@ int main() {
                     "section order is immaterial and light can extend beyond the world height");
 
             const auto reject = [&] {
-                for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute})
-                    require(!anvil::import_world(dir, selected, {.unsupported = policy, .read_flat_biome = true}),
-                            "a fixed biome must describe every section exactly once");
+                require(!anvil::import_world(dir, selected, {.read_flat_biome = true}),
+                        "a fixed biome must describe every section exactly once");
+                const auto loose = anvil::import_world(dir, selected,
+                                                       {.unsupported = anvil::Unsupported::substitute, .read_flat_biome = true});
+                require(loose && (loose->report.unsupported.contains("biomes of a chunk") ||
+                                  loose->report.unsupported.contains("damaged chunk")),
+                        "the column keeps the fixed biome and is named" + (loose ? losses_of(loose->report) : loose.error()));
             };
             const auto invalid = [&](Tag list) {
                 write(file, region({{{0, 0}, terrain(std::move(list))}}));
@@ -2106,7 +2118,7 @@ int main() {
             for (const auto name : {"r.-67108864.67108863.mca", "r.0007.-00.mca"}) {
                 write(files / name, truncated);
                 const auto result = anvil::import_world(dir, bundle());
-                require(!result && result.error().contains("header truncated"), "read every syntactically valid region");
+                require(!result && result.error().contains("cut within its header"), "read every syntactically valid region");
                 fs::remove(files / name);
             }
             for (const auto& axis : {std::string("67108864"), std::string("-67108865"), std::string(200, '9')}) {
@@ -2145,7 +2157,11 @@ int main() {
             write(dir / "data" / name, truncated);
             for (const auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
                 const auto result = anvil::import_world(dir, bundle(), {.unsupported = policy});
-                require(!result && result.error() == std::format("data/{}: invalid map id", name), "fail before reading the map");
+                const auto text = std::format("data/{}: unreadable file (invalid map id)", name);
+                if (policy == anvil::Unsupported::reject)
+                    require(!result && result.error().contains(text), "fail before reading the map");
+                else require(result && result->state.maps.size() == 2 && result->report.losses.size() == 1 &&
+                             anvil::loss_text(result->report.losses[0]) == text, "name the file and keep the other maps");
             }
             fs::remove(dir / "data" / name);
         }
@@ -2182,7 +2198,9 @@ int main() {
                                                         path + "a", qualified + "z"}) {
             put({key});
             const auto result = anvil::import_world(dir, bundle(), {.unsupported = anvil::Unsupported::substitute});
-            require(!result && result.error().contains("invalid sequence id"), "a malformed id is always fatal");
+            require(!anvil::import_world(dir, bundle()) && result && result->state.overworld().sequences.empty() &&
+                    result->report.losses.size() == 1 && result->report.losses[0].detail.contains("invalid sequence id"),
+                    "a malformed id costs the file");
         }
     });
 
@@ -2269,7 +2287,10 @@ int main() {
                 const auto dir = hand_made_world(root / "wide", {{{0, 0}, std::move(column)}});
                 for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
                     const auto bad = anvil::import_world(dir, bundle(), {.unsupported = policy});
-                    require(!bad && bad.error().contains("position"), "never wrap a wide coordinate into an existing column");
+                    if (policy == anvil::Unsupported::reject)
+                        require(!bad && bad.error().contains("position"), "never wrap a wide coordinate into an existing column");
+                    else require(bad && losses_of(bad->report).contains("position") &&
+                                 bad->report.scheduled_ticks == 0 && bad->report.block_entities == 0, "name the record and leave it out" + (bad ? losses_of(bad->report) : bad.error()));
                 }
             }
     });
@@ -2336,7 +2357,10 @@ int main() {
                 write(source / "data" / "chunks.dat", gzip_bytes(named(record)));
                 for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
                     const auto result = anvil::import_world(source, selected, {.unsupported = policy});
-                    require(!result && result.error().contains("chunks.dat"), "reject malformed forced chunk data");
+                    if (policy == anvil::Unsupported::reject)
+                        require(!result && result.error().contains("chunks.dat"), "reject malformed forced chunk data");
+                    else require(result && result->report.forced_chunks.empty() && result->report.unsupported.size() == 1 &&
+                                 result->report.losses[0].place == "data/chunks.dat", "name the file and force nothing");
                 }
             };
             auto wrong = saved_forced_chunks(dv == 4189 ? 4440 : 4189);
@@ -2497,7 +2521,10 @@ int main() {
             write(source / "data" / "chunks.dat", bytes);
             for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
                 const auto result = anvil::import_world(source, bundle(), {.unsupported = policy});
-                require(!result && result.error().contains("chunks.dat"), "reject corrupt saved data");
+                if (policy == anvil::Unsupported::reject)
+                    require(!result && result.error().contains("chunks.dat"), "reject corrupt saved data");
+                else require(result && result->report.forced_chunks.empty() && result->report.unsupported.size() == 1 &&
+                             result->report.losses[0].place == "data/chunks.dat", "name the corrupt file");
             }
         };
         auto raw = named(saved_forced_chunks(4440));
@@ -2695,7 +2722,10 @@ int main() {
                 write(path, bytes);
                 for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
                     const auto result = anvil::import_world(dir, b, {.unsupported = policy});
-                    require(!result && result.error().contains("random_sequences.dat"), "malformed sequence file is never substituted");
+                    if (policy == anvil::Unsupported::reject)
+                        require(!result && result.error().contains("random_sequences.dat"), "malformed sequence file");
+                    else require(result && result->state.overworld().sequences.empty() && result->report.losses.size() == 1 &&
+                                 result->report.losses[0].place == "data/random_sequences.dat", "the whole file is named");
                 }
             };
             auto data = Tag::compound();

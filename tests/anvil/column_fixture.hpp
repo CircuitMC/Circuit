@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "../support/check.hpp"
+#include <circuit/server/anvil.hpp>
 #include <circuit/protocol/nbt.hpp>
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -80,4 +82,21 @@ inline Tag read(const fs::path& world) {
     require(root && name.empty() && !reader.remaining(), "single unnamed root");
     return *root;
 }
+// Whether some loss stands at the place and says the text.
+inline bool names(const server::anvil::ImportReport& report, std::string_view place, std::string_view text) {
+    return std::ranges::any_of(report.losses, [&](const auto& loss) {
+        return loss.place.contains(place) && server::anvil::loss_text(loss).contains(text);
+    });
+}
+// A refused actor in front of a good one is one named loss: it is left out, or
+// kept without the field in the way. The good one is as it was.
+inline bool names_only(const server::anvil::ImportResult& read, std::string_view id, const std::vector<gameplay::Entity>& good) {
+    const auto& found = read.state.overworld().entities;
+    const auto& losses = read.report.losses;
+    if (losses.size() != 1 || losses[0].count != 1 || !losses[0].kind.contains(id) || losses[0].place.empty()) return false;
+    if (found.size() == 1) return losses[0].kind.starts_with("entity ") && read.state.next_entity_id == 2 && found == good;
+    return losses[0].kind.contains(" field ") && found.size() == 2 && found.back().uuid == good.front().uuid &&
+           found.back().position == good.front().position && found.front().kind == good.front().kind;
+}
+
 } // namespace circuit::test::column_fixture

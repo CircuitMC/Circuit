@@ -26,12 +26,14 @@ CIRCUIT_TEST("tools, lodestones and repair materials convert between the sent an
     for (const int version : {769, 772}) {
         const auto& codec = *ComponentCodec::for_protocol(version);
         const auto& tables = *ContentTables::for_protocol(version);
+        ComponentContext context;
+        context.items = context.blocks = 5000;
         const auto same = [&](std::string_view key, const Bytes& wire, const Tag& saved) {
             const auto type = codec.type_id(key).value();
-            const auto bytes = codec.from_save(type, saved, {});
+            const auto bytes = codec.from_save(type, saved, context);
             require(bytes.has_value(), bytes ? "" : bytes.error());
             require(*bytes == wire, std::format("{} {}: sent bytes", version, key));
-            const auto back = codec.to_save(type, *bytes, {});
+            const auto back = codec.to_save(type, *bytes, context);
             require(back && nbt::canonical(*back) == nbt::canonical(saved), std::format("{} {}: saved form", version, key));
         };
         same("lodestone_tracker", Writer{}.boolean(true).string("minecraft:overworld").position({1, -60, 1}).boolean(false).take(),
@@ -61,7 +63,7 @@ CIRCUIT_TEST("tools, lodestones and repair materials convert between the sent an
                  object({{"item_damage_per_attack", Tag::int_(2)}, {"disable_blocking_for_seconds", Tag::float_(5)}}));
 
         const auto bad = [&](std::string_view key, const Tag& value) {
-            require(!codec.from_save(codec.type_id(key).value(), value, {}), std::format("{} {}", version, key));
+            require(!codec.from_save(codec.type_id(key).value(), value, context), std::format("{} {}", version, key));
         };
         bad("tool", Tag::compound());
         bad("tool", object({{"rules", list({object({{"blocks", s("minecraft:nope")}})})}}));

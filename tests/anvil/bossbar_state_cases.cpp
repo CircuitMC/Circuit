@@ -56,7 +56,8 @@ CIRCUIT_TEST("Anvil preserves visible and hidden global boss bars and rejects un
         for (auto tag : {bars, Tag::int_(0)}) {
             save(tag);
             const auto failed = read(bundle);
-            require(!failed && failed.error().contains("CustomBossEvents"), "no hidden or malformed state ignored");
+            require(failed && failed->report.unsupported.at("boss bars") == 1 && failed->state.bossbars.image().entries.empty() &&
+                    !anvil::import_world(temp.root, bundle, {.entity_namespace = ns}), "no hidden or malformed state ignored");
             require(read(old).has_value(), "preserve historical conversion rules");
         }
         WorldDump world;

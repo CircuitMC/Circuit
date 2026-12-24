@@ -57,7 +57,7 @@ bool flag(const Tag& entry, std::string_view key, bool& out) {
     return true;
 }
 
-bool read_teams(const Tag& data, Board::Teams& result, bool modern) {
+bool read_teams(const Tag& data, Board::Teams& result, bool modern, Plain* plain) {
     if (!list(data, TagType::compound, Board::max_objectives)) return false;
     auto remaining = Board::max_scores;
     for (const auto& raw : data.items()) {
@@ -71,7 +71,7 @@ bool read_teams(const Tag& data, Board::Teams& result, bool modern) {
         const auto label = [&](const char* key, BossTitle& target) {
             const auto* source = raw.find(key);
             if (!source) return true;
-            auto parsed = title(*source, modern);
+            auto parsed = title(*source, modern, plain);
             if (!parsed) return false;
             target = std::move(*parsed);
             return true;
@@ -123,13 +123,13 @@ Tag write_teams(const Board::Teams& teams, bool modern) {
 using Kind = ScoreFormat::Kind;
 using Action = ScoreControl::Action;
 
-std::optional<ScoreFormat> read_format(const Tag& tag, bool modern) {
+std::optional<ScoreFormat> read_format(const Tag& tag, bool modern, Plain* plain) {
     if (tag.type() != TagType::compound) return {};
     const auto* kind = string(tag, "type");
     if (!kind) return {};
     if (*kind == "minecraft:blank" && tag.keys().size() == 1) return ScoreFormat{Kind::blank};
     if (*kind == "minecraft:fixed" && tag.keys().size() == 2 && tag.find("value")) {
-        auto text = title(*tag.find("value"), modern);
+        auto text = title(*tag.find("value"), modern, plain);
         if (text) return ScoreFormat{Kind::fixed, std::move(*text)};
     }
     if (*kind != "minecraft:styled" || tag.find("text")) return {};
@@ -206,7 +206,7 @@ PlayerKey read_profile(const Tag& tag, const std::string& name, bool modern) {
     return key;
 }
 
-bool read_objectives(const Tag& list_tag, Board& board, bool modern) {
+bool read_objectives(const Tag& list_tag, Board& board, bool modern, Plain* plain) {
     if (!list(list_tag, TagType::compound, Board::max_objectives)) return false;
     for (const auto& entry : list_tag.items()) {
         if (!fields(entry, {"Name", "DisplayName", "CriteriaName", "RenderType", "display_auto_update", "format"}))
@@ -214,7 +214,7 @@ bool read_objectives(const Tag& list_tag, Board& board, bool modern) {
         const auto* name = string(entry, "Name");
         const auto* raw = entry.find("DisplayName");
         if (!name || !raw) return false;
-        auto text = title(*raw, modern);
+        auto text = title(*raw, modern, plain);
         const auto* criterion = string(entry, "CriteriaName");
         if (!text || (!criterion && entry.find("CriteriaName"))) return false;
         std::string_view type = criterion ? std::string_view(*criterion) : "dummy";
@@ -228,14 +228,14 @@ bool read_objectives(const Tag& list_tag, Board& board, bool modern) {
         if (!flag(entry, "display_auto_update", update)) return false;
         if (update && !board.control({Action::automatic, *name, {}, 1})) return false;
         if (const auto* saved = entry.find("format")) {
-            const auto format = read_format(*saved, modern);
+            const auto format = read_format(*saved, modern, plain);
             if (!format || !board.control({Action::format, *name, {}, 0, *format})) return false;
         }
     }
     return true;
 }
 
-bool read_rows(const Tag& data, Board& board, bool modern) {
+bool read_rows(const Tag& data, Board& board, bool modern, Plain* plain) {
     if (!list(data, TagType::compound, Board::max_scores)) return false;
     for (const auto& entry : data.items()) {
         if (!fields(entry, {"Name", "Objective", "Score", "Locked", "display", "format"})) return false;
@@ -251,10 +251,13 @@ bool read_rows(const Tag& data, Board& board, bool modern) {
         if (const auto* display = entry.find("display")) {
             if (const auto label = title(*display, modern)) {
                 if (!board.control({Action::name, *objective, *name, 0, {}, *label})) return false;
-            } else if (!board.bind_display(ref, read_profile(*display, *name, modern))) return false;
+            } else if (const auto profile = read_profile(*display, *name, modern); profile != PlayerKey{} || !plain) {
+                if (!board.bind_display(ref, profile)) return false;
+            } else if (const auto words = title(*display, modern, plain);
+                       !words || !board.control({Action::name, *objective, *name, 0, {}, *words})) return false;
         }
         if (const auto* saved = entry.find("format")) {
-            const auto format = read_format(*saved, modern);
+            const auto format = read_format(*saved, modern, plain);
             if (!format || !board.control({Action::row_format, *objective, *name, 0, *format})) return false;
         }
     }
@@ -262,13 +265,13 @@ bool read_rows(const Tag& data, Board& board, bool modern) {
 }
 } // namespace
 
-std::expected<ScoreSnapshot, std::string> read_board(const Tag& data, bool modern) {
+std::expected<ScoreSnapshot, std::string> read_board(const Tag& data, bool modern, Plain* plain) {
     if (!fields(data, {"Objectives", "PlayerScores", "DisplaySlots", "Teams"}))
         return std::unexpected("unsupported scoreboard fields");
     Board board;
-    if (const auto* defs = data.find("Objectives"); defs && !read_objectives(*defs, board, modern))
+    if (const auto* defs = data.find("Objectives"); defs && !read_objectives(*defs, board, modern, plain))
         return std::unexpected("invalid or unsupported objective");
-    if (const auto* scores = data.find("PlayerScores"); scores && !read_rows(*scores, board, modern))
+    if (const auto* scores = data.find("PlayerScores"); scores && !read_rows(*scores, board, modern, plain))
         return std::unexpected("invalid or unsupported score");
     if (const auto* display = data.find("DisplaySlots")) {
         if (display->type() != TagType::compound || display->keys().size() > Board::slot_count)
@@ -281,7 +284,7 @@ std::expected<ScoreSnapshot, std::string> read_board(const Tag& data, bool moder
         }
     }
     auto image = board.image();
-    if (const auto* teams = data.find("Teams"); teams && !read_teams(*teams, image.teams, modern))
+    if (const auto* teams = data.find("Teams"); teams && !read_teams(*teams, image.teams, modern, plain))
         return std::unexpected("invalid or unsupported team");
     if (!Board::restore(image)) return std::unexpected("conflicting team memberships or invalid scores");
     return ScoreSnapshot{std::move(image)};

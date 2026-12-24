@@ -76,7 +76,7 @@ struct ImportOptions {
     std::optional<protocol::ComponentContext> components{};
     // Opt in to persistent identities for the supported overworld. The
     // namespace belongs to the destination world and is supplied separately
-    // from Anvil. Each source entry must have a unique nonzero UUID.
+    // from Anvil. A source entry without a unique nonzero UUID is given one.
     std::optional<entity::Uuid> entity_namespace{};
     std::vector<contracts::PlayerKey> reserved_players{};
     // Opt in only when the destination retains flat_biome with flat_layers.
@@ -118,6 +118,19 @@ struct ExperimentIdentity {
     std::string fingerprint;
 };
 
+// One thing of the source world that the import changed or left out. The
+// source itself is never written to.
+struct ImportLoss {
+    std::string place;  // "minecraft:overworld block 1 64 3", "player <uuid>", "data/scoreboard.dat"
+    std::string kind;   // as counted in ImportReport::unsupported
+    std::string detail; // why, or what stands there instead
+    std::string name;   // the custom name and the owner, where there are any
+    std::size_t count{1};
+    bool operator==(const ImportLoss&) const = default;
+};
+// One line without a line break.
+[[nodiscard]] std::string loss_text(const ImportLoss&);
+
 struct ImportReport {
     std::string level_name;
     std::uint64_t seed{};
@@ -128,6 +141,8 @@ struct ImportReport {
     // minecraft:pig", ...) and count. With the reject policy a non-empty map
     // means the import failed.
     std::map<std::string, std::size_t> unsupported;
+    // The same content, one entry for each place, in reading order.
+    std::vector<ImportLoss> losses;
     std::vector<std::string> notes; // data that is ignored or regenerated
     // A supported feature-free flat generator, if found in level.dat.
     gameplay::FlatLayers flat_layers{};

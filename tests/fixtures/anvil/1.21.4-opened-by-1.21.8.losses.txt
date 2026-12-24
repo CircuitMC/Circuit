@@ -1,0 +1,140 @@
+level.dat: text style (boss bar kept as the plain text "Bar")
+level.dat: world border (BorderCenterX 10.5, BorderCenterZ 20.5, BorderSize 4994.789166666667, BorderSizeLerpTarget 4000, BorderSizeLerpTime 5968735, BorderSafeZone 7, BorderDamagePerBlock 0.5, BorderWarningBlocks 9, BorderWarningTime 11)
+level.dat: data pack file/ev
+data/command_storage_ev.dat: command storage (invalid or unsupported command storage)
+data/command_storage_other.dat: command storage (invalid or unsupported command storage)
+minecraft:overworld chunk -2 -2: chunk blending_data
+minecraft:overworld chunk -2 -1: chunk blending_data
+minecraft:overworld chunk -1 -2: chunk blending_data
+minecraft:overworld chunk -1 -1: chunk blending_data
+minecraft:overworld chunk -2 0: chunk blending_data
+minecraft:overworld chunk -2 1: chunk blending_data
+minecraft:overworld chunk -2 2: chunk blending_data
+minecraft:overworld chunk -2 3: chunk blending_data
+minecraft:overworld chunk -2 4: chunk blending_data
+minecraft:overworld chunk -2 5: chunk blending_data
+minecraft:overworld chunk -2 6: chunk blending_data
+minecraft:overworld chunk -2 7: chunk blending_data
+minecraft:overworld chunk -1 0: chunk blending_data
+minecraft:overworld chunk -1 1: chunk blending_data
+minecraft:overworld chunk -1 2: chunk blending_data
+minecraft:overworld chunk -1 3: chunk blending_data
+minecraft:overworld chunk -1 4: chunk blending_data
+minecraft:overworld chunk -1 5: chunk blending_data
+minecraft:overworld chunk -1 6: chunk blending_data
+minecraft:overworld chunk -1 7: chunk blending_data
+minecraft:overworld chunk 0 -2: chunk blending_data
+minecraft:overworld chunk 0 -1: chunk blending_data
+minecraft:overworld chunk 1 -2: chunk blending_data
+minecraft:overworld chunk 1 -1: chunk blending_data
+minecraft:overworld chunk 2 -2: chunk blending_data
+minecraft:overworld chunk 2 -1: chunk blending_data
+minecraft:overworld chunk 3 -2: chunk blending_data
+minecraft:overworld chunk 3 -1: chunk blending_data
+minecraft:overworld chunk 4 -2: chunk blending_data
+minecraft:overworld chunk 4 -1: chunk blending_data
+minecraft:overworld chunk 5 -2: chunk blending_data
+minecraft:overworld chunk 5 -1: chunk blending_data
+minecraft:overworld chunk 0 0: chunk blending_data
+minecraft:overworld block 3 -60 4, "u": sealed block entity minecraft:barrel with CustomName
+minecraft:overworld block 5 -60 4, "x": block entity minecraft:beacon with lock
+minecraft:overworld block 5 -60 13: block entity minecraft:mob_spawner (chunk 0 0: unsupported, incomplete or invalid configured spawner)
+minecraft:overworld chunk 0 1: chunk blending_data
+minecraft:overworld block 5 -60 28, minecraft:white_banner: item component minecraft:banner_patterns
+minecraft:overworld chunk 0 2: chunk blending_data
+minecraft:overworld chunk 0 3: chunk blending_data
+minecraft:overworld chunk 0 4: chunk blending_data
+minecraft:overworld chunk 0 5: chunk blending_data
+minecraft:overworld chunk 0 6: chunk blending_data
+minecraft:overworld chunk 0 7: chunk blending_data
+minecraft:overworld chunk 1 0: chunk blending_data
+minecraft:overworld block 23 -60 4, "h": block entity minecraft:chest with lock
+minecraft:overworld block 25 -60 13: block entity minecraft:trial_spawner (chunk 1 0: invalid trial device)
+minecraft:overworld chunk 1 1: chunk blending_data
+minecraft:overworld chunk 1 2: chunk blending_data
+minecraft:overworld chunk 1 3: chunk blending_data
+minecraft:overworld chunk 1 4: chunk blending_data
+minecraft:overworld chunk 1 5: chunk blending_data
+minecraft:overworld chunk 1 6: chunk blending_data
+minecraft:overworld chunk 1 7: chunk blending_data
+minecraft:overworld chunk 2 0: chunk blending_data
+minecraft:overworld chunk 2 1: chunk blending_data
+minecraft:overworld chunk 2 2: chunk blending_data
+minecraft:overworld chunk 2 3: chunk blending_data
+minecraft:overworld chunk 2 4: chunk blending_data
+minecraft:overworld chunk 2 5: chunk blending_data
+minecraft:overworld chunk 2 6: chunk blending_data
+minecraft:overworld chunk 2 7: chunk blending_data
+minecraft:overworld chunk 3 0: chunk blending_data
+minecraft:overworld chunk 3 1: chunk blending_data
+minecraft:overworld chunk 3 2: chunk blending_data
+minecraft:overworld chunk 3 3: chunk blending_data
+minecraft:overworld chunk 3 4: chunk blending_data
+minecraft:overworld chunk 3 5: chunk blending_data
+minecraft:overworld chunk 3 6: chunk blending_data
+minecraft:overworld chunk 3 7: chunk blending_data
+minecraft:overworld chunk 4 0: chunk blending_data
+minecraft:overworld chunk 4 1: chunk blending_data
+minecraft:overworld chunk 4 2: chunk blending_data
+minecraft:overworld chunk 4 3: chunk blending_data
+minecraft:overworld chunk 4 4: chunk blending_data
+minecraft:overworld chunk 4 5: chunk blending_data
+minecraft:overworld chunk 4 6: chunk blending_data
+minecraft:overworld chunk 4 7: chunk blending_data
+minecraft:overworld chunk 5 0: chunk blending_data
+minecraft:overworld chunk 5 1: chunk blending_data
+minecraft:overworld chunk 5 2: chunk blending_data
+minecraft:overworld chunk 5 3: chunk blending_data
+minecraft:overworld chunk 5 4: chunk blending_data
+minecraft:overworld chunk 5 5: chunk blending_data
+minecraft:overworld chunk 5 6: chunk blending_data
+minecraft:overworld chunk 5 7: chunk blending_data
+minecraft:overworld at 7.5 -60.0 33.5, minecraft:area_effect_cloud: entity minecraft:area_effect_cloud
+minecraft:overworld at 1.5 -60.0 36.5, minecraft:creeper: entity minecraft:creeper
+minecraft:overworld at 15.5 -60.0 39.5, minecraft:iron_golem: entity minecraft:iron_golem
+minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: entity minecraft:zombie (unsupported undead attributes, equipment or damage history)
+minecraft:overworld at 1.5 -60.0 52.5, minecraft:warden: entity minecraft:warden
+minecraft:overworld at 5.5 -60.0 52.5, minecraft:enderman: entity minecraft:enderman (unknown, missing or incompatible enderman fields)
+minecraft:overworld at 7.5 -60.0 52.5, minecraft:creeper: entity minecraft:creeper
+minecraft:overworld at 9.5 -60.0 52.5, minecraft:slime: entity minecraft:slime
+minecraft:overworld at 13.5 -60.0 55.5, minecraft:eye_of_ender: entity minecraft:eye_of_ender
+minecraft:overworld at 1.5 -60.0 58.5, minecraft:chicken: entity minecraft:chicken
+minecraft:overworld at 6.8 -59.0 71.8, minecraft:villager: entity minecraft:villager (unknown, missing or incompatible village fields)
+minecraft:overworld at 11.5 -59.0 77.5, minecraft:villager: entity minecraft:villager (unknown, missing or incompatible village fields)
+minecraft:overworld at 25.5 -60.0 36.5, minecraft:enderman: entity minecraft:enderman (unknown, missing or incompatible enderman fields)
+minecraft:overworld at 31.5 -60.0 45.5, minecraft:warden: entity minecraft:warden
+minecraft:overworld at 31.5 -60.0 49.5, minecraft:rabbit "entity.minecraft.killer_bunny": entity minecraft:rabbit (unsupported equipment, attributes or memories)
+minecraft:overworld at 25.5 -60.0 52.5, minecraft:tnt: primed TNT shown as minecraft:stone
+minecraft:overworld at 27.5 -60.0 52.5, minecraft:arrow owner 00000001-0000-0002-0000-000300000004: owned or customized arrow
+minecraft:overworld at 17.5 -60.0 55.5, minecraft:iron_golem: entity minecraft:iron_golem
+minecraft:overworld at 29.5 -60.0 55.5, minecraft:villager: minecraft:villager field sleeping_pos
+minecraft:overworld at 17.5 -59.0 74.8, minecraft:villager: entity minecraft:villager (unknown, missing or incompatible village fields)
+minecraft:overworld at 43.5 -60.0 33.5, minecraft:cave_spider: entity minecraft:cave_spider
+minecraft:overworld at 37.5 -60.0 36.5, minecraft:eye_of_ender: entity minecraft:eye_of_ender
+minecraft:overworld at 35.5 -60.0 39.5, minecraft:magma_cube: entity minecraft:magma_cube
+minecraft:overworld at 35.5 -60.0 42.5, minecraft:silverfish: entity minecraft:silverfish
+minecraft:overworld at 41.5 -60.0 42.5, minecraft:slime: entity minecraft:slime
+minecraft:overworld at 45.5 -60.0 49.5, minecraft:villager: entity minecraft:villager (invalid village resident)
+minecraft:overworld at 41.5 -60.0 52.5, minecraft:area_effect_cloud: entity minecraft:area_effect_cloud
+minecraft:overworld at 47.5 -60.0 52.5, minecraft:chest_minecart: unsupported minecart cargo, cage or display state
+minecraft:overworld at 44.5 -59.0 88.5, minecraft:horse: entity minecraft:horse (unknown, missing or incompatible equipped actor fields)
+minecraft:overworld at 55.5 -60.0 42.5, minecraft:spider: entity minecraft:spider
+minecraft:overworld at 49.5 -60.0 52.5, minecraft:spawner_minecart: unsupported minecart cargo, cage or display state
+minecraft:overworld at 48.5 -59.0 88.5, minecraft:villager: entity minecraft:villager (unknown, missing or incompatible village fields)
+minecraft:overworld at 52.5 -59.0 88.5, minecraft:pig: entity minecraft:pig
+player 404198aa-cc64-3021-9fdf-8766c0d0096c: player (player 404198aa-cc64-3021-9fdf-8766c0d0096c: incompatible player DataVersion)
+player 83450b92-796c-35b3-8382-f4e4e7dac4dd: player (player 83450b92-796c-35b3-8382-f4e4e7dac4dd: incompatible player DataVersion)
+data/random_sequences.dat: random sequences of DataVersion 4189
+data/idcounts.dat: saved data of DataVersion 4189
+data/map_0.dat: saved data of DataVersion 4189
+minecraft:the_nether chunk 2 -1: chunk PostProcessing
+minecraft:the_nether chunk 2 0: chunk PostProcessing
+minecraft:the_nether chunk 2 1: chunk PostProcessing
+minecraft:the_nether at -14.0 31.0 42.0, minecraft:strider: entity minecraft:strider (unknown, missing or incompatible equipped actor fields)
+minecraft:the_nether at -14.0 31.0 42.0, minecraft:strider: entity passengers (set down beside minecraft:strider)
+minecraft:the_nether at -14.0 31.0 42.0, minecraft:strider: entity minecraft:strider (unknown, missing or incompatible equipped actor fields) x2
+DIM1/data/raids_end.dat: raid data from another release
+minecraft:the_end at -12.5 83.0 39.5, minecraft:end_crystal: entity minecraft:end_crystal
+minecraft:the_end at 12.5 77.0 39.5, minecraft:end_crystal: entity minecraft:end_crystal
+minecraft:the_end at 42.5 86.0 0.5, minecraft:end_crystal: entity minecraft:end_crystal
+minecraft:the_end at 33.5 95.0 24.5, minecraft:end_crystal: entity minecraft:end_crystal

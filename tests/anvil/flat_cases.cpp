@@ -570,7 +570,7 @@ CIRCUIT_TEST("Anvil default game mode preserves all four v15 values and rejects 
             data.set("GameType", bad);
             write_level(input.path, b, std::move(data));
             const auto result = anvil::import_world(input.path, b);
-            require(!result && result.error().contains("GameType"), "reject invalid or mistyped values");
+            require(!result && result.error().contains("level.dat: default game mode"), "reject invalid or mistyped values");
         }
     }
 }

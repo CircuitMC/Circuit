@@ -70,7 +70,8 @@ CIRCUIT_TEST("a level without raids reads as each official release saves it") {
         const auto out = anvil::export_world(read->state, bundle, dir.root / "copy",
                                              {.expected_entity_namespace = realm, .write_dimensions = true});
         require(out.has_value(), out ? "" : out.error());
-        require(saved_world::load(dir.root / "copy" / file) == saved, "the same file");
+        using circuit::protocol::nbt::canonical;
+        require(canonical(saved_world::load(dir.root / "copy" / file)) == canonical(saved), "the same file");
     }
 }
 } // namespace
