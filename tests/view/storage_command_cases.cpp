@@ -221,7 +221,7 @@ CIRCUIT_TEST("storage refuses malformed paths, split surrogate pairs and excessi
     rejected("data modify storage audit:sample grid[].copy set value [" + large);
     rejected("data modify storage audit:sample copy set string storage audit:sample text 0 1");
     rejected("data modify storage audit:sample grid[ set value 3");
-    rejected("data modify storage audit:sample grid[] set value [I;3b]");
+    rejected("data modify storage audit:sample grid[] set value [I;3.5]"); // [I;3b] is valid (snbt-1.21.8.txt)
     rejected("data merge storage audit:sample {nested:[1,2]");
     rejected("data remove storage audit:sample text more");
     rejected("data modify storage audit:sample text insert -1.5 value 2");

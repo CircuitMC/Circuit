@@ -145,6 +145,7 @@ private:
     // One level's state: plain global containers, as the serial order sees them.
     struct Level {
         gameplay::ColumnAccess access;
+        std::set<contracts::ChunkPos> raised;
         std::map<contracts::ChunkPos, ChunkInfo> chunks;
         gameplay::PendingStructures pending_structures;
         std::size_t pending_bytes{};
@@ -179,7 +180,7 @@ private:
         [[nodiscard]] bool resumed(contracts::ChunkPos chunk, contracts::Tick now) const;
     };
 
-    void apply_levels(contracts::DimensionId level);
+    void apply_levels(contracts::DimensionId level, bool regular = false);
     void set_column_levels(contracts::DimensionId, contracts::ChunkPos, gameplay::ChunkLevels, bool temporary,
                            gameplay::StructureBirth* = nullptr);
     // Light as a tick sees it (gameplay::RuleContext::light), computed from
@@ -187,13 +188,17 @@ private:
     // The most of the block and sky light, or `only` one of them.
     std::uint8_t light(contracts::DimensionId level, contracts::BlockPos pos, std::optional<gameplay::LightKind> only = std::nullopt);
     struct LightSnapshot;
-    void run_tick_list(contracts::DimensionId level, contracts::TickList list);
+    void run_tick_list(contracts::DimensionId level, contracts::TickList list, std::uint64_t root = 0);
     void run_random_ticks(contracts::DimensionId level);
     void run_block_events(contracts::DimensionId level);
-    std::vector<gameplay::Entity> end_arrivals_;
+    // A traveller and the creatures riding it.
+    using Party = std::vector<gameplay::Entity>;
+    std::vector<Party> end_arrivals_;
     void run_entities(contracts::DimensionId level);
     void accept_end_arrivals();
-    std::vector<std::pair<gameplay::Entity, gameplay::detail::NetherTrip>> nether_arrivals_;
+    std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals_;
+    void change_level(contracts::DimensionId from, contracts::EntityId id, bool& spawn_held);
+    void settle_party(contracts::DimensionId level, Party& party, float turned);
     void find_portal(contracts::DimensionId level, gameplay::detail::PortalSearch& search);
     void accept_nether_arrivals();
     void run_block_entities(contracts::DimensionId level);
@@ -220,7 +225,7 @@ private:
     gameplay::StorageWriter store_number_{};
     gameplay::PlacementBudget placement_budget_{};
     std::vector<runtime::PlacementUpdate> placement_updates_;
-    gameplay::SequenceSettings sequence_settings_; // kept as restored; no command changes them
+    gameplay::SequenceSettings sequence_settings_; // changed only by /random reset *
     std::int64_t day_time_{};
     std::uint8_t difficulty_{};
     bool command_blocks_{};
@@ -233,6 +238,7 @@ private:
     std::optional<std::uint8_t> default_game_mode_;
     bool spawn_monsters_{};
     gameplay::TraderSchedule traders_{};
+    gameplay::FunctionSchedule schedule_{};
     std::uint16_t insomnia_delay_{};
     std::uint16_t patrol_delay_{};
     gameplay::RaidState raids_{};

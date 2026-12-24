@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "data_command.hpp"
 #include "../server/anvil_locator.hpp"
+#include "../server/anvil_tags.hpp"
 #include "../server/anvil_player_effects.hpp"
 #include "../server/anvil_equipped.hpp"
 #include "../server/command_data.hpp"
@@ -95,7 +96,8 @@ struct SavedItems {
         if (field == "ShoulderEntityLeft" || field == "ShoulderEntityRight") {
             const auto* bird = inv.on_shoulder(field == "ShoulderEntityRight");
             if (!bird) return root;
-            const auto bundle = contracts::BundleRegistry::find(wire.protocol() == 769 ? "java-1.21.4" : "java-1.21.8");
+            const auto bundle = contracts::BundleRegistry::select_for_replay(
+                wire.protocol() == 769 ? "java-1.21.4" : "java-1.21.8", portal_rules);
             if (!bundle) return {};
             auto tag = server::anvil::equipped::shoulder(*bird, **bundle,
                 [&](const ItemStack& item) { return entry(item); });
@@ -204,6 +206,11 @@ std::optional<Tag> player_field(const gameplay::PlayerInventory& player, std::st
         auto selected = Tag::compound();
         if (const auto* field = record.find(key)) selected.set(std::string(key), *field);
         return selected;
+    }
+    if (key == "Tags") {
+        auto record = Tag::compound();
+        server::anvil::write_entity_tags(record, avatar.labels);
+        return record;
     }
     if (key == "XpLevel") value = Tag::int_(player.xp_level);
     else if (key == "XpTotal") value = Tag::int_(player.xp_total);
@@ -376,6 +383,9 @@ bool simple(std::string_view name) {
                                == std::string_view::npos;
 }
 
+// Keys shown without quotation marks may also contain dots.
+constexpr std::string_view bare_key = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-+.";
+
 // Match a field path and list or position selectors. Missing
 // fields prune that branch before checking whether the result is unique.
 struct Selection {
@@ -491,6 +501,27 @@ struct Display {
         budget -= s.size();
         return true;
     }
+    // The quotation mark and the text between two of them.
+    std::optional<std::pair<char, std::string>> escape(std::string_view value) {
+        if (value.size() > budget) return {};
+        const auto quote = value.find_first_of("'\"");
+        const char delimiter = quote != value.npos && value[quote] == '"' ? '\'' : '"';
+        std::string escaped;
+        for (const unsigned char c : value) {
+            // The grammar of 1.21.8 has escapes for these.
+            constexpr std::string_view controls = "\b\f\n\r\t", names = "bfnrt";
+            if (const auto at = controls.find(static_cast<char>(c)); modern && at != controls.npos) {
+                (escaped += '\\') += names[at];
+                continue;
+            }
+            if (c < 32 || c == 127) return {};
+            if (c == delimiter || c == '\\') escaped.push_back('\\');
+            escaped.push_back(static_cast<char>(c));
+        }
+        if (escaped.size() > budget) return {};
+        budget -= escaped.size();
+        return std::pair{delimiter, std::move(escaped)};
+    }
     // Render the shortest round-trip value in its original precision.
     // The SNBT exponent threshold and spelling differ from general format.
     template<class T>
@@ -533,14 +564,16 @@ struct Display {
         case TagType::float_:
             // An item can store a saturation Float rounded from a very
             // large Double. Numeric queries still reject nonfinite results.
-            if (stacks && std::isinf(t.real())) {
+        case TagType::double_: {
+            const bool narrow = t.type() == TagType::float_;
+            if ((stacks || storage) && std::isinf(t.real())) {
                 extra.push(label("gold", t.real() < 0 ? "-Infinity" : "Infinity"));
-                extra.push(label("red", "f"));
+                extra.push(label("red", narrow ? "f" : "d"));
                 return true;
             }
-            return (stacks || avatar) && floating(static_cast<float>(t.real()), "f");
-        case TagType::double_:
-            return (stacks || avatar) && floating(t.real(), "d");
+            if (!stacks && !avatar && !storage) return false;
+            return narrow ? floating(static_cast<float>(t.real()), "f") : floating(t.real(), "d");
+        }
         case TagType::byte_array:
         case TagType::long_array:
         case TagType::int_array: {
@@ -562,22 +595,12 @@ struct Display {
             return true;
         }
         case TagType::string:
-            if (stacks) {
-                const auto& value = t.text();
-                if (value.size() > budget) return false;
-                const auto quote = value.find_first_of("'\"");
-                const char delimiter = quote != value.npos && value[quote] == '"' ? '\'' : '"';
-                std::string escaped;
-                for (const unsigned char c : value) {
-                    if (c < 32 || c == 127) return false;
-                    if (c == delimiter || c == '\\') escaped.push_back('\\');
-                    escaped.push_back(static_cast<char>(c));
-                }
-                if (escaped.size() > budget) return false;
-                budget -= escaped.size();
-                literal(std::string(1, delimiter));
-                extra.push(label("green", std::move(escaped)));
-                literal(std::string(1, delimiter));
+            if (stacks || storage) {
+                auto written = escape(t.text());
+                if (!written) return false;
+                literal(std::string(1, written->first));
+                extra.push(label("green", std::move(written->second)));
+                literal(std::string(1, written->first));
                 return true;
             }
             if (!text(t.text())) return false;
@@ -600,13 +623,15 @@ struct Display {
             if (i) literal(", ");
             if (!list) {
                 const auto& key = t.keys()[i];
-                if (!text(key)) return false;
-                auto name = label("aqua", key);
-                if (!simple(key)) {
+                const auto written = escape(key);
+                if (!written) return false;
+                auto name = label("aqua", written->second);
+                if (!simple(key) && (key.empty() || key.find_first_not_of(bare_key) != key.npos)) {
+                    const std::string mark(1, written->first);
                     auto quoted = Tag::list(TagType::compound);
                     quoted.push(std::move(name));
-                    quoted.push(wrap(Tag::string("\"")));
-                    name = parts(std::move(quoted), "\"");
+                    quoted.push(wrap(Tag::string(mark)));
+                    name = parts(std::move(quoted), mark);
                 }
                 extra.push(std::move(name));
                 literal(": ");
@@ -712,8 +737,8 @@ Tag query(const Tag& root, std::string_view path, std::optional<std::string_view
 } // namespace
 
 Tag storage_data_query(const Tag& value, std::string_view id, std::string_view path,
-                       std::optional<std::string_view> multiplier) {
-    return describe(value, path, multiplier, wrap(Tag::string(std::string(id))), Record::storage);
+                       std::optional<std::string_view> multiplier, bool modern) {
+    return describe(value, path, multiplier, wrap(Tag::string(std::string(id))), Record::storage, modern);
 }
 
 std::optional<std::string> storage_text(const Tag& tag) {
@@ -782,7 +807,6 @@ std::optional<Tag> entity_data_source(const gameplay::Entity& entity, std::strin
     });
 }
 
-namespace {
 std::optional<Tag> data_entity_name(const gameplay::Entity& entity, const protocol::ContentTables& tables) {
     const bool modern = tables.protocol() == 772;
     const auto type = server::command_entity_type(entity, tables.protocol());
@@ -806,10 +830,9 @@ std::optional<Tag> data_entity_name(const gameplay::Entity& entity, const protoc
     }
     return entity_name({entity.uuid.high, entity.uuid.low}, type.substr(10), modern, std::move(translation));
 }
-} // namespace
 
 std::optional<Tag> data_get_reply(const server::DataAnswer& answer, const runtime::Engine& engine,
-                                  const protocol::ContentTables& tables, Tag player_name) {
+                                  const protocol::ContentTables& tables, Tag shown) {
     Record kind;
     Tag subject;
     if (const auto* id = std::get_if<std::string>(&answer.subject)) {
@@ -822,13 +845,13 @@ std::optional<Tag> data_get_reply(const server::DataAnswer& answer, const runtim
     } else if (const auto* ref = std::get_if<server::EntityTarget>(&answer.subject)) {
         const auto actor = engine.entity(ref->dimension, ref->id);
         if (!actor || actor->uuid != ref->uuid) return {};
-        auto name = data_entity_name(*actor, tables);
+        auto name = shown.type() == TagType::end ? data_entity_name(*actor, tables) : std::optional{std::move(shown)};
         if (!name) return {};
         subject = std::move(*name);
         kind = Record::entity;
     } else {
-        if (player_name.type() == TagType::end) return {};
-        subject = std::move(player_name);
+        if (shown.type() == TagType::end) return {};
+        subject = std::move(shown);
         constexpr std::string_view inventory[]{"SelectedItemSlot", "SelectedItem", "Inventory", "EnderItems", "equipment"};
         kind = std::ranges::find(inventory, answer.field) != std::end(inventory) ? Record::inventory : Record::avatar;
     }

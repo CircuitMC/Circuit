@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "command_reader.hpp"
 #include "calendar.hpp"
+#include "action_reply.hpp"
 #include "entity_target.hpp"
 #include "function_reply.hpp"
 #include "score_command.hpp"
@@ -52,6 +54,13 @@ struct DataAnswer {
     std::string path, field;
     std::optional<std::string> scale;
     std::int32_t result{};
+    bool forked{}; // one of several answers of an execute branch
+};
+
+// The union of the tags of the selected entities, in alphabetical order.
+struct TagAnswer {
+    std::vector<EntityTarget> targets;
+    std::vector<std::string> names;
 };
 
 struct CommandSource {
@@ -84,6 +93,11 @@ struct CommandSource {
         std::optional<contracts::BlockPos> position{};
         std::string_view registry{};
         std::optional<std::pair<int, int>> limit{};
+        // Set instead of the fields above except the cursor.
+        std::optional<CommandFailure> failure{};
+        // Only commands of this very tick stand in the way: the same text
+        // can be answered after them.
+        bool pending{};
     };
     ItemError* item_error{};
     const protocol::ComponentContext* components{};
@@ -148,12 +162,24 @@ struct CommandSource {
     bool force_game_mode{};
     bool allow_spawnpoint{}, allow_experience{};
     bool allow_modes{}, allow_effects{}, allow_kill{};
+    bool allow_operations{};
+    // The caller reads the official sentence for every settled action.
+    bool spoken{};
+    // The caller's own level where a branch asks for more than its root.
+    std::uint8_t permission{4};
+    // Reserves the reply of a read, as answer_data does.
+    std::function<bool(const TagAnswer&)> answer_tags{};
+    // Answers `seed` or `list` and returns its result, or nothing when the
+    // query is disabled. Only a visible one prints.
+    std::function<std::optional<std::int32_t>(std::string_view query, bool visible)> read_session{};
     bool allow_transport{};
     // Messages borrow the active codec during planning. Only a command
     // block or command cart supplies a custom fallback name.
     std::function<const Wire&()> message_wire{};
     const contracts::CommandMemory* message_author{};
 };
+
+namespace text { struct Source; }
 
 struct CommandReport {
     enum class Reply { function, placement, stored_placement, passed, failed, skipped, calendar, score, score_read, group, data } reply{};
@@ -210,8 +236,15 @@ struct CommandReport {
         Mode mode{};
         FunctionReply function{};
         contracts::DimensionId dimension{};
+        std::string typed{}; // an operation's identifier as it was written
+        std::optional<EntityTarget> speaker{}; // who `random roll` names; else the source
     };
     std::vector<Placement> placements;
+    // Spoken sources only: finished actions, and entities whose names are
+    // known once they exist.
+    std::vector<Statement> statements{};
+    bool travels{}; // a player changes the dimension
+    std::vector<std::uint64_t> births{};
     struct FunctionResult {
         std::string name;
         bool success;
@@ -230,6 +263,7 @@ struct CommandReport {
     std::optional<FunctionFailure> function_failure{};
     bool expanded_function{};
     bool silent_return{};
+    bool quiet{}; // a modifier could fork the source, so failures stay silent
     // In-world calls are staged with ordinary writes. Each terminal
     // execution frame contributes at most one success even when a fill
     // writes hundreds of cells or a callback also stores the result.
@@ -247,7 +281,7 @@ struct CommandReport {
 // rejects the whole plan before any queue admission or delivery.
 [[nodiscard]] std::optional<std::int32_t> prepare_message(
     const CommandSource&, const ScoreSource&, const std::optional<EntityTarget>&,
-    std::string_view, runtime::BlockEffects&);
+    std::string_view, runtime::BlockEffects&, const text::Source* = nullptr, CommandFailure* = nullptr);
 
 class Functions {
 public:
@@ -256,6 +290,10 @@ public:
     [[nodiscard]] std::size_t size() const noexcept;
     [[nodiscard]] std::size_t tag_count() const noexcept;
     [[nodiscard]] std::span<const std::string> notes() const noexcept;
+    // The commands of a function, or of a tag as calls of its members. Null
+    // for one that is unknown, rejected or has macro lines.
+    [[nodiscard]] const std::vector<std::string>* lines(std::string_view name) const;
+    [[nodiscard]] bool known(std::string_view name) const;
 
     // Only for an authorized local command. Validate and enqueue the entire
     // call in source order. Actual effects are decided in the tick.

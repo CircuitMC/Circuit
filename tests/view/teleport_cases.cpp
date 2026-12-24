@@ -246,7 +246,7 @@ CIRCUIT_TEST("teleport refusal preserves views, queue admissions and camera conf
         h.selected(peer->id(), other, {});
         const auto next = h.queue.next_admission();
         for (auto bad : {"tp", "tp Alice", "tp @p", "tp Nobody", "tp @a 1 1 1", "tp @a[limit=2] 0 0 1",
-                         "tp @a[name=Missing,limit=1] ~ ~ ~", "tp @a[sort=random,limit=1] 1 2 3",
+                         "tp @a[name=Missing,limit=1] ~ ~ ~", "tp @a[sort=bad,limit=1] 1 2 3",
                          "tp @s 1 2 3 facing entity Nobody", "tp @s 1 2 3 facing entity Bob head",
                          "tp @s ~ ~ ~ facing ^ ~ ^", "tp @s 1 2 3 facing 4 5", "tp @s ^ ^ ~1 ~ ~",
                          "tp @s ~1 ~ ~ ~ ~inf", "tp ~1.0 ~ ~1e3", "tp @s ~40000000 ~ ~", "tp @s ~ ~5000 ~",

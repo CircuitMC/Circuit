@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/ids.hpp>
 #include <circuit/gameplay/sky.hpp>
+#include "../gameplay/entity_bearing.hpp"
 #include <cmath>
 #include <cstdint>
 #include <numbers>
@@ -45,6 +46,16 @@ using contracts::Vec3;
     float yaw = static_cast<float>(std::atan2(dz, dx) * degrees) - 90;
     if (yaw < -180) yaw += 360;
     return {yaw, static_cast<float>(-std::atan2(to.y - from.y, std::hypot(dx, dz)) * degrees)};
+}
+
+// Other entities than players: recorded headings of the official servers
+// carry the rounding of their fast arc tangent (tests/fixtures/commands/move-*).
+[[nodiscard]] inline std::pair<float, float> body_facing(Vec3 from, Vec3 to) {
+    using gameplay::detail::arrow_angle;
+    const double dx = to.x - from.x, dz = to.z - from.z;
+    float yaw = arrow_angle(dx, dz) - 90.f;
+    if (yaw < -180) yaw += 360;
+    return {yaw, 0.f - arrow_angle(std::sqrt(dx * dx + dz * dz), to.y - from.y)};
 }
 
 [[nodiscard]] inline float eye_height(std::int32_t pose, bool sneaking = false) {

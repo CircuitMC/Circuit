@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../server/exhibit_data.hpp"
+#include <circuit/protocol/nbt_text.hpp>
 #include <circuit/contracts/decorated_pot.hpp>
 #include <circuit/contracts/tripwire.hpp>
 #include <limits>
@@ -178,7 +179,7 @@ Bytes Wire::set_health(float health, std::int32_t food, float saturation) const 
 }
 Bytes Wire::set_held_slot(std::int32_t slot) const { return packet(id_->set_held_slot, Writer().varint(slot)); }
 Bytes Wire::spawn_position(WirePosition pos, float angle) const {
-    return packet(id_->spawn_position, Writer().position(pos).f32(angle));
+    return packet(id_->spawn_position, Writer().position(protocol::folded(pos)).f32(angle));
 }
 
 Bytes Wire::server_data(std::string_view motd) const {
@@ -251,6 +252,7 @@ Bytes Wire::chunk_batch_finished(std::int32_t count) const {
     return w.take();
 }
 void Wire::begin_chunk(Writer& out) const { out.varint(id_->level_chunk); }
+void Wire::begin_biomes(Writer& out) const { out.varint(id_->chunk_biomes); }
 void Wire::begin_light(Writer& out, std::int32_t x, std::int32_t z) const {
     out.varint(id_->light_update).varint(x).varint(z);
 }
@@ -347,9 +349,34 @@ Bytes Wire::keep_alive(std::int64_t id) const {
     keep_alive(w, id);
     return w.take();
 }
+namespace {
+// The literal parts of a component until they reach 256 bytes.
+void literal_text(const nbt::Tag& text, std::string& out) {
+    if (out.size() >= 256) return;
+    if (text.type() == nbt::TagType::string) out += text.text();
+    else if (text.type() == nbt::TagType::list)
+        for (const auto& item : text.items()) literal_text(item, out);
+    else for (const auto key : {"", "text", "with", "extra"})
+        if (const auto* part = text.find(key)) literal_text(*part, out);
+}
+} // namespace
+
 Bytes Wire::system_chat(const nbt::Tag& text, bool overlay) const {
     Writer w;
-    nbt::write_network(w, text);
+    if (nbt::encodable(text)) nbt::write_network(w, text);
+    else {
+        // Official servers send the start of a message they cannot encode.
+        // They also spell out its translated parts, which have no text here.
+        std::string start;
+        literal_text(text, start);
+        auto list = nbt::Tag::list(nbt::TagType::compound);
+        list.push(nbt::colored_text(std::string(nbt::encodable_prefix(start, 256)), "yellow"));
+        auto notice = nbt::Tag::compound();
+        notice.set("translate", nbt::Tag::string("multiplayer.message_not_delivered"));
+        notice.set("with", std::move(list));
+        notice.set("color", nbt::Tag::string("red"));
+        nbt::write_network(w, notice);
+    }
     w.boolean(overlay);
     return packet(id_->system_chat, w);
 }
@@ -750,7 +777,7 @@ Bytes Wire::wall_metadata(std::int32_t id, std::optional<std::uint8_t> flags, bo
 
 Bytes Wire::fireball_metadata(std::int32_t id, std::optional<std::uint8_t> flags, bool silent,
                               bool no_gravity, const std::optional<WireStack>& item, bool dangerous) const {
-    if (id <= 0 || (flags && (*flags & ~65)) || (item && item->count != 1) ||
+    if (id <= 0 || (flags && (*flags & ~65)) || (item && item->count < 1) ||
         (item && dangerous) || (!dangerous && !item && !flags && !silent && !no_gravity))
         throw std::invalid_argument("invalid fireball metadata");
     Writer w;

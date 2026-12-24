@@ -24,10 +24,14 @@ struct HostileProfile {
     double eyes, follow;
     float attack;
     bool no_ai, no_gravity, persistent;
+    // Not to leave yet, although the idle clock runs.
+    bool settling{};
 };
 
 // False requests despawn. Sight gates target acquisition and strikes.
 [[nodiscard]] bool sense_hostile(RuleContext&, Entity&, HostileProfile);
+// The same decision for an animal, which looks for no target.
+[[nodiscard]] bool keep_animal(RuleContext&, Entity&, HostileProfile);
 // Steering followed by dry-ground displacement and friction. A positive
 // result reports a landing to the creature's own damage resolver.
 [[nodiscard]] std::optional<double> walk_hostile(RuleContext&, EntityId, HostileProfile, bool alive,

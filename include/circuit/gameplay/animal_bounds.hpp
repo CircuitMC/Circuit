@@ -24,6 +24,15 @@ inline constexpr std::int32_t legacy_walking_min_y = -64;
     return origin == flock_born || origin == egg_flock;
 }
 
+// A walking adult that an egg, a cage or a trial creates, or that shearing
+// leaves behind. Outside the Overworld every source shares the two local
+// profiles, whatever its origin at home.
+[[nodiscard]] constexpr animal::BreedOrigin local_origin(EntityKind kind, contracts::DimensionId level,
+                                                         animal::BreedOrigin home) noexcept {
+    if (level == contracts::DimensionId::overworld) return home;
+    return kind == EntityKind::cow ? animal::BreedOrigin::egg_cow : animal::BreedOrigin::egg_flock;
+}
+
 // A mobile animal can be thrown above the ceiling, like any other creature.
 // One subject to gravity can fall below the terrain without leaving the horizontal
 // column. The v15 rule and origin are verified at admission.

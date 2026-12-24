@@ -221,15 +221,22 @@ bool ChunkView::implicit_light(const runtime::Engine& engine, const ColumnSnapsh
     return true;
 }
 
-protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& encoding, bool omit_light) const {
-    const auto shape = bundle_.shape(column.key.dimension);
-    const bool modern = bundle_.protocol >= 770;
-    Heightmaps maps;
-    Writer data;
+struct ChunkView::Biomes {
     gameplay::BiomeField::Cells generated;
     std::span<const std::uint8_t> cells;
     std::vector<std::int32_t> saved;
     std::span<const std::int32_t> palette;
+    void write(Writer& out, std::size_t s, std::int32_t count, bool prefixed) const {
+        std::array<std::int32_t, 64> ids;
+        if (cells.empty()) ids.fill(palette.front());
+        else for (std::size_t i = 0; i < ids.size(); ++i) ids[i] = palette[cells[s * 64 + i]];
+        server::encode_biomes(out, ids, count, prefixed);
+    }
+};
+
+// The result borrows the saved cells of the column.
+void ChunkView::biomes(const ColumnSnapshot& column, Biomes& found) const {
+    auto& [generated, cells, saved, palette] = found;
     if (column.biomes) {
         if (!column.biomes.accepts(column.key.dimension)) throw std::invalid_argument("view: wrong saved biome dimension");
         for (const auto& name : column.biomes.palette()) {
@@ -246,12 +253,30 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
     }
     if (!palette.empty() && (palette.size() != 1 || !cells.empty()) && cells.size() != column.sections.size() * 64)
         throw std::invalid_argument("view: biome height mismatch");
-    const auto write_biomes = [&](std::size_t s) {
-        std::array<std::int32_t, 64> ids;
-        if (cells.empty()) ids.fill(palette.front());
-        else for (std::size_t i = 0; i < ids.size(); ++i) ids[i] = palette[cells[s * 64 + i]];
-        server::encode_biomes(data, ids, biome_count_, !modern);
-    };
+}
+
+std::optional<protocol::Bytes> ChunkView::biome_update(const runtime::Engine& engine, contracts::ChunkKey key) const {
+    const auto column = read(engine, key);
+    if (!column || !column->biomes) return {};
+    Biomes found;
+    biomes(*column, found);
+    Writer data;
+    for (std::size_t s = 0; s < column->sections.size(); ++s) found.write(data, s, biome_count_, bundle_.protocol < 770);
+    Writer out;
+    wire_.begin_biomes(out);
+    out.varint(1).i32(key.pos.z).i32(key.pos.x).prefixed_bytes(data.bytes());
+    return out.take();
+}
+
+protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& encoding, bool omit_light) const {
+    const auto shape = bundle_.shape(column.key.dimension);
+    const bool modern = bundle_.protocol >= 770;
+    Heightmaps maps;
+    Writer data;
+    Biomes found;
+    biomes(column, found);
+    const auto& palette = found.palette;
+    const auto write_biomes = [&](std::size_t s) { found.write(data, s, biome_count_, !modern); };
     for (std::size_t s = 0; s < column.sections.size(); ++s) {
         const auto& blocks = column.sections[s];
         if (!blocks) {
@@ -395,8 +420,9 @@ std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contr
         forget(key);
         return std::nullopt;
     }
-    if (column->biomes && layout != net::RegistryLayout::standard)
-        throw std::invalid_argument("view: saved biomes require standard registries");
+    // A client that joined with the one-biome table keeps showing plains
+    // after a command changes a biome.
+    if (layout != net::RegistryLayout::standard) column->biomes = {};
     const auto* encoding = &encodings_.at(std::to_underlying(layout));
     if (layout == net::RegistryLayout::standard) {
         if (overworld_ && key.dimension == contracts::DimensionId::overworld) encoding = &*overworld_;

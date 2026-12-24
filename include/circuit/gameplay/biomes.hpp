@@ -69,6 +69,10 @@ class ColumnBiomes {
 public:
     [[nodiscard]] static std::expected<ColumnBiomes, std::string> create(
         contracts::DimensionId dimension, std::vector<std::string> palette, BiomeField::Cells cells);
+    // The same image from any palette: names in any order, repeated or
+    // unused. No cells means the first name fills the column.
+    [[nodiscard]] static std::expected<ColumnBiomes, std::string> collect(
+        contracts::DimensionId dimension, std::span<const std::string> names, std::span<const std::uint8_t> cells);
     [[nodiscard]] static std::size_t cell_count(contracts::DimensionId dimension) noexcept;
     [[nodiscard]] explicit operator bool() const noexcept { return bool(data_); }
     [[nodiscard]] bool accepts(contracts::DimensionId dimension) const noexcept;

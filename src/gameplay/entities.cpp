@@ -1270,11 +1270,6 @@ void run_entity(RuleContext& ctx, EntityId id) {
     if (!record->has_active_kind(ctx.bundle().rules->id)) throw std::invalid_argument("invalid or inactive entity kind");
     const auto now = ctx.now();
     if (record->last_tick == now) return; // At most one step per logical tick.
-    if (record->in_transit() && !record->returns) {
-        detail::gates::visit(ctx, id);
-        record = ctx.peek_entity(id);
-        if (!record) return;
-    }
     if (animal_species(record->kind)) {
         if (record->has_cow_activity()) throw std::invalid_argument("cow activity is not active");
         if (record->returns) return;

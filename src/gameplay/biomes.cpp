@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/biomes.hpp>
 #include <algorithm>
+#include <map>
 #include <array>
 #include <stdexcept>
 #include <string_view>
@@ -96,6 +97,29 @@ std::expected<ColumnBiomes, std::string> ColumnBiomes::create(
     ColumnBiomes result;
     result.data_ = std::make_shared<const Data>(dimension, std::move(palette), std::move(cells));
     return result;
+}
+
+std::expected<ColumnBiomes, std::string> ColumnBiomes::collect(
+    contracts::DimensionId dimension, std::span<const std::string> names, std::span<const std::uint8_t> cells) {
+    if (names.empty()) return std::unexpected("invalid saved biome column");
+    if (cells.empty()) return create(dimension, {names.front()}, {});
+    std::map<std::string_view, std::uint8_t> order;
+    for (const auto cell : cells) {
+        if (cell >= names.size()) return std::unexpected("invalid saved biome index");
+        order.emplace(names[cell], std::uint8_t{});
+    }
+    std::vector<std::string> palette;
+    for (auto& [name, index] : order) {
+        index = static_cast<std::uint8_t>(palette.size());
+        palette.emplace_back(name);
+    }
+    if (palette.size() == 1) return create(dimension, std::move(palette), {});
+    std::vector<std::uint8_t> remap(names.size());
+    for (std::size_t i = 0; i < names.size(); ++i)
+        if (const auto found = order.find(names[i]); found != order.end()) remap[i] = found->second;
+    BiomeField::Cells packed(cells.size());
+    std::ranges::transform(cells, packed.begin(), [&](auto cell) { return remap[cell]; });
+    return create(dimension, std::move(palette), std::move(packed));
 }
 
 bool ColumnBiomes::accepts(contracts::DimensionId dimension) const noexcept {

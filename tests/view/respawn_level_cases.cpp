@@ -101,7 +101,8 @@ CIRCUIT_TEST("respawn level validates the whole update and accepts a distinct fr
     rejects([](auto& x) { x.tick_rate = std::numeric_limits<float>::quiet_NaN(); });
     rejects([](auto& x) { x.tick_rate = 0; });
     rejects([](auto& x) { x.tick_rate = 10001; });
-    rejects([](auto& x) { x.spawn.y = -2049; });
+    rejects([](auto& x) { x.spawn.x = 1 << 25; });
+    rejects([](auto& x) { x.spawn.z = -(1 << 25) - 1; });
     send_respawn_level(wire, id, level, out);
     out.flush();
     std::vector<net::Bytes> expected;
@@ -110,6 +111,13 @@ CIRCUIT_TEST("respawn level validates the whole update and accepts a distinct fr
                                wire.ticking_state(12.5f, true), wire.ticking_step(3)})
         expected.push_back(protocol::encode_frame(packet, network.threshold()));
     require(network.delivered(id).frames == expected, "caller supplies both clocks and the new shared spawn");
+    // The official servers send twelve bits of any height: 2048 as -2048.
+    auto distant = level;
+    distant.spawn.y = -2049;
+    send_respawn_level(wire, id, distant, out);
+    out.flush();
+    const auto folded = protocol::encode_frame(wire.spawn_position({1, 2047, -7}, -12), network.threshold());
+    require(network.delivered(id).frames.size() == 12 && network.delivered(id).frames.at(8) == folded, "a distant height is folded");
 }
 
 } // namespace

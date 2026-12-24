@@ -3,11 +3,13 @@
 #include "placement_cell.hpp"
 #include "loot_grant.hpp"
 #include "command_tick.hpp"
+#include "world_operation.hpp"
 #include <circuit/gameplay/block_result.hpp>
 #include <circuit/gameplay/placement.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/structure_window.hpp>
 #include <algorithm>
+#include <bit>
 #include <set>
 #include <stdexcept>
 
@@ -51,16 +53,18 @@ struct Assignment {
 std::optional<Assignment> assign(const StoredPlacement& body, StorageWriter writer, bool modern, const CommandStore& store,
                                  std::int32_t count, std::size_t budget, bool accepted_zero = false) {
     Assignment result;
+    // An operation can succeed with zero, so its branches test success.
+    const auto gate = body.operation ? static_cast<std::int32_t>(accepted_zero) : count;
     for (const auto& target : body.stores) {
         const auto* path = std::get_if<StorePath>(&target.target);
         if (!path) continue;
-        if (!target.active(count)) {
+        if (!target.active(gate)) {
             result.writes.emplace_back();
             continue;
         }
         if (!result.draft) result.draft = store;
         const auto current = result.draft->get(path->id);
-        auto update = writer(*path, current, target.value(count, accepted_zero || count != 0), modern);
+        auto update = writer(*path, current, target.value(count, accepted_zero || (!body.operation && count != 0)), modern);
         if (!update) return {};
         if (update->saved == current) {
             result.writes.emplace_back();
@@ -136,7 +140,16 @@ PlacementStatus check(RuleContext& ctx, const StoredPlacement& body, std::int32_
             if (!ctx.chunk_generation({x, z})) borrowed.push_back({x, z});
     if (!borrowed.empty() && !ctx.placement_columns(borrowed, RuleContext::PlacementPass::check, structures))
         return PlacementStatus::unavailable;
-    if (!detail::placement_cell(ctx, {body.from, body.state, {}, true, body.spawner, body.program}, true))
+    // An existing block entity can refuse the new state in any cell, for
+    // example a jukebox whose disc the state would hide. The columns still
+    // to be borrowed cannot be read before the placement enters them.
+    SetBlock cell{body.from, body.state, {}, true, body.spawner, body.program};
+    const auto accepts = [&](BlockPos pos) {
+        cell.pos = pos;
+        return !ctx.chunk_generation(chunk_of(pos)) || detail::placement_cell(ctx, cell, true).has_value();
+    };
+    const auto next = BlockState::decode(body.state);
+    if (!accepts(body.from) || (body.fill && !(next && inert(*next)) && !Box(body).visit(accepts)))
         return PlacementStatus::unavailable;
     return PlacementStatus::placed;
 }
@@ -165,9 +178,10 @@ PlacementResult apply_stored_placement(RuleContext& ctx, std::uint64_t admission
         if (updates.draft) store = std::move(*updates.draft);
         budget.bytes -= updates.bytes;
         result.storage = std::move(updates.writes);
+        const auto count = static_cast<std::int32_t>(result.changed);
+        const auto gate = body.operation ? static_cast<std::int32_t>(ok) : count;
         for (const auto& target : body.stores) {
-            const auto count = static_cast<std::int32_t>(result.changed);
-            if (!target.active(count)) continue;
+            if (!target.active(gate)) continue;
             if (const auto* block = std::get_if<StoreBlock>(&target.target)) {
                 const auto* box = ctx.peek_block_entity(block->pos);
                 if (!box) continue;
@@ -207,6 +221,22 @@ PlacementResult apply_stored_placement(RuleContext& ctx, std::uint64_t admission
         }
         commit(std::move(*updates), plan.has_value());
         return finish(plan ? PlacementStatus::placed : PlacementStatus::unchanged);
+    }
+    if (body.operation) {
+        auto plan = operation::plan(ctx, *body.operation, scores,
+                                    {body.from, static_cast<std::int64_t>(ctx.now())}, budget);
+        if (!plan) return reject(plan.error());
+        const auto value = plan->success ? plan->value : 0;
+        auto updates = assign(body, writer, ctx.bundle().protocol == 772, store, value, budget.bytes, plan->success);
+        if (!updates) return reject(PlacementStatus::capacity);
+        budget.cells -= plan->work;
+        ctx.record(TraceKind::command_applied, {}, admission);
+        if ((plan->success || plan->always) && plan->apply) plan->apply();
+        result.changed = std::bit_cast<std::uint32_t>(value);
+        result.operation = std::move(plan->reply);
+        const bool ok = plan->success;
+        commit(std::move(*updates), ok);
+        return finish(ok ? PlacementStatus::placed : PlacementStatus::unchanged);
     }
     if (body.summon) {
         const auto& actor = body.summon.command();
@@ -308,8 +338,9 @@ PlacementResult apply_stored_placement(RuleContext& ctx, std::uint64_t admission
         const auto place = [&](BlockPos pos) {
             cell.pos = pos;
             const auto placed = detail::placement_cell(ctx, cell, false);
-            if (!placed) throw std::logic_error("placement preflight changed");
-            result.changed += *placed;
+            // Updates of earlier cells and a borrowed column can still
+            // present a cell that refuses. It stays as it is.
+            if (placed) result.changed += *placed;
             return true;
         };
         if (prepared) {
