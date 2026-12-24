@@ -238,6 +238,7 @@ private:
     gameplay::TraderSchedule traders_{};
     gameplay::FunctionSchedule schedule_{};
     std::uint16_t insomnia_delay_{};
+    gameplay::SiegeState siege_{};
     std::uint16_t patrol_delay_{};
     gameplay::RaidState raids_{};
     bool spawn_water_ambient_{};

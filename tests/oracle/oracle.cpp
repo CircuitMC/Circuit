@@ -746,6 +746,7 @@ void Oracle::restore(const WorldDump& state) {
     if (state.traders != gameplay::TraderSchedule{} && (!state.traders.valid() || !extended_players))
         bad("invalid wandering trader schedule");
     if (!state.schedule.empty() && !extended_players) bad("scheduled functions require v15");
+    if (!state.siege.valid() || (state.siege.begun && !state.spawn_monsters)) bad("invalid zombie siege");
     if (state.insomnia_delay && (!state.spawn_monsters || state.insomnia_delay > 2380)) bad("invalid insomnia countdown");
     if (state.patrol_delay && (!state.spawn_monsters || state.patrol_delay > 13199)) bad("invalid patrol countdown");
     if (!state.raids.empty() && (!extended_players || !state.raids.valid())) bad("invalid raid state");
@@ -795,6 +796,7 @@ void Oracle::restore(const WorldDump& state) {
     traders_ = state.traders;
     schedule_ = state.schedule;
     insomnia_delay_ = state.insomnia_delay;
+    siege_ = state.siege;
     patrol_delay_ = state.patrol_delay;
     raids_ = state.raids;
     spawn_water_ambient_ = state.spawn_water_ambient;
@@ -1499,7 +1501,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
                     ticking.push_back(pos);
             ctx_->begin_root(Phase::chunks, 4);
             const auto sea = spatial_ ? spatial_->sea_level() : bundle_.world.min_y + 1;
-            gameplay::spawning::spawn_monsters(*ctx_, shared_spawn(), sea, weather_, std::move(ticking), seed_, &patrol_delay_, &insomnia_delay_);
+            gameplay::spawning::spawn_monsters(*ctx_, shared_spawn(), sea, weather_, std::move(ticking), seed_, &patrol_delay_, &insomnia_delay_, &siege_);
         }
         if (spawn_water_ambient_ && level == DimensionId::overworld &&
             !at(level).presences.empty() && game_rule_value(bundle_, game_rules_, "doMobSpawning")) {
@@ -2130,6 +2132,7 @@ WorldDump Oracle::dump() const {
     d.traders = traders_;
     d.schedule = schedule_;
     d.insomnia_delay = insomnia_delay_;
+    d.siege = siege_;
     d.patrol_delay = patrol_delay_;
     d.raids = raids_;
     d.spawn_water_ambient = spawn_water_ambient_;

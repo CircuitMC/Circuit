@@ -2679,6 +2679,21 @@ struct TraderSchedule {
     bool operator==(const TraderSchedule&) const = default;
 };
 
+// A zombie siege of the overworld. One that began keeps the night closed to
+// another until daylight.
+struct SiegeState {
+    static constexpr std::uint8_t attempts = 20, spacing = 2;
+    BlockPos spot{};      // around which its zombies appear
+    std::uint8_t left{};  // attempts to come
+    std::uint8_t delay{}; // ticks before the next one
+    bool begun{};
+    [[nodiscard]] bool valid() const noexcept {
+        if (left > attempts || delay > spacing || !contracts::within_border(spot) || spot.y < -4096 || spot.y >= 4096) return false;
+        return left ? begun : !delay && spot == BlockPos{};
+    }
+    bool operator==(const SiegeState&) const = default;
+};
+
 // Canonical, storage-independent view of all simulation state, used to compare
 // executors. Unloaded chunk contents are included: unloading must not lose them.
 struct WorldDump {
@@ -2724,6 +2739,7 @@ struct WorldDump {
     FunctionSchedule schedule{};
     std::uint16_t insomnia_delay{};
     std::uint16_t patrol_delay{};
+    SiegeState siege{};
     RaidState raids{};
     // The water population has its own cap and is also active in
     // peaceful worlds. An unmarked recovery preserves earlier draws.

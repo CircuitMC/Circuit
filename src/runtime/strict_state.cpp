@@ -250,6 +250,7 @@ void StrictWorld::restore(const WorldDump& state) {
     if (state.traders != gameplay::TraderSchedule{} && (!state.traders.valid() || !extended_players))
         invalid("invalid wandering trader schedule");
     if (!state.schedule.empty() && !extended_players) invalid("scheduled functions require v15");
+    if (!state.siege.valid() || (state.siege.begun && !state.spawn_monsters)) invalid("invalid zombie siege");
     if (state.insomnia_delay && (!state.spawn_monsters || state.insomnia_delay > 2380)) invalid("invalid insomnia countdown");
     if (state.patrol_delay && (!state.spawn_monsters || state.patrol_delay > 13199)) invalid("invalid patrol countdown");
     if (!state.raids.empty() && (!extended_players || !state.raids.valid())) invalid("invalid raid state");
@@ -307,6 +308,7 @@ void StrictWorld::restore(const WorldDump& state) {
     header.traders = state.traders;
     header.schedule = state.schedule;
     header.insomnia_delay = state.insomnia_delay;
+    header.siege = state.siege;
     header.patrol_delay = state.patrol_delay;
     header.raids = state.raids;
     header.spawn_water_ambient = state.spawn_water_ambient;

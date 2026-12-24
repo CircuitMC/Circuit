@@ -4451,6 +4451,8 @@ private:
             report_.notes.emplace_back("The wandering trader minute restarts when the level is loaded.");
         if (world_.insomnia_delay && &state_ == &world_.level(contracts::DimensionId::overworld))
             report_.notes.push_back("Anvil restarts the insomnia countdown");
+        if (world_.siege.begun && &state_ == &world_.level(contracts::DimensionId::overworld))
+            report_.notes.push_back("Anvil forgets a zombie siege");
         if (world_.patrol_delay && &state_ == &world_.level(contracts::DimensionId::overworld))
             report_.notes.push_back("Anvil restarts the patrol countdown");
         if (cold_eyes) report_.notes.push_back(

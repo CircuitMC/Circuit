@@ -1304,6 +1304,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
     if (a.traders != b.traders) return "wandering trader schedule";
     if (a.schedule != b.schedule) return "scheduled functions";
     if (a.insomnia_delay != b.insomnia_delay) return "insomnia countdown";
+    if (a.siege != b.siege) return "zombie siege";
     if (a.patrol_delay != b.patrol_delay) return "patrol countdown";
     if (a.raids != b.raids) return "raids";
     if (a.spawn_water_ambient != b.spawn_water_ambient) return "water ambient spawning";
@@ -1607,6 +1608,9 @@ std::uint64_t digest(const WorldDump& d) {
         h.add(t.delay); h.add(t.chance); h.add(t.interval); h.add(t.last.high); h.add(t.last.low);
     }
     if (d.insomnia_delay) { h.add(0x696e736f6d6e6961ULL); h.add(d.insomnia_delay); }
+    if (const auto& s = d.siege; s != SiegeState{}) {
+        h.add(0x7369656765ULL); h.add(s.spot); h.add(s.left); h.add(s.delay); h.add(s.begun);
+    }
     if (!d.raids.empty()) {
         h.add(0x7261696473ULL);
         const auto key = [&](contracts::PlayerKey k) { h.add(k.hi); h.add(k.lo); };

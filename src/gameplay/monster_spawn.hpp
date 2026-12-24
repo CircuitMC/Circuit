@@ -28,6 +28,7 @@ void trade_caravan(RuleContext&, TraderSchedule&, std::span<const ChunkPos> tick
 // The caller passes only player-near, fully resumed ticking chunks.
 void spawn_monsters(RuleContext&, BlockPos spawn, std::int32_t sea_level, const Weather&,
                     std::vector<ChunkPos> ticking, std::uint64_t seed = 0,
-                    std::uint16_t* patrol_delay = nullptr, std::uint16_t* insomnia_delay = nullptr);
+                    std::uint16_t* patrol_delay = nullptr, std::uint16_t* insomnia_delay = nullptr,
+                    SiegeState* siege = nullptr);
 
 } // namespace circuit::gameplay::spawning

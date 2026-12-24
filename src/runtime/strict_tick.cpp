@@ -958,7 +958,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                     ticking.push_back(pos);
             root(Phase::chunks, 4);
             const auto sea = spatial ? spatial->sea_level() : world().min_y + 1;
-            gameplay::spawning::spawn_monsters(*this, shared_spawn(), sea, header.weather, std::move(ticking), seed, &header.patrol_delay, &header.insomnia_delay);
+            gameplay::spawning::spawn_monsters(*this, shared_spawn(), sea, header.weather, std::move(ticking), seed, &header.patrol_delay, &header.insomnia_delay, &header.siege);
         }
         if (header.spawn_water_ambient && id == DimensionId::overworld &&
             !lv.players.empty() && game_rule("doMobSpawning")) {

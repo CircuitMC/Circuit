@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numbers>
 
 namespace circuit::gameplay::spawning {
 namespace {
@@ -189,6 +190,64 @@ void place_group(RuleContext& ctx, Census& census, EntityKind kind, std::span<co
     }
 }
 
+// The first free cell above the ground, or nothing outside loaded columns.
+std::optional<BlockPos> surface(RuleContext& ctx, std::span<const ChunkPos> ticking, BlockPos p) {
+    if (!contracts::within_border(p) || std::ranges::find(ticking, contracts::chunk_of(p)) == ticking.end()) return {};
+    const auto top = ctx.column_top(p.x, p.z);
+    if (!top) return {};
+    p.y = *top;
+    while (p.y >= ctx.world().min_y && !motion_blocking_no_leaves(ctx.block(p))) --p.y;
+    ++p.y;
+    if (p.y <= ctx.world().min_y || !ctx.world().contains_y(p.y + 1)) return {};
+    return p;
+}
+
+// Recorded on both official servers in 240 nights each: when the clock passes
+// 18000 a village with a player in it is besieged with a chance of 1 in 10,
+// and not again before daylight. Twenty attempts follow, one every third
+// tick, up to 8 blocks from one spot 32 blocks away from the player. An
+// attempt outside the village or on a place without monsters is lost.
+void besiege(RuleContext& ctx, SiegeState& s, std::span<const Presence> players, std::span<const ChunkPos> ticking,
+             std::uint64_t seed, int darken) {
+    if (ctx.dimension() != contracts::DimensionId::overworld) return;
+    const auto sky = ctx.sky();
+    if (sky.darken < 4) {
+        if (s.begun) s = {};
+        return;
+    }
+    LevelRandom random(static_cast<std::int64_t>(seed ^ 0x7369656765ULL ^ (ctx.now() * 0x9fb21c651e98df25ULL)));
+    if (!s.begun) {
+        if (sky.day_time % 24000 != 18000 || random.next_int(10)) return;
+        for (const auto& player : players) {
+            const auto start = contracts::block_of(player.position);
+            if (player.spectator || !detail::village::nearby(ctx, start)) continue;
+            for (int i = 0; i < 10 && !s.begun; ++i) {
+                const auto angle = random.next_float() * 2 * std::numbers::pi;
+                const auto spot = surface(ctx, ticking, {start.x + static_cast<int>(std::floor(std::cos(angle) * 32)), start.y,
+                                                         start.z + static_cast<int>(std::floor(std::sin(angle) * 32))});
+                if (spot && detail::village::nearby(ctx, *spot)) s = {*spot, SiegeState::attempts, 0, true};
+            }
+            if (s.begun) break;
+        }
+    }
+    if (!s.left) return;
+    if (s.delay) {
+        --s.delay;
+        return;
+    }
+    auto p = s.spot;
+    s.delay = SiegeState::spacing;
+    if (!--s.left) s = {.begun = true};
+    p.x += random.next_int(16) - 8;
+    p.z += random.next_int(16) - 8;
+    const auto site = surface(ctx, ticking, p);
+    if (!site || !detail::village::nearby(ctx, *site) || !monster_site(ctx, EntityKind::zombie, *site, {}) ||
+        !light_permits(ctx, *site, darken) || !ctx.can_spawn_linked(1)) return;
+    const Vec3 feet{site->x + .5, static_cast<double>(site->y), site->z + .5};
+    Census census(players, per_player);
+    place_group(ctx, census, EntityKind::zombie, std::span(&feet, 1));
+}
+
 // Random choices use Circuit's recorded level stream. Reserve the entire
 // accepted group before the first identity is allocated.
 bool try_pack(RuleContext& ctx, BlockPos source, BlockPos spawn, std::span<const Presence> players,
@@ -260,7 +319,7 @@ bool try_pack(RuleContext& ctx, BlockPos source, BlockPos spawn, std::span<const
 
 void spawn_monsters(RuleContext& ctx, BlockPos spawn, std::int32_t sea_level, const Weather& weather,
                     std::vector<ChunkPos> ticking, std::uint64_t seed, std::uint16_t* patrol_delay,
-                    std::uint16_t* insomnia_delay) {
+                    std::uint16_t* insomnia_delay, SiegeState* siege) {
     if ((ctx.dimension() != contracts::DimensionId::overworld && ctx.dimension() != contracts::DimensionId::the_nether &&
          ctx.dimension() != contracts::DimensionId::the_end) ||
         ctx.bundle().rules->id != contracts::portal_rules ||
@@ -269,6 +328,8 @@ void spawn_monsters(RuleContext& ctx, BlockPos spawn, std::int32_t sea_level, co
     if (insomnia_delay) insomnia(ctx, *insomnia_delay, players, ticking, seed, sea_level,
                                  weather.thunder_level * weather.rain_level > .9f);
     if (patrol_delay) patrol(ctx, *patrol_delay, players, ticking, seed);
+    const auto darken = weather.thunder_level * weather.rain_level > .9f ? 10 : ctx.sky().darken;
+    if (siege) besiege(ctx, *siege, players, ticking, seed, darken);
     Census census(players, per_player);
     if (census.full()) return;
     constexpr auto edge = contracts::world_border;
@@ -283,7 +344,6 @@ void spawn_monsters(RuleContext& ctx, BlockPos spawn, std::int32_t sea_level, co
         if (blocks_monster_spawn(*body)) census.occupied.push_back(detail::entity_box(*body));
     }
 
-    const auto darken = weather.thunder_level * weather.rain_level > .9f ? 10 : ctx.sky().darken;
     std::ranges::sort(ticking);
     const auto order = random_tick_order(ticking);
     // Both releases admit the whole pass from its opening world
