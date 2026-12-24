@@ -32,6 +32,8 @@ public:
     // Direct quart samples match the column when no interpolator
     // requires the enclosing global cell's eight corner values.
     [[nodiscard]] bool direct_quart() const noexcept;
+    // Whether one point answers for every height above and below it.
+    [[nodiscard]] bool constant_y() const noexcept;
 
     // Direct point queries use the caller's reusable work area. They
     // never sample a mutable neighbour or retain data across calls.

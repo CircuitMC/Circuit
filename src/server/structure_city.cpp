@@ -212,6 +212,7 @@ std::optional<Assembly> city_layout(const Root& root,ChunkPos pos,LevelRandom& r
     budget-=4;
     const auto a=chunk_origin(pos);
     Anchor foot{{a.x+7,0,a.z+7},static_cast<unsigned>(random.next_int(4))};
+    if (!sites.possible(member,foot.p.x,foot.p.z)) return {};
     int height=sites.surface(foot.p.x,foot.p.z);
     for (int i : {0,5}) for (int j : {0,5}) {
         if (!i && !j) continue;

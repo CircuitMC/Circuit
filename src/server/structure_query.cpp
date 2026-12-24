@@ -64,22 +64,23 @@ std::expected<StructureSearch::Result, std::string> StructureSearch::run(
             if (wanted) (entry.pattern == Set::Pattern::concentric ? rings : spread).push_back(i);
         }
 
-        const auto visit = [&](const Set& entry, Pos pos) -> std::expected<bool, std::string> {
+        const auto visit = [&](std::size_t index, Pos pos) -> std::expected<bool, std::string> {
+            const auto& entry = sets[index];
             if (cost > scans_) return std::unexpected("Structure query limit exceeded.");
             scans_ -= cost;
             const auto saved = source.engine.structure_index({level, pos});
-            std::vector<std::string> names;
+            std::optional<std::string> found;
             if (!saved) {
-                auto predicted = program->predict(pos);
+                auto predicted = program->predict_member(pos, index, [&](std::string_view key) { return matches(std::string(key)); });
                 if (!predicted) return std::unexpected(predicted.error());
-                names = std::move(*predicted);
+                found = std::move(*predicted);
             }
             for (const auto& member : entry.members) {
                 if (!matches(member.name)) continue;
                 if (saved) {
                     const auto* start = saved->start(member.name);
                     if (!start || !start->valid()) continue;
-                } else if (std::ranges::find(names, member.name) == names.end()) continue;
+                } else if (found != member.name) continue;
                 record(member.name, entry.locate(pos));
                 return true;
             }
@@ -88,7 +89,7 @@ std::expected<StructureSearch::Result, std::string> StructureSearch::run(
         for (const auto i : rings) {
             std::optional<std::string> failure;
             layout.nearest_rings(i, origin, [&](Pos pos) {
-                const auto ok = visit(sets[i], pos);
+                const auto ok = visit(i, pos);
                 if (!ok) failure = ok.error();
                 return !ok || *ok;
             });
@@ -110,7 +111,7 @@ std::expected<StructureSearch::Result, std::string> StructureSearch::run(
                         const Pos probe{here.x + dx * entry.spacing, here.z + dz * entry.spacing};
                         const auto at = entry.candidate(layout.seed(), probe);
                         if (!at) continue;
-                        auto ok = visit(entry, *at);
+                        auto ok = visit(i, *at);
                         if (!ok) return std::unexpected(ok.error());
                         if (*ok) {
                             found = stop = true;

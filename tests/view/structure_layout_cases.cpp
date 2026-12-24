@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/structure_registry.hpp"
 #include "../support/density_pack.hpp"
+#include <circuit/gameplay/structure_program.hpp>
 #include <array>
 #include <bit>
 #include <climits>
@@ -22,6 +23,41 @@ StructureSet huts() {
     value.separation = 8;
     value.salt = 14357620;
     return value;
+}
+
+// A source without a single start, which counts what a search asks for.
+struct Barren final : gameplay::StructureProgram {
+    StructureLayout::Handle plan;
+    mutable std::size_t whole{}, wanted{}, others{};
+    const StructureLayout& layout() const noexcept override { return *plan; }
+    bool matches(const contracts::VersionBundle&, std::uint64_t, DimensionId) const noexcept override { return true; }
+    std::expected<gameplay::StructureBirth, std::string> column(ChunkPos, const Existing&) const override { return {}; }
+    std::expected<std::vector<std::string>, std::string> predict(ChunkPos) const override { ++whole; return {}; }
+    std::expected<std::optional<std::string>, std::string> predict_member(
+        ChunkPos, std::size_t set, const Wanted&) const override {
+        ++(plan->sets()[set].name == "minecraft:swamp_huts" ? wanted : others);
+        return std::nullopt;
+    }
+};
+
+CIRCUIT_TEST("a map search asks for the starts of its own sets and gives up after a bounded number of sites") {
+    auto other = huts();
+    other.name = "minecraft:igloos";
+    other.members.front().name = "minecraft:igloo";
+    other.salt = 14357618;
+    Barren source;
+    source.plan = StructureLayout::compile(726451, overworld, {other, huts()}, {}).value();
+    const std::vector<std::string> names{"minecraft:swamp_hut"};
+    const auto unknown = [](ChunkPos) { return nullptr; };
+    require(!source.map_target({8, 64, 8}, names, false, unknown), "nothing to find");
+    require(source.whole == 0 && source.others == 0, "a map asks only for the sets of its structures");
+    require(source.wanted == 101 * 101, "every region within fifty of an ordinary map");
+    source.wanted = 0;
+    require(!source.map_target({8, 64, 8}, names, true, unknown), "nothing new to find");
+    require(source.wanted == 201 * 201, "every region within a hundred of a map to a new place");
+    source.wanted = 0;
+    require(!source.map_target({8, 64, 8}, std::vector<std::string>{names[0], "minecraft:igloo"}, true, unknown), "nor of two sets");
+    require(source.wanted + source.others == gameplay::StructureProgram::map_sites, "the sites of one map are bounded");
 }
 
 CIRCUIT_TEST("Structure placement retains signed regions and the two independent legacy seed steps") {

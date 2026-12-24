@@ -473,9 +473,9 @@ void StrictWorld::return_entities() {
         auto node = lv.by_id.extract(prior);
         node.key() = e.id;
         lv.by_id.insert(std::move(node));
-        if (e.kind == gameplay::EntityKind::warden) {
-            lv.wardens.erase(prior);
-            lv.wardens.insert(e.id);
+        if (auto* list = lv.listed(e.kind)) {
+            list->erase(prior);
+            list->insert(e.id);
         }
         if (e.kind == gameplay::EntityKind::boat) {
             const auto column = chunk_of(block_of(e.position));
@@ -637,7 +637,7 @@ StrictWorld::Party StrictWorld::take_party(EntityId id) {
         column.erase(it);
         lv.by_id.erase(member);
         lv.riders.erase(member);
-        lv.wardens.erase(member);
+        if (auto* list = lv.listed(party.back()->kind)) list->erase(member);
         lv.drop_boat(from, member);
         lv.pearls.erase(member);
         if (gameplay::indexed_actor(*party.back())) lv.shooters.erase(party.back()->uuid);
@@ -657,7 +657,7 @@ void StrictWorld::publish_party(Party party, float turned, std::vector<Presence>
             gameplay::detail::travel::enter_level(e, dimension());
             gameplay::detail::order_mob(lv.players, lv.section_occupants(), e, e.position, true);
         }
-        if (e.kind == gameplay::EntityKind::warden) lv.wardens.insert(e.id);
+        if (auto* list = lv.listed(e.kind)) list->insert(e.id);
         if (e.kind == gameplay::EntityKind::boat) lv.boats[chunk_of(block_of(e.position))].insert(e.id);
         if (gameplay::indexed_actor(e) && e.uuid != entity::Uuid{} && !lv.shooters.emplace(e.uuid, e.id).second)
             throw std::logic_error("strict: duplicate shooter identity");

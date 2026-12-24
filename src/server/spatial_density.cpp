@@ -587,6 +587,8 @@ std::expected<SpatialDensity, std::string> SpatialDensity::compile(
 
 bool SpatialDensity::direct_quart() const noexcept { return plan_->grids.empty(); }
 
+bool SpatialDensity::constant_y() const noexcept { return plan_->steps[plan_->root].constant_y; }
+
 bool SpatialDensity::uses_noise() const noexcept {
     return plan_->terrain || plan_->islands || !plan_->noises.empty();
 }

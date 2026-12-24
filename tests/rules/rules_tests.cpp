@@ -121,6 +121,30 @@ int main() {
         require(blocks::repeater(D::west, 3).delay() == 3 && blocks::wire(9).level() == 9, "accessors");
     });
 
+    suite.run("what is looked up by state agrees with the registry's text", [] {
+        namespace registry = circuit::gameplay::registry;
+        std::size_t wet = 0;
+        std::uint32_t next = 1;
+        for (std::uint32_t b = 0; b < registry::block_count(); ++b) {
+            const auto info = registry::block(b);
+            const std::string_view name = info.name;
+            require(registry::game_name(b) == name.substr(0, name.find('@')), "the name without its variant");
+            require(info.first_state == next, "blocks follow each other");
+            next += info.state_count;
+            for (auto state = info.first_state; state < next; ++state) {
+                require(registry::block_of(state) == b, "the block of a state");
+                const auto s = BlockState::registered(state);
+                const bool in_water = std::ranges::contains(registry::properties(state), registry::Property{"waterlogged", "true"});
+                wet += in_water;
+                require(circuit::gameplay::waterlogged_block(s) == in_water, "waterlogged");
+                require(circuit::gameplay::blast_resistance(s) == (in_water ? std::max(info.resistance, 100.f) : info.resistance),
+                        "resistance, with its water");
+            }
+        }
+        require(next == registry::state_count() + 1 && wet > 1000, "every state");
+        require(!registry::block_of(0) && !registry::block_of(next), "no block outside");
+    });
+
     suite.run("blocks without rules of their own are inert", [] {
         const auto dirt = registry_block("dirt");
         // An opaque block conducts a repeater's power; a translucent one does not.

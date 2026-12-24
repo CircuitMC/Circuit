@@ -137,32 +137,28 @@ void validate_sites(RuleContext& ctx, Entity& actor, bool trading) {
     if (!v.work && d.worker() && !d.xp && d.level == 1 && !trading) change_job(ctx, actor, Job::none);
 }
 
-struct Claim {
-    BlockPos p;
-    unsigned count;
-};
-
-// Count reservations only when starting a search. There is no second
-// mutable POI database to rebuild on checkpoint restore. Both potential
-// and accepted jobs cost one ticket. A bell has 32 places.
-std::vector<Claim> reservations(RuleContext& ctx, const Entity& actor) {
-    const auto p = block_of(actor.position);
-    std::vector<Claim> result;
-    for (auto id : ctx.entities_in_cells({p.x-96, p.y-96, p.z-96}, {p.x+96, p.y+96, p.z+96})) {
-        if (id == actor.id) continue;
-        const auto* other = ctx.peek_entity(id);
-        if (!other || other->kind != EntityKind::villager || other->mob().health <= 0.f) continue;
-        const auto& v = other->resident();
-        for (const auto* site : {&v.home, &v.work, &v.potential_job, &v.meeting}) {
-            if (!in_level(ctx, *site)) continue;
-            const auto target = (*site)->position;
-            const auto i = std::ranges::find(result, target, &Claim::p);
-            if (i == result.end()) result.push_back({target, 1});
-            else ++i->count;
+// Count reservations only when a search meets a place it could take. There is
+// no second mutable POI database to rebuild on checkpoint restore. Both
+// potential and accepted jobs cost one ticket. A bell has 32 places.
+class Reservations {
+public:
+    Reservations(RuleContext& ctx, const Entity& actor) {
+        const auto p = block_of(actor.position);
+        for (auto id : ctx.villagers_in_cells({p.x-96, p.y-96, p.z-96}, {p.x+96, p.y+96, p.z+96})) {
+            if (id == actor.id) continue;
+            const auto* other = ctx.peek_entity(id);
+            if (!other || other->mob().health <= 0.f) continue;
+            const auto& v = other->resident();
+            for (const auto* site : {&v.home, &v.work, &v.potential_job, &v.meeting})
+                if (in_level(ctx, *site)) places_.push_back((*site)->position);
         }
+        std::ranges::sort(places_);
     }
-    return result;
-}
+    [[nodiscard]] std::size_t at(BlockPos p) const { return std::ranges::equal_range(places_, p).size(); }
+
+private:
+    std::vector<BlockPos> places_;
+};
 
 Site discover(RuleContext& ctx, Entity& actor, bool spare_bed) {
     auto& v = actor.edit_resident();
@@ -179,7 +175,7 @@ Site discover(RuleContext& ctx, Entity& actor, bool spare_bed) {
     std::ranges::sort(sites, [&](auto a, auto b) {
         return range(a) != range(b) ? range(a) < range(b) : a < b;
     });
-    const auto taken = reservations(ctx, actor);
+    std::optional<Reservations> taken;
     unsigned attempts{};
     for (const auto p : sites) {
         const auto state = ctx.block(p);
@@ -190,8 +186,8 @@ Site discover(RuleContext& ctx, Entity& actor, bool spare_bed) {
         const bool bell = meeting && name == "bell";
         const bool bed = home && bed_head(state) && (!v.home || v.home->position != p);
         if (!work && !bell && !bed) continue;
-        const auto it = std::ranges::find(taken, p, &Claim::p);
-        if (it != taken.end() && (!bell || it->count >= 32)) continue;
+        if (!taken) taken.emplace(ctx, actor);
+        if (const auto claims = taken->at(p); claims && (!bell || claims >= 32)) continue;
         if (bed) {
             const auto props = registry::properties(*physics::registry_state_of(state));
             if (std::ranges::any_of(props, [](const auto& pair) {

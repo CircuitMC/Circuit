@@ -17,6 +17,7 @@ struct SculkPatch {
     int count, amount, attempts, growth, expansion;
     float chance_catalyst;
     Draw rare;
+    bool level; // extra shriekers stand at the height of the patch
 
     SculkPatch(const Compiler& c, const Json& data)
         : veins(c, "minecraft:sculk_vein"), substrate(targets(c, "minecraft:sculk_replaceable_world_gen",
@@ -32,7 +33,7 @@ struct SculkPatch {
           count(integer(data, "charge_count", 1, 32)), amount(integer(data, "amount_per_charge", 1, 500)),
           attempts(integer(data, "spread_attempts", 1, 64)), growth(integer(data, "growth_rounds", 0, 8)),
           expansion(integer(data, "spread_rounds", 0, 8)), chance_catalyst(chance(data, "catalyst_chance")),
-          rare(provider(field(data, "extra_rare_growths"), 0, 32)) {
+          rare(provider(field(data, "extra_rare_growths"), 0, 32)), level(c.plan.biomes.revised) {
         fields(data, 7);
         auto& table = c.plan.materials;
         if (!c.packs.tag("block", "minecraft:sculk_replaceable_world_gen")) {
@@ -119,7 +120,11 @@ struct SculkPatch {
         }
         const int extras = rare(rng);
         for (int i = 0; i < extras; ++i) {
-            const auto q = rng.offset(p, 2, 2);
+            Site q;
+            if (level) {
+                q = {p.x + rng.below(5) - 2, p.y, 0};
+                q.z = p.z + rng.below(5) - 2;
+            } else q = rng.offset(p, 2, 2);
             if (view.at(q).air && gameplay::registry::face_covered(view.at(up(q, -1)).raw, Direction::up))
                 access.grow(q, true);
         }

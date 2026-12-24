@@ -294,6 +294,15 @@ public:
         return ids;
     }
     virtual const Entity* peek_entity(EntityId id) = 0;
+    // The same for villagers. An executor may keep an index of them.
+    virtual std::vector<EntityId> villagers_in_cells(BlockPos low, BlockPos high) {
+        auto ids = entities_in_cells(low, high);
+        std::erase_if(ids, [this](EntityId id) {
+            const auto* e = peek_entity(id);
+            return !e || e->kind != EntityKind::villager;
+        });
+        return ids;
+    }
     // At most one line per player in this dimension. A line in a
     // suspended column still reserves its owner until removed.
     [[nodiscard]] virtual EntityId fishing_line(contracts::PlayerKey owner) = 0;

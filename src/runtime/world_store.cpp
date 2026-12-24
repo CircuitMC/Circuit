@@ -204,8 +204,8 @@ inline void ColumnStore::visit([[maybe_unused]] ChunkPos pos) const {
 ColumnStore::Entities& ColumnStore::entities(ChunkPos pos) {
     touch(pos);
     visit(pos);
-    const auto it = columns_.find(pos);
-    return it == columns_.end() ? awaiting_[pos] : it->second.data().entities;
+    auto* column = find_column(pos);
+    return column ? column->data().entities : awaiting_[pos];
 }
 
 ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial, Import mode)
@@ -282,11 +282,19 @@ ColumnStore::Column& ColumnStore::owner(BlockPos pos) {
     return it->second;
 }
 
+ColumnStore::Column* ColumnStore::search_column(ChunkPos pos) const {
+    const auto it = columns_.find(pos);
+    if (it == columns_.end()) return nullptr;
+    // The map is only const here; its columns belong to the store.
+    auto* column = const_cast<Column*>(&it->second);
+    near(pos) = {pos, column};
+    return column;
+}
+
 const ColumnStore::Column* ColumnStore::loaded(ChunkPos pos) const {
     visit(pos);
-    const auto it = columns_.find(pos);
-    if (it == columns_.end() || it->second.record.level == ChunkLevel::unloaded) return nullptr;
-    return &it->second;
+    const auto* column = find_column(pos);
+    return column && column->record.level != ChunkLevel::unloaded ? column : nullptr;
 }
 
 bool ColumnStore::inhabit(ChunkPos pos) {
@@ -306,14 +314,14 @@ void ColumnStore::set_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) {
 
 const LevelDump::Chunk* ColumnStore::record(ChunkPos pos) const {
     visit(pos);
-    const auto it = columns_.find(pos);
-    return it == columns_.end() ? nullptr : &it->second.record;
+    const auto* column = find_column(pos);
+    return column ? &column->record : nullptr;
 }
 
 ColumnStore::Payload* ColumnStore::payload(ChunkPos pos) {
     visit(pos);
-    const auto it = columns_.find(pos);
-    return it == columns_.end() ? nullptr : it->second.payload.get();
+    const auto* column = find_column(pos);
+    return column ? column->payload.get() : nullptr;
 }
 
 ColumnStore::Payload& ColumnStore::ensure_payload(ChunkPos pos) {
@@ -336,13 +344,10 @@ std::vector<BlockPos> ColumnStore::find_blocks(ChunkPos low, ChunkPos high,
         const auto* column = loaded(pos);
         if (!column) continue;
         const auto inspect = [&](const Entry& entry) {
-            // Test live palette slots first. Skip sections with no matching cells.
-            if (!entry.section.includes_if(matches)) return;
             const auto origin = contracts::chunk_origin(pos, entry.y * 16);
-            const auto view = entry.section.view();
-            for (std::uint32_t i = 0; i != 4096; ++i)
-                if (matches(view.at(i)))
-                    found.push_back({origin.x + int(i & 15), origin.y + int(i >> 8), origin.z + int((i >> 4) & 15)});
+            entry.section.visit(matches, [&](std::uint32_t i) {
+                found.push_back({origin.x + int(i & 15), origin.y + int(i >> 8), origin.z + int((i >> 4) & 15)});
+            });
         };
         if (column->generated)
             for (const auto& entry : flat_.entries)
@@ -907,24 +912,24 @@ void ColumnStore::publish(Tick now, Published& out) {
     starts_.clear();
     pending_changed_ = pending_before_ && *pending_before_ != pending_structures_;
     pending_before_.reset();
-    if (audit_) {
-        const std::unordered_set<ChunkPos> aged(inhabited_.begin(), inhabited_.end());
-        for (const auto& [pos, column] : columns_)
-            if (!modified_.contains(pos) && !aged.contains(pos)) require_marked(pos, now);
-        for (const auto& [pos, entities] : awaiting_)
-            if (!modified_.contains(pos)) require_marked(pos, now);
-    }
     auto& feed = out.feed;
     const auto block_entities = feed.block_entities.size(),
                entities = feed.entities.size(), chunks = feed.chunks.size(), dirty = out.dirty.columns.size();
     for (const auto pos : inhabited_) {
         if (modified_.contains(pos)) continue;
         images_.at(pos).record.inhabited_time = columns_.at(pos).record.inhabited_time;
-        feed.chunks.emplace_back(dimension_, pos);
         out.dirty.columns.push_back({dimension_, pos});
         ++out.work.columns;
     }
     inhabited_.clear();
+    if (audit_) {
+        // The images already have the new ages, so every untouched column
+        // must equal its image, also the ones near players.
+        for (const auto& [pos, column] : columns_)
+            if (!modified_.contains(pos)) require_marked(pos, now);
+        for (const auto& [pos, entities] : awaiting_)
+            if (!modified_.contains(pos)) require_marked(pos, now);
+    }
     for (const auto pos : modified_) compare(pos, now, out);
     modified_.clear();
     report_edits(feed);
@@ -989,6 +994,12 @@ void ColumnStore::compare(ChunkPos pos, Tick now, Published& out) {
     if (column) {
         auto record = column->record;
         if (record.resumes <= now) record.resumes = 0;
+        // Age alone is saved, but nothing that reads the start of the tick
+        // or the feed depends on it.
+        if (image.exists && record.inhabited_time != image.record.inhabited_time) {
+            image.record.inhabited_time = record.inhabited_time;
+            dirty = true;
+        }
         if (!image.exists || record != image.record) {
             out.feed.chunks.emplace_back(dimension_, pos);
             image.exists = visible = dirty = true;

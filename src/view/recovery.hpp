@@ -92,6 +92,9 @@ public:
     std::optional<runtime::ColumnSnapshot> column(contracts::ChunkKey key) const override {
         return read([&] { return e_.column(key); });
     }
+    std::optional<std::uint32_t> generation(contracts::ChunkKey key) const override {
+        return read([&] { return e_.generation(key); });
+    }
     std::optional<gameplay::Motion> piston_motion_at_start(contracts::DimensionId d, contracts::BlockPos p) const override {
         return read([&] { return e_.piston_motion_at_start(d, p); });
     }

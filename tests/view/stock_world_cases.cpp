@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/density_preset.hpp"
 #include "../../src/server/server_data.hpp"
+#include "../../src/server/world_generator.hpp"
 #include "../support/density_pack.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/block_registry.hpp>
@@ -9,7 +10,10 @@
 #include <circuit/gameplay/terrain.hpp>
 #include <algorithm>
 #include <array>
+#include <functional>
 #include <map>
+#include <memory>
+#include <optional>
 #include <span>
 
 namespace circuit::test {
@@ -99,23 +103,126 @@ void same_layers(const gameplay::Terrain& field, ChunkPos at, int bottom, const 
         require((found[{layer.y, layer.kind}]) == layer.cells, what + ": layer " + std::to_string(layer.y));
 }
 
+// /place jigsaw minecraft:ancient_city/city_center minecraft:city_anchor 7 8 200 8
+// in the official 1.21.8 world of this seed, twice with the same layout. Only
+// the sculk differs between the two, and with it the blocks that it replaces.
+gameplay::GenerationWindow open_air() {
+    return {[](ChunkPos) { return true; }, [](BlockPos) { return gameplay::blocks::air(); },
+            [](BlockPos) { return std::string_view("minecraft:plains"); }, 0};
+}
+gameplay::GeneratedPlacement city(const VersionBundle& bundle, const data::DataPacks& packs, const gameplay::Terrain::Handle& world) {
+    const auto service = server::world_generator(bundle, packs, world, 20261223);
+    gameplay::LevelRandom random(1);
+    const auto placed = service->jigsaw(DimensionId::overworld,
+        {"minecraft:ancient_city/city_center", "minecraft:city_anchor", 7, {8, 200, 8}}, open_air(), random);
+    require(placed.has_value(), placed ? "" : placed.error().message);
+    return *placed;
+}
+void placed_city(const VersionBundle& bundle, const data::DataPacks& packs, const gameplay::Terrain::Handle& world) {
+    const auto placed = city(bundle, packs, world);
+    BlockPos low{INT32_MAX, INT32_MAX, INT32_MAX}, high{INT32_MIN, INT32_MIN, INT32_MIN};
+    std::map<std::string_view, int> count;
+    int seam = 0;
+    for (const auto& [p, state, object] : placed.blocks) {
+        const auto name = registry::game_name(*registry::block_of(gameplay::physics::registry_state_of(state).value()));
+        if (name == "air" || name == "cave_air") continue;
+        ++count[name];
+        low = {std::min(low.x, p.x), std::min(low.y, p.y), std::min(low.z, p.z)};
+        high = {std::max(high.x, p.x), std::max(high.y, p.y), std::max(high.z, p.z)};
+        // The floor of the barracks that cross from one column into the next.
+        if (p.x == 31 && p.y == 177 && p.z >= -60 && p.z <= -51) ++seam;
+    }
+    require(low == BlockPos{-103, 175, -116} && high == BlockPos{132, 205, 132}, "the extent of the placed city");
+    for (const auto& [name, expected] : std::initializer_list<std::pair<std::string_view, int>>{
+             {"gray_wool", 8323}, {"deepslate_tile_stairs", 2305}, {"chiseled_deepslate", 1301}, {"deepslate_brick_stairs", 535},
+             {"polished_basalt", 274}, {"dark_oak_planks", 226}, {"soul_lantern", 145}, {"white_candle", 126}, {"packed_ice", 124},
+             {"reinforced_deepslate", 56}, {"redstone_wire", 45}, {"chest", 30}, {"redstone_lamp", 23}, {"comparator", 9}})
+        require(count[name] == expected, "the placed city: " + std::string(name) + " " + std::to_string(count[name]));
+    require(seam == 10, "sculk of the next column leaves the floor in place");
+}
+
+// What an explorer map finds. The search before the biome bound surveyed every
+// site and gave the same answers, after 11, 54, 13 and 75 seconds of a -O1 build.
+void charted(const gameplay::StructureProgram& structures) {
+    struct Chart { std::string name; BlockPos from; ChunkPos to; };
+    for (const auto& [name, from, to] : {Chart{"minecraft:mansion", {-70000, 64, 0}, {-4067, 350}},
+             Chart{"minecraft:swamp_hut", {-40000, 64, 17000}, {-2871, 816}},
+             Chart{"minecraft:jungle_pyramid", {80000, 64, 85000}, {4873, 5485}},
+             Chart{"minecraft:village_snowy", {-70000, 64, 0}, {-4225, 221}}}) {
+        const std::vector<std::string> names{name};
+        const auto found = structures.map_target(from, names, true, [](ChunkPos) { return nullptr; });
+        require(found && found->origin == to && found->structure == name, "the map to a " + name);
+    }
+}
+
+// Fossils in columns that the bounds of a neighbour's ruined portal reach.
+void shared_columns(const gameplay::Terrain& nether, int expected) {
+    const auto palette = nether.palette();
+    {
+        const ChunkPos pos{-308, 442};
+        const auto cells = nether.column(pos);
+        const auto bones = std::ranges::count_if(cells, [&](auto cell) {
+            const auto state = gameplay::physics::registry_state_of(palette[cell]);
+            return state && registry::game_name(*registry::block_of(*state)) == "bone_block";
+        });
+        require(bones == expected, "the fossil in column " + std::to_string(pos.x) + " " + std::to_string(pos.z));
+    }
+}
+
+// A command starts a village in any biome. Generation has asked for the same
+// site before and does so again, and the two must not see each other's answer.
+void placed_village(const VersionBundle& bundle, const data::DataPacks& packs, const gameplay::Terrain::Handle& world) {
+    const std::string village = "minecraft:village_plains";
+    const auto& structures = *world->structures();
+    const auto sets = structures.layout().sets();
+    const auto set = std::ranges::find(sets, "minecraft:villages", &gameplay::StructureSet::name);
+    require(set != sets.end(), "the villages");
+    const auto any = [](std::string_view) { return true; };
+    const auto service = server::world_generator(bundle, packs, world, 20261223);
+    gameplay::LevelRandom random(1);
+    for (int region = 1; region < 100; ++region) {
+        const auto site = set->candidate(structures.layout().seed(), {region * set->spacing, 0});
+        const auto index = static_cast<std::size_t>(set - sets.begin());
+        if (!site || structures.predict_member(*site, index, any).value()) continue;
+        const auto placed = service->structure(DimensionId::overworld, village, {site->x * 16 + 8, 64, site->z * 16 + 8},
+                                               open_air(), random);
+        require(placed.has_value(), placed ? "" : "a command after generation refused the site: " + placed.error().message);
+        require(!structures.predict_member(*site, index, any).value() &&
+                !structures.initial(*site).value().structures().start(village), "the placed village stays out of generation");
+        return;
+    }
+    require(false, "a site without a village");
+}
+
 // The presets of the official jar with every feature and structure of their
 // data packs, none left out. The seed is one of the recorded official worlds.
-void stock(std::string_view preset, bool older) {
+struct Stock {
+    const VersionBundle& bundle;
+    data::DataPacks packs;
+    gameplay::Terrain::Handle world;
+};
+std::optional<Stock> load_stock(std::string_view preset, bool older,
+                                server::GeneratorRevision revision = server::GeneratorRevision::latest) {
     const auto& bundle = **BundleRegistry::select_for_replay(older ? "java-1.21.4" : "java-1.21.8", portal_rules);
     const auto* jar = official_jar(older ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
-    const auto* variable = older ? "CIRCUIT_BIOME_REPORTS_1_21_4" : "CIRCUIT_BIOME_REPORTS_1_21_8";
-    const char* reports = official_reports(variable);
-    if (!jar || !reports) return;
-    const auto data = server::load_server_data(bundle, {jar, {}, reports});
+    const char* reports = official_reports(older ? "CIRCUIT_BIOME_REPORTS_1_21_4" : "CIRCUIT_BIOME_REPORTS_1_21_8");
+    if (!jar || !reports) return {};
+    auto data = server::load_server_data(bundle, {jar, {}, reports});
     require(data.has_value(), data ? "" : data.error());
     const auto world = server::read_spatial_preset(bundle, *data->packs, std::string(preset), 20261223, true,
-                                                   gameplay::ClimateTies::column, true);
+                                                   gameplay::ClimateTies::column, true, revision);
     require(world.has_value(), world ? "" : std::string(preset) + " of " + std::string(bundle.id) + ": " + world.error());
+    return Stock{bundle, std::move(*data->packs), *world};
+}
+
+void stock(std::string_view preset, bool older) {
+    const auto loaded = load_stock(preset, older);
+    if (!loaded) return;
+    const auto& [bundle, packs, world] = *loaded;
     const std::map<DimensionId, std::string_view> ground{{DimensionId::overworld, "deepslate"},
         {DimensionId::the_nether, "netherrack"}, {DimensionId::the_end, "end_stone"}};
     for (const auto& [level, expected] : ground) {
-        const auto* field = (*world)->select(level);
+        const auto* field = world->select(level);
         require(field && field->biomes() && field->structures(), "each dimension has biomes and structures");
         const auto cells = field->column({0, 0});
         const auto palette = field->palette();
@@ -125,14 +232,20 @@ void stock(std::string_view preset, bool older) {
         }), "the ground of dimension " + std::to_string(static_cast<int>(level)));
     }
     const auto& village = *std::ranges::find(villages, preset, &Village::preset);
-    const auto origin = (*world)->select(DimensionId::overworld)->structures()->initial({5, 6});
+    const auto origin = world->select(DimensionId::overworld)->structures()->initial({5, 6});
     require(origin.has_value(), origin ? "" : std::string(preset) + " leaves out the recorded village: " + origin.error());
     const auto* start = origin->structures().start(village.name);
     require(start && start->pieces.size() == village.pieces && start->pieces.front().box.low == village.low &&
             start->pieces.front().box.high == village.high, "the recorded village of " + std::string(preset));
-    if (preset != "minecraft:normal") return;
+}
+
+// What the official servers made of this seed, block by block.
+void recorded(bool older) {
+    const auto loaded = load_stock("minecraft:normal", older);
+    if (!loaded) return;
+    const auto& [bundle, packs, world] = *loaded;
     const auto& [root, layers] = older ? earlier : newer;
-    const auto* field = (*world)->select(DimensionId::overworld);
+    const auto* field = world->select(DimensionId::overworld);
     const auto palette = field->palette();
     const auto name = [&](const gameplay::Terrain::Cells& cells, int x, int y, int z) {
         const auto at = (y - bundle.world.min_y) * 256 + (z & 15) * 16 + (x & 15);
@@ -149,7 +262,7 @@ void stock(std::string_view preset, bool older) {
         }
     same_layers(*field, cluster, bundle.world.min_y, {{"dripstone_block", 'D'}, {"pointed_dripstone", 'p'}}, clustered,
                 "the recorded cluster");
-    same_layers(*(*world)->select(DimensionId::the_nether), veins, 0,
+    same_layers(*world->select(DimensionId::the_nether), veins, 0,
                 {{"nether_quartz_ore", 'q'}, {"ancient_debris", 'a'}, {"nether_gold_ore", 'g'}}, ores, "the recorded ores");
 
     // Gravel from one column over tuff from its neighbour, whichever is decorated first.
@@ -169,7 +282,8 @@ void stock(std::string_view preset, bool older) {
     }
 }
 
-CIRCUIT_TEST("an external pack changes one feature of the default preset and leaves the rest") {
+// The default preset with and without a pack that takes the large dripstone out.
+void without_dripstone(const std::function<void(const VersionBundle&, const gameplay::Terrain&, const gameplay::Terrain&)>& compare) {
     const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
     const auto* jar = official_jar("CIRCUIT_VANILLA_JAR_1_21_8");
     const char* reports = official_reports("CIRCUIT_BIOME_REPORTS_1_21_8");
@@ -183,22 +297,40 @@ CIRCUIT_TEST("an external pack changes one feature of the default preset and lea
         const auto data = server::load_server_data(bundle, {jar, std::move(extra), reports});
         require(data.has_value(), data ? "" : data.error());
         const auto world = server::read_spatial_preset(bundle, *data->packs, "minecraft:normal", 20261223, true,
-                                                       gameplay::ClimateTies::column, true);
+                                                       gameplay::ClimateTies::column, true, server::GeneratorRevision::latest);
         require(world.has_value(), world ? "" : world.error());
         return *world;
     };
-    const auto stone = [&](const gameplay::Terrain& world, BlockPos p) {
-        const auto cells = world.column(chunk_of(p));
-        const auto cell = cells[static_cast<std::size_t>((p.y - bundle.world.min_y) * 256 + (p.z & 15) * 16 + (p.x & 15))];
-        return registry::game_name(*registry::block_of(gameplay::physics::registry_state_of(world.palette()[cell]).value())) ==
-               "dripstone_block";
-    };
-    const auto plain = load({}), changed = load({pack.root});
-    const BlockPos middle{746, 8, 916};
-    require(stone(*plain, middle) && !stone(*changed, middle), "the pack's feature replaces the built-in one");
-    const auto before = plain->column({0, 0}), after = changed->column({0, 0});
-    for (std::size_t i = 0; i < before.size(); ++i)
-        require(plain->palette()[before[i]] == changed->palette()[after[i]], "a column without the feature stays");
+    compare(bundle, *load({}), *load({pack.root}));
+}
+CIRCUIT_TEST("an external pack changes one feature of the default preset") {
+    without_dripstone([](const VersionBundle& bundle, const gameplay::Terrain& plain, const gameplay::Terrain& changed) {
+        const auto stone = [&](const gameplay::Terrain& world, BlockPos p) {
+            const auto cells = world.column(chunk_of(p));
+            const auto cell = cells[static_cast<std::size_t>((p.y - bundle.world.min_y) * 256 + (p.z & 15) * 16 + (p.x & 15))];
+            return registry::game_name(*registry::block_of(gameplay::physics::registry_state_of(world.palette()[cell]).value())) ==
+                   "dripstone_block";
+        };
+        const BlockPos middle{746, 8, 916};
+        require(stone(plain, middle) && !stone(changed, middle), "the pack's feature replaces the built-in one");
+    });
+}
+CIRCUIT_TEST("an external pack leaves the columns without its feature as they are") {
+    without_dripstone([](const VersionBundle&, const gameplay::Terrain& plain, const gameplay::Terrain& changed) {
+        const auto before = plain.column({0, 0}), after = changed.column({0, 0});
+        for (std::size_t i = 0; i < before.size(); ++i)
+            require(plain.palette()[before[i]] == changed.palette()[after[i]], "a column without the feature stays");
+    });
+}
+CIRCUIT_TEST("the default preset of 1.21.4 places the recorded features") { recorded(true); }
+CIRCUIT_TEST("the default preset of 1.21.8 places the recorded features") { recorded(false); }
+CIRCUIT_TEST("the default preset of 1.21.8 places a city, keeps shared columns and finds what maps lead to") {
+    const auto loaded = load_stock("minecraft:normal", false);
+    if (!loaded) return;
+    charted(*loaded->world->structures());
+    shared_columns(*loaded->world->select(DimensionId::the_nether), 21);
+    placed_village(loaded->bundle, loaded->packs, loaded->world);
+    placed_city(loaded->bundle, loaded->packs, loaded->world);
 }
 CIRCUIT_TEST("the default preset of 1.21.4 loads with its features and structures") {
     stock("minecraft:normal", true);

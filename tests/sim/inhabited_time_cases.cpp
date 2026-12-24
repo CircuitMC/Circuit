@@ -189,4 +189,87 @@ CIRCUIT_TEST("inhabited time follows versioned ticket rings even beyond simulati
         }
     }
 }
+
+CIRCUIT_TEST("a column that only grows older is written without an announcement or new light") {
+    constexpr DimensionId dim = DimensionId::overworld;
+    constexpr ChunkKey near{dim, {0, 0}};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        WorldDump initial;
+        initial.entity_namespace = circuit::entity::Uuid{173, 117};
+        initial.next_entity_id = 1;
+        auto strict = circuit::runtime::strict_engine_factory()(bundle, 23, {}, &initial);
+        auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 23, {}, &initial);
+        Admissions admit;
+        const auto step = [&](std::vector<CommandBody> bodies = {}) {
+            const auto before = strict->dump();
+            const auto inputs = admit(std::move(bodies));
+            strict->advance(inputs);
+            oracle->advance(inputs);
+            const auto after = strict->dump();
+            require(after == oracle->dump() && strict->trace() == oracle->trace(), "same world");
+            require(strict->changes() == circuit::runtime::changes_between(before, after) &&
+                    strict->changes() == oracle->changes() &&
+                    strict->persistence() == circuit::runtime::persistence_between(before, after) &&
+                    strict->light_candidates() == oracle->light_candidates(), "both projections and the light work");
+            return after;
+        };
+        const auto announced = [&](ChunkKey key) {
+            return std::ranges::contains(strict->changes().chunks, std::pair{key.dimension, key.pos});
+        };
+        // The item changes in every tick, so its column is compared as a
+        // touched one. Its neighbors are never touched.
+        step({ticket(1, {0, 0}, 1), SetGameRule{"randomTickSpeed", 0}, SetGameRule{"doMobSpawning", 0},
+              PlayerPresence{{1, 2}, {8, 65, 8}}});
+        require(announced(near), "a new column");
+        step({place({1, 63, 1}, blocks::stone()), SpawnItem{{1.5, 64, 1.5}, {}, {1, 1}, 32767, 0}});
+        require(std::ranges::none_of(strict->trace(), [](const auto& e) { return e.kind == TraceKind::command_rejected; }), "accepted");
+        for (Tick i = 0; i <= reload_resume; ++i) step();
+        for (int i = 0; i < 5; ++i) {
+            const auto age = inhabited_age(strict->dump(), dim, near.pos);
+            const auto after = step();
+            require(inhabited_age(after, dim, near.pos) == age + 1, "the column grows older");
+            require(!strict->changes().entities.empty(), "the item changes");
+            require(strict->changes().chunks.empty(), "age is not announced");
+            require(strict->light_candidates().empty(), "nor does it ask for light");
+            std::vector<ChunkKey> older;
+            for (const auto& c : after.level(dim).chunks) if (c.inhabited_time) older.push_back({dim, c.pos});
+            require(older.size() >= 9 && strict->persistence().columns == older, "every older column is written");
+        }
+        // A wider ticket gives the columns around the square a new level.
+        // Those that age in the same tick are announced all the same.
+        const auto before = strict->dump();
+        const auto after = step({ticket(2, {0, 0}, 3)});
+        int both = 0;
+        for (const auto& old : before.level(dim).chunks) {
+            const auto now = std::ranges::find(after.level(dim).chunks, old.pos, &LevelDump::Chunk::pos);
+            auto same = old;
+            same.inhabited_time = now->inhabited_time;
+            require(announced({dim, old.pos}) == (same != *now), "exactly the columns with another change");
+            both += same != *now && old.inhabited_time != now->inhabited_time;
+        }
+        require(both > 0, "a column with both changes");
+        step();
+        require(strict->changes().chunks.empty() && !strict->light_candidates().empty(), "and may bring light");
+    }
+}
+
+CIRCUIT_TEST("a column's generation can be read without its contents") {
+    constexpr ChunkKey key{DimensionId::the_nether, {-3, 4}};
+    for (auto id : {"java-1.21.4", "java-1.21.8"})
+        for (auto factory : {circuit::runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
+            auto engine = factory(**BundleRegistry::select_for_simulation(id), 5, {}, nullptr);
+            Admissions admit;
+            const auto step = [&](CommandBody body) {
+                engine->advance(admit({std::move(body)}, [&](auto) { return key.dimension; }));
+                const auto column = engine->column(key);
+                require(engine->generation(key) == (column ? std::optional(column->generation) : std::nullopt), "as in the snapshot");
+                return engine->generation(key);
+            };
+            require(!engine->generation(key), "a column that never existed");
+            const auto first = step(ticket(1, key.pos, 0));
+            require(first && !step(RemoveTicket{1}), "loaded, then unloaded");
+            require(step(ticket(2, key.pos, 0)) == *first + 1, "loaded again");
+        }
+}
 } // namespace

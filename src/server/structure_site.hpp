@@ -60,6 +60,18 @@ public:
         if (slot.values.empty()) slot.values = source->column(pos);
         return source->palette()[slot.values[offset]];
     }
+    // Whether any height above this point can have a biome of the structure. A
+    // search visits thousands of sites, and a surface costs far more than this.
+    bool possible(const gameplay::StructureSet::Member& entry, int x, int z) const {
+        const auto names = palette();
+        constexpr auto limit = (contracts::world_border / 16) * 16;
+        if (names.size() == 1) return entry.allows(names.front());
+        if (x < -limit || x >= limit || z < -limit || z >= limit) return true;
+        const auto found = ground_->biomes()->tower(x & ~3, z & ~3);
+        if (!found) return true;
+        for (std::size_t i = 0; i < names.size(); ++i) if (found->test(i) && entry.allows(names[i])) return true;
+        return false;
+    }
     int surface(int x, int z) const {
         const ChunkPos pos{x >> 4, z >> 4};
         const std::lock_guard guard(lock_);
@@ -73,6 +85,7 @@ public:
     std::optional<int> origin(const gameplay::StructureSet::Member& entry, const Root& root, int x, int z) const {
         constexpr auto limit = (contracts::world_border / 16) * 16;
         if (x < -limit || x >= limit || z < -limit || z >= limit) return {};
+        if (root.projected && !possible(entry, x, z)) return {};
         const auto y = root.height + (root.projected ? surface(x, z) : 0);
         if (!entry.allows(biome(x >> 2, (y + 1) >> 2, z >> 2))) return {};
         return y;

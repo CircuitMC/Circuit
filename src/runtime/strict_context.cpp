@@ -7,6 +7,7 @@
 #include "../gameplay/monster_spawn.hpp"
 #include <circuit/gameplay/biome_zoom.hpp>
 #include <algorithm>
+#include <iterator>
 #include "../gameplay/player_travel.hpp"
 #include <circuit/gameplay/rules.hpp>
 
@@ -331,21 +332,23 @@ std::vector<EntityId> StrictWorld::entities_in_cells(BlockPos low, BlockPos high
     return result;
 }
 
-namespace {
-void collect_within(const StrictLevel& level, const std::set<EntityId>& ids, BlockPos low, BlockPos high, std::vector<EntityId>& result) {
+std::vector<EntityId> StrictWorld::warden_listeners(BlockPos low, BlockPos high) {
+    return active().in_cells(active().wardens, low, high);
+}
+
+std::vector<EntityId> StrictWorld::villagers_in_cells(BlockPos low, BlockPos high) {
+    return active().in_cells(active().villagers, low, high);
+}
+
+std::vector<EntityId> StrictLevel::in_cells(const std::set<EntityId>& ids, BlockPos low, BlockPos high) const {
+    std::vector<EntityId> result;
     for (const auto id : ids) {
-        const auto* e = level.find(id);
+        const auto* e = find(id);
         if (!e) continue;
         const auto p = block_of(e->position);
         if (p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y && p.z >= low.z && p.z <= high.z)
             result.push_back(id);
     }
-}
-} // namespace
-
-std::vector<EntityId> StrictWorld::warden_listeners(BlockPos low, BlockPos high) {
-    std::vector<EntityId> result;
-    collect_within(active(), active().wardens, low, high, result);
     return result;
 }
 
@@ -357,7 +360,7 @@ std::vector<EntityId> StrictWorld::boats_in_cells(BlockPos low, BlockPos high) {
     for (int x = from.x; x <= to.x; ++x)
         for (int z = from.z; z <= to.z; ++z)
             if (const auto it = level.boats.find({x, z}); it != level.boats.end())
-                collect_within(level, it->second, low, high, result);
+                std::ranges::copy(level.in_cells(it->second, low, high), std::back_inserter(result));
     std::ranges::sort(result);
     return result;
 }
@@ -383,7 +386,7 @@ EntityId StrictWorld::enter_entity(const Entity& prototype, bool returning) {
     appearances.emplace(std::pair{dimension(), e.id}, e);
     ++header.next_entity_id;
     lv.by_id.emplace(e.id, &e);
-    if (e.kind == gameplay::EntityKind::warden) lv.wardens.insert(e.id);
+    if (auto* list = lv.listed(e.kind)) list->insert(e.id);
     if (e.kind == gameplay::EntityKind::boat) lv.boats[c].insert(e.id);
     if (e.kind == gameplay::EntityKind::fishing_bobber &&
         !lv.lines.emplace(e.fishing().owner, e.id).second) throw std::logic_error("strict: duplicate fishing line");
@@ -439,7 +442,7 @@ void StrictWorld::detach_entity(EntityId id, bool release_uuid) {
             score_releases.emplace_back(preceding, uuid);
         }
     }
-    if (node.mapped()->kind == gameplay::EntityKind::warden) lv.wardens.erase(id);
+    if (auto* list = lv.listed(node.mapped()->kind)) list->erase(id);
     if (node.mapped()->kind == gameplay::EntityKind::boat) lv.drop_boat(owner(*node.mapped()), id);
     if (node.mapped()->kind == gameplay::EntityKind::ender_pearl) lv.pearls.erase(id);
     if (node.mapped()->kind == gameplay::EntityKind::fishing_bobber)

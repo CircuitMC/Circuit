@@ -94,7 +94,7 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
                     for (const auto& seat : e->vehicle_ride().read().seats)
                         if (seat.creature.value && !riders.emplace(seat.creature, e->id).second)
                             invalid("duplicate boat passenger");
-                if (e->kind == gameplay::EntityKind::warden) wardens.insert(e->id);
+                if (auto* list = listed(e->kind)) list->insert(e->id);
                 if (e->kind == gameplay::EntityKind::boat) boats[c.pos].insert(e->id);
                 if (e->kind == gameplay::EntityKind::fishing_bobber &&
                     !lines.emplace(e->fishing().owner, e->id).second) invalid("duplicate fishing line");

@@ -44,6 +44,7 @@ std::optional<Assembly> ship_marker(ChunkPos pos, const gameplay::StructureSet::
     const auto origin = chunk_origin(pos, ship_marker_y);
     if (!std::ranges::all_of(sites.palette(), [&](const auto& biome) { return member.allows(biome); })) {
         const int x = origin.x + 8, z = origin.z + 8;
+        if (!sites.possible(member, x, z)) return {};
         const int y = height(sites, floor, x, z, choice.beached) - 1;
         if (!member.allows(sites.biome(x >> 2, y >> 2, z >> 2))) return {};
     }

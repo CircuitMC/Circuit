@@ -43,6 +43,7 @@ std::optional<Assembly> igloo_marker(ChunkPos pos, const gameplay::StructureSet:
     const auto origin = chunk_origin(pos, 90);
     if (!std::ranges::all_of(sites.palette(), [&](const auto& name) { return member.allows(name); })) {
         const int x = origin.x + 8, z = origin.z + 8;
+        if (!sites.possible(member, x, z)) return {};
         const int y = sites.surface(x, z) - 1;
         if (!member.allows(sites.biome(x >> 2, y >> 2, z >> 2))) return {};
     }

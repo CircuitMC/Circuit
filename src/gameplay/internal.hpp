@@ -768,6 +768,7 @@ std::vector<registry::Box> moving_block_boxes(RuleContext& ctx, BlockPos pos, bo
 // Ids of entities whose box intersects `area` (faces that only touch do
 // not), ascending.
 std::vector<EntityId> entities_intersecting(RuleContext& ctx, const physics::Aabb& area);
+std::vector<EntityId> villagers_intersecting(RuleContext& ctx, const physics::Aabb& area);
 
 // Positions of the container at `pos` in combined slot order (right chest half
 // first); empty if `pos` holds no container.

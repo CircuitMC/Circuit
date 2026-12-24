@@ -258,6 +258,20 @@ target("circuit_server")
     add_deps("circuit_protocol", "circuit_auth", "circuit_evidence", "circuit_storage", "circuit_data")
 target_end()
 
+-- One simulation thread with its play sessions, without sockets. The same
+-- program counts allocations and takes times: outside a count the wrapped
+-- functions only test a thread-local pointer.
+target("server_bench")
+    set_kind("binary")
+    set_default(false)
+    add_files("tools/bench/server_bench.cpp", "tools/bench/server_inputs.cpp", "tools/bench/resources.cpp")
+    add_ldflags("-Wl,--wrap=_Znwm,--wrap=_Znam,--wrap=_ZnwmRKSt9nothrow_t", {force = true})
+    add_deps("circuit_server", "circuit_oracle")
+    on_config(function (target)
+        target:add("defines", format('CIRCUIT_BENCH_MODE="%s"', get_config("mode")))
+    end)
+target_end()
+
 target("anvil_tests")
     set_kind("binary")
     set_default(false)
