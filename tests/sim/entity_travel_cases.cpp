@@ -558,6 +558,78 @@ CIRCUIT_TEST("a turn between crossed portals leaves a heading that can be saved"
     }
 }
 
+CIRCUIT_TEST("items and players leave the Nether next to the world border") {
+    constexpr circuit::contracts::PlayerKey alice{3, 9};
+    const auto there = [](auto) { return lower; };
+    for (auto game : games) for (int side : {3'750'100, -3'750'100}) for (bool along_x : {true, false}) {
+        Transit trial(game);
+        const Opening edge{{along_x ? side : 0, 64, along_x ? 0 : side}, Direction::east, 2, 3};
+        ignite(trial, lower, edge, 11);
+        const Vec3 feet{edge.origin.x + .9, 64., edge.origin.z + .5};
+        trial.advance(trial.admit({SetGameRule{"playersNetherPortalCreativeDelay", 0}, SpawnItem{feet, {}, {items::coal, 2}, 17, 84},
+                                   circuit::contracts::PlayerPresence{alice, feet, false, true, 0},
+                                   circuit::contracts::PlayerMode{alice, 1}}, there));
+        WorldDump state;
+        const auto arrived = [&] {
+            return !state.level(surface).entities.empty() && !state.level(surface).presences.empty();
+        };
+        for (int i = 0; i < 8 && !arrived(); ++i) trial.open(state = trial.advance({}));
+        require(arrived(), "both left through the portal");
+        const auto& item = state.level(surface).entities.front();
+        const auto far = [&](Vec3 p) { return (along_x ? p.x : p.z) * (side > 0 ? 1. : -1.); };
+        const auto feet_now = state.level(surface).presences.front().position;
+        require(far(item.position) > 29'999'900. && far(feet_now) > 29'999'900. &&
+                circuit::contracts::within_border(item.position) && circuit::contracts::within_border(feet_now), "inside the border");
+        trial.open(trial.advance({}));
+    }
+}
+
+CIRCUIT_TEST("the way back from the End leads next to a world spawn at the world border") {
+    constexpr circuit::contracts::PlayerKey alice{3, 9};
+    const auto there = [](auto) { return destination; };
+    for (auto game : games) for (int side : {29'999'990, -29'999'990}) for (bool along_x : {true, false}) {
+        Transit trial(game);
+        trial.config.overworld_spawn = along_x ? BlockPos{side, 64, 7} : BlockPos{7, 64, side};
+        put(trial, surface, {});
+        trial.advance(trial.admit({SetGameRule{"spawnRadius", 0}}));
+        trial.advance(trial.admit({ticket(2, {}, 1)}, there));
+        trial.advance(trial.admit({place(gate, registry_block("end_portal"))}, there));
+        auto state = trial.advance(trial.admit({circuit::contracts::PlayerPresence{alice, {4.5, 64., 0.5}, false, true, 0}}, there));
+        auto husk = still_husk({0.9, 64.2, 0.4});
+        husk.last_tick = state.time;
+        state.next_entity_id = 51;
+        state.level(destination).entities.push_back(husk);
+        auto& avatar = *std::ranges::find(state.players, alice, &circuit::gameplay::PlayerInventory::player)->avatar;
+        avatar.seen_credits = true;
+        avatar.position = state.level(destination).presences.front().position = {0.5, 64.2, 0.5};
+        trial.open(state);
+        const auto arrived = [&] { return find(state, surface) && !state.level(surface).presences.empty(); };
+        for (int i = 0; i < 6 && !arrived(); ++i) trial.open(state = trial.advance({}));
+        require(arrived(), "both are back");
+        const auto far = [&](Vec3 p) { return (along_x ? p.x : p.z) * (side > 0 ? 1. : -1.); };
+        require(far(at(state, surface).position) > 29'999'900. && far(state.level(surface).presences.front().position) > 29'999'900.,
+                "next to the spawn");
+    }
+}
+
+CIRCUIT_TEST("a gateway whose exit cannot be loaded lets nobody through") {
+    constexpr BlockPos gateway{8, 66, 8};
+    for (auto game : games) for (int side : {29'999'990, -29'999'990}) for (bool along_x : {true, false}) {
+        Transit trial(game);
+        trial.advance(trial.admit({ticket(2, {}, 1)}));
+        auto state = trial.advance(trial.admit({place(gateway, registry_block("end_gateway"))}));
+        auto& way = state.level(surface).block_entities.at(0).second.gateway.value();
+        way.exit = along_x ? BlockPos{side, 70, 20} : BlockPos{20, 70, side};
+        way.exact = true;
+        way.age = 300;
+        trial.open(state);
+        const Vec3 feet{8.5, 66.2, 8.5};
+        put(trial, surface, {still_husk(feet)});
+        for (int i = 0; i < 4; ++i) trial.open(state = trial.advance({}));
+        same(at(state, surface).position, feet, "still in the gateway");
+    }
+}
+
 CIRCUIT_TEST("a gateway takes each travelling kind with its own cooldown and keeps its motion") {
     // Recorded with an exact exit on both official servers (endA).
     constexpr BlockPos cell{1, 64, 2}, exit{24, 74, 3};

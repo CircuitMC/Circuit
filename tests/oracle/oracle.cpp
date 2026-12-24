@@ -196,8 +196,8 @@ public:
     }
     bool final_ids() const noexcept override { return true; }
     bool hold_gateway(ChunkPos pos) override {
-        gameplay::detail::request_return_column(o_.tickets_, o_.time_, o_.bundle_.limits,
-                                                 {pos.x * 16, 0, pos.z * 16}, dimension());
+        if (!gameplay::detail::request_gateway_column(o_.tickets_, o_.time_, o_.bundle_.limits, pos, dimension()))
+            return false;
         lv().last_active = o_.time_;
         o_.apply_levels(dimension());
         return chunk_generation(pos).has_value();
@@ -2032,14 +2032,14 @@ void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
     ctx_->use_level(target);
     if (trip || !spawn_held) {
         if (!trip) {
-            gameplay::detail::request_return_column(tickets_, time_, bundle_.limits, shared_spawn());
+            gameplay::detail::request_return_column(tickets_, time_, bundle_.limits, gameplay::detail::arrival_site(shared_spawn()));
             spawn_held = true;
         }
         apply_levels(target);
         at(target).last_active = time_;
     }
     const auto turned = trip ? gameplay::detail::finish_trip(*ctx_, party.front(), *trip)
-                             : gameplay::detail::return_arrival(*ctx_, party.front(), shared_spawn(), shared_yaw());
+                             : gameplay::detail::return_arrival(*ctx_, party.front(), gameplay::detail::arrival_site(shared_spawn()), shared_yaw());
     settle_party(target, party, turned);
     ctx_->use_level(from);
 }

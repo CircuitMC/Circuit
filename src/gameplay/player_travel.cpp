@@ -44,11 +44,11 @@ void contact(RuleContext& ctx, PlayerPortalState& portal, const physics::Aabb& b
 // from replayable inputs without consuming either dimension's level RNG.
 BlockPos return_target(RuleContext& ctx, contracts::PlayerKey key, BlockPos home) {
     const auto r = std::clamp(ctx.game_rule("spawnRadius"), 0, 64);
-    if (!r) return home;
+    if (!r) return arrival_site(home);
     Rng rng(key.hi ^ std::rotl(key.lo, 31) ^ ctx.now());
     const auto offset = [&] { return static_cast<int>(rng.bounded(2 * r + 1)) - r; };
     const BlockPos p{home.x + offset(), home.y, home.z + offset()};
-    return contracts::within_border(p) ? p : home;
+    return arrival_site(p);
 }
 
 Vec3 spawn_surface(RuleContext& ctx, BlockPos p) {
@@ -93,7 +93,9 @@ std::optional<PlayerTrip> player_portal_turn(RuleContext& ctx, contracts::Player
         if (dim == DimensionId::the_end) {
             PlayerTrip trip{key, DimensionId::overworld, {}, pose.id(), return_target(ctx, key, spawn)};
             if (const auto& point = a.respawn) {
-                if (can_load_spawn(ctx.bundle(), *point)) {
+                if (!arrival_fits(point->position)) {
+                    // Its column cannot be held. It stays for a later return.
+                } else if (can_load_spawn(ctx.bundle(), *point)) {
                     trip.destination = point->dimension;
                     trip.personal = point->position;
                 } else {

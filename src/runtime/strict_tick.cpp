@@ -550,8 +550,7 @@ void StrictWorld::block_events() {
 
 bool StrictWorld::hold_gateway(ChunkPos pos) {
     const auto before = tickets.list();
-    gameplay::detail::request_return_column(tickets, header.time, bundle().limits,
-                                             {pos.x * 16, 0, pos.z * 16}, dimension());
+    if (!gameplay::detail::request_gateway_column(tickets, header.time, bundle().limits, pos, dimension())) return false;
     active().last_active = header.time;
     update_levels(before, true);
     return_entities();
@@ -695,15 +694,16 @@ void StrictWorld::change_level(EntityId id, bool& return_ready) {
     // The overworld has already completed its own entity phase. Only
     // activate the landing and publish the traveller.
     enter(DimensionId::overworld);
+    const auto site = gameplay::detail::arrival_site(shared_spawn());
     if (!return_ready) {
         const auto old = tickets.list();
-        gameplay::detail::request_return_column(tickets, header.time, bundle().limits, shared_spawn());
+        gameplay::detail::request_return_column(tickets, header.time, bundle().limits, site);
         update_levels(old, true);
         return_entities();
         active().last_active = header.time;
         return_ready = true;
     }
-    const auto turned = gameplay::detail::return_arrival(*this, *party.front(), shared_spawn(), shared_yaw());
+    const auto turned = gameplay::detail::return_arrival(*this, *party.front(), site, shared_yaw());
     publish_party(std::move(party), turned);
     enter(source);
 }

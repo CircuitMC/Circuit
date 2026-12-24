@@ -54,13 +54,14 @@ PortalSearch::PortalSearch(contracts::DimensionId destination, Vec3 position) {
     const double scale = entering ? 0.125 : 8.;
     radius_ = entering ? 16 : 128;
     const auto horizontal = [scale](double n) {
-        constexpr double bound = 29'999'984.;
+        constexpr double bound = arrival_edge;
         return static_cast<int>(std::floor(std::clamp(n * scale, -bound, bound - 1.)));
     };
     target_ = {horizontal(position.x), static_cast<int>(std::floor(position.y)), horizontal(position.z)};
 }
 
 void PortalSearch::consider(BlockPos p) {
+    if (!arrival_fits(p)) return;
     if (std::abs(p.x - target_.x) > radius_ || std::abs(p.z - target_.z) > radius_) return;
     const auto key = [this](BlockPos a) {
         const auto dx = a.x - target_.x, dz = a.z - target_.z;
@@ -170,13 +171,9 @@ Vec3 gate_position(Vec3 p, double width, double height, std::optional<NetherOpen
     const auto u = across * (to.width - width) + width / 2;
     const auto v = above * (to.height - height);
     const auto dest = to.origin;
-    auto feet = to.along == Direction::east
+    return to.along == Direction::east
         ? Vec3{dest.x + u, dest.y + v, dest.z + depth}
         : Vec3{dest.x + depth, dest.y + v, dest.z + u};
-    const double edge = contracts::world_border - 1.;
-    if (from) (to.along == Direction::east ? feet.z : feet.x) =
-        std::clamp(to.along == Direction::east ? feet.z : feet.x, -edge, edge);
-    return feet;
 }
 
 float nether_arrival(Entity& e, std::optional<NetherOpening> from, NetherOpening to) {
