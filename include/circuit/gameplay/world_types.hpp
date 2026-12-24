@@ -290,6 +290,11 @@ inline constexpr std::uint8_t entity_kind_count = 123;
            wild_kind(kind) || raid_actor(kind) || (kind >= EntityKind::wither && kind <= EntityKind::phantom);
 }
 
+// Kinds whose bow or crossbow has a pause that outlives a tick.
+[[nodiscard]] constexpr bool rests_between_shots(EntityKind kind) noexcept {
+    return kind == EntityKind::piglin || kind == EntityKind::pillager || kind == EntityKind::illusioner;
+}
+
 [[nodiscard]] constexpr bool llama_kind(EntityKind k) noexcept {
     return k == EntityKind::llama || k == EntityKind::trader_llama;
 }

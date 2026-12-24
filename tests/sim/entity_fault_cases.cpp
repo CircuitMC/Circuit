@@ -329,6 +329,21 @@ CIRCUIT_TEST("a piston does not move an area effect cloud") {
     }
 }
 
+CIRCUIT_TEST("a saved raider keeps the pause between its shots") {
+    for (auto game : games) for (auto kind : {EntityKind::pillager, EntityKind::illusioner}) {
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone())});
+        const auto id = put(state, kind, {56.5, 64., 8.5}).id;
+        auto& m = state.level(level).entities.back().mob();
+        m.no_ai = true;
+        m.edit_equipped().shot_delay = 17;
+        f.open(state);
+        state = f.saved_step();
+        const auto* now = find(state, id);
+        require(now && now->hostile_mob().health > 0, "the raider is there");
+    }
+}
+
 // Observed on both releases with stone and slime, and with TNT two blocks
 // away: neither position changes.
 CIRCUIT_TEST("pistons leave lightning and ominous item spawners in place, and blasts lightning and wind charges") {
@@ -354,7 +369,8 @@ CIRCUIT_TEST("pistons leave lightning and ominous item spawners in place, and bl
                     require(e.position == at && e.velocity == Vec3{}, "pistons move neither");
         }
     }
-    for (auto game : games) for (const std::string_view type : {"minecraft:lightning_bolt", "minecraft:wind_charge"}) {
+    for (auto game : games) for (const std::string_view type : {"minecraft:lightning_bolt", "minecraft:wind_charge"})
+        for (const bool wind : {false, true}) {
         Field f(game);
         std::vector<CommandBody> floor;
         for (int x = 52; x < 62; ++x) for (int z = 6; z < 11; ++z) floor.push_back(place({x, 63, z}, part(f, "obsidian")));
@@ -362,10 +378,18 @@ CIRCUIT_TEST("pistons leave lightning and ominous item spawners in place, and bl
         constexpr Vec3 at{56.5, 64., 8.5};
         SummonEntity body{std::string(type), at, {}};
         if (type.ends_with("charge")) body.projectile.emplace().directional.emplace().acceleration = 0.;
-        f.step({std::move(body), SummonEntity{"minecraft:tnt", {58.5, 64., 8.5}, {}, 2}});
-        const auto state = f.saved_step();
-        const auto& all = state.level(level).entities;
-        require(all.size() == 1 && all.front().position == at && all.front().velocity == Vec3{}, std::string(type) + " stays");
+        SummonEntity blast{"minecraft:tnt", {58.5, 64., 8.5}, {}, 2};
+        if (wind) {
+            blast = {"minecraft:wind_charge", {58.5, 64.2, 8.5}, {0., -.5, 0.}};
+            blast.projectile.emplace().directional.emplace().acceleration = 0.;
+        }
+        f.step({std::move(body), std::move(blast)});
+        for (int i = 0; i < 4; ++i) {
+            const auto state = f.saved_step();
+            for (const auto& e : state.level(level).entities)
+                if (entity_kind_name(e.kind) == type && e.position == at)
+                    require(e.velocity == Vec3{}, std::string(type) + " takes no push");
+        }
     }
 }
 

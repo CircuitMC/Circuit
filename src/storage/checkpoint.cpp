@@ -2135,7 +2135,7 @@ void encode_ground_mob(Writer& w, const gameplay::Entity& e, const gameplay::Gro
         if (e.kind == gameplay::EntityKind::skeleton_horse)
             w.varlong(std::bit_cast<std::int64_t>(gear.jockey.value)).u8(c.spawn_guard);
         if (e.kind == gameplay::EntityKind::ravager) w.varlong(std::bit_cast<std::int64_t>(gear.jockey.value));
-        if (e.kind == gameplay::EntityKind::piglin) w.u8(gear.shot_delay);
+        if (gameplay::rests_between_shots(e.kind)) w.u8(gear.shot_delay);
         if (e.kind == gameplay::EntityKind::piglin || e.kind == gameplay::EntityKind::hoglin) {
             w.u8(gear.repellent_ticks).boolean(gear.repellent.has_value());
             if (gear.repellent) w.i32(gear.repellent->x).i32(gear.repellent->y).i32(gear.repellent->z);
@@ -4850,7 +4850,7 @@ bool decode_ground_mob(BodyReader& b, gameplay::Entity& e, gameplay::GroundMobPa
         if (kind == gameplay::EntityKind::skeleton_horse &&
             (!b.u64(gear.jockey.value) || !b.get(b.r.u8(), c.spawn_guard))) return false;
         if (kind == gameplay::EntityKind::ravager && !b.u64(gear.jockey.value)) return false;
-        if (kind == gameplay::EntityKind::piglin && !b.get(b.r.u8(), gear.shot_delay)) return false;
+        if (gameplay::rests_between_shots(kind) && !b.get(b.r.u8(), gear.shot_delay)) return false;
         if (kind == gameplay::EntityKind::piglin || kind == gameplay::EntityKind::hoglin) {
             bool present{};
             if (!b.get(b.r.u8(), gear.repellent_ticks) || !b.get(b.r.boolean(), present)) return false;
