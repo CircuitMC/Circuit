@@ -174,8 +174,7 @@ void Sessions::effect_command(Player& sender, std::string_view text, Fields args
     effect.kind = args[0] == "playsound" ? Kind::play : args[0] == "stopsound" ? Kind::stop : Kind::particle;
     effect.position = sender.position;
     if (const auto error = parse(effect, text, args, bundle_.protocol, yaw, pitch)) return fail(*error);
-    const auto selected = server::select_command_audience(effect.target, sender.key(), command_roster(effect.target),
-                                                           selector_scores(effect.target));
+    const auto selected = this->audience(sender, effect.target);
     const auto target = [&](const contracts::PlayerKey& key) -> const Player& {
         return players_.at(online_.at({key.hi, key.lo}));
     };

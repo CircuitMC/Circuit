@@ -51,6 +51,8 @@ public:
     // Once after each advance, also while paused to continue pending batches.
     // Stages packets in order. The service loop owns the flush.
     Changes publish(const runtime::Engine& engine, net::Outbox& out);
+    // Tells the watchers of a column about its new biomes.
+    void send_biomes(const runtime::Engine&, contracts::ChunkKey, net::Outbox&) const;
     [[nodiscard]] bool watching(net::ConnId id, contracts::ChunkKey key) const;
     [[nodiscard]] std::vector<net::ConnId> watchers(contracts::ChunkKey key) const;
     [[nodiscard]] std::vector<net::ConnId> watchers(contracts::ChunkKey key, std::uint32_t generation) const;

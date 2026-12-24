@@ -138,6 +138,13 @@ void ChunkWatchers::move(ConnId id, ChunkKey center, std::uint8_t radius) {
     observer.next = 0;
 }
 
+void ChunkWatchers::send_biomes(const runtime::Engine& engine, ChunkKey key, net::Outbox& out) const {
+    auto viewers = watchers(key);
+    std::erase_if(viewers, [&](ConnId id) { return !standard_registry(id); });
+    if (viewers.empty()) return;
+    if (auto packet = chunks_.biome_update(engine, key)) out.send(viewers, out.share(std::move(*packet)));
+}
+
 bool ChunkWatchers::watching(ConnId id, ChunkKey key) const {
     const auto it = columns_.find(key);
     return it != columns_.end() && it->second.generation && it->second.subscribers.contains(id);

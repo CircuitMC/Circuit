@@ -41,6 +41,8 @@ struct LivingSource {
 living::Hit hit(RuleContext&, PlayerInventory&, PlayerAvatar&, Harm, float amount, bool direct = false, double fall_distance = 0,
                 std::optional<contracts::BlockPos> source = {}, std::string_view projectile_owner = {},
                 LivingSource actor = {});
+// Whether a wound without a source would land now. Nothing changes.
+[[nodiscard]] bool vulnerable(RuleContext&, const PlayerInventory&, const PlayerAvatar&, Harm, float amount);
 void damage_slot(RuleContext&, PlayerInventory&, std::uint8_t slot, std::int32_t amount);
 std::int32_t wear(RuleContext&, const contracts::ItemStack&, std::int32_t amount);
 bool can_crit(RuleContext&, const PlayerAvatar&);

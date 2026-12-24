@@ -4,6 +4,7 @@
 #include "animal_resistance.hpp"
 #include "fireball_actor.hpp"
 #include <circuit/gameplay/game_data.hpp>
+#include <circuit/gameplay/player.hpp>
 #include <algorithm>
 
 namespace circuit::gameplay::detail {
@@ -76,6 +77,8 @@ std::string_view environment(TraceKind kind, std::uint32_t source) {
     case lightning_bolt: return "minecraft:lightning_bolt";
     case starve: return "minecraft:starve";
     case dry_out: return "minecraft:dry_out";
+    case generic: return "minecraft:generic";
+    case named: return player::damage_type(static_cast<Harm>(source >> 24));
     }
     return {};
 }

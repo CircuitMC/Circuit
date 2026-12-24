@@ -15,6 +15,15 @@ gameplay::command_cell::Reply BlockProgramState::run(BlockPos pos, const Command
     return interpreter(source, memory);
 }
 
+void BlockProgramState::run_function(BlockPos spawn, const gameplay::FunctionSchedule::Entry& entry) {
+    if (!interpreter) throw std::logic_error("a scheduled function requires the command interpreter");
+    CommandMemory memory;
+    memory.command = std::string("function ") + (entry.tag ? "#" : "") + entry.id;
+    memory.track = false;
+    BlockSource source{ctx, spawn, rules, board, store, day, effects, [this](const Command& cmd) { return apply(cmd); }, {}, true};
+    (void)interpreter(source, memory);
+}
+
 BlockSource::Result BlockProgramState::apply(const Command& command) {
     const auto& body = command.body;
     if (!supports_extension(command, portal_rules, ctx.bundle().id)) return {};
@@ -77,7 +86,7 @@ BlockSource::Result BlockProgramState::apply(const Command& command) {
     if (const auto* group = contracts::get_if<StoredPlacement>(&body)) {
         auto result = gameplay::apply_stored_placement(ctx, sequence, *group, board, store, budget, write);
         const auto& entry = placements.emplace_back(sequence, *group, std::move(result));
-        return {entry.result.value(true) != 0, entry.result.value(false)};
+        return {entry.result.value(true) != 0, entry.result.value(false), &entry.result};
     }
     if (const auto* open = contracts::get_if<ResolveLoot>(&body)) {
         const auto* box = ctx.peek_block_entity(open->pos);

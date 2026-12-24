@@ -970,6 +970,18 @@ Markers 239 through 244 select a pillager, vindicator, evoker, ravager, vex or i
 
 A raider can carry a patrol destination, membership, wave and leader flags. A vindicator has a Johnny flag. Spellcasters keep a spell timer. A ravager retains its attack, stun and roar timers. Checkpoints also keep active targeting and casting progress. An ordinary entity clock restart discards the active goal and retains the saved role. A vex has its own optional lifetime, where zero is distinct from an unlimited life. Version 1.21.4 exports the three bound coordinates separately and does not store an owner. Version 1.21.8 uses a coordinate array and can carry the owner's UUID.
 
+### Scheduled functions and command tags
+
+Marker 294 selects the functions that `/schedule` still has to run. The state then holds a varint count from 1 to 4096 and the entries in firing order: the due game time as a varlong, a flag that separates a function tag from a function, and an id of at most 256 bytes. One id occurs at most once for a given time.
+
+Marker 295 selects the command tags of players and of every kind of entity without a tag list of its own. Such a list holds at most 1024 names in the order both target versions save. Kinds with an earlier slot keep their tags there; a record with tags in both places is refused.
+
+Both markers require v15 and are written only while there is something to store. A world without a schedule or such tags keeps the bytes of the previous format. When both apply, 295 precedes 294.
+
+Replay tag 303 records one world operation: an id byte from the list in `include/circuit/contracts/world_operation.hpp`, its arguments and the destinations of `execute store`. It holds inputs only. A clone or a biome fill records its corners and filters, never the copied blocks, and random draws come from the engine's sequences. Readers refuse an unknown id and any rule set before v15.
+
+Anvil keeps the schedule in `Data.ScheduledEvents` of `level.dat`, sorted by time. The list is present even when it is empty. Tags use the `Tags` list of each entity and player.
+
 ## Anvil import and export
 
 **Player files.** The v15 server conversion path includes offline player records. The library opts in with `ImportOptions::players` or `ExportOptions::players` and a persistent entity namespace. An empty option preserves the older world-only behavior. `PlayerFiles` defaults to 65,536 players, 16 MiB per file and 1 GiB total decoded player data. Import checks the compressed and decoded sizes, unique keys, exact data version and complete gzip and NBT boundaries. It rejects links, duplicate slots, an unpaired advancement file or a UUID different from the file name. A previous `.dat_old` backup does not replace the current record. Export stages all files with the world and publishes them together.

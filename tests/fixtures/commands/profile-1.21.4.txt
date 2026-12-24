@@ -1,0 +1,36 @@
+# debug, perf, jfr and version, Java 1.21.4, official server, 2026-12-23
+# perf saves no report and jfr never starts here, so their later replies are left out.
+# The start and stop replies were recorded behind "execute store", which Circuit does not offer for these commands.
+> debug stop
+< {color:"red",extra:[{translate:"commands.debug.notRunning"}],text:""}
+> debug start
+< {translate:"commands.debug.started"}
+> debug start
+< {color:"red",extra:[{translate:"commands.debug.alreadyRunning"}],text:""}
+* debug stop
+< {translate:"commands.debug.stopped",with:[{"":"0.66"},{"":14},{"":"21.19"}]}
+> debug
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/debug"},color:"gray",extra:[{"":"debug"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> debug foo
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/debug foo"},color:"gray",extra:[{"":"debug "},{color:"red",text:"foo",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> perf stop
+< {color:"red",extra:[{translate:"commands.perf.notRunning"}],text:""}
+> perf start
+< {translate:"commands.perf.started"}
+> perf start
+< {color:"red",extra:[{translate:"commands.perf.alreadyRunning"}],text:""}
+~ perf stop
+> perf
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/perf"},color:"gray",extra:[{"":"perf"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> perf foo
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/perf foo"},color:"gray",extra:[{"":"perf "},{color:"red",text:"foo",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> version
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/version"},color:"gray",extra:[{color:"red",text:"version",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> version x
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/version x"},color:"gray",extra:[{color:"red",text:"version x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}

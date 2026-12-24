@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "storage_syntax.hpp"
+#include "snbt.hpp"
 #include "item_argument.hpp"
 #include <charconv>
 
@@ -32,6 +33,8 @@ struct Request {
         return i < words.size() ? words[i].data() - text.data() : text.size();
     }
     std::unexpected<Error> syntax(std::size_t i) const {
+        // The separator is there, but nothing follows it.
+        if (i >= words.size() && text.ends_with(' ')) return std::unexpected(Error{"command.unknown.argument", text.size() - 1});
         return std::unexpected(Error{
             i < words.size() ? "command.unknown.argument" : "command.unknown.command", offset(i)});
     }
@@ -52,17 +55,16 @@ struct Request {
 
     Result<Tag> literal(std::size_t i) const {
         if (i >= words.size()) return syntax(i);
-        MixedList mixed;
-        auto tag = storage_literal(text.substr(offset(i)), modern, &mixed);
-        if (!tag && mixed.actual != TagType::end) {
-            constexpr std::string_view types[] = {"TAG_End", "TAG_Byte", "TAG_Short", "TAG_Int", "TAG_Long",
-                "TAG_Float", "TAG_Double", "TAG_Byte_Array", "TAG_String", "TAG_List", "TAG_Compound",
-                "TAG_Int_Array", "TAG_Long_Array"};
-            return std::unexpected(Error{"argument.nbt.list.mixed", offset(i) + mixed.offset,
-                types[static_cast<unsigned>(mixed.actual)], types[static_cast<unsigned>(mixed.expected)]});
+        auto value = snbt::read(text, offset(i), modern);
+        if (!value) return std::unexpected(Error{.failure = std::move(value.error())});
+        if (value->end != text.size()) {
+            // An unquoted word of 1.21.8 takes the spaces after it along.
+            const bool behind = value->end && text[value->end - 1] == ' ';
+            const bool separated = text[value->end] == ' ' || behind;
+            const auto next = value->end + (separated && !behind && value->end + 1 < text.size());
+            return std::unexpected(Error{separated ? "command.unknown.argument" : "command.expected.separator", next});
         }
-        if (!tag) return std::unexpected(Error{});
-        return std::move(*tag);
+        return std::move(value->tag);
     }
 
     // The outer command splitter also separates spaces inside quoted
