@@ -3944,8 +3944,15 @@ public:
             fs::remove_all(partial, ec);
             return std::unexpected(std::format("cannot create {}", partial.string()));
         }
-        auto ok = write_all(partial);
-        if (ok && options_.write_dimensions) ok = write_extra_levels(partial);
+        std::expected<void, std::string> ok;
+        try {
+            ok = write_all(partial);
+            if (ok && options_.write_dimensions) ok = write_extra_levels(partial);
+        } catch (const std::exception& e) {
+            // Something in the world has no saved form. Leave no directory
+            // behind that would stop the next export.
+            ok = std::unexpected(std::string(e.what()));
+        }
         if (ok) {
             fs::rename(partial, target, ec);
             if (ec) ok = std::unexpected(std::format("cannot rename {} to {}: {}", partial.string(), target.string(), ec.message()));

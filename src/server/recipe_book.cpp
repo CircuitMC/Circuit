@@ -2,6 +2,7 @@
 // The recipe book (client/recipes, both official servers; minecraft.wiki
 // "Recipe book", "Recipe" and "Advancement/JSON format").
 #include "recipe_book.hpp"
+#include "recipe_compiler.hpp"
 #include "item_text.hpp"
 #include "registries.hpp"
 #include <circuit/auth/json.hpp>
@@ -527,7 +528,13 @@ BookAdvancement definition(const Reader& reader, const RecipeBook& book, const s
 }
 } // namespace
 
-RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::VersionBundle& bundle, const std::vector<RegistryEntries>& registries) {
+RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::VersionBundle& bundle, const std::vector<RegistryEntries>& registries,
+                               const std::set<std::string>* refused) {
+    RecipeCompilation checked;
+    if (!refused) {
+        checked = compile_recipes(packs, bundle, registries);
+        refused = &checked.refused;
+    }
     RecipeBook book;
     book.journal = bundle.rules && bundle.rules->id == contracts::portal_rules;
     const Reader reader(packs, bundle, registries);
@@ -539,6 +546,7 @@ RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::Ve
         std::map<std::string, std::int32_t> groups;
         for (const auto* entry : ordered) {
             const auto& [id, text] = *entry;
+            if (refused->contains(id)) continue;
             const auto j = Json::parse(text);
             if (!j) continue;
             try {

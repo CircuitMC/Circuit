@@ -1151,6 +1151,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
             engine.events()[prefix_->records - 1] != prefix_->last)
             throw std::logic_error("incomplete frozen command publication");
     }
+    settle_chat(advanced);
     if (scores_) publish_hud(engine, out, advanced);
     if (advanced && bundle_.rules && bundle_.rules->id == portal_rules)
         if (const auto home = engine.globals().world_spawn) publish_world_spawn(*home, out);
