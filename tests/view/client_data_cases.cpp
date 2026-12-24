@@ -357,5 +357,36 @@ CIRCUIT_TEST("an enchantment that a client names many times counts once and an a
         require(took < 5, std::format("the anvil took {:.1f} s", took));
     }
 }
+
+CIRCUIT_TEST("the longest cooldown group a client may name starts its timer") {
+    for (auto version : releases) {
+        const auto* jar = jar_of(version);
+        if (!jar) continue;
+        for (const int size : {32'757, 32'758, 32'767, 32'768}) {
+            Live s(version, jar);
+            protocol::Writer w;
+            w.f32(1).boolean(true).varint(size).raw(protocol::as_bytes(std::string(static_cast<std::size_t>(size), 'a')));
+            s.take(36, kind("snowball"), "use_cooldown", w.take());
+            s.turn();
+            require(s.slot(36).empty() == (size > 32'767), "the official servers take up to 32,767 characters");
+            if (size > 32'767) continue;
+            s.input(s.packets.play("set_carried_item").i16(0).take());
+            std::size_t from{};
+            s.selected(s.id, from, "cooldown");
+            s.input(s.packets.play("use_item").varint(0).varint(++s.sequence).f32(0).f32(-90).take());
+            s.turn();
+            s.turn();
+            require(s.here(), "the player and the world stay");
+            const auto timers = s.selected(s.id, from, "cooldown");
+            require(timers.size() == 1, "one timer");
+            protocol::Reader in(timers[0]);
+            (void)in.varint();
+            const auto group = in.string().value();
+            require(group.size() <= 32'767 && group.ends_with(std::string(static_cast<std::size_t>(size), 'a')), "the group is named");
+            s.restart(false);
+            s.restart(true);
+        }
+    }
+}
 } // namespace
 } // namespace circuit::test

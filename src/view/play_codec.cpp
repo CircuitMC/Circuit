@@ -500,7 +500,13 @@ Bytes Wire::player_info_game_mode(Uuid player, std::int32_t game_mode) const {
     return packet(id_->player_info_update, w);
 }
 Bytes Wire::set_camera(std::int32_t entity) const { return packet(id_->set_camera, Writer().varint(entity)); }
-Bytes Wire::cooldown(std::string_view group, std::int32_t ticks) const { return packet(id_->cooldown, Writer().string(group).varint(ticks)); }
+Bytes Wire::cooldown(std::string_view group, std::int32_t ticks) const {
+    // An item may name a group without a namespace, and the full name of the
+    // longest one is no protocol string. The short form means the same.
+    constexpr std::string_view standard = "minecraft:";
+    if (group.size() > 32767 && group.starts_with(standard)) group.remove_prefix(standard.size());
+    return packet(id_->cooldown, Writer().string(group).varint(ticks));
+}
 Bytes Wire::set_equipment(std::int32_t entity, std::span<const std::pair<std::uint8_t, WireStack>> slots) const {
     Writer w;
     w.varint(entity);
