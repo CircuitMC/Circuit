@@ -290,7 +290,7 @@ public:
         }
         reserve(first.box, exterior);
         assembled_.pieces.push_back(std::move(first));
-        queue_[0].push_back({0, root.depth});
+        if (root.depth) queue_[0].push_back({0, root.depth});
     }
 
     Assembly finish(ChunkPos pos) {
@@ -319,7 +319,7 @@ public:
 std::optional<Assembly> assemble(const VersionBundle& version, const Catalog& catalog, const Root& root,
                                  ChunkPos pos, LevelRandom& random, std::size_t& remaining, const Site& site,
                                  std::uint64_t seed, const SocketSurface& surface) {
-    if (!root.depth) return {};
+    if (!root.depth && !root.target) return {}; // a jigsaw block without levels places its first piece
     const auto turn = static_cast<TemplateRotation>(random.next_int(4));
     auto draw = random.next_int(root.pool->total);
     for (const auto& entry : root.pool->entries) {

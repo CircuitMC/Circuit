@@ -712,8 +712,10 @@ public:
         if (script == catalog_.scripts.end() || !sites_)
             return std::unexpected(gameplay::GenerationError{unsupported, "the structure does not belong to this level"});
         if (!addressable(pos)) return std::unexpected(gameplay::GenerationError{refused, "outside the world"});
-        const auto biomes = sites_->palette();
-        auto layout = begin({std::string(id), 1, {biomes.begin(), biomes.end()}}, script->second, pos);
+        const auto palette = sites_->palette();
+        std::vector<std::string> biomes(palette.begin(), palette.end());
+        std::ranges::sort(biomes);
+        auto layout = begin({std::string(id), 1, std::move(biomes)}, script->second, pos);
         if (!layout) return std::unexpected(gameplay::GenerationError{refused, "the structure has no start here"});
         return paint(std::string(id), pos, std::move(*layout), live, packs);
     }

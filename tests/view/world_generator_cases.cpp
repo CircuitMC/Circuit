@@ -38,6 +38,13 @@ struct World {
     explicit World(std::string_view release, bool sockets = false)
         : bundle(**BundleRegistry::select_for_replay(release, portal_rules)), data([&] {
               jigsaw::spatial(pack, bundle);
+              // In a decorated level the structures are stages of the terrain, as those
+              // of the official packs are. The service needs these stages.
+              for (const auto* biome : {"data/minecraft/worldgen/biome/plains.json", "data/minecraft/worldgen/biome/desert.json"})
+                  pack.replace(biome, "[[],[],[],[],[],[],[],[],[],[],[]]",
+                               R"([[],[],[],[],[],[],[],[],[],["lab:far"],[]])");
+              pack.files["data/lab/worldgen/placed_feature/far.json"] = R"({"feature":"lab:block","placement":[
+                  {"type":"minecraft:fixed_placement","positions":[[4000,200,4000]]}]})";
               pack.files["data/minecraft/tags/block/logs.json"] = R"({"values":["minecraft:oak_log"]})";
               pack.files["data/lab/worldgen/configured_feature/block.json"] = R"({"type":"minecraft:simple_block","config":{
                   "to_place":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:gold_block"}}}})";
