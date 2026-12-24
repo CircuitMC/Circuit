@@ -273,7 +273,8 @@ CIRCUIT_TEST("a nest on a grown birch keeps its bees in the world and its checkp
     std::size_t nests = 0, bees = 0;
     s.run(*data, "minecraft:plains", [&](const runtime::Engine& e) {
         nests = bees = 0;
-        for (const auto& [pos, entity] : e.dump().overworld().block_entities) {
+        const auto dump = e.dump();
+        for (const auto& [pos, entity] : dump.overworld().block_entities) {
             const auto block = e.block(contracts::DimensionId::overworld, pos);
             require(block.has_value(), std::format("a nest at {},{},{} in a loaded column", pos.x, pos.y, pos.z));
             if (gameplay::registry::notation(block->registry_state()).find("bee_nest") == std::string::npos) continue;

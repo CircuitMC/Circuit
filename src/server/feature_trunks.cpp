@@ -113,7 +113,9 @@ void dark(Growth& g) {
             if (g.rng.below(3)) continue;
             const int n = 2 + g.rng.below(3);
             for (int i = 0; i < n; ++i) g.log(shift(g.base, x, g.height - 2 - i, z));
-            g.tip(shift(center, x, g.height - 1, z));
+            // A branch bears its crown over itself, not beside the leaning
+            // trunk (tree_square_order and tree_square_pick).
+            g.tip(shift(g.view.plan.official ? g.base : center, x, g.height - 1, z));
         }
 }
 
