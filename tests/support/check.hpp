@@ -161,8 +161,10 @@ public:
                 ++passed;
                 if (detail::jar_missing().load()) ++skipped;
                 if (times)
+                    // Whole lines: a log that both streams share is checked line by line.
                     std::cout << std::format("  [{:.1f} s] {}\n",
-                                             std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), c.name);
+                                             std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), c.name)
+                              << std::flush;
             } catch (const std::bad_expected_access<std::string>& e) {
                 // The text of an unexpected refusal says more than what().
                 ++failed;
