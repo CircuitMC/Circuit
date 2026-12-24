@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/view/chunks.hpp"
+#include "../../src/view/recovery.hpp"
 #include "../../src/view/sessions.hpp"
 #include "../../src/server/server_data.hpp"
 #include "../support/net_fakes.hpp"
@@ -226,6 +227,43 @@ CIRCUIT_TEST("view chunks publish delayed neighbor light and isolate generations
         engine->advance({});
         require(view.light_updates(*engine).empty(), "no updates after the last watcher leaves");
         require(stale.light_updates(*engine).empty(), "a new chunk is required before any further light updates");
+    }
+}
+
+CIRCUIT_TEST("a chunk sent without its light gets it in the next tick, although nothing changes") {
+    // The snapshot of a column that just loaded, or whose light could not
+    // be used.
+    struct Dark final : view::recovery::Reads {
+        using Reads::Reads;
+        std::optional<runtime::ColumnSnapshot> column(ChunkKey key) const override {
+            auto image = Reads::column(key);
+            image->light.clear();
+            image->light_tick.reset();
+            image->light_sections.reset();
+            return image;
+        }
+    };
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        engine->advance(admit({ticket(1, source.pos, 0)}));
+        engine->advance(admit({place(emitter, registry_block("glowstone"))}));
+        for (int i = 0; i < 3; ++i) engine->advance({});
+        view::ChunkView view(bundle);
+        require(view.chunk(Dark(*engine), neighbor).has_value(), "the chunk is sent all the same");
+        engine->advance({});
+        require(engine->light_candidates().empty(), "a quiet world");
+        require(view.light_updates(Dark(*engine)).empty(), "still no light to send");
+        engine->advance({});
+        check_neighbor(view.light_updates(*engine), bundle, true);
+        engine->advance({});
+        require(view.light_updates(*engine).empty(), "once");
+        view.forget(neighbor);
+        require(view.chunk(Dark(*engine), neighbor).has_value(), "sent again");
+        view.forget(neighbor);
+        engine->advance({});
+        require(view.light_updates(*engine).empty(), "nothing for a forgotten chunk");
     }
 }
 

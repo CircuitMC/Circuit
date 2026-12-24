@@ -92,6 +92,26 @@ CIRCUIT_TEST("an unloaded column changed before its dirty mark is refused by the
     require(refused([&] { store.touch({0, 0}); }), "the image is taken before the first change");
 }
 
+CIRCUIT_TEST("the audit also looks at the columns near players, whose age changes in every tick") {
+    const auto& bundle = **BundleRegistry::select_for_simulation("java-1.21.8");
+    const auto before = furnished(bundle, true);
+    const auto run = [&](bool edit, bool mark) {
+        ColumnStore store(bundle.shape(surface), before.level(surface));
+        store.track(before.time, true);
+        Published out;
+        store.begin_tick();
+        require(store.inhabit({0, 0}), "the column grows older");
+        if (mark) store.touch({0, 0});
+        if (edit) store.payload({0, 0})->entities.front()->position.y += 1;
+        store.publish(before.time, out);
+        require(out.dirty.columns == std::vector<ChunkKey>{{surface, {0, 0}}}, "an older column is written");
+        return out.feed.entities.size();
+    };
+    require(run(false, false) == 0 && run(false, true) == 0, "age alone needs no mark");
+    require(run(true, true) == 1, "a marked edit of an aged column is published");
+    require(refused([&] { (void)run(true, false); }), "the audit refuses an unmarked edit of an aged column");
+}
+
 CIRCUIT_TEST("a missed dirty mark inside the strict world does not pass for a quiet tick") {
     const auto& bundle = **BundleRegistry::select_for_simulation("java-1.21.8");
     const auto before = furnished(bundle, false);
@@ -229,6 +249,11 @@ CIRCUIT_TEST("entity queries over any box keep id order and the bounds of a full
             SpawnItem item{{pick(-32, 95) + .5, double(pick(0, 80)), pick(-32, 47) + .5}, {}, {static_cast<std::uint16_t>(1 + i), 1}, 32767, -32768};
             bodies.push_back(item);
         }
+        for (int i = 0; i < 12; ++i) {
+            SpawnResident body;
+            body.position = {pick(-32, 95) + .5, double(pick(0, 80)), pick(-32, 47) + .5};
+            bodies.push_back(body);
+        }
         Admissions admit;
         world.advance(admit({bodies.begin(), bodies.begin() + 3}), ChangeFeed{});
         world.advance(admit({bodies.begin() + 3, bodies.end()}), ChangeFeed{});
@@ -237,18 +262,23 @@ CIRCUIT_TEST("entity queries over any box keep id order and the bounds of a full
         require(state.level(surface).entities.size() > 20, "enough entities");
         RuleContext& ctx = world;
         require(ctx.dimension() == surface, "queries look into the player's level");
-        std::size_t hits = 0;
+        std::size_t hits = 0, residents = 0;
         const auto check = [&](BlockPos low, BlockPos high) {
-            std::vector<EntityId> expected;
+            std::vector<EntityId> expected, villagers;
             for (const auto& e : state.level(surface).entities) {
                 const auto p = block_of(e.position);
                 const auto& chunks = state.level(surface).chunks;
                 const auto c = std::ranges::find(chunks, chunk_of(p), &LevelDump::Chunk::pos);
                 if (e.returns || c == chunks.end() || c->level == ChunkLevel::unloaded) continue;
                 if (p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y && p.z >= low.z && p.z <= high.z)
-                    expected.push_back(e.id);
+                    (e.kind == EntityKind::villager ? villagers : expected).push_back(e.id);
             }
             hits += expected.size();
+            residents += villagers.size();
+            require(ctx.villagers_in_cells(low, high) == villagers, "the villagers among them");
+            require(ctx.RuleContext::villagers_in_cells(low, high) == villagers, "also without an index");
+            expected.insert(expected.end(), villagers.begin(), villagers.end());
+            std::ranges::sort(expected);
             require(ctx.entities_in_cells(low, high) == expected, "the same entities in id order");
         };
         for (int i = 0; i < 400; ++i) {
@@ -258,7 +288,7 @@ CIRCUIT_TEST("entity queries over any box keep id order and the bounds of a full
         }
         constexpr auto far = 30'000'000;
         check({-far, -far, -far}, {far, far, far});
-        require(hits > 100, "the boxes meet entities");
+        require(hits > 100 && residents > 20, "the boxes meet entities");
     }
 }
 } // namespace

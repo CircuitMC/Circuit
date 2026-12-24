@@ -57,10 +57,15 @@ bool waterlogged(BlockState s) {
     case BlockType::coral_fan: case BlockType::coral_wall_fan: case BlockType::chest: case BlockType::ender_chest: return s.flag();
     case BlockType::trapdoor: return (s.level() & 2) != 0;
     case BlockType::rail: return s.extra() != 0;
-    case BlockType::other:
-        for (const auto& [key, value] : registry::properties(s.registry_state()))
-            if (key == "waterlogged") return value == "true";
-        return false;
+    case BlockType::other: {
+        static const auto wet = [] {
+            std::vector<bool> out(registry::state_count() + 1);
+            for (std::uint32_t state = 1; state < out.size(); ++state)
+                out[state] = std::ranges::contains(registry::properties(state), registry::Property{"waterlogged", "true"});
+            return out;
+        }();
+        return s.registry_state() < wet.size() && wet[s.registry_state()];
+    }
     default: return false;
     }
 }

@@ -42,12 +42,29 @@ public:
         return false;
     }
 
-    template<class Matches>
-    [[nodiscard]] bool includes_if(Matches matches) const {
-        if (!bits_) return matches(air);
+    // Calls out(index), ascending, for each cell whose state matches. Asks
+    // once for each state in use and stops after the last such cell.
+    template <class Matches, class Out>
+    void visit(Matches matches, Out out) const {
+        if (!bits_) {
+            if (matches(air))
+                for (std::uint32_t i = 0; i < cells; ++i) out(i);
+            return;
+        }
+        // Most sections have none and allocate nothing.
+        std::vector<bool> wanted;
+        std::size_t left = 0;
         for (std::uint16_t i = 0; i < size_; ++i)
-            if (uses_[i] && matches(palette_[i])) return true;
-        return false;
+            if (uses_[i] && matches(palette_[i])) {
+                wanted.resize(size_);
+                wanted[i] = true;
+                left += uses_[i];
+            }
+        for (std::uint32_t i = 0; left; ++i)
+            if (wanted[slot(i)]) {
+                out(i);
+                --left;
+            }
     }
 
     // The cells that hold anything but ordinary air.
@@ -272,7 +289,10 @@ public:
     // the sections `live` has, or had at the start; and drop it again.
     void share_start(contracts::ChunkPos pos, const ColumnStore& live);
     void share(contracts::ChunkPos pos, const ColumnStore& live);
-    void forget(contracts::ChunkPos pos) { columns_.erase(pos); }
+    void forget(contracts::ChunkPos pos) {
+        near(pos) = {};
+        columns_.erase(pos);
+    }
 
     // Rules may retain pointers across other insertions and removals in
     // the same root. Keep the per-column lists dense and the pointees fixed.
@@ -341,6 +361,24 @@ private:
         if (tracked_ && !pending_before_) pending_before_ = pending_structures_;
     }
     std::unordered_map<contracts::ChunkPos, Column> columns_;
+
+    // Nearly every read of the world starts with its column, and most of
+    // them stay in a few. The map keeps a column in place until forget().
+    struct Near {
+        contracts::ChunkPos pos;
+        Column* column{};
+    };
+    static constexpr std::int32_t near_side = 16;
+    mutable std::array<Near, near_side * near_side> near_{};
+    [[nodiscard]] Near& near(contracts::ChunkPos pos) const {
+        return near_[static_cast<std::size_t>((pos.x & (near_side - 1)) * near_side + (pos.z & (near_side - 1)))];
+    }
+    [[nodiscard]] Column* find_column(contracts::ChunkPos pos) const {
+        auto& known = near(pos);
+        if (known.column && known.pos == pos) return known.column;
+        return search_column(pos);
+    }
+    Column* search_column(contracts::ChunkPos pos) const;
 
     // What the last publish said of one column. The sections are shared
     // with the column until it writes to them.

@@ -12,7 +12,9 @@
 #include <circuit/gameplay/light.hpp>
 #include <algorithm>
 #include <bit>
+#include <iterator>
 #include <numeric>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -456,6 +458,7 @@ std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contr
     auto bytes = encode(*column, *encoding, !sampled && implicit_light(engine, *column));
     // Another watcher joining this generation must not advance the
     // baseline of existing watchers, even if light is still pending.
+    if (!column->light_tick) unlit_.insert(key);
     auto [it, fresh] = sent_.try_emplace(key);
     if (fresh || it->second.generation != column->generation)
         it->second = {column->generation, column->tick,
@@ -471,8 +474,15 @@ std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contr
 
 std::vector<ChunkPacket> ChunkView::light_updates(const runtime::Engine& engine) {
     std::vector<ChunkPacket> updates;
+    std::erase_if(unlit_, [&](auto key) { return !sent_.contains(key); });
     if (sent_.empty()) return updates;
-    for (const auto key : engine.light_candidates()) {
+    std::vector<contracts::ChunkKey> joined;
+    std::span<const contracts::ChunkKey> keys = engine.light_candidates();
+    if (!unlit_.empty()) {
+        std::ranges::set_union(keys, unlit_, std::back_inserter(joined));
+        keys = joined;
+    }
+    for (const auto key : keys) {
         const auto it = sent_.find(key);
         if (it == sent_.end() || it->second.tick == engine.time()) continue;
         auto& sent = it->second;
@@ -481,7 +491,11 @@ std::vector<ChunkPacket> ChunkView::light_updates(const runtime::Engine& engine)
             sent_.erase(it);
             continue;
         }
-        if (!column->light_tick) continue;
+        if (!column->light_tick) {
+            unlit_.insert(key);
+            continue;
+        }
+        unlit_.erase(key);
         const auto skylight = gameplay::has_skylight(bundle_, key.dimension);
         const auto& baseline = server::uncomputed_light(skylight);
         std::vector<std::int32_t> changed;

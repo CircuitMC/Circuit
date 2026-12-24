@@ -105,6 +105,7 @@ public:
     const StructureProgram* structure_program(DimensionId level) const override { return engine_->structure_program(level); }
     const StructureOrigins& structure_origins(DimensionId level) const override { return engine_->structure_origins(level); }
     std::optional<ColumnSnapshot> column(ChunkKey key) const override { return engine_->column(key); }
+    std::optional<std::uint32_t> generation(ChunkKey key) const override { return engine_->generation(key); }
     std::optional<Motion> piston_motion_at_start(DimensionId level, BlockPos pos) const override {
         return engine_->piston_motion_at_start(level, pos);
     }
