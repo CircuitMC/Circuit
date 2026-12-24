@@ -558,11 +558,27 @@ struct TradeImages {
 void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::CommandPrefix& receipt) {
     if (!avatars() || config_.chunk_projection != ChunkProjection::current ||
         !ticking_.frozen || ticking_.steps ||
-        !published_ || *published_ == UINT64_MAX || receipt.target != *published_ + 1 || admitted.empty() ||
+        !published_ || *published_ == UINT64_MAX || receipt.target != *published_ + 1 || admitted.empty() || receipt.events.empty() ||
         receipt.first_root != (prefix_ ? prefix_->roots : 0) || admitted.size() > UINT64_MAX - receipt.first_root ||
         (prefix_ && (prefix_->pending || receipt.events.size() > SIZE_MAX - prefix_->records)))
         throw std::logic_error("unexpected frozen command group");
 
+    PrefixImages images;
+    try {
+        images = check_prefix(admitted, receipt);
+    } catch (const std::exception& e) {
+        const auto refused = std::ranges::find(receipt.events, TraceKind::command_rejected, &TraceRecord::kind);
+        if (!recover(e, "a frozen command group", receipt.events,
+                     refused == receipt.events.end() ? 0 : static_cast<std::size_t>(refused - receipt.events.begin()))) throw;
+        images = bare_prefix(receipt);
+        for (const auto& event : receipt.events)
+            if (event.kind == TraceKind::command_applied || event.kind == TraceKind::command_rejected) settle(event);
+        for (const auto& [id, _] : clients_) stale(id);
+    }
+    store_prefix(admitted, receipt, std::move(images));
+}
+
+Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted, const runtime::CommandPrefix& receipt) const {
     // Validate the complete receipt before changing a subscription. One
     // command may write the same slot repeatedly or produce no slot at all.
     std::map<SlotKey, std::uint64_t> touched;
@@ -1606,22 +1622,58 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
         if (found == blocks.end() || !gameplay::is_campfire(found->second.state) || slots.size() != 4)
             throw std::logic_error("foreign frozen campfire inventory");
     }
+    for (const auto& [target, image] : receipt.leashes)
+        if (!image.leash_body() || image.id != target.second) throw std::logic_error("invalid frozen leash image");
+    return {std::move(notices), std::move(spawned), std::move(fish.captured), std::move(spin_roots), std::move(fish.roots),
+            std::move(fishing_roots), std::move(block_use_roots), std::move(avatar_roots), std::move(blocks), std::move(cages),
+            std::move(contacts), std::move(dyes)};
+}
+
+// The state after a group whose records could not be checked, without any
+// of its effects. The roots count as delivered, so the thaw is silent too.
+Sessions::PrefixImages Sessions::bare_prefix(const runtime::CommandPrefix& receipt) const {
+    PrefixImages images;
+    std::map<EntityId, const gameplay::Entity*> bodies;
+    for (const auto* group : {&receipt.bundle_drops, &receipt.crossbow_projectiles, &receipt.hand_fireworks,
+                              &receipt.block_use_drops, &receipt.thrown_tridents, &receipt.spin_drops,
+                              &receipt.fish_bucket_spawns, &receipt.frozen_drops, &receipt.fishing_entities,
+                              &receipt.trade_births, &receipt.cart_births})
+        for (const auto& body : *group) bodies.emplace(body.id, &body);
+    for (const auto& [target, body] : receipt.lead_drops) bodies.emplace(target.second, &body);
+    for (const auto& e : receipt.events) {
+        images.avatar_roots.insert(e.key.root);
+        const EntityView::Target target{e.dimension, {e.a}};
+        if (e.kind == TraceKind::entity_spawned) {
+            if (const auto body = bodies.find(target.second); body != bodies.end()) images.spawned.emplace(target, *body->second);
+        } else if (e.kind == TraceKind::entity_removed) {
+            images.spawned.erase(target);
+            images.captured.insert(target);
+        } else if (e.kind == TraceKind::block_changed && e.b <= UINT32_MAX) {
+            const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(e.b));
+            if (state && *state != gameplay::BlockState::unloaded_sentinel())
+                images.blocks.insert_or_assign({e.dimension, e.pos}, runtime::ChangeFeed::Block{e.dimension, e.pos, *state});
+        }
+    }
+    return images;
+}
+
+void Sessions::store_prefix(std::span<const Command> admitted, const runtime::CommandPrefix& receipt, PrefixImages images) {
     if (!prefix_) prefix_.emplace();
     prefix_->target = receipt.target;
-    prefix_->admission = last;
-    prefix_->roots = root;
-    prefix_->records += index;
+    prefix_->admission = admitted.back().admission;
+    prefix_->roots = receipt.first_root + admitted.size();
+    prefix_->records += receipt.events.size();
     prefix_->last = receipt.events.back();
     prefix_->pending = true;
-    prefix_->notices = std::move(notices);
-    prefix_->snapshot.spawned.merge(spawned);
-    prefix_->spin_roots.merge(spin_roots);
-    prefix_->fish_roots.merge(fish.roots);
-    prefix_->fishing_roots.merge(fishing_roots);
-    prefix_->block_use_roots.merge(block_use_roots);
-    prefix_->avatar_roots.merge(avatar_roots);
-    for (const auto& [key, indices] : grants) include_grants(prefix_->recipe_grants[key], indices);
-    for (const auto& [key, journal] : journals) prefix_->journals.insert_or_assign(key, journal);
+    prefix_->notices = std::move(images.notices);
+    prefix_->snapshot.spawned.merge(images.spawned);
+    prefix_->spin_roots.merge(images.spin_roots);
+    prefix_->fish_roots.merge(images.fish_roots);
+    prefix_->fishing_roots.merge(images.fishing_roots);
+    prefix_->block_use_roots.merge(images.block_use_roots);
+    prefix_->avatar_roots.merge(images.avatar_roots);
+    for (const auto& [key, indices] : receipt.recipe_grants) include_grants(prefix_->recipe_grants[key], indices);
+    for (const auto& [key, journal] : receipt.journals) prefix_->journals.insert_or_assign(key, journal);
     for (const auto& [key, inventory] : receipt.frozen_players) prefix_->turned.insert_or_assign(key, inventory);
     for (const auto& [key, pose] : receipt.riders) prefix_->riders.insert_or_assign(key, pose);
     for (const auto& [key, player] : receipt.frozen_players) {
@@ -1633,8 +1685,6 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
         prefix_->snapshot.changed.push_back(target);
     }
     for (const auto& [target, image] : receipt.leashes) {
-        if (!image.leash_body() || image.id != target.second)
-            throw std::logic_error("invalid frozen leash image");
         prefix_->snapshot.carts.insert_or_assign(target, image);
         prefix_->snapshot.changed.push_back(target);
     }
@@ -1642,13 +1692,13 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
         prefix_->snapshot.carts.insert_or_assign(target, image);
         prefix_->snapshot.changed.push_back(target);
     }
-    for (const auto& target : fish.captured) prefix_->snapshot.carts.erase(target);
-    prefix_->snapshot.captured.merge(fish.captured);
+    for (const auto& target : images.captured) prefix_->snapshot.carts.erase(target);
+    prefix_->snapshot.captured.merge(images.captured);
     for (const auto& [target, image] : receipt.carts) {
         prefix_->snapshot.carts.insert_or_assign(target, image);
         prefix_->snapshot.changed.push_back(target);
     }
-    for (const auto& [cell, state] : blocks) {
+    for (const auto& [cell, state] : images.blocks) {
         prefix_->blocks.insert_or_assign(cell, state);
         prefix_->updates.insert(cell);
         prefix_->cages.erase(cell);
@@ -1659,7 +1709,7 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
         prefix_->signs.erase(cell);
         prefix_->banners.erase(cell);
     }
-    prefix_->cages.merge(cages);
+    prefix_->cages.merge(images.cages);
     prefix_->conduits.insert(receipt.conduits.begin(), receipt.conduits.end());
     prefix_->trials.insert(receipt.trials.begin(), receipt.trials.end());
     prefix_->excavations.insert(receipt.excavations.begin(), receipt.excavations.end());
@@ -1667,7 +1717,7 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
     prefix_->banners.insert(receipt.banners.begin(), receipt.banners.end());
     prefix_->campfires.insert(receipt.campfires.begin(), receipt.campfires.end());
     prefix_->spin_vitals = receipt.spin_vitals;
-    for (const auto& [target, contact] : contacts) {
+    for (const auto& [target, contact] : images.contacts) {
         prefix_->snapshot.contacts[target] = contact;
         prefix_->snapshot.changed.push_back(target);
     }
@@ -1679,7 +1729,7 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
         auto& a = clients_.at(owner->second).avatar;
         if (a && a->use && a->use->bag && a->use->admission == command.admission) a->use->admission.reset();
     }
-    for (const auto& [target, color] : dyes) {
+    for (const auto& [target, color] : images.dyes) {
         prefix_->snapshot.colors[target] = color;
         prefix_->snapshot.changed.push_back(target);
     }

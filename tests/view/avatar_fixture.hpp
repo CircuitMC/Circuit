@@ -53,7 +53,7 @@ struct Host {
          view::ChunkProjection camera = view::ChunkProjection::current,
          std::shared_ptr<const view::CommandHelp> help = {},
          std::shared_ptr<const auth::ChatTrust> trust = {},
-         std::shared_ptr<server::access::Book> access = {})
+         std::shared_ptr<server::access::Book> access = {}, std::function<void(std::string_view)> fault = {})
         : bundle(**BundleRegistry::select_for_replay(version, rules)),
           sessions(bundle, [&] {
               view::Sessions::Config config{max_players, 2, 1, 64, 1000, start, mode};
@@ -67,6 +67,7 @@ struct Host {
               config.verified_only = bool(trust);
               config.secure_chat = bool(trust);
               config.chat_trust = std::move(trust);
+              config.presentation_fault = std::move(fault);
               if (access) {
                   config.access = std::move(access);
                   config.local_operators = true;
@@ -132,6 +133,17 @@ struct Host {
         }
         return result;
     }
+    // Waits until the server has forgotten as many chat lines or commands of
+    // a player without permissions, who would else be sent away for spam.
+    void calm(int lines = 1) {
+        for (int i = 0; i < 20 * lines; ++i) tick();
+        for (const auto& ping : selected(id, pings, {packet("keep_alive")})) {
+            protocol::Reader in(ping);
+            (void)in.varint();
+            input(play("keep_alive").i64(in.i64().value()).take());
+        }
+    }
+    std::size_t pings{};
 };
 
 } // namespace circuit::test::avatar

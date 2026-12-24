@@ -260,6 +260,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     ignition::Groups groups;
     InteractionUpdates interactions;
     predictions(engine, out, batch, interactions, groups);
+    const auto data = [&](std::string_view part, auto make) { return recovery::tile_data(wire_.tolerance(), part, make); };
     const auto beacon = [&](BlockPos pos, int levels) {
         auto tag = protocol::nbt::Tag::compound();
         tag.set("Levels", protocol::nbt::Tag::int_(levels));
@@ -315,24 +316,24 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                     const auto it = prefix_->excavations.find({cell->level, cell->pos});
                     if (it != prefix_->excavations.end())
                         send(out.share(wire_.block_entity_data(wire_pos(cell->pos), 40,
-                             excavation_data(it->second, wire_).value_or(protocol::nbt::Tag::compound()))));
+                             data("a suspicious block", [&] { return excavation_data(it->second, wire_); }).value_or(protocol::nbt::Tag::compound()))));
                 }
                 if (!prefix_->trials.empty()) for (const auto* cell : cells) {
                     const auto it = prefix_->trials.find({cell->level, cell->pos});
                     if (it != prefix_->trials.end())
                         send(out.share(wire_.block_entity_data(wire_pos(cell->pos), it->second.spawner() ? 43 : 44,
-                                                              trial_data(it->second, cell->state, wire_))));
+                                                              data("a trial block", [&] { return trial_data(it->second, cell->state, wire_); }))));
                 }
                 if (!prefix_->conduits.empty()) for (const auto* cell : cells) {
                     const auto core = prefix_->conduits.find({cell->level, cell->pos});
                     if (core != prefix_->conduits.end())
                         send(out.share(wire_.block_entity_data(wire_pos(cell->pos), 26,
-                                                              server::conduit_data({core->second}, wire_.protocol()))));
+                                                              data("a conduit", [&] { return server::conduit_data({core->second}, wire_.protocol()); }))));
                 }
                 if (!prefix_->banners.empty()) for (const auto* cell : cells) {
                     const auto it = prefix_->banners.find({cell->level, cell->pos});
                     if (it == prefix_->banners.end()) continue;
-                    if (auto tag = server::banners::data(it->second, wire_.protocol()))
+                    if (auto tag = data("a banner", [&] { return server::banners::data(it->second, wire_.protocol()); }))
                         send(out.share(wire_.block_entity_data(wire_pos(cell->pos), 20, *tag)));
                 }
                 if (!prefix_->signs.empty()) for (const auto* cell : cells) {
@@ -340,19 +341,19 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                     if (sign != prefix_->signs.end()) {
                         const auto& record = *sign->second;
                         send(out.share(wire_.block_entity_data(wire_pos(cell->pos), record.hanging ? 8 : 7,
-                                                              server::sign_data(record, wire_.protocol()))));
+                                                              data("a sign", [&] { return server::sign_data(record, wire_.protocol()); }))));
                     }
                 }
                 if (!prefix_->campfires.empty()) for (const auto* cell : cells) {
                     auto fire = prefix_->campfires.find({cell->level, cell->pos});
                     if (fire != prefix_->campfires.end())
-                        if (auto tag = campfire_data(fire->second, wire_))
+                        if (auto tag = data("a campfire", [&] { return campfire_data(fire->second, wire_); }))
                             send(out.share(wire_.block_entity_data(wire_pos(cell->pos), 33, *tag)));
                 }
                 if (!prefix_->cages.empty()) for (const auto* cell : cells) {
                     auto cage = prefix_->cages.find({cell->level, cell->pos});
                     if (cage != prefix_->cages.end())
-                        send(out.share(wire_.block_entity_data(wire_pos(cell->pos), 9, spawner_data(cage->second))));
+                        send(out.share(wire_.block_entity_data(wire_pos(cell->pos), 9, data("a spawner", [&] { return spawner_data(cage->second); }))));
                 }
             }
         }
@@ -662,7 +663,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             if (!state || !gameplay::brushable(*state) || !be || !*be || !(*be)->treasure) continue;
             if (standalone) out.send(ids, out.share(wire_.block_update(wire_pos(at), palette().wire(*state))));
             out.send(ids, out.share(wire_.block_entity_data(wire_pos(at), 40,
-                excavation_data((*be)->treasure, wire_).value_or(protocol::nbt::Tag::compound()))));
+                data("a suspicious block", [&] { return excavation_data((*be)->treasure, wire_); }).value_or(protocol::nbt::Tag::compound()))));
         }
         for (const auto& [cell, standalone] : trials) {
             const auto& [level, at] = cell;
@@ -675,7 +676,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             if (standalone) out.send(ids, out.share(wire_.block_update(wire_pos(at), palette().wire(*state))));
             const auto& record = (*be)->trial;
             out.send(ids, out.share(wire_.block_entity_data(wire_pos(at), record.spawner() ? 43 : 44,
-                                                           trial_data(record, *state, wire_))));
+                                                           data("a trial block", [&] { return trial_data(record, *state, wire_); }))));
         }
         for (const auto& [cell, standalone] : conduits) {
             const auto& [level, at] = cell;
@@ -690,7 +691,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                 out.send(ids, out.share(wire_.block_update(wire_pos(at), palette().wire(*state))));
             }
             out.send(ids, out.share(wire_.block_entity_data(wire_pos(at), 26,
-                                                   server::conduit_data(*(*be)->conduit, wire_.protocol()))));
+                                                   data("a conduit", [&] { return server::conduit_data(*(*be)->conduit, wire_.protocol()); }))));
         }
         for (const auto& [level, at] : banners) {
             if (!projects(level)) continue;
@@ -698,7 +699,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             if (ids.empty()) continue;
             const auto be = engine.block_entity(level, at);
             if (be && *be)
-                if (auto tag = server::banners::data((*be)->saved, wire_.protocol()))
+                if (auto tag = data("a banner", [&] { return server::banners::data((*be)->saved, wire_.protocol()); }))
                     out.send(ids, out.share(wire_.block_entity_data(wire_pos(at), 20, *tag)));
         }
         for (const auto& [cell, standalone] : signs) {
@@ -715,7 +716,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                 out.send(ids, out.share(wire_.block_update(wire_pos(at), palette().wire(*state))));
             }
             out.send(ids, out.share(wire_.block_entity_data(wire_pos(at), record.hanging ? 8 : 7,
-                                                           server::sign_data(record, wire_.protocol()))));
+                                                           data("a sign", [&] { return server::sign_data(record, wire_.protocol()); }))));
         }
         for (const auto& [cell, standalone] : campfires) {
             const auto& [level, at] = cell;
@@ -729,7 +730,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                 if (!state || !gameplay::is_campfire(*state)) continue;
                 out.send(ids, out.share(wire_.block_update(wire_pos(at), palette().wire(*state))));
             }
-            if (auto tile = campfire_data((*be)->slots, wire_))
+            if (auto tile = data("a campfire", [&] { return campfire_data((*be)->slots, wire_); }))
                 out.send(ids, out.share(wire_.block_entity_data(wire_pos(at), 33, *tile)));
         }
         for (const auto& [level, at] : placed_pots) {
@@ -738,7 +739,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             if (ids.empty()) continue;
             const auto be = engine.block_entity(level, at);
             if (!be || !*be || !(*be)->pot_sherds) continue;
-            if (auto tile = pot_data(**be, wire_))
+            if (auto tile = data("a decorated pot", [&] { return pot_data(**be, wire_); }))
                 out.send(ids, out.share(wire_.block_entity_data(wire_pos(at), 41, *tile)));
         }
         if (engine.changes().block_entities.empty()) return;
@@ -755,10 +756,10 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             if (gateway) {
                 if (const auto& g = (*entity)->gateway)
                     out.send(ids, out.share(wire_.block_entity_data(wire_pos(change.pos), 22,
-                                                                    server::gateway_data(*g, wire_.protocol()))));
+                                                                    data("a gateway", [&] { return server::gateway_data(*g, wire_.protocol()); }))));
             } else if (!cage) out.send(ids, beacon(change.pos, (*entity)->levels));
             else if (const auto& profile = (*entity)->spawner)
-                out.send(ids, out.share(wire_.block_entity_data(wire_pos(change.pos), 9, spawner_data(*profile, (*entity)->plan))));
+                out.send(ids, out.share(wire_.block_entity_data(wire_pos(change.pos), 9, data("a spawner", [&] { return spawner_data(*profile, (*entity)->plan); }))));
         }
         return;
     }
@@ -888,7 +889,11 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
 
 server::WireStack Sessions::stack(const ItemStack& item) const {
     if (item.empty()) return {};
-    return {tables_.item_id(mapping_.item_name(item.item)).value(), item.count, item.damage, item.components};
+    const auto name = mapping_.item_name(item.item);
+    if (const auto number = tables_.item_id(name)) return {*number, item.count, item.damage, item.components};
+    const std::logic_error error("an item without a number in this release");
+    if (!wire_.tolerance() || !wire_.tolerance()(error, name)) throw error;
+    return {}; // no client could show it
 }
 
 void Sessions::initial_inventory(const Player& p, Client& c, const gameplay::PlayerInventory& inventory,
@@ -914,7 +919,7 @@ void Sessions::first_vitals(const Player& p, Client& c, const gameplay::PlayerIn
 void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
     // Only the fingerprint of components fits in the ordered slot event.
     // Read authoritative inventory at most once per affected client.
-    for (auto& [id, c] : clients_) {
+    for (auto& [id, c] : clients_) try {
         if (has_book()) {
             const auto count = books_.at(players_.at(id).profile.uuid).done.size();
             if (c.advancements != count) c.experience = true;
@@ -1022,6 +1027,18 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
         c.predictions.clear();
         c.dirty.clear();
         c.resync = c.experience = false;
+    } catch (const std::exception& fault) {
+        if (!recover(fault, "the inventory of a player")) throw;
+        // Trying again in every turn would repeat the packets before the
+        // fault. The next change or click sends the slots again.
+        c.hidden_slots.clear();
+        c.returned.clear();
+        c.predictions.clear();
+        c.dirty.clear();
+        c.postponed.clear();
+        c.grid_resends = 0;
+        c.resync = c.experience = c.refresh_hands = c.health_after_slots = false;
+        if (c.window && commands_.can_admit(1)) close_window(players_.at(id), out, true);
     }
 }
 
@@ -1145,6 +1162,20 @@ void Sessions::publish_messages(const runtime::BlockEffects& commands, net::Outb
 }
 
 void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
+    if (!config_.presentation_fault) return present(engine, out, observe);
+    recovery::Bundles bundles(out, protocol::Writer().varint(wire_.ids().id(
+        protocol::State::play, protocol::Bound::clientbound, "bundle_delimiter")).take());
+    bundles_ = &bundles;
+    const auto done = std::unique_ptr<recovery::Bundles*, void (*)(recovery::Bundles**)>(
+        &bundles_, [](recovery::Bundles** current) { *current = nullptr; });
+    try {
+        present(recovery::Reads(engine), bundles, observe);
+    } catch (const recovery::EngineFailure& failure) {
+        std::rethrow_exception(failure.cause);
+    }
+}
+
+void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
     const bool advanced = published_ != engine.time();
     const bool paused = ticking_.frozen && (!ticking_.steps || (advanced && ticking_.steps == 1));
     if (advanced && prefix_) {
@@ -1191,6 +1222,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         }
     }
     if (!advanced && paused && prefix_ && prefix_->pending) {
+        std::vector<ConnId> lost;
         for (const auto& [key, pose] : prefix_->riders) {
             const auto peer = online_.find({key.hi, key.lo});
             if (peer == online_.end() || pose.living.dead || pose.awaiting_credits) continue;
@@ -1199,8 +1231,10 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
             auto& previous = AvatarView::of(clients_.at(player.id).avatar).previous;
             const bool switched = previous ? previous->vehicle != pose.vehicle : pose.vehicle.value != 0;
             if (!switched && !pose.vehicle.value) continue;
-            if (!rider_camera(player, pose, switched, out, engine))
-                throw std::logic_error("invalid frozen rider position");
+            if (!rider_camera(player, pose, switched, out, engine)) {
+                lost.push_back(player.id); // as in a running world
+                continue;
+            }
             // Do not consume unrelated avatar deltas before their notices.
             if (previous) {
                 previous->vehicle = pose.vehicle;
@@ -1209,6 +1243,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
                 previous->pitch = pose.pitch;
             } else previous = pose;
         }
+        expel(lost, out);
     }
     if (advanced || paused) {
         for (auto& [id, client] : clients_) {
@@ -1251,23 +1286,28 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         a.glide_replies.clear();
     };
     view_.publish(engine, out, [&](const auto& batch) {
-        // An editor opens, and a sign sounds, while the use runs. The tile
-        // follows with the block changes at the end of the tick.
-        if (advanced && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
-            const auto& events = engine.events();
-            for (std::size_t i = prefix_ ? prefix_->records : 0;
-                 i < events.size() && events[i].key.phase == Phase::commands; ++i)
-                if (events[i].kind == TraceKind::sign_open || events[i].kind == TraceKind::sign_action)
-                    play_sign(events[i], out);
+        try {
+            // An editor opens, and a sign sounds, while the use runs. The tile
+            // follows with the block changes at the end of the tick.
+            if (advanced && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
+                const auto& events = engine.events();
+                for (std::size_t i = prefix_ ? prefix_->records : 0;
+                     i < events.size() && events[i].key.phase == Phase::commands; ++i)
+                    if (events[i].kind == TraceKind::sign_open || events[i].kind == TraceKind::sign_action)
+                        play_sign(events[i], out);
+            }
+            blocks(engine, out, batch, pistons, cages, buckets);
+            participants(batch, out);
+        } catch (const std::exception& fault) {
+            if (!recover(fault, "the blocks of a turn")) throw;
+            stale_blocks(engine);
         }
-        blocks(engine, out, batch, pistons, cages, buckets);
-        participants(batch, out);
     }, [&] {
         if (!advanced) {
             if (prefix_ && prefix_->pending) {
                 std::size_t staged{};
                 std::vector<EntityView::BirthUpdate> items;
-                for (const auto& notice : prefix_->notices) {
+                for (const auto& notice : prefix_->notices) try {
                     if (const auto* animal = std::get_if<AnimalNotice>(&notice)) {
                         if (animal->dyer) dye_sound({level, animal->target}, *animal->dyer, out, staged);
                         else view_.love_started({level, animal->target}, out, staged);
@@ -1346,14 +1386,19 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
                         view_.announce(level, prefix_->snapshot.spawned.at(drop.target), out, true, &items);
                         bundle_feedback(drop.feedback, true, out);
                     }
+                } catch (const std::exception& e) {
+                    if (!recover(e, "a frozen action")) throw;
+                    for (const auto& [id, _] : clients_) stale(id);
                 }
                 view_.finish_births(items, out);
                 frozen_vitals(out);
             }
+            refresh_stale(out);
             late_replies(out);
             return;
         }
         ordered(engine, out, observe, after_slots, pistons, cages, shooter, volley, released);
+        refresh_stale(out);
         if (paused && !pastures_.empty()) publish_pastures(engine, out);
         // The arm animation follows the interaction it accompanies, and
         // precedes the next velocity update regardless of client order.
@@ -1447,7 +1492,13 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
                 const auto it = online_.find({fact.player.hi, fact.player.lo});
                 if (it != online_.end()) clients_.at(it->second).criteria.push_back(fact);
             }
-            for (auto& [id, c] : clients_) book_tick(players_.at(id), c, out, engine);
+            for (auto& [id, c] : clients_) try {
+                book_tick(players_.at(id), c, out, engine);
+            } catch (const std::exception& fault) {
+                if (!tolerate(fault, "a recipe book", "The progress of this turn is not shown.")) throw;
+                c.used.clear();
+                c.criteria.clear();
+            }
         }
         maps(engine, out);
         if (avatars()) follow(engine, out);

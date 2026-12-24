@@ -316,6 +316,15 @@ target("circuit-fixture")
     add_deps("circuit_server", "circuit_oracle")
 target_end()
 
+-- Writes generated columns for the comparison with an official server
+-- (tools/worldgen/README.md).
+target("terrain-dump")
+    set_kind("binary")
+    set_default(false)
+    add_files("tools/worldgen/terrain_dump.cpp")
+    add_deps("circuit_server")
+target_end()
+
 -- The network layer's tests; the first check the PACE package as consumed.
 target("net_tests")
     set_kind("binary")

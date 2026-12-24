@@ -126,6 +126,7 @@ struct Cluster {
     FloatDraw wetness, density;
     int range, bias, edge, delta, deviation;
     float chance_at_edge;
+    bool official; // the draw order of the official server; older pack worlds keep theirs
     explicit Cluster(const Compiler& c, const Json& d)
         : rock(c), water(c.block("minecraft:water")), height(provider(field(d, "height"), 1, 128)),
           radius(provider(field(d, "radius"), 1, 64)), layer(provider(field(d, "dripstone_block_layer_thickness"), 0, 128)),
@@ -135,8 +136,10 @@ struct Cluster {
           edge(integer(d, "max_distance_from_edge_affecting_chance_of_dripstone_column", 1, 128)),
           delta(integer(d, "max_stalagmite_stalactite_height_diff", 0, 128)),
           deviation(integer(d, "height_deviation", 0, 128)),
-          chance_at_edge(chance(d, "chance_of_dripstone_column_at_max_distance_from_center")) {
+          chance_at_edge(chance(d, "chance_of_dripstone_column_at_max_distance_from_center")), official(c.plan.official) {
         fields(d, 11);
+        // The scan stops one block short of the configured range.
+        if (official) --range;
     }
 
     bool pool(Window& v, Site p) const {
@@ -161,7 +164,7 @@ struct Cluster {
                 const auto ceiling = boundary(v, q, 1, range);
                 auto floor = boundary(v, q, -1, range);
                 if (!ceiling && !floor) continue;
-                if (floor && r.unit() < wet && pool(v, *floor)) {
+                if ((official || floor) && r.unit() < wet && floor && pool(v, *floor)) {
                     changed |= v.put(*floor, water);
                     floor = up(*floor, -1);
                 }
@@ -171,30 +174,37 @@ struct Cluster {
                 const auto probability = std::lerp(chance_at_edge, 1.f, std::min(1.f, float(distance) / edge));
                 auto length = [&] {
                     if (r.unit() >= fill) return 0;
-                    const int cap = std::min(h, space);
+                    const int cap = official ? h : std::min(h, space);
                     const float mean = cap * .5f * std::max(0.f, 1.f - float(std::abs(x) + std::abs(z)) / bias);
                     return static_cast<int>(std::clamp(mean + deviation * r.normal(), 0., double(cap)));
                 };
                 auto attach = [&](std::optional<Site> base, int step) {
-                    if (r.unit() >= probability || !base || !rock.suitable(v, *base)) return false;
+                    const bool chosen = r.unit() < probability;
+                    if (official) (void)r.unit(); // drawn for every cell, without a visible effect
+                    // Over other blocks the official server still draws the layer and a
+                    // length, but places neither.
+                    if (!chosen || !base || !(official ? !v.at(*base).lava : rock.suitable(v, *base))) return false;
                     int n = layer(r);
                     for (int i = 0; i < n; ++i) {
                         if (!rock.replace(v, up(*base, i * step))) break;
                         changed = true;
                     }
-                    return rock.suitable(v, *base);
+                    return official || rock.suitable(v, *base);
                 };
                 int down = attach(ceiling, 1) ? length() : 0;
                 int rise = 0;
-                if (attach(floor, -1)) rise = down ? std::clamp(down + r.below(2 * delta + 1) - delta, 0, h) : length();
-                if (rise + down > space) {
+                if (attach(floor, -1))
+                    rise = (official ? ceiling.has_value() : down != 0)
+                        ? std::clamp(down + r.below(2 * delta + 1) - delta, 0, h) : length();
+                if (rise + down > space && (!official || (ceiling && floor))) {
                     const int low = std::max(0, space - rise);
                     down = low + r.below(std::min(space, down) - low + 1);
                     rise = space - down;
                 }
-                const bool joined = down > 0 && rise > 0 && down + rise == space && r.below(2);
-                if (ceiling && down) rock.column(v, up(*ceiling, -1), -1, down, joined);
-                if (floor && rise) rock.column(v, up(*floor), 1, rise, joined);
+                const bool even = official && r.below(2);
+                const bool joined = down > 0 && rise > 0 && down + rise == space && (official ? even : r.below(2));
+                if (ceiling && down && (!official || rock.suitable(v, *ceiling))) rock.column(v, up(*ceiling, -1), -1, down, joined);
+                if (floor && rise && (!official || rock.suitable(v, *floor))) rock.column(v, up(*floor), 1, rise, joined);
                 changed |= rise > 0 || down > 0;
             }
         return changed;
@@ -258,12 +268,119 @@ struct Large {
         return changed;
     }
 };
+
+// Large dripstone of the built-in presets. Custom packs keep `Large`, whose
+// output their saved worlds depend on. The rules are fitted to frozen official
+// columns of 1.21.8: the order of the draws, the sinking of a base into the
+// rock, the shape's constant and the lean of a formation under wind. Of 4748
+// official cells in 221 columns 4523 come out equal; two formations differ,
+// others only next to the pointed dripstone of a column decorated earlier.
+struct Column {
+    Rock rock;
+    FloatDraw height, tip, foot, wind;
+    int thinnest, widest, range, threshold;
+    float ratio, min_blunt;
+    explicit Column(const Compiler& c, const Json& d)
+        : rock(c), height(real(d, "height_scale", .01f, 20)), tip(real(d, "stalactite_bluntness", .01f, 10)),
+          foot(real(d, "stalagmite_bluntness", .01f, 10)), wind(real(d, "wind_speed", 0, 2)),
+          range(integer(d, "floor_to_ceiling_search_range", 1, 512)),
+          threshold(integer(d, "min_radius_for_wind", 0, 128)),
+          ratio(chance(d, "max_column_radius_to_cave_height_ratio")),
+          min_blunt(static_cast<float>(number(d, "min_bluntness_for_wind", 0., 10.))) {
+        fields(d, 9);
+        const auto& radius = field(d, "column_radius");
+        if (radius.kind() == Kind::number) thinnest = widest = integer(d, "column_radius", 1, 64);
+        else {
+            if (text(radius, "type") != "minecraft:uniform") unsupported("dripstone column radius");
+            fields(radius, 3);
+            thinnest = integer(radius, "min_inclusive", 1, 64);
+            widest = integer(radius, "max_inclusive", thinnest, 64);
+        }
+    }
+
+    // One formation: where it leans at each height and how it may stand.
+    struct Lean {
+        Site from;
+        float x{}, z{};
+        [[nodiscard]] Site at(Site p) const {
+            const auto drop = static_cast<float>(from.y - p.y);
+            return shift(p, static_cast<int>(std::floor(x * drop)), 0, static_cast<int>(std::floor(z * drop)));
+        }
+    };
+    struct Base { Site anchor; int reach; };
+
+    static bool rooted(Window& v, const Lean& lean, Site anchor, int reach) {
+        const Site center = lean.at(anchor);
+        if (void_or_water(v, center)) return false;
+        const float step = 6.f / static_cast<float>(reach);
+        for (float turn = 0; turn < 2 * std::numbers::pi_v<float>; turn += step)
+            if (void_or_water(v, shift(center, static_cast<int>(std::cos(turn) * static_cast<float>(reach)), 0,
+                                       static_cast<int>(std::sin(turn) * static_cast<float>(reach))))) return false;
+        return true;
+    }
+    static std::optional<Base> settle(Window& v, const Lean& lean, Site surface, int into, int reach) {
+        constexpr int depth = 10;
+        for (; reach > 1; reach /= 2)
+            for (int i = 0; i < depth; ++i)
+                if (const auto at = up(surface, into * i); rooted(v, lean, at, reach)) return Base{at, reach};
+        return {};
+    }
+    bool cone(Window& v, const Lean& lean, const std::optional<Base>& base, int step, float scale, float blunt,
+              Stream& rng) const {
+        if (!base) return false;
+        const auto [anchor, reach] = *base;
+        bool changed{};
+        for (int x = -reach; x <= reach; ++x)
+            for (int z = -reach; z <= reach; ++z) {
+                const auto distance = std::hypot(static_cast<double>(x), static_cast<double>(z));
+                if (distance > reach) continue;
+                constexpr double width = .384;
+                const double f = width * std::max<double>(blunt, distance) / reach;
+                int n = static_cast<int>(scale * reach / width *
+                    (.75 * std::pow(f, 4. / 3.) - std::pow(f, 2. / 3.) - std::log(f) / 3.));
+                if (n <= 0) continue;
+                if (rng.unit() < .2f) n = static_cast<int>(static_cast<float>(n) * (.8f + .2f * rng.unit()));
+                bool outside{};
+                for (int i = 0; i < n; ++i) {
+                    v.consume();
+                    const Site q = lean.at(shift(anchor, x, step * i, z));
+                    if (void_or_water(v, q)) {
+                        outside = true;
+                        changed |= v.put(q, rock.block);
+                    } else if (outside && rock.suitable(v, q)) break;
+                }
+            }
+        return changed;
+    }
+    bool draw(Window& v, Site p, Stream& rng) const {
+        if (!void_or_water(v, p)) return false;
+        const auto floor = boundary(v, p, -1, range - 1), roof = boundary(v, p, 1, range - 1);
+        if (!floor || !roof || roof->y - floor->y < 5 || !rock.suitable(v, *floor) || !rock.suitable(v, *roof))
+            return false;
+        const int gap = roof->y - floor->y - 1;
+        const int limit = std::clamp(static_cast<int>(static_cast<float>(gap) * ratio), thinnest, widest);
+        const int radius = thinnest + rng.below(limit - thinnest + 1);
+        const float a = tip(rng), upper = height(rng), b = foot(rng), lower = height(rng);
+        Lean lean{p};
+        if (radius >= threshold && a >= min_blunt && b >= min_blunt) {
+            const float speed = wind(rng), angle = rng.unit() * std::numbers::pi_v<float>;
+            lean.x = std::cos(angle) * speed;
+            lean.z = std::sin(angle) * speed;
+        }
+        const auto high = settle(v, lean, *roof, 1, radius), low = settle(v, lean, *floor, -1, radius);
+        bool changed = cone(v, lean, high, -1, upper, a, rng);
+        changed |= cone(v, lean, low, 1, lower, b, rng);
+        return changed;
+    }
+};
 } // namespace
 
 Action Compiler::dripstone(std::string_view id, const Json& data) const {
     if (id == "minecraft:pointed_dripstone") return pointed(*this, data);
     if (id == "minecraft:dripstone_cluster")
         return [s = Cluster(*this, data)](Window& v, Site p, Stream& r) { return s.draw(v, p, r); };
+    if (id == "minecraft:large_dripstone" && plan.official)
+        return [s = Column(*this, data)](Window& v, Site p, Stream& r) { return s.draw(v, p, r); };
     if (id == "minecraft:large_dripstone")
         return [s = Large(*this, data)](Window& v, Site p, Stream& r) { return s.draw(v, p, r); };
     return {};

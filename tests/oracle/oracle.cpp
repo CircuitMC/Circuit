@@ -149,6 +149,7 @@ public:
         return o_.overworld_weather(biome);
     }
     std::int32_t overworld_sea_level() const noexcept override { return o_.overworld_sea_level(); }
+    const gameplay::WorldGenerator* generator() const noexcept override { return o_.generator_.get(); }
     std::string_view biome_at(BlockPos pos) const override {
         return o_.biome_at(dimension(), pos);
     }
@@ -1677,16 +1678,16 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
             const auto states = profile->palette();
             for (const auto& update : updates) {
                 const auto type = update.state.type();
-                const Tick delay = type == BlockType::water ? 5 : level == DimensionId::the_nether &&
+                const Tick delay = update.delay ? *update.delay : type == BlockType::water ? 5 : level == DimensionId::the_nether &&
                                    bundle_.rules->id == contracts::portal_rules ? 10 : 30;
                 if (time_ > UINT64_MAX - delay || lv.next_suborder == UINT64_MAX)
                     throw std::overflow_error("oracle: exhausted terrain schedule");
-                const auto target = identities_ && bundle_.rules->id == contracts::portal_rules ?
-                    fluid_ticks::target(update.state) : 0;
-                const auto index = static_cast<int>(TickList::fluid);
+                const auto target = update.block ? (type == BlockType::other ? registry_tick_target(update.state) : 0) :
+                    identities_ && bundle_.rules->id == contracts::portal_rules ? fluid_ticks::target(update.state) : 0;
+                const auto index = static_cast<int>(update.block ? TickList::block : TickList::fluid);
                 lv.ticks[index].emplace_back(update.pos, type, time_ + delay, 0, lv.next_suborder++, target);
                 if (!lv.tick_index[index][{update.pos, type}].insert(target).second)
-                    throw std::logic_error("oracle: duplicate aquifer update");
+                    throw std::logic_error("oracle: duplicate generated turn");
             }
             for (std::size_t i = 0; i < cells.size(); ++i) {
                 if (!cells[i]) continue;

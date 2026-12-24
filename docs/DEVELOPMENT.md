@@ -112,7 +112,7 @@ bash tools/check.sh --lane   # incremental debug build with zero warnings, every
 bash tools/check.sh --full   # the same plus the ledger checks
 ```
 
-Both require the official server jars (`CIRCUIT_VANILLA_JAR_1_21_8`, `CIRCUIT_VANILLA_JAR_1_21_4`), so the cases that read them fail instead of being skipped. `--jobs` and `--test-jobs` set the compile jobs and the number of test programs run at a time (6 each by default); `--rebuild` compiles every file again so that every file can warn. `evidence_tests`, `simulation_tests`, `storage_tests` and `content_tests`, which take minutes, run as several shards each (`CIRCUIT_TEST_SHARD`).
+Both require the official server jars (`CIRCUIT_VANILLA_JAR_1_21_8`, `CIRCUIT_VANILLA_JAR_1_21_4`) and the `reports` directories of their data generators (`CIRCUIT_BIOME_REPORTS_1_21_8`, `CIRCUIT_BIOME_REPORTS_1_21_4`), so the cases that read them fail instead of being skipped. `--jobs` and `--test-jobs` set the compile jobs and the number of test programs run at a time (6 each by default); `--rebuild` compiles every file again so that every file can warn. `evidence_tests`, `simulation_tests`, `storage_tests` and `content_tests`, which take minutes, run as several shards each (`CIRCUIT_TEST_SHARD`).
 
 The gates ignore inherited `CIRCUIT_TEST_FILTER`, `CIRCUIT_TEST_SHARD` and `CIRCUIT_TEST_LIST`. Each program's `/list` step records all registered cases. The gate checks the names reported after successful execution against that list, including the assignment of each case to its shard. Use `xmake run` for a filtered local run.
 
@@ -126,6 +126,10 @@ The tiers built on this are in `tools/gate/` and described in [its guide](../too
 | T4 | end of a stage | T3 plus the stage's exit conditions |
 
 A sanitizer run that stops before its tests is a failed step. Client scenarios compare a probe's output with exactly one pinned official reference per scenario and version; `tools/gate/scenarios.py` reads the pins from a manifest and takes the probe and reference directories as arguments, because both stay outside this repository.
+
+`Sessions` throws when the records of a turn do not fit what the presentation expects. Tests rely on that, so a mismatch fails the case that meets it. Only a host that sets `Sessions::Config::presentation_fault`, as the server does, recovers and reports instead. `tests/view/recovery_cases.cpp` covers the recovery with changed records.
+
+The command matrix (`tests/view/command_matrix_cases.cpp`) takes a part of its combinations of entity kinds, damage types and vehicles in a normal run. Set `CIRCUIT_MATRIX=full` to run all of them after a change to commands or to the presentation of wounds, riders and births.
 
 ## Worktrees
 
@@ -149,6 +153,7 @@ bash tools/worktree.sh remove 2         # refused when the slot is dirty or has 
 | `CIRCUIT_WORK` | the slot's work directory for worlds, copied binaries and gate output |
 | `XMAKE_GLOBALDIR` | one xmake global directory shared by all slots; install packages into it one at a time, before lanes build |
 | `CIRCUIT_VANILLA_JAR_1_21_8`, `CIRCUIT_VANILLA_JAR_1_21_4` | taken from the environment, or found next to the main checkout |
+| `CIRCUIT_BIOME_REPORTS_1_21_8`, `CIRCUIT_BIOME_REPORTS_1_21_4` | taken from the environment, or `.local/official-reports/<version>/reports` in the main checkout |
 
 Each worktree has its own `build/`, so configurations and binaries never collide. Use at most six compile jobs per worktree when several build at once.
 

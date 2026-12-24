@@ -69,7 +69,37 @@ std::int32_t Sessions::item_number(std::uint16_t item) const {
     return tables_.item_id(mapping_.item_name(item)).value_or(0);
 }
 
+// A recipe that cannot be encoded is missing in the client's book.
+void Sessions::send_recipes(net::ConnId id, std::span<const std::pair<std::size_t, std::uint8_t>> shown, bool replace, net::Outbox& out) {
+    const auto number = [&](auto i) { return item_number(i); };
+    const auto& recipes = config_.data->recipe_book->recipes;
+    std::vector<Wire::BookEntry> entries;
+    const auto add = [&](std::size_t recipe, std::uint8_t flags) {
+        entries.push_back({static_cast<std::int32_t>(recipe), &recipes.at(recipe), flags});
+    };
+    try {
+        for (const auto& [recipe, flags] : shown) add(recipe, flags);
+        out.send(id, wire_.recipe_book_add(entries, replace, number));
+        return;
+    } catch (const std::exception& e) {
+        if (!config_.presentation_fault || !recovery::mismatch(e)) throw;
+    }
+    entries.clear();
+    for (const auto& [recipe, flags] : shown) {
+        const auto before = entries.size();
+        try {
+            add(recipe, flags);
+            (void)wire_.recipe_book_add(std::span{entries}.last(1), false, number);
+        } catch (const std::exception& e) {
+            if (!tolerate(e, std::format("recipe {}", recipe), "The recipe book does not show it.")) throw;
+            entries.resize(before);
+        }
+    }
+    out.send(id, wire_.recipe_book_add(entries, replace, number));
+}
+
 void Sessions::book_start(const Player& p, Client& client, const gameplay::PlayerInventory& inventory, net::Outbox& out) {
+    parked_books_.erase(p.profile.uuid);
     auto& book = books_[p.profile.uuid];
     const auto& definitions = *config_.data->recipe_book;
     const bool restore = definitions.journal && !book.loaded;
@@ -83,13 +113,39 @@ void Sessions::book_start(const Player& p, Client& client, const gameplay::Playe
     // Admission requires a joined session. Persist any migration at the first player turn.
     if (restore && inventory.knowledge.empty() && !book.known.empty()) book.dirty = true;
     out.send(p.id, wire_.recipe_book_settings(book.settings));
-    std::vector<Wire::BookEntry> entries;
-    for (const auto id : book.known)
-        entries.push_back({static_cast<std::int32_t>(id), &config_.data->recipe_book->recipes.at(id),
-                           static_cast<std::uint8_t>(book.highlighted.contains(id) ? 2 : 0)});
-    out.send(p.id, wire_.recipe_book_add(entries, true, [&](auto i) { return item_number(i); }));
+    std::vector<std::pair<std::size_t, std::uint8_t>> entries;
+    for (const auto id : book.known) entries.emplace_back(id, static_cast<std::uint8_t>(book.highlighted.contains(id) ? 2 : 0));
+    send_recipes(p.id, entries, true, out);
     client.criterion_dimension = p.dimension;
-    advancement_update(p, client, out);
+    try {
+        advancement_update(p, client, out);
+    } catch (const std::exception& e) {
+        if (!tolerate(e, "the advancements of a player", "They are not shown.")) throw;
+    }
+}
+
+void Sessions::park_book(const protocol::Uuid& uuid) {
+    if (!has_book() || !config_.data->recipe_book->journal) return;
+    const auto it = books_.find(uuid);
+    if (it == books_.end() || !it->second.loaded) return;
+    if (auto saved = server::save_book(*config_.data->recipe_book, it->second))
+        parked_books_.insert_or_assign(uuid, ParkedBook{std::move(*saved)});
+}
+
+void Sessions::drop_saved_books(const runtime::Engine& engine) {
+    for (auto it = parked_books_.begin(); it != parked_books_.end();) {
+        const auto& [uuid, parked] = *it;
+        const bool back = online_.contains(uuid);
+        if (!back) {
+            const auto inventory = engine.player({uuid.high, uuid.low});
+            if ((inventory ? inventory->knowledge : contracts::Knowledge{}) == parked.saved) books_.erase(uuid);
+            else if (--it->second.looks) {
+                ++it;
+                continue;
+            }
+        }
+        it = parked_books_.erase(it);
+    }
 }
 
 void Sessions::known(const Player& p, const std::vector<std::size_t>& ids, bool add) {
@@ -100,7 +156,10 @@ void Sessions::known(const Player& p, const std::vector<std::size_t>& ids, bool 
     auto& state = books_.at(p.profile.uuid);
     if (book.journal && state.dirty) {
         update.journal = server::save_book(book, state);
-        if (!update.journal) throw std::length_error("player journal exceeds the recording bounds");
+        if (!update.journal) {
+            const std::length_error error("player journal exceeds the recording bounds");
+            if (!tolerate(error, "the progress of a player", "The new progress is not saved.")) throw error;
+        }
         // Non-crafting changes still carry an absolute journal. An empty
         // grant allows preferences to be persisted during a frozen turn.
         if (update.recipes.empty()) update.known = true;
@@ -114,13 +173,12 @@ void Sessions::unlocks(const Player& p, const server::Unlocks& results, net::Out
     // recipe_unlocked criteria in their trigger order.
     std::vector<std::size_t> ids;
     for (const auto& group : results) {
-        std::vector<Wire::BookEntry> entries;
+        std::vector<std::pair<std::size_t, std::uint8_t>> entries;
         for (auto id : group) {
-            const auto& recipe = config_.data->recipe_book->recipes.at(id);
-            entries.push_back({static_cast<std::int32_t>(id), &recipe, static_cast<std::uint8_t>(recipe.notification ? 3 : 2)});
+            entries.emplace_back(id, static_cast<std::uint8_t>(config_.data->recipe_book->recipes.at(id).notification ? 3 : 2));
             ids.push_back(id);
         }
-        out.send(p.id, wire_.recipe_book_add(entries, false, [&](auto i) { return item_number(i); }));
+        send_recipes(p.id, entries, false, out);
     }
     known(p, ids, true);
     auto& state = books_.at(p.profile.uuid);
