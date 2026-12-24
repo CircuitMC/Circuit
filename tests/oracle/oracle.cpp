@@ -1572,23 +1572,28 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
                 return {};
             };
             if (temporary && !prepared) throw std::logic_error("oracle: missing temporary structure plan");
-            auto plan = prepared ? std::expected<gameplay::StructureBirth, std::string>{std::move(*prepared)} :
-                        stage == lv.pending_structures.end() ? pass->column(c, existing)
-                                                            : pass->resume(c, stage->second, existing);
-            if (!plan) throw std::runtime_error(plan.error());
             const auto partial = [&](ChunkPos p) -> const gameplay::PendingStructureColumn* {
                 if (auto it = lv.pending_structures.find(p); it != lv.pending_structures.end()) return &it->second;
                 return nullptr;
             };
-            std::size_t metadata = 64u << 20;
-            if (!plan->prepare(bundle_, level, c, existing, partial, metadata))
-                throw std::logic_error("oracle: invalid structure pass");
-            for (const auto& [pos, entry] : plan->origins)
-                if (lv.chunks.contains(pos)) throw std::runtime_error("structure origin ownership");
-            const auto size = plan->pending_size(c, lv.pending_structures, lv.pending_bytes);
+            const auto room = [&](const gameplay::StructureBirth& birth) -> std::optional<std::size_t> {
+                for (const auto& [pos, entry] : birth.origins)
+                    if (lv.chunks.contains(pos)) return {};
+                return birth.pending_size(c, lv.pending_structures, lv.pending_bytes);
+            };
+            if (prepared) {
+                std::size_t metadata = 64u << 20;
+                if (!prepared->prepare(bundle_, level, c, existing, partial, metadata))
+                    throw std::logic_error("oracle: invalid structure pass");
+                structures.emplace(std::move(*prepared));
+            } else {
+                structures.emplace(pass->settle(bundle_, level, c,
+                    stage == lv.pending_structures.end() ? nullptr : &stage->second, existing, partial,
+                    [&](const auto& birth) { return room(birth).has_value(); }));
+            }
+            const auto size = room(*structures);
             if (!size) throw std::runtime_error("structure origin budget or ownership");
             pending_size = *size;
-            structures.emplace(std::move(*plan));
         }
         if (const auto known = lv.chunks.find(c); known != lv.chunks.end()) {
             const auto next = known->second.generation.next();

@@ -831,6 +831,12 @@ Omit `generator-settings`. This mode considers all sets in the supplied pack. It
 
 For a decorated profile, Circuit places surface jigsaw pieces after the first four feature steps and before the other entries in `surface_structures`. Later ores, plants and other features see the piece blocks. The generator preserves any later replacement when the column becomes active.
 
+#### Structures and features that cannot finish
+
+Most unsupported definitions are refused when the pack is loaded. Some limits depend on the site. Each structure start and each placed feature has a work limit of its own, and one that exceeds it is left out while the rest of the chunk is generated. The result depends only on the seed, the packs and the terrain, not on the order in which chunks are visited. The server prints a line for the first 16 parts it leaves out.
+
+A saved world may also hold a structure that its pack no longer produces in the same form, or an unfinished chunk with data that Circuit does not know. The chunks around it then load without the parts that cannot be continued.
+
 #### Underground structures
 
 A spatial pack can register `minecraft:nether_fossil` at `underground_decoration`. Set `height` to one vertical anchor or a uniform distribution with inclusive anchors. Use `absolute`, `above_bottom` or `below_top` inside each anchor. Supply all fourteen numbered templates under `data/minecraft/structure/nether_fossils/`, from `fossil_1.nbt` to `fossil_14.nbt`. Each must use supported blocks and contain no entities, block entity data or jigsaw sockets. A missing template stops setup. A successful scan finds a dry floor strictly above sea level. The selected piece rotates about its origin and leaves air cells unchanged.

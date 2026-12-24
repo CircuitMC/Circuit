@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "structure_assembly.hpp"
+#include "generation_guard.hpp"
 #include "structure_settlement.hpp"
 #include "structure_surface.hpp"
 #include "settlement_blocks.hpp"
@@ -310,122 +311,114 @@ class TemplateProgram final : public StructureProgram {
     jigsaw::FlatMines flat_mines_;
     jigsaw::FlatTemple flat_temples_;
     jigsaw::FlatReef flat_reefs_;
+    std::shared_ptr<const SkipLog> log_{std::make_shared<SkipLog>()};
     std::shared_ptr<jigsaw::SettlementCache> districts_;
     std::vector<bool> surface_sets_, settlement_sets_, fortress_sets_;
     const gameplay::Terrain* terrain() const noexcept { return sites_ ? sites_->terrain() : nullptr; }
 
+    // The start that a member of a set has at its site, if any.
+    std::optional<jigsaw::Assembly> begin(const gameplay::StructureSet::Member& member, jigsaw::Root root, ChunkPos pos) const {
+        // Every start has the same allowance. A shared one would let the
+        // starts around a column decide whether a further one exists, and the
+        // answer would differ from one column to the next.
+        std::size_t remaining = 1u << 20;
+        const auto& name = member.name;
+        // A site where the pack's rules cannot finish has no structure. This
+        // depends on the seed, the site and the packs alone, like the start.
+        const auto settled = [&](auto make) {
+            return [this, &name, pos, make]() -> std::optional<jigsaw::Assembly> {
+                try {
+                    return make();
+                } catch (const std::invalid_argument& e) {
+                    (*log_)("structure " + name, pos, e.what());
+                    return {};
+                }
+            };
+        };
+        if (root.treasure)
+            return settled([&] { return jigsaw::treasure_marker(pos, member, root, *sites_, floor_); })();
+        auto random = StructureLayout::start_random(layout().seed(), pos);
+        if (root.masonry() || root.mine) return forts_->select(name,pos,remaining,settled([&] {
+            if (root.mansion)
+                return jigsaw::mansion_layout(root,pos,random,member,*sites_,remaining);
+            if (root.city)
+                return jigsaw::city_layout(root,pos,random,member,*sites_,remaining);
+            if (root.monument)
+                return jigsaw::monument_layout(root,pos,random,member,sites_.get(),version_.shape(dimension),remaining);
+            if (root.temple != jigsaw::Temple::none)
+                return jigsaw::temple_marker(root,pos,random,member,sites_.get(),version_.shape(dimension),layout().seed());
+            if (root.mine)
+                return jigsaw::mine_layout(root,pos,random,member,sites_.get(),version_.shape(dimension),remaining);
+            if (root.stronghold)
+                return jigsaw::stronghold_layout(root,pos,layout().seed(),member,sites_.get(),version_.shape(dimension),remaining);
+            return jigsaw::fortress_layout(root,pos,random,member,*sites_,remaining);
+        }));
+        if (root.hut) return settled([&] { return jigsaw::hut_marker(pos, member, root, random, *sites_); })();
+        if (root.sliced()) return settled([&] {
+            return root.ruin ? jigsaw::ruin_marker(pos, member, root, random, *sites_, floor_)
+                : root.portal ? jigsaw::portal_marker(pos, member, root, random, *sites_, floor_)
+                : root.igloo ? jigsaw::igloo_marker(pos, member, root, random, *sites_)
+                : jigsaw::ship_marker(pos, member, root, random, *sites_, floor_);
+        })();
+        if (root.trial && root.trial->high_origin)
+            root.height += random.next_int(*root.trial->high_origin - root.height + 1);
+        jigsaw::Site site;
+        if (sites_) site = [&](int x, int z) { return sites_->origin(member, root, x, z); };
+        const auto assemble = settled([&] {
+            if (root.fossil)
+                return jigsaw::fossil_piece(version_, catalog_, root, pos, member, random, *sites_, floor_, remaining);
+            jigsaw::SocketSurface heights;
+            if (sites_ && root.settlement)
+                heights = [&](int x, int z) { return sites_->surface(x, z); };
+            return jigsaw::assemble(version_, catalog_, root, pos, random, remaining, site, layout().seed(), heights);
+        });
+        return root.trial ? trials_->select(root.trial.get(), pos, remaining, assemble) :
+            root.settlement ? districts_->select(name, pos, remaining, assemble) : assemble();
+    }
+
     // Filter entire sets. Filtering individual members would let a
     // fortress win a site that was already awarded to a bastion.
-    Plan placements(ChunkPos pos, std::size_t& remaining,
-                    const std::vector<bool>* selected = nullptr) const {
+    Plan placements(ChunkPos pos, const std::vector<bool>* selected = nullptr) const {
         Plan result;
         const auto sets = layout().sets();
         for (std::size_t n = 0; n < sets.size(); ++n) {
             if (selected && !selected->at(n)) continue;
             for (const auto m : layout().attempts(n, pos)) {
-                const auto& name = sets[n].members[m].name;
-                const auto it = catalog_.scripts.find(name);
+                const auto& member = sets[n].members[m];
+                const auto it = catalog_.scripts.find(member.name);
                 if (it == catalog_.scripts.end() || !it->second.depth) continue;
-                auto root = it->second;
-                if (root.treasure) {
-                    if (!remaining) throw std::invalid_argument("excessive treasure survey work");
-                    --remaining;
-                    auto marker = jigsaw::treasure_marker(pos, sets[n].members[m], root, *sites_, floor_);
-                    if (!marker) continue;
-                    result.emplace(name, std::move(*marker));
-                    break;
-                }
-                auto random = StructureLayout::start_random(layout().seed(), pos);
-                if (root.masonry() || root.mine) {
-                    auto plan = forts_->select(name,pos,remaining,[&] {
-                        if (root.mansion)
-                            return jigsaw::mansion_layout(root,pos,random,sets[n].members[m],*sites_,remaining);
-                        if (root.city)
-                            return jigsaw::city_layout(root,pos,random,sets[n].members[m],*sites_,remaining);
-                        if (root.monument)
-                            return jigsaw::monument_layout(root,pos,random,sets[n].members[m],sites_.get(),
-                                                           version_.shape(dimension),remaining);
-                        if (root.temple != jigsaw::Temple::none) {
-                            constexpr unsigned cost=21*21;
-                            if (remaining < cost) throw std::invalid_argument("excessive temple survey");
-                            remaining -= cost;
-                            return jigsaw::temple_marker(root,pos,random,sets[n].members[m],sites_.get(),
-                                                        version_.shape(dimension),layout().seed());
-                        }
-                        if (root.mine)
-                            return jigsaw::mine_layout(root,pos,random,sets[n].members[m],sites_.get(),
-                                                       version_.shape(dimension),remaining);
-                        if (root.stronghold)
-                            return jigsaw::stronghold_layout(root,pos,layout().seed(),sets[n].members[m],
-                                                               sites_.get(),version_.shape(dimension),remaining);
-                        return jigsaw::fortress_layout(root,pos,random,sets[n].members[m],*sites_,remaining);
-                    });
-                    if (!plan) continue;
-                    result.emplace(name,std::move(*plan));
-                    break;
-                }
-                if (root.hut) {
-                    if (!remaining) throw std::invalid_argument("excessive hut survey work");
-                    --remaining;
-                    auto marker = jigsaw::hut_marker(pos, sets[n].members[m], root, random, *sites_);
-                    if (!marker) continue;
-                    result.emplace(name, std::move(*marker));
-                    break;
-                }
-                if (root.sliced()) {
-                    const std::size_t cost = root.ruin ? ColumnStructures::max_ruin_pieces : root.igloo ? 12 : 1;
-                    if (cost > remaining) throw std::invalid_argument("excessive surface template survey work");
-                    remaining -= cost;
-                    auto marker = root.ruin
-                        ? jigsaw::ruin_marker(pos, sets[n].members[m], root, random, *sites_, floor_)
-                        : root.portal ? jigsaw::portal_marker(pos, sets[n].members[m], root, random, *sites_, floor_)
-                        : root.igloo ? jigsaw::igloo_marker(pos, sets[n].members[m], root, random, *sites_)
-                        : jigsaw::ship_marker(pos, sets[n].members[m], root, random, *sites_, floor_);
-                    if (!marker) continue;
-                    result.emplace(name, std::move(*marker));
-                    break;
-                }
-                if (root.trial && root.trial->high_origin)
-                    root.height += random.next_int(*root.trial->high_origin - root.height + 1);
-                jigsaw::Site site;
-                if (sites_) site = [&](int x, int z) { return sites_->origin(sets[n].members[m], root, x, z); };
-                const auto assemble = [&] {
-                    if (root.fossil)
-                        return jigsaw::fossil_piece(version_, catalog_, root, pos, sets[n].members[m], random,
-                                                     *sites_, floor_, remaining);
-                    jigsaw::SocketSurface heights;
-                    if (sites_ && root.settlement)
-                        heights = [&](int x, int z) { return sites_->surface(x, z); };
-                    return jigsaw::assemble(version_, catalog_, root, pos, random, remaining, site,
-                                            layout().seed(), heights);
-                };
-                auto structure = root.trial ? trials_->select(root.trial.get(), pos, remaining, assemble) :
-                    root.settlement ? districts_->select(name, pos, remaining, assemble) : assemble();
-                if (!structure) continue;
-                result.emplace(name, std::move(*structure));
+                auto start = begin(member, it->second, pos);
+                if (!start) continue;
+                result.emplace(member.name, std::move(*start));
                 break;
             }
         }
         return result;
     }
 
+    // Whether a column can hold the pieces of one more start. One that does
+    // not fit is left out of the column as a whole.
+    bool fits(std::string_view name, ChunkPos pos, const jigsaw::Assembly& layout, ChunkPos target, std::size_t used) const {
+        const auto count = std::ranges::count_if(layout.pieces, [&](const auto& piece) { return piece.box.intersects(target); });
+        if (static_cast<std::size_t>(count) <= ColumnStructures::max_pieces - used) return true;
+        (*log_)("structure " + std::string(name), pos, "too many pieces in one column");
+        return false;
+    }
+
     jigsaw::TrialSlices chambers(ChunkPos target, unsigned begin, unsigned end, bool mines) const {
         jigsaw::TrialSlices slices;
-        std::size_t budget = 1u << 20;
         const auto radius = catalog_.radius;
         for (int x = -radius; x <= radius; ++x) for (int z = -radius; z <= radius; ++z) {
             const ChunkPos pos{target.x+x, target.z+z};
             if (!addressable(pos)) continue;
-            for (auto& [name, layout] : placements(pos, budget)) {
+            for (auto& [name, layout] : placements(pos)) {
                 const auto& script = catalog_.scripts.at(name);
                 if (!(mines ? script.mine : bool(script.trial)) || !layout.bounds.intersects(target)) continue;
                 const auto ordinal = mines ? script.order : script.trial->ordinal;
-                if (ordinal < begin || ordinal >= end) continue;
+                if (ordinal < begin || ordinal >= end || !fits(name, pos, layout, target, slices.size())) continue;
                 for (unsigned i = 0; i < layout.pieces.size(); ++i) {
                     auto& piece = layout.pieces[i];
                     if (!piece.box.intersects(target)) continue;
-                    if (slices.size() >= ColumnStructures::max_pieces)
-                        throw std::invalid_argument("excessive trial slices");
                     slices.push_back({ordinal, pos, i, std::move(piece)});
                 }
             }
@@ -435,24 +428,22 @@ class TemplateProgram final : public StructureProgram {
 
     jigsaw::TrialSlices bridges(ChunkPos target, jigsaw::SurfaceBand band) const {
         jigsaw::TrialSlices slices;
-        std::size_t remaining = 1u << 20;
         const int radius = catalog_.radius;
         for (int x = -radius; x <= radius; ++x) for (int z = -radius; z <= radius; ++z) {
             const ChunkPos owner{target.x+x,target.z+z};
             if (!addressable(owner)) continue;
-            for (auto& [key,layout] : placements(owner,remaining,&fortress_sets_)) {
+            for (auto& [key,layout] : placements(owner,&fortress_sets_)) {
                 const auto& root = catalog_.scripts.at(key);
                 if (!root.masonry() || root.stronghold != (band.kind == jigsaw::SurfaceBand::Kind::holds) ||
                     (root.temple != jigsaw::Temple::none) != (band.kind == jigsaw::SurfaceBand::Kind::temples) ||
                     bool(root.monument) != (band.kind == jigsaw::SurfaceBand::Kind::reefs) ||
                     root.city != (band.kind == jigsaw::SurfaceBand::Kind::towers) ||
                     bool(root.mansion) != (band.kind == jigsaw::SurfaceBand::Kind::manors) ||
-                    !band.contains(root) || !layout.bounds.intersects(target)) continue;
+                    !band.contains(root) || !layout.bounds.intersects(target) ||
+                    !fits(key, owner, layout, target, slices.size())) continue;
                 for (unsigned i=0; i<layout.pieces.size(); ++i) {
                     auto& piece = layout.pieces[i];
                     if (!piece.box.intersects(target)) continue;
-                    if (slices.size() >= ColumnStructures::max_pieces)
-                        throw std::invalid_argument("excessive fortress sections");
                     if (piece.temple) jigsaw::settle_temple(piece);
                     slices.push_back({root.order,owner,i,std::move(piece)});
                 }
@@ -463,23 +454,21 @@ class TemplateProgram final : public StructureProgram {
 
     jigsaw::SettlementSlices districts(ChunkPos target, jigsaw::SurfaceBand band, unsigned stage) const {
         jigsaw::SettlementSlices slices;
-        std::size_t budget = 1u << 20;
         const auto radius = catalog_.radius;
         for (int x = -radius; x <= radius; ++x) for (int z = -radius; z <= radius; ++z) {
             const ChunkPos pos{target.x+x, target.z+z};
             if (!addressable(pos)) continue;
-            for (auto& [name, layout] : placements(pos, budget, &settlement_sets_)) {
+            for (auto& [name, layout] : placements(pos, &settlement_sets_)) {
                 const auto& script = catalog_.scripts.at(name);
                 if (!script.settlement || script.step() != stage || !band.contains(script) || layout.pieces.empty() ||
-                    !layout.bounds.intersects(target)) continue;
+                    !layout.bounds.intersects(target) || !fits(name, pos, layout, target, slices.size())) continue;
                 const auto& root = layout.pieces.front().box;
                 const BlockPos reference{root.low.x + (root.high.x - root.low.x + 1) / 2, root.low.y,
                                          root.low.z + (root.high.z - root.low.z + 1) / 2};
                 for (unsigned i = 0; i < layout.pieces.size(); ++i) {
                     auto& piece = layout.pieces[i];
                     if (!piece.box.intersects(target)) continue;
-                    if (!piece.element->settlement || slices.size() >= ColumnStructures::max_pieces)
-                        throw std::invalid_argument("invalid or excessive settlement slices");
+                    if (!piece.element->settlement) throw std::invalid_argument("invalid settlement slice");
                     slices.push_back({script.order, pos, i, std::move(piece), reference});
                 }
             }
@@ -491,12 +480,11 @@ class TemplateProgram final : public StructureProgram {
                                       jigsaw::SurfaceBand band = {}) const {
         jigsaw::ShipSlices slices;
         if (surface_sets_.empty()) return slices;
-        std::size_t budget = 1u << 20;
         const int range = std::min(catalog_.radius, 5);
         for (int x = -range; x <= range; ++x) for (int z = -range; z <= range; ++z) {
             const ChunkPos pos{target.x + x, target.z + z};
             if (!addressable(pos)) continue;
-            for (const auto& [name, item] : placements(pos, budget, &surface_sets_)) {
+            for (const auto& [name, item] : placements(pos, &surface_sets_)) {
                 const auto& script = catalog_.scripts.at(name);
                 const bool cover = script.portal && ground_cover && jigsaw::portal_affects(item.bounds,target);
                 if (!script.sliced() || !band.contains(script) || (!cover && !item.bounds.intersects(target)))
@@ -539,8 +527,7 @@ class TemplateProgram final : public StructureProgram {
 
     std::optional<unsigned> burial(ChunkPos pos) const {
         std::optional<unsigned> slot;
-        std::size_t budget = 1u << 20;
-        for (const auto& [name, start] : placements(pos, budget)) {
+        for (const auto& [name, start] : placements(pos)) {
             const auto order = catalog_.scripts.at(name).treasure;
             if (!order) continue;
             // At a shared site the first chest keeps its loot. Each
@@ -799,8 +786,7 @@ public:
     std::expected<std::vector<std::string>, std::string> predict(ChunkPos pos) const override try {
         if (!addressable(pos)) return std::unexpected("structure source outside world");
         std::vector<std::string> names;
-        std::size_t budget = 1u << 20;
-        for (const auto& [key, piece] : placements(pos, budget)) names.push_back(key);
+        for (const auto& [key, piece] : placements(pos)) names.push_back(key);
         return names;
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());
@@ -810,9 +796,9 @@ public:
 
     std::expected<gameplay::PendingStructureColumn, std::string> initial(ChunkPos pos) const override try {
         if (!addressable(pos)) return std::unexpected("structure source outside world");
-        std::size_t remaining = 1u << 20, pieces = ColumnStructures::max_pieces;
+        std::size_t pieces = ColumnStructures::max_pieces;
         auto starts = Tag::compound();
-        for (const auto& [name, selected] : placements(pos, remaining)) {
+        for (const auto& [name, selected] : placements(pos)) {
             if (selected.pieces.size() > pieces) return std::unexpected("excessive structure pieces");
             pieces -= selected.pieces.size();
             starts.set(name, start(pos, name, selected));
@@ -841,7 +827,7 @@ public:
                 ColumnStructures::IglooHeights sections;
                 ColumnStructures::RuinHeights ruins;
                 std::size_t budget = 1u << 20;
-                for (const auto& [name, item] : placements(pos, budget, &surface_sets_)) {
+                for (const auto& [name, item] : placements(pos, &surface_sets_)) {
                     const auto& piece = item.pieces.front();
                     if (!piece.element->hull) continue;
                     const auto* old = pending.structures().start(name);
@@ -896,14 +882,19 @@ public:
         return build(target, existing, {});
     }
 
+    std::expected<StructureBirth, std::string> column_apart(ChunkPos target, const Existing& existing) const override {
+        return build(target, existing, {}, {}, true);
+    }
+
+    void skipped(ChunkPos pos, std::string_view reason) const noexcept override { (*log_)("structures", pos, reason); }
+
     void relief(ChunkPos target, std::span<double> density, int bottom) const {
         if (!addressable(target)) throw std::invalid_argument("invalid structure density column");
-        std::size_t budget = 1u << 20;
         const auto radius = catalog_.radius;
         for (int z = -radius; z <= radius; ++z) for (int x = -radius; x <= radius; ++x) {
             const ChunkPos pos{target.x + x, target.z + z};
             if (!addressable(pos)) continue;
-            for (const auto& [name, layout] : placements(pos, budget)) {
+            for (const auto& [name, layout] : placements(pos)) {
                 const auto& root = catalog_.scripts.at(name);
                 if (!root.margin() || !layout.bounds.intersects(target)) continue;
                 if (root.buried_hold || (root.trial && root.trial->buried)) {
@@ -926,8 +917,7 @@ public:
 
     void residents(ChunkPos pos, std::vector<gameplay::Entity>& out, std::int64_t day_time,
                    jigsaw::SurfaceBand band) const {
-        std::size_t budget = 1u << 20;
-        auto groups = placements(pos, budget);
+        auto groups = placements(pos);
         std::map<unsigned, jigsaw::Piece*> by_stage;
         for (auto& [name, item] : groups) {
             if (!band.contains(catalog_.scripts.at(name))) continue;
@@ -1081,7 +1071,7 @@ public:
 private:
     std::expected<StructureBirth, std::string> build(
         ChunkPos target, const Existing& existing, std::optional<unsigned> render,
-        jigsaw::SurfaceBand band = {}) const try {
+        jigsaw::SurfaceBand band = {}, bool apart = false) const try {
         if (!addressable(target) || !existing || existing(target))
             return std::unexpected("structure target unavailable or already saved");
         StructureBirth result;
@@ -1106,7 +1096,7 @@ private:
             if (!slice.reference_only) pieces.push_back(&slice);
         }
         std::size_t bytes = 16u << 20, cells = 1u << 20;
-        std::size_t budget = 1u << 20, pieces = ColumnStructures::max_pieces;
+        std::size_t pieces = ColumnStructures::max_pieces;
         constexpr auto radius = ColumnStructures::radius;
         const auto span = radius + (render ? 0 : std::max(reach_, 0));
         struct Neighbour { ChunkPos origin; std::optional<ColumnStructures> prior; Plan chosen; };
@@ -1120,9 +1110,11 @@ private:
             if (!saved && distance > catalog_.radius) continue;
             if (saved && saved->starts().empty() &&
                 (reach_ < 0 || distance > catalog_.radius + reach_)) continue;
-            auto plan = placements(pos, budget);
-            if (saved && !saved_plan(*saved, target, plan, bytes, reach_))
-                return std::unexpected("cannot continue saved structure into an adjacent column");
+            auto plan = placements(pos);
+            if (saved && !saved_plan(*saved, target, plan, bytes, reach_)) {
+                if (!apart) return std::unexpected("cannot continue saved structure into an adjacent column");
+                plan.clear();
+            }
             if (distance > radius || plan.empty()) continue;
             // A flat substrate has no precomputed decoration stage. Collect
             // only validated starts, in particular respecting an old empty
