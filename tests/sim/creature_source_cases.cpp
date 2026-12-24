@@ -5,6 +5,7 @@
 #include "dispenser_fixture.hpp"
 #include <circuit/gameplay/spawner.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
+#include <algorithm>
 #include <array>
 #include <format>
 
@@ -74,31 +75,45 @@ struct Ground : dispenser::Rack {
     }
 };
 
-// Sharded by source and dimension, as every creature takes its turn.
+// One case for each source and dimension, so that they run in shards.
 void sweep(Source from, DimensionId level) {
-    std::size_t born = 0;
-    for (auto game : games) for (const bool lit : {false, true}) {
+    std::size_t kinds = 0;
+    for (auto game : games) {
         Ground g(game, level);
-        const auto field = g.prepare(lit);
+        const auto empty = g.strict->dump();
+        const auto bright = g.prepare(true);
+        g.open(empty);
+        const auto dark = g.prepare(false);
         for (auto kind : spawner_kinds) {
             if (kind == EntityKind::happy_ghast && g.bundle.protocol == 769) continue;
             fault_subject(std::format("a {} from a {} on {}", entity_kind_name(kind),
                                       source_names[static_cast<std::size_t>(from)], game));
-            try {
-                g.open(field);
-                auto input = g.source(from, kind);
-                if (input.empty()) continue;
-                auto state = g.step(std::move(input));
-                for (int i = 0; i < 45; ++i) state = g.step({near});
-                for (const auto& e : state.level(level).entities) born += e.kind == kind;
-            } catch (const std::exception& e) {
-                // The server does not admit such a command. A world that
-                // already holds the source is another matter.
-                if (std::string_view(e.what()) != "strict: unsupported command") note_fault(e.what(), "in a tick");
+            // Animals need light and monsters the dark.
+            bool born = false;
+            for (const auto* field : {&dark, &bright}) {
+                if (born) break;
+                try {
+                    g.open(*field);
+                    auto input = g.source(from, kind);
+                    if (input.empty()) break;
+                    auto state = g.step(std::move(input));
+                    const auto seen = [&] {
+                        return std::ranges::contains(state.level(level).entities, kind, &Entity::kind);
+                    };
+                    // A trial first warms up.
+                    const int patience = from == Source::trial ? 90 : 8;
+                    for (int i = 0; i < patience && !(born = seen()); ++i) state = g.step({near});
+                    for (int i = 0; i < 37 && born; ++i) state = g.step({near});
+                } catch (const std::exception& e) {
+                    // The server does not admit such a command. A world that
+                    // already holds the source is another matter.
+                    if (std::string_view(e.what()) != "strict: unsupported command") note_fault(e.what(), "in a tick");
+                }
             }
+            kinds += born;
         }
     }
-    require(born > 0, "the sources work here");
+    require(kinds > 20, std::format("only {} kinds came", kinds));
 }
 
 CIRCUIT_TEST("a world with creatures from spawners can always be saved") { sweep(Source::cage, DimensionId::overworld); }

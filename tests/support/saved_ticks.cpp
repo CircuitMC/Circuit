@@ -47,6 +47,8 @@ std::uint64_t disturbed() {
     return value;
 }
 
+std::string difference(const WorldDump& a, const WorldDump& b) { return first_difference(a, b).substr(0, 600); }
+
 class SavedTicks final : public Engine {
 public:
     SavedTicks(std::unique_ptr<Engine> engine, EngineFactory make, bool codec, const VersionBundle& bundle,
@@ -131,11 +133,11 @@ private:
                 stage = "decode";
                 auto opened = storage::decode_checkpoint(bytes);
                 if (!opened) return fault(stage, opened.error());
-                if (*opened != saved) return fault(stage, "another state than the saved one");
+                if (*opened != saved) return fault(stage, "another state: " + difference(saved.state, opened->state));
             }
             stage = "restore";
-            if (make_(bundle_, seed_, options_, &saved.state)->dump() != saved.state)
-                fault(stage, "another state than the saved one");
+            if (const auto now = make_(bundle_, seed_, options_, &saved.state)->dump(); now != saved.state)
+                fault(stage, "another state: " + difference(saved.state, now));
         } catch (const std::exception& e) {
             fault(stage, e.what());
         }
@@ -183,8 +185,8 @@ private:
                     who = "the oracle";
                     oracle->advance(commands);
                 }
-                if (copy.dump() != oracle->dump())
-                    test::note_fault(std::format("after {}: the runtime and the oracle differ", event.name), place);
+                if (const auto a = copy.dump(), b = oracle->dump(); a != b)
+                    test::note_fault(std::format("after {}: the runtime and the oracle differ: {}", event.name, difference(a, b)), place);
             } catch (const std::exception& e) {
                 test::note_fault(std::format("after {}: {} throws: {}", event.name, who, e.what()), place);
             }

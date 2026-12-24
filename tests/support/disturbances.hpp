@@ -128,6 +128,9 @@ inline const std::vector<Disturbance>& disturbances() {
                 });
             }},
             {"columns are unloaded for a while", [](const WorldDump& w, Out& out) {
+                // A connected player always keeps a ticket, so nobody sits in
+                // a vehicle of an unloaded column.
+                for (const auto& p : w.players) if (p.avatar && p.avatar->vehicle.value) return;
                 for (const auto& t : w.tickets) add(out, RemoveTicket{t.id}, t.dimension);
             }, [](const WorldDump& w, unsigned n, Out& out) {
                 if (n != 6) return;
