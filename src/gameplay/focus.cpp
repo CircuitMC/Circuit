@@ -4,6 +4,7 @@
 #include "cow_breeding.hpp"
 #include "entity_bearing.hpp"
 #include "internal.hpp"
+#include "sight_range.hpp"
 #include "team_rules.hpp"
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/entity_bounds.hpp>
@@ -105,6 +106,11 @@ std::optional<Target> select(RuleContext& ctx, const Entity& source, AimTarget p
         if (a.living.dead || a.living.health <= 0 || !survival_like(a.game_mode) || a.awaiting_credits ||
             a.dimension != ctx.dimension() || a.position != p.position) return;
         const auto pose = ctx.player_pose(p.player);
+        if (!previous || previous.identity != p.player) {
+            const auto dx = p.position.x - start.x, dy = p.position.y - start.y, dz = p.position.z - start.z;
+            const auto reach = sight::range(source.kind, radius, *inv, pose);
+            if (dx*dx + dy*dy + dz*dz > reach*reach) return;
+        }
         const auto bounds = player::body(p.position, pose);
         consider({{p.player, true}, {}, p.position, pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f,
                   bounds.max_y - bounds.min_y});

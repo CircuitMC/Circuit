@@ -742,9 +742,9 @@ struct HostileActivity {
     std::uint16_t idle_ticks{};
     std::uint8_t attack_delay{}, unseen{}, search_delay{}, waypoint{};
     std::uint16_t arrow_fire{};
-    [[nodiscard]] bool valid(float maximum, std::uint8_t hurt_time) const noexcept {
+    [[nodiscard]] bool valid(float maximum, std::uint8_t hurt_time, std::uint8_t pace = 20) const noexcept {
         return last_hit >= 0.f && last_hit <= maximum && !std::signbit(last_hit) &&
-               (!last_hit || hurt_time) && idle_ticks <= 601 && attack_delay <= 20 &&
+               (!last_hit || hurt_time) && idle_ticks <= 601 && attack_delay <= pace &&
                unseen <= 60 && search_delay <= 10 && waypoint <= 9 && arrow_fire <= max_creature_fire &&
                (target != contracts::PlayerKey{} || (!unseen && !waypoint));
     }
@@ -1051,7 +1051,7 @@ struct HostileMobPayload {
     bool no_ai : 1 {}, no_gravity : 1 {}, persistent : 1 {}, left_handed : 1 {};
     bool silent : 1 {}, invulnerable : 1 {}, glowing : 1 {};
 
-    [[nodiscard]] bool valid_body(float maximum) const noexcept;
+    [[nodiscard]] bool valid_body(float maximum, std::uint8_t pace = 20) const noexcept;
     bool operator==(const HostileMobPayload&) const = default;
 };
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "nether_mobs.hpp"
 #include "raiders.hpp"
+#include "attack_pace.hpp"
 #include "team_rules.hpp"
 #include "enderman_attention.hpp"
 #include "hostile.hpp"
@@ -49,8 +50,8 @@ void strike(RuleContext& ctx, Entity& source, const Entity& other, float base) {
                         source.kind == EntityKind::blaze ? TraceKind::blaze_attack :
                         source.kind == EntityKind::enderman ? TraceKind::enderman_attack : TraceKind::silverfish_attack;
     const auto damage = melee_strength(ctx, source, base);
-    source.mob().activity.attack_delay = nether::boar(source.kind) &&
-        source.mob().equipped().profile.young() ? 15 : 20;
+    source.mob().activity.attack_delay = attack_interval(source.kind,
+        nether::boar(source.kind) && source.mob().equipped().profile.young());
     ctx.record(attack, origin, source.id.value);
     if (!(damage > 0)) return;
     // The source and location must survive a lethal hit adding drops.

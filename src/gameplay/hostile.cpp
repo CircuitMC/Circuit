@@ -29,6 +29,8 @@
 #include "internal.hpp"
 #include "armadillo.hpp"
 #include "goats.hpp"
+#include "attack_pace.hpp"
+#include "sight_range.hpp"
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/animal_motion.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -415,6 +417,8 @@ bool sense_hostile(RuleContext& ctx, Entity& e, HostileProfile profile) {
     const bool tall = e.kind == EntityKind::enderman;
     bool watching{};
     const bool neutral = e.kind == EntityKind::zombified_piglin;
+    // Anger and a stare name their player; only a search can miss one.
+    const bool searching = a.target == contracts::PlayerKey{} && !neutral && !tall && e.kind != EntityKind::iron_golem;
     // A daylight restriction on drowned checks the player's water
     // contact even for a saved target or recent attacker. A shaded
     // location alone does not lift it. Thunder can darken the sky.
@@ -441,6 +445,7 @@ bool sense_hostile(RuleContext& ctx, Entity& e, HostileProfile profile) {
         const auto& player = *inv->avatar;
         if (!survival_like(player.game_mode) || player.dimension != ctx.dimension() || player.living.dead ||
             player.living.health <= 0 || player.awaiting_credits || player.position != p.position) continue;
+        if (searching && distance > square(sight::range(e.kind, profile.follow, *inv, ctx.player_pose(p.player)))) continue;
         if (nether::fighter(e.kind) && (!ctx.difficulty() || !nether::hostile(e, *inv))) continue;
         if (aquatic && !water_at(ctx, player::body(p.position, ctx.player_pose(p.player))).inside) continue;
         const bool clear = (e.kind == EntityKind::vex && a.target == p.player) ||
@@ -568,7 +573,7 @@ bool sense_hostile(RuleContext& ctx, Entity& e, HostileProfile profile) {
                                          static_cast<float>(shape.max_y - shape.min_y));
         const double reach = e.kind == EntityKind::vex ? 0. : melee_reach_padding;
         if (!detail::entity_box(e).inflate(reach, 0, reach).intersects(box)) return true;
-        a.attack_delay = nether::boar(e.kind) && e.mob().equipped().profile.young() ? 15 : 20;
+        a.attack_delay = attack_interval(e.kind, nether::boar(e.kind) && e.mob().equipped().profile.young());
         hostile_swing(ctx, e, focus->player, profile.attack);
     }
     return true;

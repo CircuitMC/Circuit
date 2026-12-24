@@ -9,6 +9,7 @@
 #include "block_jobs.hpp"
 #include "boat.hpp"
 #include "internal.hpp"
+#include "attack_pace.hpp"
 #include "tripwire.hpp"
 #include "item_wear.hpp"
 #include <circuit/gameplay/block_registry.hpp>
@@ -3826,13 +3827,13 @@ bool AreaCloudPayload::valid() const noexcept {
     return true;
 }
 
-bool HostileMobPayload::valid_body(float maximum) const noexcept {
+bool HostileMobPayload::valid_body(float maximum, std::uint8_t pace) const noexcept {
     if (!(health >= 0.f && health <= maximum) || std::signbit(health) ||
         !std::isfinite(yaw) || !std::isfinite(head_yaw) || !(std::abs(pitch) <= 90.f) ||
         (follow_bonus && !std::isfinite(*follow_bonus))) return false;
     if (hurt_time > 10 || death_time >= 20 || (death_time && health) ||
         player_credit > player_credit_ticks || (player_credit && !health) ||
-        !activity.valid(std::numeric_limits<float>::max(), protected_hit())) return false;
+        !activity.valid(std::numeric_limits<float>::max(), protected_hit(), pace)) return false;
     return !no_ai || (activity.target == contracts::PlayerKey{} && !activity.attack_delay && !activity.search_delay);
 }
 
@@ -3877,7 +3878,7 @@ bool GroundMobPayload::valid(EntityKind kind) const noexcept {
         const auto& a = equipped();
         const auto type = ground_species(kind);
         const auto limit = (kind == EntityKind::horse || pack_kind(kind)) && health == 53.f ? 53.f : a.profile.maximum(type);
-        return a.valid(type) && valid_body(limit) && !(a.cooled && activity.arrow_fire) &&
+        return a.valid(type) && valid_body(limit, detail::attack_interval(kind)) && !(a.cooled && activity.arrow_fire) &&
                (!a.restored_hurt || (health > 0.f && !hurt_time));
     }
     if (kind == EntityKind::villager) {
