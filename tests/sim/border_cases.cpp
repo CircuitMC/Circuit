@@ -48,7 +48,6 @@ CIRCUIT_TEST("the border throws an arrow back with a tenth of its speed") {
     for (const auto* game : {"java-1.21.4", "java-1.21.8"}) {
         Yard yard(game);
         yard.step({SummonEntity{"minecraft:arrow", {8.5, 55.5, 3.5}, {.8, .2, 0}}});
-        if (near(yard.actors().at(0).position.x, 8.5)) yard.step();
         // Position after each tick of the official servers, there from y 0.5.
         constexpr double path[][2]{{9.3, .7}, {9.999990000000253, .8480000019073486}, {9.921581998489632, .7833480015773773},
                                    {9.843958076246361, .6693425206341361}, {9.767110392485243, .5064770934130864}};

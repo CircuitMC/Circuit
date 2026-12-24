@@ -708,7 +708,7 @@ void StrictWorld::change_level(EntityId id, bool& return_ready) {
     // The overworld has already completed its own entity phase. Only
     // activate the landing and publish the traveller.
     enter(DimensionId::overworld);
-    const auto site = gameplay::detail::arrival_site(shared_spawn());
+    const auto site = gameplay::detail::arrival_site(gameplay::detail::spawn_in_border(*this, shared_spawn()));
     if (!return_ready) {
         const auto old = tickets.list();
         gameplay::detail::request_return_column(tickets, header.time, bundle().limits, site);

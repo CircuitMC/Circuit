@@ -154,6 +154,24 @@ CIRCUIT_TEST("a wound after a blocked one lands in full") {
         require(server.engine->dump().players.at(0).avatar->living.health == 16, "four points on both official servers");
     }
 }
+CIRCUIT_TEST("a raised shield does not stand in the way of other commands") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        Server server(version);
+        for (const auto* line : {"item replace entity @s weapon.mainhand with shield", "tp @s 0.5 0 0.5 0 0"}) (void)server.command(line);
+        server.tick(3);
+        server.network.receive(server.id, server.play("use_item").varint(0).varint(1).f32(0).f32(0).take());
+        server.tick(8);
+        for (const auto& [line, reply] : {std::pair{"give @s stone", "commands.give.success.single"},
+                                         {"item replace entity @s hotbar.5 with dirt", "commands.item.entity.set.success.single"},
+                                         {"attribute @s max_health get", "commands.attribute.value.get.success"},
+                                         {"data get entity @s Health", "commands.data.entity.query"},
+                                         {"clear @s stone", "commands.clear.success.single"},
+                                         {"damage @s 1 mob_attack at ~ ~ ~4", "commands.damage.invulnerable"}}) {
+            const auto said = joined(server.command(line));
+            require(said.contains(reply), std::string(line) + ": " + said);
+        }
+    }
+}
 CIRCUIT_TEST("a command block leaves a hardcore world hard") {
     for (const bool modern : {false, true}) {
         const auto data = content(modern);

@@ -65,6 +65,8 @@ struct Config {
     std::optional<bool> spawn_monsters{};
     std::optional<bool> spawn_water_ambient{};
     std::optional<bool> bonus_chest{};
+    // For new worlds. A saved or imported world keeps its own choice.
+    std::optional<bool> hardcore{};
     std::optional<bool> generate_structures{};
     std::vector<std::string> structure_sets{};
     bool scalar_structure_set{};

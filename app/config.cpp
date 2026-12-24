@@ -304,6 +304,7 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "force-game-mode") force_game_mode = choice(value, {"false", "true"}) == 1;
     else if (key == "game-mode") game_mode = choice(value, {"survival", "creative", "adventure", "spectator"});
     else if (key == "difficulty") difficulty = choice(value, {"peaceful", "easy", "normal", "hard"});
+    else if (key == "hardcore") hardcore = choice(value, {"false", "true"}) == 1;
     else if (key == "max-players") players = number(value, 1, 10000);
     else if (key == "max-connections") connections = number<std::size_t>(value, 1, 100000);
     else if (key == "max-queued-bytes") queued_bytes = number<std::size_t>(value, 65536, 1 << 30);
@@ -409,6 +410,8 @@ const contracts::VersionBundle& Config::bundle() const {
     }
     if (bonus_chest.value_or(false) && !use_v15)
         throw std::invalid_argument("bonus-chest requires --player-rules=v15");
+    if (hardcore.value_or(false) && !use_v15)
+        throw std::invalid_argument("hardcore requires --player-rules=v15");
     if (spawn_water_ambient.value_or(false) && !use_v15)
         throw std::invalid_argument("spawn-water-ambient requires --player-rules=v15");
     if (spawn_monsters.value_or(false) && !use_v15)

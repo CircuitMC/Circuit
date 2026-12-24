@@ -380,6 +380,15 @@ public:
     virtual std::int32_t last_map_id() = 0; // -1 before the first
     // The players in the current level, by key (contracts::PlayerPresence).
     virtual std::vector<Presence> presences() = 0;
+    // Those of them with their feet in this box.
+    virtual std::vector<Presence> presences_between(contracts::Vec3 low, contracts::Vec3 high) {
+        auto result = presences();
+        std::erase_if(result, [&](const Presence& p) { return !lies_between(p.position, low, high); });
+        return result;
+    }
+    static bool lies_between(contracts::Vec3 p, contracts::Vec3 low, contracts::Vec3 high) noexcept {
+        return p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y && p.z >= low.z && p.z <= high.z;
+    }
     // The simulation owns the state. Looking up a fight in a dimension
     // without one does not allocate an End level or create a ticket.
     // Like an entity, the level-owned fight is stable within the current

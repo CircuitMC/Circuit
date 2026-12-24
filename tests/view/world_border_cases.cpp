@@ -31,7 +31,6 @@ struct Fence : Host {
         std::vector<Bytes> expected;
         if (packet) expected.push_back(*packet);
         expected.push_back(wire.system_chat(reply));
-        if (seen != expected) for (const auto& m : seen) std::fprintf(stderr, "DBG %zu: %.*s\n", m.size(), int(m.size()), reinterpret_cast<const char*>(m.data()));
         require(seen == expected, text);
         require(engine->globals().border.valid(), text);
     }
@@ -149,6 +148,46 @@ CIRCUIT_TEST("a time that passes while ticks are frozen still moves the border")
         h.engine->advance(h.queue.drain());
         require(h.engine->globals().border.elapsed == 5050, "the engine catches up with the next tick");
         h.sessions.publish(*h.engine, h.out);
+    }
+}
+
+CIRCUIT_TEST("the middle of the border replaces a world spawn outside it") {
+    for (auto version : versions) {
+        Fence h(version);
+        h.run("set 10");
+        h.run("center 400 -240");
+        h.tick({SetGameRule{"doImmediateRespawn", 0}, PlayerHurt{player, 1000, static_cast<std::uint8_t>(Harm::kill)}});
+        h.selected({});
+        h.input(h.play("client_command").varint(0).take());
+        for (int i = 0; i < 4; ++i) h.tick();
+        const auto body = h.engine->player(player)->avatar.value();
+        require(!body.living.dead && body.position == Vec3{400.5, 0, -239.5}, "back on the ground in the middle");
+        require(h.selected({h.packet("set_default_spawn_position")}).back() == h.wire.spawn_position({400, 0, -240}, 0), "clients hear the same place");
+
+        const auto peer = h.network.connect(h.bundle.protocol);
+        const auto bob = peer->id();
+        h.network.admit({peer, {protocol::Uuid{2, 6}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        for (int i = 0; i < 4; ++i) h.tick();
+        const auto* guest = h.sessions.find(bob);
+        require(guest && guest->position == Vec3{400.5, 0, -239.5}, "a new player lands there too");
+    }
+}
+
+CIRCUIT_TEST("a new player waits until the middle of the border is loaded") {
+    for (auto version : versions) {
+        Fence h(version);
+        h.run("set 10");
+        h.run("center 400 -240");
+        const auto peer = h.network.connect(h.bundle.protocol);
+        const auto bob = peer->id();
+        h.network.admit({peer, {protocol::Uuid{2, 6}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        require(!h.sessions.find(bob), "its height is not known yet");
+        for (int i = 0; i < 3; ++i) h.tick();
+        require(h.sessions.find(bob) && h.sessions.find(bob)->position == Vec3{400.5, 0, -239.5}, "on the ground");
+        h.network.admit({h.network.connect(h.bundle.protocol), {protocol::Uuid{2, 7}.text(), "Cid", false, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        require(h.engine->time() > 0, "a second arrival needs no wait");
     }
 }
 

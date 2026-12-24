@@ -421,7 +421,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return;
     }
     const Selecting selecting(selecting_, engine);
-    raise_guards(engine);
+    // Only a wound meets a shield. Any other command finds the queue as it is.
+    if (text.contains("damage") || text.contains("function")) raise_guards(engine);
     // The dispatcher checks the caller against the required root permission.
     // Use complete tokens and never interpret an arbitrary target as the sender.
     // The packet itself carries at most 32,767 UTF-16 units.
@@ -1009,7 +1010,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 } else if (const auto* op = std::get_if<SetDifficulty>(&update.value)) {
                     if (update.admission && config_.hardcore) {
                         // In effect before the tick reads it.
-                        if (op->difficulty != max_difficulty) commands_.admit(SetDifficulty{max_difficulty}).value();
+                        if (op->difficulty != max_difficulty) harden();
                     } else if (update.admission) {
                         difficulty_ = op->difficulty;
                         broadcast(difficulty_packet(), out);

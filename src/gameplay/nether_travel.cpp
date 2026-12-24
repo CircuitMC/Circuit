@@ -57,8 +57,9 @@ PortalSearch::PortalSearch(contracts::DimensionId destination, Vec3 position, co
         constexpr double bound = arrival_edge;
         return std::clamp(n * scale, -bound, bound - 1.);
     };
-    // First the scale, then the nearest point inside the border.
-    target_ = contracts::block_of(border.clamp({horizontal(position.x), position.y, horizontal(position.z)}));
+    // First the scale, then the nearest point inside the border. A border
+    // beyond the last arrival columns cannot take the target there.
+    target_ = arrival_site(contracts::block_of(border.clamp({horizontal(position.x), position.y, horizontal(position.z)})));
 }
 
 void PortalSearch::consider(BlockPos p) {

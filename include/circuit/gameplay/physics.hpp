@@ -63,6 +63,11 @@ struct Collider {
 [[nodiscard]] std::vector<Collider> colliders(const Aabb& area, const ShapeAt& shapes);
 [[nodiscard]] std::vector<Aabb> flatten(const std::vector<Collider>& colliders);
 
+// About how many cells the box sweeps. Longer sweeps than `wide_sweep` are
+// read axis by axis, which costs their length and not their volume.
+inline constexpr double wide_sweep = 8192;
+[[nodiscard]] double swept_cells(const Aabb& box, Vec3 movement) noexcept;
+
 // The part of `movement` a box makes before it collides with `boxes`.
 [[nodiscard]] Vec3 collide_with(Vec3 movement, const Aabb& box, const std::vector<Aabb>& boxes);
 // The same against the blocks around it.

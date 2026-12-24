@@ -217,7 +217,7 @@ public:
 private:
     friend struct SessionViewProbe;
     std::uint64_t consume(net::Inbox&, net::Outbox&, const Dispatch&, Clock::time_point, const runtime::Engine*);
-    void join(net::ConnId id, net::JoinRequest request, net::Outbox& out, const runtime::Engine* engine);
+    void join(net::ConnId id, net::JoinRequest request, net::Outbox& out, const runtime::Engine* engine, int waited = 0);
     [[nodiscard]] bool avatars() const { return contracts::has_player_rules(bundle_.rules->id); }
     [[nodiscard]] bool projects(contracts::DimensionId dimension) const {
         return dimension == contracts::DimensionId::overworld ||
@@ -389,6 +389,8 @@ private:
     mutable std::uint64_t selections_{};
     bool request_respawn(Player&, const runtime::Engine&);
     void raise_guards(const runtime::Engine&);
+    void harden();
+    bool softened_{};
     std::optional<contracts::Tick> guards_raised_{};
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);
     void spyglass_sound(const Player&, bool opening, net::Outbox&);
@@ -843,6 +845,22 @@ private:
     std::int32_t spawn_radius_{};
     std::optional<contracts::SetWorldSpawn> published_spawn_{};
     contracts::Vec3 spawn_point(contracts::Vec3 home, const runtime::Engine& engine);
+    void retire(Player&, std::uint8_t mode, net::Outbox&);
+    // Where the world takes players without a point of their own.
+    struct Landing {
+        contracts::Vec3 feet;
+        bool loaded{true}; // false: only the column is known yet
+    };
+    Landing world_home(contracts::Vec3 home, const runtime::Engine& engine);
+    bool load_landing(const Landing&);
+    // New players who wait until their landing is loaded.
+    struct WaitingJoin {
+        net::ConnId id;
+        net::JoinRequest request;
+        int turns;
+    };
+    static constexpr int max_landing_turns = 5;
+    std::vector<WaitingJoin> waiting_joins_;
 
     Client::Hands& project_hands(net::ConnId id, std::uint64_t admission);
     // No value means the tool cannot mine this block. Zero progress

@@ -1090,6 +1090,7 @@ std::optional<float> spawn_angle(const Tag& level) {
 
 // A missing field has its default. At rest the target is ignored (both
 // official servers). They cannot load a negative diameter, and neither do we.
+// Every other value they load is brought into the range that a border can have.
 std::optional<contracts::WorldBorder> read_border(const Tag& level) {
     contracts::WorldBorder border;
     bool good = true;
@@ -1107,14 +1108,16 @@ std::optional<contracts::WorldBorder> read_border(const Tag& level) {
     constexpr auto farthest = contracts::WorldBorder::farthest;
     border.x = std::clamp(field("BorderCenterX", 0), -farthest, farthest);
     border.z = std::clamp(field("BorderCenterZ", 0), -farthest, farthest);
-    border.rest(field("BorderSize", contracts::WorldBorder::widest));
-    border.damage = field("BorderDamagePerBlock", border.damage);
-    border.buffer = field("BorderSafeZone", border.buffer);
+    using Border = contracts::WorldBorder;
+    border.rest(std::min(field("BorderSize", Border::widest), Border::longest));
+    border.damage = std::clamp(field("BorderDamagePerBlock", border.damage), -Border::strongest, Border::strongest);
+    border.buffer = std::clamp(field("BorderSafeZone", border.buffer), -Border::strongest, Border::strongest);
     border.warning_blocks = whole("BorderWarningBlocks", border.warning_blocks);
     border.warning_seconds = whole("BorderWarningTime", border.warning_seconds);
     if (const auto* time = level.find("BorderSizeLerpTime")) {
         if (!is_integral(time->type())) good = false;
-        else if (time->integer() > 0) border.move(field("BorderSizeLerpTarget", border.to), time->integer());
+        else if (time->integer() > 0) border.move(std::clamp(field("BorderSizeLerpTarget", border.to), 0., Border::longest),
+                                                    std::min(time->integer(), Border::slowest));
     }
     if (!good || !border.valid()) return std::nullopt;
     return border;

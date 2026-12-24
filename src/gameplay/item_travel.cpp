@@ -126,6 +126,12 @@ contracts::BorderEdges arrival_border(const RuleContext& ctx, DimensionId target
     return ctx.bundle().rules->id == contracts::portal_rules ? contracts::edges(ctx.world_border(), target) : contracts::BorderEdges{};
 }
 
+BlockPos spawn_in_border(const RuleContext& ctx, BlockPos spawn) {
+    if (arrival_border(ctx, DimensionId::overworld).contains(spawn)) return spawn;
+    const auto& border = ctx.world_border();
+    return contracts::block_of({border.x, static_cast<double>(spawn.y), border.z});
+}
+
 NetherTrip plan_trip(RuleContext& ctx, const Entity& e) {
     const auto entry = (e.kind == EntityKind::item ? e.item().portal.nether_entry : e.gateway_cell).value();
     const auto dest = ctx.dimension() == DimensionId::the_nether ? DimensionId::overworld : DimensionId::the_nether;

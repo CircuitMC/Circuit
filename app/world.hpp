@@ -36,6 +36,9 @@ public:
     [[nodiscard]] std::uint32_t next_ticket() const { return ticket_; }
     [[nodiscard]] const std::string& flat_biome() const { return config_.flat_biome; }
     [[nodiscard]] bool void_preset() const { return config_.void_preset.has_value(); }
+    // Fixed when the world is made or imported, and hard for good.
+    [[nodiscard]] bool hardcore() const noexcept { return hardcore_; }
+    [[nodiscard]] std::uint8_t difficulty() const noexcept { return config_.difficulty; }
     [[nodiscard]] bool stored_biomes() const noexcept { return stored_biomes_; }
     [[nodiscard]] gameplay::BiomeField::Handle biomes() const { return terrain_ ? terrain_->biomes() : nullptr; }
     [[nodiscard]] server::GeneratorRevision generator_revision() const noexcept { return revision_; }
@@ -123,6 +126,7 @@ private:
     // World generation has already processed the bonus chest option.
     // A missing chest on recovery may simply mean it has been taken.
     bool bonus_chest_{};
+    bool hardcore_{};
     gameplay::StructureSettings structures_{};
     gameplay::StructurePrograms programs_{};
     server::GeneratorRevision revision_{};
