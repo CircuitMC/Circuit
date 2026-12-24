@@ -2,6 +2,7 @@
 #include "transfer.hpp"
 #include "command_feedback.hpp"
 #include "../server/command_target.hpp"
+#include <circuit/protocol/codec.hpp>
 #include <charconv>
 
 namespace circuit::view::transfer {
@@ -36,6 +37,9 @@ std::expected<Destination, CommandError> parse(std::string_view text, bool moder
         while (cursor < text.size() && allowed(text[cursor])) result.host += text[cursor++];
         if (result.host.empty()) return error("command.unknown.argument", cursor);
     }
+    // A client's command is text already, but a console may read any bytes.
+    if (const auto units = protocol::utf16_units(result.host); !units || *units > 32767)
+        return error("command.unknown.argument", 9);
     if (cursor == text.size()) return result;
     if (text[cursor] != ' ') return error("command.expected.separator", cursor);
     const auto start = ++cursor;

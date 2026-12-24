@@ -4178,7 +4178,8 @@ bool decode_block_entities(BodyReader& b, gameplay::LevelDump& s) {
         }
         if (b.base >= 43) {
             std::int32_t viewers{};
-            if (!b.get(b.r.varint(), viewers) || viewers < 0 || viewers > 256) return false;
+            if (!b.get(b.r.varint(), viewers) || viewers < 0 ||
+                static_cast<std::size_t>(viewers) > b.r.remaining() / 16) return false;
             for (std::int32_t k = 0; k < viewers; ++k) {
                 std::int64_t hi{}, lo{};
                 if (!b.get(b.r.i64(), hi) || !b.get(b.r.i64(), lo)) return false;

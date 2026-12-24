@@ -382,6 +382,7 @@ RecipeCompilation compile_recipes(const data::DataPacks& packs, const contracts:
         std::string type;
         const auto fail = [&](const std::string& reason) {
             ++out.invalid[reason];
+            out.refused.insert(id);
             if (out.invalid_ids.size() < 20) out.invalid_ids.push_back(std::format("{}: {}", id, reason));
         };
         const auto json = Json::parse(text);

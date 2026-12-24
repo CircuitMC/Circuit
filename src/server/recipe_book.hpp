@@ -120,8 +120,10 @@ struct RecipeBook {
 // Reads the recipes and the advancements that reward recipes of `packs`.
 // Recipe ids sorted give the display ids; special recipes have none but
 // map extending, which no book shows. Groups count by their first recipe.
+// `refused` names the recipes that recipe_compiler.hpp found invalid; without
+// it they are determined here.
 RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::VersionBundle& bundle,
-                               const std::vector<RegistryEntries>& registries);
+                               const std::vector<RegistryEntries>& registries, const std::set<std::string>* refused = nullptr);
 
 // A player's recipe book: the recipes they know, those still highlighted,
 // the four books' settings (open, filtering: crafting, furnace, blast
