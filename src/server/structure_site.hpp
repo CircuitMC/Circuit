@@ -65,7 +65,8 @@ public:
     bool possible(const gameplay::StructureSet::Member& entry, int x, int z) const {
         const auto names = palette();
         constexpr auto limit = (contracts::world_border / 16) * 16;
-        if (names.size() == 1 || x < -limit || x >= limit || z < -limit || z >= limit) return true;
+        if (names.size() == 1) return entry.allows(names.front());
+        if (x < -limit || x >= limit || z < -limit || z >= limit) return true;
         const auto found = ground_->biomes()->tower(x & ~3, z & ~3);
         if (!found) return true;
         for (std::size_t i = 0; i < names.size(); ++i) if (found->test(i) && entry.allows(names[i])) return true;

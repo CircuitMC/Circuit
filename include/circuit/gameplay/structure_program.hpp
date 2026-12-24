@@ -299,9 +299,10 @@ public:
     [[nodiscard]] virtual std::expected<std::optional<std::string>, std::string> predict_member(
         ChunkPos pos, std::size_t set, const Wanted& wanted) const;
 
-    // Sites without a saved column that one map may ask for. Nothing is
-    // found beyond them, as beyond the furthest region.
-    static constexpr std::size_t map_sites = 1u << 14;
+    // Sites without a saved column that one map may ask for. Nothing is found
+    // beyond them. A map that must lead somewhere new searches a hundred
+    // regions in each direction, 40,401 sites for one set of structures.
+    static constexpr std::size_t map_sites = 1u << 16;
 };
 
 using StructurePrograms = std::array<StructureProgram::Handle, contracts::dimension_count>;

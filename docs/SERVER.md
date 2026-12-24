@@ -1078,7 +1078,7 @@ A mixed vegetation step can place trees with branching trunks, conical or spread
 
 Generated bee nests retain their occupants and hive timers in the block entity. The two releases use different state properties for a natural creaking heart. These records support generation and storage. They do not establish bee behaviour, creaking encounters or a complete match for every tree shape and decoration order in a stock world.
 
-Explorer maps, `locate structure`, eyes of ender and dolphins predict structures without generating columns. A map looks at up to 16,384 sites without a saved column, enough for every region that an ordinary map searches for one structure set; beyond them it finds nothing.
+Explorer maps, `locate structure`, eyes of ender and dolphins predict structures without generating columns. A map looks at up to 65,536 sites without a saved column and finds nothing beyond them. The 40,401 regions that a cartographer's map may search for one structure set fit into that; a data pack whose map leads to structures of several sets can reach the limit before the hundredth region.
 
 A placement reads the original terrain and changes already proposed by the same source column. Each destination gathers the portions of its neighbours' proposals that fall inside it in ascending source Z and X order. Generating a neighbouring column later cannot import edits made by a player. Initial spring updates are retained across terrain cache hits and scheduled only for new columns where the fluid survives. With v15, lava in the Nether advances after ten ticks and loses one level per horizontal cell. Other dimensions keep the thirty-tick delay and two-level drop.
 

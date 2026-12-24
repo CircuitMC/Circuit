@@ -953,6 +953,13 @@ CIRCUIT_TEST("extra shriekers stand on the floor of a sculk patch, anywhere in a
             corners += std::abs(p.x - 8) == 2 && std::abs(p.z - 8) == 2;
         }
         require(count >= 14 && corners >= 2, "32 even draws leave few of the 25 cells empty: " + std::to_string(count));
+        // A world of revision 1 keeps its own places.
+        const auto old = server::read_spatial_preset(b, packs, "lab:hollow", 1271313, true, gameplay::ClimateTies::column,
+                                                     false, server::GeneratorRevision::official).value();
+        std::string places;
+        for (const auto& [p, box] : old->initial_blocks({}, old->column({})))
+            places += std::to_string(p.x) + ' ' + std::to_string(p.y) + ' ' + std::to_string(p.z) + ';';
+        require(places == "?", "revision 1: " + places);
     }
 }
 

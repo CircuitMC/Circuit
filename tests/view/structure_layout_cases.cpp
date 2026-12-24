@@ -54,7 +54,10 @@ CIRCUIT_TEST("a map search asks for the starts of its own sets and gives up afte
     require(source.wanted == 101 * 101, "every region within fifty of an ordinary map");
     source.wanted = 0;
     require(!source.map_target({8, 64, 8}, names, true, unknown), "nothing new to find");
-    require(source.wanted == gameplay::StructureProgram::map_sites, "the sites of one map are bounded");
+    require(source.wanted == 201 * 201, "every region within a hundred of a map to a new place");
+    source.wanted = 0;
+    require(!source.map_target({8, 64, 8}, std::vector<std::string>{names[0], "minecraft:igloo"}, true, unknown), "nor of two sets");
+    require(source.wanted + source.others == gameplay::StructureProgram::map_sites, "the sites of one map are bounded");
 }
 
 CIRCUIT_TEST("Structure placement retains signed regions and the two independent legacy seed steps") {

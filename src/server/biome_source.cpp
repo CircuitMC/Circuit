@@ -414,7 +414,6 @@ struct Climate {
 
     // Whatever the depth, the winner is the best region of its depth interval.
     std::optional<Field::Slots> tower(int x, int z) const {
-        if (depths.groups.empty()) return {};
         std::array<double, 6> point{};
         std::vector<double> work;
         for (const auto a : level_axes) {
@@ -422,9 +421,28 @@ struct Climate {
             if (axis.function && (!axis.function->direct_quart() || !axis.function->constant_y())) return {};
             point[a] = axis.function ? coordinate(static_cast<float>(axis.function->point(x, 0, z, work))) : axis.value;
         }
+        Field::Slots result;
+        if (depths.groups.empty()) {
+            // A short list without an index. Keep every region that is the
+            // best of its depth interval, with all that tie.
+            if (regions.size() > 64) return {};
+            const auto level = [&](const Region& r) {
+                double sum = r.cost;
+                for (const auto a : level_axes) {
+                    const double delta = std::max(0., std::max(r.low[a] - point[a], point[a] - r.high[a]));
+                    sum += delta * delta;
+                }
+                return sum;
+            };
+            for (const auto& r : regions)
+                if (std::ranges::none_of(regions, [&](const Region& other) {
+                        return other.low[depth_axis] == r.low[depth_axis] && other.high[depth_axis] == r.high[depth_axis] &&
+                               level(other) < level(r);
+                    })) result.set(r.slot);
+            return result;
+        }
         Line line;
         fill(line, point, work);
-        Field::Slots result;
         for (const auto& entry : line.best) {
             if (entry.tied) return {};
             result.set(regions[entry.region].slot);

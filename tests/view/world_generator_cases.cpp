@@ -34,6 +34,7 @@ struct World {
     const VersionBundle& bundle;
     DensityPack pack, joined;
     data::DataPacks data;
+    gameplay::Terrain::Handle terrain;
     gameplay::WorldGenerator::Handle service;
     explicit World(std::string_view release, bool sockets = false, std::uint64_t seed = jigsaw::seed,
                    void (*more)(DensityPack&, const VersionBundle&) = nullptr)
@@ -67,7 +68,7 @@ struct World {
                   return key.empty() || registry::find_block(bundle.schema.content_release, key).has_value();
               }).value();
           }()) {
-        const auto terrain = server::read_spatial_preset(bundle, data, "lab:hollow", seed, true,
+        terrain = server::read_spatial_preset(bundle, data, "lab:hollow", seed, true,
                                                          gameplay::ClimateTies::column, true).value();
         service = server::world_generator(bundle, data, terrain, seed);
     }
@@ -268,6 +269,57 @@ CIRCUIT_TEST("a placed jigsaw picks the piece and the turn that official servers
             }
         }
     }
+}
+
+// One set of three structures: one for each biome and one for both.
+void mixed(DensityPack& pack, const VersionBundle& bundle) {
+    jigsaw::write(pack, bundle);
+    const auto frame = pack.files.at(jigsaw::frame);
+    const auto info = pack.files.at("pack.mcmeta");
+    pack.files.clear();
+    pack.files["pack.mcmeta"] = info;
+    for (const auto& [key, biomes] : {std::pair<std::string, std::string>{"green", R"("minecraft:plains")"},
+             {"sandy", R"("minecraft:desert")"}, {"either", R"(["minecraft:plains","minecraft:desert"])"}}) {
+        const auto file = "data/lab/worldgen/structure/" + key + ".json";
+        pack.files[file] = frame;
+        pack.replace(file, R"("minecraft:plains")", biomes);
+    }
+    pack.files["data/lab/worldgen/structure_set/mixed.json"] = R"({"structures":[{"structure":"lab:green","weight":3},
+        {"structure":"lab:either","weight":2},{"structure":"lab:sandy","weight":3}],
+        "placement":{"type":"minecraft:random_spread","spacing":3,"separation":1,"salt":7}})";
+    pack.save();
+}
+
+CIRCUIT_TEST("a search for some members of a set agrees with the start that generation chooses") {
+    const World world("java-1.21.8", false, jigsaw::seed, mixed);
+    const auto program = world.terrain->structures();
+    const auto sets = program->layout().sets();
+    const auto set = std::ranges::find(sets, "lab:mixed", &gameplay::StructureSet::name);
+    require(set != sets.end() && set->members.size() == 3, "the set");
+    const auto index = static_cast<std::size_t>(set - sets.begin());
+    std::map<std::string, int> wins;
+    for (int x = -20; x <= 20; ++x) for (int z = -20; z <= 20; ++z) {
+        const auto site = set->candidate(jigsaw::seed, {x * 3, z * 3}).value();
+        const auto all = program->predict(site).value();
+        std::optional<std::string> winner;
+        for (const auto& member : set->members) if (std::ranges::contains(all, member.name)) {
+            require(!winner, "one start of a set");
+            winner = member.name;
+        }
+        require(winner.has_value(), "one member fits every biome");
+        ++wins[*winner];
+        for (unsigned mask = 0; mask < 8; ++mask) {
+            const auto wanted = [&](std::string_view name) {
+                for (unsigned i = 0; i < 3; ++i) if (set->members[i].name == name) return bool(mask >> i & 1);
+                return false;
+            };
+            const auto found = program->predict_member(site, index, wanted).value();
+            require(found == (wanted(*winner) ? winner : std::nullopt), "the same start for every choice of members");
+        }
+        require(!program->predict_member({site.x + 1, site.z}, index, [](std::string_view) { return true; }).value() ||
+                program->layout().selected(index, {site.x + 1, site.z}), "nothing beside a site");
+    }
+    require(wins["lab:green"] > 300 && wins["lab:either"] > 300 && wins["lab:sandy"] > 300, "each member wins somewhere");
 }
 } // namespace
 } // namespace circuit::test
