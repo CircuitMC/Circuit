@@ -162,6 +162,7 @@ void wind_contact(RuleContext& ctx, const Entity& source, const std::optional<pr
         if (wall->axis == 0) center.x -= std::copysign(separation, v.x);
         else if (wall->axis == 1) center.y -= std::copysign(separation, v.y);
         else center.z -= std::copysign(separation, v.z);
+        if (!wall->border) pottery::shatter(ctx, wall->block);
     }
     wind_pressure(ctx, source, center);
 }

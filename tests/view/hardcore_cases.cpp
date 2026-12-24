@@ -15,18 +15,20 @@ struct Hard {
     net::ConnId id{};
     std::size_t read{};
 
-    Hard(const char* version, bool hardcore)
+    Hard(const char* version, bool hardcore, const WorldBorder& border = {})
         : bundle(**BundleRegistry::select_for_replay(version, portal_rules)), sessions(bundle, [&] {
               view::Sessions::Config config{2, 2, 1, 64, 1000, start};
               config.allow_local_commands = true;
               config.difficulty = 3;
               config.hardcore = hardcore;
+              config.motd = ""; // the packets of a real server
               return config;
           }(), queue), wire(bundle.protocol) {
         WorldDump initial{};
         initial.next_entity_id = 1;
         initial.entity_namespace = ns;
         initial.difficulty = 3;
+        initial.border = border;
         runtime::EngineOptions options;
         options.overworld_floor_y = -1;
         engine = runtime::server_engine_factory()(bundle, 7, options, &initial);
@@ -79,6 +81,17 @@ CIRCUIT_TEST("the login packet names a hardcore world") {
             (void)fields.i32().value();
             require(fields.boolean().value() == hardcore, "the flag after the entity number");
         }
+}
+
+CIRCUIT_TEST("the world border arrives with the login") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        WorldBorder border;
+        border.x = 3.5;
+        border.rest(50);
+        border.warning_blocks = 7;
+        Hard h(version, false, border);
+        require(h.packets("initialize_border") == std::vector<Bytes>{h.wire.initialize_border(border)}, "as the world has it");
+    }
 }
 
 CIRCUIT_TEST("a hardcore world confirms another difficulty and stays hard") {

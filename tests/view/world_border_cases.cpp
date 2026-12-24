@@ -17,8 +17,6 @@ struct Fence : Host {
             kinds.push_back(packet(name));
         join();
         tick();
-        const auto first = selected(kinds);
-        require(std::ranges::count(first, wire.initialize_border()) == 1, "the default border on login");
         tick();
         selected({});
     }
