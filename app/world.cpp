@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../src/server/block_interpreter.hpp"
+#include "../src/server/editor_data.hpp"
 #include "../src/server/world_generator.hpp"
 #include "world.hpp"
 #include "../src/server/anvil_experiment.hpp"
@@ -703,6 +704,9 @@ runtime::EngineOptions World::options() const {
     if (!generator_ && data_->packs && bundle_.rules->id == portal_rules)
         generator_ = server::world_generator(bundle_, *data_->packs, terrain_, config_.seed);
     result.generator = generator_;
+    if (!template_host_ && bundle_.rules->id == portal_rules)
+        template_host_ = server::template_host(bundle_, data_->packs ? &*data_->packs : nullptr, data_->components, data_->game);
+    result.templates = template_host_;
     result.flat_tree = flat_tree_;
     result.structure_programs = programs_;
     result.native_plains_habitat = config_.passive_spawning.value_or(false);
@@ -1460,6 +1464,30 @@ World::AppliedCommands World::apply_staged(std::uint64_t next_ticket, bool froze
     return AppliedCommands{std::move(input.commands), std::move(receipt)};
 }
 
+contracts::editor::TemplateHandle World::template_file(std::string_view name) const {
+    if (config_.world.empty()) return nullptr;
+    auto found = server::find_template_file(bundle_, config_.world, name);
+    if (found) return *found;
+    std::cerr << "Structure " << name << " was not read (" << found.error() << ")\n";
+    return nullptr;
+}
+
+// A structure block that a player saved writes a file, one that redstone
+// saved does not. The world itself keeps both.
+void World::keep_templates() {
+    if (config_.world.empty()) return;
+    for (const auto& e : engine_->events()) {
+        if (e.key.phase != contracts::Phase::commands) break;
+        if (e.kind != contracts::TraceKind::editor_answer || e.a != std::to_underlying(contracts::editor::Answer::save_success)) continue;
+        const auto cell = engine_->block_entity(e.dimension, e.pos);
+        const auto* fields = cell && *cell ? (**cell).editor.structure() : nullptr;
+        const auto value = fields ? engine_->structure_templates().find(fields->name) : nullptr;
+        if (!value) continue;
+        if (const auto ok = server::store_template_file(bundle_, config_.world, fields->name, *value); !ok)
+            std::cerr << "Structure " << fields->name << " was not written (" << ok.error() << ")\n";
+    }
+}
+
 void World::advance() {
     if (prepared_) throw std::logic_error("world awaiting startup");
     if (stopped_) throw std::logic_error("cannot advance a stopped world");
@@ -1501,6 +1529,7 @@ void World::advance() {
         require(directory_->append(input, has_open_tick() || input.tick % config_.sync == 0));
     }
     engine_->advance(input.commands);
+    keep_templates();
     baseline_.reset();
     committed_ = 0;
     deferred_ = false;
