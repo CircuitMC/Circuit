@@ -68,7 +68,8 @@ CIRCUIT_TEST("tellraw respects command availability and rejects missing argument
             h.sessions.process(h.network, h.out, *h.engine);
             h.out.flush();
             const auto frames = h.selected({h.packet("system_chat")});
-            require(frames.size() == (scenario == 0 ? 12u : scenario == 1 ? 10u : 0u),
+            // 1.21.4 does not know click_event and shows the text (text-1.21.4.txt).
+            require(frames.size() == (scenario == 0 ? 12u : scenario == 1 ? (version == std::string_view("java-1.21.8") ? 10u : 9u) : 0u),
                     "rejections respect authorization, syntax and target resolution");
             const auto ok = h.wire.system_chat(Tag::string("ok"));
             for (std::size_t i = 0; i < frames.size(); ++i)

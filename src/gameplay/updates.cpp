@@ -260,19 +260,27 @@ void set_block_quiet(RuleContext& ctx, BlockPos pos, BlockState next) {
     shape_updates(ctx, pos, prev, next);
 }
 
-void destroy_block(RuleContext& ctx, BlockPos pos) {
+namespace {
+void destroy(RuleContext& ctx, BlockPos pos, void (*drop)(RuleContext&, BlockPos, BlockState)) {
     const auto s = ctx.block(pos);
     if (s.is_air() || s.is_unloaded()) return;
     if (ctx.bundle().rules->id == contracts::portal_rules && vibration::shrieker(s))
         shriek::removed(ctx, pos, s, true);
     // Drops first, then the block goes with full updates, leaving its water
     // when waterlogged.
-    drop_items(ctx, pos, s);
+    drop(ctx, pos, s);
     // Sea grass and kelp stand in water that they leave too (attached_support,
     // bamboo_support).
     const bool wet = waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s));
     set_block(ctx, pos, wet ? blocks::water_source() : blocks::air());
 }
+} // namespace
+
+void destroy_block(RuleContext& ctx, BlockPos pos) {
+    destroy(ctx, pos, [](RuleContext& level, BlockPos at, BlockState s) { drop_items(level, at, s); });
+}
+
+void destroy_by_command(RuleContext& ctx, BlockPos pos) { destroy(ctx, pos, drop_without_tool); }
 
 bool head_has_base(RuleContext& ctx, BlockPos pos, BlockState head) {
     const auto base = ctx.block(pos.relative(contracts::opposite(head.facing())));

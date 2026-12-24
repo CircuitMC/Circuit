@@ -264,6 +264,9 @@ std::expected<Write, CommandError> boss_write(bool permitted, int protocol, std:
         const auto* end = args.data() + args.size();
         const auto [next, error] = std::from_chars(args.data(), end, number);
         if (error != std::errc{} || next != end) return reject(cursor);
+        if (const auto low = option == "max" ? 1 : 0; number < low) {
+            return std::unexpected(CommandError{numeric_arguments("argument.integer.low", {low, number}, protocol == 772), cursor});
+        }
         if (option == "max") return finish(Write::Maximum{number});
         return finish(Write::Value{number});
     }

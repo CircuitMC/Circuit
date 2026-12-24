@@ -99,9 +99,14 @@ public:
     [[nodiscard]] static std::expected<Handle, std::string> with_forest(
         const contracts::VersionBundle& bundle, Handle ground, std::span<const TreeLayer> layers);
 
+    // A turn the generator leaves in the tick list of a new column.
     struct FluidUpdate {
         contracts::BlockPos pos;
         BlockState state;
+        // Game ticks after installation. Absent, a fluid waits as long as
+        // after an ordinary update of its cell.
+        std::optional<std::uint8_t> delay{};
+        bool block{}; // a turn of the block itself instead of its fluid
         bool operator==(const FluidUpdate&) const = default;
     };
     using FluidUpdates = std::vector<FluidUpdate>;

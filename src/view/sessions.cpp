@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "command_echo.hpp"
 #include "../server/access.hpp"
 #include "../server/access_command.hpp"
 #include <circuit/gameplay/shifted_shapes.hpp>
@@ -1216,6 +1217,9 @@ void Sessions::player_receipts(const runtime::Engine& engine, net::Outbox& out, 
                 else if (notice.kind == PlayerNotice::Kind::spawnpoint && notice.rejected)
                     out.send(notice.sender, wire_.system_chat(
                         protocol::nbt::colored_text("Could not set all personal spawn points.", "red")));
+                else if (notice.kind == PlayerNotice::Kind::item && notice.applied)
+                    // An advancement for the item is announced first.
+                    late_lines_.push_back({notice.sender, std::move(notice.reply)});
                 else if (notice.kind == PlayerNotice::Kind::kill || notice.applied)
                     out.send(notice.sender, notice.reply);
                 else if (notice.kind == PlayerNotice::Kind::points)
@@ -1276,12 +1280,12 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
     }
     if (wire_.is_completion(packet->id)) {
         const bool attributes = engine && config_.command_help && attribute_commands(*config_.command_help);
-        if (!scores_ && !attributes) return;
         auto request = wire_.read_completion(fields);
         if (!request) return malformed();
-        if (attributes && (request->text.starts_with("/attribute ") || request->text.starts_with("attribute ")))
-            return attribute_matches(p, *request, *engine, out);
-        if (scores_) complete_command(event.from, *request, out);
+        if (attributes && (request->text.starts_with("/attribute ") || request->text.starts_with("attribute ")) &&
+            attribute_matches(p, *request, *engine, out)) return;
+        // Earlier rules and recorded projections have no such channel.
+        if (scores_) complete_command(event.from, *request, engine, out);
         return;
     }
     auto& turn = clients_.at(event.from);
@@ -1347,7 +1351,10 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
     if (const auto* command = std::get_if<server::intent::Command>(&intent); command && config_.access) {
         const std::string_view text = command->text;
         const auto root = text.substr(0, text.find(' '));
-        if (server::access::manages(root)) return admin_command(&p, text, out);
+        if (server::access::manages(root)) {
+            auto told = echo(p.id, out);
+            return admin_command(&p, text, told);
+        }
         if (config_.control_request && (root == "tick" || root == "stop" || root == "save-all" ||
             root == "save-off" || root == "save-on")) {
             const bool authorized = can_control(p.id, root);
@@ -1399,6 +1406,7 @@ std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispa
 }
 
 void Sessions::pulse(net::Outbox& out) {
+    finish_profile(out);
     if (config_.access && config_.access->entries().idle_minutes > 0) {
         const auto limit = config_.access->entries().idle_minutes;
         std::vector<ConnId> idle;
@@ -1429,6 +1437,7 @@ void Sessions::pulse(net::Outbox& out) {
 }
 
 void Sessions::prepare_tick() {
+    ++advanced_;
     for (auto& [_, p] : players_) {
         if (!p.presence_dirty || !commands_.can_admit(1)) continue;
         submit(commands_, p.dimension, {PlayerPresence{key(p), p.position, p.profile.game_mode == 3, true, p.held}});

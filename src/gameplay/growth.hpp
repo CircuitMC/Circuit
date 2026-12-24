@@ -8,7 +8,6 @@
 // whether the block is one of these, so that the shared dispatch asks once
 // and goes on otherwise.
 #include "internal.hpp"
-#include <circuit/gameplay/growth.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -68,11 +67,10 @@ bool too_dark(RuleContext& ctx, BlockPos pos, BlockState s);
 // ---- pale_carpet.cpp ----
 void carpet_shape_update(RuleContext& ctx, BlockPos pos, BlockState s);
 // ---- trees.cpp ----
-// Makes a configured feature at `pos` from the level's random and puts its
-// blocks in the world; false when it finds no room (or, by its id, when the
-// data packs lack it).
-bool grow_feature(RuleContext& ctx, const Growth& grow, BlockPos pos);
-bool grow_named(RuleContext& ctx, std::string_view id, BlockPos pos);
+// Makes the configured feature `id` (without its namespace) at `pos` from the
+// level's random and puts its blocks in the world; false when it finds no
+// room, reaches a column that is not loaded, or the world has no generator.
+bool grow_feature(RuleContext& ctx, std::string_view id, BlockPos pos);
 void grow_tree(RuleContext& ctx, BlockPos pos, BlockState s);
 bool fungus(BlockState s);
 std::optional<bool> fungus_bone_meal(RuleContext& ctx, BlockPos pos, BlockState s);

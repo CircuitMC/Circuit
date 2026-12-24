@@ -155,6 +155,7 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
 StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t world_seed,
                          const EngineOptions& options, const WorldDump* initial)
     : RuleContext(bundle, options.data.get()), store_number(options.store_number), block_interpreter(options.block_interpreter),
+      world_generator(options.generator),
       structure_programs(options.structure_programs),
       live_columns(options.chunk_lifecycle == ChunkLifecycle::live), spatial(options.terrain),
       void_start_platform(options.void_start_platform),
@@ -249,6 +250,7 @@ void StrictWorld::restore(const WorldDump& state) {
     if (state.spawn_monsters && !extended_players) invalid("monster spawning requires v15");
     if (state.traders != gameplay::TraderSchedule{} && (!state.traders.valid() || !extended_players))
         invalid("invalid wandering trader schedule");
+    if (!state.schedule.empty() && !extended_players) invalid("scheduled functions require v15");
     if (state.insomnia_delay && (!state.spawn_monsters || state.insomnia_delay > 2380)) invalid("invalid insomnia countdown");
     if (state.patrol_delay && (!state.spawn_monsters || state.patrol_delay > 13199)) invalid("invalid patrol countdown");
     if (!state.raids.empty() && (!extended_players || !state.raids.valid())) invalid("invalid raid state");
@@ -257,6 +259,9 @@ void StrictWorld::restore(const WorldDump& state) {
     if (state.end_fight && (!extended_players || !state.end_fight->valid())) invalid("End fight");
     if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id), extended_players, extended_players,
                                  extended_players)) invalid("player avatar");
+    if (!extended_players)
+        for (const auto& row : state.players)
+            if (row.avatar && !row.avatar->labels.values().empty()) invalid("command tags require v15");
     if (bundle().protocol != 772)
         for (const auto& row : state.players)
             if (row.avatar && row.avatar->locator.read().active()) invalid("unsupported locator");
@@ -301,6 +306,7 @@ void StrictWorld::restore(const WorldDump& state) {
     header.default_game_mode = state.default_game_mode;
     header.spawn_monsters = state.spawn_monsters;
     header.traders = state.traders;
+    header.schedule = state.schedule;
     header.insomnia_delay = state.insomnia_delay;
     header.patrol_delay = state.patrol_delay;
     header.raids = state.raids;
@@ -328,6 +334,7 @@ void StrictWorld::restore(const WorldDump& state) {
             validate_entity(e, shape, state);
             if (!e.supports_leash(bundle(), shape)) invalid("unsupported leash");
             if (!e.supports_locator(bundle())) invalid("unsupported locator");
+            if (!e.labels.values().empty() && !extended_players) invalid("command tags require v15");
             if (!e.supports_animal_variant(bundle()) || !e.supports_animal_attacker(bundle()) ||
                 !e.supports_animal_effect_profile(bundle()) || !e.supports_animal_traits(bundle()) ||
                 !e.supports_animal_name(bundle()) ||

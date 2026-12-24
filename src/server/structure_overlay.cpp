@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "structure_overlay.hpp"
+#include "generation_guard.hpp"
 #include "structure_hut.hpp"
 #include <circuit/gameplay/world_types.hpp>
 #include <mutex>
@@ -29,7 +30,7 @@ class Projection {
     StructureEdits render_;
     int bottom_;
     mutable std::mutex lock_;
-    mutable std::array<Slot, 32> memo_{};
+    mutable std::array<Slot, 1024> memo_{};
 public:
     Projection(std::span<const BlockState> palette, StructureEdits render, int bottom)
         : render_(std::move(render)), bottom_(bottom) {
@@ -37,7 +38,7 @@ public:
             slots_.emplace(palette[i].raw(), static_cast<Terrain::MaterialId>(i));
     }
     std::shared_ptr<const Row> row(ChunkPos pos) const {
-        auto& slot = memo_[(pos.x & 7) + (pos.z & 3) * 8];
+        auto& slot = memo_[static_cast<std::size_t>((pos.x & 31) + (pos.z & 31) * 32)];
         {
             const std::lock_guard lock(lock_);
             if (slot.edits && slot.key == pos) return slot.edits;
@@ -107,7 +108,7 @@ Terrain::Handle overlay_structures(const contracts::VersionBundle& version, Terr
             objects.erase(contracts::BlockPos{origin.x + change.cell % 16, origin.y + change.cell / 256,
                                               origin.z + change.cell / 16 % 16});
     };
-    return Terrain::with_features(version, std::move(ground), std::move(palette), std::move(sample),
+    return guarded_features(version, std::move(ground), std::move(palette), std::move(sample),
                                   {}, std::move(replace), std::move(residents));
 }
 } // namespace circuit::server

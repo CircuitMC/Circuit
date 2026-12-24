@@ -120,4 +120,35 @@ CIRCUIT_TEST("monster spawning keeps elapsed time at exactly 32 blocks and durin
         }
     }
 }
+
+CIRCUIT_TEST("each kind advances its idle clock as on the official servers") {
+    // Recordings despawnC to despawnG: with 3 per turn the first of 100 mobs
+    // left after 200 ticks, with 2 after 300 and with 1 after 600.
+    using enum EntityKind;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        DespawnWorld world(**BundleRegistry::select_for_replay(game, portal_rules));
+        const auto steps = [&](EntityKind kind, bool frozen, bool lit) {
+            Entity actor{kind};
+            actor.position = {.5, -60., .5};
+            actor.seeded = true;
+            world.lamps = lit ? 15 : 0;
+            world.sunlight = world.darken = 0;
+            circuit::gameplay::detail::HostileProfile profile{};
+            profile.no_ai = frozen;
+            require(circuit::gameplay::detail::sense_hostile(world, actor, profile), "not yet due");
+            const auto& activity = actor.undead_family() ? actor.undead().activity : actor.hostile_mob().activity;
+            return static_cast<int>(activity.idle_ticks);
+        };
+        for (auto kind : {witch, pillager, vindicator, evoker, illusioner, ravager, vex, blaze})
+            require(steps(kind, false, false) == 3 && steps(kind, true, false) == 2 && steps(kind, false, true) == 3 &&
+                    steps(kind, true, true) == 2, std::format("{} always hurries", circuit::gameplay::entity_kind_name(kind)));
+        for (auto kind : {bat, squid, glow_squid, dolphin, axolotl, ghast, slime, magma_cube, hoglin})
+            require(steps(kind, false, false) == 1 && steps(kind, false, true) == 1,
+                    std::format("{} ignores the light", circuit::gameplay::entity_kind_name(kind)));
+        for (auto kind : {husk, enderman, creeper, spider, silverfish, breeze, guardian, elder_guardian, piglin, zoglin, creaking})
+            require(steps(kind, false, false) == 1 && steps(kind, false, true) == 3 && steps(kind, true, true) == 2 &&
+                    !steps(kind, true, false),
+                    std::format("{} hurries in the light", circuit::gameplay::entity_kind_name(kind)));
+    }
+}
 } // namespace

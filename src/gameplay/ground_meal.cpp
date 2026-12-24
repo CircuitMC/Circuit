@@ -60,7 +60,11 @@ void flower(RuleContext& ctx, BlockPos cell) {
     if (it == ctx.data()->flowers.end() || it->second.empty()) return;
     const bool picks = ctx.bundle().schema.content_release != "1.21.4";
     const auto index = picks ? ctx.random_int(static_cast<int>(it->second.size())) : 0;
-    (void)grow_feature(ctx, *it->second[static_cast<std::size_t>(index)], cell);
+    const auto& grow = *it->second[static_cast<std::size_t>(index)];
+    const auto made = ctx.random_draws([&](LevelRandom& random) { return grow(cell, [&](BlockPos p) { return at(ctx, p); }, random); });
+    if (!made) return;
+    for (const auto& b : *made)
+        if (!at(ctx, b.pos).is_unloaded() && ctx.world().contains_y(b.pos.y)) set_block_quiet(ctx, b.pos, b.state);
 }
 
 // What a try under a warm ocean plants in `cell` when not sea grass; nothing
@@ -105,18 +109,18 @@ std::optional<bool> ground_bone_meal(RuleContext& ctx, BlockPos pos, BlockState 
     if (n == "grass_block") return grass(ctx, pos);
     if (n == "moss_block" || n == "pale_moss_block") {
         if (!at(ctx, above).is_air()) return false;
-        (void)grow_named(ctx, n == "moss_block" ? "moss_patch_bonemeal" : "pale_moss_patch_bonemeal", above);
+        (void)grow_feature(ctx, n == "moss_block" ? "moss_patch_bonemeal" : "pale_moss_patch_bonemeal", above);
         return true;
     }
     if (n == "crimson_nylium" || n == "warped_nylium") {
         if (!at(ctx, above).is_air()) return false;
         if (n == "crimson_nylium") {
-            (void)grow_named(ctx, "crimson_forest_vegetation_bonemeal", above);
+            (void)grow_feature(ctx, "crimson_forest_vegetation_bonemeal", above);
             return true;
         }
-        (void)grow_named(ctx, "warped_forest_vegetation_bonemeal", above);
-        (void)grow_named(ctx, "nether_sprouts_bonemeal", above);
-        if (ctx.random_int(8) == 0) (void)grow_named(ctx, "twisting_vines_bonemeal", above);
+        (void)grow_feature(ctx, "warped_forest_vegetation_bonemeal", above);
+        (void)grow_feature(ctx, "nether_sprouts_bonemeal", above);
+        if (ctx.random_int(8) == 0) (void)grow_feature(ctx, "twisting_vines_bonemeal", above);
         return true;
     }
     return std::nullopt;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "passive_spawn.hpp"
 #include "creeper.hpp"
+#include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include "mob_spawner.hpp"
 #include "monster_habitat.hpp"
@@ -196,9 +197,9 @@ void place_passive(RuleContext& ctx, SpawnSite site, bool cage) {
     Entity body{animal_kind(site.species).value()};
     body.position = site.feet;
     auto& p = body.animal();
-    if (body.kind == EntityKind::cow)
-        p.activity.origin = cage ? BreedOrigin::cage_cow : BreedOrigin::wild_cow;
-    else p.activity.origin = cage ? BreedOrigin::cage_flock : BreedOrigin::wild_flock;
+    const bool cow = body.kind == EntityKind::cow;
+    p.activity.origin = cage ? local_origin(body.kind, ctx.dimension(), cow ? BreedOrigin::cage_cow : BreedOrigin::cage_flock)
+                             : cow ? BreedOrigin::wild_cow : BreedOrigin::wild_flock;
     if (!cage && site.species != Species::sheep && ctx.bundle().protocol == 772)
         p.variant = climate_variant(ctx.biome_at(contracts::block_of(site.feet)));
     p.activity.yaw = 360.F * ctx.random_float();
@@ -303,8 +304,7 @@ static void cycle(RuleContext& ctx, BlockPos pos, contracts::PassiveSpawner& cag
 }
 
 void tick_spawner(RuleContext& ctx, BlockPos pos) {
-    if (ctx.dimension() != contracts::DimensionId::overworld || ctx.bundle().rules->id != contracts::portal_rules ||
-        !ctx.final_ids()) return;
+    if (ctx.bundle().rules->id != contracts::portal_rules || !ctx.final_ids()) return;
     const auto* current = ctx.peek_block_entity(pos);
     if (!current || !current->spawner) return;
     const Vec3 center{pos.x + .5, pos.y + .5, pos.z + .5};

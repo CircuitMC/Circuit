@@ -221,15 +221,22 @@ bool ChunkView::implicit_light(const runtime::Engine& engine, const ColumnSnapsh
     return true;
 }
 
-protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& encoding, bool omit_light) const {
-    const auto shape = bundle_.shape(column.key.dimension);
-    const bool modern = bundle_.protocol >= 770;
-    Heightmaps maps;
-    Writer data;
+struct ChunkView::Biomes {
     gameplay::BiomeField::Cells generated;
     std::span<const std::uint8_t> cells;
     std::vector<std::int32_t> saved;
     std::span<const std::int32_t> palette;
+    void write(Writer& out, std::size_t s, std::int32_t count, bool prefixed) const {
+        std::array<std::int32_t, 64> ids;
+        if (cells.empty()) ids.fill(palette.front());
+        else for (std::size_t i = 0; i < ids.size(); ++i) ids[i] = palette[cells[s * 64 + i]];
+        server::encode_biomes(out, ids, count, prefixed);
+    }
+};
+
+// The result borrows the saved cells of the column.
+void ChunkView::biomes(const ColumnSnapshot& column, Biomes& found) const {
+    auto& [generated, cells, saved, palette] = found;
     if (column.biomes) {
         if (!column.biomes.accepts(column.key.dimension)) throw std::invalid_argument("view: wrong saved biome dimension");
         for (const auto& name : column.biomes.palette()) {
@@ -246,12 +253,30 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
     }
     if (!palette.empty() && (palette.size() != 1 || !cells.empty()) && cells.size() != column.sections.size() * 64)
         throw std::invalid_argument("view: biome height mismatch");
-    const auto write_biomes = [&](std::size_t s) {
-        std::array<std::int32_t, 64> ids;
-        if (cells.empty()) ids.fill(palette.front());
-        else for (std::size_t i = 0; i < ids.size(); ++i) ids[i] = palette[cells[s * 64 + i]];
-        server::encode_biomes(data, ids, biome_count_, !modern);
-    };
+}
+
+std::optional<protocol::Bytes> ChunkView::biome_update(const runtime::Engine& engine, contracts::ChunkKey key) const {
+    const auto column = read(engine, key);
+    if (!column || !column->biomes) return {};
+    Biomes found;
+    biomes(*column, found);
+    Writer data;
+    for (std::size_t s = 0; s < column->sections.size(); ++s) found.write(data, s, biome_count_, bundle_.protocol < 770);
+    Writer out;
+    wire_.begin_biomes(out);
+    out.varint(1).i32(key.pos.z).i32(key.pos.x).prefixed_bytes(data.bytes());
+    return out.take();
+}
+
+protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& encoding, bool omit_light) const {
+    const auto shape = bundle_.shape(column.key.dimension);
+    const bool modern = bundle_.protocol >= 770;
+    Heightmaps maps;
+    Writer data;
+    Biomes found;
+    biomes(column, found);
+    const auto& palette = found.palette;
+    const auto write_biomes = [&](std::size_t s) { found.write(data, s, biome_count_, !modern); };
     for (std::size_t s = 0; s < column.sections.size(); ++s) {
         const auto& blocks = column.sections[s];
         if (!blocks) {
@@ -292,76 +317,72 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
     // A new watcher receives the current block entity in the column,
     // without an extra incremental update or a replay of earlier effects.
     if (bundle_.rules && contracts::has_player_rules(bundle_.rules->id) && !column.block_entities.empty()) {
-        std::map<contracts::BlockPos, protocol::nbt::Tag> banners;
-        if (current_v15_) for (const auto& [pos, block] : column.block_entities) {
-            if (block.saved.empty()) continue;
-            if (auto flag = server::banners::data(block.saved, wire_.protocol())) banners.emplace(pos, std::move(*flag));
-        }
-        const auto count = std::ranges::count_if(column.block_entities, [&](const auto& entry) {
-            return banners.contains(entry.first) || entry.second.kind == gameplay::BlockType::beacon || (current_v15_ && (entry.second.spawner || entry.second.pot_sherds ||
-                entry.second.campfire || entry.second.sign || entry.second.conduit || entry.second.gateway || entry.second.trial || entry.second.treasure));
-        });
-        out.varint(static_cast<std::int32_t>(count));
+        // One large banner or sign, or many of them, must not make the column
+        // too large to send: a client would then never receive it. What does
+        // not fit is sent without its data.
+        Writer entries;
+        std::int32_t count = 0;
+        const auto add = [&](contracts::BlockPos pos, std::int32_t type, const protocol::nbt::Tag& tag) {
+            Writer data;
+            server::write_client_data(data, tag);
+            entries.u8(static_cast<std::uint8_t>(((pos.x & 15) << 4) | (pos.z & 15)))
+                .i16(static_cast<std::int16_t>(pos.y)).varint(type);
+            if (entries.bytes().size() + data.bytes().size() <= server::max_column_client_data) entries.raw(data.bytes());
+            else protocol::nbt::write_network(entries, protocol::nbt::Tag::compound());
+            ++count;
+        };
+        const auto empty = [] { return protocol::nbt::Tag::compound(); };
         for (const auto& [pos, block] : column.block_entities) {
-            if (const auto it = banners.find(pos); it != banners.end()) {
-                out.u8(static_cast<std::uint8_t>(((pos.x & 15) << 4) | (pos.z & 15)))
-                   .i16(static_cast<std::int16_t>(pos.y)).varint(20);
-                protocol::nbt::write_network(out, it->second);
-                continue;
+            if (current_v15_) {
+                if (!block.saved.empty()) {
+                    if (const auto flag = server::banners::data(block.saved, wire_.protocol())) {
+                        add(pos, 20, *flag);
+                        continue;
+                    }
+                }
+                if (block.treasure) {
+                    add(pos, 40, excavation_data(block.treasure, wire_).value_or(empty()));
+                    continue;
+                }
+                if (block.trial) {
+                    const auto index = static_cast<std::size_t>((pos.y - column.min_y) / 16);
+                    const auto& section = column.sections.at(index);
+                    if (!section) throw std::logic_error("missing trial section");
+                    const auto state = section->at(contracts::section_local_index(pos));
+                    add(pos, block.trial.spawner() ? 43 : 44, trial_data(block.trial, state, wire_));
+                    continue;
+                }
+                if (block.conduit) {
+                    add(pos, 26, server::conduit_data(*block.conduit, wire_.protocol()));
+                    continue;
+                }
+                if (block.gateway) {
+                    add(pos, 22, server::gateway_data(*block.gateway, wire_.protocol()));
+                    continue;
+                }
+                if (block.sign) {
+                    add(pos, block.sign->hanging ? 8 : 7, server::sign_data(*block.sign, wire_.protocol()));
+                    continue;
+                }
+                if (block.campfire) {
+                    add(pos, 33, campfire_data(block.slots, wire_).value_or(empty()));
+                    continue;
+                }
+                if (block.pot_sherds) {
+                    add(pos, 41, pot_data(block, wire_).value_or(empty()));
+                    continue;
+                }
+                if (block.spawner) {
+                    add(pos, 9, spawner_data(*block.spawner));
+                    continue;
+                }
             }
-            const bool cage = current_v15_ && block.spawner;
-            const bool decorated = current_v15_ && block.pot_sherds;
-            const bool campfire = current_v15_ && block.campfire;
-            const bool sign = current_v15_ && block.sign;
-            const bool core = current_v15_ && block.conduit;
-            const bool gateway = current_v15_ && block.gateway;
-            if (current_v15_ && block.treasure) {
-                out.u8(static_cast<std::uint8_t>(((pos.x & 15) << 4) | (pos.z & 15)))
-                    .i16(static_cast<std::int16_t>(pos.y)).varint(40);
-                protocol::nbt::write_network(out, excavation_data(block.treasure, wire_).value_or(protocol::nbt::Tag::compound()));
-                continue;
-            }
-            if (current_v15_ && block.trial) {
-                const auto index = static_cast<std::size_t>((pos.y - column.min_y) / 16);
-                const auto& section = column.sections.at(index);
-                if (!section) throw std::logic_error("missing trial section");
-                const auto state = section->at(contracts::section_local_index(pos));
-                out.u8(static_cast<std::uint8_t>(((pos.x & 15) << 4) | (pos.z & 15)))
-                    .i16(static_cast<std::int16_t>(pos.y)).varint(block.trial.spawner() ? 43 : 44);
-                protocol::nbt::write_network(out, trial_data(block.trial, state, wire_));
-                continue;
-            }
-            if (!core && !gateway && !sign && !cage && !decorated && !campfire && block.kind != gameplay::BlockType::beacon) continue;
-            const auto local = static_cast<std::uint8_t>(((pos.x & 15) << 4) | (pos.z & 15));
-            out.u8(local).i16(static_cast<std::int16_t>(pos.y))
-                .varint(core ? 26 : gateway ? 22 : sign ? (block.sign->hanging ? 8 : 7) : campfire ? 33 : decorated ? 41 : cage ? 9 : 15);
-            if (core) {
-                protocol::nbt::write_network(out, server::conduit_data(*block.conduit, wire_.protocol()));
-                continue;
-            } else if (gateway) {
-                protocol::nbt::write_network(out, server::gateway_data(*block.gateway, wire_.protocol()));
-                continue;
-            }
-            if (sign) {
-                protocol::nbt::write_network(out, server::sign_data(*block.sign, wire_.protocol()));
-                continue;
-            }
-            if (campfire) {
-                protocol::nbt::write_network(out, campfire_data(block.slots, wire_).value_or(protocol::nbt::Tag::compound()));
-                continue;
-            }
-            if (decorated) {
-                protocol::nbt::write_network(out, pot_data(block, wire_).value_or(protocol::nbt::Tag::compound()));
-                continue;
-            }
-            if (cage) {
-                protocol::nbt::write_network(out, spawner_data(*block.spawner));
-                continue;
-            }
-            auto tag = protocol::nbt::Tag::compound();
+            if (block.kind != gameplay::BlockType::beacon) continue;
+            auto tag = empty();
             tag.set("Levels", protocol::nbt::Tag::int_(block.levels));
-            protocol::nbt::write_network(out, tag);
+            add(pos, 15, tag);
         }
+        out.varint(count).raw(entries.bytes());
     } else out.varint(0);
     if (omit_light) {
         // Four zero-length masks and two zero-length array lists.
@@ -399,8 +420,9 @@ std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contr
         forget(key);
         return std::nullopt;
     }
-    if (column->biomes && layout != net::RegistryLayout::standard)
-        throw std::invalid_argument("view: saved biomes require standard registries");
+    // A client that joined with the one-biome table keeps showing plains
+    // after a command changes a biome.
+    if (layout != net::RegistryLayout::standard) column->biomes = {};
     const auto* encoding = &encodings_.at(std::to_underlying(layout));
     if (layout == net::RegistryLayout::standard) {
         if (overworld_ && key.dimension == contracts::DimensionId::overworld) encoding = &*overworld_;

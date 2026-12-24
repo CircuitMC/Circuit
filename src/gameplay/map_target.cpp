@@ -46,7 +46,7 @@ std::optional<MapTarget> StructureProgram::map_target(contracts::BlockPos at, st
         const auto& set = sets[i];
         if (!set.active || !std::ranges::any_of(set.members, wanted)) continue;
         if (set.pattern == StructureSet::Pattern::concentric) {
-            for (auto pos : plan.ring_positions(i)) visit(set, pos);
+            plan.nearest_rings(i, at, [&](ChunkPos pos) { return visit(set, pos); });
         } else if (set.spacing) spread.push_back(&set);
     }
     // Spread placement visits only the perimeter of successively larger

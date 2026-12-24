@@ -35,8 +35,7 @@ void Sessions::advancement_command(const Player& p, std::string_view text, const
     const std::size_t limit = everything ? 4 : how == "only" ? 6 : 5;
     if (words.size() > limit) return wrong(limit);
 
-    const auto selected = server::select_command_audience(words[2], p.key(), command_roster(words[2]),
-                                                           selector_scores(words[2]));
+    const auto selected = this->audience(p, words[2]);
     if (selected.empty()) return fail({translated("argument.entity.notfound.player")});
     std::size_t root{};
     std::optional<std::size_t> criterion;

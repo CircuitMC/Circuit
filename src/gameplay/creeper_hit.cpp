@@ -216,8 +216,9 @@ namespace {
 bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type, std::uint32_t source,
            const Entity* projectile = nullptr, contracts::PlayerKey owner = {}, contracts::Vec3 impact = {},
            BlastImpact blast = {}) {
+    // A refused contact is over: only an impact reports it to its source.
     if (creaking::bound(target))
-        return projectile && amount > 0 && std::isfinite(amount) && creaking::recoil(ctx,target.id);
+        return !projectile || (amount > 0 && std::isfinite(amount) && creaking::recoil(ctx,target.id));
     auto body = target;
     const auto& initial = target.hostile_mob();
     const bool guarded = initial.protected_hit();
@@ -255,10 +256,11 @@ bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
                                       contact_defense(ctx.data(), target, type, source);
     // An immune environment contact needs no mutation or drop reservation.
     if (defense.immune) return !projectile;
-    if (!wound_hostile_mob(body, amount, player, bypass, armored, magical, false, defense)) return false;
+    if (!wound_hostile_mob(body, amount, player, bypass, armored, magical, false, defense)) return !projectile;
     if (body.kind == EntityKind::armadillo) {
         if (type == TraceKind::animal_lava_hurt || (type == TraceKind::animal_environment_hurt &&
-            (cause == Environment::in_fire || cause == Environment::campfire || cause == Environment::hot_floor)))
+            (cause == Environment::in_fire || cause == Environment::campfire || cause == Environment::hot_floor ||
+             cause == Environment::cactus)))
             armadillos::extinguish_alarm(body);
         else if (projectile) armadillos::startle(body);
     }

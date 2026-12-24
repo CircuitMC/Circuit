@@ -5,6 +5,7 @@
 #include <circuit/gameplay/decoration_random.hpp>
 #include <circuit/gameplay/growth.hpp>
 #include <circuit/gameplay/terrain.hpp>
+#include <circuit/gameplay/world_generator.hpp>
 #include <array>
 #include <bitset>
 #include <functional>
@@ -82,8 +83,15 @@ struct Change {
     Slot state;
     // 0 denotes a normal write, 1 a fluid update. Objects occupy
     // indices 2..4097. Structural foliage can replace a solid cell.
-    static constexpr std::uint16_t structural = UINT16_MAX;
+    // The last two leave an immediate fluid turn or a block turn.
+    static constexpr std::uint16_t structural = UINT16_MAX, spring = UINT16_MAX - 1, turn = UINT16_MAX - 2;
+    // Indices from here to `turn` name a guard of the program: the write
+    // replaces only blocks that the guard accepts, also those that a
+    // neighbouring source has put there.
+    static constexpr std::uint16_t guarded = 4098;
+    [[nodiscard]] bool guard() const { return detail >= guarded && detail < turn; }
     std::uint16_t detail{};
+    [[nodiscard]] bool object() const { return detail >= 2 && detail < 4098; }
 };
 struct Edits {
     std::array<std::vector<Change>, 9> tiles;
@@ -103,25 +111,28 @@ class Window {
         Terrain::Cells cells, initial;
         gameplay::BiomeField::Cells biomes;
         std::optional<Mask> included;
+        std::array<std::vector<int>, 2> heights; // of the initial world and ocean floor
     };
     std::array<Tile, 9> tiles_{};
     Edits changes_{};
-    int remaining_{1 << 20};
+    static constexpr int allowance = 1 << 20;
+    int remaining_{allowance};
     // A live world: cells come one by one from the caller.
-    std::function<Slot(Site)> live_;
+    std::function<Slot(Site)> live_, live_biome_;
     std::map<std::array<int, 3>, Slot> touched_;
     Slot& slot(Site site);
     int tile(Chunk pos) const;
     int cell(Site site) const;
     Terrain::Cells& column(Chunk pos, int index);
+    int surface(const Terrain::Cells& cells, int column, Surface kind) const;
 public:
     const Program& plan;
     Chunk source;
     Window(const Program& program, Chunk center) : plan(program), source(center) {}
     Window(const Program& program, Chunk center, Terrain::Cells initial);
     // `live` may extend the program's materials, whose storage must not move.
-    Window(const Program& program, Chunk center, std::function<Slot(Site)> live)
-        : live_(std::move(live)), plan(program), source(center) {}
+    Window(const Program& program, Chunk center, std::function<Slot(Site)> live, std::function<Slot(Site)> biome = {})
+        : live_(std::move(live)), live_biome_(std::move(biome)), plan(program), source(center) {}
     void consume();
     [[nodiscard]] bool inside(Site site) const;
     [[nodiscard]] Slot get(Site site);
@@ -129,11 +140,19 @@ public:
     [[nodiscard]] int top(Site site, Surface surface);
     [[nodiscard]] Slot biome(Site site);
     [[nodiscard]] bool active(const Mask& mask);
-    bool put(Site site, Slot slot, bool fluid = false);
+    bool put(Site site, Slot slot, std::uint16_t detail = 0);
     bool stamp(Site site, Slot slot);
     bool install(Site site, Slot slot, gameplay::BlockEntity value);
     void resident(gameplay::Entity actor);
     Edits finish() { return std::move(changes_); }
+    // A feature starts with a full allowance. Undo what it has done since
+    // when it cannot finish.
+    struct Mark {
+        std::array<std::size_t, 9> changes{};
+        std::size_t objects{}, residents{};
+    };
+    [[nodiscard]] Mark begin();
+    void undo(const Mark&);
 };
 
 using Predicate = std::function<bool(Window&, Site)>;
@@ -148,6 +167,7 @@ struct Entry {
     unsigned step{}, index{};
     Mask active;
     Action action;
+    std::string name{};
 };
 
 struct Program {
@@ -155,14 +175,17 @@ struct Program {
     std::uint64_t seed{};
     std::array<std::uint64_t, 2> factors{};
     contracts::WorldShape shape{};
+    contracts::WorldShape generated{}; // the blocks that the noise fills; height anchors count from its ends
     Terrain::Handle ground;
     Terrain::Handle initial; // undecorated; `ground` stands in without it
     Materials materials;
     BiomeMap biomes;
     std::int64_t hash{};
     std::vector<Entry> placements;
+    std::vector<std::function<bool(const Materials&, Slot)>> guards; // see Change::guarded
     unsigned expanded{};
-    bool springs{}, wooded_ground{}, residents{};
+    bool turns{}, wooded_ground{}, residents{};
+    bool official{}; // see GeneratorRevision
     // A source proposal is independent of the clock. Resolve time-sensitive
     // traits only on the owning column's first installation of a copy.
     void (*at_birth)(gameplay::Entity&, std::int64_t day_time){};
@@ -211,25 +234,22 @@ struct Compiler {
 // is known. Resolve every reference before installing the pass.
 [[nodiscard]] Program prepare_features(const contracts::VersionBundle&, const Terrain::Handle& ground,
                                        const BiomeMap&, std::uint64_t seed);
-// What grows in a live world from saplings, fungi, azaleas and bone meal.
-inline constexpr std::array<std::string_view, 29> grown{
-    "oak", "fancy_oak", "oak_bees_005", "fancy_oak_bees_005", "spruce", "mega_spruce", "mega_pine", "birch", "birch_bees_005",
-    "jungle_tree_no_vine", "mega_jungle_tree", "acacia", "cherry", "cherry_bees_005", "dark_oak", "pale_oak_bonemeal", "mangrove",
-    "tall_mangrove", "azalea_tree", "huge_brown_mushroom", "huge_red_mushroom", "crimson_fungus_planted", "warped_fungus_planted",
-    "moss_patch_bonemeal", "pale_moss_patch_bonemeal", "crimson_forest_vegetation_bonemeal", "warped_forest_vegetation_bonemeal",
-    "nether_sprouts_bonemeal", "twisting_vines_bonemeal"};
 // A configured feature for live growth, such as a sapling's tree. Throws
 // std::invalid_argument when the packs lack it or Circuit cannot place it.
 [[nodiscard]] gameplay::Growth compile_growth(const contracts::VersionBundle&, const data::DataPacks&,
                                               const std::string& id);
-// One plant of each feature of the type `flower` that a biome's list holds.
-[[nodiscard]] std::map<std::string, std::vector<std::shared_ptr<const gameplay::Growth>>, std::less<>> biome_flowers(
-    const contracts::VersionBundle&, const data::DataPacks&);
+// The same for any configured feature and all that it leaves. `shape` holds
+// the blocks that the generator of the level fills.
+using LiveFeature = std::function<gameplay::WorldGenerator::Result(
+    Site, const gameplay::GenerationWindow&, gameplay::LevelRandom&)>;
+[[nodiscard]] LiveFeature compile_live_feature(const contracts::VersionBundle&, const data::DataPacks&, const std::string& id,
+                                               contracts::WorldShape shape, contracts::WorldShape generated, const BiomeMap&);
 [[nodiscard]] Terrain::Handle apply_features(const contracts::VersionBundle&, Terrain::Handle, Program);
 // `cached` is `source`, the undecorated terrain, with a column cache.
 struct Undecorated { Terrain::Handle source, cached; };
 [[nodiscard]] Undecorated undecorated(Terrain::Handle);
 [[nodiscard]] Terrain::Handle decorate(const contracts::VersionBundle&, const data::DataPacks&, Terrain::Handle ground,
-                                      const Undecorated&, const BiomeMap&, const Schedule&, unsigned first, unsigned last, std::uint64_t seed);
+                                      const Undecorated&, const BiomeMap&, const Schedule&, unsigned first, unsigned last,
+                                      std::uint64_t seed, contracts::WorldShape generated);
 
 } // namespace circuit::server::features

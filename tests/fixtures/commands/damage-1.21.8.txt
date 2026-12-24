@@ -1,0 +1,229 @@
+# damage, Java 1.21.8, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
+> tp @s 0.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> gamerule naturalRegeneration false
+< {translate:"commands.gamerule.set",with:["naturalRegeneration","false"]}
+> effect give @s saturation 1 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.saturation"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":0}]}
+. 25
+> damage @s 1
+= 1 1
+< {translate:"commands.damage.success",with:[{"":1f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Health
+= 1 19
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{color:"gold",text:"19.0"},{color:"red",text:"f"}],text:""}]}
+. 11
+> damage @s 2.5 minecraft:magic
+= 1 1
+< {translate:"commands.damage.success",with:[{"":2.5f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> damage @s 2.5 minecraft:magic
+= 0 0
+< {color:"red",extra:[{translate:"commands.damage.invulnerable"}],text:""}
+> damage @s 4 minecraft:magic
+= 1 1
+< {translate:"commands.damage.success",with:[{"":4f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Health
+= 1 15
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{color:"gold",text:"15.0"},{color:"red",text:"f"}],text:""}]}
+. 25
+> damage @s 0
+= 0 0
+< {color:"red",extra:[{translate:"commands.damage.invulnerable"}],text:""}
+> damage @s 0.0 generic
+= 0 0
+< {color:"red",extra:[{translate:"commands.damage.invulnerable"}],text:""}
+. 25
+> damage @s 1 fall
+= 1 1
+< {translate:"commands.damage.success",with:[{"":1f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Health
+= 1 14
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{color:"gold",text:"14.0"},{color:"red",text:"f"}],text:""}]}
+> summon armor_stand 3.5 -60 3.5
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> tag @e[type=armor_stand,x=3.5,y=-60,z=3.5,distance=..1,limit=1] add s
+< {translate:"commands.tag.add.success.single",with:[{"":"s"},{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=5.5,y=-60,z=3.5] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> summon zombie 7.5 -60 3.5 {NoAI:1b,PersistenceRequired:1b,equipment:{head:{id:"leather_helmet",count:1}}}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie,x=7.5,y=-60,z=3.5] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon item 9.5 -60 3.5 {Item:{id:"stone",count:1},Age:-32768,PickupDelay:32767}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+> tag @n[type=item,x=9.5,y=-60,z=3.5] add i
+< {translate:"commands.tag.add.success.single",with:[{"":"i"},{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+> summon minecart 11.5 -60 3.5
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
+> tag @n[type=minecart,x=11.5,y=-60,z=3.5] add m
+< {translate:"commands.tag.add.success.single",with:[{"":"m"},{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
+> damage @e[tag=p,limit=1] 3
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+= 1 7
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+. 25
+> damage @e[tag=p,limit=1] 3 minecraft:mob_attack by @s
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+= 1 4
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"4.0"},{color:"red",text:"f"}],text:""}]}
+> data get entity @e[tag=p,limit=1] Motion
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"0.3429971753960738"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.20579830523764425"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+. 25
+> damage @e[tag=p,limit=1] 1 minecraft:player_attack by @s from @s
+= 1 1
+< {translate:"commands.damage.success",with:[{"":1f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+. 25
+> damage @e[tag=p,limit=1] 1 minecraft:arrow by @e[tag=z,limit=1] from @s
+= 1 1
+< {translate:"commands.damage.success",with:[{"":1f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"2.0"},{color:"red",text:"f"}],text:""}]}
+. 25
+> damage @e[tag=p,limit=1] 1 minecraft:explosion at 5 -60 5
+= 1 1
+< {translate:"commands.damage.success",with:[{"":1f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=p,limit=1] 1 minecraft:explosion at ~ ~ ~
+= 0 0
+< {color:"red",extra:[{translate:"commands.damage.invulnerable"}],text:""}
+. 25
+> damage @e[tag=p,limit=1] 100
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> damage @e[tag=p,limit=1] 100
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+. 25
+> damage @e[tag=p,limit=1] 1
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+- damage @e[tag=s,limit=1] 1
+= 0 0
+< {color:"red",extra:[{translate:"commands.damage.invulnerable"}],text:""}
+- damage @e[tag=s,limit=1] 5 player_attack by @s
+= 1 1
+< {translate:"commands.damage.success",with:[{"":5f},{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+. 12
+- damage @e[tag=s,limit=1] 5 player_attack by @s
+= 1 1
+< {translate:"commands.damage.success",with:[{"":5f},{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+- damage @e[tag=i,limit=1] 1
+= 1 1
+< {translate:"commands.damage.success",with:[{"":1f},{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+- damage @e[tag=i,limit=1] 10
+= 1 1
+< {translate:"commands.damage.success",with:[{"":10f},{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+- damage @e[tag=m,limit=1] 1
+= 1 1
+< {translate:"commands.damage.success",with:[{"":1f},{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
+- damage @e[tag=m,limit=1] 40
+= 1 1
+< {translate:"commands.damage.success",with:[{"":40f},{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
+> damage @e[tag=z,limit=1] 4 minecraft:generic_kill
+= 1 1
+< {translate:"commands.damage.success",with:[{"":4f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+= 1 16
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"16.0"},{color:"red",text:"f"}],text:""}]}
+. 25
+> damage @e[tag=z,limit=1] 4 minecraft:in_fire
+= 1 1
+< {translate:"commands.damage.success",with:[{"":4f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+= 1 12
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"12.16"},{color:"red",text:"f"}],text:""}]}
+. 25
+> damage @e[tag=z,limit=1] 5 minecraft:drown
+= 1 1
+< {translate:"commands.damage.success",with:[{"":5f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+. 25
+> damage @e[tag=z,limit=1] 5 minecraft:mob_attack
+= 1 1
+< {translate:"commands.damage.success",with:[{"":5f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"2.2799997"},{color:"red",text:"f"}],text:""}]}
+> gamemode creative
+< {translate:"commands.gamemode.success.self",with:[{translate:"gameMode.creative"}]}
+> damage @s 1
+= 0 0
+< {color:"red",extra:[{translate:"commands.damage.invulnerable"}],text:""}
+> damage @s 1 out_of_world
+= 1 1
+< {translate:"commands.damage.success",with:[{"":1f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> gamemode survival
+< {translate:"commands.gamemode.success.self",with:[{translate:"gameMode.survival"}]}
+> effect give @s resistance 60 4 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.resistance"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":60}]}
+> damage @s 5
+= 1 1
+< {translate:"commands.damage.success",with:[{"":5f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> effect clear @s
+< {translate:"commands.effect.clear.everything.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> effect give @s fire_resistance 60 0 true
+< {translate:"commands.effect.give.success.single",with:[{translate:"effect.minecraft.fire_resistance"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":60}]}
+. 20
+> damage @s 1 in_fire
+= 0 0
+< {color:"red",extra:[{translate:"commands.damage.invulnerable"}],text:""}
+> effect clear @s
+< {translate:"commands.effect.clear.everything.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 20
+> damage @s 1000 minecraft:fall
+= 1 1
+< {translate:"death.fell.accident.generic",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 5
+> damage nobody 1
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> damage @e[tag=nope,limit=1] 1
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> damage
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/damage"},color:"gray",extra:[{"":"damage"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> damage @s
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/damage @s"},color:"gray",extra:[{"":"damage @s"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> damage @e 1
+< {color:"red",extra:[{translate:"argument.entity.toomany"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/damage @e 1"},color:"gray",extra:[{color:"red",text:"damage @e 1",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> damage @s -1
+< {color:"red",extra:[{translate:"argument.float.low",with:[0f,-1f]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/damage @s -1"},color:"gray",extra:[{"":"damage @s "},{color:"red",text:"-1",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> damage @s 1 nope
+< {color:"red",extra:[{translate:"argument.resource.not_found",with:["minecraft:nope","minecraft:damage_type"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/damage @s 1 nope"},color:"gray",extra:[{"":"..."},{"":" @s 1 nope"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> damage @s 1 minecraft:magic by
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/damage @s 1 minecraft:magic by"},color:"gray",extra:[{"":"..."},{"":"t:magic by"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> damage @s 1 minecraft:magic at
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/damage @s 1 minecraft:magic at"},color:"gray",extra:[{"":"..."},{"":"t:magic at"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> damage @s 1 magic by @s from
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/damage @s 1 magic by @s from"},color:"gray",extra:[{"":"..."},{"":"by @s from"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> damage @e[tag=z,limit=1] 1 magic by @e[tag=nope,limit=1]
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> damage @e[tag=z,limit=1] 1 magic by @s from @e[tag=nope,limit=1]
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> damage @s x
+< {color:"red",extra:[{translate:"parsing.float.expected"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/damage @s x"},color:"gray",extra:[{"":"damage @s "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> damage @s 1e2
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/damage @s 1e2"},color:"gray",extra:[{"":"..."},{"":"amage @s 1"},{color:"red",text:"e2",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}

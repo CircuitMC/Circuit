@@ -5,6 +5,6 @@
     "java-1.21.8"
   ],
   "location": "tests/fixtures/growth_features/{1.21.4,1.21.8}/ (tree_*), checked by tests/content/growth_trace_cases.cpp with the official jars on the engine and the oracle under circuit-reference-rules-v15: every changed cell after the last tick, and the draws of each stage; external: circuit-harness 0.38.0",
-  "status": "planned",
+  "status": "passing",
   "description": "Trees grown by bone meal from every sapling, propagules and azaleas, one and four together, beside flowers and in larger patches, and huge mushrooms and fungi"
 }

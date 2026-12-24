@@ -4,6 +4,8 @@
 #include <circuit/contracts/trace.hpp>
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/biome_population.hpp>
+#include <circuit/gameplay/biomes.hpp>
+#include <circuit/gameplay/function_schedule.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/structures.hpp>
 #include <circuit/gameplay/level_random.hpp>
@@ -11,8 +13,11 @@
 #include <circuit/gameplay/criterion.hpp>
 #include <circuit/gameplay/score_events.hpp>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <span>
+#include <stdexcept>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -22,6 +27,7 @@ namespace circuit::gameplay {
 class StructureWindow;
 class Scoreboard;
 struct BiomeWeather;
+class WorldGenerator;
 using contracts::TraceKind;
 
 [[nodiscard]] inline bool arrow_shooter(const Entity& e) noexcept {
@@ -137,6 +143,13 @@ public:
     // Read the biome at a block without loading or generating a stored
     // column. The returned name is borrowed until the next mutation.
     [[nodiscard]] virtual std::string_view biome_at(BlockPos) const { return {}; }
+    // Places features, jigsaws and structures of the data packs in a live level
+    // (world_generator.hpp). Null in a world without that service.
+    [[nodiscard]] virtual const WorldGenerator* generator() const noexcept { return nullptr; }
+    // Every biome cell of a loaded column, whether stored or generated.
+    // Replacing them keeps the column's blocks, light and entities.
+    [[nodiscard]] virtual std::optional<ColumnBiomes> column_biomes(ChunkPos) const { return {}; }
+    virtual void replace_biomes(ChunkPos, ColumnBiomes) { throw std::logic_error("biome edits unavailable"); }
     // Flat and empty Overworld generators use the first level above the minimum.
     [[nodiscard]] virtual bool has_spawn_costs() const noexcept { return false; }
     // A present pool overrides just one category. Terrain still owns the cost of a spawn.
@@ -461,6 +474,17 @@ public:
     // tables roll from theirs), started from the world seed when first used.
     // Uses are serial as the level random's are.
     virtual RandomSequence& random_sequence(const std::string& id, const SequenceIdHash& hash) = 0;
+    // The sequences named by /random. The command has one set for the
+    // whole world, kept with the overworld. Borrowed for the current
+    // operation. Isolated fixtures have no sequences.
+    struct Sequences {
+        std::map<std::string, RandomSequence>* streams{};
+        SequenceSettings* settings{}; // of the whole world
+        std::int64_t seed{};
+    };
+    [[nodiscard]] virtual Sequences sequences() noexcept { return {}; }
+    // The functions waiting for a game time, or null without that state.
+    [[nodiscard]] virtual FunctionSchedule* function_schedule() noexcept { return nullptr; }
 
 protected:
     // A candidate in the current dimension, including temporarily

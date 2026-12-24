@@ -1,0 +1,161 @@
+# clone, Java 1.21.8, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
+> tp @s 0.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> gamerule doTileDrops false
+< {translate:"commands.gamerule.set",with:["doTileDrops","false"]}
+> fill 0 -60 0 20 -50 20 air
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+> setblock 0 -60 0 stone
+< {translate:"commands.setblock.success",with:[0,-60,0]}
+> setblock 1 -60 0 glass
+< {translate:"commands.setblock.success",with:[1,-60,0]}
+> setblock 0 -60 1 chest
+< {translate:"commands.setblock.success",with:[0,-60,1]}
+> item replace block 0 -60 1 container.0 with diamond 3
+< {translate:"commands.item.block.set.success",with:[{"":0},{"":-60},{"":1},{color:"white",hover_event:{action:"show_item",count:3,id:"minecraft:diamond"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
+> setblock 1 -60 1 dirt
+< {translate:"commands.setblock.success",with:[1,-60,1]}
+> setblock 0 -59 0 redstone_wire
+< {translate:"commands.setblock.success",with:[0,-59,0]}
+> setblock 0 -59 1 torch
+< {translate:"commands.setblock.success",with:[0,-59,1]}
+> clone 0 -60 0 1 -59 1 5 -60 5
+= 1 8
+< {translate:"commands.clone.success",with:[8]}
+> data get block 5 -60 6 Items
+= 1 1
+< {translate:"commands.data.block.query",with:[{"":5},{"":-60},{"":6},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
+- execute if blocks 0 -60 0 1 -59 1 5 -60 5 all
+= 1 8
+< {translate:"commands.execute.conditional.pass_count",with:[8]}
+> clone 0 -60 0 1 -59 1 5 -60 5
+= 1 8
+< {translate:"commands.clone.success",with:[8]}
+> clone 1 -59 1 0 -60 0 5 -60 5
+= 1 8
+< {translate:"commands.clone.success",with:[8]}
+> clone 0 -60 0 1 -59 1 1 -60 1
+= 0 0
+< {color:"red",extra:[{translate:"commands.clone.overlap"}],text:""}
+> clone 0 -60 0 1 -59 1 1 -60 1 replace force
+= 1 8
+< {translate:"commands.clone.success",with:[8]}
+> clone 0 -60 0 1 -59 1 8 -60 8 masked
+= 1 7
+< {translate:"commands.clone.success",with:[7]}
+> clone 0 -60 0 1 -59 1 8 -60 8 filtered stone
+= 1 2
+< {translate:"commands.clone.success",with:[2]}
+> clone 0 -60 0 1 -59 1 8 -55 8 filtered stone
+= 1 2
+< {translate:"commands.clone.success",with:[2]}
+> clone 0 -60 0 1 -59 1 8 -55 8 filtered #minecraft:wool
+= 0 0
+< {color:"red",extra:[{translate:"commands.clone.failed"}],text:""}
+> clone 0 -60 0 1 -59 1 10 -60 8 filtered chest move
+= 1 1
+< {translate:"commands.clone.success",with:[1]}
+> data get block 10 -60 9 Items
+= 1 1
+< {translate:"commands.data.block.query",with:[{"":10},{"":-60},{"":9},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
+> execute if block 0 -60 1 air
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> clone 0 -60 0 1 -59 1 12 -60 8 replace move
+= 1 8
+< {translate:"commands.clone.success",with:[8]}
+> execute if blocks 0 -60 0 1 -59 1 5 -50 5 all
+= 1 8
+< {translate:"commands.execute.conditional.pass_count",with:[8]}
+> clone 5 -60 5 6 -59 6 6 -60 6 masked force
+= 1 6
+< {translate:"commands.clone.success",with:[6]}
+> clone 0 -60 0 100 0 100 0 0 0
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
+> clone 0 -60 0 1 -59 1 500000 -60 0
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
+> clone 500000 -60 0 500001 -59 1 5 -60 5
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
+> clone 0 -70 0 1 -59 1 5 -60 5
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.outofworld"}],text:""}
+> clone 0 -60 0 1 -59 1 5 319 5
+= 1 4
+< {translate:"commands.clone.success",with:[4]}
+> clone 0 -60 0 1 -59 1 5 400 5
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.outofworld"}],text:""}
+> clone from overworld 5 -60 5 6 -59 6 to overworld 15 -60 15
+= 1 8
+< {translate:"commands.clone.success",with:[8]}
+> clone from the_nether 0 0 0 1 1 1 to overworld 15 -55 15
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
+> clone 12 -60 8 13 -59 9 14 -60 8 masked move
+= 1 5
+< {translate:"commands.clone.success",with:[5]}
+> clone 14 -60 8 15 -59 9 14 -60 8 replace force
+= 1 8
+< {translate:"commands.clone.success",with:[8]}
+> clone 14 -60 8 15 -59 9 14 -60 8 replace move
+= 1 8
+< {translate:"commands.clone.success",with:[8]}
+> clone 0 -55 0 3 -53 3 5 -55 5 masked
+= 0 0
+< {color:"red",extra:[{translate:"commands.clone.failed"}],text:""}
+> clone 0 -55 0 3 -53 3 5 -55 5 replace
+= 1 48
+< {translate:"commands.clone.success",with:[48]}
+> clone
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/clone"},color:"gray",extra:[{"":"clone"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clone 0 0 0
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/clone 0 0 0"},color:"gray",extra:[{"":"..."},{"":"lone 0 0 0"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clone 0 0 0 1 1 1
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/clone 0 0 0 1 1 1"},color:"gray",extra:[{"":"..."},{"":" 0 0 1 1 1"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clone 0 -60 0 1 -59 1 5 -60 5 filtered
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/clone 0 -60 0 1 -59 1 5 -60 5 filtered"},color:"gray",extra:[{"":"..."},{"":"5 filtered"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clone 0 -60 0 1 -59 1 5 -60 5 filtered nope
+< {color:"red",extra:[{translate:"argument.block.id.invalid",with:["minecraft:nope"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/clone 0 -60 0 1 -59 1 5 -60 5 filtered nope"},color:"gray",extra:[{"":"..."},{"":" filtered "},{color:"red",text:"nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clone 0 -60 0 1 -59 1 5 -60 5 masked foo
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/clone 0 -60 0 1 -59 1 5 -60 5 masked foo"},color:"gray",extra:[{"":"..."},{"":" 5 masked "},{color:"red",text:"foo",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clone from nope 0 0 0 1 1 1 0 0 0
+< {color:"red",extra:[{translate:"argument.dimension.invalid",with:["minecraft:nope"]}],text:""}
+> clone from overworld 0 0 0 1 1 1 to nope 0 0 0
+< {color:"red",extra:[{translate:"argument.dimension.invalid",with:["minecraft:nope"]}],text:""}
+> setblock 0 -60 0 command_block{Command:"say hi"}
+< {translate:"commands.setblock.success",with:[0,-60,0]}
+- setblock 0 -60 1 oak_sign{front_text:{messages:["\"a\"","\"b\"","\"\"","\"\""]}}
+< {translate:"commands.setblock.success",with:[0,-60,1]}
+> clone 0 -60 0 0 -60 1 2 -60 2
+= 1 2
+< {translate:"commands.clone.success",with:[2]}
+> data get block 2 -60 2 Command
+= 1 6
+< {translate:"commands.data.block.query",with:[{"":2},{"":-60},{"":2},{extra:[{"":"\""},{color:"green",text:"say hi"},{"":"\""}],text:""}]}
+- data get block 2 -60 3 front_text
+= 1 3
+< {translate:"commands.data.block.query",with:[{"":2},{"":-60},{"":3},{extra:[{"":"{"},{color:"aqua",text:"has_glowing_text"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"color"},{"":": "},{"":"\""},{color:"green",text:"black"},{"":"\""},{"":", "},{color:"aqua",text:"messages"},{"":": "},{"":"["},{"":"'"},{color:"green",text:"\"a\""},{"":"'"},{"":", "},{"":"'"},{color:"green",text:"\"b\""},{"":"'"},{"":", "},{"":"'"},{color:"green",text:"\"\""},{"":"'"},{"":", "},{"":"'"},{color:"green",text:"\"\""},{"":"'"},{"":"]"},{"":"}"}],text:""}]}
+> setblock 0 -60 0 sand
+< {translate:"commands.setblock.success",with:[0,-60,0]}
+> setblock 0 -59 0 lever[face=floor]
+< {translate:"commands.setblock.success",with:[0,-59,0]}
+> clone 0 -60 0 0 -59 0 4 -55 4
+= 1 2
+< {translate:"commands.clone.success",with:[2]}
+. 10
+> execute if block 4 -55 4 sand
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if block 4 -60 4 sand
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}

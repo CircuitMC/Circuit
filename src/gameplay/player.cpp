@@ -29,6 +29,14 @@
 
 namespace circuit::gameplay::player {
 
+std::optional<Harm> harm_of(std::string_view type) noexcept {
+    // The variants without a source come last and win over those that a
+    // projectile or an attacker reports.
+    for (std::uint8_t i = harm_count; i-- > 0;)
+        if (damage_type(static_cast<Harm>(i)) == type) return static_cast<Harm>(i);
+    return {};
+}
+
 std::string_view damage_type(Harm harm) noexcept {
     constexpr std::string_view names[]{
         "minecraft:fall", "minecraft:out_of_world", "minecraft:starve", "minecraft:generic_kill",
@@ -39,7 +47,16 @@ std::string_view damage_type(Harm harm) noexcept {
         "minecraft:fireworks", "minecraft:trident", "minecraft:lightning_bolt", "minecraft:fly_into_wall",
         "minecraft:player_explosion", "minecraft:explosion", "minecraft:sonic_boom",
         "minecraft:fireball", "minecraft:unattributed_fireball", "minecraft:indirect_magic", "minecraft:wind_charge", "minecraft:spit",
-        "minecraft:wither_skull", "minecraft:mob_projectile", "minecraft:indirect_magic"};
+        "minecraft:wither_skull", "minecraft:mob_projectile", "minecraft:indirect_magic",
+        "minecraft:generic", "minecraft:cramming", "minecraft:campfire", "minecraft:outside_border", "minecraft:dry_out",
+        "minecraft:stalagmite", "minecraft:falling_anvil", "minecraft:falling_block", "minecraft:falling_stalactite",
+        "minecraft:sting", "minecraft:thrown", "minecraft:mace_smash",
+        "minecraft:arrow", "minecraft:bad_respawn_point", "minecraft:dragon_breath", "minecraft:ender_pearl",
+        "minecraft:explosion", "minecraft:fireball", "minecraft:fireworks", "minecraft:indirect_magic",
+        "minecraft:mob_attack", "minecraft:mob_attack_no_aggro", "minecraft:mob_projectile",
+        "minecraft:player_attack", "minecraft:player_explosion", "minecraft:sonic_boom", "minecraft:spit",
+        "minecraft:thorns", "minecraft:trident", "minecraft:unattributed_fireball", "minecraft:wind_charge",
+        "minecraft:wither_skull"};
     static_assert(std::size(names) == harm_count);
     const auto index = static_cast<unsigned>(harm);
     return index < harm_count ? names[index] : std::string_view{};
@@ -440,6 +457,11 @@ static void record_hurt(RuleContext& ctx, const PlayerInventory& inv, const Play
         if (amount > 4) flags |= contracts::hurt_event::big_fall;
     }
     ctx.record(contracts::TraceKind::player_hurt, source.value_or(contracts::block_of(p.position)), inv.player.hi, inv.player.lo, flags);
+}
+
+bool vulnerable(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Harm harm, float amount) {
+    auto copy = p.living;
+    return living::hurt(copy, harm, amount, living::equipped(inv.slots, p.held), defense(ctx, inv, p, harm)).applied;
 }
 
 living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm harm, float amount, bool direct,

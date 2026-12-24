@@ -7,7 +7,6 @@
 namespace circuit::server::features {
 namespace {
 using gameplay::GrownBlock;
-using density_json::Kind;
 constexpr std::array around{Site{1, 0, 0}, Site{-1, 0, 0}, Site{0, 1, 0}, Site{0, -1, 0}, Site{0, 0, 1}, Site{0, 0, -1}};
 using Key = std::array<int, 3>;
 Key key(Site p) { return {p.x, p.y, p.z}; }
@@ -47,115 +46,138 @@ std::map<Key, int> distances(Window& view, const std::vector<Key>& grown, const 
     }
     return result;
 }
-} // namespace
 
-namespace {
-gameplay::Growth compile(const contracts::VersionBundle& bundle, const data::DataPacks& packs,
-                         const std::function<Json(const Compiler&)>& feature) {
-    auto plan = std::make_shared<Program>();
-    plan->release = bundle.schema.content_release;
-    plan->shape = bundle.world;
-    plan->materials.add(gameplay::blocks::air());
-    const Compiler compiler{bundle, packs, *plan};
+struct Living {
+    Program plan;
+    Action action;
+    std::vector<std::string> logs;
+};
+
+std::shared_ptr<const Living> living(const contracts::VersionBundle& bundle, const data::DataPacks& packs,
+                                     const std::string& id, Program plan) {
+    auto result = std::make_shared<Living>();
+    result->plan = std::move(plan);
+    result->plan.release = bundle.schema.content_release;
+    result->plan.official = true;
+    result->plan.materials.add(gameplay::blocks::air());
+    const Compiler compiler{bundle, packs, result->plan};
     Mask everywhere;
     everywhere.set();
-    auto action = compiler.configured(feature(compiler), everywhere, 0);
+    result->action = compiler.configured(compiler.resource("worldgen/configured_feature", id), everywhere, 0);
     const auto* tag = packs.tag("block", "minecraft:logs");
     if (!tag) density_json::unsupported("block tag minecraft:logs");
-    auto names = std::make_shared<std::vector<std::string>>(tag->begin(), tag->end());
-    for (auto& name : *names) if (name.starts_with("minecraft:")) name.erase(0, 10);
-    return [plan = std::shared_ptr<const Program>(std::move(plan)), action = std::move(action), names](
-               Site at, const gameplay::GrowthRead& read, gameplay::LevelRandom& random)
-               -> std::optional<std::vector<GrownBlock>> {
-        Program local = *plan;
-        // Materials are handed out by reference while the world adds more.
-        local.materials.slots.reserve(Terrain::material_limit);
-        const auto source = contracts::chunk_of(at);
-        Window view(local, source, [&](Site p) { return local.materials.add(read(p), true); });
-        Stream stream{};
-        stream.level = &random;
-        if (!action(view, at, stream)) return {};
-        const Names logs(names->begin(), names->end());
-        // The last write to a cell counts, in the order of those writes.
-        const auto edits = view.finish();
-        std::vector<GrownBlock> result;
-        std::vector<Key> leaves;
-        for (std::size_t i = 0; i < edits.tiles.size(); ++i) {
-            const auto base = contracts::chunk_origin({source.x + static_cast<int>(i % 3) - 1, source.z + static_cast<int>(i / 3) - 1},
-                                                      local.shape.min_y);
-            std::set<int> seen;
-            for (const auto& change : std::views::reverse(edits.tiles[i])) {
-                if (!seen.insert(change.cell).second) continue;
-                const Site p{base.x + change.cell % 16, base.y + change.cell / 256, base.z + change.cell / 16 % 16};
-                auto& block = result.emplace_back(p, local.materials[change.state].block);
-                if (change.detail >= 2 && change.detail != Change::structural) block.object = edits.objects.at(change.detail - 2);
-                if (local.materials[change.state].leaves) leaves.push_back(key(p));
-            }
-        }
-        std::ranges::reverse(result);
-        const auto distance = distances(view, leaves, logs);
-        for (auto& block : result) {
-            const auto it = distance.find(key(block.pos));
-            if (it == distance.end()) continue;
-            const auto slot = view.get(block.pos);
-            if (const auto states = local.materials.distance.find(slot); states != local.materials.distance.end())
-                block.state = local.materials[states->second[static_cast<std::size_t>(it->second)]].block;
-        }
-        return result;
-    };
-}
-} // namespace
-
-gameplay::Growth compile_growth(const contracts::VersionBundle& bundle, const data::DataPacks& packs, const std::string& id) {
-    return compile(bundle, packs, [&](const Compiler& c) { return c.resource("worldgen/configured_feature", id); });
+    result->logs.assign(tag->begin(), tag->end());
+    for (auto& name : result->logs) if (name.starts_with("minecraft:")) name.erase(0, 10);
+    return result;
 }
 
-std::map<std::string, std::vector<std::shared_ptr<const gameplay::Growth>>, std::less<>> biome_flowers(
-    const contracts::VersionBundle& bundle, const data::DataPacks& packs) {
-    std::map<std::string, std::vector<std::shared_ptr<const gameplay::Growth>>, std::less<>> result;
-    std::map<std::string, std::shared_ptr<const gameplay::Growth>, std::less<>> known; // by placed feature; empty for no flower
-    const auto* biomes = packs.resources("worldgen/biome");
-    if (!biomes) return result;
-    // One plant of the placed feature, when it is of the type `flower`.
-    const auto plant = [&](const std::string& placed) -> std::shared_ptr<const gameplay::Growth> {
-        const auto read = [&](const Compiler& c) {
-            const auto resolve = [&](std::string_view type, const Json& node) {
-                return node.kind() == Kind::string ? c.resource(type, node.as_string()) : node;
-            };
-            const auto patch = resolve("worldgen/configured_feature",
-                                       density_json::field(c.resource("worldgen/placed_feature", placed), "feature"));
-            if (density_json::text(patch, "type") != "minecraft:flower") return Json{};
-            const auto one = resolve("worldgen/placed_feature", density_json::field(density_json::field(patch, "config"), "feature"));
-            return resolve("worldgen/configured_feature", density_json::field(one, "feature"));
-        };
-        Program probe;
-        probe.release = bundle.schema.content_release;
-        const auto found = read(Compiler{bundle, packs, probe});
-        if (found.kind() != Kind::object) return {};
-        return std::make_shared<const gameplay::Growth>(compile(bundle, packs, [&](const Compiler&) { return found; }));
+std::optional<gameplay::GeneratedPlacement> grow(
+    const Living& feature, Site at, const gameplay::GrowthRead& read, gameplay::LevelRandom& random,
+    const std::function<std::string_view(Site)>& biome = {}, std::int64_t day_time = 0) {
+    Program local = feature.plan;
+    // Materials are handed out by reference while the world adds more.
+    local.materials.slots.reserve(Terrain::material_limit);
+    const auto source = contracts::chunk_of(at);
+    std::function<Slot(Site)> climate;
+    if (biome && local.biomes.field) climate = [&](Site p) {
+        const auto names = local.biomes.field->palette();
+        const auto known = std::ranges::find(names, biome(p));
+        if (known == names.end()) throw std::invalid_argument("a biome outside the generator");
+        return static_cast<Slot>(known - names.begin());
     };
-    for (const auto& [biome, text] : *biomes) {
-        const auto json = Json::parse(text);
-        const auto* steps = json ? json->find("features") : nullptr;
-        if (!steps) continue;
-        for (const auto& step : steps->items())
-            for (const auto& entry : step.items()) {
-                if (entry.kind() != Kind::string) continue;
-                const auto& id = entry.as_string();
-                auto it = known.find(id);
-                if (it == known.end()) {
-                    std::shared_ptr<const gameplay::Growth> made;
-                    try {
-                        made = plant(id);
-                    } catch (const std::invalid_argument&) {
-                        // A form Circuit cannot place: the biome does without it.
-                    }
-                    it = known.emplace(id, std::move(made)).first;
-                }
-                if (it->second) result[biome].push_back(it->second);
-            }
+    Window view(local, source, [&](Site p) { return local.materials.add(read(p), true); }, std::move(climate));
+    Stream stream{};
+    stream.level = &random;
+    if (!feature.action(view, at, stream)) return {};
+    const Names logs(feature.logs.begin(), feature.logs.end());
+    // The last write to a cell counts, in the order of those writes.
+    const auto edits = view.finish();
+    gameplay::GeneratedPlacement result;
+    std::vector<Key> leaves;
+    for (std::size_t i = 0; i < edits.tiles.size(); ++i) {
+        const auto base = contracts::chunk_origin({source.x + static_cast<int>(i % 3) - 1, source.z + static_cast<int>(i / 3) - 1},
+                                                  local.shape.min_y);
+        const auto site = [&](int cell) { return Site{base.x + cell % 16, base.y + cell / 256, base.z + cell / 16 % 16}; };
+        std::set<int> seen;
+        for (const auto& change : std::views::reverse(edits.tiles[i])) {
+            if (!seen.insert(change.cell).second) continue;
+            const auto p = site(change.cell);
+            auto& block = result.blocks.emplace_back(p, local.materials[change.state].block);
+            if (change.object()) block.object = edits.objects.at(change.detail - 2);
+            if (local.materials[change.state].leaves) leaves.push_back(key(p));
+        }
+        for (const auto& change : edits.tiles[i]) {
+            const bool of_block = change.detail == Change::turn, now = change.detail == Change::spring;
+            if (change.detail != 1 && !of_block && !now) continue;
+            // Official servers let a block placed in a live level run in the next tick.
+            result.turns.push_back({site(change.cell), of_block ? std::optional(1) : now ? std::optional(0) : std::nullopt,
+                                    !of_block});
+        }
+    }
+    std::ranges::reverse(result.blocks);
+    const auto distance = distances(view, leaves, logs);
+    for (auto& block : result.blocks) {
+        const auto it = distance.find(key(block.pos));
+        if (it == distance.end()) continue;
+        const auto slot = view.get(block.pos);
+        if (const auto states = local.materials.distance.find(slot); states != local.materials.distance.end())
+            block.state = local.materials[states->second[static_cast<std::size_t>(it->second)]].block;
+    }
+    for (const auto& body : edits.residents) {
+        auto actor = *body;
+        if (local.at_birth) local.at_birth(actor, day_time);
+        result.residents.push_back(std::make_shared<const gameplay::Entity>(std::move(actor)));
     }
     return result;
+}
+
+struct Unloaded {};
+} // namespace
+
+gameplay::Growth compile_growth(const contracts::VersionBundle& bundle, const data::DataPacks& packs,
+                                const std::string& id) {
+    Program plan;
+    plan.shape = bundle.world;
+    return [feature = living(bundle, packs, id, std::move(plan))](
+               Site at, const gameplay::GrowthRead& read, gameplay::LevelRandom& random)
+               -> std::optional<std::vector<GrownBlock>> {
+        try {
+            auto grown = grow(*feature, at, [&](Site p) {
+                const auto block = read(p);
+                if (block.is_unloaded()) throw Unloaded{};
+                return block;
+            }, random);
+            if (!grown) return {};
+            return std::move(grown->blocks);
+        } catch (const Unloaded&) {
+            return {}; // no room
+        }
+    };
+}
+
+LiveFeature compile_live_feature(const contracts::VersionBundle& bundle, const data::DataPacks& packs, const std::string& id,
+                                 contracts::WorldShape shape, contracts::WorldShape generated, const BiomeMap& biomes) {
+    Program plan;
+    plan.shape = shape;
+    plan.generated = generated;
+    plan.biomes = biomes;
+    return [feature = living(bundle, packs, id, std::move(plan))](
+               Site at, const gameplay::GenerationWindow& window, gameplay::LevelRandom& random)
+               -> gameplay::WorldGenerator::Result {
+        using enum gameplay::GenerationFailure;
+        try {
+            auto grown = grow(*feature, at, [&](Site p) {
+                if (!window.loaded(contracts::chunk_of(p))) throw Unloaded{};
+                return window.block(p);
+            }, random, window.biome, window.day_time);
+            if (!grown) return std::unexpected(gameplay::GenerationError{refused, "the feature placed nothing"});
+            return std::move(*grown);
+        } catch (const Unloaded&) {
+            return std::unexpected(gameplay::GenerationError{unloaded, "the feature reaches a column that is not loaded"});
+        } catch (const std::invalid_argument& error) {
+            return std::unexpected(gameplay::GenerationError{unsupported, error.what()});
+        }
+    };
 }
 
 } // namespace circuit::server::features

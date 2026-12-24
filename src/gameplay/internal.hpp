@@ -246,6 +246,9 @@ void run_piston_event(RuleContext& ctx, const BlockEvent& event, BlockState stat
 // (nothing for blocks that need a tool when none is given), `by_entity` when
 // a player or an explosion's entity broke it (loot tables that need one).
 void drop_items(RuleContext& ctx, BlockPos pos, BlockState destroyed, ItemStack tool = {}, bool by_entity = false);
+// What a command breaks: stone gives its cobblestone, as in an explosion.
+void drop_without_tool(RuleContext& ctx, BlockPos pos, BlockState destroyed);
+void destroy_by_command(RuleContext& ctx, BlockPos pos);
 // The stacks a block drops (loot tables roll from their random sequences):
 // what `tool` harvests, or, when it `exploded`, what it drops without a tool.
 std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState destroyed, const ItemStack& tool, bool exploded,

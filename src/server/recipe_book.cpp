@@ -44,12 +44,29 @@ enum Category : std::int32_t {
 
 struct Bad {};
 
+// A resource's id: a client refuses other names.
+std::string location(const Json& ref) {
+    if (ref.kind() != Json::Kind::string) throw Bad{};
+    auto id = with_namespace(ref.as_string());
+    if (!contracts::valid_storage_id(id)) throw Bad{};
+    return id;
+}
+
+// The tag that "#tag" names.
+std::string tag_name(const Json& ref) {
+    auto id = with_namespace(ref.as_string().substr(1));
+    if (!contracts::valid_storage_id(id)) throw Bad{};
+    return id;
+}
+
 class Reader {
 public:
     Reader(const data::DataPacks& packs, const contracts::VersionBundle& bundle, const std::vector<RegistryEntries>& entries)
         : packs_(packs), tables_(protocol::ContentTables::for_protocol(bundle.protocol)),
           codec_(protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)), protocol_(bundle.schema.component_schema),
           context_(component_context(bundle, entries)) {}
+
+    [[nodiscard]] std::int32_t protocol() const noexcept { return protocol_; }
 
     std::uint16_t item(std::string_view name) const {
         const auto full = with_namespace(name);
@@ -79,7 +96,7 @@ public:
     SlotDisplay ingredient(const Json* j) const {
         if (!j) throw Bad{};
         if (j->kind() == Json::Kind::string && j->as_string().starts_with('#'))
-            return {.kind = SlotDisplay::Kind::tag, .tag = with_namespace(j->as_string().substr(1))};
+            return {.kind = SlotDisplay::Kind::tag, .tag = tag_name(*j)};
         // An item that leaves something in the grid shows it.
         SlotDisplay out{.kind = SlotDisplay::Kind::composite};
         for (const auto i : items(*j)) {
@@ -95,7 +112,7 @@ public:
         return out;
     }
     ItemSet requirement(const Json* j) const {
-        if (j->kind() == Json::Kind::string && j->as_string().starts_with('#')) return {with_namespace(j->as_string().substr(1)), {}};
+        if (j->kind() == Json::Kind::string && j->as_string().starts_with('#')) return {tag_name(*j), {}};
         return {{}, items(*j)};
     }
     // A result: a stack template ({"id", "count"}), or before 1.21.5 a
@@ -145,7 +162,17 @@ public:
             if (!type) throw Bad{};
             protocol::Writer w;
             if (name == "minecraft:item_name" || name == "minecraft:custom_name") {
-                protocol::nbt::write_network(w, item_metadata::display_text(value));
+                // In a component table 1.21.4 writes text as a string of JSON.
+                std::optional<Json> inner;
+                if (protocol_ == 769) {
+                    if (value.kind() != Json::Kind::string) throw Bad{};
+                    auto parsed = Json::parse(value.as_string());
+                    if (!parsed) throw Bad{};
+                    inner = std::move(*parsed);
+                }
+                const auto text = item_metadata::pack_text(inner ? *inner : value, protocol_);
+                if (!text) throw Bad{};
+                protocol::nbt::write_network(w, *text);
             } else if (name == "minecraft:rarity") {
                 static constexpr std::string_view choices[] = {"common", "uncommon", "rare", "epic"};
                 if (value.kind() != Json::Kind::string) throw Bad{};
@@ -172,13 +199,14 @@ public:
                 for (const auto& part : value.items()) {
                     if (name == "minecraft:pot_decorations") {
                         if (part.kind() != Json::Kind::string) throw Bad{};
-                        list.push(Tag::string(with_namespace(part.as_string())));
+                        list.push(Tag::string(location(part)));
                     } else {
                         const auto* pattern = part.string("pattern");
                         const auto* color = part.string("color");
                         if (!pattern || !color) throw Bad{};
                         auto layer = Tag::compound();
-                        layer.set("pattern", Tag::string(with_namespace(*pattern)));
+                        layer.set("pattern", Tag::string(location(*part.find("pattern"))));
+                        if (color->size() > 32) throw Bad{};
                         layer.set("color", Tag::string(*color));
                         list.push(std::move(layer));
                     }
@@ -398,13 +426,6 @@ bool flag_or(const Json& node, std::string_view key, bool fallback) {
     return value->as_bool();
 }
 
-std::string location(const Json& ref) {
-    if (ref.kind() != Json::Kind::string) throw Bad{};
-    auto id = with_namespace(ref.as_string());
-    if (!contracts::valid_storage_id(id)) throw Bad{};
-    return id;
-}
-
 void details(const Reader& reader, BookAdvancement& a, const Json& j) {
     if (const auto* parent = j.find("parent")) a.parent = location(*parent);
     a.telemetry = flag_or(j, "sends_telemetry_event", false);
@@ -433,6 +454,8 @@ void details(const Reader& reader, BookAdvancement& a, const Json& j) {
         }
         auto& out = a.display.emplace();
         out.icon = reader.icon(icon);
+        // A client that cannot read one of them closes its connection.
+        if (!item_metadata::pack_text(*title, reader.protocol()) || !item_metadata::pack_text(*desc, reader.protocol())) throw Bad{};
         out.title = *title;
         out.description = *desc;
         out.toast = flag_or(*display, "show_toast", true);

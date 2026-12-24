@@ -12,9 +12,9 @@ struct FunctionReply {
     std::string name{};
     bool conditional{};
     std::optional<std::int32_t> changed{}, unchanged{};
-    [[nodiscard]] std::optional<std::int32_t> resolve(std::int32_t count) const noexcept {
+    [[nodiscard]] std::optional<std::int32_t> resolve(std::int32_t count, bool passed) const noexcept {
         if (!conditional) return count;
-        return count ? changed : unchanged;
+        return passed ? changed : unchanged;
     }
 };
 

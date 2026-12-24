@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "animal_environment.hpp"
+#include "animal_resistance.hpp"
+#include "player_internal.hpp"
+#include "statistics.hpp"
+#include "zombie_combat.hpp"
+#include "world_operation.hpp"
+#include <circuit/gameplay/avatars.hpp>
+#include <circuit/gameplay/player.hpp>
+#include <circuit/gameplay/damage.hpp>
+#include <circuit/gameplay/ground_mob.hpp>
+#include <optional>
+
+// `damage`: the wound a named damage type would leave. The reply depends on
+// whether the wound lands, so that is decided first.
+namespace circuit::gameplay::operation {
+using namespace contracts;
+namespace {
+// Official servers word a commanded fall like one from a height.
+constexpr double named_fall = 6;
+
+// Who answers for the wound, and where its push comes from.
+struct Origin {
+    player::LivingSource actor{};
+    EntityId body{}; // of an actor that is not a player
+    std::optional<Vec3> from{};
+    std::string_view direct{"minecraft:player"}; // the kind that touches the victim
+};
+
+std::optional<Origin> origin(RuleContext& ctx, const DamageAction& op) {
+    Origin result{{}, {}, op.at};
+    const auto read = [&](const BoundActor& who, bool cause) {
+        const CommandActorLevel scope(ctx, who.level);
+        if (const auto* user = find_user(ctx, who)) {
+            if (cause) result.actor = player::LivingSource::player(user->player);
+            else result.from = user->avatar->position;
+            return true;
+        }
+        const auto* body = find_body(ctx, who);
+        if (!body) return false;
+        if (cause) {
+            result.actor = player::LivingSource::mob(body->uuid, entity_kind_name(body->kind));
+            result.body = body->id;
+        } else {
+            result.from = body->position;
+            result.direct = entity_kind_name(body->kind);
+        }
+        return true;
+    };
+    if (op.direct && (!read(*op.direct, false) || !read(op.cause ? *op.cause : *op.direct, true))) return {};
+    return result;
+}
+
+void announce(RuleContext& ctx, Vec3 feet, Harm cause, const Origin& source) {
+    ctx.record(TraceKind::command_wound, block_of(feet), static_cast<std::uint64_t>(cause) | source.body.value << 8,
+               source.actor.id.high, source.actor.id.low);
+}
+
+Planned hurt_user(RuleContext& ctx, const DamageAction& op, const PlayerInventory& user) {
+    const auto cause = player::harm_of(op.type);
+    const auto source = origin(ctx, op);
+    if (!cause) return refused(OperationFault::unsupported);
+    if (!source || user.avatar->living.dead || user.avatar->awaiting_credits) return refused(OperationFault::missing);
+    if (!player::vulnerable(ctx, user, *user.avatar, *cause, op.amount)) return refused(OperationFault::invulnerable);
+    Plan plan{true, 1};
+    plan.apply = [&ctx, level = op.target.level, key = user.player, cause = *cause, amount = op.amount, source = *source] {
+        const CommandActorLevel scope(ctx, level);
+        auto& live = ctx.player(key);
+        if (source.actor.id != entity::Uuid{}) announce(ctx, live.avatar->position, cause, source);
+        player::hit(ctx, live, *live.avatar, cause, amount, false, cause == Harm::fall ? named_fall : 0, {}, {}, source.actor);
+        live.profile.enter();
+        if (!live.avatar->living.dead) return;
+        player_death(ctx, key, *live.avatar);
+        ctx.remove_dead_player(key);
+    };
+    return plan;
+}
+
+bool hurting(const Entity& body) {
+    if (body.fish_family()) return body.fish().hurt_time;
+    if (body.undead_family()) return body.undead().hurt_time;
+    if (body.has_ground_body()) return body.hostile_mob().hurt_time;
+    if (body.kind == EntityKind::endermite) return body.endermite().hurt_time;
+    return body.animal().injury.hurt_time;
+}
+
+float health(const Entity& body) {
+    if (body.fish_family()) return body.fish().health;
+    if (body.undead_family()) return body.undead().health;
+    if (body.has_ground_body()) return body.hostile_mob().health;
+    if (body.kind == EntityKind::endermite) return body.endermite().health;
+    return body.animal_health();
+}
+
+// The rewards of a death depend on whether a player hurt the creature lately.
+void remember_player(Entity& body) {
+    if (body.fish_family()) body.fish().player_credit = player_credit_ticks;
+    else if (body.undead_family()) body.undead().player_credit = player_credit_ticks;
+    else if (body.has_ground_body()) body.hostile_mob().player_credit = player_credit_ticks;
+    else if (body.kind == EntityKind::endermite) body.endermite().player_credit = player_credit_ticks;
+    else body.animal().player_credit = player_credit_ticks;
+}
+
+// A wound with a known origin pushes its victim away from there.
+void shove(Entity& body, Vec3 from) {
+    const double resistance = body.undead_family() ? detail::zombie_combat(body).knockback_resistance :
+        body.has_ground_body() ? ground_mob_profile(body.kind)->knockback_resistance : 0.;
+    const auto v = body.velocity;
+    const auto next = damage::knock({v.x, v.y, v.z}, .4f * (1. - resistance), body.position.x - from.x,
+                                    body.position.z - from.z, body.on_ground);
+    const Vec3 pushed{next.x, next.y, next.z};
+    if (valid_velocity(pushed)) body.velocity = pushed;
+}
+} // namespace
+
+Planned damage(RuleContext& ctx, const DamageAction& op) {
+    const CommandActorLevel scope(ctx, op.target.level);
+    const auto* body = find_body(ctx, op.target);
+    const auto* user = find_user(ctx, op.target);
+    if (!body && !user) return refused(OperationFault::missing);
+    if (user) return hurt_user(ctx, op, *user);
+    const auto source = origin(ctx, op);
+    if (!source) return refused(OperationFault::missing);
+    const auto wound = animal::named_wound(op.type);
+    if (!wound || !animal::woundable(*body)) return refused(OperationFault::unsupported);
+    if (!animal::vulnerable(ctx, *body, *wound, op.amount)) return refused(OperationFault::invulnerable);
+    Plan plan{true, 1};
+    plan.apply = [&ctx, level = op.target.level, id = body->id, wound = *wound, amount = op.amount, source = *source,
+                  cause = player::harm_of(op.type).value_or(Harm::generic)] {
+        const CommandActorLevel inside(ctx, level);
+        const auto* old = ctx.peek_entity(id);
+        using namespace animal_arrow_event;
+        if (environment(wound.source) == Environment::named || source.actor.id != entity::Uuid{})
+            announce(ctx, old->position, cause, source);
+        const bool fresh = !hurting(*old);
+        const auto before = health(*old);
+        const auto feet = old->position;
+        if (source.actor.human) remember_player(*ctx.entity(id));
+        animal::wound(ctx, id, wound, amount);
+        auto* live = ctx.entity(id);
+        if (!live) return;
+        if (fresh && source.from) shove(*live, *source.from);
+        const PlayerKey killer{source.actor.id.high, source.actor.id.low};
+        if (!source.actor.human || !ctx.presence_of(killer) || before <= 0) return;
+        const auto taken = std::max(0.f, before - health(*live));
+        const bool lethal = health(*live) <= 0;
+        if (lethal) statistics::defeat(ctx, ctx.player(killer), entity_kind_name(live->kind), live->uuid.text());
+        if (taken > 0 || lethal)
+            ctx.attack_credit(killer, {.trigger = "minecraft:player_hurt_entity", .type = entity_kind_name(live->kind),
+                                       .at = block_of(feet), .target = feet, .direct = source.direct,
+                                       .damage = player::damage_type(cause),
+                                       .dealt = amount, .taken = taken}, lethal);
+    };
+    return plan;
+}
+} // namespace circuit::gameplay::operation

@@ -73,8 +73,8 @@ CIRCUIT_TEST("vanilla noise presets bind to their release and reports without ex
         const auto* jar = test::official_jar(release == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
         if (!jar) continue;
         const auto* variable = release == 769 ? "CIRCUIT_BIOME_REPORTS_1_21_4" : "CIRCUIT_BIOME_REPORTS_1_21_8";
-        const auto* reports = std::getenv(variable);
-        const bool ready = reports && *reports;
+        const auto* reports = test::official_reports(variable);
+        const bool ready = reports;
         data::PackOptions options{jar, {}, ready ? reports : ""};
         const auto active = data::DataPacks::load(b, options, {}).value();
         if (!ready) std::cerr << "Built-in preset conversion not verified without " << variable << '\n';

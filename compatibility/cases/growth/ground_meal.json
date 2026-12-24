@@ -5,6 +5,6 @@
     "java-1.21.8"
   ],
   "location": "tests/fixtures/growth_features/{1.21.4,1.21.8}/ (meal_*), checked by tests/content/growth_trace_cases.cpp with the official jars on the engine and the oracle under circuit-reference-rules-v15: every changed cell after the last tick, and the draws of each stage; external: circuit-harness 0.38.0",
-  "status": "planned",
+  "status": "passing",
   "description": "Bone meal on grass in eight biomes, moss, pale moss and both nyliums, and under water with corals in a warm ocean, by players on a block's top and by dispensers"
 }

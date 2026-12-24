@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/waypoint.hpp>
 #include <circuit/gameplay/actor_state.hpp>
+#include <circuit/gameplay/entity_tags.hpp>
 #include <circuit/contracts/ids.hpp>
 #include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/damage.hpp>
@@ -120,6 +121,7 @@ struct PlayerAvatar {
     } stride{};
     FootstepState footsteps{};
     ActorState<contracts::LocatorSettings> locator{};
+    EntityTags labels{}; // command tags
     [[nodiscard]] bool has_motion_data() const noexcept {
         return recent_motion != contracts::Vec3{} || vertical_motion != 0 || spin_ticks != 0 || spin_motion != contracts::Vec3{} ||
                glide.has_value();
@@ -148,9 +150,18 @@ enum class Harm : std::uint8_t {
     fall, void_, starve, kill, magic, wither, in_fire, soul_fire, on_fire, lava, hot_floor, drown, in_wall, cactus, freeze,
     sweet_berry_bush, player_attack, thorns, bad_respawn_point, arrow, ender_pearl, mob_attack, fireworks, trident, lightning_bolt,
     fly_into_wall, player_explosion, explosion, sonic_boom, fireball, unattributed_fireball, dragon_breath, wind_charge, spit,
-    wither_skull, mob_projectile, guardian_ray
+    wither_skull, mob_projectile, guardian_ray,
+    // Reached only through the damage command.
+    generic, cramming, campfire, outside_border, dry_out, stalagmite, falling_anvil, falling_block, falling_stalactite,
+    sting, thrown, mace_smash,
+    // The same types as projectiles, blasts and attackers use, when the
+    // command names none of them. No other event accompanies these.
+    bare_arrow, bare_bad_respawn_point, bare_dragon_breath, bare_ender_pearl, bare_explosion, bare_fireball,
+    bare_fireworks, bare_indirect_magic, bare_mob_attack, bare_mob_attack_no_aggro, bare_mob_projectile,
+    bare_player_attack, bare_player_explosion, bare_sonic_boom, bare_spit, bare_thorns, bare_trident,
+    bare_unattributed_fireball, bare_wind_charge, bare_wither_skull
 };
-inline constexpr std::uint8_t harm_count = 37;
+inline constexpr std::uint8_t harm_count = 69;
 
 namespace living {
 
@@ -196,6 +207,7 @@ struct Hit {
 };
 
 [[nodiscard]] std::string_view damage_rule(Harm) noexcept; // empty for an unconditional cause
+[[nodiscard]] bool fiery(Harm) noexcept;
 [[nodiscard]] Hit hurt(LivingState&, Harm, float amount, const Equipment& = {}, Defense = {});
 
 // Call begin_tick before environmental damage, then tick_effects before

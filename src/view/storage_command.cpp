@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "storage_path.hpp"
 #include "command_feedback.hpp"
+#include "operation_feedback.hpp"
 #include "data_command.hpp"
 #include "../server/storage_order.hpp"
 #include <circuit/contracts/text.hpp>
@@ -19,6 +20,12 @@ gameplay::StorageResult StorageView::apply(const contracts::CommandStorage& writ
     auto result = live ? values_.apply({write.id, *live}) : values_.apply(write);
     if (result) restored_.erase(write.id);
     return result;
+}
+
+std::vector<std::string> StorageView::names() const {
+    std::vector<std::string> out;
+    for (const auto& entry : values_.image()) out.push_back(entry.id);
+    return out;
 }
 
 std::optional<protocol::nbt::Tag> StorageView::read(std::string_view id) const {
@@ -85,11 +92,11 @@ storage::Result<StorageAnswer> storage::evaluate(
     if (!root) return std::unexpected(root.error());
     const Path target{command.target.token, command.target.steps};
     if (command.query) {
-        if (target.steps.empty()) return StorageAnswer{storage_data_query(*root, command.id, {}, {})};
+        if (target.steps.empty()) return StorageAnswer{storage_data_query(*root, command.id, {}, {}, modern)};
         auto values = select(std::move(*root), target);
         if (!values) return std::unexpected(values.error());
         if (values->size() != 1) return std::unexpected(CommandError{translated("commands.data.get.multiple")});
-        return StorageAnswer{storage_data_query(values->front(), command.id, target.text, command.scale)};
+        return StorageAnswer{storage_data_query(values->front(), command.id, target.text, command.scale, modern)};
     }
     if (!input && command.source && !command.source->id.empty()) input = current.read(command.source->id);
     auto resolved = resolved_edit(command, modern, std::move(input));
@@ -120,6 +127,7 @@ std::expected<StorageAnswer, command_feedback::CommandError> storage_command(
     const auto command = server::storage_syntax::parse(text, words, modern);
     if (!command) {
         const auto& error = command.error();
+        if (error.failure) return std::unexpected(command_feedback::command_failure(*error.failure, modern));
         if (error.key.empty()) return storage::unsupported();
         Tag args;
         if (!error.expected.empty()) args = strings({error.detail, error.expected});

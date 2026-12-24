@@ -213,7 +213,7 @@ target("simulation_tests")
     set_kind("binary")
     set_default(false)
     add_files("tests/sim/*.cpp")
-    add_deps("circuit_oracle", "circuit_bench", "circuit_protocol")
+    add_deps("circuit_oracle", "circuit_bench", "circuit_protocol", "circuit_storage")
     on_config(function (target)
         target:add("defines", format('CIRCUIT_SOURCE_DIR="%s"', os.projectdir()))
     end)
@@ -306,6 +306,15 @@ target("circuit-fixture")
     set_kind("binary")
     add_files("tools/fixture/*.cpp", "app/fixtures.cpp")
     add_deps("circuit_server", "circuit_oracle")
+target_end()
+
+-- Writes generated columns for the comparison with an official server
+-- (tools/worldgen/README.md).
+target("terrain-dump")
+    set_kind("binary")
+    set_default(false)
+    add_files("tools/worldgen/terrain_dump.cpp")
+    add_deps("circuit_server")
 target_end()
 
 -- The network layer's tests; the first check the PACE package as consumed.

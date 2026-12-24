@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "trial_blocks.hpp"
+#include "generation_guard.hpp"
 #include "excavation_data.hpp"
 #include <numeric>
 #include "structure_json.hpp"
@@ -270,7 +271,7 @@ Terrain::Handle trials(const VersionBundle& bundle, std::uint64_t seed, const Ca
     if (!ground || !plan || !ground->matches(bundle,seed)) bad("invalid trial layer");
     std::vector<BlockState> palette(ground->palette().begin(), ground->palette().end());
     auto source = std::make_shared<TrialLayer>(seed, ground, std::move(plan), catalog, palette);
-    return Terrain::with_features(bundle, std::move(ground), std::move(palette),
+    return guarded_features(bundle, std::move(ground), std::move(palette),
         [source](ChunkPos pos) { return source->column(pos); }, {},
         [source](ChunkPos pos, Terrain::BlockEntities& boxes) { source->populate(pos, boxes); });
 }

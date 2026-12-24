@@ -112,7 +112,7 @@ bash tools/check.sh --lane   # incremental debug build with zero warnings, every
 bash tools/check.sh --full   # the same plus the ledger checks
 ```
 
-Both require the official server jars (`CIRCUIT_VANILLA_JAR_1_21_8`, `CIRCUIT_VANILLA_JAR_1_21_4`), so the cases that read them fail instead of being skipped. `--jobs` and `--test-jobs` set the compile jobs and the number of test programs run at a time (6 each by default); `--rebuild` compiles every file again so that every file can warn. `evidence_tests`, `simulation_tests`, `storage_tests` and `content_tests`, which take minutes, run as several shards each (`CIRCUIT_TEST_SHARD`).
+Both require the official server jars (`CIRCUIT_VANILLA_JAR_1_21_8`, `CIRCUIT_VANILLA_JAR_1_21_4`) and the `reports` directories of their data generators (`CIRCUIT_BIOME_REPORTS_1_21_8`, `CIRCUIT_BIOME_REPORTS_1_21_4`), so the cases that read them fail instead of being skipped. `--jobs` and `--test-jobs` set the compile jobs and the number of test programs run at a time (6 each by default); `--rebuild` compiles every file again so that every file can warn. `evidence_tests`, `simulation_tests`, `storage_tests` and `content_tests`, which take minutes, run as several shards each (`CIRCUIT_TEST_SHARD`).
 
 The gates ignore inherited `CIRCUIT_TEST_FILTER`, `CIRCUIT_TEST_SHARD` and `CIRCUIT_TEST_LIST`. Each program's `/list` step records all registered cases. The gate checks the names reported after successful execution against that list, including the assignment of each case to its shard. Use `xmake run` for a filtered local run.
 
@@ -129,7 +129,7 @@ A sanitizer run that stops before its tests is a failed step. Client scenarios c
 
 ## Worktrees
 
-Parallel lanes work in up to four linked worktrees next to the main checkout; the main checkout integrates. `tools/worktree.sh` manages them:
+Parallel lanes work in up to twelve linked worktrees next to the main checkout; the main checkout integrates. `tools/worktree.sh` manages them:
 
 ```bash
 bash tools/worktree.sh add 2 net        # ../Circuit-wt-2 on branch lane/net, configured for debug
@@ -139,7 +139,7 @@ bash tools/worktree.sh retarget 2 world # switch a clean slot to another lane br
 bash tools/worktree.sh remove 2         # refused when the slot is dirty or has unpushed commits
 ```
 
-`add` creates `lane/<lane>` from `main` or attaches the branch when it exists, and refuses a fifth worktree. A slot can be a symlink to a managed checkout location. Create the link before `add`, with a distinct, unused destination for each slot. Git and `list` use the resolved paths. The script writes a git-ignored `.circuit-worktree.env` into the worktree, which `tools/check.sh --lane` and the gates read:
+`add` creates `lane/<lane>` from `main` or attaches the branch when it exists, and refuses a thirteenth worktree. A slot can be a symlink to a managed checkout location. Create the link before `add`, with a distinct, unused destination for each slot. Git and `list` use the resolved paths. The script writes a git-ignored `.circuit-worktree.env` into the worktree, which `tools/check.sh --lane` and the gates read:
 
 | Variable | Meaning |
 | --- | --- |
@@ -149,6 +149,7 @@ bash tools/worktree.sh remove 2         # refused when the slot is dirty or has 
 | `CIRCUIT_WORK` | the slot's work directory for worlds, copied binaries and gate output |
 | `XMAKE_GLOBALDIR` | one xmake global directory shared by all slots; install packages into it one at a time, before lanes build |
 | `CIRCUIT_VANILLA_JAR_1_21_8`, `CIRCUIT_VANILLA_JAR_1_21_4` | taken from the environment, or found next to the main checkout |
+| `CIRCUIT_BIOME_REPORTS_1_21_8`, `CIRCUIT_BIOME_REPORTS_1_21_4` | taken from the environment, or `.local/official-reports/<version>/reports` in the main checkout |
 
 Each worktree has its own `build/`, so configurations and binaries never collide. Use at most six compile jobs per worktree when several build at once.
 

@@ -5,6 +5,14 @@
     "WG4",
     "WG9"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "observation/entity_portals"
+  ],
+  "note": "Travel in both directions and gateways with an exact exit are compared for entities.",
+  "deviations": [
+    "the search of a gateway without an exact exit and the outer islands are models without a comparison on arbitrary seeds",
+    "strongholds are not compared"
+  ]
 }

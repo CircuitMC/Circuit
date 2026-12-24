@@ -222,6 +222,10 @@ void drop_items(RuleContext& ctx, BlockPos pos, BlockState destroyed, ItemStack 
     for (auto& d : block_drops(ctx, pos, destroyed, tool, false, by_entity)) spawn(ctx, pos, std::move(d));
 }
 
+void drop_without_tool(RuleContext& ctx, BlockPos pos, BlockState destroyed) {
+    for (auto& d : block_drops(ctx, pos, destroyed, {}, true, false)) spawn(ctx, pos, std::move(d));
+}
+
 void drop_experience(RuleContext& ctx, BlockPos pos, BlockState destroyed, const ItemStack& tool) {
     // minecraft.wiki "Experience": ores and the sculk family give a uniform
     // amount (one draw of the level random), sculk and its catalyst,

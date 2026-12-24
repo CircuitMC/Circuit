@@ -1,0 +1,234 @@
+# credit, Java 1.21.4, official server, 2026-12-23
+# "*" lines count experience orbs of drawn sizes: only the form is compared. "~" lines clean up.
+> gamemode creative @s
+< {translate:"commands.gamemode.success.self",with:[{translate:"gameMode.creative"}]}
+> gamerule doMobLoot true
+< {translate:"commands.gamerule.set",with:["doMobLoot","true"]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon pig 5.5 -60 8.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[type=pig,limit=1] 100 minecraft:player_attack by alice
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon pig 5.5 -60 8.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[type=pig,limit=1] 100 minecraft:generic by alice
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon pig 5.5 -60 8.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[type=pig,limit=1] 100 minecraft:generic
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon pig 5.5 -60 8.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[type=pig,limit=1] 100
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon zombie 5.5 -60 8.5 {NoAI:1b,IsBaby:0b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+> damage @e[type=zombie,limit=1] 100 minecraft:player_attack by alice
+= 1 1
+< {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.adventure.kill_a_mob.description"}],translate:"advancements.adventure.kill_a_mob.title"}},translate:"advancements.adventure.kill_a_mob.title"}]}]}
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 1 3
+< {translate:"commands.execute.conditional.pass_count",with:[I;3]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon zombie 5.5 -60 8.5 {NoAI:1b,IsBaby:0b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+> damage @e[type=zombie,limit=1] 100 minecraft:generic by alice
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 1 3
+< {translate:"commands.execute.conditional.pass_count",with:[I;3]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon zombie 5.5 -60 8.5 {NoAI:1b,IsBaby:0b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+> damage @e[type=zombie,limit=1] 100 minecraft:generic
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon zombie 5.5 -60 8.5 {NoAI:1b,IsBaby:0b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+> damage @e[type=zombie,limit=1] 100
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon creeper 5.5 -60 8.5 {NoAI:1b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.creeper"},type:"minecraft:creeper"}},insertion:U,translate:"entity.minecraft.creeper"}]}
+> damage @e[type=creeper,limit=1] 100 minecraft:player_attack by alice
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.creeper"},type:"minecraft:creeper"}},insertion:U,translate:"entity.minecraft.creeper"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 1 3
+< {translate:"commands.execute.conditional.pass_count",with:[I;3]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon creeper 5.5 -60 8.5 {NoAI:1b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.creeper"},type:"minecraft:creeper"}},insertion:U,translate:"entity.minecraft.creeper"}]}
+> damage @e[type=creeper,limit=1] 100 minecraft:generic by alice
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.creeper"},type:"minecraft:creeper"}},insertion:U,translate:"entity.minecraft.creeper"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 1 3
+< {translate:"commands.execute.conditional.pass_count",with:[I;3]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon creeper 5.5 -60 8.5 {NoAI:1b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.creeper"},type:"minecraft:creeper"}},insertion:U,translate:"entity.minecraft.creeper"}]}
+> damage @e[type=creeper,limit=1] 100 minecraft:generic
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.creeper"},type:"minecraft:creeper"}},insertion:U,translate:"entity.minecraft.creeper"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon creeper 5.5 -60 8.5 {NoAI:1b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.creeper"},type:"minecraft:creeper"}},insertion:U,translate:"entity.minecraft.creeper"}]}
+> damage @e[type=creeper,limit=1] 100
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.creeper"},type:"minecraft:creeper"}},insertion:U,translate:"entity.minecraft.creeper"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon cod 5.5 -60 8.5 {NoAI:1b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"}]}
+> damage @e[type=cod,limit=1] 100 minecraft:player_attack by alice
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[I;2]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon cod 5.5 -60 8.5 {NoAI:1b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"}]}
+> damage @e[type=cod,limit=1] 100 minecraft:generic by alice
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[I;2]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon cod 5.5 -60 8.5 {NoAI:1b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"}]}
+> damage @e[type=cod,limit=1] 100 minecraft:generic
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2
+> summon cod 5.5 -60 8.5 {NoAI:1b}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"}]}
+> damage @e[type=cod,limit=1] 100
+= 1 1
+< {translate:"commands.damage.success",with:[{"":100f},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"}]}
+. 25
+* execute if entity @e[type=experience_orb]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+. 2

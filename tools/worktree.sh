@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Linked worktrees for parallel lanes.
 #
-# Slot k (1 to 4) is the directory or symlink <main>-wt-<k> next to the main checkout, on branch
+# Slot k (1 to 12) is the directory or symlink <main>-wt-<k> next to the main checkout, on branch
 # lane/<lane>. Each slot has its own build directory, a port range and a work directory, and
 # reads the git-ignored governing documents of the main checkout through $CIRCUIT_MAIN; they
 # are never copied into a worktree.
@@ -28,15 +28,18 @@
 #                              <main>/.xmake-global); install packages there one at a time
 #   CIRCUIT_VANILLA_JAR_1_21_8, CIRCUIT_VANILLA_JAR_1_21_4
 #                              used when set; otherwise discovered from the main checkout
+#   CIRCUIT_BIOME_REPORTS_1_21_8, CIRCUIT_BIOME_REPORTS_1_21_4
+#                              the reports directories of the official data generator; used when
+#                              set, otherwise <main>/.local/official-reports/<version>/reports
 set -euo pipefail
 
 ENV_FILE=.circuit-worktree.env
-MAX_SLOTS=4
+MAX_SLOTS=12
 PORT_ORIGIN=25600
 PORT_SPAN=20
 HOOKS=(pre-push reference-transaction)
 
-usage() { sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; }
 die() { echo "worktree.sh: $*" >&2; exit 1; }
 
 script_dir=$(cd "$(dirname "$0")" && pwd)
@@ -55,7 +58,7 @@ slot_path() {
 
 need_slot() {
     [[ ${1:-} =~ ^[1-9][0-9]*$ ]] || die "a slot is a number from 1 to $MAX_SLOTS"
-    ((10#$1 <= MAX_SLOTS)) || die "there are only $MAX_SLOTS slots; a fifth worktree is refused"
+    ((10#$1 <= MAX_SLOTS)) || die "there are only $MAX_SLOTS slots; another worktree is refused"
 }
 
 # Prints the branch for a lane argument: lane/<lane>, or the argument itself when it has a slash.
@@ -98,14 +101,28 @@ find_jar() {
     fi
 }
 
+# find_reports <variable> <version>
+find_reports() {
+    local value=${!1:-} kept=$main/.local/official-reports/$2/reports
+    if [[ -n $value && -r $value/blocks.json ]]; then
+        realpath "$value"
+    elif [[ -r $kept/blocks.json ]]; then
+        realpath "$kept"
+    else
+        echo
+    fi
+}
+
 # env_text <slot> <path>: the exports of a slot.
 env_text() {
-    local slot=$1 path=$2 branch lane work jar8 jar4
+    local slot=$1 path=$2 branch lane work jar8 jar4 reports8 reports4
     branch=$(git -C "$path" symbolic-ref --quiet --short HEAD 2>/dev/null || echo detached)
     lane=${branch#lane/}
     work=${CIRCUIT_WORK_ROOT:-$HOME/circuit-work}/wt-$slot
     jar8=$(find_jar CIRCUIT_VANILLA_JAR_1_21_8 vanilla-chests)
     jar4=$(find_jar CIRCUIT_VANILLA_JAR_1_21_4 vanilla-suite-1.21.4)
+    reports8=$(find_reports CIRCUIT_BIOME_REPORTS_1_21_8 1.21.8)
+    reports4=$(find_reports CIRCUIT_BIOME_REPORTS_1_21_4 1.21.4)
     echo "# Written by tools/worktree.sh for slot $slot; git-ignored. Use: source ./$ENV_FILE"
     echo "# The governing documents stay in the main checkout: read them under \$CIRCUIT_MAIN."
     printf 'export CIRCUIT_MAIN=%q\n' "$main"
@@ -116,6 +133,8 @@ env_text() {
     printf 'export XMAKE_GLOBALDIR=%q\n' "${CIRCUIT_XMAKE_GLOBALDIR:-$main/.xmake-global}"
     printf 'export CIRCUIT_VANILLA_JAR_1_21_8=%q\n' "$jar8"
     printf 'export CIRCUIT_VANILLA_JAR_1_21_4=%q\n' "$jar4"
+    printf 'export CIRCUIT_BIOME_REPORTS_1_21_8=%q\n' "$reports8"
+    printf 'export CIRCUIT_BIOME_REPORTS_1_21_4=%q\n' "$reports4"
     printf 'export CIRCUIT_BUILD_JOBS=%q\n' "${CIRCUIT_BUILD_JOBS:-6}"
     printf 'export CIRCUIT_TEST_JOBS=%q\n' "${CIRCUIT_TEST_JOBS:-6}"
 }
@@ -132,6 +151,8 @@ write_env() {
         mkdir -p "$CIRCUIT_WORK"
         [[ -n $CIRCUIT_VANILLA_JAR_1_21_8 && -n $CIRCUIT_VANILLA_JAR_1_21_4 ]] ||
             echo "worktree.sh: an official jar was not found; gates that require the jars will fail" >&2
+        [[ -n $CIRCUIT_BIOME_REPORTS_1_21_8 && -n $CIRCUIT_BIOME_REPORTS_1_21_4 ]] ||
+            echo "worktree.sh: official reports were not found; gates that require them will fail" >&2
     )
 }
 
@@ -167,7 +188,7 @@ cmd_add() {
     branch=$(branch_of "$lane")
     path=$(slot_path "$slot")
     [[ ! -e $path ]] || die "slot $slot is taken: $path exists"
-    (($(linked_count) < MAX_SLOTS)) || die "$(linked_count) linked worktrees exist; a fifth is refused"
+    (($(linked_count) < MAX_SLOTS)) || die "$(linked_count) linked worktrees exist; another is refused"
     origin=$(branch_source "$branch")
     case $origin in
         local) git -C "$main" worktree add "$path" "$branch" ;;

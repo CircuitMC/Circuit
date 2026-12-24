@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/fixtures/travel/nether_arrivals.txt",
+  "status": "passing",
+  "description": "One summoned entity of each of 42 kinds through a pair of Nether portals: the tick, place, heading and cooldown of its arrival, or that it stays. simulation_tests compares the 19 kinds a saved world can hold as summoned; every value matches on both versions."
+}

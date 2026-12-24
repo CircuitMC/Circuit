@@ -354,6 +354,7 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         }
         fresh.game_mode = inv->avatar->game_mode;
         fresh.held = inv->avatar->held;
+        fresh.labels = inv->avatar->labels;
         if (!living::valid(fresh)) return std::unexpected(ErrorCode::out_of_bounds);
         auto& resumed = ctx.player(p->player);
         if (ctx.bundle().rules->id == portal_rules) {

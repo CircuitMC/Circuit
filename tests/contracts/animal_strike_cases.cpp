@@ -252,7 +252,8 @@ CIRCUIT_TEST("drowned contact flags preserve the species, cause, age and exact h
     for (unsigned cause = 0; cause < 16; ++cause) {
         const auto value = static_cast<hit::Environment>(cause);
         const auto flags = aquatic | hit::environment_flags(value);
-        require(hit::valid_source(TraceKind::animal_environment_hurt, flags) == (cause >= 1 && cause <= 9) &&
+        require(hit::valid_source(TraceKind::animal_environment_hurt, flags) == ((cause >= 1 && cause <= 9) ||
+                    value == hit::Environment::generic || value == hit::Environment::named /* both by /damage */) &&
                 hit::environment(flags) == value && !hit::valid_source(TraceKind::animal_environment_hurt, flags ^ hit::drowned),
                 "environment bits are separate from water contact");
     }

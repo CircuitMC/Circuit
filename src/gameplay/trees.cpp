@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "growth.hpp"
-#include <circuit/gameplay/game_data.hpp>
-#include <circuit/gameplay/growth.hpp>
+#include <circuit/gameplay/world_generator.hpp>
 #include <algorithm>
 #include <array>
 
 // The trees, huge mushrooms and huge fungi that grow from saplings, azaleas,
 // mushrooms and fungi (tree_*; the official 1.21.8 server), as the data
-// packs' configured features make them (growth.hpp). Without data packs
-// nothing grows.
+// packs' configured features make them (world_generator.hpp). Without the
+// generator nothing grows.
 // - A grown sapling draws nextFloat() for the rarer of its two trees. Four of
 //   a kind in a square grow their wide tree from its north-west corner, where
 //   the kind has one; dark and pale oaks have no other.
@@ -40,12 +39,6 @@ constexpr std::array<Trees, 11> kinds{{
     {"flowering_azalea", 0.0f, "azalea_tree"},
 }};
 
-const Growth* feature(RuleContext& ctx, std::string_view id) {
-    if (id.empty() || !ctx.data()) return nullptr;
-    const auto it = ctx.data()->growths.find(id);
-    return it == ctx.data()->growths.end() ? nullptr : &it->second;
-}
-
 bool flower(std::string_view n) {
     constexpr std::array<std::string_view, 31> names{
         "dandelion", "open_eyeblossom", "poppy", "blue_orchid", "allium", "azure_bluet", "red_tulip", "orange_tulip", "white_tulip",
@@ -64,24 +57,28 @@ bool flowers_near(RuleContext& ctx, BlockPos pos) {
 }
 
 // Makes the feature at `pos` after `cleared` went, or puts those back.
-bool make(RuleContext& ctx, const Growth& grow, BlockPos pos, std::span<const BlockPos> cleared) {
+bool make(RuleContext& ctx, std::string_view id, BlockPos pos, std::span<const BlockPos> cleared) {
     std::array<BlockState, 4> before{};
     for (std::size_t i = 0; i < cleared.size(); ++i) {
         before[i] = ctx.block(cleared[i]);
         set_block_quiet(ctx, cleared[i], waterlogged(before[i]) ? blocks::water_source() : blocks::air());
     }
-    if (grow_feature(ctx, grow, pos)) return true;
+    if (grow_feature(ctx, id, pos)) return true;
     for (std::size_t i = 0; i < cleared.size(); ++i) set_block_quiet(ctx, cleared[i], before[i]);
     return false;
 }
 } // namespace
 
-bool grow_feature(RuleContext& ctx, const Growth& grow, BlockPos pos) {
-    const auto blocks_ = ctx.random_draws([&](LevelRandom& random) {
-        return grow(pos, [&](BlockPos p) { return at(ctx, p); }, random);
+bool grow_feature(RuleContext& ctx, std::string_view id, BlockPos pos) {
+    const auto* generator = ctx.generator();
+    if (!generator) return false;
+    const GenerationWindow window{[&](contracts::ChunkPos chunk) { return ctx.chunk_generation(chunk).has_value(); },
+                                  [&](BlockPos p) { return ctx.block(p); }, [&](BlockPos p) { return ctx.biome_at(p); }};
+    const auto made = ctx.random_draws([&](LevelRandom& random) {
+        return generator->feature(ctx.dimension(), "minecraft:" + std::string(id), pos, window, random);
     });
-    if (!blocks_) return false;
-    for (const auto& b : *blocks_) {
+    if (!made) return false;
+    for (const auto& b : made->blocks) {
         if (!ctx.world().contains_y(b.pos.y) || ctx.block(b.pos).is_unloaded()) continue;
         set_block_quiet(ctx, b.pos, b.state);
         if (!b.object) continue;
@@ -91,15 +88,10 @@ bool grow_feature(RuleContext& ctx, const Growth& grow, BlockPos pos) {
     return true;
 }
 
-bool grow_named(RuleContext& ctx, std::string_view id, BlockPos pos) {
-    const auto* grow = feature(ctx, id);
-    return grow && grow_feature(ctx, *grow, pos);
-}
-
 void grow_tree(RuleContext& ctx, BlockPos pos, BlockState s) {
     const auto n = name_of(s);
     const auto kind = std::ranges::find(kinds, n, &Trees::plant);
-    if (kind == kinds.end() || !ctx.data() || ctx.data()->growths.empty()) return;
+    if (kind == kinds.end() || !ctx.generator()) return;
     const bool rarer = ctx.random_float() < kind->rarer;
     if (!kind->wide.empty())
         for (int dx = 0; dx >= -1; --dx)
@@ -108,12 +100,12 @@ void grow_tree(RuleContext& ctx, BlockPos pos, BlockState s) {
                 const std::array<BlockPos, 4> square{corner, corner.relative(Direction::east), corner.relative(Direction::south),
                                                      corner.relative(Direction::south).relative(Direction::east)};
                 if (!std::ranges::all_of(square, [&](BlockPos p) { return name_of(at(ctx, p)) == n; })) continue;
-                if (const auto* grow = feature(ctx, rarer ? kind->other_wide : kind->wide)) (void)make(ctx, *grow, corner, square);
+                if (const auto id = rarer ? kind->other_wide : kind->wide; !id.empty()) (void)make(ctx, id, corner, square);
                 return;
             }
     const bool flowers = !kind->flowered.empty() && flowers_near(ctx, pos);
     const auto id = flowers ? (rarer ? kind->other_flowered : kind->flowered) : rarer ? kind->other : kind->tree;
-    if (const auto* grow = feature(ctx, id)) (void)make(ctx, *grow, pos, std::array{pos});
+    if (!id.empty()) (void)make(ctx, id, pos, std::array{pos});
 }
 
 bool fungus(BlockState s) {
@@ -122,23 +114,22 @@ bool fungus(BlockState s) {
 }
 
 std::optional<bool> fungus_bone_meal(RuleContext& ctx, BlockPos pos, BlockState s) {
+    if (!ctx.generator()) return std::nullopt;
     const auto n = name_of(s);
     if (n.ends_with("_mushroom")) {
-        const auto* grow = feature(ctx, n == "brown_mushroom" ? "huge_brown_mushroom" : "huge_red_mushroom");
-        if (!grow) return std::nullopt;
-        if (static_cast<double>(ctx.random_float()) < 0.4) (void)make(ctx, *grow, pos, std::array{pos});
+        if (static_cast<double>(ctx.random_float()) < 0.4)
+            (void)make(ctx, n == "brown_mushroom" ? "huge_brown_mushroom" : "huge_red_mushroom", pos, std::array{pos});
         return true;
     }
     const bool crimson = n == "crimson_fungus";
-    const auto* grow = feature(ctx, crimson ? "crimson_fungus_planted" : "warped_fungus_planted");
-    if (!grow) return std::nullopt;
     if (name_of(at(ctx, pos.relative(Direction::down))) != (crimson ? "crimson_nylium" : "warped_nylium")) return false;
-    if (static_cast<double>(ctx.random_float()) < 0.4) (void)grow_feature(ctx, *grow, pos);
+    if (static_cast<double>(ctx.random_float()) < 0.4)
+        (void)grow_feature(ctx, crimson ? "crimson_fungus_planted" : "warped_fungus_planted", pos);
     return true;
 }
 
 bool azalea_bone_meal(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (!feature(ctx, "azalea_tree")) return false;
+    if (!ctx.generator()) return false;
     if (static_cast<double>(ctx.random_float()) < 0.45) grow_tree(ctx, pos, s);
     return true;
 }

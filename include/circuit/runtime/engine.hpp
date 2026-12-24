@@ -15,6 +15,7 @@
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/scoreboard.hpp>
 #include <circuit/gameplay/placement.hpp>
+#include <circuit/gameplay/world_generator.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/gameplay/criterion.hpp>
 #include <array>
@@ -83,6 +84,9 @@ struct EngineOptions {
     gameplay::StructurePrograms structure_programs{};
     // The same bounded parser is installed during host recovery.
     BlockInterpreter block_interpreter{};
+    // Placement of generator entries in a live level. Supply the same object
+    // to live execution and journal replay; it reads only what it is given.
+    gameplay::WorldGenerator::Handle generator{};
 };
 
 // Small, owned projection of the last completed tick for client updates.
@@ -390,6 +394,10 @@ public:
     [[nodiscard]] virtual std::span<const BossUpdate> boss_updates() const { return {}; }
     [[nodiscard]] virtual gameplay::StorageSnapshot storage_snapshot() const { return {}; }
     [[nodiscard]] virtual std::span<const StorageUpdate> storage_updates() const { return {}; }
+    // For command suggestions: the random sequences used so far, and the
+    // waiting functions with '#' before a tag, each in ascending order.
+    [[nodiscard]] virtual std::vector<std::string> sequence_names() const { return {}; }
+    [[nodiscard]] virtual std::vector<std::string> scheduled_functions() const { return {}; }
     [[nodiscard]] virtual std::span<const PlacementUpdate> placement_updates() const { return {}; }
     // A missing map returns nullptr. The pointer is valid until the next
     // advance or the destruction of this engine.

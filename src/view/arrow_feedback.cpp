@@ -119,7 +119,7 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
     const auto fish = spider || ground != GroundSpecies{} ? FishSpecies::none : animal_arrow_event::fish_species(flags);
     const bool hostile = species == AnimalSpecies{};
     const bool crystal = group.size() >= 2 && group[1].kind == crystal_blast_source;
-    if ((!crystal && !core && key.phase != Phase::entities) || !location.a || (hostile ? (young && !zombie && !coded_species(ground)) : species < AnimalSpecies::chicken) ||
+    if ((!crystal && !core && key.phase != Phase::entities && key.phase != Phase::commands) || !location.a || (hostile ? (young && !zombie && !coded_species(ground)) : species < AnimalSpecies::chicken) ||
         species > AnimalSpecies::pig || group.size() < 2 || !adjacent(group[1]) ||
         !animal_arrow_event::valid_source(group[1].kind, flags))
         throw std::logic_error("invalid animal injury origin");
@@ -209,7 +209,8 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
     const bool lightning = wound.kind == animal_environment_hurt &&
         animal_arrow_event::environment(flags) == animal_arrow_event::Environment::lightning_bolt;
     if (wound.a != location.a || wound.pos != location.pos ||
-        (lightning ? !key.root || key.root == wound.a : !core && !direct && key.root != wound.a) ||
+        // A command wounds from its own root.
+        (key.phase != Phase::commands && (lightning ? !key.root || key.root == wound.a : !core && !direct && key.root != wound.a)) ||
         !before || !after || !*before || *after > *before || (fish != FishSpecies::none && *before > 3) ||
         (spider && *before > (animal_arrow_event::is_cave_spider(flags) ? 12.f : 16.f)) ||
         // A rocket at exactly five blocks can deliver a zero-damage hit.
@@ -231,6 +232,10 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
         case lightning_bolt: return "minecraft:lightning_bolt";
         case starve: return "minecraft:starve";
         case dry_out: return "minecraft:dry_out";
+        case generic: return "minecraft:generic";
+        case named:
+            if (!command_wound_) break;
+            return gameplay::player::damage_type(command_wound_->type).data();
         }
         throw std::logic_error("invalid environmental source");
     };

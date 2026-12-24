@@ -2,6 +2,8 @@
 #include "internal.hpp"
 #include "growth.hpp"
 #include "storm.hpp"
+#include "nether_travel.hpp"
+#include "portal_spawn.hpp"
 #include "precipitation.hpp"
 #include <algorithm>
 #include <array>
@@ -169,6 +171,7 @@ void run_random_ticks(RuleContext& ctx, ChunkPos chunk, std::int32_t sections) {
             else if (detail::is_leaves(s)) detail::leaves_random_tick(ctx, pos, s);
             else if (detail::is_weathering(s)) detail::weathering_random_tick(ctx, pos, s);
             else if (detail::is_pointed_dripstone(s)) detail::dripstone_random_tick(ctx, pos, s);
+            else if (detail::is_nether_portal(s)) detail::portal_random_tick(ctx, pos);
             else if (is_lava(s)) {
                 // Lava takes it twice: as a block, which passes it to its
                 // fluid, and as the fluid (lava_fire).

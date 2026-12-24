@@ -138,7 +138,11 @@ std::optional<Bytes> load_use_cooldown(const Tag& value) {
     if (group) {
         const auto key = resource(*group);
         if (!key) return {};
-        w.string(*key);
+        // The longest names only fit without the namespace that a save adds.
+        std::string_view name = *key;
+        if (name.size() > 32767 && name.starts_with("minecraft:")) name.remove_prefix(10);
+        if (name.size() > 32767) return {};
+        w.string(name);
     }
     return w.take();
 }

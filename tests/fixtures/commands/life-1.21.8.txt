@@ -1,0 +1,559 @@
+# life, Java 1.21.8, official server, 2026-12-23
+# "~" lines remove whatever was left. "*" lines count what is drawn at random or created by other rules: only the form is compared.
+# "-" lines are known to answer differently here (docs/SERVER.md).
+> forceload add 0 0
+< {translate:"commands.forceload.added.single",with:["[0, 0]","minecraft:overworld"]}
+> execute in the_nether run forceload add 0 0
+< {translate:"commands.forceload.added.single",with:["[0, 0]","minecraft:the_nether"]}
+> execute in the_end run forceload add 100 0
+< {translate:"commands.forceload.added.single",with:["[6, 0]","minecraft:the_end"]}
+. 60
+> gamerule doImmediateRespawn true
+< {translate:"commands.gamerule.set",with:["doImmediateRespawn","true"]}
+> tag @s add keep
+< {translate:"commands.tag.add.success.single",with:[{"":"keep"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> tag @s add zeta
+< {translate:"commands.tag.add.success.single",with:[{"":"zeta"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> tag @s add alpha
+< {translate:"commands.tag.add.success.single",with:[{"":"alpha"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> tag @s list
+< {translate:"commands.tag.list.single.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":3},{extra:[{color:"green",text:"alpha"},{color:"gray",text:", "},{color:"green",text:"keep"},{color:"gray",text:", "},{color:"green",text:"zeta"}],text:""}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"zeta"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"keep"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"alpha"},{"":"\""},{"":"]"}],text:""}]}
+> kill @s
+< {translate:"death.attack.genericKill",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.kill.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+! respawn
+. 10
+> tag @s list
+< {translate:"commands.tag.list.single.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":3},{extra:[{color:"green",text:"alpha"},{color:"gray",text:", "},{color:"green",text:"keep"},{color:"gray",text:", "},{color:"green",text:"zeta"}],text:""}]}
+> gamerule keepInventory true
+< {translate:"commands.gamerule.set",with:["keepInventory","true"]}
+> tag @s add second
+< {translate:"commands.tag.add.success.single",with:[{"":"second"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> tag @s list
+< {translate:"commands.tag.list.single.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":4},{extra:[{color:"green",text:"alpha"},{color:"gray",text:", "},{color:"green",text:"keep"},{color:"gray",text:", "},{color:"green",text:"second"},{color:"gray",text:", "},{color:"green",text:"zeta"}],text:""}]}
+. 64
+> kill @s
+< {translate:"death.attack.genericKill",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.kill.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+! respawn
+. 10
+> tag @s list
+< {translate:"commands.tag.list.single.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":4},{extra:[{color:"green",text:"alpha"},{color:"gray",text:", "},{color:"green",text:"keep"},{color:"gray",text:", "},{color:"green",text:"second"},{color:"gray",text:", "},{color:"green",text:"zeta"}],text:""}]}
+> tag @s add nether
+< {translate:"commands.tag.add.success.single",with:[{"":"nether"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> execute in the_nether run tp @s 0 100 0
+< {translate:"chat.type.advancement.task",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.enter_the_nether.description"}],translate:"advancements.story.enter_the_nether.title"}},translate:"advancements.story.enter_the_nether.title"}]}]}
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"100.000000"},{"":"0.500000"}]}
+. 20
+> tag @s list
+< {translate:"commands.tag.list.single.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5},{extra:[{color:"green",text:"alpha"},{color:"gray",text:", "},{color:"green",text:"keep"},{color:"gray",text:", "},{color:"green",text:"nether"},{color:"gray",text:", "},{color:"green",text:"second"},{color:"gray",text:", "},{color:"green",text:"zeta"}],text:""}]}
+> execute in overworld run tp @s 0 -60 0
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+. 20
+> tag @s list
+< {translate:"commands.tag.list.single.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":5},{extra:[{color:"green",text:"alpha"},{color:"gray",text:", "},{color:"green",text:"keep"},{color:"gray",text:", "},{color:"green",text:"nether"},{color:"gray",text:", "},{color:"green",text:"second"},{color:"gray",text:", "},{color:"green",text:"zeta"}],text:""}]}
+> tp @s 40.5 -60 40.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"40.500000"},{"":"-60.000000"},{"":"40.500000"}]}
+~ kill @e[type=!player]
+> summon pig 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=3,y=-60,z=3] add t2
+< {translate:"commands.tag.add.success.single",with:[{"":"t2"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> summon lightning_bolt 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:lightning_bolt",name:{translate:"entity.minecraft.lightning_bolt"},uuid:U},insertion:U,translate:"entity.minecraft.lightning_bolt"}]}
+. 10
+> execute if entity @e[type=zombified_piglin]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> tag @e[type=zombified_piglin,limit=1] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombified_piglin",name:{translate:"entity.minecraft.zombified_piglin"},uuid:U},insertion:U,translate:"entity.minecraft.zombified_piglin"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon villager 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:villager",name:{translate:"entity.minecraft.villager.none"},uuid:U},insertion:U,translate:"entity.minecraft.villager.none"}]}
+> tag @n[type=villager,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:villager",name:{translate:"entity.minecraft.villager.none"},uuid:U},insertion:U,translate:"entity.minecraft.villager.none"}]}
+> tag @n[type=villager,x=3,y=-60,z=3] add t2
+< {translate:"commands.tag.add.success.single",with:[{"":"t2"},{hover_event:{action:"show_entity",id:"minecraft:villager",name:{translate:"entity.minecraft.villager.none"},uuid:U},insertion:U,translate:"entity.minecraft.villager.none"}]}
+> summon lightning_bolt 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:lightning_bolt",name:{translate:"entity.minecraft.lightning_bolt"},uuid:U},insertion:U,translate:"entity.minecraft.lightning_bolt"}]}
+. 10
+- execute if entity @e[type=witch]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+- tag @e[type=witch,limit=1] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:witch",name:{translate:"entity.minecraft.witch"},uuid:U},insertion:U,translate:"entity.minecraft.witch"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon mooshroom 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:mooshroom",name:{translate:"entity.minecraft.mooshroom"},uuid:U},insertion:U,translate:"entity.minecraft.mooshroom"}]}
+> tag @n[type=mooshroom,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:mooshroom",name:{translate:"entity.minecraft.mooshroom"},uuid:U},insertion:U,translate:"entity.minecraft.mooshroom"}]}
+> tag @n[type=mooshroom,x=3,y=-60,z=3] add t2
+< {translate:"commands.tag.add.success.single",with:[{"":"t2"},{hover_event:{action:"show_entity",id:"minecraft:mooshroom",name:{translate:"entity.minecraft.mooshroom"},uuid:U},insertion:U,translate:"entity.minecraft.mooshroom"}]}
+> summon lightning_bolt 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:lightning_bolt",name:{translate:"entity.minecraft.lightning_bolt"},uuid:U},insertion:U,translate:"entity.minecraft.lightning_bolt"}]}
+. 10
+- execute if entity @e[type=mooshroom]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+- tag @e[type=mooshroom,limit=1] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:mooshroom",name:{translate:"entity.minecraft.mooshroom"},uuid:U},insertion:U,translate:"entity.minecraft.mooshroom"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon mooshroom 3 -60 3 {NoAI:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:mooshroom",name:{translate:"entity.minecraft.mooshroom"},uuid:U},insertion:U,translate:"entity.minecraft.mooshroom"}]}
+> tag @n[type=mooshroom,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:mooshroom",name:{translate:"entity.minecraft.mooshroom"},uuid:U},insertion:U,translate:"entity.minecraft.mooshroom"}]}
+> setblock 3 -60 5 dispenser[facing=north]
+< {translate:"commands.setblock.success",with:[3,-60,5]}
+- item replace block 3 -60 5 container.0 with shears
+< {translate:"commands.item.block.set.success",with:[{"":3},{"":-60},{"":5},{color:"white",hover_event:{action:"show_item",count:1,id:"minecraft:shears"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.shears"}],text:""}]}]}
+> setblock 3 -60 6 redstone_block
+< {translate:"commands.setblock.success",with:[3,-60,6]}
+. 10
+> execute if entity @e[type=mooshroom]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> tag @e[type=cow,limit=1] list
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> setblock 3 -60 6 air
+< {translate:"commands.setblock.success",with:[3,-60,6]}
+> setblock 3 -60 5 air
+< {translate:"commands.setblock.success",with:[3,-60,5]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon creeper 3 -60 3 {NoAI:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"}]}
+> tag @n[type=creeper,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"}]}
+> tag @n[type=creeper,x=3,y=-60,z=3] add t2
+< {translate:"commands.tag.add.success.single",with:[{"":"t2"},{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"}]}
+> summon lightning_bolt 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:lightning_bolt",name:{translate:"entity.minecraft.lightning_bolt"},uuid:U},insertion:U,translate:"entity.minecraft.lightning_bolt"}]}
+. 10
+> execute if entity @e[type=creeper]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> tag @e[type=creeper,limit=1] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon tadpole 3 -60 3 {Age:23990,NoAI:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:tadpole",name:{translate:"entity.minecraft.tadpole"},uuid:U},insertion:U,translate:"entity.minecraft.tadpole"}]}
+> tag @n[type=tadpole,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:tadpole",name:{translate:"entity.minecraft.tadpole"},uuid:U},insertion:U,translate:"entity.minecraft.tadpole"}]}
+> tag @n[type=tadpole,x=3,y=-60,z=3] add t2
+< {translate:"commands.tag.add.success.single",with:[{"":"t2"},{hover_event:{action:"show_entity",id:"minecraft:tadpole",name:{translate:"entity.minecraft.tadpole"},uuid:U},insertion:U,translate:"entity.minecraft.tadpole"}]}
+. 40
+> execute if entity @e[type=frog]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> tag @e[type=frog,limit=1] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:frog",name:{translate:"entity.minecraft.frog"},uuid:U},insertion:U,translate:"entity.minecraft.frog"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+- summon zombie 3 -60 3
+< {translate:"commands.time.query",with:[650]}
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+< {translate:"commands.time.query",with:[650]}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie,x=3,y=-60,z=3] add t2
+< {translate:"commands.tag.add.success.single",with:[{"":"t2"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> setblock 3 -60 3 water
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+> setblock 3 -59 3 water
+< {translate:"commands.setblock.success",with:[3,-59,3]}
+. 960
+> execute if entity @e[type=drowned]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> tag @e[type=drowned,limit=1] list
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+- setblock 3 -60 3 air
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+< {translate:"commands.time.query",with:[1798]}
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+> setblock 3 -59 3 air
+< {translate:"commands.setblock.success",with:[3,-59,3]}
+> summon husk 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:husk",name:{translate:"entity.minecraft.husk"},uuid:U},insertion:U,translate:"entity.minecraft.husk"}]}
+> tag @n[type=husk,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:husk",name:{translate:"entity.minecraft.husk"},uuid:U},insertion:U,translate:"entity.minecraft.husk"}]}
+> tag @n[type=husk,x=3,y=-60,z=3] add t2
+< {translate:"commands.tag.add.success.single",with:[{"":"t2"},{hover_event:{action:"show_entity",id:"minecraft:husk",name:{translate:"entity.minecraft.husk"},uuid:U},insertion:U,translate:"entity.minecraft.husk"}]}
+> setblock 3 -60 3 water
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+> setblock 3 -59 3 water
+< {translate:"commands.setblock.success",with:[3,-59,3]}
+. 960
+> execute if entity @e[type=zombie]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> tag @e[type=zombie,limit=1] list
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> setblock 3 -60 3 air
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+> setblock 3 -59 3 air
+< {translate:"commands.setblock.success",with:[3,-59,3]}
+> summon skeleton 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:skeleton",name:{translate:"entity.minecraft.skeleton"},uuid:U},insertion:U,translate:"entity.minecraft.skeleton"}]}
+> tag @n[type=skeleton,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:skeleton",name:{translate:"entity.minecraft.skeleton"},uuid:U},insertion:U,translate:"entity.minecraft.skeleton"}]}
+> tag @n[type=skeleton,x=3,y=-60,z=3] add t2
+< {translate:"commands.tag.add.success.single",with:[{"":"t2"},{hover_event:{action:"show_entity",id:"minecraft:skeleton",name:{translate:"entity.minecraft.skeleton"},uuid:U},insertion:U,translate:"entity.minecraft.skeleton"}]}
+> setblock 3 -60 3 powder_snow
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+> setblock 3 -59 3 powder_snow
+< {translate:"commands.setblock.success",with:[3,-59,3]}
+. 700
+- execute if entity @e[type=stray]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+- tag @e[type=stray,limit=1] list
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> setblock 3 -60 3 air
+< {color:"red",extra:[{translate:"commands.setblock.failed"}],text:""}
+> setblock 3 -59 3 air
+< {translate:"commands.setblock.success",with:[3,-59,3]}
+> summon hoglin 3 -60 3 {TimeInOverworld:295}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:hoglin",name:{translate:"entity.minecraft.hoglin"},uuid:U},insertion:U,translate:"entity.minecraft.hoglin"}]}
+> tag @n[type=hoglin,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:hoglin",name:{translate:"entity.minecraft.hoglin"},uuid:U},insertion:U,translate:"entity.minecraft.hoglin"}]}
+> tag @n[type=hoglin,x=3,y=-60,z=3] add t2
+< {translate:"commands.tag.add.success.single",with:[{"":"t2"},{hover_event:{action:"show_entity",id:"minecraft:hoglin",name:{translate:"entity.minecraft.hoglin"},uuid:U},insertion:U,translate:"entity.minecraft.hoglin"}]}
+. 20
+> execute if entity @e[type=zoglin]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> tag @e[type=zoglin,limit=1] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zoglin",name:{translate:"entity.minecraft.zoglin"},uuid:U},insertion:U,translate:"entity.minecraft.zoglin"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon piglin 3 -60 3 {TimeInOverworld:295}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:piglin",name:{translate:"entity.minecraft.piglin"},uuid:U},insertion:U,translate:"entity.minecraft.piglin"}]}
+> tag @n[type=piglin,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:piglin",name:{translate:"entity.minecraft.piglin"},uuid:U},insertion:U,translate:"entity.minecraft.piglin"}]}
+> tag @n[type=piglin,x=3,y=-60,z=3] add t2
+< {translate:"commands.tag.add.success.single",with:[{"":"t2"},{hover_event:{action:"show_entity",id:"minecraft:piglin",name:{translate:"entity.minecraft.piglin"},uuid:U},insertion:U,translate:"entity.minecraft.piglin"}]}
+. 20
+> execute if entity @e[type=zombified_piglin]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> tag @e[type=zombified_piglin,limit=1] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombified_piglin",name:{translate:"entity.minecraft.zombified_piglin"},uuid:U},insertion:U,translate:"entity.minecraft.zombified_piglin"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon zombie_villager 3 -60 3 {ConversionTime:5}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie_villager",name:{translate:"entity.minecraft.zombie_villager"},uuid:U},insertion:U,translate:"entity.minecraft.zombie_villager"}]}
+> tag @n[type=zombie_villager,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:zombie_villager",name:{translate:"entity.minecraft.zombie_villager"},uuid:U},insertion:U,translate:"entity.minecraft.zombie_villager"}]}
+> tag @n[type=zombie_villager,x=3,y=-60,z=3] add t2
+< {translate:"commands.tag.add.success.single",with:[{"":"t2"},{hover_event:{action:"show_entity",id:"minecraft:zombie_villager",name:{translate:"entity.minecraft.zombie_villager"},uuid:U},insertion:U,translate:"entity.minecraft.zombie_villager"}]}
+. 20
+> execute if entity @e[type=villager]
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> tag @e[type=villager,limit=1] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:villager",name:{translate:"entity.minecraft.villager.none"},uuid:U},insertion:U,translate:"entity.minecraft.villager.none"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon slime 3 -60 3 {Size:1}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:slime",name:{translate:"entity.minecraft.slime"},uuid:U},insertion:U,translate:"entity.minecraft.slime"}]}
+> tag @n[type=slime,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:slime",name:{translate:"entity.minecraft.slime"},uuid:U},insertion:U,translate:"entity.minecraft.slime"}]}
+> tag @n[type=slime,x=3,y=-60,z=3] add t2
+< {translate:"commands.tag.add.success.single",with:[{"":"t2"},{hover_event:{action:"show_entity",id:"minecraft:slime",name:{translate:"entity.minecraft.slime"},uuid:U},insertion:U,translate:"entity.minecraft.slime"}]}
+> damage @e[type=slime,limit=1] 100
+< {translate:"commands.damage.success",with:[{"":100f},{hover_event:{action:"show_entity",id:"minecraft:slime",name:{translate:"entity.minecraft.slime"},uuid:U},insertion:U,translate:"entity.minecraft.slime"}]}
+. 30
+* execute if entity @e[type=slime]
+< {translate:"commands.execute.conditional.pass_count",with:[3]}
+> tag @e[type=slime,limit=1] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:slime",name:{translate:"entity.minecraft.slime"},uuid:U},insertion:U,translate:"entity.minecraft.slime"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon item 3 -60 3 {Item:{id:"stone",count:1},Age:-32768,PickupDelay:32767}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+> tag @n[type=item,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+> setblock 3 -60 3 end_portal
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+. 10
+> setblock 3 -60 3 air
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+. 3
+> execute in the_end run tag @e[type=item] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"},{"":1},{color:"green",text:"t1"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon minecart 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
+> tag @n[type=minecart,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
+> setblock 3 -60 3 end_portal
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+. 10
+> setblock 3 -60 3 air
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+. 3
+> execute in the_end run tag @e[type=minecart] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{"":1},{color:"green",text:"t1"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon oak_boat 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:oak_boat",name:{translate:"entity.minecraft.oak_boat"},uuid:U},insertion:U,translate:"entity.minecraft.oak_boat"}]}
+> tag @n[type=oak_boat,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:oak_boat",name:{translate:"entity.minecraft.oak_boat"},uuid:U},insertion:U,translate:"entity.minecraft.oak_boat"}]}
+> setblock 3 -60 3 end_portal
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+. 10
+> setblock 3 -60 3 air
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+. 3
+> execute in the_end run tag @e[type=oak_boat] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:oak_boat",name:{translate:"entity.minecraft.oak_boat"},uuid:U},insertion:U,translate:"entity.minecraft.oak_boat"},{"":1},{color:"green",text:"t1"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon cow 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> tag @n[type=cow,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> setblock 3 -60 3 end_portal
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+. 10
+> setblock 3 -60 3 air
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+. 3
+> execute in the_end run tag @e[type=cow] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{"":1},{color:"green",text:"t1"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon armor_stand 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> tag @n[type=armor_stand,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> setblock 3 -60 3 end_portal
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+. 10
+> setblock 3 -60 3 air
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+. 3
+> execute in the_end run tag @e[type=armor_stand] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{"":1},{color:"green",text:"t1"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon experience_orb 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"}]}
+> tag @n[type=experience_orb,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"}]}
+> setblock 3 -60 3 end_portal
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+. 10
+> setblock 3 -60 3 air
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+. 3
+> execute in the_end run tag @e[type=experience_orb] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"},{"":1},{color:"green",text:"t1"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon snow_golem 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:snow_golem",name:{translate:"entity.minecraft.snow_golem"},uuid:U},insertion:U,translate:"entity.minecraft.snow_golem"}]}
+> tag @n[type=snow_golem,x=3,y=-60,z=3] add t1
+< {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:snow_golem",name:{translate:"entity.minecraft.snow_golem"},uuid:U},insertion:U,translate:"entity.minecraft.snow_golem"}]}
+> setblock 3 -60 3 end_portal
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+. 10
+> setblock 3 -60 3 air
+< {translate:"commands.setblock.success",with:[3,-60,3]}
+. 3
+> execute in the_end run tag @e[type=snow_golem] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:snow_golem",name:{translate:"entity.minecraft.snow_golem"},uuid:U},insertion:U,translate:"entity.minecraft.snow_golem"},{"":1},{color:"green",text:"t1"}]}
+~ kill @e[type=!player]
+. 25
+~ kill @e[type=!player]
+> summon cow 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> tag @n[type=cow,x=3,y=-60,z=3] add rider
+< {translate:"commands.tag.add.success.single",with:[{"":"rider"},{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> summon minecart 3 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
+> tag @n[type=minecart,x=3,y=-60,z=3] add cart
+< {translate:"commands.tag.add.success.single",with:[{"":"cart"},{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
+> ride @e[type=cow,limit=1] mount @e[type=minecart,limit=1]
+< {translate:"commands.ride.mount.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
+> tag @e[type=cow] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{"":1},{color:"green",text:"rider"}]}
+> tag @e[type=minecart] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{"":1},{color:"green",text:"cart"}]}
+> execute in overworld run forceload add 160 0
+< {translate:"commands.forceload.added.single",with:["[10, 0]","minecraft:overworld"]}
+> summon cow 163 -60 3
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> tag @n[type=cow,x=163,y=-60,z=3] add far
+< {translate:"commands.tag.add.success.single",with:[{"":"far"},{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> tag @e[tag=far] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{"":1},{color:"green",text:"far"}]}
+> forceload remove 160 0
+< {translate:"commands.forceload.removed.single",with:["[10, 0]","minecraft:overworld"]}
+. 20
+> execute if entity @e[tag=far]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> forceload add 160 0
+< {translate:"commands.forceload.added.single",with:["[10, 0]","minecraft:overworld"]}
+. 20
+> tag @e[tag=far] list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{"":1},{color:"green",text:"far"}]}
+> summon item 5 -60 5 {Item:{id:"stone",count:1},Age:-32768,PickupDelay:32767}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+> tag @n[type=item,x=5,y=-60,z=5] add i1
+< {translate:"commands.tag.add.success.single",with:[{"":"i1"},{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+> summon item 5 -60 5 {Item:{id:"stone",count:2},Age:-32768,PickupDelay:32767}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+> tag @n[type=item,x=5,y=-60,z=5] add i2
+< {translate:"commands.tag.add.success.single",with:[{"":"i2"},{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+. 50
+> execute as @e[type=item] run tag @s list
+< {translate:"commands.tag.list.single.success",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"},{"":2},{extra:[{color:"green",text:"i1"},{color:"gray",text:", "},{color:"green",text:"i2"}],text:""}]}
+< {translate:"commands.tag.list.single.empty",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+@ schedule function t:say 100000t
+< {translate:"commands.schedule.created.function",with:[{"":"t:say"},{"":100000},{"":104146L}]}
+@ schedule function t:say2 200000t append
+< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":200000},{"":204148L}]}
+@ schedule function t:say2 300000t append
+< {translate:"commands.schedule.created.function",with:[{"":"t:say2"},{"":300000},{"":304150L}]}
+@ schedule function #t:tag 100000t
+< {translate:"commands.schedule.created.tag",with:[{"":"t:tag"},{"":100000},{"":104152L}]}
+@ schedule function t:who 6000d
+< {translate:"commands.schedule.created.function",with:[{"":"t:who"},{"":144000000},{"":144004154L}]}
+> random value 1..100 t:seq
+< {translate:"commands.random.sample.success",with:[20]}
+* random reset * 5 true false
+< {translate:"commands.random.reset.all.success",with:[18]}
+> data get entity @e[type=cow,limit=1,tag=rider] Tags
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"rider"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s remove keep
+< {translate:"commands.tag.remove.success.single",with:[{"":"keep"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> tag @s remove zeta
+< {translate:"commands.tag.remove.success.single",with:[{"":"zeta"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> tag @s remove alpha
+< {translate:"commands.tag.remove.success.single",with:[{"":"alpha"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> tag @s remove second
+< {translate:"commands.tag.remove.success.single",with:[{"":"second"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> tag @s remove nether
+< {translate:"commands.tag.remove.success.single",with:[{"":"nether"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> tag @s add a
+< {translate:"commands.tag.add.success.single",with:[{"":"a"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add b
+< {translate:"commands.tag.add.success.single",with:[{"":"b"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add c
+< {translate:"commands.tag.add.success.single",with:[{"":"c"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add d
+< {translate:"commands.tag.add.success.single",with:[{"":"d"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add e
+< {translate:"commands.tag.add.success.single",with:[{"":"e"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add f
+< {translate:"commands.tag.add.success.single",with:[{"":"f"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add g
+< {translate:"commands.tag.add.success.single",with:[{"":"g"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add h
+< {translate:"commands.tag.add.success.single",with:[{"":"h"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"h"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add i
+< {translate:"commands.tag.add.success.single",with:[{"":"i"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"h"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"i"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add j
+< {translate:"commands.tag.add.success.single",with:[{"":"j"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"h"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"i"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"j"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add k
+< {translate:"commands.tag.add.success.single",with:[{"":"k"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"h"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"i"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"j"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"k"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add l
+< {translate:"commands.tag.add.success.single",with:[{"":"l"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"h"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"i"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"j"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"k"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"l"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add m
+< {translate:"commands.tag.add.success.single",with:[{"":"m"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"h"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"i"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"j"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"k"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"l"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"m"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add n
+< {translate:"commands.tag.add.success.single",with:[{"":"n"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"h"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"i"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"j"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"k"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"l"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"m"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"n"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add foo
+< {translate:"commands.tag.add.success.single",with:[{"":"foo"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"foo"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"h"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"i"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"j"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"k"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"l"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"m"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"n"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add bar
+< {translate:"commands.tag.add.success.single",with:[{"":"bar"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"foo"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"h"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"i"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"j"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"k"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"l"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"m"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"n"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"bar"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add baz
+< {translate:"commands.tag.add.success.single",with:[{"":"baz"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"foo"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"h"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"i"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"j"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"k"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"l"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"m"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"n"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"bar"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"baz"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add Tag
+< {translate:"commands.tag.add.success.single",with:[{"":"Tag"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"foo"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"h"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"i"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"j"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"k"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"l"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"m"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"n"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"bar"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"baz"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"Tag"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add tag_1
+< {translate:"commands.tag.add.success.single",with:[{"":"tag_1"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"foo"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"h"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"i"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"j"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"k"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"l"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"m"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"n"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"bar"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"baz"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"Tag"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"tag_1"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s add x.y
+< {translate:"commands.tag.add.success.single",with:[{"":"x.y"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x.y"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"foo"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"h"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"i"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"j"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"k"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"l"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"m"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"n"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"bar"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"baz"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"Tag"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"tag_1"},{"":"\""},{"":"]"}],text:""}]}
+> tag @s remove c
+< {translate:"commands.tag.remove.success.single",with:[{"":"c"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Tags
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x.y"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"g"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"foo"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"h"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"i"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"j"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"k"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"l"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"m"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"n"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"bar"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"baz"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"Tag"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"tag_1"},{"":"\""},{"":"]"}],text:""}]}
+> summon pig 9 -60 9
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=9,y=-60,z=9] add zeta
+< {translate:"commands.tag.add.success.single",with:[{"":"zeta"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=9,y=-60,z=9] add keep
+< {translate:"commands.tag.add.success.single",with:[{"":"keep"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=9,y=-60,z=9] add alpha
+< {translate:"commands.tag.add.success.single",with:[{"":"alpha"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=9,y=-60,z=9] add dup
+< {translate:"commands.tag.add.success.single",with:[{"":"dup"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[type=pig,limit=1] Tags
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{"":"\""},{color:"green",text:"zeta"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"keep"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"alpha"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"dup"},{"":"\""},{"":"]"}],text:""}]}
