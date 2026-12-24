@@ -61,6 +61,8 @@ the selection or the set of names is invalid.
 | Variable | Effect |
 | --- | --- |
 | `CIRCUIT_TEST_FILTER=text` | Run only the cases whose names contain the text |
+| `CIRCUIT_BEHAVIOR=all` or text | `content_tests`: compare every recorded way of a creature, or those whose line contains the text (default: one in forty). All of them take hours in a debug build |
+| `CIRCUIT_BEHAVIOR_TABLE=1` | `content_tests`: print each recorded answer and the one given here |
 | `CIRCUIT_TEST_SHARD=i/n` | Of the selected cases, sorted by name, run those whose index modulo `n` is `i` (`0 <= i < n`); `n` processes with `i` from 0 to `n - 1` run every case exactly once |
 | `CIRCUIT_TEST_LIST=1` | Print the selected case names, one per line, and run nothing |
 | `CIRCUIT_TEST_TIMES=1` | Print the duration of each passed case and the engine matrix rows |
