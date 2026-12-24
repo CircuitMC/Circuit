@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "block_path.hpp"
 #include "internal.hpp"
 #include "precipitation.hpp"
 #include <algorithm>
@@ -31,6 +32,8 @@ bool is_farmland(BlockState s) {
 void entity_fell(RuleContext& ctx, Entity& e, Vec3 position, Vec3 moved, bool on_ground) {
     if (!on_ground) {
         if (moved.y < 0.0) e.fall_distance -= moved.y;
+        // Webs and powder snow end a fall (snow_catches).
+        if (caught(ctx, e, position)) e.fall_distance = 0.0;
         return;
     }
     if (e.fall_distance > 0.0) {

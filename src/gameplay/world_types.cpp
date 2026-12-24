@@ -3665,12 +3665,14 @@ bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& p
         return animal::valid_breeding_activity(e, payload, traits.floating);
     }
     const auto species = *animal_species(kind);
-    const bool motion = (traits.held_motion || payload.fixed_motion()) ? valid_velocity(e.velocity) : e.velocity == Vec3{};
+    // One that stands still keeps the speed that a slime block or a boat gave
+    // it, and the depth a piston has lowered it by (push_slime, lift_kinds).
+    const bool motion = valid_velocity(e.velocity);
     if (traits.held_motion) {
         if (payload.no_gravity && e.velocity == Vec3{} && !e.fall_distance) return false;
         if (!std::isfinite(e.fall_distance) || e.fall_distance < 0) return false;
-    } else if (!payload.no_gravity || e.fall_distance) return false;
-    return e.seeded && motion && !e.piston_tick && e.piston_push == Vec3{} &&
+    } else if (!payload.no_gravity || !std::isfinite(e.fall_distance) || e.fall_distance < 0) return false;
+    return e.seeded && motion && contracts::finite(e.piston_push) &&
            animal::valid({species, payload.timers, e.own_random});
 }
 } // namespace

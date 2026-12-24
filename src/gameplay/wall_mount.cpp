@@ -103,8 +103,10 @@ bool detach(RuleContext& ctx, const Entity& actor, bool creative, bool whole) {
     const bool drops = !creative && ctx.game_rule("doEntityDrops");
     const unsigned slots = drops ? unsigned(whole)+unsigned(!d.item.empty() && d.chance > 0.f) : 0;
     if (slots && (!ctx.final_ids() || !ctx.can_spawn_linked(slots))) return false;
+    // Its items come out before the wall, level with it (hanging_moves).
     const auto normal = offset(d.face);
-    const Vec3 at{actor.position.x+.15*normal.dx,actor.position.y+.15*normal.dy,actor.position.z+.15*normal.dz};
+    constexpr double out = .15f;
+    const Vec3 at{actor.position.x+out*normal.dx,actor.position.y,actor.position.z+out*normal.dz};
     const auto drop = [&](const ItemStack& stack) {
         const auto dx = ctx.random_double()*.2-.1;
         const auto dz = ctx.random_double()*.2-.1;
@@ -121,7 +123,8 @@ bool detach(RuleContext& ctx, const Entity& actor, bool creative, bool whole) {
         cue(ctx,TraceKind::frame_empty,actor);
         ctx.entity(id)->wall().object.item = {};
     }
-    if (drops && !d.item.empty() && ctx.random_float() < d.chance) drop(d.item);
+    // Whether the framed item drops is up to the frame's own random.
+    if (drops && !d.item.empty() && own_random(actor).next_float() < d.chance) drop(d.item);
     if (!art) container_changed(ctx,d.cell);
     return true;
 }
@@ -199,6 +202,13 @@ void turn(RuleContext& ctx, EntityId id, Entity& actor) {
         if (!detach(ctx,saved,false,true))
             if (auto* live = ctx.entity(id)) live->wall().support_ticks = 100;
     }
+}
+
+void pushed(RuleContext& ctx, EntityId id) {
+    const auto* actor = ctx.peek_entity(id);
+    if (!actor || !actor->hanging() || actor->wall().object.fixed) return;
+    const Entity saved = *actor;
+    detach(ctx,saved,false,true);
 }
 
 bool strike(RuleContext& ctx, EntityId id, bool creative, bool explosion) {

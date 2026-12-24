@@ -12,6 +12,8 @@ struct Placement { Entity actor; int choices{}; };
 [[nodiscard]] std::optional<Placement> placement(RuleContext&, contracts::BlockPos, contracts::Direction,
                                                const contracts::ItemStack&);
 void place(RuleContext&, const Placement&);
+// A piston moves it: it comes off its wall, unless it is fixed there.
+void pushed(RuleContext&, contracts::EntityId);
 bool strike(RuleContext&, contracts::EntityId, bool creative, bool explosion = false);
 bool use(RuleContext&, contracts::EntityId, contracts::PlayerKey, std::uint8_t slot, bool creative);
 int output(RuleContext&, contracts::BlockPos, contracts::Direction);

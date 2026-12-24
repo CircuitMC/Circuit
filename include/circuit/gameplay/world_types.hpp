@@ -382,6 +382,13 @@ struct EntityHeader {
     // seeds it (the official servers seed it from the clock), an item's after
     // the two floats it drew when it was made.
     bool seeded{};
+    // Whether an item moved through blocks in its last tick, out of one it was
+    // in; pistons then push it through them too in the same tick. It means
+    // nothing between ticks: neither saved nor compared.
+    struct Passing {
+        bool on{};
+        bool operator==(const Passing&) const noexcept { return true; }
+    } passing{};
     std::uint64_t own_random{};
     // How far pistons have pushed it in the tick `piston_tick` (at most 0.51
     // on each axis in one tick).
@@ -1861,6 +1868,8 @@ struct Entity : EntityHeader {
         if ((animal_species(kind) || undead_family() || fish_family() || has_ground_body() ||
              kind == EntityKind::lightning_bolt || kind == EntityKind::end_crystal ||
              kind == EntityKind::ender_dragon || kind == EntityKind::ominous_item_spawner || kind == EntityKind::evoker_fangs || hanging_kind(kind) || exhibit_kind(kind) || kind == EntityKind::eye_of_ender ||
+             kind == EntityKind::firework_rocket || kind == EntityKind::trident || kind == EntityKind::ender_pearl ||
+             kind == EntityKind::splash || kind == EntityKind::experience_bottle || kind == EntityKind::egg ||
              directional_projectile()) && !seeded) {
             own_random = animal::birth_random(id);
             seeded = true;

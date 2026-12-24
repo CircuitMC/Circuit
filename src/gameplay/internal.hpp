@@ -360,6 +360,9 @@ void entity_fell(RuleContext& ctx, Entity& e, Vec3 position, Vec3 moved, bool on
 // the nearest block whose collision shape meets the box's bottom, or, with
 // none, the one it met before the horizontal part of the move.
 std::optional<BlockPos> supporting_block(RuleContext& ctx, const physics::Aabb& box, Vec3 position, Vec3 moved);
+// The cell `depth` below an entity that `moved` to `position`, in the column
+// of the block that holds it up when it `landed` on one.
+BlockPos ground_cell(RuleContext& ctx, const physics::Aabb& box, Vec3 position, Vec3 moved, bool landed, double depth);
 void farmland_shape_update(RuleContext& ctx, BlockPos pos, Direction d);
 void tick_farmland(RuleContext& ctx, BlockPos pos);
 void farmland_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
@@ -696,6 +699,16 @@ contracts::Result<std::function<void()>> plan_end_crystal(RuleContext&, const co
 // Only for forces, in chunk section order and then by entry order.
 // Excludes stationary animals. Use entities_intersecting for read-only queries.
 std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids);
+// The same, with the animals the rules before the live ones leave out.
+std::vector<EntityId> all_in_section_order(RuleContext& ctx, std::vector<EntityId> ids);
+
+// A bubble column's cells a body reaches push it: 0.06 up to 0.7 or 0.03 down
+// to 0.3 inside, 0.1 up to 1.8 or 0.03 down to 0.9 at the surface, which also
+// draws for its splashes (minecraft.wiki "Bubble Column"; inside_blocks).
+// `in_move` follows the axes of a single move, otherwise from the start of a
+// tick to its end.
+void lift_in_columns(RuleContext& ctx, contracts::Vec3 from, contracts::Vec3 to, contracts::Vec3& velocity, double width,
+                     double height, bool in_move);
 
 // What the water an entity's box touches does to it: whether it is in water,
 // how deep its bottom is, and the push of the currents (0.014 a time).
@@ -728,7 +741,7 @@ bool move_entity(RuleContext& ctx, contracts::Vec3& position, contracts::Vec3& v
 // The same for a `movement` other than the velocity (a piston's push): the
 // velocity loses what the movement could not make.
 bool move_entity_by(RuleContext& ctx, contracts::Vec3& position, contracts::Vec3& velocity, contracts::Vec3 movement, double width,
-                    double height, const Entity* self = nullptr, contracts::Vec3* moved = nullptr);
+                    double height, const Entity* self = nullptr, contracts::Vec3* moved = nullptr, std::optional<contracts::BlockPos> mover = {});
 // Whether a moving entity collides with another's box (both official
 // servers): boats and minecarts with boats and minecarts, items, primed TNT
 // and falling blocks with boats; minecarts are no obstacle to the others.
@@ -741,7 +754,7 @@ bool vehicle_collides(const Entity& mover, const Entity& other) noexcept;
 bool honey_slide(RuleContext& ctx, contracts::Vec3 position, contracts::Vec3& velocity, double width, double height, bool on_ground);
 // The collision boxes of the block a moving piston at `pos` carries, where
 // it stands in its move, in the cell's coordinates.
-std::vector<registry::Box> moving_block_boxes(RuleContext& ctx, BlockPos pos);
+std::vector<registry::Box> moving_block_boxes(RuleContext& ctx, BlockPos pos, bool moving = true);
 
 // The box of an entity (items and snowballs: 0.25 wide and tall; arrows
 // 0.5; falling blocks and primed TNT 0.98). Animal sizes depend on age.

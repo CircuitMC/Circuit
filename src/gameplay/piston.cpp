@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "wall_mount.hpp"
 #include <map>
 #include <circuit/gameplay/physics.hpp>
 #include <algorithm>
@@ -150,6 +151,18 @@ public:
         if (has_block_entity(ctx_.block(p).type())) ctx_.remove_block_entity(p);
         write(p, blocks::air());
     }
+    // Replaces a block with the fluid it holds.
+    void vacate(BlockPos p) {
+        const auto s = ctx_.block(p);
+        if (s.is(BlockType::water) || is_lava(s)) return;
+        const auto left = waterlogged(s) ? blocks::water_source() : blocks::air();
+        // What a block holds spills as if it was broken (bedrock_swap_more).
+        if (ctx_.peek_block_entity(p)) {
+            set_block(ctx_, p, left);
+            return;
+        }
+        write(p, left);
+    }
     // A block destroyed by the move: its drops spawned, then removed (the
     // order of both official servers' traces). The removal sends no shape
     // updates; the moving block written there next does (a door's upper
@@ -244,7 +257,11 @@ std::optional<BlockState> pushed_block(RuleContext& ctx, BlockPos p, Direction f
     return BlockState::decode(be->moving).value_or(blocks::air());
 }
 
-void retract(RuleContext& ctx, BlockPos pos, BlockState s) {
+// `base` is what the piston becomes. A retraction can run on a piston that
+// replaced the one it was queued for: the new piston's front goes, whatever
+// stands there, while the base comes back as the event left it (both
+// official servers; bedrock_swap, headless_pistons).
+void retract(RuleContext& ctx, BlockPos pos, BlockState s, BlockState base, bool any_front) {
     const auto facing = s.facing();
     const auto head_pos = pos.relative(facing);
     const auto target = pos.relative(facing, 2);
@@ -256,9 +273,10 @@ void retract(RuleContext& ctx, BlockPos pos, BlockState s) {
             const auto m = Motion::unpack(be->motion);
             if (m.source && m.extending && m.facing == facing) edit.clear(head_pos);
         }
-    edit.moving(pos, s.with_flag(false), {facing, false, true}, sticky_piston);
+    edit.moving(pos, base, {facing, false, true}, sticky_piston);
     const auto head = ctx.block(head_pos);
-    if (head.is(BlockType::piston_head) && head.facing() == facing) edit.write(head_pos, blocks::air());
+    if (head.is(BlockType::piston_head) && (any_front || head.facing() == facing)) edit.write(head_pos, blocks::air());
+    else if (any_front && !sticky_piston) edit.vacate(head_pos);
     if (!sticky_piston) {
         edit.finish();
         return;
@@ -266,12 +284,14 @@ void retract(RuleContext& ctx, BlockPos pos, BlockState s) {
     // Retracting before the push finished: the block is left where it was going.
     if (const auto carried = pushed_block(ctx, target, facing)) {
         edit.finish_moving(target, *carried);
-    } else if (ctx.block(head_pos).is_air()) {
+    } else if (any_front || ctx.block(head_pos).is_air()) {
         const auto ts = ctx.block(target);
+        // A block the piston can pull stays behind a front that blocks it,
+        // and the front stays too. Otherwise the front goes.
         if (!ts.is_air() && is_movable(ts) && !push_only(ts)) {
             Resolver structure(ctx, pos, contracts::opposite(facing), true);
             if (structure.resolve(target)) edit.move(structure, contracts::opposite(facing), {facing, false, false}, std::nullopt, false);
-        }
+        } else if (any_front) edit.vacate(head_pos);
     }
     edit.finish();
 }
@@ -304,7 +324,8 @@ void check_piston(RuleContext& ctx, BlockPos pos) {
 void run_piston_event(RuleContext& ctx, const BlockEvent& event, BlockState s) {
     const bool powered = piston_powered(ctx, event.pos, s.facing());
     if (event.event == piston_event::extend) {
-        if (s.flag() || !powered) return;
+        // One already out pushes again (bedrock_swap_more).
+        if (!powered || (s.flag() && ctx.bundle().rules->id != contracts::portal_rules)) return;
         // A blocked piston waits for the next neighbor update.
         if (!extend(ctx, event.pos, s)) {
             ctx.record(TraceKind::piston_blocked, event.pos);
@@ -312,8 +333,17 @@ void run_piston_event(RuleContext& ctx, const BlockEvent& event, BlockState s) {
         }
         (void)ctx.random_float();
     } else if (event.event == piston_event::retract) {
-        if (!s.flag() || powered) return;
-        retract(ctx, event.pos, s);
+        if (ctx.bundle().rules->id == contracts::portal_rules) {
+            if (powered) {
+                // The base stays out, or comes out again, without a head.
+                if (!s.flag()) set_block_quiet(ctx, event.pos, s.with_flag(true));
+                return;
+            }
+            retract(ctx, event.pos, s, s.with_flag(false).with_facing(static_cast<Direction>(event.param)), true);
+        } else {
+            if (!s.flag() || powered) return;
+            retract(ctx, event.pos, s, s.with_flag(false), false);
+        }
         (void)ctx.random_float();
     }
 }
@@ -330,6 +360,7 @@ struct Move {
     Direction dir;
     bool moves;
     double progress;
+    bool arm{}; // the head and stem a retracting base draws in
 };
 std::optional<Move> move_of(RuleContext& ctx, BlockPos pos) {
     const auto* be = ctx.peek_block_entity(pos);
@@ -341,10 +372,24 @@ std::optional<Move> move_of(RuleContext& ctx, BlockPos pos) {
                 std::min(1.0, static_cast<double>(be->progress) * step)};
 }
 
+bool live(const RuleContext& ctx) { return ctx.bundle().rules->id == contracts::portal_rules; }
+
+// The arm of a retracting base: its head comes back into the base's cell
+// from the next one (arms_draw_back, push_head, carry_honey).
+std::optional<Move> arm_of(RuleContext& ctx, BlockPos pos, const Move& move) {
+    if (move.moves || !is_piston(move.carried.type()) || !live(ctx)) return std::nullopt;
+    // Along the way it moves, which a base swapped in the meantime does not
+    // face (bedrock_swap_more: sand lands on the arm).
+    const auto facing = contracts::opposite(move.dir);
+    const auto head = BlockState::of(BlockType::piston_head).with_facing(facing).with_flag(move.carried.is(BlockType::sticky_piston))
+                          .with_level(move.progress >= 1.0 ? 1 : 0);
+    return Move{head, contracts::opposite(facing), false, move.progress, true};
+}
+
 std::vector<physics::Aabb> boxes_at(RuleContext& ctx, BlockPos pos, const Move& move) {
     std::vector<physics::Aabb> out;
     const auto o = contracts::offset(move.dir);
-    const double back = move.moves ? move.progress - 1.0 : 0.0;
+    const double back = move.moves || move.arm ? move.progress - 1.0 : 0.0;
     for (const auto& b : physics::collision_boxes(move.carried, ctx.bundle().schema.content_release))
         out.push_back(physics::Aabb{pos.x + b.min_x, pos.y + b.min_y, pos.z + b.min_z, pos.x + b.max_x, pos.y + b.max_y, pos.z + b.max_z}
                           .move(o.dx * back, o.dy * back, o.dz * back));
@@ -386,8 +431,10 @@ physics::Aabb bounds(const std::vector<physics::Aabb>& boxes) {
 }
 
 // Moves an entity as a piston does: against the blocks, at most 0.51 on
-// each axis in one tick from all pistons together.
-void piston_move(RuleContext& ctx, EntityId id, Vec3 push) {
+// each axis in one tick from all pistons together. What moves at `mover`, a
+// block or a base's arm, lets through what it pushes itself: a body inside a
+// cauldron goes with the wall behind it (hollow_blocks_move, arms_draw_back).
+void piston_move(RuleContext& ctx, EntityId id, Vec3 push, std::optional<BlockPos> mover = {}) {
     auto* e = ctx.entity(id);
     if (e->piston_tick != ctx.now()) {
         e->piston_tick = ctx.now();
@@ -402,12 +449,13 @@ void piston_move(RuleContext& ctx, EntityId id, Vec3 push) {
     limit(e->piston_push.y, push.y);
     limit(e->piston_push.z, push.z);
     if (push == Vec3{}) return;
+    if (e->hanging() && live(ctx)) return walls::pushed(ctx, id);
     const auto box = entity_box(*e);
     const auto start = e->position;
     auto p = start;
     auto v = e->velocity;
     Vec3 moved{};
-    e->on_ground = move_entity_by(ctx, p, v, push, box.max_x - box.min_x, box.max_y - box.min_y, e, &moved);
+    e->on_ground = move_entity_by(ctx, p, v, push, box.max_x - box.min_x, box.max_y - box.min_y, e, &moved, mover);
     if (e->kind != EntityKind::boat) entity_fell(ctx, *e, p, moved, e->on_ground);
     e->velocity = v;
     if (p == start) return;
@@ -417,13 +465,31 @@ void piston_move(RuleContext& ctx, EntityId id, Vec3 push) {
     ctx.relocate_entity(id, p);
 }
 
+// What pistons move in an area. Markers, interactions, displays and effect
+// clouds stay where they are (push_head, push_slime, lift_kinds).
+std::vector<EntityId> pushable(RuleContext& ctx, const physics::Aabb& area) {
+    if (!live(ctx)) return entities_in_section_order(ctx, entities_intersecting(ctx, area));
+    auto ids = all_in_section_order(ctx, entities_intersecting(ctx, area));
+    std::erase_if(ids, [&](EntityId id) {
+        const auto kind = ctx.peek_entity(id)->kind;
+        return exhibit_kind(kind) || kind == EntityKind::area_effect_cloud;
+    });
+    return ids;
+}
+
 // Entities in the space the moving block sweeps through this step are
 // pushed along to 0.01 beyond it (at most the step); a moving slime block
 // also sets their speed along its motion to one block a tick (both official
 // servers; piston_entities, slime_entities, item_piston_push).
 void push_entities(RuleContext& ctx, BlockPos pos) {
-    const auto move = move_of(ctx, pos);
-    if (!move || !move->moves) return;
+    auto move = move_of(ctx, pos);
+    if (!move) return;
+    if (!move->moves) {
+        // A retracting base moves what its arm meets, then pushes out what
+        // its own cell holds.
+        move = arm_of(ctx, pos, *move);
+        if (!move) return;
+    }
     const auto boxes = boxes_at(ctx, pos, *move);
     if (boxes.empty()) return;
     const auto whole = bounds(boxes);
@@ -432,7 +498,7 @@ void push_entities(RuleContext& ctx, BlockPos pos) {
                              std::max(whole.max_x, ahead.max_x), std::max(whole.max_y, ahead.max_y), std::max(whole.max_z, ahead.max_z)};
     const bool slime = move->carried.is(BlockType::slime_block);
     const auto o = contracts::offset(move->dir);
-    for (const auto id : entities_in_section_order(ctx, entities_intersecting(ctx, area))) {
+    for (const auto id : pushable(ctx, area)) {
         auto* e = ctx.entity(id);
         if (!e) continue;
         if (slime) {
@@ -451,7 +517,14 @@ void push_entities(RuleContext& ctx, BlockPos pos) {
         }
         if (d <= 0.0) continue;
         const double amount = std::min(d, step) + push_margin;
-        piston_move(ctx, id, {o.dx * amount, o.dy * amount, o.dz * amount});
+        const auto mover = live(ctx) ? std::optional{pos} : std::nullopt;
+        piston_move(ctx, id, {o.dx * amount, o.dy * amount, o.dz * amount}, mover);
+        if (!move->arm) continue;
+        e = ctx.entity(id);
+        const physics::Aabb base{double(pos.x), double(pos.y), double(pos.z), pos.x + 1.0, pos.y + 1.0, pos.z + 1.0};
+        if (!e || !base.intersects(entity_box(*e))) continue;
+        const double out = std::min(needed(base, contracts::opposite(move->dir), entity_box(*e)) + push_margin, step) + push_margin;
+        piston_move(ctx, id, {-o.dx * out, -o.dy * out, -o.dz * out}, mover);
     }
 }
 
@@ -469,7 +542,7 @@ void carry_stuck(RuleContext& ctx, BlockPos pos) {
     const physics::Aabb area = physics::Aabb{static_cast<double>(pos.x), bounds(boxes).max_y, static_cast<double>(pos.z),
                                              pos.x + 1.0, pos.y + 1.500001, pos.z + 1.0}
                                    .move(o.dx * back, 0.0, o.dz * back);
-    for (const auto id : entities_in_section_order(ctx, entities_intersecting(ctx, area))) {
+    for (const auto id : pushable(ctx, area)) {
         const auto* e = ctx.peek_entity(id);
         if (!e || !e->on_ground) continue;
         const auto& p = e->position;
@@ -479,12 +552,20 @@ void carry_stuck(RuleContext& ctx, BlockPos pos) {
 }
 } // namespace
 
-std::vector<registry::Box> moving_block_boxes(RuleContext& ctx, BlockPos pos) {
+std::vector<registry::Box> moving_block_boxes(RuleContext& ctx, BlockPos pos, bool with_moving) {
     std::vector<registry::Box> out;
     const auto move = move_of(ctx, pos);
     if (!move) return out;
-    for (const auto& b : boxes_at(ctx, pos, *move))
-        out.push_back({b.min_x - pos.x, b.min_y - pos.y, b.min_z - pos.z, b.max_x - pos.x, b.max_y - pos.y, b.max_z - pos.z});
+    const auto add = [&](const Move& part) {
+        for (const auto& b : boxes_at(ctx, pos, part))
+            out.push_back({b.min_x - pos.x, b.min_y - pos.y, b.min_z - pos.z, b.max_x - pos.x, b.max_y - pos.y, b.max_z - pos.z});
+    };
+    if (const auto arm = arm_of(ctx, pos, *move)) {
+        auto base = *move;
+        base.carried = base.carried.with_flag(true);
+        add(base);
+        if (with_moving) add(*arm);
+    } else if (!move->moves || with_moving) add(*move);
     return out;
 }
 

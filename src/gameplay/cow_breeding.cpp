@@ -274,7 +274,7 @@ bool valid_breeding_activity(const EntityHeader& e, const AnimalPayload& p, bool
     if (!species || !contracts::valid_animal(*species, p.timers.egg_lay_time.has_value()) ||
         !e.seeded || e.own_random > LevelRandom::mask || p.timers.no_ai || p.timers.in_love < 0 ||
         (p.timers.age && p.timers.in_love) || !valid_velocity(e.velocity) ||
-        !std::isfinite(e.fall_distance) || e.fall_distance < 0 || e.piston_tick || e.piston_push != contracts::Vec3{})
+        !std::isfinite(e.fall_distance) || e.fall_distance < 0 || !contracts::finite(e.piston_push))
         return false;
     if (!p.valid_snow_contact(e.kind, e.velocity)) return false;
     if (p.wool_color && (e.kind != EntityKind::sheep || p.wool_color > 15)) return false;

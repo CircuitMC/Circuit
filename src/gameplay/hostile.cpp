@@ -715,7 +715,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
             ctx.record(TraceKind::rabbit_hop,contracts::block_of(p),id.value,e.mob().silent);
         } else v.x = v.z = 0.;
     }
-    const auto under = contracts::block_of(Vec3{p.x, p.y - .5000001, p.z});
+    const auto under = ground_cell(ctx, physics::box_at(p, profile.width, profile.height), p, {}, e.on_ground, .5000001);
     const auto drag = e.on_ground && ctx.world().contains_y(under.y) ? slipperiness(ctx.block(under)) * .91f : .91f;
     Vec3 moved{};
     // Contact is latched at the end of movement. The first touch
@@ -796,6 +796,8 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
                         ctx.bundle().rules->falls == contracts::FallDistance::with_landing;
     const bool landing = e.on_ground && !water.inside && (opening > 0 || single);
     buoyancy(ctx, e, p, profile);
+    if (e.kind == EntityKind::armor_stand && ctx.bundle().rules->id == contracts::portal_rules)
+        lift_in_columns(ctx, e.position, p, e.velocity, profile.width, profile.height, false);
     if (p == e.position) return landing ? std::optional{opening} : std::nullopt;
     if (creaking::bound(e)) {
         const auto home = *std::get<contracts::CreakingData>(e.mob().equipped().profile.data).home;

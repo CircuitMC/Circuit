@@ -495,6 +495,7 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
         return;
     }
     const double drag = in_water ? static_cast<double>(0.6f) : static_cast<double>(0.99f);
+    if (ctx.bundle().rules->id == contracts::portal_rules) lift_in_columns(ctx, start, to, live.velocity, .5, .5, true);
     live.velocity = {live.velocity.x * drag, live.velocity.y * drag - arrow_gravity, live.velocity.z * drag};
     burn(to);
     // Water it ends the tick in puts it out.
