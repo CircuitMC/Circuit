@@ -78,9 +78,11 @@ void Sessions::weather(const runtime::Engine& engine, net::Outbox& out) {
 }
 
 namespace {
-server::Wire::MapPatch patch(const std::vector<std::uint8_t>& data, const std::vector<std::uint8_t>& previous) {
+server::Wire::MapPatch patch(const std::vector<std::uint8_t>& data, const std::vector<std::uint8_t>* sent) {
     constexpr auto side = gameplay::map_side;
-    if (previous.empty()) return {0, 0, side, side, data};
+    if (!sent) return {0, 0, side, side, data};
+    if (sent == &data) return {};
+    const auto& previous = *sent;
     std::size_t x0 = side, x1 = 0, z0 = side, z1 = 0;
     for (std::size_t i = 0; i < data.size(); ++i) {
         if (data[i] == previous[i]) continue;
@@ -225,17 +227,20 @@ void Sessions::maps(const runtime::Engine& engine, net::Outbox& out) {
         std::vector<Marker> markers;
         for (const auto& e : chart.entries) markers.push_back(e.second);
         const std::vector<Marker> hidden;
+        if (!chart.colors || *chart.colors != map->colors)
+            chart.colors = std::make_shared<const std::vector<std::uint8_t>>(map->colors);
         for (const auto& [id, carried] : audience.peers) {
             const auto& visible = players_.at(id).dimension == map->dimension ? markers : hidden;
             auto& sent = clients_.at(id).maps[n];
-            const auto delta = patch(map->colors, sent.colors);
-            const bool moved = sent.colors.empty() || visible != sent.markers;
+            const auto delta = patch(*chart.colors, sent.colors.get());
+            const bool moved = !sent.colors || visible != sent.markers;
+            if (sent.colors && !delta.columns) sent.colors = chart.colors;
             if (!moved && !delta.columns) continue;
             std::optional<std::span<const Marker>> which;
             if (moved) which = visible;
             out.send(id, wire_.map_item_data(n, map->scale, map->locked, which, delta));
             if (moved) sent.markers = visible;
-            if (delta.columns) sent.colors = map->colors;
+            if (delta.columns) sent.colors = chart.colors;
         }
     } catch (const std::exception& e) {
         if (!tolerate(e, "a map", "It is not updated.")) throw;

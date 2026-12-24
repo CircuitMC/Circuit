@@ -599,7 +599,7 @@ private:
         std::vector<std::uint64_t> returned{};
         struct SentMap {
             std::vector<gameplay::MapMarker> markers;
-            std::vector<std::uint8_t> colors;
+            std::shared_ptr<const std::vector<std::uint8_t>> colors; // null until the first packet
         };
         std::map<int, SentMap> maps{};
         std::optional<contracts::Tick> levelup{};
@@ -808,6 +808,9 @@ private:
         std::vector<std::pair<MapKey, gameplay::MapMarker>> entries;
         std::set<std::string> pins;
         std::vector<contracts::ComponentPatch> read; // of the items that are there now
+        // The map as of the last tick somebody saw it, shared by everyone
+        // who was sent it.
+        std::shared_ptr<const std::vector<std::uint8_t>> colors;
     };
     std::map<int, ChartMarks> chart_marks_;
     void maps(const runtime::Engine&, net::Outbox&);
