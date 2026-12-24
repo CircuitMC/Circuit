@@ -7,8 +7,8 @@
 #include "precipitation.hpp"
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <optional>
-#include <set>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -142,24 +142,54 @@ std::vector<ChunkPos> table_order(const std::vector<ChunkPos>& chunks, std::size
     return out;
 }
 
+// A flat set of chunks that never holds more than half its slots.
+class ChunkSet {
+public:
+    explicit ChunkSet(std::size_t expected) : slots_(std::bit_ceil(std::max<std::size_t>(16, expected * 2))) {}
+    bool insert(ChunkPos c) {
+        if ((count_ + 1) * 2 > slots_.size()) {
+            ChunkSet wider(slots_.size());
+            for (const auto& slot : slots_)
+                if (slot) wider.insert(*slot);
+            *this = std::move(wider);
+        }
+        const auto slot = find(c);
+        if (slots_[slot]) return false;
+        slots_[slot] = c;
+        ++count_;
+        return true;
+    }
+    [[nodiscard]] bool contains(ChunkPos c) const { return slots_[find(c)].has_value(); }
+
+private:
+    [[nodiscard]] std::size_t find(ChunkPos c) const {
+        auto slot = chunk_mix(c) & (slots_.size() - 1);
+        while (slots_[slot] && *slots_[slot] != c) slot = (slot + 1) & (slots_.size() - 1);
+        return slot;
+    }
+    std::vector<std::optional<ChunkPos>> slots_;
+    std::size_t count_{};
+};
+
 std::vector<ChunkPos> ringed_order(std::vector<ChunkPos> chunks) {
     std::ranges::sort(chunks, {}, [](ChunkPos c) { return std::pair{c.x, c.z}; });
     std::vector<ChunkPos> all;
-    std::set<ChunkPos> known;
+    ChunkSet known(chunks.size() + chunks.size() / 2 + 32);
     const auto add = [&](const std::vector<ChunkPos>& inner) {
         for (const auto c : inner)
-            if (known.insert(c).second) all.push_back(c);
+            if (known.insert(c)) all.push_back(c);
         for (const auto c : inner)
             for (int x = -1; x <= 1; ++x)
                 for (int z = -1; z <= 1; ++z)
-                    if (const ChunkPos beside{c.x + x, c.z + z}; known.insert(beside).second) all.push_back(beside);
+                    if (const ChunkPos beside{c.x + x, c.z + z}; known.insert(beside)) all.push_back(beside);
     };
     std::vector<ChunkPos> spawn;
     for (int x = -1; x <= 1; ++x)
         for (int z = -1; z <= 1; ++z) spawn.push_back({x, z});
     add(spawn);
     add(table_order(chunks, 16));
-    const std::set<ChunkPos> ticking(chunks.begin(), chunks.end());
+    ChunkSet ticking(chunks.size());
+    for (const auto c : chunks) ticking.insert(c);
     auto out = table_order(all, 32);
     std::erase_if(out, [&](ChunkPos c) { return !ticking.contains(c); });
     return out;
@@ -205,6 +235,18 @@ std::vector<ChunkPos> random_tick_order(std::vector<ChunkPos> chunks, bool ringe
     for (auto slot = size; slot-- > 0;)
         if (table[slot]) out.push_back(*table[slot]);
     return out;
+}
+
+const std::vector<ChunkPos>& RandomTickOrder::of(std::vector<ChunkPos> chunks, bool ringed) {
+    std::ranges::sort(chunks);
+    if (!builds_ || ringed != ringed_ || chunks != chosen_) {
+        chosen_ = std::move(chunks);
+        ringed_ = ringed;
+        order_ = random_tick_order(chosen_, ringed);
+        ++builds_;
+    }
+    stale_ = false;
+    return order_;
 }
 
 // One chunk's random ticks (both official servers, 1.21.8; random_ticks): with
