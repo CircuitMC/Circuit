@@ -2360,7 +2360,9 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         }
         case TraceKind::trial_event:
             if (current_projection) {
-                if (!contracts::trial_event::event(e) || !gameplay::in_world(bundle_.shape(e.dimension), e.pos))
+                // The eyes of a player can be above the world.
+                if (!contracts::trial_event::event(e) ||
+                    (!gameplay::in_world(bundle_.shape(e.dimension), e.pos) && (e.a != 3020 || e.b)))
                     throw std::logic_error("invalid trial signal");
                 send(nearby({e.pos.x + .5, e.pos.y + .5, e.pos.z + .5}, 64, e.dimension),
                      wire_.level_event(static_cast<int>(e.a), wire_pos(e.pos), static_cast<int>(e.b)));

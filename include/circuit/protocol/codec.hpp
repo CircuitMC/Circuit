@@ -41,6 +41,9 @@ struct WirePosition {
 [[nodiscard]] WirePosition unpack_position(std::int64_t v) noexcept;
 // True when the position fits the packed ranges (x, z: 26 bits; y: 12 bits).
 [[nodiscard]] bool packable(WirePosition p) noexcept;
+// The position a client reads after the height lost all but twelve bits.
+// Commands and saves can name points far outside every world.
+[[nodiscard]] WirePosition folded(WirePosition p) noexcept;
 
 inline constexpr std::size_t max_string_units = 32767;
 
