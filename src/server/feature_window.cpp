@@ -4,6 +4,7 @@
 #include "feature_trees.hpp"
 #include "biome_zoom.hpp"
 #include "density_json.hpp"
+#include "tile_cache.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -303,25 +304,26 @@ namespace {
 // target first asked for them. Shared ownership survives eviction, and
 // a miss does not hold the lock while reading another generation stage.
 class Pass {
-    struct Cached {
-        Chunk key;
-        std::shared_ptr<const Edits> edits;
-    };
     // Wide enough for the rim of a view of 32 columns on each side: a
     // proposal that has to be made again makes the stages below it again.
-    static constexpr int side = 32;
-    mutable std::array<Cached, side * side> cache_{};
-    mutable std::mutex mutex_;
+    // The pool holds what the official packs write for all slots of a pass;
+    // the ores are by far the largest with some 100 KiB per column.
+    static inline CachePool pool_{std::size_t{256} << 20};
+    WeighedCache<const Edits, 32> cache_{pool_, std::size_t{8} << 20};
     Program plan_;
     std::vector<StateMask> guards_;
     SkipLog log_;
 
+    static std::size_t weight(const Edits& edits) {
+        std::size_t bytes = sizeof(Edits);
+        for (const auto& tile : edits.tiles) bytes += tile.capacity() * sizeof(Change);
+        // The control block and the lists of an object or a body are estimated.
+        return bytes + edits.objects.size() * (sizeof(gameplay::BlockEntity) + 256) +
+               edits.residents.size() * (sizeof(gameplay::Entity) + 256);
+    }
+
     std::shared_ptr<const Edits> proposals(Chunk src) const {
-        auto& item = cache_[static_cast<std::size_t>((src.x & (side - 1)) + side * (src.z & (side - 1)))];
-        {
-            const std::lock_guard lock(mutex_);
-            if (item.edits && item.key == src) return item.edits;
-        }
+        if (auto kept = cache_.find(src)) return kept;
         Window window(plan_, src);
         for (const auto& entry : plan_.placements) {
             if (!window.active(entry.active)) continue;
@@ -335,9 +337,10 @@ class Pass {
                 window.undo(mark);
             }
         }
-        auto result = std::make_shared<const Edits>(window.finish());
-        const std::lock_guard lock(mutex_);
-        item = {src, result};
+        auto edits = window.finish();
+        for (auto& tile : edits.tiles) tile.shrink_to_fit();
+        const auto result = std::make_shared<const Edits>(std::move(edits));
+        cache_.keep(src, result, weight(*result));
         return result;
     }
 public:

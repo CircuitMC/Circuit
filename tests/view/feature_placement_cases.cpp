@@ -3,6 +3,7 @@
 #include "../../src/server/hive_data.hpp"
 #include "../../src/server/sensor_data.hpp"
 #include "../../src/server/density_preset.hpp"
+#include "../../src/server/tile_cache.hpp"
 #include "../support/density_pack.hpp"
 #include "../support/jigsaw_pack.hpp"
 #include <circuit/gameplay/block_registry.hpp>
@@ -50,6 +51,29 @@ std::string_view name(gameplay::BlockState block) {
     return gameplay::registry::game_name(gameplay::registry::block_of(id).value());
 }
 int cell(int x, int y, int z) { return (y + 64) * 256 + (z & 15) * 16 + (x & 15); }
+
+CIRCUIT_TEST("the proposals of feature passes stay within a common budget of bytes, however much a pack writes") {
+    server::CachePool pool{1000};
+    using Cache = server::WeighedCache<const int, 32>;
+    const auto put = [](const Cache& cache, Chunk at, std::size_t bytes) { cache.keep(at, std::make_shared<const int>(at.x), bytes); };
+    {
+        const Cache large(pool, 300), small(pool, 300);
+        for (int x = 0; x < 32; ++x) put(large, {x, 0}, 100);
+        require(large.bytes() == 1000 && !large.find({21, 0}) && large.find({22, 0}) && *large.find({31, 0}) == 31,
+                "one pass may use the whole pool, for its latest columns");
+        for (int x = 0; x < 32; ++x) put(small, {x, 0}, 100);
+        require(small.bytes() == 300 && small.find({29, 0}) && !small.find({28, 0}), "another still has its share");
+        put(large, {32, 0}, 100);
+        require(large.bytes() == 700 && pool.used == 1000, "and the first gives the excess back");
+        put(large, {31 + 32, 0}, 50);
+        require(!large.find({31, 0}) && large.find({63, 0}) && large.bytes() == 650, "a column replaces the one in its slot");
+        put(large, {5, 5}, 5000);
+        require(large.find({5, 5}) && large.bytes() == 5000, "one larger than the pool is kept alone");
+        put(large, {6, 5}, 10);
+        require(!large.find({5, 5}) && large.bytes() == 10, "and gives way to the next");
+    }
+    require(pool.used == 0, "a pass that ends returns its bytes");
+}
 
 CIRCUIT_TEST("fixed placements clip once across four columns and do not depend on who asked first") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
