@@ -2595,6 +2595,9 @@ std::uint64_t digest(const WorldDump& d) {
                 if (e.gateway_cell) h.add(*e.gateway_cell);
                 if (e.contact_kind != PortalContactKind::unrecorded) h.add(std::to_underlying(e.contact_kind));
             }
+            if (e.place.moved()) {
+                h.add(0x506c6163654f7264ULL); h.add(e.place.last); h.add(e.place.tick); h.add(e.place.turn);
+            }
             if (fields.cart_input) {
                 h.add(0x436172744b657973ULL); h.add(fields.cart_input);
             }
