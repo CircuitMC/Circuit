@@ -9,8 +9,9 @@ namespace circuit::auth {
 
 bool valid_player_name(std::string_view name) noexcept {
     if (name.empty() || name.size() > 16) return false;
-    for (const char c : name)
-        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')) return false;
+    // Both releases take every visible ASCII character, not just letters,
+    // digits and underscores.
+    for (const char c : name) if (c <= ' ' || c > '~') return false;
     return true;
 }
 

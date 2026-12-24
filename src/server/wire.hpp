@@ -333,6 +333,8 @@ public:
     // Status and login.
     Bytes status_response(std::string_view json) const;
     Bytes pong_response(std::int64_t payload) const;
+    // A complete JSON text component.
+    Bytes login_refused(std::string_view json) const;
     Bytes login_disconnect(std::string_view reason) const; // reason as plain text
     Bytes encryption_request(std::span<const std::byte> public_key, std::span<const std::byte> verify_token,
                              bool should_authenticate) const;

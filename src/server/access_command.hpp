@@ -32,7 +32,11 @@ struct Outcome {
     std::vector<Uuid> disconnect{};
     std::string reason{};
     bool permissions_changed{};
+    // With enforce-whitelist every connected player outside the list leaves,
+    // operators included and even while the whitelist is off.
     bool recheck_whitelist{};
+    // For the server log only.
+    std::string warning{};
 };
 
 [[nodiscard]] bool manages(std::string_view root);
@@ -41,7 +45,10 @@ struct Outcome {
 
 namespace detail {
 [[nodiscard]] Outcome error(std::string key);
-[[nodiscard]] std::vector<Subject> subjects(const Lists&, const Context&, std::string_view token);
+// Online players first, then players seen before, then the lists. A command
+// that removes someone from a list looks there before the seen players.
+[[nodiscard]] std::vector<Subject> subjects(const Book&, const Context&, std::string_view token,
+                                            std::optional<File> removed_from = {});
 [[nodiscard]] Outcome sanctions(Book&, const Context&, std::string_view verb, std::string_view target,
                                 std::string_view tail);
 } // namespace detail

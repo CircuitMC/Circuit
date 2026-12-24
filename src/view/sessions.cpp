@@ -329,15 +329,19 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     const bool full = duplicate == online_.end() && players_.size() >= static_cast<std::size_t>(config_.max_players);
     if (config_.access) {
         const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-        if (auto reason = config_.access->rejection(*uuid, request.remote_address, full, now)) {
-            if (reason->size() > 16384) *reason = "Admission refused";
-            out.kick(id, *reason);
+        // The login read the same lists. Only a change since then gets here.
+        if (const auto why = config_.access->refusal(*uuid, request.remote_address, full, now)) {
+            out.kick(id, why->why == server::access::Denial::banned_player ? "translate:multiplayer.disconnect.banned" :
+                         why->why == server::access::Denial::banned_address ? "translate:multiplayer.disconnect.ip_banned" :
+                         "translate:" + std::string(why->key()));
             return;
         }
     } else if (full) {
-        out.kick(id, "The server is full");
+        out.kick(id, "translate:multiplayer.disconnect.server_full");
         return;
     }
+    if (config_.access)
+        config_.access->remember(*uuid, identity.name, std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
     const bool synchronize = engine && (avatars() || config_.data);
     const auto inventory = synchronize ? inventory_at(*engine, {uuid->high, uuid->low}) : std::nullopt;
     std::optional<gameplay::PlayerAvatar> saved;
@@ -368,7 +372,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     }
     if (duplicate != online_.end()) {
         const auto former = duplicate->second;
-        out.kick(former, "You logged in from another location");
+        out.kick(former, "translate:multiplayer.disconnect.duplicate_login");
         leave(former, out);
     }
     const auto previous = departures_.find(*uuid);
@@ -1470,7 +1474,7 @@ void Sessions::pulse(net::Outbox& out) {
         }
     }
     for (auto id : expired) {
-        out.kick(id, "Timed out");
+        out.kick(id, "translate:disconnect.timeout");
         leave(id, out);
     }
 }

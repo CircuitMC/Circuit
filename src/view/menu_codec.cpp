@@ -756,6 +756,8 @@ Bytes Wire::play_disconnect(std::string_view reason) const {
         t.set("translate", nbt::Tag::string(std::string(reason.substr(10))));
         nbt::write_network(w, t);
     } else {
+        // The prefix keeps an operator's own words from naming a key.
+        if (reason.starts_with("text:")) reason.remove_prefix(5);
         nbt::write_network(w, nbt::text(std::string(reason)));
     }
     return packet(id_->disconnect, w);

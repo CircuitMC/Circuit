@@ -55,17 +55,79 @@ CIRCUIT_TEST("console operator edits take effect immediately and removing a whit
         h.sessions.console_admin("op Alice", h.out);
         require(book->level({1, 5}) == 4, "console can assign an operator");
         h.command("whitelist add Bob");
+        h.command("whitelist add Alice");
         h.command("whitelist on");
         h.command("whitelist remove Bob");
         h.sessions.process(h.network, h.out, *h.engine);
         h.out.flush();
-        require(book->entries().whitelist && book->entries().allowed.empty() &&
-                h.sessions.find(h.id) && !h.sessions.find(other->id()), "operator remains and Bob leaves");
+        require(book->entries().whitelist && book->entries().allowed.size() == 1 &&
+                h.sessions.find(h.id) && !h.sessions.find(other->id()), "Alice remains and Bob leaves");
         h.sessions.console_admin("whitelist off", h.out);
         h.sessions.console_admin("deop Alice", h.out);
         h.command("op Alice");
         h.sessions.process(h.network, h.out, *h.engine);
         require(!book->level({1, 5}) && h.sessions.find(h.id), "revocation applies at the next command");
+    }
+}
+struct Listed {
+    std::shared_ptr<server::access::Book> book = std::make_shared<server::access::Book>();
+    Host h;
+    net::ConnId bob;
+    explicit Listed(const char* game, bool enforce = true)
+        : h(game, contracts::portal_rules, nullptr, 0, false, {}, false, 3, false, runtime::server_engine_factory(),
+            std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, book, {},
+            [enforce](view::Sessions::Config& config) {
+                config.enforce_whitelist = enforce;
+                config.spawn_protection = 5;
+            }) {
+        h.join();
+        const auto peer = h.network.connect(h.bundle.protocol);
+        bob = peer->id();
+        h.network.admit({peer, {protocol::Uuid{1, 6}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(bob, h.play("accept_teleportation").varint(1).take());
+        h.tick();
+    }
+    void say(std::string_view line) {
+        h.sessions.console_admin(line, h.out);
+        h.out.flush();
+    }
+    bool here(net::ConnId id) const { return h.sessions.find(id) != nullptr; }
+};
+
+CIRCUIT_TEST("enforce-whitelist removes every unlisted player, operators too, on the recorded commands") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto command : {"whitelist on", "whitelist remove Bob", "deop Bob", "whitelist reload"}) {
+            Listed s(game);
+            for (auto line : {"op Alice", "op Bob", "whitelist add Bob"}) s.say(line);
+            require(s.here(s.h.id) && s.here(s.bob), "adding someone removes nobody");
+            s.say(command);
+            require(!s.here(s.h.id) && s.h.network.delivered(s.h.id).kicked == "translate:multiplayer.disconnect.not_whitelisted",
+                    std::string(command) + " removes the unlisted operator, even while the whitelist is off");
+            require(s.here(s.bob) == (std::string_view(command) != "whitelist remove Bob"), "a listed player stays");
+        }
+        Listed calm(game, false);
+        calm.say("whitelist on");
+        require(calm.here(calm.h.id) && calm.here(calm.bob), "without enforcement nobody leaves");
+    }
+}
+
+CIRCUIT_TEST("only operators change blocks around the world spawn once there is an operator") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Listed s(game);
+        const auto dig = [&](net::ConnId id, int x, int z) {
+            const auto before = s.h.engine->block(contracts::DimensionId::overworld, {x, -1, z});
+            s.h.network.receive(id, s.h.play("player_action").varint(0).position({x, -1, z}).u8(1).varint(1).take());
+            s.h.tick();
+            return s.h.engine->block(contracts::DimensionId::overworld, {x, -1, z}) != before;
+        };
+        s.h.tick({SetWorldSpawn{{6, 0, 0}, 0}, contracts::PlayerMode{{1, 5}, 1}, contracts::PlayerMode{{1, 6}, 1}});
+        s.h.tick();
+        require(dig(s.bob, 1, 0), "open without operators");
+        s.say("op Alice");
+        require(!dig(s.bob, 1, 1) && dig(s.bob, 0, 0), "the square reaches exactly its radius");
+        require(dig(s.h.id, 1, 1), "an operator works inside");
+        s.say("deop Alice");
+        require(dig(s.bob, 2, 1), "open again after the last operator");
     }
 }
 } // namespace

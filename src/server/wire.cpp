@@ -211,6 +211,7 @@ Bytes Wire::login_disconnect(std::string_view reason) const {
     // The login state carries reasons as JSON text.
     return packet(id_->login_disconnect, Writer().string(std::format("{{\"text\":\"{}\"}}", json_escape(reason))));
 }
+Bytes Wire::login_refused(std::string_view json) const { return packet(id_->login_disconnect, Writer().string(json)); }
 Bytes Wire::encryption_request(std::span<const std::byte> public_key, std::span<const std::byte> verify_token,
                                bool should_authenticate) const {
     return packet(id_->hello, Writer().string("", 20).prefixed_bytes(public_key).prefixed_bytes(verify_token).boolean(should_authenticate));
