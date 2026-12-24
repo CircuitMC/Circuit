@@ -1,0 +1,9 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.8"
+  ],
+  "location": "tests/fixtures/growth/1.21.8/ (vine_hosts, vine_hosts_more), checked by tests/content/growth_trace_cases.cpp with the official jars on the engine and the oracle under circuit-reference-rules-v15; external: circuit-harness 0.38.0",
+  "status": "passing",
+  "description": "Which blocks hold a vine on their side, in two areas"
+}

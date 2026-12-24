@@ -7,12 +7,17 @@
   ],
   "impl": "partial",
   "evidence": "compared",
-  "note": "Dispensers' bone meal on crops, stems, cocoa, berry bushes, bamboo, dripleaves, petals and vines, used up only when it acts, as both official servers do draw for draw; players' bone meal acts the same way",
+  "note": "Dispensers' bone meal on crops, stems, cocoa, berry bushes, bamboo, dripleaves, petals and vines, used up only when it acts, as both official servers do draw for draw; players' bone meal acts the same way; players' bone meal on tall and short grass, ferns, flowers, bushes, dry grass, lichen, propagules, pale moss, sea grass and sea pickles acts as on the official servers (circuit-reference-rules-v15); bone meal on grass, moss, nylium and under water grows what the data packs and the biome give, as both official servers do draw for draw; a click on a block's side under a warm ocean was not recorded",
   "cases": [
-    "trace/bonemeal_dispensers"
+    "trace/bonemeal_dispensers",
+    "growth/bone_meal",
+    "growth/bushes",
+    "growth/sea_pickles",
+    "growth/ground_meal",
+    "growth/trees"
   ],
   "deviations": [
-    "players' bone meal is not compared",
-    "saplings, grass, moss, mushrooms and nylium (their features), glow lichen, sea pickles, seagrass, coral and propagules take none"
+    "saplings, azaleas, mushrooms and fungi do not grow into trees",
+    "grass blocks, moss, pale moss and nylium do not grow plants, and water grows no sea grass or coral"
   ]
 }
