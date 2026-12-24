@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "block_path.hpp"
 #include <cmath>
 #include <numbers>
 #include <optional>
@@ -119,7 +120,10 @@ void run_primed_tnt(RuleContext& ctx, EntityId id, Entity& e) {
     entity_fell(ctx, e, p, moved, landed);
     // Sliding TNT draws twice from the level random for the slide's sound
     // and particles (items do not).
-    if (honey_slide(ctx, p, v, size, size, landed)) {
+    if (ctx.bundle().rules->id == contracts::portal_rules) {
+        e.on_ground = landed;
+        (void)slide_on_honey(ctx, e, start, p, v, size, size, true);
+    } else if (honey_slide(ctx, p, v, size, size, landed)) {
         ctx.random_int(5);
         ctx.random_int(5);
     }

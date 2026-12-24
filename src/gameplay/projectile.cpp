@@ -3,6 +3,7 @@
 #include "campfire_use.hpp"
 #include "projectile_vibration.hpp"
 #include "body_candidates.hpp"
+#include "block_path.hpp"
 #include "dragon_hit.hpp"
 #include "dragon_parts.hpp"
 #include "pottery.hpp"
@@ -495,7 +496,10 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
         return;
     }
     const double drag = in_water ? static_cast<double>(0.6f) : static_cast<double>(0.99f);
-    if (ctx.bundle().rules->id == contracts::portal_rules) lift_in_columns(ctx, start, to, live.velocity, .5, .5, true);
+    if (ctx.bundle().rules->id == contracts::portal_rules) {
+        lift_in_columns(ctx, start, to, live.velocity, .5, .5, false);
+        (void)slide_on_honey(ctx, live, start, to, live.velocity, .5, .5, false);
+    }
     live.velocity = {live.velocity.x * drag, live.velocity.y * drag - arrow_gravity, live.velocity.z * drag};
     burn(to);
     // Water it ends the tick in puts it out.
@@ -536,7 +540,16 @@ void run_firework(RuleContext& ctx, EntityId id, Entity& e) {
     } else {
         if (!rocket.angled) {
             const auto limit = [](double value) { return std::clamp(value, -max_entity_speed, max_entity_speed); };
-            e.velocity = {limit(1.15 * e.velocity.x), limit(e.velocity.y + .04), limit(1.15 * e.velocity.z)};
+            // It gains no speed against a wall that stopped it in its last
+            // tick, which is one it still leans on (honey_slides).
+            double gain = 1.15;
+            if (ctx.bundle().rules->id == contracts::portal_rules && e.tick_count > 1 && (e.velocity.x != 0. || e.velocity.z != 0.)) {
+                auto ahead = start, unused = e.velocity;
+                const Vec3 sideways{e.velocity.x, 0., e.velocity.z};
+                (void)move_entity_by(ctx, ahead, unused, sideways, .25, .25, &e);
+                if (std::abs(ahead.x - start.x - sideways.x) > 1.e-5 || std::abs(ahead.z - start.z - sideways.z) > 1.e-5) gain = 1.;
+            }
+            e.velocity = {limit(gain * e.velocity.x), limit(e.velocity.y + .04), limit(gain * e.velocity.z)};
         }
         const auto v = e.velocity;
         const Vec3 end{start.x + v.x, start.y + v.y, start.z + v.z};

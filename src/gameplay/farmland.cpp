@@ -2,6 +2,7 @@
 #include "block_path.hpp"
 #include "internal.hpp"
 #include "precipitation.hpp"
+#include "sensor.hpp"
 #include <algorithm>
 #include <array>
 #include <string_view>
@@ -49,6 +50,9 @@ void entity_fell(RuleContext& ctx, Entity& e, Vec3 position, Vec3 moved, bool on
             under = tall ? *support : BlockPos{support->x, under.y, support->z};
         }
         if (ctx.world().contains_y(under.y) && is_farmland(ctx.block(under))) (void)ctx.random_float(); // the trampling check
+        // Sensors hear it land, from where it is (items_against_shapes).
+        if (ctx.bundle().rules->id == contracts::portal_rules && ctx.world().contains_y(under.y) && !vibration::dampens(ctx.block(under)))
+            vibration::offer(ctx, {vibration::Event::hit_ground, position, e.uuid});
     }
     e.fall_distance = 0.0;
 }

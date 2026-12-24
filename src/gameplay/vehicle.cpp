@@ -190,7 +190,7 @@ void push_apart(RuleContext& ctx, EntityId id, bool underwater) {
     const auto* self = ctx.peek_entity(id);
     const auto box = entity_box(*self);
     const physics::Aabb reach{box.min_x - 0.2, box.min_y + 0.01, box.min_z - 0.2, box.max_x + 0.2, box.max_y - 0.01, box.max_z + 0.2};
-    for (const auto other_id : entities_in_section_order(ctx, entities_intersecting(ctx, reach))) {
+    for (const auto other_id : all_in_section_order(ctx, entities_intersecting(ctx, reach))) {
         if (other_id == id) continue;
         const auto* other = ctx.peek_entity(other_id);
         if (!other) continue;
@@ -265,8 +265,8 @@ void power_cart(contracts::FurnaceCart& drive, Vec3& v, bool wet) {
             // Project the push onto the moving cart. Gravity contributes
             // to this direction even on a horizontal rail.
             const double dot = drive.push_x * v.x + drive.push_y * v.y + drive.push_z * v.z;
-            const double scale = 1. / (speed + v.y * v.y);
-            // Multiplied in this order (carts_at_work, cart_trains).
+            // Summed and multiplied in this order (carts_at_work, cart_trains).
+            const double scale = 1. / (v.x * v.x + v.y * v.y + v.z * v.z);
             Vec3 projected{v.x * dot * scale, v.y * dot * scale, v.z * dot * scale};
             const auto length = std::sqrt(projected.x * projected.x + projected.y * projected.y +
                                           projected.z * projected.z);
@@ -458,7 +458,7 @@ bool after_move(RuleContext& ctx, EntityId id, Vec3 start, float yaw_before) {
     const bool open = ctx.bundle().rules->id == contracts::portal_rules && e->minecart().load.type() == CartType::passenger &&
                       e->velocity.x * e->velocity.x + e->velocity.z * e->velocity.z > 0.01;
     bool taken = open && e->minecart().ride.read().seats[0].occupied();
-    for (const auto other : entities_in_section_order(ctx, entities_intersecting(ctx, reach))) {
+    for (const auto other : all_in_section_order(ctx, entities_intersecting(ctx, reach))) {
         if (other == id) continue;
         const auto* o = ctx.peek_entity(other);
         if (!o) continue;
@@ -490,7 +490,7 @@ static void decay_damage(CartRecord& load) {
 void boats::stand_among_carts(RuleContext& ctx, EntityId stand) {
     const auto* self = ctx.peek_entity(stand);
     if (!self || ctx.vehicle_of(stand).value) return;
-    for (const auto id : entities_in_section_order(ctx, entities_intersecting(ctx, entity_box(*self)))) {
+    for (const auto id : all_in_section_order(ctx, entities_intersecting(ctx, entity_box(*self)))) {
         const auto* cart = ctx.peek_entity(id);
         if (!cart || cart->kind != EntityKind::minecart || cart->minecart().load.type() != CartType::passenger) continue;
         self = ctx.peek_entity(stand);
@@ -546,6 +546,8 @@ void run_minecart(RuleContext& ctx, EntityId id, Entity& e) {
         e.on_ground = move_entity(ctx, p, v, static_cast<double>(0.98f), static_cast<double>(0.7f), &e, &moved);
         collided = std::abs(moved.x - step.x) > 1.e-5 || std::abs(moved.z - step.z) > 1.e-5;
         entity_fell(ctx, e, p, moved, e.on_ground);
+        // A cart meets only the cells it ends in, however far it went (bubble_columns, honey_slides).
+        (void)slide_on_honey(ctx, e, p, p, v, static_cast<double>(0.98f), static_cast<double>(0.7f), false);
         if (!e.on_ground) v = {v.x * 0.95, v.y * 0.95, v.z * 0.95};
         // A minecart that landed on a slime block loses horizontal speed
         // there once more than other entities do (both official servers;
@@ -558,7 +560,7 @@ void run_minecart(RuleContext& ctx, EntityId id, Entity& e) {
     }
     // Columns push it again at the end of its tick.
     if (ctx.bundle().rules->id == contracts::portal_rules)
-        lift_in_columns(ctx, start, p, v, static_cast<double>(0.98f), static_cast<double>(0.7f), false);
+        lift_in_columns(ctx, p, p, v, static_cast<double>(0.98f), static_cast<double>(0.7f), false);
     e.velocity = v;
     if (drive) {
         if (drive->fuel > 0) --drive->fuel;
@@ -597,7 +599,9 @@ void run_boat(RuleContext& ctx, EntityId id, Entity& e) {
     decay_damage(hull.load);
     const auto box = entity_box(e);
     auto v = e.velocity;
-    if (const auto water = water_at(ctx, box); water.inside) v = {v.x + water.push.x, v.y + water.push.y, v.z + water.push.z};
+    const auto water = water_at(ctx, box);
+    const bool wet = water.inside;
+    if (wet) v = {v.x + water.push.x, v.y + water.push.y, v.z + water.push.z};
     BoatStatus status = BoatStatus::in_air;
     std::optional<float> level;
     float land = 0.0f;
@@ -642,8 +646,15 @@ void run_boat(RuleContext& ctx, EntityId id, Entity& e) {
         if (buoyancy > 0.0) v.y = (v.y + buoyancy * boat_lift) * 0.75;
     }
     const auto before = p;
-    e.on_ground = move_entity(ctx, p, v, boat_width, boat_height, &e);
+    Vec3 moved{};
+    e.on_ground = move_entity(ctx, p, v, boat_width, boat_height, &e, &moved);
+    if (live) {
+        // Its fall counts for the powder snow it lands on (snow_catches).
+        if (wet) e.fall_distance = 0.;
+        else entity_fell(ctx, e, p, moved, e.on_ground);
+    }
     submerged_columns(ctx, before, p, v.y);
+    if (live) (void)slide_on_honey(ctx, e, start, p, v, boat_width, boat_height, false);
     e.boat().last_dy = p.y - before.y;
     e.velocity = v;
     e.boat().status = static_cast<std::uint8_t>(status);

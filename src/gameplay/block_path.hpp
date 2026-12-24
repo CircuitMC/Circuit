@@ -123,6 +123,14 @@ void cells_moved_through(RuleContext& ctx, contracts::Vec3 from, contracts::Vec3
     move(to);
 }
 
+// A body off the ground that falls fast enough along the side of a honey block
+// slides: it falls slowly from there on. The honey is what it met during the
+// move, the side and the speed are those at its end. Creatures and vehicles
+// draw twice from the level's random for the sound and the particles (TNT too);
+// items, orbs and arrows do not (honey_slides). Returns whether it slid.
+bool slide_on_honey(RuleContext& ctx, const Entity& e, contracts::Vec3 from, contracts::Vec3 to, contracts::Vec3& velocity,
+                    double width, double height, bool in_move);
+
 // Whether a web or powder snow holds a body that is not living at `position`.
 bool caught(RuleContext& ctx, const Entity& e, contracts::Vec3 position);
 

@@ -27,6 +27,7 @@
 #include "ground_walk.hpp"
 #include "enderman_attention.hpp"
 #include "internal.hpp"
+#include "block_path.hpp"
 #include "armadillo.hpp"
 #include "goats.hpp"
 #include <circuit/contracts/game_mode.hpp>
@@ -788,6 +789,16 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
         e.velocity = {v.x * .8f, v.y * .8f - (profile.no_gravity ? 0. : .005), v.z * .8f};
     else
         e.velocity = {v.x * drag, (v.y - (profile.no_gravity ? 0. : .08)) * .98f, v.z * drag};
+    // On slime it loses speed by what is left of its fall now, not by its
+    // bounce (low_floors, seen with armor stands).
+    if (e.on_ground && ctx.bundle().rules->id == contracts::portal_rules && std::abs(e.velocity.y) < .1) {
+        const auto floor = ground_cell(ctx, physics::box_at(p, profile.width, profile.height), p, moved, true, .2);
+        if (ctx.world().contains_y(floor.y) && ctx.block(floor).is(BlockType::slime_block)) {
+            const double keep = .4 + std::abs(e.velocity.y) * .2;
+            e.velocity.x *= keep;
+            e.velocity.z *= keep;
+        }
+    }
     if (water.inside || (e.on_ground && (!grounded || contracts::block_of(p) != contracts::block_of(e.position)))) {
         m.activity.waypoint = 0;
         advance_roam(e);
@@ -796,8 +807,10 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
                         ctx.bundle().rules->falls == contracts::FallDistance::with_landing;
     const bool landing = e.on_ground && !water.inside && (opening > 0 || single);
     buoyancy(ctx, e, p, profile);
-    if (e.kind == EntityKind::armor_stand && ctx.bundle().rules->id == contracts::portal_rules)
+    if (e.kind == EntityKind::armor_stand && ctx.bundle().rules->id == contracts::portal_rules) {
         lift_in_columns(ctx, e.position, p, e.velocity, profile.width, profile.height, false);
+        (void)slide_on_honey(ctx, e, e.position, p, e.velocity, profile.width, profile.height, false);
+    }
     if (p == e.position) return landing ? std::optional{opening} : std::nullopt;
     if (creaking::bound(e)) {
         const auto home = *std::get<contracts::CreakingData>(e.mob().equipped().profile.data).home;

@@ -31,6 +31,8 @@ static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, Ra
         t_max[i] = (boundary - start[i]) / delta[i];
         t_delta[i] = static_cast<double>(step[i]) / delta[i];
     }
+    // What does not move meets no block, not even one it is inside (push_head_b).
+    const bool still = delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2] < 1.0e-7;
     double entered_cell = 0;
     for (int guard = 0; guard < 4096; ++guard) {
         const BlockPos p{cell[0], cell[1], cell[2]};
@@ -40,7 +42,7 @@ static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, Ra
         if (purpose == RayPurpose::item && !contracts::within_border(p)) return at(entered_cell, 0);
         const auto s = read(p);
         if (purpose == RayPurpose::item && s.is_unloaded()) return at(entered_cell, 0);
-        if (!s.is_air()) {
+        if (!s.is_air() && !still) {
             std::optional<double> best;
             int axis = 0;
             const auto boxes = s.is_unloaded() ? std::span<const registry::Box>{} : physics::collision_boxes(s, release);
@@ -49,22 +51,24 @@ static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, Ra
                 const std::array<double, 3> high{p.x + b.max_x, p.y + b.max_y, p.z + b.max_z};
                 double t0 = 0.0, t1 = 1.0;
                 int entered = -1;
-                bool inside = true, missed = false;
+                bool missed = false;
                 for (int i = 0; i < 3 && !missed; ++i) {
                     if (delta[i] == 0.0) {
                         if (start[i] < low[i] || start[i] > high[i]) missed = true;
-                        inside = inside && start[i] > low[i] && start[i] < high[i];
                         continue;
                     }
                     double ta = (low[i] - start[i]) / delta[i], tb = (high[i] - start[i]) / delta[i];
                     if (ta > tb) std::swap(ta, tb);
-                    inside = inside && ta < 0.0;
                     if (ta > t0) t0 = ta, entered = i;
                     t1 = std::min(t1, tb);
                     if (t0 > t1) missed = true;
                 }
                 if (missed) continue;
-                // A segment that starts inside a box hits it at once.
+                // A segment that starts inside a box hits it at once: where a
+                // thousandth of it is inside already, so also from the face
+                // itself (lift_kinds_b, push_slime_b: arrows set down on a block).
+                const bool inside = t0 < 0.001 && t1 > 0.001;
+                if (inside) entered = -1;
                 const double t = inside ? 0.001 : t0;
                 if (!best || t < *best) {
                     best = t;

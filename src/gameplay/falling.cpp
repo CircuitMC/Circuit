@@ -205,6 +205,10 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
         if (from != to) ctx.record(TraceKind::entity_changed_chunk, cell, id.value, contracts::pack_chunk(from), contracts::pack_chunk(to));
         ctx.relocate_entity(id, p); // `e` must not be used after relocation.
     }
+    // One that lands acts on the blocks it reaches before it goes: a big
+    // dripleaf tilts (falling_into_blocks). The others do so after their turn.
+    if (const auto* landed = ctx.peek_entity(id); landed->on_ground && ctx.bundle().rules->id == contracts::portal_rules)
+        entity_inside(ctx, *landed);
     auto* self = ctx.entity(id);
     const auto remove = [&](RemovalReason reason) {
         ctx.record(TraceKind::entity_removed, cell, id.value, static_cast<std::uint64_t>(reason));
