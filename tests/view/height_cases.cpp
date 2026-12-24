@@ -155,10 +155,10 @@ CIRCUIT_TEST("commands create and move bodies beyond the build limits") {
             h.run(std::format("summon {} 5.5 {} 5.5{}", c.name, y, c.data));
             require(!refused(h) && h.bodies(c.kind).size() == 1, what);
         }
-        order(h, std::format("execute positioned 5.5 {} 5.5 run summon cow", y));
-        require(h.bodies(cow).size() == 1, "a positioned summon");
-        order(h, std::format("tp @e[type=cow] 6.5 {} 5.5", y + 1));
-        require(!refused(h) && std::abs(h.bodies(cow).at(0).position.y - y - 1) < 1, "a moved cow");
+        order(h, std::format("execute positioned 5.5 {} 5.5 run summon creeper", y));
+        require(h.bodies(creeper).size() == 1, "a positioned summon");
+        order(h, std::format("tp @e[type=creeper] 6.5 {} 5.5", y + 1));
+        require(!refused(h) && std::abs(h.bodies(creeper).at(0).position.y - y - 1) < 1, "a moved creeper");
         for (int i = 0; i < 5; ++i) h.tick();
     }
 }
