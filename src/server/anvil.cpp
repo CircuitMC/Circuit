@@ -4346,7 +4346,10 @@ private:
                                    entity.uuid == entity.leash()->holder ||
                                    (entity.leash()->home && (bundle_.protocol != 772 || entity.kind == gameplay::EntityKind::boat))))
                 return std::unexpected("invalid or unsupported leash");
-            if (entity.gateway_cell) return std::unexpected("Anvil cannot preserve pending gateway contact");
+            // A contact with a portal has no Anvil field. It can wait for good
+            // in a column without entity ticks, so the export forgets it.
+            if (entity.gateway_cell && (!entity.valid_transit() || !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
+                return std::unexpected("invalid or unsupported portal contact");
             if (entity.gateway_wait && (!entity.valid_transit() || !world_.entity_namespace ||
                                          !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
                 return std::unexpected("invalid or unsupported gateway cooldown");
@@ -4476,14 +4479,15 @@ private:
                     return std::unexpected("Anvil cannot preserve this minecart load");
                 continue;
             }
-            // Among the remaining kinds only items have versioned extensions.
-            const auto rules = entity.kind == gameplay::EntityKind::item && bundle_.rules
+            // Among the remaining kinds only items have versioned extensions,
+            // apart from the portal state that every kind can have.
+            const auto rules = (entity.kind == gameplay::EntityKind::item || entity.in_transit()) && bundle_.rules
                 ? bundle_.rules->id : std::string_view{};
             if (!entity.has_active_kind(rules)) return std::unexpected("cannot export an invalid or inactive entity kind");
             // Only the signed nonnegative cooldown has a native Anvil
-            // field. A pending crossing also needs a source and direction.
+            // field. A pending crossing is forgotten like other contacts.
             if (entity.has_item_portal_state() &&
-                (rules != contracts::portal_rules || !world_.entity_namespace || entity.item().portal.waiting() ||
+                (rules != contracts::portal_rules || !world_.entity_namespace || !entity.item().portal.accepts(state_.dimension) ||
                  gameplay::entity_payload_fault(entity)))
                 return std::unexpected("Anvil cannot preserve item portal state");
             if (entity.item_owner() && (!world_.entity_namespace || rules != contracts::portal_rules ||
@@ -4558,7 +4562,7 @@ private:
             ticks[owner].push_back(&entry);
         }
         std::set<contracts::EntityId> ids;
-        std::size_t cold_fish{}, cold_endermen{}, cold_breezes{}, cold_fliers{}, cold_residents{}, cold_village{}, cold_undead{}, cold_equipped{}, cold_carts{}, cold_boats{}, cold_drives{}, cold_clouds{}, cold_balls{}, cold_ominous{}, cold_fangs{}, cold_wall{}, cold_eyes{}, cold_display{}, unbound_vexes{};
+        std::size_t cold_fish{}, cold_endermen{}, cold_breezes{}, cold_fliers{}, cold_residents{}, cold_village{}, cold_undead{}, cold_equipped{}, cold_carts{}, cold_boats{}, cold_drives{}, cold_clouds{}, cold_balls{}, cold_ominous{}, cold_fangs{}, cold_wall{}, cold_eyes{}, cold_display{}, unbound_vexes{}, lost_contacts{};
         auto counted = terrain.size() + state_.pending_structures.size();
         if (counted > ImportOptions{}.max_chunks)
             return std::unexpected("too many terrain and structure columns for default import");
@@ -4573,6 +4577,7 @@ private:
             }
         }
         for (const auto& e : state_.entities) {
+            if (e.gateway_cell || (e.kind == gameplay::EntityKind::item && e.item().portal.waiting())) ++lost_contacts;
             if (attached.contains(e.id)) continue;
             if (e.fireball_family() && e.fireball().in_water) ++cold_balls;
             if (e.kind == gameplay::EntityKind::ominous_item_spawner && e.tick_count) ++cold_ominous;
@@ -4665,6 +4670,8 @@ private:
             report_.notes.push_back("Anvil forgets a zombie siege");
         if (world_.patrol_delay && &state_ == &world_.level(contracts::DimensionId::overworld))
             report_.notes.push_back("Anvil restarts the patrol countdown");
+        if (lost_contacts) report_.notes.push_back(
+            std::format("Anvil forgets the pending portal contact of {} entities", lost_contacts));
         if (cold_eyes) report_.notes.push_back(
             std::format("Anvil omits the destination, age and return decision of {} eyes of ender", cold_eyes));
         if (cold_display) report_.notes.push_back(

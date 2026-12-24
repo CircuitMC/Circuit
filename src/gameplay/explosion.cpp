@@ -11,6 +11,10 @@
 #include "wind_charge.hpp"
 #include "bell.hpp"
 #include "splash_contact.hpp"
+#include "stand.hpp"
+#include "guided.hpp"
+#include "fishing.hpp"
+#include "animal_environment.hpp"
 #include "end_arena.hpp"
 #include "dragon_hit.hpp"
 #include <stdexcept>
@@ -257,20 +261,31 @@ bool drop_head(RuleContext& ctx, const Entity& victim) {
     return true;
 }
 
+// Both official servers push a body of any kind away from its own eyes.
 double blast_eye(const Entity& e) {
-    using enum EntityKind;
-    if (e.zombie_family()) return e.zombie().eyes();
-    if (e.skeleton_family()) return *entity_eye_height(e);
-    if (e.kind == endermite) return .13f;
-    if (!animal_species(e.kind)) return eye_height(e);
-    const bool baby = e.animal().timers.age < 0;
-    switch (e.kind) {
-    case cow: return baby ? .665f : 1.3f;
-    case pig: return baby ? .3825f : .765f;
-    case sheep: return baby ? .6175f : 1.235f;
-    case chicken: return baby ? .2975f : .644f;
-    default: return eye_height(e);
+    const auto known = entity_eye_height(e);
+    return known ? *known : eye_height(e);
+}
+
+// A resting animal says in its record that it is moving.
+void blow(RuleContext& ctx, Entity& e, Vec3 velocity) {
+    if (ctx.bundle().rules->id == contracts::portal_rules && animal_species(e.kind) && e.animal().fixed_profile()) {
+        auto moved = e;
+        if (hook_motion(moved, velocity)) e = std::move(moved);
+    } else e.velocity = velocity;
+}
+
+// A bed or a respawn anchor is no entity: the wound names the block instead.
+void hurt_by_block(RuleContext& ctx, const Entity& e, Vec3 center, float damage) {
+    if (ctx.bundle().rules->id != contracts::portal_rules) return;
+    if (e.kind == EntityKind::armor_stand) {
+        (void)stand::blasted(ctx, e);
+        return;
     }
+    const auto wound = animal::named_wound("minecraft:bad_respawn_point").value();
+    if (!animal::woundable(e) || !animal::vulnerable(ctx, e, wound, damage)) return;
+    ctx.record(TraceKind::command_wound, contracts::block_of(center), std::to_underlying(Harm::bad_respawn_point));
+    animal::wound(ctx, e.id, wound, damage);
 }
 
 // Entities within twice the power: hurt and pushed.
@@ -286,7 +301,8 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
     const double reach = static_cast<double>(power) * 2.0;
     const physics::Aabb area{std::floor(center.x - reach - 1.0), std::floor(center.y - reach - 1.0), std::floor(center.z - reach - 1.0),
                              std::floor(center.x + reach + 1.0), std::floor(center.y + reach + 1.0), std::floor(center.z + reach + 1.0)};
-    for (const auto id : entities_in_section_order(ctx, entities_intersecting(ctx, area))) {
+    for (const auto id : entities_in_section_order(ctx, entities_intersecting(ctx, area),
+                                                   ctx.bundle().rules->id == contracts::portal_rules)) {
         auto* e = ctx.entity(id);
         if (!e || (detonator && id == detonator->id)) continue;
         const Vec3 at = e->position;
@@ -318,18 +334,23 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
             continue;
         }
         // Primed TNT is pushed away from its feet, everything else from its eyes.
-        Vec3 direction{at.x - center.x, (e->kind == EntityKind::primed_tnt ? at.y : at.y + (detonator || wind ? blast_eye(*e) : eye_height(*e))) - center.y, at.z - center.z};
+        Vec3 direction{at.x - center.x, (e->kind == EntityKind::primed_tnt ? at.y : at.y + (ctx.bundle().rules->id == contracts::portal_rules ? blast_eye(*e) : eye_height(*e))) - center.y, at.z - center.z};
         const double length = std::sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
         if (length == 0.0) continue;
         direction = {direction.x / length, direction.y / length, direction.z / length};
         const double impact = (1.0 - distance) * static_cast<double>(exposure(ctx, center, entity_box(*e)));
+        if (!wind && ctx.bundle().rules->id == contracts::portal_rules && guided::intercept(ctx, id)) continue;
+        // A shulker holds on to its block. Blast Protection steadies the
+        // others, unlike ordinary knockback resistance.
+        const bool held = e->kind == EntityKind::shulker;
         if (wind) {
+            if (held) continue;
             // Wind moves a body without inflicting radial damage, even
             // when the travelling charge already struck it directly.
-            const auto push = impact * (gust > 0 ? gust : detonator->kind == EntityKind::wind_charge ? 1.22f : 1.f);
+            const auto push = impact * (1. - blast_footing(ctx.data(), *e)) * (gust > 0 ? gust : detonator->kind == EntityKind::wind_charge ? 1.22f : 1.f);
             const Vec3 v{e->velocity.x + direction.x * push, e->velocity.y + direction.y * push,
                          e->velocity.z + direction.z * push};
-            if (valid_velocity(v)) e->velocity = v;
+            if (valid_velocity(v)) blow(ctx, *e, v);
             continue;
         }
         const auto damage = static_cast<float>((impact * impact + impact) / 2.0 * 7.0 * reach + 1.0);
@@ -342,11 +363,18 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
             e = ctx.entity(id);
             if (!e) continue;
         }
-        if (detonator && hit_blast_creature(ctx, *e, *detonator, damage, owner, initiator)) {
-            // Death orbs and stacks can invalidate the current reference.
+        if (respawn) {
+            hurt_by_block(ctx, *e, center, damage);
             e = ctx.entity(id);
             if (!e) continue;
-            if (charged && drop_head(ctx, *e)) {
+        }
+        if (detonator) {
+            const bool hurt = hit_blast_creature(ctx, *e, *detonator, damage, owner, initiator);
+            // Death orbs, stacks and a teleport can invalidate the current
+            // reference. The push still points away from the old place.
+            e = ctx.entity(id);
+            if (!e) continue;
+            if (hurt && charged && drop_head(ctx, *e)) {
                 charged = false;
                 e = ctx.entity(id);
                 if (!e) continue;
@@ -362,10 +390,12 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
                 continue;
             }
         }
-        const auto pushed = [impact](double v, double axis) {
-            return std::clamp(v + axis * impact, -max_entity_speed, max_entity_speed);
+        if (held) continue;
+        const double push = impact * (1. - blast_footing(ctx.data(), *e));
+        const auto pushed = [push](double v, double axis) {
+            return std::clamp(v + axis * push, -max_entity_speed, max_entity_speed);
         };
-        e->velocity = {pushed(e->velocity.x, direction.x), pushed(e->velocity.y, direction.y), pushed(e->velocity.z, direction.z)};
+        blow(ctx, *e, {pushed(e->velocity.x, direction.x), pushed(e->velocity.y, direction.y), pushed(e->velocity.z, direction.z)});
     }
 }
 
@@ -475,14 +505,15 @@ void wind_action(RuleContext& ctx, EntityId id, BlockPos p) {
 void detonate(RuleContext& ctx, Vec3 center, float power, bool respawn, bool flooded, const Entity* detonator = nullptr,
               contracts::PlayerKey owner = {}, bool rebuilding = false, bool keep_blocks = false,
               EntityId initiator = {}, float gust = 0) {
-    vibration::offer(ctx, {vibration::Event::explode, center, detonator ? detonator->uuid : entity::Uuid{}});
+    const bool bomb = detonator && detonator->kind == EntityKind::primed_tnt;
+    vibration::offer(ctx, {vibration::Event::explode, center, detonator && !bomb ? detonator->uuid : entity::Uuid{}});
     const auto cell = contracts::block_of(center);
     const bool skull = detonator && detonator->kind == EntityKind::wither_skull;
     const bool minecart = detonator && detonator->kind == EntityKind::minecart;
     const auto emit = [&] {
         if (gust > 0)
             ctx.record(TraceKind::weapon_burst, cell, owner.hi, owner.lo);
-        else if (minecart)
+        else if (minecart || bomb)
             ctx.record(TraceKind::cart_blast_source, cell, detonator->id.value, std::bit_cast<std::uint32_t>(power), 1);
         else if (detonator && detonator->wind_charge())
             ctx.record(TraceKind::wind_burst, cell, detonator->id.value, detonator->kind == EntityKind::breeze_wind_charge);
@@ -499,7 +530,7 @@ void detonate(RuleContext& ctx, Vec3 center, float power, bool respawn, bool flo
         return;
     }
     const bool crystal = detonator && detonator->kind == EntityKind::end_crystal;
-    const bool breaks = !keep_blocks && (!detonator || crystal || minecart || ctx.game_rule("mobGriefing"));
+    const bool breaks = !keep_blocks && (!detonator || crystal || minecart || bomb || ctx.game_rule("mobGriefing"));
     const auto protect_rails = minecart &&
         std::get<contracts::ExplosiveCart>(detonator->minecart().load->device).fuse >= 0;
     const bool wind = gust > 0 || (detonator && detonator->wind_charge());
@@ -538,7 +569,7 @@ void detonate(RuleContext& ctx, Vec3 center, float power, bool respawn, bool flo
         }
     }
     if (!breaks) return;
-    const bool decay = minecart ? ctx.game_rule("tntExplosionDropDecay") :
+    const bool decay = minecart || bomb ? ctx.game_rule("tntExplosionDropDecay") :
                        crystal ? ctx.game_rule("blockExplosionDropDecay") :
                        detonator && ctx.game_rule("mobExplosionDropDecay");
     shuffle();
@@ -579,7 +610,9 @@ void detonate(RuleContext& ctx, Vec3 center, float power, bool respawn, bool flo
 
 void record_blast_source(RuleContext& ctx, const Entity& source, BlockPos at, contracts::PlayerKey owner,
                          EntityId initiator) {
-    if (source.kind == EntityKind::minecart) {
+    // Clients see the same damage from primed TNT as from a TNT cart: a plain
+    // explosion that names the vanished body.
+    if (source.kind == EntityKind::minecart || source.kind == EntityKind::primed_tnt) {
         if (owner == contracts::PlayerKey{})
             ctx.record(TraceKind::cart_blast_source, at, source.id.value, initiator.value);
         else ctx.record(TraceKind::player_cart_blast_source, at, source.id.value, owner.hi, owner.lo);
@@ -659,8 +692,10 @@ void detonate_creeper(RuleContext& ctx, const Entity& source) {
     detonate(ctx, source.position, static_cast<float>(blast_power(source)), false, false, &source);
 }
 
-void explode(RuleContext& ctx, Vec3 center, float power) {
-    detonate(ctx, center, power, false, false);
+void explode(RuleContext& ctx, const Entity& bomb, float power) {
+    // The rules before v15 have neither wounds nor players in its reach.
+    const bool wounds = ctx.bundle().rules->id == contracts::portal_rules;
+    detonate(ctx, bomb.position, power, false, false, wounds ? &bomb : nullptr);
 }
 
 void explode_respawn_block(RuleContext& ctx, BlockPos source, bool flooded) {

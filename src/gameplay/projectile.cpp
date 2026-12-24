@@ -133,6 +133,9 @@ std::optional<Contact> nearest_target(RuleContext& ctx, const Entity& arrow, dou
         const auto* e = ctx.peek_entity(id);
         if (!e) continue;
         if (arrow.id == id) continue;
+        // Fireballs, skulls, wind charges, spit and bullets fly through a stand.
+        if (e->kind == EntityKind::armor_stand && arrow.directional_projectile() &&
+            ctx.bundle().rules->id == contracts::portal_rules) continue;
         const bool missile = e->kind == EntityKind::shulker_bullet && (parts || arrow.directional_projectile() ||
             arrow.kind == EntityKind::egg || arrow.kind == EntityKind::snowball);
         if (arrow.kind == EntityKind::fishing_bobber ? !fishing_target(*e) : !missile &&

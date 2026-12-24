@@ -1247,7 +1247,7 @@ Under v15 a player can bind a bed in the overworld during the day or at night. B
 
 In the Nether, use glowstone to add up to four charges to a respawn anchor. Use the charged anchor without adding fuel to bind it. A successful death respawn consumes one charge. Returning from the End can use the point without spending a charge. If the point is missing, empty or blocked, the player loses the binding and falls back to the world spawn. Forced points may be in midair. Circuit requires the destination and its loading margin to fit the world border and the player's height to fit the movement limits.
 
-Using a bed outside the Overworld or triggering a charged anchor outside the Nether causes an explosion. It can injure players and start fires. A wall can stop the push while leaving some damage. Water directly above the anchor or a neighboring water source can protect the surrounding blocks. Side flows also protect them when they contain at least two units of water and the block below that flow contains no water. Players in range can still take damage.
+Using a bed outside the Overworld or triggering a charged anchor outside the Nether causes an explosion. It injures players and creatures and starts fires. A wall can stop the push while leaving some damage. Water directly above the anchor or a neighboring water source can protect the surrounding blocks. Side flows also protect them when they contain at least two units of water and the block below that flow contains no water. Players in range can still take damage.
 
 Bed safety does not yet account for nearby hostile mobs. Exact ignition patterns, flying-player impulses and the full range of possible stand-up collisions still need verification. Keep a backup before trying v15 in an existing world.
 

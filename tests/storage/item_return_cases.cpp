@@ -259,7 +259,11 @@ CIRCUIT_TEST("a pending Nether crossing saves the contacted cell in either sourc
         reject([](auto&, auto& state) { state.cooldown = 300; });
         reject([](auto&, auto& state) { state.pending = true; });
         reject([](auto&, auto& state) { state.returning = true; });
-        reject([](auto&, auto& state) { state.nether_entry->x = 1000; });
+        // A command can move the item away from the cell it touched, and it
+        // still goes through (recorded on both official servers).
+        auto apart = c;
+        apart.state.level(dim).entities.front().item().portal.nether_entry->x = 1000;
+        require(storage::decode_checkpoint(storage::encode_checkpoint(apart)) == apart, "a contact far from its body");
         reject([](auto&, auto& state) { state.nether_entry->z = 30'000'000; });
         reject([](auto&, auto& state) { state.nether_entry->y = -65; });
         p = {};

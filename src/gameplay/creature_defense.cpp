@@ -145,6 +145,25 @@ CreatureDefense contact_defense(const GameData* data, const Entity& e, TraceKind
     return defense(data, e, {environment(kind, source), true});
 }
 
+double blast_footing(const GameData* data, const Entity& e) {
+    if (!data || !data->enchantments_of || (!e.undead_family() && !equipped_kind(e.kind))) return 0.;
+    using attributes::Attribute;
+    attributes::Instance footing{Attribute::explosion_knockback_resistance, {}};
+    for (std::size_t i = 0; i < equipment::slot_count; ++i) {
+        const auto& stack = e.undead_family() ? e.undead().loadout.get().equipment[i] : e.mob().equipped().profile.gear[i];
+        if (stack.empty() || stack.components.empty()) continue;
+        for (const auto& [id, level] : data->enchantments_of(stack.components, false)) {
+            const auto it = data->enchantment_effects.find(id);
+            if (it == data->enchantment_effects.end() ||
+                !(it->second.slots & enchantments::slot_bit(static_cast<equipment::Slot>(i)))) continue;
+            for (const auto& effect : it->second.attributes)
+                if (effect.attribute == footing.attribute)
+                    footing.modifiers.push_back({effect.ids[i], effect.amount.at(level), effect.operation});
+        }
+    }
+    return attributes::value(footing);
+}
+
 CreatureDefense impact_defense(RuleContext& ctx, const Entity& e, const Entity& source,
                                 PlayerKey owner, BlastImpact blast) {
     if (!ctx.data() && e.kind != EntityKind::wolf) return {};

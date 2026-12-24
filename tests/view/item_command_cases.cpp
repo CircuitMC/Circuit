@@ -127,6 +127,8 @@ struct ItemCommandSession {
                                 bool player_data = false, bool spawnpoint = false, const WorldDump* saved = nullptr)
         : h(version, portal_rules, saved), sessions(h.bundle, [&] {
             view::Sessions::Config config{8, 2, 1, 64, 1000, start};
+            // These clients never answer; a slow run must not time them out.
+            config.keep_alive_timeout = std::chrono::hours(1);
             config.allow_local_commands = authorized;
             config.data = std::move(data);
             if (clearing) config.tool_seed = 72;
