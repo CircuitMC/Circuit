@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/pick_cases.cpp",
+  "status": "passing",
+  "description": "The slots and packets after picking a block or a creature with the middle button, in survival and creative mode, as recorded on both official servers."
+}

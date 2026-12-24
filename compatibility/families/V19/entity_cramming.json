@@ -1,0 +1,17 @@
+{
+  "name": "Entity cramming",
+  "milestone": "C3",
+  "packages": [
+    "PL7"
+  ],
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "observation/crowds"
+  ],
+  "note": "A body that touches at least maxEntityCramming others is wounded with a chance of one in four each tick.",
+  "deviations": [
+    "the position of the draw among the other random numbers of a tick was not recorded",
+    "a body is compared with others whose feet are at most three blocks to the side and six below"
+  ]
+}

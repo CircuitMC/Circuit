@@ -21,11 +21,11 @@ Sizes are relative: S is up to 3 sub-tasks, M 4 to 8, L 9 to 20, XL more or a ne
 | EF9 Living-entity base | XL | planned | EF2, EF4, EF5 | EF1, EF3 | 5 | 5 |
 | PL1 Item behavior from components | M | planned | — | CD1 | 6 | 6 |
 | PL2 Movement states | L | planned | — | CI4, BL3, EF7 | 5 | 5 |
-| PL3 Beds, respawn, modes | M | planned | — | CD1, WG3 | 5 | 6 |
+| PL3 Beds, respawn, modes | M | planned | — | CD1, WG3 | 7 | 8 |
 | PL4 Ranged weapons and thrown items | L | planned | EF4, EF5, EF7 | EF3 | 3 | 3 |
 | PL5 Riding boats and minecarts | M | planned | EF6 | EF3 | 2 | 2 |
 | PL6 Fishing | M | planned | EF7, CD2 | EF1 | 1 | 1 |
-| PL7 C6 evidence and decisions | M | planned | — | CD1 | 19 | 19 |
+| PL7 C6 evidence and decisions | M | planned | — | CD1 | 20 | 20 |
 | PL8 C6 gate | M | planned | PL1, PL2, PL3, PL4, PL5, PL6 | CI4 | 0 | 0 |
 | BL1 Redstone components | M | planned | — | EF8 | 5 | 5 |
 | BL2 Game events and sculk | L | planned | — | EF5 | 7 | 7 |
@@ -59,7 +59,7 @@ Sizes are relative: S is up to 3 sub-tasks, M 4 to 8, L 9 to 20, XL more or a ne
 | CD5 Command blocks, structure blocks, server operation | — | planned | CD1, CD3, BL6 | — | 3 | 4 |
 | RT1 Strict single-threaded runtime | XL | planned | — | — | 1 | 1 |
 | NET1 Network layer on PACE | L | planned | — | — | 5 | 5 |
-| VIEW1 Player view and server assembly | XL | planned | RT1, NET1 | — | 16 | 16 |
+| VIEW1 Player view and server assembly | XL | planned | RT1, NET1 | — | 17 | 17 |
 | PORT1 First-generation player behavior as rules | XL | planned | EF5, EF9, VIEW1 | — | 18 | 18 |
 | STORE1 Chunk-granular storage | L | planned | RT1 | — | 0 | 0 |
 | ISL1 Islands | XL | planned | RT1, STORE1 | — | 1 | 1 |
@@ -81,14 +81,14 @@ Mechanics by milestone label, how many are open, and the packages the open ones 
 | C0 | 8 | 3 | 3 | CI4 |
 | C1 | 10 | 7 | 8 | EF3, PL1, PL7, BL2, BL4, BL7, CD3, WG1, WG4, CI1, CI2, NET1, VIEW1 |
 | C2 | 12 | 12 | 12 | EF7, PL3, PL7, BL3, BL7, WG1, WG3, WG4, WG5, WG6, WG7, MB5, VIEW1, CH1, LI1 |
-| C3 | 22 | 19 | 19 | EF1, EF2, EF3, EF4, EF5, EF6, EF7, EF8, PL4, PL5, PL7, BL1, BL3, BL5, BL7, MB4, TM1 |
+| C3 | 23 | 20 | 20 | EF1, EF2, EF3, EF4, EF5, EF6, EF7, EF8, PL4, PL5, PL7, BL1, BL3, BL5, BL7, MB4, TM1 |
 | C4 | 29 | 15 | 15 | EF5, EF8, EF9, PL2, BL1, BL2, BL3, BL4, BL5, WG4, CI1, TM1 |
 | C5 | 46 | 41 | 41 | EF5, EF8, EF9, PL6, PL7, BL2, BL3, BL4, BL5, BL6, BL7, CD2, WG2, WG3, WG4, WG9, MB2, MB4, CI1, CI3, MB5, PORT1 |
-| C6 | 23 | 23 | 23 | EF3, EF4, EF5, EF6, PL1, PL2, PL3, PL4, PL5, PL7, BL7, MB2, MB3, CI1, MB5, PORT1 |
+| C6 | 25 | 25 | 25 | EF3, EF4, EF5, EF6, PL1, PL2, PL3, PL4, PL5, PL7, BL7, MB2, MB3, CI1, MB5, PORT1 |
 | C7 | 13 | 13 | 13 | BL4, WG1, WG2, WG3, WG4, WG5, WG6, WG7, WG8, WG9 |
 | C8 | 21 | 18 | 21 | EF7, EF8, PL3, BL4, WG4, MB1, MB2, MB3, MB4, MB5 |
 | C9 | 12 | 11 | 12 | PL7, BL4, CD1, CD2, CD3, CD4, WG9, CD5, VIEW1 |
-| C10 | 17 | 14 | 16 | EF3, EF8, PL3, BL6, CD4, CI1, CI2, NET1, VIEW1, PORT1 |
+| C10 | 18 | 15 | 17 | EF3, EF8, PL3, BL6, CD4, CI1, CI2, NET1, VIEW1, PORT1 |
 | C11 | 6 | 4 | 4 | CI3 |
 | C12 | 10 | 10 | 10 | RT1, VIEW1, ISL1, WL1, XP1, QA1, PF1 |
 
@@ -242,7 +242,9 @@ Evidence prerequisites: CD1 (/difficulty, /tick), WG3 (other dimensions).
 | `V06.weather` Rain, thunder, snow and their effects | C2 | partial | partial | PL7, BL3 |
 | `V10.respawn_points` Beds, respawn anchors and spawn points | C6 | partial | partial | PORT1 |
 | `V17.other_explosions` Creeper, bed, respawn anchor, end crystal, wither and wind charge explosions | C8 | missing | missing | EF7, EF8, MB3, MB5 |
-| `V22.adventure_and_hardcore` Adventure mode and hardcore worlds | C6 | missing | missing | — |
+| `V22.adventure_and_hardcore` Adventure mode and hardcore worlds | C6 | partial | partial | — |
+| `V22.pick_item` Picking blocks and entities | C6 | partial | partial | — |
+| `V22.world_border` World border | C6 | partial | partial | — |
 | `V33.waypoints` Locator bar waypoints | C10 | not_applicable | missing | EF3 |
 
 ### PL4 Ranged weapons and thrown items
@@ -281,6 +283,7 @@ Official recordings for the roughly 40 player and survival clauses of C6 that ha
 | `V03.item_components` Other item components: names, lore, enchantments, attributes, potions, food, containers, books, maps, dyes, fireworks, trims and the rest | C1 | partial | partial | PL1 |
 | `V06.weather` Rain, thunder, snow and their effects | C2 | partial | partial | PL3, BL3 |
 | `V07.level_random` The level random source and its draw order | C3 | partial | partial | MB4 |
+| `V19.entity_cramming` Entity cramming | C3 | partial | partial | — |
 | `V20.experience_orbs` Experience orbs | C6 | partial | partial | MB2 |
 | `V23.damage_sources` Damage sources and the hurt cooldown | C6 | partial | partial | PORT1, PL2, CI1 |
 | `V23.death_and_respawn` Death, drops and respawning | C6 | partial | partial | PORT1 |
@@ -762,6 +765,7 @@ A deterministic packet-stream corpus of the first generation's server; the chunk
 | `V32.hud` Boss bars, titles, scoreboards, world border and tab list | C10 | missing | missing | PORT1, CD4 |
 | `V32.maps_books_signs` Maps, books, signs and displays | C10 | missing | missing | EF8, BL6 |
 | `V32.inventories` Inventory and window synchronization | C10 | partial | partial | — |
+| `V32.block_breaking_stages` Broadcast of block breaking stages | C10 | partial | partial | — |
 | `V33.handshake_status_login` Handshake, status, login, compression, encryption and session verification | C10 | partial | partial | NET1 |
 | `V33.configuration` Configuration phase and reconfiguration | C10 | partial | partial | NET1, CI2 |
 | `V36.regression_suites` Debug and sanitizer regression suites | C12 | partial | partial | — |

@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/rule_packet_cases.cpp",
+  "status": "passing",
+  "description": "The packets that follow a changed game rule: reduced debug info, the respawn screen and limited crafting, as recorded on both official servers."
+}
