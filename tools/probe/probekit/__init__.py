@@ -3,7 +3,7 @@
 
 # Raised when a change to this library changes what recordings contain. It is part of every
 # recording's revision, so older recordings are then refused instead of being compared.
-LIBRARY_REVISION = 1
+LIBRARY_REVISION = 2
 
 
 class ProbeError(Exception):

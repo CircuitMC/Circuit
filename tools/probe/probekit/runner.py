@@ -117,6 +117,8 @@ def run(probe, version, kind, settings):
                                              settings.memory))
             if hasattr(module, "prepare"):
                 module.prepare(context)
+            if module is None:
+                probes.install_pack(context)
             if kind == "official":
                 with one_official_server(settings.work), server:
                     execute(module, context)

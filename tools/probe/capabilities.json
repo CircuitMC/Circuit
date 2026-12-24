@@ -29,6 +29,10 @@
     "player_loaded_packet": {
       "question": "Does the client announce with a packet of its own that its world is ready?",
       "manual": "The protocol library lists player_loaded among the packets to the server."
+    },
+    "tooltip_display_component": {
+      "question": "Does the tooltip_display component say which components a tooltip hides?",
+      "detect": {"command": "give @a stone[tooltip_display={hide_tooltip:true}]", "accepted": true, "refused": false}
     }
   },
   "forms": {

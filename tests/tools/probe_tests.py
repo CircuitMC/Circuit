@@ -319,7 +319,7 @@ def run(context):
 """)
         self.assertIsNone(result.failure)
         self.assertEqual([result.rows["time", n]["value"] for n in (0, 1)], [7, 7])
-        self.assertEqual(result.rows["trace", 0]["value"], ["told"])
+        self.assertEqual(result.rows["trace", 0]["value"], ["An unexpected error occurred", "told"])
         self.assertEqual((result.rows["refused", 0]["status"], result.rows["nothing", 0]["status"]), ("unsupported", "failed"))
 
     def test_failures(self):
@@ -401,6 +401,36 @@ def run(context):
                              ({"text": "Found no elements matching x", "color": "red"}, "Found no elements matching x")):
             said[:] = [answer]
             self.assertEqual(circuit.ask("execute if block 0 0 0 stone"), [text])
+
+
+class CommandCases(unittest.TestCase):
+    def test_pack_players_and_own_questions(self):
+        data = {"players": ["alice"], "pack": {"predicate:t/a.json": []}, "ask": ["use ${id} ${base}"],
+                "case_files": {"item_modifier:t/${id}.json": "modifier"},
+                "cases": [{"name": "one", "base": "x", "modifier": {"count": 2}}, {"name": "two", "ask": ["other ${id}"]},
+                          {"name": "three", "requires": ["happy_ghast"], "modifier": 1}]}
+        version = versions.Version(description())
+        version.data["capabilities"]["happy_ghast"] = False
+        packs, joined, rows = {}, [], {}
+
+        class Server:
+            pack = staticmethod(lambda name, files: packs.update(files))
+            join, setup = staticmethod(joined.append), staticmethod(lambda *commands: None)
+            ask = staticmethod(lambda command: [command])
+
+        class Context:
+            probe = type("Probe", (), {"samples": 1})
+            server = Server
+
+            def case(self, name, function, requires, sample):
+                rows[name] = None if version.missing(requires) else function()
+        context = Context()
+        context.data, context.version = data, version
+        probes.install_pack(context)
+        probes.ask_cases(context)
+        self.assertEqual(packs, {"predicate:t/a.json": [], "item_modifier:t/c0.json": {"count": 2}})
+        self.assertEqual(joined, ["alice"])
+        self.assertEqual(rows, {"one": [["use c0 x"]], "two": [["other c1"]], "three": None})
 
 
 class Formats(Work):
