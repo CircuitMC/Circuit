@@ -36,6 +36,12 @@ bool apply_inventory(RuleContext&, const contracts::CommandBody&);
 void apply_command(RuleContext& ctx, const contracts::Command& command, const AvatarPoses* poses = nullptr);
 
 void run_scheduled_tick(RuleContext& ctx, TickList list, const ScheduledTick& tick);
+// Whether a block tick taken for this game tick still counts as scheduled until
+// it runs. An observer that sees a change while its tick waits asks for another
+// one (wire_watchers); the older rule sets keep the order of their recordings.
+[[nodiscard]] constexpr bool drained_tick_counts(std::string_view rules, BlockType block) noexcept {
+    return block != BlockType::other && !(block == BlockType::observer && rules == contracts::portal_rules);
+}
 // A storm still ticks its columns with randomTickSpeed set to zero.
 [[nodiscard]] inline bool thunderstorm(RuleContext& ctx) {
     return ctx.dimension() == contracts::DimensionId::overworld &&
