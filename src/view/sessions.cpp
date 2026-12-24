@@ -1138,9 +1138,16 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             view_.resend_chunks(id);
             // A hardcore world takes players back as spectators, right after
             // the return in their own mode.
-            if (fallen && config_.hardcore && avatar.game_mode != 3 && commands_.can_admit(1)) {
-                commands_.admit(PlayerMode{p.key(), 3}, p.dimension).value();
-                publish_mode(p, 3, out);
+            if (fallen && config_.hardcore && commands_.can_admit(2)) {
+                if (avatar.game_mode != 3) {
+                    commands_.admit(PlayerMode{p.key(), 3}, p.dimension).value();
+                    publish_mode(p, 3, out);
+                }
+                if (rule_set("spectatorsGenerateChunks")) {
+                    const SetGameRule rule{"spectatorsGenerateChunks", 0};
+                    commands_.admit(rule).value();
+                    gameplay::set_game_rule(bundle_, game_rules_, rule);
+                }
             }
         }
         if (const auto from = std::exchange(c.avatar->fruit_origin, {})) {

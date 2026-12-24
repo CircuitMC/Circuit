@@ -111,6 +111,8 @@ CIRCUIT_TEST("a player who died in a hardcore world returns as a spectator") {
             require(returned.size() == 1 && spectator == hardcore, "the change follows the return");
             const auto body = h.engine->player(player)->avatar.value();
             require(!body.living.dead && body.game_mode == (hardcore ? 3 : 0), "the mode of the body");
+            const auto rules = h.engine->dump().game_rules;
+            require((gameplay::game_rule_value(h.bundle, rules, "spectatorsGenerateChunks") == 0) == hardcore, "spectators load no chunks");
         }
 }
 
