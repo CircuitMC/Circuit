@@ -3,6 +3,7 @@
 #include "../../src/gameplay/boat.hpp"
 #include "../../src/gameplay/entity_travel.hpp"
 #include <circuit/gameplay/entity_clock.hpp>
+#include <circuit/storage/checkpoint.hpp>
 #include <algorithm>
 #include <cmath>
 #include <format>
@@ -796,24 +797,52 @@ CIRCUIT_TEST("a gateway takes each travelling kind with its own cooldown and kee
     }
 }
 
-CIRCUIT_TEST("a body that a command moves out of a portal forgets the contact") {
-    // The world must be one that a restart accepts (the saved tick check).
+CIRCUIT_TEST("a body that a command moves out of a portal keeps the whole contact until it goes through") {
+    // Recorded for a pig and a Nether portal on both official servers
+    // (netherC, `moved`). The gateway and the End portal follow the same rule.
+    constexpr BlockPos cell{512, 64, 0}, exit{536, 74, 3};
     for (auto game : games) for (const auto* gate : {"end_gateway", "end_portal", "nether_portal"}) {
         Transit trial(game);
-        const auto block = std::string_view(gate) == "nether_portal" ? registry_block("nether_portal", {{"axis", "z"}}) : registry_block(gate);
-        trial.advance(trial.admit({ticket(2, {}, 2)}));
-        trial.advance(trial.admit({place({1, 64, 2}, block), SetDifficulty{2}}));
-        put(trial, surface, {still_husk({1.5, 64.2, 2.5})});
+        const std::string_view name = gate;
+        if (name == "nether_portal") ignite(trial, lower, across, 11);
+        ignite(trial, surface, near, 12);
+        auto scene = trial.advance(trial.admit({SetDifficulty{2}}));
+        if (name != "nether_portal") scene = trial.advance(trial.admit({place(cell, registry_block(gate))}));
+        if (name == "end_gateway") {
+            auto& gateway = scene.level(surface).block_entities.at(0).second.gateway.value();
+            gateway.exit = exit;
+            gateway.exact = true;
+            gateway.age = 300;
+            trial.open(scene);
+        }
+        put(trial, surface, {still_husk({512.5, 64.2, .5})});
         const auto touching = trial.advance({});
+        const auto kind = at(touching, surface).contact_kind;
+        require(at(touching, surface).gateway_cell == cell && kind != PortalContactKind::unrecorded, std::format("contact with {}", gate));
+        // First to a loaded column where no entity ticks.
         const auto& husk = at(touching, surface);
-        require(husk.gateway_cell == BlockPos{1, 64, 2}, std::format("contact with {}", gate));
-        StoredPlacement go{{1, 64, 2}, {1, 64, 2}, 0, false, {}, {}};
+        StoredPlacement go{cell, cell, 0, false, {}, {}};
         go.return_only = true;
-        go.operation = MoveActors{Vec3{8.5, 70., 8.5}, {BoundActor{husk.id, husk.uuid.high, husk.uuid.low, surface}}};
-        const auto away = trial.advance(trial.admit({go}));
-        const auto& moved = at(away, surface);
-        require(!moved.in_transit() && moved.contact_kind == PortalContactKind::unrecorded && moved.position.x == 8.5,
-                std::format("free of {}", gate));
+        go.operation = MoveActors{Vec3{552.5, 70., 8.5}, {BoundActor{husk.id, husk.uuid.high, husk.uuid.low, surface}}};
+        auto state = trial.advance(trial.admit({go}));
+        for (int i = 0; i < 2; ++i) {
+            const auto& moved = at(state, surface);
+            require(moved.position.x == 552.5 && moved.gateway_cell == cell && moved.contact_kind == kind,
+                    std::format("the whole contact with {}", gate));
+            circuit::storage::Checkpoint point{std::string(game), std::string(portal_rules), 7, state, {}};
+            const auto loaded = circuit::storage::decode_checkpoint(circuit::storage::encode_checkpoint(point)).value();
+            require(loaded.state == state, "saved with it");
+            trial.open(loaded.state);
+            state = trial.advance({});
+        }
+        state = trial.advance(trial.admit({ticket(13, {34, 0}, 1)}));
+        for (int i = 0; i < 2; ++i) state = trial.advance({});
+        const auto to = name == "nether_portal" ? lower : name == "end_portal" ? DimensionId::the_end : surface;
+        const auto& there = state.level(to).entities;
+        const auto body = std::ranges::find(there, EntityId{50}, &Entity::id);
+        require(body != there.end() && !body->gateway_cell && body->gateway_wait && body->position.x != 552.5,
+                std::format("then through {}", gate));
+        if (name == "end_gateway") require(body->position.x == exit.x + .5 && body->position.z == exit.z + .5, "at the exit");
     }
 }
 
