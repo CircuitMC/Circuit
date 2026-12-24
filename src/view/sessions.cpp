@@ -89,6 +89,7 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
     if (config_.chunk_feedback) view_.pace_chunks();
     if (config_.keep_alive_interval.count() <= 0 || config_.keep_alive_timeout.count() <= 0 ||
         (difficulty_ && *difficulty_ > max_difficulty) ||
+        (config_.hardcore && (difficulty_ != max_difficulty || !bundle.rules || bundle.rules->id != portal_rules)) ||
         (config_.verified_only && config_.allow_local_commands) ||
         (config_.secure_chat && (!config_.verified_only || !config_.chat_trust)) ||
         !config_.spawn || (config_.initial_game_mode == 3 && (!bundle.rules || bundle.rules->id != portal_rules)) ||
@@ -895,6 +896,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         const auto* previous = c.avatar && c.avatar->previous ? &*c.avatar->previous : nullptr;
         const bool respawn = previous && (previous->living.dead || previous->awaiting_credits) &&
                              !avatar.living.dead && !avatar.awaiting_credits;
+        const bool fallen = respawn && previous->living.dead;
         if (c.transfer && c.transfer->destination != avatar.dimension) {
             // A preceding lethal command can invalidate the relocation.
             // Restore the original pair without exposing a false respawn.
@@ -1134,6 +1136,12 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             send_settings(p, c.live_settings, out);
             // Respawn can discard the client chunk cache even at the same center.
             view_.resend_chunks(id);
+            // A hardcore world takes players back as spectators, right after
+            // the return in their own mode.
+            if (fallen && config_.hardcore && avatar.game_mode != 3 && commands_.can_admit(1)) {
+                commands_.admit(PlayerMode{p.key(), 3}, p.dimension).value();
+                publish_mode(p, 3, out);
+            }
         }
         if (const auto from = std::exchange(c.avatar->fruit_origin, {})) {
             const auto particle = wire_.entity_event(p.number, 46);

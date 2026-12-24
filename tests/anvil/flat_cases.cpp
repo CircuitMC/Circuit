@@ -579,6 +579,23 @@ CIRCUIT_TEST("Anvil spawn angle keeps every Float bit and rejects numeric narrow
 }
 
 
+CIRCUIT_TEST("Anvil reports and writes the hardcore flag of level.dat") {
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_replay(id, circuit::contracts::portal_rules);
+        TemporaryDirectory input, out;
+        write_level(input.path, b, Tag::compound());
+        const auto plain = anvil::import_world(input.path, b);
+        require(plain && !plain->report.hardcore, "an absent flag is false");
+        for (const bool flag : {false, true}) {
+            const auto path = out.path / (flag ? "hard" : "plain");
+            const auto saved = anvil::export_world(plain->state, b, path, {.hardcore = flag});
+            require(saved.has_value(), saved ? "export" : saved.error());
+            const auto again = anvil::import_world(path, b);
+            require(again && again->report.hardcore == flag, "the flag returns");
+        }
+    }
+}
+
 CIRCUIT_TEST("Anvil default game mode preserves all four v15 values and rejects malformed data") {
     for (auto id : versions) {
         const auto& b = **BundleRegistry::select_for_replay(id, circuit::contracts::portal_rules);

@@ -89,6 +89,9 @@ public:
         std::int64_t hashed_seed{};
         // Exempt connections from the floating check without granting flight.
         bool allow_flight{};
+        // Login announces it, the difficulty stays at hard, and a player who
+        // died returns as a spectator. Requires v15 and the hard setting.
+        bool hardcore{};
         bool command_blocks{};
         // Set only for the local operator interface. Never sent on login.
         std::optional<std::int64_t> local_seed{};

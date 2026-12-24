@@ -2157,6 +2157,7 @@ private:
                 result_.state.default_game_mode = static_cast<std::uint8_t>(mode->integer());
             }
         }
+        report().hardcore = integer(*level, "hardcore").value_or(0) != 0;
         // Normal when the file does not say.
         const auto difficulty = integer(*level, "Difficulty").value_or(2);
         if (difficulty < 0 || difficulty > contracts::max_difficulty) return std::unexpected("level.dat: invalid difficulty");
@@ -5596,7 +5597,7 @@ private:
         data.set("GameRules", std::move(rules));
         data.set("GameType", Tag::int_(world_.default_game_mode.value_or(1)));
         data.set("allowCommands", Tag::boolean(true));
-        data.set("hardcore", Tag::boolean(false));
+        data.set("hardcore", Tag::boolean(options_.hardcore));
         data.set("initialized", Tag::boolean(true));
         data.set("Difficulty", Tag::byte(static_cast<std::int8_t>(world_.difficulty)));
         const auto& home = world_.world_spawn;

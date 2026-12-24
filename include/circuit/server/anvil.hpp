@@ -138,6 +138,7 @@ struct ImportReport {
     std::vector<contracts::ChunkKey> other_forced{}; // ordered Nether and End forced chunks
     // The original world creation option. Never schedule another chest
     // when importing an existing world, even if it has been removed.
+    bool hardcore{}; // level.dat's flag, for the host to keep
     bool bonus_chest{};
     std::size_t players{};
     gameplay::StructureSettings structures{};
@@ -177,6 +178,7 @@ struct ExportOptions {
     // palettes. Requires v15 and a matching world namespace.
     bool write_dimensions{};
     std::vector<contracts::ChunkKey> other_forced{};
+    bool hardcore{};
     bool bonus_chest{};
     std::optional<PlayerFiles> players{};
     gameplay::StructureSettings structures{};

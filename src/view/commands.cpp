@@ -1005,7 +1005,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     answer = translated(update.query ? "commands.gamerule.query" : "commands.gamerule.set",
                                         strings({rule->name, display}));
                 } else if (const auto* op = std::get_if<SetDifficulty>(&update.value)) {
-                    if (update.admission) {
+                    if (update.admission && !config_.hardcore) {
                         difficulty_ = op->difficulty;
                         broadcast(difficulty_packet(), out);
                     }
