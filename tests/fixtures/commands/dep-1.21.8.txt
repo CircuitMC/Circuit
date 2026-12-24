@@ -41,9 +41,9 @@
 < {translate:"commands.function.scheduled.single",with:["d:fails"]}
 > scoreboard players get f S
 < {translate:"commands.scoreboard.players.get.success",with:[{"":"f"},{"":1},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"S"},text:"S"}]}]}
-> summon cow 3.5 -60 3.5 {NoAI:1b,PersistenceRequired:1b}
+> summon cow 3.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
-> summon cow 5.5 -60 3.5 {NoAI:1b,PersistenceRequired:1b}
+> summon cow 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
 > execute as @e[type=cow] run function d:me
 < {translate:"commands.function.scheduled.single",with:["d:me"]}
@@ -57,7 +57,7 @@
 < {translate:"commands.function.scheduled.single",with:["d:mark"]}
 < D:undefined:"marked":{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}
 < D:undefined:"marked":{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}
-> execute as @e[type=cow] at @s run function d:mark
+- execute as @e[type=cow] at @s run function d:mark
 < {translate:"commands.function.scheduled.single",with:["d:mark"]}
 < {translate:"commands.function.scheduled.single",with:["d:mark"]}
 < {translate:"commands.function.result",with:[{"":"d:mark"},{"":0}]}

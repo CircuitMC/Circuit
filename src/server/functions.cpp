@@ -3909,7 +3909,7 @@ struct Plan {
                             continue;
                         }
                         if (top && !inventory_error.key.empty() && source.item_error) {
-                            inventory_error.silent = !terminal && !store_modifier(modifier);
+                            inventory_error.silent = !terminal && !store_modifier(modifier) && !std::holds_alternative<Over>(modifier);
                             *source.item_error = std::move(inventory_error);
                         }
                         return std::unexpected(match.error());
@@ -5524,6 +5524,10 @@ std::expected<CommandReport, std::string> Functions::run(const Start& start, con
     plan.report.reply = CommandReport::Reply::group;
     plan.report.quiet = source.spoken && can_fork(root->modifiers, std::holds_alternative<std::monostate>(root->action));
     if (frames.empty()) {
+        if (rest && source.item_error) {
+            source.item_error->key = "commands.summon.failed";
+            return std::unexpected("No source was summoned.");
+        }
         plan.report.reply = CommandReport::Reply::skipped;
         return std::move(plan.report);
     }

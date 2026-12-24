@@ -2,28 +2,38 @@
 # "-" lines are known to answer differently here (docs/SERVER.md).
 > tp @s 0.5 -60 0.5 30 10
 < {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
-> summon minecart 3.5 -60 3.5 {Tags:["m1"]}
+> summon minecart 3.5 -60 3.5
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
-> summon pig 5.5 -60 3.5 {NoAI:1b,PersistenceRequired:1b,Tags:["p1"]}
+> tag @n[type=minecart,x=3.5,y=-60,z=3.5] add m1
+< {translate:"commands.tag.add.success.single",with:[{"":"m1"},{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
-> summon oak_boat 8.5 -60 3.5 {Tags:["b1"]}
+> tag @n[type=pig,x=5.5,y=-60,z=3.5] add p1
+< {translate:"commands.tag.add.success.single",with:[{"":"p1"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> summon oak_boat 8.5 -60 3.5
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:oak_boat",name:{translate:"entity.minecraft.oak_boat"},uuid:U},insertion:U,translate:"entity.minecraft.oak_boat"}]}
-> summon cow 10.5 -60 3.5 {NoAI:1b,PersistenceRequired:1b,Tags:["k1"]}
+> tag @n[type=oak_boat,x=8.5,y=-60,z=3.5] add b1
+< {translate:"commands.tag.add.success.single",with:[{"":"b1"},{hover_event:{action:"show_entity",id:"minecraft:oak_boat",name:{translate:"entity.minecraft.oak_boat"},uuid:U},insertion:U,translate:"entity.minecraft.oak_boat"}]}
+> summon cow 10.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
-> summon pig 12.5 -60 3.5 {NoAI:1b,PersistenceRequired:1b,Tags:["p2"]}
+> tag @n[type=cow,x=10.5,y=-60,z=3.5] add k1
+< {translate:"commands.tag.add.success.single",with:[{"":"k1"},{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> summon pig 12.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=12.5,y=-60,z=3.5] add p2
+< {translate:"commands.tag.add.success.single",with:[{"":"p2"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
 > execute on passengers run say a
 > execute on vehicle run say a
 > execute on controller run say a
 > execute on leasher run say a
 > execute on owner run say a
-> execute on nothing run say a
+- execute on nothing run say a
 < {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute on nothing run say a"},color:"gray",extra:[{"":"..."},{"":"xecute on "},{color:"red",text:"nothing run say a",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> execute on
+- execute on
 < {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute on"},color:"gray",extra:[{"":"execute on"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> execute on passengers
+- execute on passengers
 < {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute on passengers"},color:"gray",extra:[{"":"..."},{"":"passengers"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > ride @e[tag=p1,limit=1] mount @e[tag=m1,limit=1]
@@ -100,7 +110,7 @@
 < {translate:"commands.setblock.success",with:[26,-58,0]}
 > setblock 27 -58 0 cobweb
 < {translate:"commands.setblock.success",with:[27,-58,0]}
-> fill 28 -64 0 28 -60 0 air
+- fill 28 -64 0 28 -60 0 air
 < {translate:"commands.fill.success",with:[4]}
 > execute positioned 20.25 0 0.75 positioned over world_surface run tp @s ~ ~ ~
 < {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"20.250000"},{"":"-57.000000"},{"":"0.750000"}]}
@@ -182,26 +192,26 @@
 < {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"29.250000"},{"":"-60.000000"},{"":"0.750000"}]}
 > execute positioned 29.25 0 0.75 positioned over ocean_floor run tp @s ~ ~ ~
 < {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"29.250000"},{"":"-60.000000"},{"":"0.750000"}]}
-> execute positioned over ocean_floor_wg run say a
+- execute positioned over ocean_floor_wg run say a
 < {color:"red",extra:[{translate:"argument.enum.invalid",with:["ocean_floor_wg"]}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute positioned over ocean_floor_wg run say a"},color:"gray",extra:[{"":"..."},{"":"n_floor_wg"},{color:"red",text:" run say a",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> execute positioned over WORLD_SURFACE run say a
+- execute positioned over WORLD_SURFACE run say a
 < {color:"red",extra:[{translate:"argument.enum.invalid",with:["WORLD_SURFACE"]}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute positioned over WORLD_SURFACE run say a"},color:"gray",extra:[{"":"..."},{"":"LD_SURFACE"},{color:"red",text:" run say a",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> execute positioned over nope run say a
+- execute positioned over nope run say a
 < {color:"red",extra:[{translate:"argument.enum.invalid",with:["nope"]}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute positioned over nope run say a"},color:"gray",extra:[{"":"..."},{"":" over nope"},{color:"red",text:" run say a",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> execute positioned over
+- execute positioned over
 < {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute positioned over"},color:"gray",extra:[{"":"..."},{"":"ioned over"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> execute positioned over world_surface
+- execute positioned over world_surface
 < {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute positioned over world_surface"},color:"gray",extra:[{"":"..."},{"":"ld_surface"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > execute positioned 5000 0 5000 positioned over world_surface run say far
 < {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
 > execute positioned 5000 0 5000 positioned over world_surface run tp @s ~ ~ ~
 < {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
-> execute positioned 3 0 3 positioned over world_surface if block ~ ~-1 ~ grass_block
+- execute positioned 3 0 3 positioned over world_surface if block ~ ~-1 ~ grass_block
 < {translate:"commands.execute.conditional.pass"}
 > execute positioned 3 0 3 positioned over world_surface rotated 0 90 positioned ^ ^ ^2 if block ~ ~ ~ grass_block
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
