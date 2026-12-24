@@ -7,11 +7,12 @@
   "impl": "partial",
   "evidence": "compared",
   "cases": [
+    "observation/animal_cap",
     "observation/monster_cap"
   ],
-  "note": "Monsters around one player are compared: cap, distances and speed.",
+  "note": "Monsters and land animals around one player are compared: caps, distances and pace.",
   "deviations": [
-    "caps of the other categories, several players and the weights of kinds are not compared",
+    "caps of water and cave creatures, several players and the weights of kinds are not compared",
     "the first animals of new chunks and zombie sieges do not appear"
   ]
 }

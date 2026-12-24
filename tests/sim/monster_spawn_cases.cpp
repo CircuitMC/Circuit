@@ -170,6 +170,47 @@ CIRCUIT_TEST("monster spawning fills one player's area to the recorded cap and d
     }
 }
 
+CIRCUIT_TEST("land animals appear in packs every 400 ticks up to the recorded cap") {
+    // Recorded on both official servers (naturalC, naturalD): one player on a
+    // grass plain at noon. Births came only in every 400th tick, in packs of
+    // at most four, and stopped at 12 animals, the first count above the cap
+    // of 10. With the animals removed after each cycle, a cycle gave 0 to 12.
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Night scene(game);
+        scene.options.overworld_floor_y.reset();
+        scene.options.flat_layers = {{"minecraft:stone", 127}, {"minecraft:grass_block", 1}};
+        scene.options.overworld_spawn = {0, 64, 0};
+        scene.options.native_plains_habitat = true;
+        WorldDump empty;
+        empty.entity_namespace = circuit::entity::Uuid{155, 281};
+        empty.next_entity_id = 1;
+        empty.spawn_monsters = true;
+        empty.time = 390;
+        scene.strict = rt::strict_engine_factory()(scene.bundle, 41, scene.options, &empty);
+        std::uint64_t time = empty.time;
+        std::size_t total = 0;
+        const auto step = [&](std::vector<CommandBody> input = {}) {
+            scene.strict->advance(scene.admit(std::move(input)));
+            ++time;
+            const auto births = of_kind(scene.strict->trace(), TraceKind::entity_spawned).size();
+            require(!births || (time % 400 == 0 && births <= 13 && total < 10), "a due tick with room below the cap");
+            if (!births) return;
+            for (const auto& e : scene.strict->dump().overworld().entities) {
+                if (e.id.value <= total) continue;
+                const auto dx = e.position.x - .5, dz = e.position.z - .5;
+                const auto away = std::sqrt(dx * dx + dz * dz);
+                require(e.position.y == 64. && away >= 24. && away <= 128., "on the grass, out of sight and within reach");
+            }
+            total += births;
+        };
+        step({ticket(12, {0, 0}, 9), PlayerPresence{observer, {.5, 64., .5}}, SetDayTime{6000}, SetDifficulty{0},
+              SetGameRule{"randomTickSpeed", 0}});
+        while (time < 4001) step();
+        require(scene.strict->dump().time == time, "one tick per step");
+        require(total >= 10 && total <= 13, std::format("{} animals", total));
+    }
+}
+
 CIRCUIT_TEST("monster spawning starts a zombie pack at night and preserves replay through cold activation") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Night scene(game);

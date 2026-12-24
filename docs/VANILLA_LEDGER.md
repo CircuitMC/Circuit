@@ -131,7 +131,7 @@ Their counts are unknown, not zero.
 
 | Kind | Status | Cases |
 | --- | --- | ---: |
-| black_box | passing | 186 |
+| black_box | passing | 187 |
 | official_trace | failing | 2 |
 | official_trace | passing | 241 |
 | real_client | passing | 2 |
@@ -450,7 +450,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 
 | Feature | Milestone | 1.21.4 | 1.21.8 | Cases and gaps |
 | --- | --- | --- | --- | --- |
-| Natural spawning, caps and distances | C8 | partial, compared | partial, compared | `observation/monster_cap`; caps of the other categories, several players and the weights of kinds are not compared; the first animals of new chunks and zombie sieges do not appear; Monsters around one player are compared: cap, distances and speed. |
+| Natural spawning, caps and distances | C8 | partial, compared | partial, compared | `observation/animal_cap`, `observation/monster_cap`; caps of water and cave creatures, several players and the weights of kinds are not compared; the first animals of new chunks and zombie sieges do not appear; Monsters and land animals around one player are compared: caps, distances and pace. |
 | Mob despawning | C8 | partial, compared | partial, compared | `observation/idle_mobs`; an axolotl, a dolphin and a glow squid beyond 128 blocks are not recorded; riders and leashed mobs follow the rule of their kind; not recorded; what parrots do is not explained: some leave after 2500 turns and the rest stay; Distances, the idle clock of each kind and the chance of 1 in 800 per turn are compared. |
 | Spawners and trial spawners | C8 | missing, none | missing, none |  |
 | Spawning statistics and entity inspection in the technical tools | C8 | missing, none | missing, none |  |
