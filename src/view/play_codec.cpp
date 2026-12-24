@@ -1756,10 +1756,17 @@ Bytes Wire::entity_motion(std::int32_t entity_id, Vec3 velocity) const {
     const auto part = [](double v) { return static_cast<std::int16_t>(std::clamp(v, -3.9, 3.9) * 8000.0); };
     return packet(id_->set_entity_motion, Writer().varint(entity_id).i16(part(velocity.x)).i16(part(velocity.y)).i16(part(velocity.z)));
 }
+void write_client_data(Writer& out, const nbt::Tag& tag) {
+    Writer data;
+    nbt::write_network(data, tag);
+    if (data.bytes().size() <= max_block_client_data) out.raw(data.bytes());
+    else nbt::write_network(out, nbt::Tag::compound());
+}
+
 void Wire::block_entity_data(Writer& w, WirePosition at, std::int32_t type, const protocol::nbt::Tag& tag) const {
     w.varint(id_->block_entity_data);
     w.position(at).varint(type);
-    nbt::write_network(w, tag);
+    write_client_data(w, tag);
 }
 Bytes Wire::block_entity_data(WirePosition at, std::int32_t type, const protocol::nbt::Tag& tag) const {
     Writer w;
