@@ -2,7 +2,7 @@
 // What a loot table reads from the entity a roll is about, and what an
 // enchantment adds to the experience of a killed mob
 // (phase3-20261223/packs/loot_conditions, enchantment_effects).
-#include "avatar_fixture.hpp"
+#include "advancement_trial.hpp"
 #include "../../src/server/item_argument.hpp"
 #include <filesystem>
 #include <fstream>
@@ -52,7 +52,8 @@ CIRCUIT_TEST("a loot table reads the scores of the player it is for") {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
         const auto data = pack.load(bundle);
         if (!data) continue;
-        Host h(version, portal_rules, nullptr, 0, true, data, false, 2, true);
+        const auto host = full_host(version, data);
+        auto& h = *host;
         h.join();
         for (int i = 0; i < 3; ++i) h.tick();
         const auto diamonds = [&] {
@@ -129,7 +130,8 @@ CIRCUIT_TEST("a pack's loot table replaces what a killed mob drops, and an encha
             server::component_context(bundle, data->registries));
         require(sword.has_value(), "a sword");
         for (const auto* kind : {"zombie", "cow", "silverfish", "pig"}) for (bool enchanted : {false, true}) {
-            Host h(version, portal_rules, nullptr, 0, true, data, false, 2, true);
+            const auto host = full_host(version, data);
+            auto& h = *host;
             h.join();
             const auto run = [&](std::string_view command) {
                 h.command(command);
