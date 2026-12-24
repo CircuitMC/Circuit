@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "structure_treasure.hpp"
+#include "generation_guard.hpp"
 #include "structure_json.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/decoration_random.hpp>
@@ -174,7 +175,7 @@ BuriedTerrain bury(const VersionBundle& version, std::uint64_t seed, Terrain::Ha
         box.loot = {gameplay::DeferredLoot::Table::named, patch.seed, "minecraft:chests/buried_treasure"};
         boxes.emplace(patch.at, std::move(box));
     };
-    auto result = Terrain::with_features(version, std::move(ground), std::move(palette), sample, {}, objects);
+    auto result = guarded_features(version, std::move(ground), std::move(palette), sample, {}, objects);
     return {std::move(result), [pass](ChunkPos pos) {
         const auto patch = pass->at(pos);
         return patch.size ? patch.at.y : treasure_marker_y;

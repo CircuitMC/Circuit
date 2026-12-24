@@ -8,6 +8,7 @@
 #include <array>
 #include <functional>
 #include <optional>
+#include <string_view>
 
 namespace circuit::gameplay {
 class Terrain;
@@ -266,6 +267,24 @@ public:
         ChunkPos, const PendingStructureColumn&, const Existing&) const {
         return std::unexpected("unsupported unfinished structure column");
     }
+    // The same column without what a saved neighbour began and this source
+    // cannot continue.
+    [[nodiscard]] virtual std::expected<StructureBirth, std::string> column_apart(
+        ChunkPos pos, const Existing& existing) const { return column(pos, existing); }
+    // Told when `settle` leaves something out.
+    virtual void skipped(ChunkPos, std::string_view) const noexcept {}
+
+    // The structures of a column that enters the world now, prepared for the
+    // store. A world must go on where a pack changed under it, a neighbour
+    // came from elsewhere or the store has no room for more origins: the
+    // column then keeps less, at worst its saved stage or nothing. Every
+    // choice follows from the saved state, so a replay repeats it. `room`
+    // tells whether the store takes the result.
+    using Room = std::function<bool(const StructureBirth&)>;
+    [[nodiscard]] StructureBirth settle(const contracts::VersionBundle&, contracts::DimensionId, ChunkPos,
+                                        const PendingStructureColumn* stage, const Existing&,
+                                        const StructureBirth::Partial&, const Room& room) const;
+
     // Opt in to deterministic reconstruction only with a stable identity
     // binding the source pack, biome, surface and ordered set selection.
     [[nodiscard]] virtual std::span<const std::byte> source_identity() const noexcept { return {}; }

@@ -1858,7 +1858,7 @@ void EntityView::display_cart(Observer& observer, Candidate& c, const Entity& bo
                 if (!component || r.remaining()) throw std::logic_error("invalid command cart output");
                 const auto value = auth::Json::parse(component->text());
                 if (!value) throw std::logic_error("invalid command cart text");
-                protocol::nbt::write_network(w, server::item_metadata::display_text(*value));
+                protocol::nbt::write_network(w, server::item_metadata::display_text(*value, wire_.protocol()));
             }
         }
         out.send(viewer, w.u8(0xff).take());

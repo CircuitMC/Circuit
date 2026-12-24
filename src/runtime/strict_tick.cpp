@@ -334,19 +334,20 @@ void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, 
                 return {};
             };
         if (temporary && !prepared) throw std::logic_error("missing temporary structure plan");
-        auto plan = prepared ? std::expected<gameplay::StructureBirth, std::string>{std::move(*prepared)} :
-                    stage == prior_stages.end() ? program->column(pos, existing)
-                                                : program->resume(pos, stage->second, existing);
-        if (!plan) throw std::runtime_error(plan.error());
         const auto partial = [&](ChunkPos key) -> const gameplay::PendingStructureColumn* {
             const auto it = prior_stages.find(key);
             return it != prior_stages.end() ? &it->second : nullptr;
         };
-        std::size_t metadata = 64u << 20;
-        if (!plan->prepare(bundle(), dimension(), pos, existing, partial, metadata))
-            throw std::logic_error("invalid structure column");
-        if (!lv.store.pending_after(pos, *plan)) throw std::runtime_error("structure origin budget or ownership");
-        structures.emplace(std::move(*plan));
+        if (prepared) {
+            std::size_t metadata = 64u << 20;
+            if (!prepared->prepare(bundle(), dimension(), pos, existing, partial, metadata))
+                throw std::logic_error("invalid structure column");
+            if (!lv.store.pending_after(pos, *prepared)) throw std::runtime_error("structure origin budget or ownership");
+            structures.emplace(std::move(*prepared));
+        } else {
+            structures.emplace(program->settle(bundle(), dimension(), pos, stage == prior_stages.end() ? nullptr : &stage->second,
+                existing, partial, [&](const auto& birth) { return lv.store.pending_after(pos, birth).has_value(); }));
+        }
     } else if (first && lv.store.pending_structures().contains(pos))
         throw std::runtime_error("unfinished structure column requires its generation stage");
     if (status == ChunkLevel::unloaded) {

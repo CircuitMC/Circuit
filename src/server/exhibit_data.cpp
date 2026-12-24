@@ -152,7 +152,7 @@ std::optional<Tag> text(const Exhibit& d) {
     if (!raw || d.text_protocol != 769) return raw;
     const auto json = auth::Json::parse(raw->text());
     if (!json) return {};
-    return item_metadata::display_text(*json);
+    return item_metadata::display_text(*json, 769);
 }
 
 bool field(Exhibit& d, ExhibitType type, const contracts::VersionBundle& bundle, std::string_view key,
@@ -227,7 +227,7 @@ bool field(Exhibit& d, ExhibitType type, const contracts::VersionBundle& bundle,
         if (value.type() != TagType::string) return false;
         const auto json = auth::Json::parse(value.text());
         if (!json) return false;
-        const auto normalized = item_metadata::display_text(*json);
+        const auto normalized = item_metadata::display_text(*json, 769);
         if (normalized.type() == TagType::string)
             return store(d,Tag::string("\""+json_escape(normalized.text())+"\""));
     }

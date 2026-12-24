@@ -131,7 +131,7 @@ Tag author(const CommandMemory& memory, bool modern) {
         auto name = protocol::nbt::read_network(r);
         if (name && !r.remaining()) {
             if (modern) return std::move(*name);
-            if (const auto json = auth::Json::parse(name->text())) return item_metadata::display_text(*json);
+            if (const auto json = auth::Json::parse(name->text())) return item_metadata::display_text(*json, 769);
         }
     }
     return Tag::string("@");
