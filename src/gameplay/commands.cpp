@@ -1831,7 +1831,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     if (!held.empty() && bone_meal && held.item == *bone_meal) {
         if ((c.reach & 1) == 0) return std::unexpected(ErrorCode::out_of_reach);
         return [&ctx, c] {
-            if (!detail::apply_bone_meal(ctx, c.pos) || !c.survival) return;
+            if (!detail::use_bone_meal(ctx, c.pos, c.face) || !c.survival) return;
             auto& inv = ctx.player(c.player);
             auto& slot = inv.slots[c.slot];
             if (--slot.count == 0) slot = {};
