@@ -12,6 +12,9 @@ void expire(RuleContext&, BlockPos, BlockState);
 bool dampens(BlockState);
 bool occluded(RuleContext&, BlockPos from, BlockPos to);
 void tendrils(RuleContext&, BlockPos sensor, const Signal& signal);
+// An entity's move ended standing on the sensor: it hears the step whatever
+// else it was about to hear, also from things that are otherwise silent.
+void stepped(RuleContext&, BlockPos sensor, const Entity& source, contracts::Vec3 feet);
 inline void block(RuleContext& ctx, Event event, BlockPos pos, contracts::PlayerKey source = {}) {
     offer(ctx, {event, {pos.x + .5, pos.y + .5, pos.z + .5}, {source.hi, source.lo}});
 }
