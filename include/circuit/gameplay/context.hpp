@@ -28,6 +28,7 @@ class StructureWindow;
 class Scoreboard;
 struct BiomeWeather;
 class WorldGenerator;
+class TemplateHost;
 using contracts::TraceKind;
 
 [[nodiscard]] inline bool arrow_shooter(const Entity& e) noexcept {
@@ -146,6 +147,10 @@ public:
     // Places features, jigsaws and structures of the data packs in a live level
     // (world_generator.hpp). Null in a world without that service.
     [[nodiscard]] virtual const WorldGenerator* generator() const noexcept { return nullptr; }
+    // The save format and the data packs behind saved structures
+    // (template_host.hpp), and the structures this world knows itself.
+    [[nodiscard]] virtual const TemplateHost* template_host() const noexcept { return nullptr; }
+    [[nodiscard]] virtual contracts::editor::TemplateLibrary* templates() noexcept { return nullptr; }
     // Every biome cell of a loaded column, whether stored or generated.
     // Replacing them keeps the column's blocks, light and entities.
     [[nodiscard]] virtual std::optional<ColumnBiomes> column_biomes(ChunkPos) const { return {}; }
@@ -264,6 +269,9 @@ public:
     // A source only visits live block listeners in the surrounding
     // 16-block cube, in cell order. No column is loaded by this query.
     [[nodiscard]] virtual std::vector<BlockPos> vibration_listeners(BlockPos) { return {}; }
+    // Structure blocks and jigsaw blocks between two corners, in cell order,
+    // from loaded columns only.
+    [[nodiscard]] virtual std::vector<BlockPos> editor_cells(BlockPos /*low*/, BlockPos /*high*/) { return {}; }
     virtual const BlockEntity* peek_block_entity(BlockPos pos) = 0;
     virtual BlockEntity* block_entity(BlockPos pos) = 0;
     // Block-entity creation order is a level-wide counter, staged like entity ids.

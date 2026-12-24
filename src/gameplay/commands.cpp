@@ -4,6 +4,8 @@
 #include "hive.hpp"
 #include <circuit/gameplay/actor_action.hpp>
 #include "command_tick.hpp"
+#include "editor_tick.hpp"
+#include <circuit/gameplay/editor_cell.hpp>
 #include "trial_rules.hpp"
 #include "archaeology.hpp"
 #include "cat.hpp"
@@ -155,6 +157,8 @@ Plan plan(RuleContext& ctx, const contracts::SetBlock& c, bool* changed = nullpt
         };
     }
     if (c.program) return command_cell::place(ctx, c, *state, changed);
+    if (c.editor || (ctx.bundle().rules->id == contracts::portal_rules && editor_cell::kind(*state) != editor_cell::Kind::none))
+        return editor_cell::place(ctx, c, *state, changed);
     if (c.spawner) {
         if (c.spawner->mob == contracts::SpawnerMob::happy_ghast && ctx.bundle().protocol != 772)
             return std::unexpected(ErrorCode::unsupported);
@@ -335,6 +339,8 @@ Plan plan(RuleContext& ctx, const contracts::BindPlayerName& binding) {
 Plan plan(RuleContext& ctx, const contracts::ChangeBlockData& edit) {
     return command_cell::change(ctx, edit);
 }
+
+Plan plan(RuleContext& ctx, const contracts::EditEditor& edit) { return editor_cell::edit(ctx, edit); }
 
 Plan plan(RuleContext& ctx, const contracts::EditCommandBlock& edit) {
     return command_cell::edit(ctx, edit);
@@ -2038,6 +2044,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
     if (auto ok = check_loaded(ctx, c.pos); !ok) return std::unexpected(ok.error());
     const auto s = ctx.block(c.pos);
     if (s.is_air() || s.is(BlockType::moving_piston) || s.is(BlockType::water) || is_lava(s)) return std::unexpected(ErrorCode::not_breakable);
+    if (c.survival && ctx.bundle().rules->id == contracts::portal_rules && editor_cell::kind(s) != editor_cell::Kind::none)
+        return std::unexpected(ErrorCode::not_breakable);
     const auto* inventory = ctx.peek_player(c.player);
     const auto tool = inventory ? inventory->slots[c.slot] : ItemStack{};
     if (inventory && inventory->avatar && inventory->avatar->game_mode == 2 &&

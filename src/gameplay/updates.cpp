@@ -3,6 +3,8 @@
 #include "pale_heart.hpp"
 #include "hive.hpp"
 #include "command_tick.hpp"
+#include "editor_tick.hpp"
+#include <circuit/gameplay/editor_cell.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include "sensor.hpp"
 #include "shrieker.hpp"
@@ -44,6 +46,7 @@ void detail::create_contents(RuleContext& ctx, BlockPos pos, BlockState next) {
     else if (trial_cell::block(next)) plain().trial = trial_cell::empty(trial_cell::kind(next));
     else if (command_cell::mode(next)) command_cell::create(ctx, pos, next);
     else if (gateway::block(next)) plain().gateway.emplace();
+    else if (editor_cell::kind(next) != editor_cell::Kind::none) plain().editor = editor_cell::initial(next);
     else if (conduit::block(next)) plain().conduit = conduit::Record::idle();
     else if (catalyst::block(next)) catalysts::create(ctx, pos);
     else if (vibration::shrieker(next)) shriek::create(ctx, pos);
@@ -108,6 +111,8 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
         on_removed(ctx, pos, prev);
     }
     if (replaced) create_contents(ctx, pos, next);
+    if (replaced && builder != contracts::PlayerKey{} && editor_cell::kind(next) == editor_cell::Kind::structure)
+        editor_cell::placed_by(ctx, pos, builder);
     if (replaced && next.is(BlockType::other) && ctx.bundle().rules->id == contracts::portal_rules &&
         assemble_golem(ctx, pos, next, builder)) return true;
     on_placed(ctx, pos, next, prev);
@@ -493,6 +498,7 @@ void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, Block
         else if (ctx.bundle().rules->id == contracts::portal_rules) {
             if (bell::present(s)) bell::power(ctx, target, s);
             else if (command_cell::mode(s)) command_cell::neighbor(ctx, target, s);
+            else if (editor_cell::kind(s) != editor_cell::Kind::none) editor_cell::neighbor(ctx, target, s);
             else if (bulb::present(s)) bulb::update(ctx, target, s);
             else sponge::update(ctx, target, s, false);
         }

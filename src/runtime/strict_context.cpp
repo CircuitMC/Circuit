@@ -61,6 +61,23 @@ std::vector<BlockPos> StrictWorld::vibration_listeners(BlockPos at) {
     return out;
 }
 
+std::vector<BlockPos> StrictWorld::editor_cells(BlockPos low, BlockPos high) {
+    std::vector<BlockPos> out;
+    auto& store = active().store;
+    const auto first = chunk_of(low), last = chunk_of(high);
+    for (int x = first.x; x <= last.x; ++x)
+        for (int z = first.z; z <= last.z; ++z) {
+            const ChunkPos column{x, z};
+            const auto* data = store.generation(column) ? store.payload(column) : nullptr;
+            if (!data) continue;
+            for (const auto& [p, block] : data->block_entities)
+                if (block->editor && p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y && p.z >= low.z && p.z <= high.z)
+                    out.push_back(p);
+        }
+    std::ranges::sort(out);
+    return out;
+}
+
 void StrictWorld::root(Phase next, std::uint64_t index) {
     phase = next;
     phase_level = dimension();

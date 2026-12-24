@@ -8,6 +8,8 @@
 // Blocks that items place, as the server's placement used them since M4,
 // oriented by the player and the clicked face.
 #include "internal.hpp"
+#include <format>
+#include <circuit/gameplay/editor_cell.hpp>
 #include <circuit/gameplay/copper_bulb.hpp>
 #include "tripwire.hpp"
 #include "cake.hpp"
@@ -392,7 +394,8 @@ std::optional<std::uint32_t> building_block(RuleContext& ctx, std::uint16_t item
         item == items::creaking_heart || item == items::resin_clump ||
         item == items::conduit || item == items::sculk_vein || item == items::sculk_catalyst ||
         item == items::sculk_sensor || item == items::calibrated_sculk_sensor || item == items::sculk_shrieker ||
-        item == items::campfire || item == items::soul_campfire) {
+        item == items::campfire || item == items::soul_campfire ||
+        editor_cell::kind(BlockState::registered(registry::block(*block).default_state)) != editor_cell::Kind::none) {
         if (ctx.bundle().rules->id != contracts::portal_rules) return std::nullopt;
         return block;
     }
@@ -461,6 +464,14 @@ std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block,
     if (conduit::block(s))
         return with(s, {{"waterlogged", conduit::starts_wet(here) ? "true" : "false"}});
     if (catalyst::block(s) || bulb::present(s)) return s;
+    // The session lets only an operator in creative mode place these.
+    if (const auto kind = editor_cell::kind(s); kind != editor_cell::Kind::none) {
+        if (c.survival) return std::nullopt;
+        if (kind == editor_cell::Kind::structure) return editor_cell::with_mode(contracts::editor::Mode::load);
+        const auto side = name_of(contracts::opposite(c.horizontal));
+        return with(s, {{"orientation", contracts::is_horizontal(c.face) ? std::string(name_of(c.face)) + "_up"
+                                                                          : std::format("{}_{}", name_of(c.face), side)}});
+    }
     if (heart_block(s))
         return with(s,{{"axis",std::string(axis_of(c.face))},{"natural","false"}});
     if (registry::game_name(block) == "resin_clump") return catalysts::mount(ctx,target,s,c);

@@ -183,7 +183,10 @@ struct BlockEntity {
     [[nodiscard]] bool valid_hive() const;
     contracts::Brushable treasure{};
     [[nodiscard]] bool valid_treasure() const;
-    [[nodiscard]] bool bound_inventory() const noexcept { return heart || hive || treasure || trial || conduit || jukebox_ticks || pot_sherds || campfire || sign || sensor || shrieker || catalyst || gateway || program; }
+    // Structure blocks and jigsaw blocks.
+    contracts::editor::Record editor{};
+    [[nodiscard]] bool valid_editor() const;
+    [[nodiscard]] bool bound_inventory() const noexcept { return editor || heart || hive || treasure || trial || conduit || jukebox_ticks || pot_sherds || campfire || sign || sensor || shrieker || catalyst || gateway || program; }
     [[nodiscard]] bool bound_protocol(std::int32_t protocol) const {
         if (plan && !plan->fits(protocol)) return false;
         if (heart && !heart->valid()) return false;
@@ -2738,6 +2741,8 @@ struct WorldDump {
     ScoreSnapshot scores{}; // Global, independent of column residency.
     BossSnapshot bossbars{};
     StorageSnapshot command_storage{};
+    // The structures this world saved or read from its files.
+    contracts::editor::TemplateLibrary templates{};
     // Unset in histories that have never selected a default. Personal modes
     // stay with the player and are not derived from this field on restore.
     std::optional<std::uint8_t> default_game_mode{};

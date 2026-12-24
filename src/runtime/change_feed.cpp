@@ -57,7 +57,7 @@ bool detail::world_changed(const gameplay::WorldDump& before, const gameplay::Wo
         || before.forced_modes != after.forced_modes
         || before.game_rules != after.game_rules || before.tickets != after.tickets || before.players != after.players
         || before.scores != after.scores || before.bossbars != after.bossbars
-        || before.command_storage != after.command_storage
+        || before.command_storage != after.command_storage || !(before.templates == after.templates)
         || before.maps != after.maps || before.last_map_id != after.last_map_id;
 }
 
@@ -301,6 +301,7 @@ bool detail::visible(contracts::TraceKind kind) {
     case chunk_loaded: case chunk_unloaded: case chunk_level_changed:
     case explosion: case player_experience_changed: case level_event:
     case recipe_used: case recipe_ghost: case sound_played: case beacon_effects: case player_level_reached: case command_wound:
+    case editor_update: case editor_answer:
         return true;
     // Keep command block diagnostics in the trace. The persistent
     // block entity image is collected independently of visibility.

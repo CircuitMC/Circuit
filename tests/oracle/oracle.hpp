@@ -67,6 +67,7 @@ public:
     ~Oracle();
     void interpreter(runtime::BlockInterpreter fn) { interpreter_ = std::move(fn); }
     void generator(gameplay::WorldGenerator::Handle value) { generator_ = std::move(value); }
+    void template_host(gameplay::TemplateHost::Handle value) { template_host_ = std::move(value); }
     Oracle(const Oracle&) = delete;
     Oracle& operator=(const Oracle&) = delete;
 
@@ -236,6 +237,8 @@ private:
     float shared_yaw() const noexcept { return world_spawn_ ? world_spawn_->angle : overworld_spawn_angle_; }
     runtime::BlockInterpreter interpreter_{};
     gameplay::WorldGenerator::Handle generator_{};
+    gameplay::TemplateHost::Handle template_host_{};
+    contracts::editor::TemplateLibrary templates_{};
     std::optional<std::uint8_t> default_game_mode_;
     bool spawn_monsters_{};
     gameplay::TraderSchedule traders_{};
