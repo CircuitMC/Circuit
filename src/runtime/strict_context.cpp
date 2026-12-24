@@ -332,9 +332,17 @@ std::vector<EntityId> StrictWorld::entities_in_cells(BlockPos low, BlockPos high
 }
 
 std::vector<EntityId> StrictWorld::warden_listeners(BlockPos low, BlockPos high) {
+    return within(active().wardens, low, high);
+}
+
+std::vector<EntityId> StrictWorld::boats_in_cells(BlockPos low, BlockPos high) {
+    return within(active().boats, low, high);
+}
+
+std::vector<EntityId> StrictWorld::within(const std::set<EntityId>& ids, BlockPos low, BlockPos high) {
     std::vector<EntityId> result;
     const auto& level = active();
-    for (const auto id : level.wardens) {
+    for (const auto id : ids) {
         const auto* e = level.find(id);
         if (!e) continue;
         const auto p = block_of(e->position);
@@ -361,6 +369,7 @@ EntityId StrictWorld::enter_entity(const Entity& prototype, bool returning) {
     ++header.next_entity_id;
     lv.by_id.emplace(e.id, &e);
     if (e.kind == gameplay::EntityKind::warden) lv.wardens.insert(e.id);
+    if (e.kind == gameplay::EntityKind::boat) lv.boats.insert(e.id);
     if (e.kind == gameplay::EntityKind::fishing_bobber &&
         !lv.lines.emplace(e.fishing().owner, e.id).second) throw std::logic_error("strict: duplicate fishing line");
     if (gameplay::indexed_actor(e) && e.uuid != entity::Uuid{} &&
@@ -412,6 +421,7 @@ void StrictWorld::detach_entity(EntityId id, bool release_uuid) {
         }
     }
     if (node.mapped()->kind == gameplay::EntityKind::warden) lv.wardens.erase(id);
+    if (node.mapped()->kind == gameplay::EntityKind::boat) lv.boats.erase(id);
     if (node.mapped()->kind == gameplay::EntityKind::ender_pearl) lv.pearls.erase(id);
     if (node.mapped()->kind == gameplay::EntityKind::fishing_bobber)
         lv.lines.erase(node.mapped()->fishing().owner);
