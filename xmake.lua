@@ -14,6 +14,8 @@ end
 -- every variable wants `xmake f --full_symbols=y`, which turns it off.
 if is_mode("debug") and not has_config("full_symbols") then
     set_optimize("fast")
+    -- With optimization GCC 13 suspects the storage of an empty std::optional.
+    add_cxflags("-Wno-maybe-uninitialized", {force = true})
 end
 set_warnings("allextra")
 set_policy("build.fence", true)
