@@ -258,6 +258,16 @@ void Config::set(std::string_view key, const std::string& value) {
         if (field) throw std::invalid_argument("duplicate " + std::string(key));
         field = std::move(parsed);
     };
+    if (const auto it = inherited.find(key); it != inherited.end()) {
+        inherited.erase(it);
+        if (key == "white-list") whitelist.reset();
+        else if (key == "player-idle-timeout") idle_minutes.reset();
+        else if (key == "resource-pack") client_pack.url.reset();
+        else if (key == "resource-pack-id") client_pack.id.reset();
+        else if (key == "resource-pack-sha1") client_pack.sha1.reset();
+        else if (key == "resource-pack-prompt") client_pack.prompt.reset();
+        else if (key == "require-resource-pack") client_pack.required.reset();
+    }
     if (key == "accepts-transfers") {
         accepts_transfers = choice(value, {"false", "true"}) == 1;
         return;
@@ -301,6 +311,10 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "enforce-whitelist") enforce_whitelist = choice(value, {"false", "true"}) == 1;
     else if (key == "op-permission-level") op_level = number<std::uint8_t>(value, 0, 4);
     else if (key == "player-idle-timeout") return once(idle_minutes, number<std::int32_t>(value, 0, INT32_MAX));
+    else if (key == "enable-status") status = choice(value, {"false", "true"}) == 1;
+    else if (key == "rate-limit") rate_limit = number<std::int32_t>(value, 0, INT32_MAX);
+    else if (key == "spawn-protection") spawn_protection = number<std::int32_t>(value, 0, INT32_MAX);
+    else if (key == "entity-broadcast-range-percentage") broadcast_range = number(value, 10, 1000);
     else if (key == "force-game-mode") force_game_mode = choice(value, {"false", "true"}) == 1;
     else if (key == "game-mode") game_mode = choice(value, {"survival", "creative", "adventure", "spectator"});
     else if (key == "difficulty") difficulty = choice(value, {"peaceful", "easy", "normal", "hard"});
@@ -452,8 +466,7 @@ const contracts::VersionBundle& Config::bundle() const {
     return b;
 }
 
-Config parse_config(std::string_view text) {
-    Config config;
+Config parse_config(std::string_view text, Config config) {
     std::istringstream input{std::string(text)};
     std::string line;
     unsigned n = 0;
@@ -473,9 +486,9 @@ Config parse_config(std::string_view text) {
     return config;
 }
 
-Config load_config(const std::filesystem::path& path) {
+Config load_config(const std::filesystem::path& path, Config base) {
     std::ifstream input(path, std::ios::binary);
     if (!input) throw std::invalid_argument("cannot open config " + path.string());
-    return parse_config(std::string(std::istreambuf_iterator<char>(input), {}));
+    return parse_config(std::string(std::istreambuf_iterator<char>(input), {}), std::move(base));
 }
 } // namespace circuit::app

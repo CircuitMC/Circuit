@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../../app/server_properties.hpp"
+#include "../support/check.hpp"
+#include <fstream>
+#include <iterator>
+#include <sys/stat.h>
+#include <unistd.h>
+
+namespace circuit::test {
+namespace {
+using server::Properties;
+namespace fs = std::filesystem;
+
+struct Directory {
+    fs::path path;
+    Directory() {
+        auto name = (fs::temp_directory_path() / "circuit-properties-XXXXXX").string();
+        require(::mkdtemp(name.data()) != nullptr, "create test directory");
+        path = name;
+    }
+    ~Directory() {
+        std::error_code ignored;
+        fs::remove_all(path, ignored);
+    }
+    fs::path file() const { return path / "server.properties"; }
+    void put(std::string_view text) const { std::ofstream(file(), std::ios::binary) << text; }
+    std::string get() const {
+        std::ifstream in(file(), std::ios::binary);
+        return {std::istreambuf_iterator<char>(in), {}};
+    }
+};
+
+template<class F> bool fails(F f) {
+    try { f(); } catch (const std::exception&) { return true; }
+    return false;
+}
+
+std::string value(std::string_view key, std::string_view text) {
+    return Properties::parse(std::string(key) + '=' + std::string(text)).text(key);
+}
+
+CIRCUIT_TEST("server properties read the syntax that the official servers were seen to read") {
+    const auto p = Properties::parse("#a comment\n!other comment\nzzz-unknown=1\nmotd = spaced \\u0041 \\\n   continued\n"
+                                     "max-players:7\npvp false\nserver-port=25960\r\nmax-players=8\n");
+    require(p.text("motd") == "spaced A continued" && p.text("max-players") == "8" && !p.flag("pvp") &&
+            p.number("server-port") == 25960, "comments, separators, continuation, escape and the last of two entries");
+    const auto text = p.write(std::chrono::sys_seconds{std::chrono::seconds(1782291660)});
+    require(text.starts_with("#Minecraft server properties\n#") && text.ends_with("\nzzz-unknown=1\n"),
+            "header first and unknown keys kept in order");
+    require(text.contains(" 2026\naccepts-transfers=false\nallow-flight=false\nallow-nether=true\n"), "missing entries are added");
+    require(text.contains("\nlevel-type=minecraft\\:normal\n") && text.contains("\ngenerator-settings={}\n"), "escaped colon");
+    require(Properties::parse(text).write({}) == Properties(p).write({}), "the written file reads back the same");
+}
+
+CIRCUIT_TEST("server properties fall back to Latin-1 for the whole file when any byte is not UTF-8") {
+    const auto p = Properties::parse("motd=utf\xc3\xa9 latin\xe9\n");
+    require(p.text("motd") == "utf\xc3\x83\xc2\xa9 latin\xc3\xa9" && p.warnings().size() == 1, "observed double encoding");
+    require(p.write({}).contains("\nmotd=utf\xc3\x83\xc2\xa9 latin\xc3\xa9\n"), "written as UTF-8 without escapes");
+    require(Properties::parse("motd=\\ud83d\\ude00\\ud83d.").text("motd") == "\xf0\x9f\x98\x80\xef\xbf\xbd.", "surrogates");
+    require(fails([] { (void)Properties::parse("motd=\\u12"); }), "malformed escape");
+    require(fails([] { (void)Properties::parse(std::string(Properties::max_bytes + 1, '#')); }), "bounded file");
+}
+
+CIRCUIT_TEST("server properties turn unreadable values into the recorded ones") {
+    for (auto word : {"abc", "yes", "1", ""})
+        for (auto key : {"allow-nether", "enable-status", "white-list", "online-mode", "spawn-monsters"})
+            require(value(key, word) == "false", "any other word is false, even against a true default");
+    require(value("white-list", "TRUE") == "true", "letter case of true");
+    for (auto word : {"abc", "5.5", "99999999999", ""})
+        require(value("max-players", word) == "20" && value("entity-broadcast-range-percentage", word) == "100",
+                "default instead of an unreadable number");
+    require(value("max-players", "+3") == "3" && value("max-players", "-1") == "-1" &&
+            value("view-distance", "2147483647") == "2147483647", "numbers out of range are kept");
+    require(value("max-tick-time", "99999999999") == "99999999999" && value("max-tick-time", "5.5") == "60000", "64-bit entry");
+    require(value("max-world-size", "0") == "1" && value("max-world-size", "2147483647") == "29999984" &&
+            value("entity-broadcast-range-percentage", "+3") == "10" &&
+            value("entity-broadcast-range-percentage", "5000") == "1000", "the two clamped entries");
+    require(value("difficulty", "0") == "peaceful" && value("difficulty", "7") == "hard" && value("difficulty", "-1") == "hard" && value("difficulty", "HARD") == "easy" &&
+            value("difficulty", "") == "easy" && value("difficulty", "normal") == "normal", "difficulty names and numbers");
+    require(value("gamemode", "3") == "spectator" && value("gamemode", "9") == "survival" &&
+            value("gamemode", "Creative") == "survival", "game modes");
+    require(value("level-type", "largeBiomes") == "largebiomes" && value("level-seed", " 12 ") == "12 " &&
+            value("region-file-compression", "gzip") == "gzip" && value("motd", "").empty(), "text stays, level type in lower case");
+}
+
+CIRCUIT_TEST("a server properties file sets the server directory, the world below it and the network") {
+    const Directory at;
+    at.put("server-ip=\nserver-port=25960\nlevel-name=a b\nonline-mode=false\nmax-players=0\nenable-status=1\nwhite-list=true\n"
+           "player-idle-timeout=7\ngamemode=1\ndifficulty=3\nmotd=\nspawn-protection=5\nrate-limit=50\n"
+           "entity-broadcast-range-percentage=50\nsimulation-distance=32\npvp=false\nrcon.password=hidden word\n");
+    app::PropertiesFile file(at.file());
+    const auto c = file.config();
+    require(c.world == at.path / "a b" && c.server_directory == at.path && c.address == "0.0.0.0" && c.port == 25960, "places");
+    require(c.offline && !c.status && c.players == 0 && c.whitelist == true && c.idle_minutes == 7 && c.game_mode == 1 &&
+            c.difficulty == 3 && c.motd.empty() && c.spawn_protection == 5 && c.rate_limit == 50 && c.broadcast_range == 50,
+            "values in force");
+    require(c.simulation == 8, "the largest simulated radius");
+    std::string notes;
+    for (const auto& note : file.notes()) notes += note + '\n';
+    require(notes.contains("simulation-distance=32 is outside") && notes.contains("pvp has no effect") && !notes.contains("hidden"),
+            "limits are reported and the password is not");
+    const auto merged = app::parse_config("white-list=false\nmotd=other\nport=1\n", c);
+    require(merged.whitelist == false && merged.motd == "other" && merged.port == 1 && merged.idle_minutes == 7, "Circuit settings win");
+    require(fails([&] { (void)app::parse_config("white-list=false\nwhite-list=true\n", c); }), "but only once");
+}
+
+CIRCUIT_TEST("a server properties file cannot place the world outside the server directory") {
+    const Directory at;
+    for (auto name : {"../up", "/tmp/up", "a/../../b", ".", "", "a/.."}) {
+        at.put("level-name=" + std::string(name) + '\n');
+        require(fails([&] { (void)app::PropertiesFile(at.file()).config(); }), name);
+    }
+    for (auto line : {"server-port=70000", "server-port=-1", "enable-query=true\nquery.port=0"}) {
+        at.put(line);
+        require(fails([&] { (void)app::PropertiesFile(at.file()).config(); }), line);
+    }
+}
+
+CIRCUIT_TEST("writing server properties keeps the permissions, unknown keys and link of the file") {
+    const Directory at;
+    at.put("rcon.password=secret\nother=x\nmotd=first\n");
+    require(::chmod(at.file().c_str(), 0600) == 0, "private file");
+    fs::create_symlink(at.file(), at.path / "link");
+    app::PropertiesFile file(at.path / "link");
+    at.put("motd=edited while running\n");
+    require(file.save(true, 9).has_value(), "write");
+    const auto text = at.get();
+    require(text.contains("\nwhite-list=true\n") && text.contains("\nplayer-idle-timeout=9\n") && text.contains("\nmotd=first\n") &&
+            text.contains("\nother=x\n") && text.contains("\nrcon.password=secret\n"), "memory replaces an edit of the running file");
+    struct stat info {};
+    require(::stat(at.file().c_str(), &info) == 0 && (info.st_mode & 0777) == 0600 && fs::is_symlink(at.path / "link"),
+            "mode and link");
+    require(std::distance(fs::directory_iterator(at.path), {}) == 2, "no staging file remains");
+    const Directory fresh;
+    app::PropertiesFile created(fresh.file());
+    require(!created.existed() && created.save() && fresh.get().contains("\nmax-players=20\n"), "defaults for a missing file");
+    require(created.config().world == fresh.path / "world", "default world name");
+}
+
+CIRCUIT_TEST("bad resource pack and link properties are left out one by one") {
+    const Directory at;
+    at.put("resource-pack=http\\://127.0.0.1\\:1/a.zip\nresource-pack-id=xyz\nresource-pack-sha1=xyz\nresource-pack-prompt={bad\n"
+           "bug-report-link=ftp\\://x.y/\nrequire-resource-pack=true\n");
+    app::PropertiesFile file(at.file());
+    const auto offer = file.config().client_pack.resolve();
+    require(offer && offer->url == "http://127.0.0.1:1/a.zip" && offer->required && offer->sha1.empty() && !offer->prompt,
+            "the offer survives");
+    require(file.notes().size() == 4 && file.config().bug_report_link.empty(), "one line each");
+    at.put("require-resource-pack=true\n");
+    require(!app::PropertiesFile(at.file()).config().client_pack.resolve(), "no address, no offer");
+}
+
+CIRCUIT_TEST("server properties describe a new world and leave a saved one alone") {
+    const Directory at;
+    at.put("level-type=flat\nlevel-seed=hello world\n");
+    app::PropertiesFile file(at.file());
+    auto c = file.config();
+    file.create_world(c);
+    require(c.seed == 1794106052 && c.flat_type && c.flat_layers.size() == 3, "seed text and the default layers");
+    (void)c.bundle();
+    fs::create_directory(at.path / "world");
+    std::ofstream(at.path / "world" / "manifest") << "circuit-world 2\n";
+    auto saved = file.config();
+    file.create_world(saved);
+    require(saved.seed_source == app::Config::SeedSource::implicit && !saved.flat_type, "values come from the world");
+    fs::remove_all(at.path / "world");
+    at.put("");
+    app::PropertiesFile normal(at.file());
+    auto stock = normal.config();
+    require(fails([&] { normal.create_world(stock); }), "a normal world needs its data instead of a silent replacement");
+    auto chosen = app::parse_config("floor-y=-61\nseed=7\n", normal.config());
+    normal.create_world(chosen);
+    require(chosen.seed == 7 && chosen.explicit_floor && chosen.density_preset.empty(), "an explicit Circuit generator");
+}
+} // namespace
+} // namespace circuit::test

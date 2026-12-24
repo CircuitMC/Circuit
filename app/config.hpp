@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <optional>
 #include <map>
+#include <set>
 #include <string>
 
 namespace circuit::app {
@@ -58,6 +59,15 @@ struct Config {
     bool omit_pristine_columns{};
     bool use_v15{};
     bool force_game_mode{};
+    // False closes a status request without a reply.
+    bool status{true};
+    // Packets per second, averaged. Zero sets no limit.
+    std::int32_t rate_limit{};
+    // Blocks around the world spawn that only operators change.
+    std::int32_t spawn_protection{};
+    std::int32_t broadcast_range{100};
+    // Holds the access lists. Empty keeps them in the world directory.
+    std::filesystem::path server_directory{};
 
     std::string density_preset{};
     // Absent adopts the saved mode. Explicit values must match it.
@@ -73,12 +83,15 @@ struct Config {
     server::GeneratorRevision newest_generator{server::GeneratorRevision::latest};
 
     void set(std::string_view key, const std::string& value);
+    // Settings that a base supplied. A Circuit setting replaces them once.
+    std::set<std::string, std::less<>> inherited{};
     [[nodiscard]] bool preset_source(std::string_view name) const;
     [[nodiscard]] const contracts::VersionBundle& bundle() const;
 };
 
 [[nodiscard]] bool known_flat_biome(const contracts::VersionBundle& bundle, std::string_view name);
-Config parse_config(std::string_view text);
-Config load_config(const std::filesystem::path& path);
+// Values of the text replace those of the base.
+Config parse_config(std::string_view text, Config base = {});
+Config load_config(const std::filesystem::path& path, Config base = {});
 
 } // namespace circuit::app
