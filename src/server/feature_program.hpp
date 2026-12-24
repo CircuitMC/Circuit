@@ -87,13 +87,15 @@ struct Edits {
     auto& operator[](int index) { return tiles[index]; }
     const auto& operator[](int index) const { return tiles[index]; }
 };
-enum class Surface { world, ocean, motion, no_leaves };
+// The first two follow the current blocks. The generation maps (_WG) stay
+// as they were before the first feature or structure of the world.
+enum class Surface { world, ocean, motion, no_leaves, initial_world, initial_ocean };
 
 // A feature sees the immutable substrate and its own source's earlier
 // changes. Never use a living chunk, even when it happens to be loaded.
 class Window {
     struct Tile {
-        Terrain::Cells cells;
+        Terrain::Cells cells, initial;
         gameplay::BiomeField::Cells biomes;
         std::optional<Mask> included;
     };
@@ -142,6 +144,7 @@ struct Program {
     std::array<std::uint64_t, 2> factors{};
     contracts::WorldShape shape{};
     Terrain::Handle ground;
+    Terrain::Handle initial; // undecorated; `ground` stands in without it
     Materials materials;
     BiomeMap biomes;
     std::int64_t hash{};
@@ -197,7 +200,10 @@ struct Compiler {
 [[nodiscard]] Program prepare_features(const contracts::VersionBundle&, const Terrain::Handle& ground,
                                        const BiomeMap&, std::uint64_t seed);
 [[nodiscard]] Terrain::Handle apply_features(const contracts::VersionBundle&, Terrain::Handle, Program);
+// `cached` is `source`, the undecorated terrain, with a column cache.
+struct Undecorated { Terrain::Handle source, cached; };
+[[nodiscard]] Undecorated undecorated(Terrain::Handle);
 [[nodiscard]] Terrain::Handle decorate(const contracts::VersionBundle&, const data::DataPacks&, Terrain::Handle ground,
-                                      const BiomeMap&, const Schedule&, unsigned first, unsigned last, std::uint64_t seed);
+                                      const Undecorated&, const BiomeMap&, const Schedule&, unsigned first, unsigned last, std::uint64_t seed);
 
 } // namespace circuit::server::features

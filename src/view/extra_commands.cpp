@@ -317,8 +317,8 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
             return true;
         };
         if (!experience_settled() || !commands_.all_pending([](auto, const CommandBody& body, auto) {
-            return !std::holds_alternative<PlayerHurt>(body) && !std::holds_alternative<PlayerAttack>(body) &&
-                   !std::holds_alternative<PlayerAttackAnimal>(body);
+            return !contracts::holds_alternative<PlayerHurt>(body) && !contracts::holds_alternative<PlayerAttack>(body) &&
+                   !contracts::holds_alternative<PlayerAttackAnimal>(body);
         })) return unsettled();
         const auto* chosen = command_target(p, args[2]);
         if (!chosen) return error("argument.entity.notfound.player");

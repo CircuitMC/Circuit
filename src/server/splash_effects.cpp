@@ -55,7 +55,10 @@ std::optional<gameplay::GameData::SplashEffects> thrown_effects(
         }
     }
 
-    const auto contents = codec.potion_contents_of(patch);
+    // A cloud keeps a custom duration of zero or -1 for each contact. A
+    // splash only accepts positive ones.
+    using Use = protocol::ComponentCodec::PotionUse;
+    const auto contents = codec.potion_contents_of(patch, lingering ? Use::drink : Use::projectile);
     if (!contents) return {};
     GameData::SplashEffects result;
     if (contents->potion) {

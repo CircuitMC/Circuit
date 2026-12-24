@@ -92,14 +92,15 @@ CIRCUIT_TEST("interrupted brushing decays by two and an unsupported brushable bl
             if (i) for (int t = 0; t < 9; ++t) m.step();
             m.step({stroke});
         }
-        for (int t = 0; t < 39; ++t) m.step();
+        // The last stroke is a command: its forty ticks count from the preceding clock.
+        for (int t = 0; t < 38; ++t) m.step();
         require(m.at().treasure->strokes == 4, "grace period");
         m.step();
         require(m.at().treasure->strokes == 2, "first decay");
         for (int t = 0; t < 4; ++t) m.step();
         require(m.at().treasure == set.treasure && m.strict->block(m.level, pot) == gravel, "retained treasure");
+        // The two turns count from the clock that the command reads.
         m.step({place(floor, blocks::air())});
-        m.step();
         m.step();
         const auto events = of_kind(m.strict->events(), TraceKind::entity_spawned);
         require(events.size() == 1, "gravity after two turns");

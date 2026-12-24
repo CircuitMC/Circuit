@@ -7,6 +7,7 @@
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/gameplay/jukebox.hpp>
 #include "checkpoint_format.hpp"
+#include "species_markers.hpp"
 #include "structure_records.hpp"
 #include <circuit/protocol/statistics.hpp>
 #include "command_storage.hpp"
@@ -450,12 +451,6 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
                 for (auto item : *be.pot_sherds) w.i16(std::bit_cast<std::int16_t>(item));
         }
     }
-}
-
-constexpr std::uint64_t equipment_bit(gameplay::EntityKind kind) noexcept {
-    if (!gameplay::equipped_kind(kind)) return 0;
-    return 1ULL << (std::to_underlying(gameplay::ground_species(kind)) -
-                    std::to_underlying(contracts::GroundSpecies::horse));
 }
 
 detail::CheckpointFormat read_format(Reader& r) {
@@ -1102,51 +1097,16 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e, contra
         format.fireballs |= e.matches_kind() && e.area_cloud().dragon_breath();
         return;
     }
-    if (e.uses_mob_payload()) {
-        format.witches |= e.kind == gameplay::EntityKind::witch;
-        format.equipment |= equipment_bit(e.kind);
-        format.breezes |= e.kind == gameplay::EntityKind::breeze;
-        format.villagers |= e.kind == gameplay::EntityKind::villager;
-        format.cats |= e.kind == gameplay::EntityKind::cat;
-        format.blazes |= e.kind == gameplay::EntityKind::blaze;
-        format.ghasts |= e.kind == gameplay::EntityKind::ghast;
-        format.wardens |= e.kind == gameplay::EntityKind::warden;
-        format.endermen |= e.kind == gameplay::EntityKind::enderman;
-        format.slimes |= e.slime_family();
-        format.silverfish |= e.kind == gameplay::EntityKind::silverfish;
-        format.iron_golems |= e.kind == gameplay::EntityKind::iron_golem;
-        format.animal_attacker |= e.animal_attacker().present();
-        format.projectile_tags |= !e.mob().tags.values().empty();
-        format.animal_names |= e.animal_display().present();
-        format.splash_effects |= !e.animal_effects().empty();
-        return;
-    }
-    if (e.spider_family()) {
-        format.spiders = true;
-        format.animal_attacker |= e.animal_attacker().present();
-        format.projectile_tags |= !e.spider().tags.values().empty();
-        format.animal_names |= e.animal_display().present();
-        format.splash_effects |= !e.animal_effects().empty();
-        return;
-    }
-    if (e.kind == gameplay::EntityKind::creeper) {
-        format.creepers = true;
-        format.animal_attacker |= e.animal_attacker().present();
-        format.projectile_tags |= !e.creeper().tags.values().empty();
-        format.animal_names |= e.animal_display().present();
-        format.splash_effects |= !e.animal_effects().empty();
-        return;
-    }
-    if (e.fish_family()) {
-        format.fish = true;
-        format.fish_activity |= e.fish().activity.present();
-        format.animal_attacker |= e.animal_attacker().present();
-        format.projectile_tags |= !e.fish().tags.values().empty();
-        format.animal_names |= e.animal_display().present();
-        format.splash_effects |= !e.animal_effects().empty();
-        return;
-    }
     format.leashes |= e.leash() != nullptr;
+    detail::species_marker(e.kind).set(format);
+    if (e.has_ground_body() || e.fish_family()) {
+        if (e.fish_family()) format.fish_activity |= e.fish().activity.present();
+        format.animal_attacker |= e.animal_attacker().present();
+        format.projectile_tags |= !(e.fish_family() ? e.fish().tags : e.hostile_mob().tags).values().empty();
+        format.animal_names |= e.animal_display().present();
+        format.splash_effects |= !e.animal_effects().empty();
+        return;
+    }
     if (e.kind == gameplay::EntityKind::falling_block)
         format.excavations |= e.falling().cancel_drop || !e.falling().drop_item;
     format.tagged_piglins |= e.kind == gameplay::EntityKind::zombified_piglin && !e.projectile_tags().values().empty();
@@ -1163,16 +1123,7 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e, contra
                                  (e.kind != gameplay::EntityKind::zombified_piglin && e.animal_display().present());
         if (e.kind != gameplay::EntityKind::zombified_piglin)
             format.undead_effects |= !e.animal_effects().empty();
-        format.husks_and_wither_skeletons |= e.kind == gameplay::EntityKind::husk ||
-                                               e.kind == gameplay::EntityKind::wither_skeleton;
-        format.skeletons |= e.skeleton_family() && e.kind != gameplay::EntityKind::wither_skeleton;
-        format.zombies |= e.kind == gameplay::EntityKind::zombie;
-        if (e.kind == gameplay::EntityKind::zombie_villager) {
-            format.infected = true;
-        }
-        format.drowned |= e.kind == gameplay::EntityKind::drowned;
         if (e.kind == gameplay::EntityKind::zombified_piglin) {
-            format.piglins = true;
             format.animal_names |= e.animal_display().present();
             format.splash_effects |= !e.animal_effects().empty();
         }
@@ -1196,7 +1147,6 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e, contra
         format.golem_throws |= e.snowball().caster != entity::Uuid{};
         format.ownerless_throws |= e.snowball().thrown && e.snowball().thrown->ownerless;
     } else if (e.kind == gameplay::EntityKind::endermite) {
-        format.endermites = true;
         format.endermite_traits |= e.endermite().traits.present();
         format.endermite_activity |= e.endermite().active();
         format.player_credit |= e.endermite().player_credit != 0;
@@ -1271,7 +1221,6 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e, contra
         format.mob_arrows |= e.arrow().shot && e.arrow().shot->mob;
         format.launch_data |= e.arrow().shot && e.arrow().shot->ownerless && e.arrow_damage() != 2.0;
     } else if (gameplay::animal_species(e.kind)) {
-        format.animals = true;
         format.animal_levels |= e.has_breeding_activity() && level != contracts::DimensionId::overworld;
         const auto& activity = e.animal().activity;
         if (e.kind == gameplay::EntityKind::pig) {
@@ -2392,32 +2341,18 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
             throw std::invalid_argument("invalid or unmarked ominous item");
         if (fields.area_cloud && (!format.clouds || !format.valid() || !e.seeded || !valid_moving_record(e)))
             throw std::invalid_argument("invalid or unmarked cloud");
-        if (fields.mob && (!(gameplay::equipped_kind(e.kind) ? (format.equipment & equipment_bit(e.kind)) != 0 :
-                             e.kind == gameplay::EntityKind::villager ? format.villagers :
-                             e.kind == gameplay::EntityKind::breeze ? format.breezes :
-                             e.kind == gameplay::EntityKind::cat ? format.cats :
-                             e.kind == gameplay::EntityKind::witch ? format.witches :
-                             e.kind == gameplay::EntityKind::blaze ? format.blazes :
-                             e.kind == gameplay::EntityKind::ghast ? format.ghasts :
-                             e.kind == gameplay::EntityKind::warden ? format.wardens :
-                              e.kind == gameplay::EntityKind::enderman ? format.endermen :
-                            e.slime_family() ? format.slimes :
-                             e.kind == gameplay::EntityKind::silverfish ? format.silverfish : format.iron_golems) ||
-                           !format.valid() || !e.seeded || !valid_moving_record(e)))
+        const bool marked = detail::species_marker(e.kind).in(format);
+        if (fields.mob && (!marked || !format.valid() || !e.seeded || !valid_moving_record(e)))
             throw std::invalid_argument("invalid or unmarked ground mob");
-        if (fields.spider && (!format.spiders || !format.valid() || !e.seeded || !valid_moving_record(e)))
+        if (fields.spider && (!marked || !format.valid() || !e.seeded || !valid_moving_record(e)))
             throw std::invalid_argument("invalid or unmarked spider");
-        if (fields.creeper && (!format.creepers || !format.valid() || !e.seeded || !valid_moving_record(e)))
+        if (fields.creeper && (!marked || !format.valid() || !e.seeded || !valid_moving_record(e)))
             throw std::invalid_argument("invalid or unmarked creeper");
-        if (fields.fish && (!format.fish || !format.valid() || !e.seeded || !valid_moving_record(e)))
+        if (fields.fish && (!marked || !format.valid() || !e.seeded || !valid_moving_record(e)))
             throw std::invalid_argument("invalid or unmarked fish");
-        if (fields.skeleton && (!(e.kind == gameplay::EntityKind::wither_skeleton ?
-                                 format.husks_and_wither_skeletons : format.skeletons) ||
-                                !format.valid() || !e.seeded || !valid_moving_record(e)))
+        if (fields.skeleton && (!marked || !format.valid() || !e.seeded || !valid_moving_record(e)))
             throw std::invalid_argument("invalid or unmarked skeleton");
-        if (fields.zombie && (!(fields.infected ? format.infected : fields.husk ? format.husks_and_wither_skeletons :
-                                fields.piglin ? format.piglins : fields.drowned ? format.drowned : format.zombies) ||
-                              !format.valid() || !e.seeded || !valid_moving_record(e)))
+        if (fields.zombie && (!marked || !format.valid() || !e.seeded || !valid_moving_record(e)))
             throw std::invalid_argument("invalid or unmarked zombie");
         const bool inline_environment = e.undead_family() || e.fish_family() || fields.creeper.has_value() || fields.spider.has_value() || fields.mob.has_value();
         if (!inline_environment && e.contact.present() && (!format.creature_contact || (!fields.animal && !fields.endermite) ||
@@ -3615,7 +3550,9 @@ void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format
         throw std::invalid_argument("item thrower requires v15");
     if (format.spiders && (!format.valid() || c.rules_id != contracts::portal_rules))
         throw std::invalid_argument("spiders require v15");
-    if (format.section_order != has_section_order(c.state) ||
+    // The header of a split save keeps the marker of ranked mobs whose
+    // columns are written elsewhere.
+    if ((has_section_order(c.state) && !format.section_order) ||
         format.extra_equipment != has_extra_equipment(c.state) || !valid_player_extras(c))
         throw std::invalid_argument("invalid section order or equipment");
     if (format.mob_spawners && (!format.valid() || c.rules_id != contracts::portal_rules))
@@ -3744,7 +3681,7 @@ void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format
     if (format.item_no_gravity && c.rules_id != contracts::portal_rules)
         throw std::invalid_argument("item gravity requires a matching rule set");
     const bool players = contracts::has_player_rules(c.rules_id);
-    if (!gameplay::valid_avatars(c.state, players, format.avatar_travel || format.player_motion, format.adventure))
+    if (!gameplay::valid_avatars(c.state, players, format.avatar_travel || format.player_motion, format.adventure, format.locator))
         throw std::invalid_argument("invalid checkpoint players");
     if (players && !c.state.entity_namespace) throw std::invalid_argument("player rules require persistent identities");
     const auto& s = c.state;
@@ -5220,6 +5157,10 @@ bool decode_entity_list(BodyReader& b, gameplay::LevelDump& s, std::size_t limit
             std::uint8_t kind{};
             if (!b.get(b.r.u8(), kind) || (b.base >= 14 && !b.u64(ticks)) || !b.vec(e.position) || !b.vec(e.velocity)) return false;
             tag = static_cast<gameplay::EntityKind>(kind);
+            if (!gameplay::entity_descriptor(tag)) {
+                b.error = "unknown entity kind";
+                return false;
+            }
         } else if (!b.fixed_vec(e.position) || !b.fixed_vec(e.velocity)) {
             return false;
         }
@@ -5263,7 +5204,7 @@ bool decode_entity_list(BodyReader& b, gameplay::LevelDump& s, std::size_t limit
         if (b.transit) {
             bool contact{};
             if (!b.get(b.r.u16(), e.gateway_wait) || !b.get(b.r.boolean(), contact) ||
-                (contact && !b.pos(e.gateway_cell.emplace())) || !e.valid_transit()) return false;
+                (contact && !b.pos(e.gateway_cell.emplace()))) return false;
         }
         if (b.base >= 23 && (!b.get(b.r.f32(), fields.yaw) || !b.get(b.r.boolean(), fields.flipped))) return false;
         if (tag == gameplay::EntityKind::minecart && b.cart_pitch && !b.get(b.r.f32(), fields.cart_pitch)) return false;
@@ -5481,50 +5422,36 @@ bool decode_entity_list(BodyReader& b, gameplay::LevelDump& s, std::size_t limit
             b.error = "invalid or unmarked cloud";
             return false;
         }
-        const bool slime = tag == gameplay::EntityKind::slime || tag == gameplay::EntityKind::magma_cube;
-        const bool enderman = tag == gameplay::EntityKind::enderman;
-        const bool warden = tag == gameplay::EntityKind::warden;
-        const bool blaze = tag == gameplay::EntityKind::blaze;
-        const bool ghast = tag == gameplay::EntityKind::ghast;
-        const bool cat = tag == gameplay::EntityKind::cat;
-        const bool witch = tag == gameplay::EntityKind::witch;
-        const bool breeze = tag == gameplay::EntityKind::breeze;
-        const bool villager = tag == gameplay::EntityKind::villager;
-        if (gameplay::equipped_kind(tag) || villager || breeze || cat || witch || blaze || ghast || warden || enderman || slime || tag == gameplay::EntityKind::silverfish || tag == gameplay::EntityKind::iron_golem) {
-            if (!(gameplay::equipped_kind(tag) ? (b.equipment & equipment_bit(tag)) != 0 :
-                  villager ? b.villagers : breeze ? b.breezes : cat ? b.cats : witch ? b.witches :
-                  blaze ? b.blazes : ghast ? b.ghasts : warden ? b.wardens :
-                  enderman ? b.endermen : slime ? b.slimes :
-                  tag == gameplay::EntityKind::silverfish ? b.silverfish : b.iron_golems) ||
-                !e.seeded || !decode_ground_mob(b, e, fields.mob.emplace(), tag)) {
+        const bool marked = detail::species_marker(tag).in(b);
+        if (gameplay::Entity(tag).uses_mob_payload()) {
+            if (!marked || !e.seeded || !decode_ground_mob(b, e, fields.mob.emplace(), tag)) {
                 b.error = "invalid or unmarked ground mob";
                 return false;
             }
             fields.mob_type = tag;
         }
         if (tag == gameplay::EntityKind::spider || tag == gameplay::EntityKind::cave_spider) {
-            if (!b.spiders || !e.seeded || !decode_spider(b, e, fields.spider.emplace(), tag)) {
+            if (!marked || !e.seeded || !decode_spider(b, e, fields.spider.emplace(), tag)) {
                 b.error = "invalid or unmarked spider";
                 return false;
             }
             fields.spider_type = tag;
         }
         if (tag == gameplay::EntityKind::creeper &&
-            (!b.creepers || !e.seeded || !decode_creeper(b, e, fields.creeper.emplace()))) {
+            (!marked || !e.seeded || !decode_creeper(b, e, fields.creeper.emplace()))) {
             b.error = "invalid or unmarked creeper";
             return false;
         }
         if (const auto species = gameplay::fish_species(tag); species != contracts::FishSpecies::none) {
             fields.fish_type = species;
-            if (!b.fish || !e.seeded || !decode_fish(b, e, fields.fish.emplace(), species)) {
+            if (!marked || !e.seeded || !decode_fish(b, e, fields.fish.emplace(), species)) {
                 b.error = "invalid or unmarked fish";
                 return false;
             }
         }
         if (const auto species = gameplay::skeleton_species(tag); species != contracts::SkeletonSpecies::none) {
             fields.skeleton_type = species;
-            if (!(tag == gameplay::EntityKind::wither_skeleton ? b.husks_and_wither_skeletons : b.skeletons) ||
-                !e.seeded || !decode_undead(b, e, fields.skeleton.emplace(), tag)) {
+            if (!marked || !e.seeded || !decode_undead(b, e, fields.skeleton.emplace(), tag)) {
                 b.error = "invalid or unmarked skeleton";
                 return false;
             }
@@ -5535,8 +5462,7 @@ bool decode_entity_list(BodyReader& b, gameplay::LevelDump& s, std::size_t limit
             const bool piglin = tag == gameplay::EntityKind::zombified_piglin;
             fields.drowned = tag == gameplay::EntityKind::drowned;
             fields.husk = tag == gameplay::EntityKind::husk;
-            if (!(infected ? b.infected : fields.husk ? b.husks_and_wither_skeletons : piglin ? b.piglins :
-                  fields.drowned ? b.drowned : b.zombies) || !e.seeded ||
+            if (!marked || !e.seeded ||
                 !decode_undead(b, e, fields.zombie.emplace(), tag) ||
                 (infected && !decode_village(b, fields.infected.emplace().edit(), true))) {
                 b.error = "invalid or unmarked zombie family record";
@@ -6219,6 +6145,11 @@ bool decode_entity_list(BodyReader& b, gameplay::LevelDump& s, std::size_t limit
         e.tick_count = static_cast<std::uint32_t>(ticks);
         if (!e.restore_fields(tag, fields)) {
             b.error = "entity state of another kind";
+            return false;
+        }
+        // The limits of a pending visit depend on the species, known only now.
+        if (!e.valid_transit()) {
+            b.error = "invalid gateway transit";
             return false;
         }
         if (e.kind == gameplay::EntityKind::fishing_bobber && !valid_moving_record(e)) {
@@ -7491,6 +7422,9 @@ static std::expected<CheckpointFormat, std::string> select_format(const Checkpoi
             observe(format, e, level.dimension);
         }
     }
+    if (format.section_order && !gameplay::valid_avatars(c.state, format.base == detail::player_format,
+                                                         format.avatar_travel || format.player_motion, format.adventure, format.locator))
+        return std::unexpected("invalid section order");
     if (format.decorated_pots || format.vaults || format.trials || format.conduits || format.programs || format.gateways || format.catalysts || format.minecarts || format.shriekers || format.sensors || format.signs || format.campfires || format.boat_hulls || format.merchants || format.root_boats || format.boat_rides || format.cart_devices || format.lingering_bottles || format.world_spawn || format.lingering_clouds || format.forced_modes || format.small_loot || format.wide_outputs || format.command_carts || format.fangs || format.patrol_timer || format.invasions || format.hero_prices || format.guided || format.golem_throws || format.insomnia_timer || format.shoulder_birds || format.bee_hives || format.trader_timer || format.scheduled_functions || format.command_tags || format.wall_objects || format.exhibitions || format.pale_hearts || format.seeker_eyes || format.cart_loot || format.cart_pitch || format.rail_seats || format.map_pins || format.locator || format.walk_effects || format.ominous_items || format.mob_splashes || format.wind_charges || format.llama_spit || format.visual_bolt || format.undead_archive || format.leashes || format.excavations || format.equipment || format.breezes || format.infected || format.villagers || format.cats || format.witches || format.ghasts || format.blazes || format.fireballs || format.transit || format.dragons || format.end_crystals || format.husks_and_wither_skeletons || format.wardens || format.endermen || format.slimes || format.iron_golems || format.silverfish || format.deferred_loot || format.ground_roams || format.jukeboxes || format.item_throwers || format.spiders || format.mob_spawners || format.undead_traits || format.undead_effects || format.fishing || format.clouds || format.creepers || format.fish || format.piglins || format.lightning || format.launch_data || format.mob_arrows || format.skeletons || format.ownerless_throws || format.projectile_tags || format.tridents || format.arrow_origins || format.drowned || format.rockets || format.crossbows || format.zombies || format.splashes || format.endermites || format.saved_pearls || format.pearls || format.bottles || format.eggs || format.snowballs || format.item_owners || format.player_arrows || format.animals || format.summoned_items || format.pending_hoppers || format.item_portals || format.item_no_gravity || format.spawners)
         if (auto ok = check_hosts(c, sections); !ok) return std::unexpected(ok.error());
     if ((format.equipment & equipment_marker(contracts::SpawnerMob::happy_ghast)) && c.bundle_id != "java-1.21.8")
@@ -7676,7 +7610,7 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
     // In a split save the header has no access to external columns.
     // Check the shared ranks again with every candidate restored.
     if (format.section_order &&
-        !gameplay::valid_avatars(c.state, true, format.avatar_travel || format.player_motion, format.adventure))
+        !gameplay::valid_avatars(c.state, true, format.avatar_travel || format.player_motion, format.adventure, format.locator))
         return std::unexpected("invalid section order");
     if (format.decorated_pots || format.vaults || format.trials || format.conduits || format.programs || format.gateways || format.catalysts || format.minecarts || format.shriekers || format.sensors || format.signs || format.campfires || format.boat_hulls || format.merchants || format.root_boats || format.boat_rides || format.cart_devices || format.lingering_bottles || format.world_spawn || format.lingering_clouds || format.forced_modes || format.small_loot || format.wide_outputs || format.command_carts || format.fangs || format.patrol_timer || format.invasions || format.hero_prices || format.guided || format.golem_throws || format.insomnia_timer || format.shoulder_birds || format.bee_hives || format.trader_timer || format.scheduled_functions || format.command_tags || format.wall_objects || format.exhibitions || format.pale_hearts || format.seeker_eyes || format.cart_loot || format.cart_pitch || format.rail_seats || format.map_pins || format.locator || format.walk_effects || format.ominous_items || format.mob_splashes || format.wind_charges || format.llama_spit || format.visual_bolt || format.undead_archive || format.leashes || format.excavations || format.equipment || format.breezes || format.infected || format.villagers || format.cats || format.witches || format.ghasts || format.blazes || format.fireballs || format.transit || format.dragons || format.end_crystals || format.husks_and_wither_skeletons || format.wardens || format.endermen || format.slimes || format.iron_golems || format.silverfish || format.deferred_loot || format.ground_roams || format.jukeboxes || format.item_throwers || format.spiders || format.mob_spawners || format.undead_traits || format.undead_effects || format.fishing || format.clouds || format.creepers || format.fish || format.piglins || format.lightning || format.launch_data || format.mob_arrows || format.skeletons || format.ownerless_throws || format.projectile_tags || format.tridents || format.arrow_origins || format.drowned || format.rockets || format.crossbows || format.zombies || format.splashes || format.endermites || format.saved_pearls || format.pearls || format.bottles || format.eggs || format.snowballs || format.item_owners || format.player_arrows || format.animals || format.summoned_items || format.pending_hoppers || format.item_portals || format.item_no_gravity || format.spawners)
         if (auto ok = check_hosts(c); !ok) return ok;
@@ -8034,7 +7968,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     if (complete)
         if (auto ok = complete_snapshot(c, format, unsupported); !ok) return std::unexpected(ok.error());
     if (!gameplay::valid_avatars(c.state, format.base == detail::player_format, format.avatar_travel || format.player_motion,
-                                 format.adventure) || (format.player_motion && !valid_player_motion(c)))
+                                 format.adventure, format.locator) || (format.player_motion && !valid_player_motion(c)))
         return std::unexpected("invalid checkpoint players");
     if (format.base < 13) // no level random saved: each level's starts as in a new world
         for (auto& l : c.state.levels) l.random = gameplay::initial_level_random(c.seed, l.dimension, {}).state();

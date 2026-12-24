@@ -31,6 +31,10 @@ using detail::schema_string;
 namespace {
 // Nesting of stacks inside components (bundles, containers, matchers).
 constexpr int max_depth = 16;
+// Schema nodes entered within one another, over every way they nest: fields,
+// lists, stacks and component matchers. Sixteen stacks with ordinary contents
+// use fewer than half. One node takes a few hundred bytes of call stack.
+constexpr int max_nodes = 256;
 constexpr std::int32_t max_entries = 1 << 16;
 
 using nbt::canonical;
@@ -67,9 +71,19 @@ constexpr std::string_view axolotl_variants[]{"lucy", "wild", "gold", "cyan", "b
 // registry ids, enumerations and mapped values on the way.
 class Transcoder {
 public:
-    Transcoder(const ComponentSchema& s, const ComponentContext& ctx) : s_(s), ctx_(ctx) {}
+    Transcoder(const ComponentSchema& s, const ComponentContext& ctx, std::size_t* work = nullptr)
+        : s_(s), ctx_(ctx), work_(work) {}
 
     bool node(Reader& r, Writer& w, std::uint32_t index, std::string_view component = {}) {
+        // Every recursive path passes here, and `value` starts each component
+        // with fresh fields, so this count is what bounds the call stack.
+        if (nodes_ == max_nodes) return fail("component nested too deeply");
+        if (work_ && !(*work_ && (*work_)--)) return fail("components too complex");
+        const struct Level {
+            int& nodes;
+            explicit Level(int& n) : nodes(n) { ++nodes; }
+            ~Level() { --nodes; }
+        } level(nodes_);
         const auto& n = s_.nodes[index];
         switch (n.op) {
         case SchemaOp::void_: return true;
@@ -111,7 +125,7 @@ public:
             return note(*v);
         }
         case SchemaOp::nbt_: {
-            const auto t = nbt::read_network(r);
+            const auto t = tag(r);
             if (!t || t->type() == nbt::TagType::end) return fail("invalid NBT");
             if (entity_component(component) && !entity_fields(component, *t)) return fail("invalid entity data");
             if (component == "bees" && t->type() != nbt::TagType::compound) return fail("invalid bee data");
@@ -126,7 +140,7 @@ public:
                 w.u8(0);
                 return true;
             }
-            const auto t = nbt::read_network(r);
+            const auto t = tag(r);
             if (!t) return fail("invalid NBT");
             nbt::write_network(w, canonical(*t));
             return true;
@@ -350,6 +364,21 @@ public:
     }
 
 private:
+    protocol::Decoded<nbt::Tag> tag(Reader& r) {
+        if (!work_) return nbt::read_network(r);
+        auto t = nbt::read_network(r, {.max_tags = *work_});
+        const auto count = [](const auto& self, const nbt::Tag& v) -> std::size_t {
+            // A name is allocated, indexed and sorted.
+            std::size_t n = 1 + 2 * v.keys().size();
+            for (const auto& item : v.items()) n += self(self, item);
+            return n;
+        };
+        // A failed read may have cost up to the whole allowance.
+        const auto used = t ? count(count, *t) : *work_;
+        if (used > *work_) t = std::unexpected(protocol::CodecError::too_large);
+        *work_ -= std::min(*work_, used);
+        return t;
+    }
     bool fail(std::string message) {
         if (error_.empty()) error_ = std::move(message);
         return false;
@@ -402,10 +431,11 @@ private:
 
     const ComponentSchema& s_;
     const ComponentContext& ctx_;
+    std::size_t* work_;
     std::vector<std::vector<std::pair<std::string, std::string>>> frames_;
     std::string field_;
     std::string error_, component_;
-    int depth_{};
+    int depth_{}, nodes_{};
 };
 
 std::optional<std::int64_t> varint_value(std::span<const std::byte> value) {
@@ -472,8 +502,9 @@ std::expected<WirePatch, std::string> finish(const ComponentCodec& codec, std::i
 }
 } // namespace
 
-std::expected<WirePatch, std::string> ComponentCodec::read(Reader& r, const ComponentContext& ctx, bool length_prefixed) const {
-    Transcoder t(schema_of(schema_), ctx);
+std::expected<WirePatch, std::string> ComponentCodec::read(Reader& r, const ComponentContext& ctx, bool length_prefixed,
+                                                            std::size_t* work) const {
+    Transcoder t(schema_of(schema_), ctx, work);
     auto parsed = t.read_patch(r, length_prefixed);
     if (!parsed) return std::unexpected(t.error());
     return finish(*this, protocol(), std::move(parsed->added), std::move(parsed->removed));

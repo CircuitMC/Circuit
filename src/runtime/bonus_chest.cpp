@@ -76,6 +76,8 @@ WorldDump StrictWorld::create_bonus_chest(std::int64_t creation_seed) {
         // Keep the real terrain including pending generator ticks. No
         // startup ticket, simulation, or world tick was consumed here.
         for (auto pos : visited) set_column_levels(pos, {}, true);
+        // The headers of the empty world do not name the level yet.
+        current = headers();
         return dump();
     }
     throw std::invalid_argument("no free bonus chest position in the spawn column");

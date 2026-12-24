@@ -2,6 +2,7 @@
 #include "../../src/storage/columns.hpp"
 #include "../../src/gameplay/internal.hpp"
 #include "../support/check.hpp"
+#include "format_records.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/campfire.hpp>
 #include <circuit/storage/world_directory.hpp>
@@ -66,7 +67,7 @@ CIRCUIT_TEST("campfire marker 165 binds signed per-slot timers to a matching hos
         auto& be = column.block_entities.emplace_back(at, BlockEntity{}).second;
         be.kind = BlockType::other;
         const auto prior = encode_column(column, 55);
-        require(prior.at(11) != std::byte{165} && decode_column(prior, key, 55) == column, "opaque prior form");
+        require(prior.at(11) != std::byte{165} && decode_column(prior, key, 55) == circuit::test::column_payload(column), "opaque prior form");
         be.slots.resize(4);
         be.campfire.emplace();
         for (bool full : {false, true}) {
@@ -77,7 +78,7 @@ CIRCUIT_TEST("campfire marker 165 binds signed per-slot timers to a matching hos
                 be.campfire->total = {600, 600, -3, 1};
             }
             auto bytes = encode_column(column, 55);
-            require(bytes.at(11) == std::byte{165} && decode_column(bytes, key, 55) == column, "column and clocks");
+            require(bytes.at(11) == std::byte{165} && decode_column(bytes, key, 55) == circuit::test::column_payload(column), "column and clocks");
             bytes[11] = std::byte{164};
             require(!decode_column(bytes, key, 55), "no unmarked cooking state");
             require(storage::decode_checkpoint(storage::encode_checkpoint(image)) == image, "same native image");

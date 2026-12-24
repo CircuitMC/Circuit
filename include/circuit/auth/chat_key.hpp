@@ -34,7 +34,10 @@ public:
     using Clock = std::chrono::steady_clock;
     [[nodiscard]] bool update(std::string_view directory, Clock::time_point now);
     [[nodiscard]] bool fresh(Clock::time_point now) const;
-    [[nodiscard]] bool certificate(ChatKey::Bytes body, ChatKey::Bytes signature, Clock::time_point now) const;
+    // The lifetime decides when a login reads the directory again. The last
+    // verified set stays in force until then, because connected players
+    // renew their keys at any time.
+    [[nodiscard]] bool certificate(ChatKey::Bytes body, ChatKey::Bytes signature) const;
 
 private:
     struct Directory;

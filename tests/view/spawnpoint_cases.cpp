@@ -6,17 +6,19 @@
 namespace circuit::test::avatar {
 namespace {
 CIRCUIT_TEST("personal spawn declarations follow the active operator capability and rule set") {
+    // The world spawn command shares the switch. Every node of the last two
+    // trees of a release matches its official commands report.
     constexpr std::string_view hashes[2][4] = {
         {
             "4b190bdb097325ec5e610dcbd22057f5e67200ab4fca821756fd6549f70e6b78",
             "48516805b528321408c7646461e3732b7a98d8fa4079bc2705fba48deeaff69b",
-            "456862bef22b7540fc0f2743012efb181e56db658f38b1848e055ca025b8ea92",
-            "031f15adfee4b05b63d9f92dfac619950cf5bfa69fc17cbbad47afecd7a7233b"
+            "3a77ef7aa78a4be7b99456b331f5ce44ac43e4f17c399c93ed5335207322a5ac",
+            "a5f9bd237719741987da215151ba52c8cd616221845031e067f84bc5bb1ef214"
         }, {
             "453414090aa86a6fa02ac6c19a3aa72cf303e7623f709a841926baaed346cca5",
             "96f3c9e736487f84caddd4cd2a6f36fb40373a1ebc1dfcef45af7cc5ac8e2347",
-            "501436a7f145299efa48d58527343da4a94adecc389fb1b83dfdbaa01e2f876d",
-            "c4b8ac85493f932b8fcdf816e030a47f6489a7340f2e6dc705a2ce43ae7836e3"
+            "9ca74b0d0ebdd86948b75faf75f3ba9097e5ebee887d66ec269146ce36a7230b",
+            "5461347fa56e4a22e92b35fc7c265278e5d6b85dd2350ccc0ac61b9f08a2fbe2"
         }
     };
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
@@ -114,7 +116,7 @@ void check_spawn(const char* version, std::span<const Scenario> examples, std::s
         std::size_t at{};
         require(h.queue.size() == writes.size() && h.queue.next_admission() == first + writes.size() &&
                 h.queue.all_pending([&](auto id, const auto& body, auto dimension) {
-                    const auto* point = std::get_if<SetPlayerSpawn>(&body);
+                    const auto* point = contracts::get_if<SetPlayerSpawn>(&body);
                     return point && dimension == example.dimension && id == first + at && *point == writes[at++];
                 }), example.command);
         if (!writes.empty()) {
@@ -209,7 +211,7 @@ CIRCUIT_TEST("personal spawn preflights all selected profiles, syntax and queue 
         test.h.command("spawnpoint other ~-0.75 ~1.5 ~0.75 -360");
         test.process();
         require(test.h.queue.size() == 1 && test.h.queue.all_pending([](auto, const auto& body, auto) {
-            const auto* point = std::get_if<SetPlayerSpawn>(&body);
+            const auto* point = contracts::get_if<SetPlayerSpawn>(&body);
             return point && *point == SetPlayerSpawn{other, {-4, -59, 7}, 0} && !std::signbit(point->angle);
         }), "negative zero is normalized before validation");
     }

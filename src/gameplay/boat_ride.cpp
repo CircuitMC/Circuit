@@ -529,7 +529,7 @@ void rail_seat(RuleContext& ctx, EntityId id, bool eject) {
 }
 
 std::vector<Entity> parking(RuleContext& ctx, const CommandBody& body) {
-    const auto* leaving = std::get_if<PlayerPresence>(&body);
+    const auto* leaving = contracts::get_if<PlayerPresence>(&body);
     if (!leaving || leaving->present) return {};
     const auto* owner = ctx.peek_player(leaving->player);
     if (!owner || !owner->avatar || !owner->avatar->vehicle.value || owner->avatar->living.dead ||

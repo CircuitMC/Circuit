@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/server/access.hpp"
 #include "avatar_fixture.hpp"
 #include "../support/chat_fixture.hpp"
 
@@ -17,7 +18,8 @@ CIRCUIT_TEST("authenticated chat binds the signer, echoes direct messages and ke
     const auto certificate = issuer.sign(EVP_sha1(), Writer().uuid(owner).i64(expires).raw(bytes).take());
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, player_rules, nullptr, 0, false, {}, false, 2, false, runtime::server_engine_factory(),
-               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, roots);
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, roots,
+               std::make_shared<server::access::Book>());
         auto a = h.network.connect(h.bundle.protocol);
         h.id = a->id();
         auto b = h.network.connect(h.bundle.protocol);
@@ -26,6 +28,8 @@ CIRCUIT_TEST("authenticated chat binds the signer, echoes direct messages and ke
         h.confirm(1);
         h.network.receive(b->id(), h.play("accept_teleportation").varint(1).take());
         h.tick();
+        h.sessions.console_admin("op Alice", h.out); // a selector needs permission
+        h.out.flush();
         h.selected({});
         std::size_t read{};
         h.selected(b->id(), read, {});
@@ -54,12 +58,15 @@ CIRCUIT_TEST("authenticated chat binds the signer, echoes direct messages and ke
         seen.push_back(send(1, "msg Bob hello", 1));
         send(2, "teammsg hello", 1);
         send(3, "me hello", 0);
+        // The client signs the text after the whole selector, including any
+        // spaces between its options.
+        send(4, "msg @a[name=Bob, limit = 1] hello", 0);
         h.sessions.process(h.network, h.out, *h.engine);
         h.out.flush();
         const auto type = h.packet("player_chat");
-        require(h.sessions.find(h.id) && h.selected({type}).size() == 3 &&
-                h.selected(b->id(), read, {type}).size() == 3, "two public messages and one direct exchange");
-        h.input(h.play("chat_ack").varint(2).take());
+        require(h.sessions.find(h.id) && h.selected({type}).size() == 4 &&
+                h.selected(b->id(), read, {type}).size() == 4, "two public messages and two direct exchanges");
+        h.input(h.play("chat_ack").varint(3).take());
         h.sessions.process(h.network, h.out, *h.engine);
         require(!h.sessions.find(h.id) && h.sessions.find(b->id()), "invalid offset isolated to sender");
     }

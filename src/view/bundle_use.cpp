@@ -147,7 +147,7 @@ void Sessions::bundle_pulse(const Player& p) {
         static_cast<std::size_t>(found->second.index) < entries->size()) index = found->second.index;
     const auto [position, velocity] = throw_from(p, c.motion ? &*c.motion : nullptr);
     const auto id = commands_.admit(DropItem{p.key(), slot, true, position, velocity, index}, p.dimension);
-    if (!id) throw std::overflow_error("bundle admission failed");
+    if (!id) return; // The next pulse tries again.
     use.admission = *id;
 }
 

@@ -15,7 +15,7 @@ CIRCUIT_TEST("spawner inputs are separate from raw and ordinary operator setbloc
     require(describe(action) == "t=17 block_events root=2 seq=4 spawner_reset pos=(14,-59,6) a=1 b=1 c=0",
             "describe the queued cage action");
     TickInput tick{42, {{18, SetBlock{{14, -59, 6}, 1741, Generation{77}, true}}}};
-    auto& body = std::get<SetBlock>(tick.commands.front().body);
+    auto& body = circuit::contracts::get<SetBlock>(tick.commands.front().body);
     const auto plain = encode_tick_input(tick);
     require(plain.at(20) == std::byte{62} && decode_tick_input(plain) == tick, "plain operator");
     body.command_placement = false;
@@ -90,7 +90,7 @@ CIRCUIT_TEST("spawner targets never reinterpret an animal or a reserved code as 
 
 CIRCUIT_TEST("spawner mob tag 125 preserves the old cage layout and rejects mismatched tags") {
     TickInput input{83, {{7, SetBlock{{0, -59, 0}, 1741, Generation{21}, true}}}};
-    auto& set = std::get<SetBlock>(input.commands.front().body);
+    auto& set = circuit::contracts::get<SetBlock>(input.commands.front().body);
     set.spawner.emplace(AnimalSpecies::cow, -1, 15, 20, 11, 6, 16, 3);
     const auto old = encode_tick_input(input);
     const auto pos = old.size() - 15;

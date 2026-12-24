@@ -390,18 +390,24 @@ CIRCUIT_TEST("item throwers use marker 156 independently of pickup rights in nat
         content(stage(both.columns, &none));
         require(both.columns.at(right) == initial.columns.at(right) && both.columns.at(left) != first.columns.at(left),
                 "the unchanged column keeps its old layout");
-        auto packed = storage::encode_checkpoint(c);
+        const auto packed = storage::encode_checkpoint(c);
         require(packed.at(11) == std::byte{156} && packed.at(15) == std::byte{96} &&
                 storage::decode_checkpoint(packed) == c, "independent marker order");
         protocol::Writer key;
         key.uuid({owner.hi, owner.lo}).boolean(true).uuid({source.high, source.low});
-        auto where = std::ranges::search(packed, key.bytes());
+        // The body of a checkpoint is compressed; its column form shows the fields.
+        auto alone = c.state.level(end_level);
+        std::erase_if(alone.chunks, [&](const auto& chunk) { return chunk.pos != left.pos; });
+        std::erase_if(alone.entities, [&](const auto& e) { return chunk_of(block_of(e.position)) != left.pos; });
+        auto raw = encode_column(alone, 55);
+        require(decode_column(raw, left, 55) == alone, "recipient and thrower in one column");
+        auto where = std::ranges::search(raw, key.bytes());
         require(!where.empty(), "pickup UUID precedes optional thrower UUID");
-        auto bad = packed;
-        bad[static_cast<std::size_t>(where.begin() - packed.begin()) + 16] = std::byte{2};
-        require(!storage::decode_checkpoint(reseal(bad)), "strict thrower presence bit");
+        auto bad = raw;
+        bad[static_cast<std::size_t>(where.begin() - raw.begin()) + 16] = std::byte{2};
+        require(!decode_column(bad, left, 55), "strict thrower presence bit");
         std::fill(where.end() - 16, where.end(), std::byte{});
-        require(!storage::decode_checkpoint(reseal(packed)), "nonempty thrower required");
+        require(!decode_column(raw, left, 55), "nonempty thrower required");
         require(drop.set_item_thrower({}) && drop.item_owner() == owner && drop.set_item_owner({}), "clear independently");
         content(stage(both.columns, &none), true);
         const auto final = stage(both.columns, &dirty);

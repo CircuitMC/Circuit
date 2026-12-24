@@ -3,7 +3,7 @@
   "versions": [
     "java-1.21.8"
   ],
-  "location": "app/world.cpp and src/view/command_prefix.cpp",
-  "status": "failing",
-  "description": "A crouching player uses a stack of 16 empty buckets on a stationary adult cow twice while the world clock is frozen. Twenty schedules vary the first sneaking flag, the client tick end and the delay between uses. The slot contents and order matched in 18 of 20 pairs. The number of updates before the second use matched in 15 pairs. Those 15 matched on both measures. Two pairs near 8 ms gave one milk bucket on the official server and two on Circuit. Another pair had matching replies, but the official gap of 9,122 microseconds missed the requested 8,135-microsecond window. That pair cannot establish timing equivalence."
+  "location": "tests/view/milk_cases.cpp",
+  "status": "passing",
+  "description": "A crouching player uses a stack of 16 empty buckets on a stationary adult cow twice while the world clock is frozen. Twenty schedules vary the first sneaking flag, the client tick end and the delay between uses. The outcome depends on whether a server turn ends between the two uses, not on the time between them. In all 40 official pairs of 1.21.4 and 1.21.8 a player whose first use reports no sneaking has stood up after such a turn, so that the second use no longer reaches the cow and one bucket is filled. Without a turn in between, or when both uses report sneaking, two are. The first sneaking flag the official server sends back shows which case applied. Circuit's 40 pairs follow the same rule. Pairs with the same schedule can still differ, between Circuit and an official server as between two official runs, because a client cannot choose where a turn ends. The number of updates that arrive before the second use is not compared."
 }

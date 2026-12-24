@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../support/scenario.hpp"
 #include "../support/igloo_pack.hpp"
+#include "../../src/server/ship_template.hpp"
+#include "../../src/server/structure_resource.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/structure_window.hpp>
 #include <circuit/storage/checkpoint.hpp>
@@ -45,7 +47,7 @@ CIRCUIT_TEST("igloo rotation and cellar depth share the front step while the tem
             const auto& before = igloo(origin.structures()).pieces;
             require(std::ssize(before) == count && before.back().box.low.y == 90 &&
                     before.front().box.low.y == 90 - count*3, "unplaced marker ranges");
-            const auto placed = pass->resume(key,origin,empty).value();
+            const auto placed = ship_sample::resume(*pass, key, origin).value();
             const auto& after = igloo(placed.index).pieces;
             require(after.size() == before.size() && placed.writes.empty(), "no late decoration pass");
             for (std::size_t k = 0; k < before.size(); ++k)
@@ -93,7 +95,7 @@ CIRCUIT_TEST("a neighbouring igloo slice settles only the sections reaching that
         const auto boxes = world->initial_blocks(edge,world->column(edge));
         require(boxes.at({-34,27,7}).loot.seed == -819588315434170042LL, "the adjacent stream owns the chest");
         const auto expected = pass->column(owner, empty).value().index;
-        const auto resumed = pass->resume(owner,partial,empty).value();
+        const auto resumed = ship_sample::resume(*pass, owner, partial).value();
         require(resumed.index == expected, "the complete index is independent of the first slice");
         const auto initial = pass->initial(owner).value();
         const auto lookup = [&](ChunkPos p) -> std::optional<ColumnStructures> {
@@ -129,6 +131,33 @@ CIRCUIT_TEST("igloo templates bind their contents and reject unrepresentable res
         const auto& oven = boxes.at({3,48,5});
         require(oven.kind == BlockType::furnace && oven.slots.size() == 3 && !oven.lit_time &&
                 !oven.cook_time && oven.recipes_used.empty(), "structured inactive furnace");
+    }
+}
+
+CIRCUIT_TEST("the basement sign of a built-in igloo has the lines that official servers save") {
+    // Black-box servers of both releases placed the template and generated
+    // six basements. Every saved sign had plain lines, no filtered copy, no
+    // wax and black text without a glow.
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto packs = data::DataPacks::load(bundle, {jar, {}},
+            [](std::string_view, std::string_view) -> std::optional<bool> { return true; }).value();
+        const std::string name = "minecraft:igloo/bottom";
+        const auto root = server::template_nbt::load(bundle, packs, name, server::template_nbt::read_root).value();
+        const auto hull = server::jigsaw::load_igloo(bundle, packs, name,
+                                                     server::template_nbt::coordinates(root.find("size")).value());
+        int signs = 0;
+        for (const auto& cell : hull->cells) {
+            if (!cell.object || !cell.object->sign) continue;
+            ++signs;
+            const auto& text = *cell.object->sign;
+            require(text.front.lines == std::array<std::string, 4>{"", "<----", "---->", ""} &&
+                    text.back.lines == std::array<std::string, 4>{} && !text.waxed && !text.front.glowing &&
+                    !text.back.glowing && text.front.color == 15 && text.back.color == 15, "recorded sign");
+        }
+        require(signs == 1, "one sign in the basement");
     }
 }
 } // namespace

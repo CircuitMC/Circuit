@@ -312,7 +312,7 @@ CIRCUIT_TEST("underground jigsaws join vertical, internal and external pieces in
                 !program->saved_population(split.index,chest,Category::monster,missing) &&
                 !program->saved_population(split.index,{chest.x,anchor+12,chest.z},Category::monster,pending),
                 "a stored piece suppresses only the selected pool, never the surrounding relief");
-        const auto resumed = program->resume({},split.origins.at(ChunkPos{}),empty).value();
+        const auto resumed = ship_sample::resume(*program, {}, split.origins.at(ChunkPos{})).value();
         const auto prior = [&](ChunkPos p) -> std::optional<ColumnStructures> {
             if (p==ChunkPos{}) return resumed.index;
             return {};

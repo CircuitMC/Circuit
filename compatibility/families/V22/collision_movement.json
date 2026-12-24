@@ -9,11 +9,8 @@
     "realclient/survival",
     "observation/player/vitals_wall_772"
   ],
-  "note": "Both versions matched the 19 recorded moves around a chest, repeater, hopper and observer. The wall test also matched in two isolated runs. The client records only the last correction in each window. Vehicle movement and unloaded terrain need separate checks.",
+  "note": "Both versions matched the 19 recorded moves around a chest, repeater, hopper and observer. The wall test also matched in two isolated runs. Bursts of reports with refused moves among them get the same corrections as on both official servers. Vehicle movement and unloaded terrain need separate checks.",
   "packages": [
     "PORT1"
-  ],
-  "deviations": [
-    "One Java 1.21.8 run during a concurrent build lacked the expected wall correction at the reporting boundary. The cause is unresolved."
   ]
 }

@@ -90,8 +90,8 @@ struct Satchel : Host {
         if (repeat) sessions.prepare_tick(*engine);
         const auto batch = queue.drain();
         for (const auto& entry : batch) {
-            if (const auto* drop = std::get_if<DropItem>(&entry.body)) drops.push_back(*drop);
-            if (const auto* click = std::get_if<ContainerClick>(&entry.body)) clicks.push_back(*click);
+            if (const auto* drop = contracts::get_if<DropItem>(&entry.body)) drops.push_back(*drop);
+            if (const auto* click = contracts::get_if<ContainerClick>(&entry.body)) clicks.push_back(*click);
         }
         engine->advance(batch);
         sessions.publish(*engine, out);
@@ -252,7 +252,7 @@ CIRCUIT_TEST("bundle frozen use publishes once per player pulse, replays no drop
             h.sessions.process(h.network, h.out, *closed);
             const auto inputs = h.queue.drain();
             if (due) {
-                require(inputs.size() == 1 && std::holds_alternative<DropItem>(inputs.front().body), "a single held drop");
+                require(inputs.size() == 1 && contracts::holds_alternative<DropItem>(inputs.front().body), "a single held drop");
                 const auto group = h.engine->apply_command_prefix(inputs);
                 require(group.bundle_drops.size() == 1 && group.slots.size() == 1 &&
                         group.slots[0].value == (pulse == 1 ? rest : ItemStack{items::bundle, 1}),

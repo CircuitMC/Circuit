@@ -3,6 +3,7 @@
 #include "../storage/memory_fs.hpp"
 #include "../support/scenario.hpp"
 #include "../support/ruin_pack.hpp"
+#include "../../src/server/server_data.hpp"
 #include "../../src/storage/columns.hpp"
 #include <circuit/runtime/strict.hpp>
 
@@ -35,11 +36,16 @@ storage::Checkpoint recover(const storage::Checkpoint& checkpoint, Terrain::Hand
 CIRCUIT_TEST("ocean ruin cluster pieces survive owner-first and neighbour-first checkpoints without a second resident") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        // A world can only hold a sealed chest whose table it knows.
+        const auto content = server::load_server_data(bundle, {jar, {}}).value();
         DensityPack pack;
         reef::write(pack, bundle, true);
         std::optional<ColumnStructures> canonical;
         for (bool reverse : {true,false}) {
             runtime::EngineOptions options;
+            options.data = content.game;
             options.terrain = Terrain::cache_columns(ship_sample::make(pack,bundle).value());
             options.structure_programs[0] = options.terrain->structures();
             WorldDump initial;
@@ -120,7 +126,7 @@ CIRCUIT_TEST("ocean ruin phase updates reject crossing another layer and preserv
         const auto& after = plan.adjustments.at(reef::owner).pending;
         require(after.with_index(bundle,before.structures()).value() == before && after.bytes().size() == before.bytes().size(),
                 "the original pending payload is otherwise unchanged");
-        const auto continued = pass->resume(reef::owner, after, empty).value();
+        const auto continued = ship_sample::resume(*pass, reef::owner, after).value();
         auto phases = reef::levels(continued.index);
         require(phases[0] == 48 && phases[5] == 48 && phases[6] == 90,
                 "the arriving owner cannot restore markers in the earlier neighbour");

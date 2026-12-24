@@ -88,7 +88,11 @@ void occupants(SettlementSource& source, const Tag& list, std::size_t& capacity)
         const auto marker = coordinates(entry.find("blockPos"));
         const auto* point = entry.find("pos");
         const auto* body = entry.find("nbt");
-        if (!marker || !inside(*marker,source.size) || !list_of(point,TagType::double_) ||
+        // Several built-in villagers and cats stand one block beside their
+        // template. Official servers place them with the column of the marker.
+        const auto edge = [](int at, int size) { return at >= -1 && at <= size; };
+        if (!marker || !edge(marker->x,source.size.x) || !edge(marker->z,source.size.z) ||
+            marker->y < 0 || marker->y >= source.size.y || !list_of(point,TagType::double_) ||
             point->items().size() != 3 || !body || body->type() != TagType::compound)
             bad("invalid settlement resident anchor");
         const auto& values = point->items();
@@ -201,6 +205,11 @@ std::shared_ptr<const Hall> load_hall(const VersionBundle& version,const data::D
 }
 std::shared_ptr<const SettlementSource> load_settlement(
     const contracts::VersionBundle& version, const data::DataPacks& packs, const std::string& id, std::size_t& cells) {
+    // A pool of the ancient city names a stair wall that neither release
+    // ships. A generated city passes over it, since nothing can connect to it.
+    const auto* files = packs.resources("structure");
+    if ((!files || !files->contains(id)) && data::StructureArchive::lacks(packs,version,id))
+        return std::make_shared<const SettlementSource>();
     const auto root = template_nbt::load(version,packs,id,template_nbt::read_root);
     if (!root) bad(id + " " + root.error());
     try {

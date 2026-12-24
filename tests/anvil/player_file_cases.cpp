@@ -192,6 +192,9 @@ CIRCUIT_TEST("single riders keep one private pig, horse or camel across Anvil an
         e.position = {16.5, 77., 81.5};
         e.on_ground = true;
         if (kind == EntityKind::pig) {
+            // Farm animals exist in the Overworld only.
+            p.avatar->dimension = DimensionId::overworld;
+            p.profile.entered_nether.reset();
             e.animal().no_gravity = e.animal().timers.no_ai = true;
             auto& ride = e.animal().pig.edit();
             ride.rider = key;
@@ -244,7 +247,7 @@ CIRCUIT_TEST("single riders keep one private pig, horse or camel across Anvil an
                 root->find("Entity")->find("id")->text() == entity_kind_name(kind), "named private vehicle");
         auto restored = anvil::import_world(target, items.bundle, input());
         require(restored && restored->state.players.size() == 1 &&
-                restored->state.level(DimensionId::the_nether).entities.empty(),
+                std::as_const(restored->state).level(p.avatar->dimension).entities.empty(),
                 restored ? "no duplicate in entity region" : restored.error());
         auto& owner = restored->state.players.front();
         require(boats::valid_parked(owner) && owner.saved_boat.size() == 1 &&

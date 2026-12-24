@@ -53,15 +53,17 @@ Part part(const protocol::ComponentCodec& codec, std::string_view name) {
     return {&codec, *id};
 }
 
+// `structured` marks a name written as a text component. In a component
+// table 1.21.4 writes the same text as a string of JSON.
 Modifier fixed(const protocol::ComponentCodec& codec, const protocol::ComponentContext& ctx,
-               std::string_view name, const Json& value) {
+               std::string_view name, const Json& value, bool structured = false) {
     const auto target = part(codec, name);
     const auto field = codec.type_name(target.type);
     require(field != "max_damage" && field != "max_stack_size" && field != "damage");
     protocol::Bytes bytes;
     if (field == "item_name" || field == "custom_name") {
         const auto text = item_metadata::display_text(value);
-        auto data = item_metadata::text_value(codec, target.type, text, ctx);
+        auto data = item_metadata::text_value(codec, target.type, text, ctx, structured);
         require(data.has_value());
         bytes = std::move(*data);
     } else {
@@ -141,7 +143,7 @@ Modifier Compiler::component(const Json& node, std::string_view kind, int depth)
         fields(node, {"function", "conditions", "target", "name"});
         const auto* name = node.string("target");
         require(!node.find("target") || (name && (*name == "custom_name" || *name == "item_name")));
-        return fixed(codec, context, name ? *name : "custom_name", field(node, "name"));
+        return fixed(codec, context, name ? *name : "custom_name", field(node, "name"), true);
     }
     if (kind == "set_components") {
         fields(node, {"function", "conditions", "components"});

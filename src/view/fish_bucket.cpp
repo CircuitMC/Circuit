@@ -82,8 +82,8 @@ void Sessions::check_fish(const Command& command, std::span<const TraceRecord> e
                           std::vector<FrozenNotice>& notices) const {
     using enum TraceKind;
     const auto invalid = [] { throw std::logic_error("inconsistent frozen fish interaction"); };
-    const auto* use = std::get_if<PlayerUseItem>(&command.body);
-    const auto* capture = std::get_if<PlayerUseAnimal>(&command.body);
+    const auto* use = contracts::get_if<PlayerUseItem>(&command.body);
+    const auto* capture = contracts::get_if<PlayerUseAnimal>(&command.body);
     if ((!use && (!capture || !capture->inspect_hand)) || bundle_.rules->id != portal_rules ||
         !valid_player_extension(command.body, command.dimension)) invalid();
     FishNotice notice{command.admission, use && use->survival, {}, {}};

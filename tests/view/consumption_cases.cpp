@@ -52,7 +52,7 @@ struct Dining : Host {
         sessions.prepare_tick(*engine);
         const auto batch = queue.drain();
         for (const auto& command : batch)
-            if (const auto* use = std::get_if<ConsumeItem>(&command.body)) attempts.push_back(*use);
+            if (const auto* use = contracts::get_if<ConsumeItem>(&command.body)) attempts.push_back(*use);
         engine->advance(batch);
         sessions.publish(*engine, out);
         out.flush();

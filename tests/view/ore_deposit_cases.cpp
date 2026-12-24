@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/density_preset.hpp"
 #include "../support/density_pack.hpp"
+#include <circuit/gameplay/block_registry.hpp>
 #include <array>
 #include <format>
 #include <span>
@@ -122,7 +123,6 @@ CIRCUIT_TEST("ore deposits reject malformed stacks and unsupported placement bef
     };
     reject(primary, "minecraft:ore", "minecraft:lake");
     reject(primary, "minecraft:block_match", "minecraft:always_true");
-    reject(primary, "minecraft:stone", "minecraft:air");
     reject(primary, "minecraft:diamond_ore", "minecraft:lava");
     reject(primary, R"("size":17)", R"("size":65)");
     reject(primary, R"("discard_chance_on_air_exposure":0)", R"("discard_chance_on_air_exposure":1.1)");
@@ -131,6 +131,33 @@ CIRCUIT_TEST("ore deposits reject malformed stacks and unsupported placement bef
     reject(placement, R"("above_bottom":24)", R"("above_bottom":370)");
     reject(placement, "lab:metal", "lab:missing");
     reject(DensityPack::plains, R"(["lab:metal"])", R"(["lab:metal","lab:metal"])");
+}
+
+CIRCUIT_TEST("an ore whose host is air fills only cavities") {
+    // The feature program accepts any block as a host.
+    for (const auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        DensityPack pack;
+        layer(pack, true, false);
+        feature(pack, "metal", false, 17, 12, "diamond_ore", -30, 20);
+        pack.replace(primary, "minecraft:stone", "minecraft:sandstone");
+        const auto bare = server::read_spatial_preset(bundle, load(bundle, pack), "lab:hollow", 41, true).value();
+        pack.replace(primary, "minecraft:sandstone", "minecraft:air");
+        const auto filled = server::read_spatial_preset(bundle, load(bundle, pack), "lab:hollow", 41, true).value();
+        const auto ore = gameplay::registry::block(
+            *gameplay::registry::find_block(bundle.schema.content_release, "minecraft:diamond_ore")).default_state;
+        std::size_t changed{};
+        for (const auto pos : columns) {
+            const auto before = bare->column(pos), after = filled->column(pos);
+            for (std::size_t i = 0; i < before.size(); ++i) {
+                const auto was = bare->palette()[before[i]], is = filled->palette()[after[i]];
+                if (was == is) continue;
+                require(was.is_air() && is == gameplay::BlockState::registered(ore), "stone stays");
+                ++changed;
+            }
+        }
+        require(changed > 0, "the cavity receives ore");
+    }
 }
 
 CIRCUIT_TEST("ore deposits with probabilistic rejection replay the same source window from either side") {

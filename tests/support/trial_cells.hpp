@@ -1,17 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "trial_layout.hpp"
-#include <circuit/gameplay/block_registry.hpp>
 
 namespace circuit::test::trial_sample {
-inline data::DataPacks resources(const DensityPack& pack, const contracts::VersionBundle& bundle) {
-    return data::DataPacks::load(bundle, {{}, {pack.root}}, [&](std::string_view registry, std::string_view name)
-            -> std::optional<bool> {
-        if (registry != "block") return {};
-        return name.empty() || gameplay::registry::find_block(bundle.schema.content_release,name).has_value();
-    }).value();
-}
-
 inline void lamps(DensityPack& pack, const contracts::VersionBundle& bundle, bool protected_stone = false) {
     configure(pack,false,3);
     pool(pack,"sample","sample",true);

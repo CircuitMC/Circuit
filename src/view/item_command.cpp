@@ -334,7 +334,7 @@ void Sessions::refresh_result(net::ConnId id, net::Outbox& out) {
     auto& client = clients_.at(id);
     if (client.window || client.transfer || client.awaiting_resume) return;
     client.state = (client.state + 1) & 32767;
-    out.send(id, wire_.container_slot(0, client.state, 0, stack(client.items[0])));
+    if (!send_slot(id, client, 0, client.state, 0, stack(client.items[0]), out)) client.postponed.insert(0);
 }
 
 void Sessions::clear_command(Player& sender, std::string_view text, Fields args,
@@ -736,6 +736,9 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
                  !tables_.item_id(items::info(stack.item)->name))
             return unavailable("Cannot copy this item stack.");
     }
+    // A container filled by the rules can hold more than a command can.
+    const auto bytes = stack.components.value_bytes();
+    if (bytes > max_stack_components) return unavailable("Cannot copy this item stack.");
 
     if (!request->target.empty()) {
         const auto slot = request->destination.number;
@@ -751,12 +754,15 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
         if (opens && opens->pos != pos) {
             // The source read and the destination assignment are one
             // admission group. A same-chest write opens its own source.
-            if (!commands_.can_admit(2)) return unavailable("Command queue is full.");
+            if (!commands_.can_admit(2) || !reserve_payload(bytes)) return unavailable("Command queue is full.");
             auto staged = commands_;
             if (!staged.admit(*opens, sender.dimension) || !staged.admit(write, sender.dimension))
                 return unavailable("Cannot queue the container change.");
             commands_ = std::move(staged);
-        } else if (!commands_.admit(write, sender.dimension)) return unavailable("Cannot queue the container change.");
+        } else {
+            if (!reserve_payload(bytes)) return unavailable("Command queue is full.");
+            if (!commands_.admit(write, sender.dimension)) return unavailable("Cannot queue the container change.");
+        }
         player_notices_.push_back({first, commands_.next_admission() - 1, sender.id, std::move(reply), PlayerNotice::Kind::item});
         return;
     }
@@ -777,7 +783,8 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
         arguments.push(wrapped(Tag::int_(slot.number)));
         return fail({translated("commands.item.target.no_changed.known_item", std::move(arguments))});
     }
-    if (!commands_.can_admit(targets.size() + opens.has_value())) return unavailable("Command queue is full.");
+    if (!commands_.can_admit(targets.size() + opens.has_value()) || !reserve_payload(bytes, targets.size()))
+        return unavailable("Command queue is full.");
     arguments.push(single ? display_name(player(targets.front()), modern) :
                             wrapped(Tag::int_(static_cast<int>(targets.size()))));
     arguments.push(item_label(stack, modern, tables_, wire));

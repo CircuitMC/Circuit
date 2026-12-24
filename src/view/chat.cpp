@@ -79,7 +79,8 @@ void Sessions::message_command(Player& sender, std::string_view text, net::Outbo
     const bool team_chat = root == "teammsg" || root == "tm";
     const bool direct = !team_chat && root != "say" && root != "me";
     if (split == text.npos) return fail("command.unknown.command", text.size());
-    const auto end = direct ? text.find(' ', split + 1) : split;
+    const auto span = direct ? server::player_target_size(text.substr(split + 1)) : 0;
+    const auto end = !direct ? split : span == text.npos ? text.npos : text.find(' ', split + 1 + span);
     if (end == text.npos) return fail("command.unknown.command", text.size());
     if (end + 1 == text.size()) return fail("command.unknown.argument", end);
     const auto argument = text.substr(end + 1);
@@ -89,8 +90,10 @@ void Sessions::message_command(Player& sender, std::string_view text, net::Outbo
         return players_.at(online_.at({key.hi, key.lo}));
     };
     const auto select = [&](std::string_view selector) {
-        if (!roster) roster = command_roster(text);
-        return server::match_player_selector(selector, sender.key(), *roster, true, true, {}, selector_scores(text));
+        // The roster serves every selector of this message.
+        if (!roster) roster = command_roster({});
+        const auto target = server::compact_player_target(selector);
+        return server::match_player_selector(target, sender.key(), *roster, true, true, {}, selector_scores(target));
     };
 
     std::vector<const Player*> targets;

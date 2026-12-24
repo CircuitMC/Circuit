@@ -507,7 +507,9 @@ CIRCUIT_TEST("marker 137 preserves a skeleton arrow's random damage and discrimi
         require(!saving_format(c), "zero mob UUID");
         mob = valid;
         mob.weapon = {items::crossbow, 1};
-        require(!saving_format(c), "only bow-wielding mobs");
+        require(saving_format(c) && storage::decode_checkpoint(storage::encode_checkpoint(c)) == c, "pillagers shoot crossbows");
+        mob.weapon = {items::trident, 1};
+        require(!saving_format(c), "only bow or crossbow wielding mobs");
         mob = valid;
         mob.mob = false;
         mob.pickup_disabled = false;

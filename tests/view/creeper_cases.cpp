@@ -184,8 +184,8 @@ struct Ignition : Host {
     net::ConnId observer;
     std::size_t cursor{};
     int body{}, witness{}, actor{};
-    explicit Ignition(const char* version, bool creative = false)
-        : Host(version, portal_rules, nullptr, creative, false, {}, false, 2, false, engine_under_test()) {
+    explicit Ignition(const char* version, bool creative = false, bool commands = false)
+        : Host(version, portal_rules, nullptr, creative, commands, {}, false, 2, false, engine_under_test()) {
         join();
         auto connection = network.connect(bundle.protocol);
         observer = connection->id();
@@ -268,7 +268,7 @@ struct Ignition : Host {
 
 CIRCUIT_TEST("End crystal viewers keep their own source after removal and through blast delivery") {
     for (auto version : versions) {
-        Ignition h(version);
+        Ignition h(version, false, true);
         h.command("summon minecraft:end_crystal 0.5 0 2.5 {ShowBottom:0b,beam_target:[I;-3,7,1]}");
         h.tick();
         for (bool peer : {false, true}) {
@@ -329,7 +329,7 @@ CIRCUIT_TEST("creeper frozen ignition verifies the owner and debit and replays n
         h.sessions.process(h.network, h.out, *closed);
         const auto commands = h.queue.drain();
         require(commands.size() == 1, "one ignition admission");
-        const auto& ignite = std::get<PlayerIgniteCreeper>(commands.front().body);
+        const auto& ignite = contracts::get<PlayerIgniteCreeper>(commands.front().body);
         require(ignite.player == player && ignite.hand == 1 && ignite.target == initial.overworld().entities.front().id,
                 "the selected hand is an intent");
         const auto receipt = h.engine->apply_command_prefix(commands);
@@ -521,7 +521,10 @@ CIRCUIT_TEST("an eye carries a single display item and retains command motion") 
                 eye->eye->glowing && eye->velocity == Vec3{.5,.1,-.5} && !eye->ominous_item,
                 "capital Item and single count");
         require(!summon("{spawn_item_after_ticks:1}"),"no spawner option");
-        require(!summon("{Rotation:[5f]}"),"rotation pair required");
+        // As for the recorded throws: only the older release takes the angles of a short list.
+        const auto turned = summon("{Rotation:[5f]}");
+        require(turned && turned->eye->yaw == (h.bundle.protocol == 769 ? 5.f : 0.f) && !turned->eye->pitch,
+                "a short list is no error");
     }
 }
 

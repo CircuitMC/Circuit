@@ -4,6 +4,6 @@
     "java-1.21.8"
   ],
   "location": "external: circuit-clienttest/windows.js",
-  "status": "failing",
-  "description": "In the full 48-record run during a concurrent build, record 14 showed an empty cursor while dragging over slot 5. Against the official server, the client recorded 16 stone on the cursor."
+  "status": "passing",
+  "description": "Record 14 of the 48-record window program. The program reads the client's slots a fixed time after each click. Circuit showed an empty cursor in one run during a concurrent build. Pausing the official server for 400 ms at a click just before gives that same record there on both versions, so it showed a late answer and not another result. When the program waits for the server's answer to a later command instead, all 48 records match with and without the pause on both versions. The expected record is 16 stone on the cursor while dragging over slot 5."
 }

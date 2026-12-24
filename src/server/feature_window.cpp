@@ -12,6 +12,7 @@
 
 namespace circuit::server::features {
 namespace {
+constexpr std::size_t column_budget = 8 * 1024 * 1024;
 using namespace density_json;
 namespace registry = gameplay::registry;
 
@@ -191,7 +192,14 @@ int Window::top(Site pos, Surface surface) {
     const auto chunk = contracts::chunk_of(pos);
     const int i = tile(chunk);
     if (i < 0) return plan.shape.min_y;
-    const auto& data = column(chunk, i);
+    const bool initial = surface == Surface::initial_world || surface == Surface::initial_ocean;
+    if (initial && plan.ground) {
+        auto& cells = tiles_[i].initial;
+        if (cells.empty()) cells = (plan.initial ? plan.initial : plan.ground)->column(chunk);
+    }
+    if (surface == Surface::initial_world) surface = Surface::world;
+    if (surface == Surface::initial_ocean) surface = Surface::ocean;
+    const auto& data = initial && plan.ground ? tiles_[i].initial : column(chunk, i);
     int p = (pos.z & 15) * 16 + (pos.x & 15) + (plan.shape.height - 1) * 256;
     for (int y = plan.shape.height; y > 0; --y, p -= 256) {
         const auto& m = plan.materials[data[p]];
@@ -442,9 +450,14 @@ Program prepare_features(const contracts::VersionBundle& bundle, const Terrain::
     return plan;
 }
 
+Undecorated undecorated(Terrain::Handle source) {
+    auto cached = Terrain::cache_columns(source, column_budget);
+    return {std::move(source), std::move(cached)};
+}
+
 Terrain::Handle apply_features(const contracts::VersionBundle& bundle, Terrain::Handle ground, Program plan) {
     if (plan.placements.empty()) return ground;
-    plan.ground = Terrain::cache_columns(ground, 8 * 1024 * 1024);
+    if (!plan.ground) plan.ground = Terrain::cache_columns(ground, column_budget);
     auto states = std::move(plan.materials.states);
     const bool springs = plan.springs, objects = plan.materials.objects, residents = plan.residents;
     auto pass = std::make_shared<Pass>(std::move(plan));
@@ -460,9 +473,15 @@ Terrain::Handle apply_features(const contracts::VersionBundle& bundle, Terrain::
                                   [pass](Chunk p) { return pass->column(p); }, std::move(updates), std::move(boxes), std::move(actors));
 }
 Terrain::Handle decorate(const contracts::VersionBundle& bundle, const data::DataPacks& packs, Terrain::Handle ground,
-                         const BiomeMap& biomes, const Schedule& lists, unsigned first, unsigned last, std::uint64_t seed) {
+                         const Undecorated& bare, const BiomeMap& biomes, const Schedule& lists, unsigned first, unsigned last, std::uint64_t seed) {
     if (first > last || last > lists.size()) unsupported("decoration stage range");
     auto plan = prepare_features(bundle,ground,biomes,seed);
+    // Every stage extends the palette of the previous one.
+    const auto now = ground->palette(), before = bare.source->palette();
+    if (now.size() < before.size() || !std::ranges::equal(now.first(before.size()), before))
+        throw std::logic_error("decoration replaced the terrain palette");
+    plan.initial = bare.cached;
+    if (ground == bare.source) plan.ground = bare.cached;
     Compiler compiler{bundle, packs, plan};
     for (unsigned step = first; step < last; ++step) {
         unsigned index{};

@@ -6,6 +6,7 @@
 #include "../../src/server/structure_program.hpp"
 #include "../../src/server/structure_query.hpp"
 #include "../../app/config.hpp"
+#include "../../app/world.hpp"
 #include <circuit/runtime/strict.hpp>
 #include <circuit/runtime/structures.hpp>
 
@@ -312,6 +313,9 @@ CIRCUIT_TEST("a borrowed fill checks every staged start before committing and ne
             const auto receipt = strict->apply_command_prefix(input);
             require(receipt == reference->apply_command_prefix(input) && receipt.placements.size() == 1,
                     "the real admission result is shared by strict and the reference implementation");
+            // The rest of the tick closes the prefix. Nothing else is due.
+            strict->advance(input);
+            reference->advance(input);
             const auto result = receipt.placements.front().result;
             const auto state = strict->dump();
             require(state == reference->dump() && strict->persistence() == reference->persistence() &&
@@ -369,6 +373,53 @@ CIRCUIT_TEST("fresh structure writes survive a changed cell, unloading and recon
         step({ticket(3, west, 0), ticket(4, pivot, 0)});
         require(state_at(strict->dump(), cell) == blocks::glass() &&
                 strict->structure_origins(dim).contains(pivot), "never populate saved columns twice");
+    }
+}
+
+CIRCUIT_TEST("a flat structure world with omitted columns reopens from its original pack") {
+    for (const std::string version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        DensityPack pack, home;
+        jigsaw::write(pack, bundle);
+        pack.save();
+        const auto config = [&](bool settings) {
+            auto text = std::string("entity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\nplayer-rules=v15\nseed=") +
+                std::to_string(static_cast<std::int64_t>(jigsaw::seed)) + "\nomit-pristine-columns=true\ndata-pack=" +
+                pack.root.string() + "\n";
+            if (settings)
+                text += R"(level-type=minecraft:flat
+generate-structures=true
+generator-settings={"biome":"minecraft:plains","lakes":false,"features":false,"layers":[{"block":"minecraft:stone","height":128}],"structure_overrides":["lab:frame","lab:beam"]}
+)";
+            auto c = app::parse_config(text);
+            c.version = version;
+            c.world = home.root / "world";
+            return c;
+        };
+        WorldDump state;
+        {
+            app::World world(config(true), app::World::Open::play);
+            world.commands().admit(ticket(1, pivot, 0)).value();
+            world.advance();
+            state = world.engine().dump();
+            require(std::ranges::any_of(state.overworld().chunks, [](const auto& chunk) { return bool(chunk.structures); }),
+                    "a column with a structure is loaded");
+            world.save(1100, app::World::SavePoint::shutdown);
+        }
+        std::size_t columns{};
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(home.root / "world"))
+            columns += entry.path().filename().string().starts_with("col-");
+        require(!columns, "the original pack rebuilds every column");
+        for (bool settings : {true, false}) {
+            app::World world(config(settings), app::World::Open::existing);
+            require(world.engine().dump() == state, "the same world with and without its settings");
+        }
+        auto other = config(false);
+        other.packs.packs.clear();
+        bool refused{};
+        try { app::World world(other, app::World::Open::existing); }
+        catch (const std::exception&) { refused = true; }
+        require(refused, "a missing pack is not replaced by plain layers");
     }
 }
 

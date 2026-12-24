@@ -24,8 +24,8 @@ void Sessions::prepare_frozen_players(const runtime::Engine& engine) {
     }
     if (!commands_.can_admit(ready.size())) return;
     for (const auto& [key, level, dead] : ready) {
-        if (dead) commands_.admit(PlayerStatistic{key, StatisticAction::death_screen}, level).value();
-        else commands_.admit(PlayerFrozenTick{key}, level).value();
+        if (dead) (void)commands_.admit(PlayerStatistic{key, StatisticAction::death_screen}, level);
+        else (void)commands_.admit(PlayerFrozenTick{key}, level);
     }
 }
 } // namespace circuit::view

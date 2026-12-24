@@ -5,6 +5,7 @@
 #include "../rules/rule_stub.hpp"
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/rules.hpp>
+#include "format_records.hpp"
 #include "memory_fs.hpp"
 #include <circuit/contracts/animal_strike.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -1326,7 +1327,7 @@ CIRCUIT_TEST("a world default mode is global and independent of player modes acr
         w.step({PlayerPresence{who, {8.5, 1, 3.5}}, PlayerMode{who, 2, true}, SetDefaultGameMode{3}, SetDefaultGameMode{1}});
         const auto both = storage::encode_checkpoint(w.saved);
         require(w.server->globals().default_game_mode == 1 && w.server->player(who)->avatar->game_mode == 2 &&
-                both.at(11) == std::byte{113} && both.at(15) == std::byte{89} && both.at(19) == std::byte{88}, "last command wins without touching an avatar");
+                markers_beside_avatars(both) == std::vector{113, 89, 88}, "last command wins without touching an avatar");
         w.recover();
         w.step({SetDefaultGameMode{2}});
         w.recover();
@@ -1423,12 +1424,9 @@ CIRCUIT_TEST("a released bow consumes the live arrow and wear once and preserves
         const auto& avatar = w.saved.state.players.front().avatar.value();
         require(avatar.on_ground == grounded && (avatar.vertical_motion < 0) == !grounded,
                 "only an unreported landing retains vertical motion");
-        if (!grounded)
-            require(arrow_header.at(11) == std::byte{138} && arrow_header.at(15) == std::byte{132},
-                    "vertical inertia extends the motion record");
-        const unsigned offset = grounded ? 0 : 8;
-        require(arrow_header.at(offset + 11) == std::byte{130} && arrow_header.at(offset + 15) == std::byte{113} &&
-                arrow_header.at(offset + 19) == std::byte{90} && arrow_header.at(offset + 23) == std::byte{88} &&
+        require(std::ranges::contains(format_markers(arrow_header), 138) == !grounded,
+                "vertical inertia extends the motion record");
+        require(markers_beside_avatars(arrow_header) == std::vector{130, 113, 90, 88} &&
                 full.arrow().shot->weapon == ItemStack{items::bow, 1, 1},
                 "launch history, inhabited time, arrow and adventure player");
         w.step({SetPlayerSlot{who, hand, {items::bow, 1, 383}}, release(65535), release(20)});
@@ -2197,14 +2195,14 @@ CIRCUIT_TEST("a thrown egg recovers in flight then hatches and accepts seeds wit
         const auto flight = storage::encode_checkpoint(w.saved);
         require(w.server->player(who)->slots[36] == ItemStack{item, 1} &&
                 w.saved.state.level(ow).entities.at(0).kind == EntityKind::egg &&
-                flight.at(11) == std::byte{113} && flight.at(15) == std::byte{101}, "durable projectile before impact");
+                markers_beside_avatars(flight) == std::vector{113, 101}, "durable projectile before impact");
         w.recover();
         for (int i = 0; i < 3 && w.saved.state.level(ow).entities.at(0).kind == EntityKind::egg; ++i) w.step();
         const auto newborn = w.saved.state.level(ow).entities.at(0);
         const auto hatch = storage::encode_checkpoint(w.saved);
         require(newborn.id.value == 2 && newborn.kind == EntityKind::chicken && newborn.animal().hatched &&
                 newborn.animal().variant == variant && newborn.animal().timers.age == -24000 &&
-                w.saved.state.next_entity_id == 3 && hatch.at(11) == std::byte{113} && hatch.at(15) == std::byte{102},
+                w.saved.state.next_entity_id == 3 && markers_beside_avatars(hatch) == std::vector{113, 102, 72, 58},
                 "the egg becomes one fresh baby with its own identifier");
         w.recover();
         w.step({PlayerUseAnimal{who, newborn.id, 1, true}});
@@ -2223,6 +2221,11 @@ CIRCUIT_TEST("eggs hatch in the thrower's level across two restarts and keep con
     for (const auto version : {"java-1.21.4", "java-1.21.8"})
         for (const auto host : {DimensionId::the_nether, DimensionId::the_end}) {
             Actions w(version, {}, portal_rules);
+            // An open End also keeps its fight (179).
+            const auto markers = [&](std::vector<std::int32_t> own) {
+                if (host == DimensionId::the_end) own.insert(own.begin(), 179);
+                return own;
+            };
             const auto item = w.bundle.protocol == 772 ? items::brown_egg : items::egg;
             const auto variant = w.bundle.protocol == 772 ? ChickenVariant::warm : ChickenVariant::temperate;
             w.step({ticket(2, {}, 0)}, host);
@@ -2235,7 +2238,7 @@ CIRCUIT_TEST("eggs hatch in the thrower's level across two restarts and keep con
             w.step({use}, host);
             const auto before = storage::encode_checkpoint(w.saved);
             require(w.saved.state.level(host).entities.at(0).kind == EntityKind::egg &&
-                    before.at(11) == std::byte{113} && before.at(15) == std::byte{103} && before.at(19) == std::byte{101} &&
+                    markers_beside_avatars(before) == markers({113, 103, 101}) &&
                     w.server->player(who)->slots[36] == ItemStack{item, 1}, "one local flight and one debit");
             w.recover();
             for (int i = 0; i < 3 && w.saved.state.level(host).entities.at(0).kind == EntityKind::egg; ++i) w.step();
@@ -2243,7 +2246,7 @@ CIRCUIT_TEST("eggs hatch in the thrower's level across two restarts and keep con
             const auto after = storage::encode_checkpoint(w.saved);
             require(chick.kind == EntityKind::chicken && chick.id.value == 2 && chick.animal().hatched &&
                     chick.animal().variant == variant && chick.animal().timers.age == -24000 &&
-                    after.at(11) == std::byte{113} && after.at(15) == std::byte{103} && after.at(19) == std::byte{102} &&
+                    markers_beside_avatars(after) == markers({113, 103, 102, 72, 58}) &&
                     w.saved.state.level(ow).entities.empty(), "one hatch in the correct dimension");
             w.recover();
             const PlayerUseAnimal feed{who, chick.id, 1, true};

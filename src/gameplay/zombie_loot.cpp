@@ -150,12 +150,14 @@ bool equipment_table(const Entity& body) {
 }
 } // namespace
 
-// Count increases use a uniform float draw, even for a zero or negative
-// starting count. Apply the per-entry limit before splitting large stacks.
+// Count increases use a uniform float draw, even when the entry rolled
+// nothing. Apply the per-entry limit before splitting large stacks.
 static int increase(RandomSequence& sequence, int level, int base, bool rods = false) {
     if (level <= 0) return base;
     const auto amount = (rods ? 1.f : 0.f) + sequence.next_float();
-    return base + static_cast<int>(std::min(level, 255) * amount + .5f);
+    // A table entry that rolled below zero is an empty stack: the bonus
+    // starts from none, not from the negative number.
+    return std::max(base, 0) + static_cast<int>(std::min(level, 255) * amount + .5f);
 }
 
 static void append_count(CreatureDrops& out, std::uint16_t item, int count) {

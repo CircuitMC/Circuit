@@ -62,7 +62,7 @@ void verify_city(const VersionBundle& bundle,const data::DataPacks* archive) {
     const auto program=world->structures();
     constexpr ChunkPos bow{-6,0};
     const auto distant=program->column(bow,ship_sample::empty).value();
-    const auto origin=program->resume({},distant.origins.at({}),ship_sample::empty).value();
+    const auto origin=ship_sample::resume(*program, {}, distant.origins.at({})).value();
     const auto& parts=origin.index.start("lab:frame")->pieces;
     require(parts.size()==105 && parts[0].box.low==BlockPos{-2,95,-2} && parts[0].orientation==2 &&
             parts[4].depth==677283168 && parts[14].box.low==BlockPos{-90,126,-4} &&

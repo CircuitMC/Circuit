@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "density_pack.hpp"
+#include "../../src/server/registries.hpp"
+#include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/flat.hpp>
 #include <circuit/protocol/nbt.hpp>
 #include <zlib.h>
@@ -79,7 +81,16 @@ inline void write(DensityPack& pack, const contracts::VersionBundle& bundle) {
     save(pack, template_name, sample);
 }
 
+// Tags of blocks and biomes resolve against the release, as they do in the
+// server. Without that catalog every tag would look missing.
 inline data::DataPacks load(const contracts::VersionBundle& bundle, const DensityPack& pack) {
-    return data::DataPacks::load(bundle, {{}, {pack.root}}, {}).value();
+    return data::DataPacks::load(bundle, {{}, {pack.root}}, [&](std::string_view registry, std::string_view name)
+            -> std::optional<bool> {
+        if (registry == "worldgen/biome")
+            return name.empty() || server::registry_index(*server::synced_registries(bundle.schema.registries),
+                                                          "minecraft:worldgen/biome", name).has_value();
+        if (registry != "block") return {};
+        return name.empty() || gameplay::registry::find_block(bundle.schema.content_release, name).has_value();
+    }).value();
 }
 } // namespace circuit::test::jigsaw

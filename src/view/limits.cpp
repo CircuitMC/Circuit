@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Bounds on what one connection can make the session loop do. Input beyond
+// them is ignored, corrected or ends its own connection. It never leaves the
+// loop as an exception, which would stop the server.
+#include "limits.hpp"
+#include "sessions.hpp"
+#include <circuit/gameplay/items.hpp>
+#include <circuit/protocol/content.hpp>
+#include <algorithm>
+#include <utility>
+
+namespace circuit::view {
+namespace {
+using namespace contracts;
+using net::ConnId;
+namespace input = server::intent;
+
+// Decoding work of item components per turn, in the units of
+// ComponentCodec::read. A unit costs a fraction of a microsecond.
+constexpr std::size_t client_work = 1u << 17, shared_work = 1u << 18;
+// Bytes that cost as much to check and copy as one unit. The limits above
+// are 8 and 16 MiB of plain data.
+constexpr std::size_t unit_bytes = 64;
+// Item payloads admitted between two world ticks. All commands of a tick
+// share one log record of 64 MiB. The rest holds the fixed part of up to
+// 65536 commands, their short texts and the storage writes.
+constexpr std::size_t tick_payload = 24u << 20;
+// Component bytes sent in window contents per turn. A frame holds at most
+// 2 MiB, and random data takes tens of milliseconds per MiB to compress.
+constexpr std::size_t client_components = 1u << 20, shared_components = 2u << 20;
+// Stacks this small are sent at once. Even a full window of them is far
+// below the limits above.
+constexpr std::size_t small_components = 1u << 10;
+
+std::size_t weight(const server::WireStack& stack) { return stack.components.value_bytes(); }
+
+std::size_t remaining(std::size_t used, std::size_t limit) { return limit - std::min(used, limit); }
+
+// The raw damage component (type 3) of a stack must agree with its wear. The
+// codec refuses any other stack, and it runs after the tick has been executed.
+// Such a stack is shown as the bare item.
+void drop_contradiction(server::WireStack& stack) {
+    if (std::ranges::none_of(stack.components.added(), [](const auto& part) { return part.type == 3; })) return;
+    const auto* tables = protocol::ContentTables::for_protocol(stack.components.protocol());
+    const auto name = tables ? tables->item_name(stack.item) : std::nullopt;
+    const auto item = name ? gameplay::items::by_name(*name) : std::nullopt;
+    if (item && std::in_range<std::uint16_t>(stack.damage) &&
+        gameplay::items::valid_damage({*item, 1, static_cast<std::uint16_t>(stack.damage), stack.components})) return;
+    stack.damage = 0;
+    stack.components = {};
+}
+
+// A container filled by the rules can exceed the limit of its contents.
+void drop_excess(server::WireStack& stack) {
+    if (weight(stack) > max_stack_components) stack.components = {};
+    drop_contradiction(stack);
+}
+} // namespace
+
+std::size_t Sessions::work_allowance(const Client& client) const {
+    return std::min(remaining(client.turn.work, client_work), remaining(turn_.work, shared_work));
+}
+
+void Sessions::spend_work(Client& client, std::size_t work, std::size_t bytes) {
+    work += bytes / unit_bytes;
+    client.turn.work += work;
+    turn_.work += work;
+}
+
+bool Sessions::reserve_payload(std::size_t bytes, std::size_t copies) {
+    if (copies && bytes > remaining(payload_, tick_payload) / copies) return false;
+    payload_ += bytes * copies;
+    return true;
+}
+
+bool Sessions::may_show(Client& client, std::size_t bytes) {
+    if (bytes <= small_components) return true;
+    // The first large stack of a turn always fits, so each one arrives.
+    if ((client.turn.shown && bytes > remaining(client.turn.shown, client_components)) ||
+        (turn_.shown && bytes > remaining(turn_.shown, shared_components))) return false;
+    client.turn.shown += bytes;
+    turn_.shown += bytes;
+    return true;
+}
+
+server::WireStack observed_stack(server::WireStack stack) {
+    if (weight(stack) > observed_components) stack.components = {};
+    drop_contradiction(stack);
+    return stack;
+}
+
+bool Sessions::send_slot(ConnId id, Client& client, std::int32_t window, std::int32_t state, int slot,
+                         server::WireStack item, net::Outbox& out) {
+    drop_excess(item);
+    if (!may_show(client, weight(item))) return false;
+    if (slot == player_slots && !window) out.send(id, wire_.cursor_item(item));
+    else out.send(id, wire_.container_slot(window, state, static_cast<std::int16_t>(slot), item));
+    return true;
+}
+
+std::vector<std::size_t> Sessions::send_contents(ConnId id, Client& client, std::int32_t window, std::int32_t state,
+                                                 std::vector<server::WireStack> slots, server::WireStack carried,
+                                                 net::Outbox& out) {
+    std::vector<std::size_t> later;
+    if (!window) client.postponed.clear();
+    std::size_t total = 0;
+    for (auto& item : slots) {
+        drop_excess(item);
+        total += weight(item);
+    }
+    drop_excess(carried);
+    total += weight(carried);
+    if (total > client_components || !may_show(client, total)) {
+        const auto strip = [&](server::WireStack& item, std::size_t index) {
+            if (weight(item) <= small_components) return;
+            item.components = {};
+            later.push_back(index);
+            if (!window) client.postponed.insert(static_cast<int>(index));
+        };
+        for (std::size_t i = 0; i < slots.size(); ++i) strip(slots[i], i);
+        strip(carried, slots.size());
+    }
+    out.send(id, wire_.container_content(window, state, slots, carried));
+    return later;
+}
+
+bool Sessions::send_offers(ConnId id, Client& client, std::int32_t window, const VillageProfile& profile, int standing,
+                           unsigned hero, bool regular, net::Outbox& out) {
+    if (!profile.valid()) return true; // nothing a client could show
+    std::size_t total = 0, bare = 0;
+    for (const auto& offer : profile.offers)
+        for (const auto* item : {&offer.buy, &offer.second, &offer.sell}) {
+            const auto bytes = item->components.value_bytes();
+            total += bytes;
+            if (bytes <= small_components) bare += bytes;
+        }
+    // The offers share one packet. When they do not fit, the client sees the
+    // larger stacks without components. The rules still compare them in full.
+    const bool excess = total > client_components;
+    if (!may_show(client, excess ? bare : total)) return false;
+    out.send(id, wire_.merchant_offers(window, profile, standing, [&](const ItemStack& item) {
+        auto shown = stack(item);
+        drop_contradiction(shown);
+        if (excess && weight(shown) > small_components) shown.components = {};
+        return shown;
+    }, hero, regular));
+    return true;
+}
+
+void Sessions::end_turn() {
+    for (auto& [_, client] : clients_) client.turn = {};
+    turn_ = {};
+}
+
+// Removing a player and its tickets cannot be refused. Keep the group in
+// order for a later turn when the queue is full.
+void Sessions::release(DimensionId world, std::vector<CommandBody> group) {
+    releases_.emplace_back(world, std::move(group));
+    settle_releases();
+}
+
+void Sessions::settle_releases() {
+    while (!releases_.empty() && commands_.can_admit(releases_.front().second.size())) {
+        for (auto& body : releases_.front().second) (void)commands_.admit(std::move(body), releases_.front().first);
+        releases_.pop_front();
+    }
+}
+
+// The command queue has no room at all. Undo what the client predicted,
+// as for any other refused input.
+void Sessions::refuse(Player& p, const server::Intent& intent, net::Outbox& out) {
+    auto& client = clients_.at(p.id);
+    if (std::holds_alternative<input::Move>(intent)) client.correction |= avatars();
+    else if (const auto* dig = std::get_if<input::Dig>(&intent)) {
+        if (dig->status >= 0 && dig->status <= 2) client.acknowledgements.push_back(dig->sequence);
+    }
+    else if (const auto* use = std::get_if<input::UseOn>(&intent)) client.acknowledgements.push_back(use->sequence);
+    else if (const auto* item = std::get_if<input::Use>(&intent)) client.acknowledgements.push_back(item->sequence);
+    else if (std::holds_alternative<input::HeldSlot>(intent)) out.send(p.id, wire_.set_held_slot(p.held));
+    if (client.window) client.window->resync = true;
+    else client.resync = true;
+}
+} // namespace circuit::view

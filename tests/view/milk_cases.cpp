@@ -148,6 +148,27 @@ CIRCUIT_TEST("milk posture advances on separate frozen prefixes even without a s
     }
 }
 
+// Both official releases, 40 frozen pairs: only a turn that ends between the
+// uses separates the outcomes, not the time between them. The eyes of a use
+// are the ones the last turn left.
+CIRCUIT_TEST("a turn that ends between two uses decides which posture the second one has") {
+    for (auto version : releases) for (bool first_low : {false, true}) for (bool boundary : {false, true}) {
+        Host h(version, player_rules);
+        const auto id = prepare(h, edge_cow, 16);
+        key(h, true);
+        h.tick();
+        use(h, id, first_low);
+        h.input(h.play("client_tick_end").take());
+        if (boundary) prefix(h);
+        use(h, id, true);
+        h.tick();
+        const auto slots = h.engine->player(player)->slots;
+        const bool stood = boundary && !first_low;
+        require(slots[36] == ItemStack{items::bucket, static_cast<std::uint8_t>(stood ? 15 : 14)} && slots[37] == milk &&
+                (stood ? slots[38].empty() : slots[38] == milk), "one bucket less when the player stood up in between");
+    }
+}
+
 CIRCUIT_TEST("milk rejects retired identities, immature animals, spectators and other species") {
     for (auto version : releases) {
         Host h(version, player_rules);
@@ -215,10 +236,12 @@ CIRCUIT_TEST("milk cancels the entire temporary pose change on queue exhaustion"
         h.queue = CommandQueue(capacity, h.queue.next_admission());
         const auto first = h.queue.admit(SetDayTime{135}).value();
         use(h, id);
-        bool refused = false;
-        try { prefix(h); }
-        catch (const std::overflow_error&) { refused = true; }
-        require(refused && h.queue.drain() == std::vector<Command>{{first, SetDayTime{135}}},
+        // The group does not fit, which ends this connection. Its departure
+        // waits for room as well.
+        prefix(h);
+        h.out.flush();
+        require(h.network.delivered(h.id).kicked == "Too many pending actions" && !h.sessions.find(h.id) &&
+                h.queue.drain() == std::vector<Command>{{first, SetDayTime{135}}},
                 "no key press or use survives a failed group");
     }
 }
@@ -443,13 +466,13 @@ CIRCUIT_TEST("frozen inventory rejects a wrong command binding or incomplete rec
         refuse(commands, group);
         h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::steps, h.out);
         auto wrong = commands;
-        std::get<PlayerUseAnimal>(wrong.front().body).player = {2, 9};
+        contracts::get<PlayerUseAnimal>(wrong.front().body).player = {2, 9};
         refuse(wrong, group);
         wrong = commands;
         ++wrong.front().admission;
         refuse(wrong, group);
         wrong = commands;
-        std::get<PlayerUseAnimal>(wrong.front().body).inspect_hand = false;
+        contracts::get<PlayerUseAnimal>(wrong.front().body).inspect_hand = false;
         refuse(wrong, group);
         wrong.front().body = PlayerFeedAnimal{player, {1}, 0};
         refuse(wrong, group);

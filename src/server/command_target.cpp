@@ -964,6 +964,43 @@ std::expected<std::vector<const CommandPlayer*>, std::string_view> match_player_
     return matches;
 }
 
+std::size_t player_target_size(std::string_view text) {
+    if (!text.starts_with('@') || text.size() < 3 || text[2] != '[') return std::min(text.find(' '), text.size());
+    unsigned depth = 0;
+    char quote = 0;
+    for (std::size_t i = 2; i < text.size(); ++i) {
+        const char c = text[i];
+        if (quote) {
+            if (c == '\\') ++i;
+            else if (c == quote) quote = 0;
+        } else if (c == '"' || c == '\'') quote = c;
+        else if (c == '[' || c == '{') ++depth;
+        else if ((c == ']' || c == '}') && !--depth) return i + 1;
+    }
+    return text.npos;
+}
+
+std::string compact_player_target(std::string_view token) {
+    std::string out;
+    out.reserve(token.size());
+    char quote = 0;
+    for (std::size_t i = 0; i < token.size(); ++i) {
+        const char c = token[i];
+        if (quote) {
+            if (c == '\\' && i + 1 < token.size()) out += token[i++];
+            else if (c == quote) quote = 0;
+        } else if (c == '"' || c == '\'') quote = c;
+        else if (c == ' ') {
+            // A space inside an unquoted word is an error for the parser.
+            constexpr std::string_view marks = "[]{},=";
+            const auto next = token.find_first_not_of(' ', i);
+            if (next == token.npos || marks.contains(token[next]) || (!out.empty() && marks.contains(out.back()))) continue;
+        }
+        out += token[i];
+    }
+    return out;
+}
+
 const CommandPlayer* command_player_named(std::string_view name, std::span<const CommandPlayer> players) {
     if (name.empty() || name.size() > 16) return nullptr;
     const auto lower = [](unsigned char ch) { return ch >= 'A' && ch <= 'Z' ? ch + ('a' - 'A') : ch; };

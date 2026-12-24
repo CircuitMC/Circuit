@@ -128,8 +128,9 @@ bool suffocating(BlockState state) {
 bool in_wall(RuleContext& ctx, const Entity& e, Vec3 eye) {
     const float width = e.zombie_family() ? (e.zombie().baby ? .3f : .6f) :
         e.skeleton_family() || e.kind == EntityKind::creeper ? entity_descriptor(e.kind)->width :
-        e.slime_family() ? ground_body(e).width :
-        e.kind == EntityKind::endermite || e.has_ground_body() ? entity_descriptor(e.kind)->width :
+        e.kind == EntityKind::endermite ? entity_descriptor(e.kind)->width :
+        // Young, small and sized bodies overlap with their own width.
+        e.has_ground_body() ? ground_body(e).width :
         dimensions(*animal_species(e.kind), e.animal().timers.age)->width;
     // Side overlap starts above 1e-7 and the vertical reach ends
     // 4e-7 beyond each face, including for juveniles.

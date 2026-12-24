@@ -516,7 +516,7 @@ void EntityView::display_throw(Observer& observer, Candidate& c, const Entity& e
         const auto& stack = shot.projectile;
         data = wire_.firework_metadata(c.number, {item, stack.count, stack.damage, stack.components},
                                        shot.angled, shot.attached ? owner : std::nullopt);
-    } else data = wire_.item_metadata(c.number, {item, 1, 0, shot.projectile.components});
+    } else data = wire_.item_metadata(c.number, {item, 1, shot.projectile.damage, shot.projectile.components});
     const auto delimiter = packet(wire_, "bundle_delimiter").take();
     out.send(viewer, delimiter);
     out.send(viewer, wire_.spawn_entity(c.number, display_uuid(e), type, e.position, shot.pitch, shot.yaw,

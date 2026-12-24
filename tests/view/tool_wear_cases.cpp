@@ -141,7 +141,7 @@ template<class T>
 T single(const std::vector<Command>& commands) {
     const T* result = nullptr;
     for (const auto& c : commands)
-        if (const auto* value = std::get_if<T>(&c.body)) {
+        if (const auto* value = contracts::get_if<T>(&c.body)) {
             require(!result, "at most one such command");
             result = value;
         }
@@ -250,7 +250,7 @@ CIRCUIT_TEST("tool projection composes numbered keys, offhand swaps, selection a
         t.use();
         const auto commands = t.tick();
         const auto action = single<PlayerUse>(commands);
-        require(std::ranges::count_if(commands, [](const auto& c) { return std::holds_alternative<ContainerClick>(c.body); }) == 4 &&
+        require(std::ranges::count_if(commands, [](const auto& c) { return contracts::holds_alternative<ContainerClick>(c.body); }) == 4 &&
                 action.slot == 37 && streamed(action) && t.slot(37) == tool && t.slot(45) == plain &&
                 t.engine->player(t.player)->cursor.empty(), "projections compose without accepting a stale window");
     }
@@ -352,7 +352,7 @@ CIRCUIT_TEST("a returned plain tool cannot inherit an exhausted tool's exemption
             const auto commands = t.tick();
             std::vector<bool> draws;
             for (const auto& c : commands)
-                if (const auto* use = std::get_if<PlayerUse>(&c.body)) draws.push_back(spared_half(*use));
+                if (const auto* use = contracts::get_if<PlayerUse>(&c.body)) draws.push_back(spared_half(*use));
             require(draws == std::vector<bool>{false, true}, "same draws even when a plain replacement is now equipped");
             ++tool.damage;
             require(t.slot() == (remaining == 1 ? ItemStack{items::shears, 1, 1} : tool),
@@ -373,7 +373,7 @@ CIRCUIT_TEST("a harmless use at the last durability point leaves the next exempt
         t.use();
         std::vector<bool> spared;
         for (const auto& c : t.tick())
-            if (const auto* use = std::get_if<PlayerUse>(&c.body)) spared.push_back(spared_half(*use));
+            if (const auto* use = contracts::get_if<PlayerUse>(&c.body)) spared.push_back(spared_half(*use));
         require(spared == std::vector<bool>{false, true} && t.slot() == tool &&
                 t.engine->block(world, target) != pumpkin(bundle), "stone did not consume the shears before carving");
     }
@@ -423,11 +423,10 @@ CIRCUIT_TEST("tool wear follows only admitted swaps and forgets them when a conn
         t.use();
         t.take();
         t.dig(6);
-        bool full = false;
-        try { t.take(); } catch (const std::overflow_error&) { full = true; }
+        t.take();
         const auto commands = t.queue.drain();
-        require(full && commands.size() == 2 && t.queue.next_admission() == first + 2, "no admission for the second swap");
-        require(std::holds_alternative<SwapHands>(commands.front().body) && streamed(single<PlayerUse>(commands)),
+        require(t.sessions.find(t.id) && commands.size() == 2 && t.queue.next_admission() == first + 2, "no admission for the second swap");
+        require(contracts::holds_alternative<SwapHands>(commands.front().body) && streamed(single<PlayerUse>(commands)),
                 "overflow preserves the previously admitted hand and outcome");
         t.engine->advance(commands);
         require(t.engine->player({3, 4}).value().slots[36] == stack && t.engine->block(world, target) != pumpkin(bundle),
@@ -490,7 +489,7 @@ CIRCUIT_TEST("tool wear recovers the committed tool after a rejected menu action
         t.network.receive(t.id, t.play("container_click").varint(1).varint(0).i16(0).i8(0).varint(0)
                                 .varint(0).u8(0).take());
         const auto commands = t.tick({place(box, blocks::chest())});
-        const auto click = std::ranges::find_if(commands, [](const auto& c) { return std::holds_alternative<ContainerClick>(c.body); });
+        const auto click = std::ranges::find_if(commands, [](const auto& c) { return contracts::holds_alternative<ContainerClick>(c.body); });
         require(click != commands.end() && std::ranges::any_of(t.engine->events(), [&](const auto& event) {
             return event.kind == TraceKind::command_rejected && event.a == click->admission;
         }), "no container at application");
@@ -516,7 +515,7 @@ CIRCUIT_TEST("tool wear uses the selected tool for instant mining and only a com
         t.dig(1);
         t.dig(0, {0, 0, 20});
         const auto no_break = [](const auto& commands) {
-            return std::ranges::none_of(commands, [](const auto& c) { return std::holds_alternative<PlayerBreak>(c.body); });
+            return std::ranges::none_of(commands, [](const auto& c) { return contracts::holds_alternative<PlayerBreak>(c.body); });
         };
         require(no_break(t.tick()) && t.slot(44) == pick, "abort and out-of-reach do not mine");
         t.dig(0);
@@ -551,7 +550,7 @@ CIRCUIT_TEST("tool wear and mining speed follow the same hand across uncommitted
         t.dig(6);
         t.dig(0);
         const auto slow = t.tick();
-        require(std::ranges::none_of(slow, [](const auto& c) { return std::holds_alternative<PlayerBreak>(c.body); }) &&
+        require(std::ranges::none_of(slow, [](const auto& c) { return contracts::holds_alternative<PlayerBreak>(c.body); }) &&
                 t.slot() == plain && t.slot(45) == fast && t.engine->block(world, target) == state,
                 "the newly plain shovel cannot borrow the old efficiency");
         t.dig(1);
@@ -574,7 +573,7 @@ CIRCUIT_TEST("tool wear and mining speed follow the same hand across uncommitted
         t.click(36, 1, 2);
         t.dig(0);
         const auto slow_click = t.tick();
-        require(std::ranges::none_of(slow_click, [](const auto& c) { return std::holds_alternative<PlayerBreak>(c.body); }) &&
+        require(std::ranges::none_of(slow_click, [](const auto& c) { return contracts::holds_alternative<PlayerBreak>(c.body); }) &&
                 t.slot() == plain && t.slot(37) == fast && t.engine->block(world, target) == state,
                 "a numbered key cannot lend efficiency to the new plain tool");
         t.dig(1);
@@ -652,7 +651,7 @@ CIRCUIT_TEST("tool wear records one decision per admitted action and repeats und
             require(commands.size() == 64, "all controls in one prefix");
             std::vector<bool> flags;
             for (const auto& c : commands) {
-                const auto& use = std::get<PlayerUse>(c.body);
+                const auto& use = contracts::get<PlayerUse>(c.body);
                 const auto stream = Rng::derive_seed({seed, 1, 5, c.admission});
                 require(streamed(use) && use.wear_stream == stream, "admission-specific recorded draw");
                 const auto draw = static_cast<float>(Rng(stream).next() >> 40) * 0x1p-24f;
@@ -689,10 +688,10 @@ CIRCUIT_TEST("survival wear follows the tool at execution even when an earlier c
             const auto commands = t.tick(removed ? std::vector<CommandBody>{place(chest, blocks::chest())}
                                                  : std::vector<CommandBody>{});
             const auto click = std::ranges::find_if(commands, [](const auto& c) {
-                return std::holds_alternative<ContainerClick>(c.body);
+                return contracts::holds_alternative<ContainerClick>(c.body);
             });
             const auto use = std::ranges::find_if(commands, [](const auto& c) {
-                return std::holds_alternative<PlayerUse>(c.body);
+                return contracts::holds_alternative<PlayerUse>(c.body);
             });
             require(click < use && use != commands.end(), "one prefix, key before carving");
             const auto committed = [&](auto it, TraceKind kind) {
@@ -702,7 +701,7 @@ CIRCUIT_TEST("survival wear follows the tool at execution even when an earlier c
             };
             require(committed(click, removed ? TraceKind::command_rejected : TraceKind::command_applied) &&
                     committed(use, TraceKind::command_applied), "the carving succeeds regardless of the click verdict");
-            const auto& hit = std::get<PlayerUse>(use->body);
+            const auto& hit = contracts::get<PlayerUse>(use->body);
             require(streamed(hit) && hit.wear_stream == Rng::derive_seed({0, 1, 5, use->admission}),
                     "record the exact seed, never the prediction");
             require(t.slot() == (removed ? tool : ItemStack{items::shears, 1, 1}), "charge only the actual plain hand");
@@ -774,7 +773,7 @@ CIRCUIT_TEST("the exact twenty-four-bit draw is charged at equality and spared j
             const auto commands = t.tick();
             const auto use = single<PlayerUse>(commands);
             const auto& key = *std::ranges::find_if(commands, [](const auto& c) {
-                return std::holds_alternative<PlayerUse>(c.body);
+                return contracts::holds_alternative<PlayerUse>(c.body);
             });
             if (!i) admission = key.admission;
             require(admission == key.admission && streamed(use) &&
@@ -838,7 +837,7 @@ CIRCUIT_TEST("same-tick instant mining keeps only a surviving shovel across clos
                 const auto commands = t.tick();
                 int count = 0;
                 for (const auto& c : commands) {
-                    const auto* hit = std::get_if<PlayerBreak>(&c.body);
+                    const auto* hit = contracts::get_if<PlayerBreak>(&c.body);
                     if (!hit) continue;
                     require(streamed(*hit) && hit->wear_stream == Rng::derive_seed({0, 1, 5, c.admission}),
                             "each completed break records its own stream");

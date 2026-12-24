@@ -28,7 +28,11 @@ struct VillageFrame {
     }
     explicit VillageFrame(const VersionBundle& version) : bundle(version) {
         add("lab:center", {7,5,7}, {port({6,2,3},0,"lab:road")}, false);
-        add("lab:road", {9,4,3}, {port({0,1,1},2,"minecraft:empty"),port({8,3,1},0,"lab:house")}, true);
+        // Only the low end answers the town centre. A draw could turn a road
+        // whose two ends have one name.
+        auto exit = port({8,3,1},0,"lab:house");
+        exit.name = "lab:exit";
+        add("lab:road", {9,4,3}, {port({0,1,1},2,"minecraft:empty"),exit}, true);
         add("lab:house", {5,4,3}, {port({0,2,1},2,"minecraft:empty"),port({2,0,1},4,"lab:roof",0)}, false);
         add("lab:roof", {1,7,1}, {port({0,0,0},5,"minecraft:empty",0)}, false);
         root.pool = catalog.pools.at("lab:center");

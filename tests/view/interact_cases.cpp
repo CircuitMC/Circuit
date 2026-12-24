@@ -127,7 +127,7 @@ CIRCUIT_TEST("entity interaction attack flag does not replace the effective play
             h.sessions.process(h.network, h.out, *h.engine);
             const auto commands = h.queue.drain();
             require(commands.size() == 1 && !h.sessions.find(h.id)->sneaking, "a single attack, no pose update");
-            return std::get<PlayerAttack>(commands.front().body);
+            return contracts::get<PlayerAttack>(commands.front().body);
         };
         const auto hit = strike(false);
         require(hit == strike(true) && hit.player == player && hit.target == other && hit.shield_slot == 45 &&

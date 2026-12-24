@@ -764,7 +764,7 @@ public:
         bool pumpkin{true}, swimming{}, armor_present{}, covered{};
         std::uint8_t face{}, peek{}, color{16};
         std::int32_t invulnerable_ticks{}, phantom_size{}, beam_target{}, tongue_target{};
-        std::optional<contracts::BlockPos> heart;
+        std::optional<contracts::BlockPos> heart{};
         bool frozen{}, awake{}, crumbling{};
         contracts::wildlife::Data wildlife{};
         std::array<std::int32_t,3> heads{};
@@ -862,7 +862,10 @@ public:
                                     std::span<const protocol::nbt::Tag* const> tooltips = {}) const;
 
     // Parses a serverbound play packet; nullopt for packets the server ignores.
-    std::expected<std::optional<Intent>, protocol::CodecError> parse_play(std::int32_t id, protocol::Reader& r) const;
+    // `work` limits the cost of the item components in a packet, see
+    // ComponentCodec::read. Stacks beyond it are refused like invalid ones.
+    std::expected<std::optional<Intent>, protocol::CodecError> parse_play(std::int32_t id, protocol::Reader& r,
+                                                                          std::size_t* work = nullptr) const;
 
 private:
     struct Ids;

@@ -210,6 +210,11 @@ constexpr std::int32_t scheduled_functions_format = 294;
 constexpr std::int32_t command_tags_format = 295;
 constexpr std::int32_t cloud_format = 148;
 
+// Records that several living species keep in one common form, each behind
+// its own marker. A marker is valid only beside a species that can carry it.
+enum class SharedRecord : std::uint8_t { attacker, name, effects, undead_effects, undead_traits, ground_roam };
+constexpr std::size_t shared_records = 6;
+
 // Version gates use the base beneath the optional markers.
 // Migration proofs must match the outermost version.
 struct CheckpointFormat {
@@ -586,6 +591,8 @@ struct CheckpointFormat {
         if (sparse_sequences) return sparse_sequence_format;
         return rotations ? rotation_format : base;
     }
+    // Whether a marked species can carry the record (species_markers.cpp).
+    [[nodiscard]] bool hosts(SharedRecord record) const noexcept;
     [[nodiscard]] bool valid() const {
         if ((arrow_ammo || crossbows || arrow_origins) && !player_arrows) return false;
         if (wild && !mobile_cows && !walking_flock && !pigs) return false;
@@ -598,10 +605,11 @@ struct CheckpointFormat {
         if ((attached_rockets && !rockets) || (gliding && !player_motion)) return false;
         if (fish_activity && !fish) return false;
         if (mob_spawners && !spawners) return false;
-        if (undead_traits && !zombies && !drowned && !skeletons && !husks_and_wither_skeletons && !piglins) return false;
-        if (undead_effects && !zombies && !drowned && !skeletons && !husks_and_wither_skeletons) return false;
-        if (animal_attacker && !animals && !endermites && !fish && !creepers && !spiders && !silverfish && !iron_golems && !slimes && !endermen && !wardens) return false;
-        if ((animal_names || splash_effects) && !animals && !endermites && !piglins && !fish && !creepers && !spiders && !silverfish && !iron_golems && !slimes && !endermen && !wardens) return false;
+        if (undead_traits && !hosts(SharedRecord::undead_traits)) return false;
+        if (undead_effects && !hosts(SharedRecord::undead_effects)) return false;
+        if (animal_attacker && !hosts(SharedRecord::attacker)) return false;
+        if (animal_names && !hosts(SharedRecord::name)) return false;
+        if (splash_effects && !hosts(SharedRecord::effects)) return false;
         if (farm_variants && !animals) return false;
         if (chicken_data && !chicken_activity) return false;
         if (snow_contact && !animals) return false;
@@ -627,8 +635,7 @@ struct CheckpointFormat {
         if (launch_data && !arrow_origins && !rockets) return false;
         if (vertical_motion && !player_motion) return false;
         if (mob_arrows && !arrow_origins) return false;
-        if (ground_roams && !(endermites || zombies || drowned || piglins || skeletons || husks_and_wither_skeletons || creepers || spiders || silverfish || iron_golems))
-            return false;
+        if (ground_roams && !hosts(SharedRecord::ground_roam)) return false;
         if (cart_loot && !minecarts && !boat_hulls) return false;
         if (cart_devices && !minecarts) return false;
         if ((criteria || teams) && !scoreboard) return false;

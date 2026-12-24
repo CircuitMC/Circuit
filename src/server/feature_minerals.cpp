@@ -25,6 +25,9 @@ Replacement replacement(const Compiler& c, const Json& entry) {
     if (entry.kind() != Kind::object || entry.members().size() != 2) unsupported("deposit target");
     Replacement result;
     result.output = c.state(field(entry, "state"));
+    // No feature of either release deposits a fluid, and nothing here records
+    // whether one would flow. A spring places fluids.
+    if (c.plan.materials[result.output].fluid()) unsupported("deposit of a fluid");
     const auto& target = field(entry, "target");
     const auto& type = text(target, "predicate_type");
     auto size = target.members().size();

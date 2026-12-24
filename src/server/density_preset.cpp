@@ -429,7 +429,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
         // projection still sees the unpainted and uncarved density field.
         const bool direct = !sea.local && !ores && trees.empty() && !decoration.pending(0, 11) &&
                             sea.level == bundle.world.min_y;
-        const bool staged = structures && (!direct || has_ground_structure(packs));
+        const bool staged = structures && (!direct || needs_structure_stages(packs));
         StructureFloor floor;
         if (staged) floor = structure_floor(*graph, noise_shape, sea.level, aquifer);
         if (direct || staged) {
@@ -465,7 +465,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
             deposits.clear();
         }
         auto ground = Terrain::create(bundle, seed, materials, std::move(substrate), biomes.field,
-                                      sea.level, decoration.builtin ? Materials::natural : Materials::layered,
+                                      sea.level, Materials::natural,
                                       std::move(decoration.weather), std::move(decoration.populations),
                                       biomes.initial_spawn_chunk, std::move(survey));
         if (!ground) return ground;
@@ -492,10 +492,11 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
         }
         // Each decoration stage sees all previous features and structures.
         // A structure scheduled at this stage precedes its placed features.
+        const auto bare = features::undecorated(*ground);
         const auto apply = [&](unsigned first, unsigned last) {
             const auto run = [&](unsigned a, unsigned b) {
                 if (decoration.pending(a, b))
-                    *ground = features::decorate(bundle, packs, *ground, biomes, decoration.extra, a, b, seed);
+                    *ground = features::decorate(bundle, packs, *ground, bare, biomes, decoration.extra, a, b, seed);
             };
             for (unsigned step = first; step < last; ++step) if (phases.before[step]) {
                 run(first, step);

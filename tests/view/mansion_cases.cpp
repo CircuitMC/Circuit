@@ -69,7 +69,7 @@ void inspect_estate(const VersionBundle& bundle,const data::DataPacks* archive) 
     const auto& world=*terrain;
     const auto program=world->structures();
     const auto west=program->column({3,-2},ship_sample::empty).value();
-    const auto resumed=program->resume({},west.origins.at({}),ship_sample::empty).value();
+    const auto resumed=ship_sample::resume(*program, {}, west.origins.at({})).value();
     const auto& rooms=resumed.index.start("lab:frame")->pieces;
     require(rooms.size()==484 && rooms[0].box.low==BlockPos{-4,95,-8} && rooms[0].id=="minecraft:wmp" &&
             rooms[390].box.low==BlockPos{41,103,17} && rooms[390].box.high==BlockPos{55,124,23},

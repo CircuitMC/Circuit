@@ -256,7 +256,8 @@ void StrictWorld::restore(const WorldDump& state) {
     if (state.spawn_water_ambient && !extended_players) invalid("water ambient spawning requires v15");
     if (state.default_game_mode && (!extended_players || *state.default_game_mode > 3)) invalid("default game mode");
     if (state.end_fight && (!extended_players || !state.end_fight->valid())) invalid("End fight");
-    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id), extended_players, extended_players)) invalid("player avatar");
+    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id), extended_players, extended_players,
+                                 extended_players)) invalid("player avatar");
     if (!extended_players)
         for (const auto& row : state.players)
             if (row.avatar && !row.avatar->labels.values().empty()) invalid("command tags require v15");

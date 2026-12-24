@@ -57,6 +57,17 @@ struct Field {
                 strict->persistence() == oracle->persistence(), "same motion, combat, drops and column writes");
         return state;
     }
+    // A command outside its contract is refused before the tick begins.
+    bool refuses(CommandBody body) {
+        const auto actions = admit({std::move(body)});
+        for (auto* engine : {strict.get(), oracle.get()}) {
+            const auto before = engine->dump();
+            bool refused{};
+            try { engine->advance(actions); } catch (const std::invalid_argument&) { refused = true; }
+            if (!refused || engine->dump() != before) return false;
+        }
+        return true;
+    }
     static Entity& add(WorldDump& state, Vec3 at = feet) {
         auto& e = state.level(level).entities.emplace_back(EntityKind::creeper);
         e.position = at;
@@ -1218,7 +1229,13 @@ CIRCUIT_TEST("snow columns respond to head writes but command-placed skulls rema
             const auto pumpkin = structure_part(field, name);
             const auto ready = field.step({place(foot, snow), place(row, snow)});
             const auto built = field.step({place(head, pumpkin)});
-            const auto events = field.strict->events();
+            // Without the command's own number, which differs in a replay.
+            const auto applied = [&] {
+                auto events = field.strict->events();
+                for (auto& e : events) if (e.kind == TraceKind::command_applied) e.a = 0;
+                return events;
+            };
+            const auto events = applied();
             const auto receipt = std::ranges::find(events, TraceKind::snow_golem_built, &TraceRecord::kind);
             require(receipt != events.end() && receipt - events.begin() >= 6 &&
                     golem_assembly({&receipt[-6], 7}) && !receipt->b && !receipt->c,
@@ -1229,7 +1246,7 @@ CIRCUIT_TEST("snow columns respond to head writes but command-placed skulls rema
                     state_at(built, head).is_air() && state_at(built, row).is_air() && state_at(built, foot).is_air(),
                     "spawn at base, no iron golem flag and no drops");
             field.open(ready);
-            require(field.step({place(head, pumpkin)}) == built && field.strict->events() == events,
+            require(field.step({place(head, pumpkin)}) == built && applied() == events,
                     "replay of construction preserves ordering");
         }
         const auto pumpkin = structure_part(field, "carved_pumpkin");
@@ -2346,8 +2363,10 @@ CIRCUIT_TEST("ground mob deaths need birth capacity only when loot or player cre
         const bool killed = !credit || space;
         require(target != actors.end() && target->mob().health == (killed ? 0.f : 2.f) &&
                 target->mob().hurt_time == (killed ? 9 : 0), "only a required birth can refuse the wound");
-        require(after.next_entity_id == before + static_cast<unsigned>(credit && space) &&
-                actors.size() == (credit && space ? 3u : 2u), "exact experience count without a phantom identity");
+        // Five points leave as orbs of three, one and one.
+        const unsigned orbs = credit && space ? 3 : 0;
+        require(after.next_entity_id == before + orbs &&
+                actors.size() == 2u + orbs, "exact experience count without a phantom identity");
         require(of_kind(field.strict->events(), TraceKind::mob_melee_source).size() == static_cast<unsigned>(killed),
                 "no partial receipt on a refused kill");
     }
@@ -2635,8 +2654,7 @@ CIRCUIT_TEST("airborne summons allocate a seeded body and preserve an explicit z
                 !actor.mob().airborne().power, "seed exactly once after admission");
         field.open(first);
         request.ghast_power = ghast ? 9 : 1;
-        require(field.step({request}).next_entity_id == first.next_entity_id,
-                "out-of-range or wrong-species power cannot consume an identity");
+        require(field.refuses(request), "out-of-range or wrong-species power cannot consume an identity");
         request.ghast_power = 0;
         request.natural = true;
         request.no_ai = request.no_gravity = request.persistent = false;
@@ -2663,7 +2681,7 @@ CIRCUIT_TEST("spider summons retain explicit state and prepare attributes only f
                 e.spider().tags.values().size() == 1 && !e.spider().follow_bonus, "explicit compound");
         field.open(state);
         request.natural = true;
-        require(field.step({request}).overworld().entities.size() == 1, "do not mix defaults and explicit fields");
+        require(field.refuses(request), "do not mix defaults and explicit fields");
         request.no_ai = request.no_gravity = request.silent = false;
         request.tags.clear();
         request.position.x += 2;

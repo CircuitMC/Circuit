@@ -15,8 +15,5 @@
   "note": "Both versions matched the complete player, chest and hopper window program in two isolated runs. This covers sampled slot and cursor contents for dragging, offhand swaps, throws, pickup, closing a window, equipping a helmet and moving items between chest halves. The program does not compare state IDs, intermediate packets or other menu types.",
   "packages": [
     "VIEW1"
-  ],
-  "deviations": [
-    "During a concurrent build, one Java 1.21.4 run differed at all three throw snapshots. A Java 1.21.8 run differed at one cursor snapshot during a drag. Neither mismatch has a confirmed cause."
   ]
 }

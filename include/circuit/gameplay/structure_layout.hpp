@@ -55,8 +55,20 @@ public:
     using ChunkPos = contracts::ChunkPos;
     // Generator quart coordinates, before the fuzzy presentation zoom.
     using BiomeAt = std::function<std::string_view(std::int32_t, std::int32_t, std::int32_t)>;
+    // How a world places concentric rings. A flat world always uses seed
+    // zero. A source with one fixed biome draws the site from the search
+    // square directly, instead of sampling the biomes in it.
+    struct Rings {
+        std::optional<std::uint64_t> seed{};
+        bool fixed_biome{};
+    };
     static std::expected<Handle, std::string> compile(std::uint64_t seed, contracts::DimensionId dimension,
-                                                     std::vector<StructureSet> sets, const BiomeAt& source);
+                                                     std::vector<StructureSet> sets, const BiomeAt& source,
+                                                     const Rings& rings);
+    static std::expected<Handle, std::string> compile(std::uint64_t seed, contracts::DimensionId dimension,
+                                                     std::vector<StructureSet> sets, const BiomeAt& source) {
+        return compile(seed, dimension, std::move(sets), source, Rings{});
+    }
     [[nodiscard]] std::span<const StructureSet> sets() const noexcept { return sets_; }
     [[nodiscard]] std::uint64_t seed() const noexcept { return seed_; }
     [[nodiscard]] contracts::DimensionId dimension() const noexcept { return dimension_; }

@@ -1,0 +1,18 @@
+circuit-trace 2
+title Levels of the start ticket as spawnChunkRadius falls and rises
+game-version 1.21.8
+source circuit_reference
+harness -
+mechanisms chunk_tickets
+gamerule spawnChunkRadius 2
+area 0 0 0 15 10 15
+ticks 120
+random-tick-speed 0
+changes none
+chunks observed
+load none
+observe -12 -12 12 12
+
+at 10 command gamerule spawnChunkRadius 1
+at 50 command gamerule spawnChunkRadius 2
+at 90 command gamerule spawnChunkRadius 0

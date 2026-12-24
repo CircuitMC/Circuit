@@ -3093,8 +3093,8 @@ private:
                     target_id = key;
                 }
             } else if (gameplay::block_ticks_scheduled(*state) ||
-                       (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
-                        (gameplay::catalyst::block(*state) || gameplay::vibration::sensor(*state) || gameplay::vibration::shrieker(*state))))
+                       gameplay::valid_tick_target(bundle_, contracts::TickList::block,
+                                                   {pos, BlockType::other, 0, 0, 0, gameplay::registry_tick_target(*state)}))
                 type = BlockType::other;
         }
         if (!type) {
@@ -3406,7 +3406,7 @@ private:
                     const auto& record = carrier ? *carrier : e;
                     auto marker = locator::read(record, bundle_.protocol, false);
                     if (!marker) {
-                        unsupported("invalid locator on " + id);
+                        unsupported("entity " + id);
                         continue;
                     }
                     if (auto animal = read_animal(content_, marker->body(record), body)) {

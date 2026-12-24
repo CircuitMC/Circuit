@@ -2350,7 +2350,7 @@ CIRCUIT_TEST("native happy ghasts keep four ordered seats, flight state and a re
     a.flight_delay = 0;
     for (std::size_t i = 0; i < a.riders.size(); ++i) {
         auto& p = cp.state.players.emplace_back();
-        p.player = a.riders[i] = PlayerKey{8, i + 1};
+        p.player = a.riders[i] = PlayerKey{9, i + 1};
         auto& avatar = p.avatar.emplace();
         avatar.vehicle = e.id;
         avatar.position = riding::seat(e);

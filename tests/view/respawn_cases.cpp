@@ -150,11 +150,11 @@ void check_log(const app::Config& c, const server::ServerData& data, const World
     std::vector<Vec3> recorded;
     for (const auto& tick : saved.inputs) {
         for (const auto& command : tick.commands) {
-            if (const auto* p = std::get_if<PlayerPresence>(&command.body); first && p && p->present && p->player == alice) {
+            if (const auto* p = contracts::get_if<PlayerPresence>(&command.body); first && p && p->present && p->player == alice) {
                 require(p->position == *first, "the initial placement is logged");
                 first.reset();
             }
-            if (const auto* p = std::get_if<PlayerRespawn>(&command.body); p && p->player == alice)
+            if (const auto* p = contracts::get_if<PlayerRespawn>(&command.body); p && p->player == alice)
                 recorded.push_back(p->position);
         }
     }

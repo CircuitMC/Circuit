@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../support/ship_pack.hpp"
 #include "../support/jigsaw_socket.hpp"
 #include "../oracle/oracle_engine.hpp"
 #include <circuit/runtime/strict.hpp>
@@ -43,7 +44,7 @@ Checkpoint pristine(const VersionBundle& bundle, const StructureProgram& recipe)
     return c;
 }
 
-CIRCUIT_TEST("dry and flooded superflat monuments retain their substrate at the elder spawn") {
+CIRCUIT_TEST("superflat monuments retain their substrate at the elder spawn and refuse flooded layers") {
     using namespace circuit::gameplay;
     const auto unseen=[](ChunkPos) -> std::optional<ColumnStructures> { return {}; };
     for (auto id : {"java-1.21.4","java-1.21.8"}) {
@@ -60,16 +61,22 @@ CIRCUIT_TEST("dry and flooded superflat monuments retain their substrate at the 
         pack.save();
         const auto data=jigsaw::load(bundle,pack);
         const std::vector<std::string> sets{"lab:frame"};
-        for (bool water : {false,true}) {
-            FlatLayers layers{{"minecraft:stone",96}};
-            if (water) layers.push_back({"minecraft:water",31});
+        const FlatLayers layers{{"minecraft:stone",96}};
+        // Flat layers hold no fluid (docs/SERVER.md), so there is no flooded
+        // source for a monument to keep.
+        auto flooded=layers;
+        flooded.push_back({"minecraft:water",31});
+        require(!expand_flat_layers(bundle,flooded) &&
+                !server::flat_structure_program(bundle,jigsaw::seed,data,"minecraft:plains",63,sets,flooded),
+                "flooded layers are not a flat world");
+        {
             const auto profile=server::flat_structure_program(bundle,jigsaw::seed,data,"minecraft:plains",
-                                                              water?63:32,sets,layers).value();
+                                                              32,sets,layers).value();
             constexpr ChunkPos roof{-1,-1};
             constexpr BlockPos guard{-1,53,-1};
             auto edit=profile->column(roof,unseen).value();
             require(edit.accepts(bundle,primary,roof) && edit.elders==std::vector<BlockPos>{guard} &&
-                    (water ? edit.writes.at(guard).is(BlockType::water) : edit.writes.at(guard).is_air()),
+                    edit.writes.at(guard).is_air(),
                     "one elder with original medium");
             edit.elders.push_back(guard);
             require(!edit.accepts(bundle,primary,roof),"duplicate elder rejected");
@@ -100,7 +107,7 @@ CIRCUIT_TEST("shallow flat deserts clip buried devices and an edge-first load ke
             const auto profile=server::flat_structure_program(bundle,0,data,"minecraft:desert",height-64,sets,layers).value();
             const auto edge=profile->column(other,unseen).value();
             const auto root=profile->column(start,unseen).value();
-            const auto back=profile->resume(start,edge.origins.at(start),unseen).value();
+            const auto back=ship_sample::resume(*profile, start, edge.origins.at(start)).value();
             require(root.writes==back.writes && root.objects==back.objects && root.index==back.index,
                     "the ground survey is independent of first arrival");
             unsigned chests=0,sand=0;

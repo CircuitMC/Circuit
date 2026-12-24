@@ -269,10 +269,11 @@ void Wire::write_particles(Writer& w, std::span<const gameplay::effects::Particl
 }
 void Wire::write_name(Writer& w, const contracts::ComponentPatch* name, std::optional<bool> visible) const {
     if (name) {
-        if (!name->empty() && (name->protocol() != protocol() || !gameplay::AnimalName::valid_text(*name)))
-            throw std::invalid_argument("invalid entity display name");
-        w.u8(2).varint(6).boolean(!name->empty());
-        if (!name->empty()) w.raw(name->added().front().value);
+        if (!name->empty() && name->protocol() != protocol()) throw std::invalid_argument("invalid entity display name");
+        // A text that no client could decode is not shown.
+        const bool shown = !name->empty() && gameplay::AnimalName::valid_text(*name);
+        w.u8(2).varint(6).boolean(shown);
+        if (shown) w.raw(name->added().front().value);
     }
     if (visible) w.u8(3).varint(8).boolean(*visible);
 }

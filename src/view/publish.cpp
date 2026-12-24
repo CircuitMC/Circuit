@@ -901,7 +901,7 @@ void Sessions::initial_inventory(const Player& p, Client& c, const gameplay::Pla
     c.first_vitals = true;
     std::vector<server::WireStack> slots;
     for (const auto& item : c.items) slots.push_back(stack(item));
-    out.send(p.id, wire_.container_content(0, ++c.state, slots, stack(inventory.cursor)));
+    send_contents(p.id, c, 0, ++c.state, std::move(slots), stack(inventory.cursor), out);
 }
 
 void Sessions::first_vitals(const Player& p, Client& c, const gameplay::PlayerInventory& inventory,
@@ -925,7 +925,7 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
         if (c.avatar && c.avatar->fruit) continue;
         const bool orb = std::exchange(c.collected_orb, false);
         if (!c.window && !c.resync && !c.experience && !c.health_after_slots &&
-            !c.refresh_hands && c.hidden_slots.empty() && c.dirty.empty() && c.predictions.empty()) continue;
+            !c.refresh_hands && c.hidden_slots.empty() && c.postponed.empty() && c.dirty.empty() && c.predictions.empty()) continue;
         const auto current = inventory_at(engine, players_.at(id).key());
         const gameplay::PlayerInventory empty{};
         const auto& inventory = current ? *current : empty;
@@ -960,7 +960,8 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
             ItemStack then{static_cast<std::uint16_t>(packed >> 8), static_cast<std::uint8_t>(packed),
                            static_cast<std::uint16_t>(packed >> 24)};
             if (then.item == inventory.slots[slot].item) then.components = inventory.slots[slot].components;
-            out.send(id, wire_.player_inventory(number, stack(then)));
+            out.send(id, wire_.player_inventory(number, observed_stack(stack(then))));
+            if (then.components.value_bytes() > observed_components) c.postponed.insert(slot);
         }
         c.returned.clear();
         const auto next = [&] { c.state = (c.state + 1) & 32767; return c.state; };
@@ -968,21 +969,24 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
             std::vector<server::WireStack> slots;
             slots.reserve(player_slots);
             for (const auto& item : c.items) slots.push_back(stack(item));
-            out.send(id, wire_.container_content(0, next(), slots, stack(inventory.cursor)));
+            send_contents(id, c, 0, next(), std::move(slots), stack(inventory.cursor), out);
         }
         if (!c.window && inventory.merchant.read().open())
             open_merchant(players_.at(id), c, inventory, engine, out);
         if (c.window) sync_window(players_.at(id), c, inventory, engine, out);
         else if (!c.resync) {
+            // Large stacks held back by an earlier turn. A later value replaces them.
+            auto held = std::exchange(c.postponed, {});
             // Each changed crafting input advances the result state id,
             // even if the result matches the prediction or is unchanged.
             for (std::size_t i = 0; i < c.grid_resends; ++i)
-                out.send(id, wire_.container_slot(0, next(), 0, stack(c.items[0])));
+                if (!send_slot(id, c, 0, next(), 0, stack(c.items[0]), out)) c.postponed.insert(0);
             for (const auto& [slot, previous] : c.hidden_slots) {
                 if (previous != c.items[slot]) c.dirty.insert(slot);
                 else c.dirty.erase(slot);
             }
             c.hidden_slots.clear();
+            c.dirty.merge(held);
             for (const auto& [slot, _] : c.predictions) c.dirty.insert(slot);
             if (c.grid_resends) c.dirty.erase(0);
             for (auto slot : c.dirty) {
@@ -996,8 +1000,7 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
                     continue;
                 const auto prediction = c.predictions.find(slot);
                 if (prediction != c.predictions.end() && prediction->second == correct) continue;
-                if (slot == player_slots) out.send(id, wire_.cursor_item(correct));
-                else out.send(id, wire_.container_slot(0, next(), static_cast<std::int16_t>(slot), correct));
+                if (!send_slot(id, c, 0, slot == player_slots ? 0 : next(), slot, correct, out)) c.postponed.insert(slot);
             }
         }
         if (std::exchange(c.transfer_slot, false)) {
@@ -1170,6 +1173,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         publish_messages(commands, out);
     }
     if (advanced) {
+        payload_ = 0;
         // Keep this watermark across frozen publishes. A prefix can move
         // out of the queue without becoming visible in the read engine.
         settled_admission_ = commands_.next_admission();
@@ -1247,6 +1251,15 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         a.glide_replies.clear();
     };
     view_.publish(engine, out, [&](const auto& batch) {
+        // An editor opens, and a sign sounds, while the use runs. The tile
+        // follows with the block changes at the end of the tick.
+        if (advanced && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
+            const auto& events = engine.events();
+            for (std::size_t i = prefix_ ? prefix_->records : 0;
+                 i < events.size() && events[i].key.phase == Phase::commands; ++i)
+                if (events[i].kind == TraceKind::sign_open || events[i].kind == TraceKind::sign_action)
+                    play_sign(events[i], out);
+        }
         blocks(engine, out, batch, pistons, cages, buckets);
         participants(batch, out);
     }, [&] {
@@ -1467,6 +1480,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (avatars()) avatar_finish(players_.at(id), out);
     }
     late_replies(out);
+    end_turn();
 }
 
 } // namespace circuit::view

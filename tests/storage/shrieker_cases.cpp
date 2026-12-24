@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/storage/columns.hpp"
 #include "../support/check.hpp"
+#include "format_records.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/vibration.hpp>
 #include <circuit/storage/world_directory.hpp>
@@ -29,7 +30,7 @@ CIRCUIT_TEST("marker 175 binds shrieker state and player warnings") {
         auto& be = column.block_entities.emplace_back(at, BlockEntity{}).second;
         be.kind = BlockType::other;
         const auto prior = encode_column(column, 55);
-        require(prior.at(11) != std::byte{172} && decode_column(prior, key, 55) == column, "opaque prior form");
+        require(prior.at(11) != std::byte{172} && decode_column(prior, key, 55) == circuit::test::column_payload(column), "opaque prior form");
         vibration::Shrieker listener{.warning = 3};
         auto& player = image.state.players.emplace_back();
         player.player = {811, 3};
@@ -49,7 +50,7 @@ CIRCUIT_TEST("marker 175 binds shrieker state and player warnings") {
             }
             be.shrieker = vibration::ShriekerRecord(listener);
             auto bytes = encode_column(column, 55);
-            require(bytes.at(11) == std::byte{175} && decode_column(bytes, key, 55) == column,
+            require(bytes.at(11) == std::byte{175} && decode_column(bytes, key, 55) == circuit::test::column_payload(column),
                     "idle, selected and travelling records");
             bytes.at(11) = std::byte{174};
             require(!decode_column(bytes, key, 55), "marker required");

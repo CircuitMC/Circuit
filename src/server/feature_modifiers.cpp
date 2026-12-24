@@ -14,8 +14,10 @@ Surface heightmap(const Json& data) {
     const auto& name = text(data, "heightmap");
     if (name == "MOTION_BLOCKING") return Surface::motion;
     if (name == "MOTION_BLOCKING_NO_LEAVES") return Surface::no_leaves;
-    if (name == "OCEAN_FLOOR" || name == "OCEAN_FLOOR_WG") return Surface::ocean;
-    if (name == "WORLD_SURFACE" || name == "WORLD_SURFACE_WG") return Surface::world;
+    if (name == "OCEAN_FLOOR") return Surface::ocean;
+    if (name == "WORLD_SURFACE") return Surface::world;
+    if (name == "OCEAN_FLOOR_WG") return Surface::initial_ocean;
+    if (name == "WORLD_SURFACE_WG") return Surface::initial_world;
     unsupported("feature height map");
 }
 

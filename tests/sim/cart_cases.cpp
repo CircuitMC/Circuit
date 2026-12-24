@@ -31,6 +31,13 @@ struct Track : dispenser::Rack {
         require(cart && cart->kind == EntityKind::minecart && cart->minecart().load, "live freight cart");
         return cart->minecart().load;
     }
+    // Between the commands and the rest of a tick only the receipt shows the
+    // cart: the world itself is readable again when the tick is complete.
+    static CartRecord cargo(const circuit::runtime::CommandPrefix& result) {
+        const auto it = result.carts.find({surface, EntityId{1}});
+        require(it != result.carts.end() && it->second.kind == EntityKind::minecart, "cart in the receipt");
+        return it->second.minecart().load;
+    }
     void join() {
         step({place({6, 63, 7}, stone()), PlayerPresence{rider, {6.5, 64, 7.5}}, PlayerMode{rider, 0}});
     }
@@ -381,28 +388,29 @@ CIRCUIT_TEST("furnace cart fueling on a paused world redirects both hands and re
             const auto result = t.strict->apply_command_prefix(batch);
             require(result == t.oracle->apply_command_prefix(batch) &&
                     result.events.front().kind == TraceKind::command_applied, "same fueling receipt");
-            return result.slots.size();
+            return result;
         };
-        require(use(1) == static_cast<std::size_t>(!creative), "only a survival charcoal debit");
-        require(std::get<FurnaceCart>(t.cargo()->device) == FurnaceCart{3600, 1, 0},
+        const auto first = use(1);
+        require(first.slots.size() == static_cast<std::size_t>(!creative), "only a survival charcoal debit");
+        require(std::get<FurnaceCart>(Track::cargo(first)->device) == FurnaceCart{3600, 1, 0},
                 "push points away from the player before burning is visible");
-        use(0);
-        require(std::get<FurnaceCart>(t.cargo()->device).fuel == 7200 &&
-                t.strict->player(rider)->slots[hotbar_first].count == 1 + creative &&
-                t.strict->player(rider)->slots[offhand_slot].count == 1 + creative,
-                "both hands contribute separately");
+        require(std::get<FurnaceCart>(Track::cargo(use(0))->device).fuel == 7200, "both hands contribute separately");
         t.step();
+        require(t.strict->player(rider)->slots[hotbar_first].count == 1 + creative &&
+                t.strict->player(rider)->slots[offhand_slot].count == 1 + creative, "one coal from each hand");
         require(std::get<FurnaceCart>(t.cargo()->device).burning, "entity clock publishes the hot flag");
+        const auto running = t.strict->dump();
         for (const int remaining : {28400, 28401}) {
-            auto edited = t.strict->dump();
+            auto edited = running;
             auto& load = edited.level(surface).entities.front().minecart().load;
             auto before = *load;
             before.device = FurnaceCart{static_cast<std::int16_t>(remaining), 0, -1, true};
             load = CartRecord(std::move(before));
             t.open(edited);
             const bool added = remaining == 28400;
-            require(use(0) == static_cast<std::size_t>(added && !creative), "no partial fuel acceptance");
-            const auto after = std::get<FurnaceCart>(t.cargo()->device);
+            const auto result = use(0);
+            require(result.slots.size() == static_cast<std::size_t>(added && !creative), "no partial fuel acceptance");
+            const auto after = std::get<FurnaceCart>(Track::cargo(result)->device);
             require(after.fuel == remaining + (added ? 3600 : 0) && after.push_x == 1 && after.push_z == 0,
                     "a full furnace still redirects");
         }
@@ -450,11 +458,12 @@ CIRCUIT_TEST("a lethal strike distinguishes idle TNT drops from fast TNT priming
         const auto r = t.strict->apply_command_prefix(commands);
         require(r == t.oracle->apply_command_prefix(commands), "same damage snapshots");
         if (speed < .1) {
-            require(!t.strict->entity(surface, {1}) && r.cart_births.size() == 1 &&
+            require(!r.carts.contains({surface, EntityId{1}}) && r.cart_births.size() == 1 &&
                     r.cart_births.front().saved_stack().item == items::tnt_minecart, "idle shell");
         } else {
-            const int fuse = std::get<ExplosiveCart>(t.cargo()->device).fuse;
-            require(r.cart_births.empty() && fuse >= 0 && fuse <= 38 && t.cargo()->damage == 70.f &&
+            const auto cargo = Track::cargo(r);
+            const int fuse = std::get<ExplosiveCart>(cargo->device).fuse;
+            require(r.cart_births.empty() && fuse >= 0 && fuse <= 38 && cargo->damage == 70.f &&
                     of_kind(r.events, TraceKind::cart_primed).size() == 1, "one short fuse, no shell");
         }
     }

@@ -563,7 +563,8 @@ std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(
             out.immunity.push_back(std::move(*r));
         }
     }
-    if (name == "minecraft:wind_burst" || name == "wind_burst") {
+    // A pack may redefine the enchantment without any attack effect.
+    if ((name == "minecraft:wind_burst" || name == "wind_burst") && effects && effects->find("minecraft:post_attack")) {
         const auto read = [&]() -> std::optional<en::WindBurst> {
             using J = auth::Json;
             const auto get = [](const J* j, std::string_view key) { return j ? j->find(key) : nullptr; };

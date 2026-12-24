@@ -68,10 +68,34 @@ CIRCUIT_TEST("Structure placement uses the legacy treasure, mineshaft and biased
     rings.count = 128;
     rings.preferred = {"minecraft:plains"};
     const auto plains = [](int, int, int) -> std::string_view { return "minecraft:plains"; };
-    layout = StructureLayout::compile(329731, overworld, {set, rings}, plains).value();
+    layout = StructureLayout::compile(329731, overworld, {set, rings}, plains, {.seed = 0, .fixed_biome = true}).value();
     require(layout->selected(0, {-12,3}), "the mineshaft located at (-192, 48)");
     require(layout->ring_positions(1).size() == 128 && layout->selected(1, {-19,-108}),
             "the stronghold located at (-304, -1728)");
+    // Both releases, /locate from the first four rings. A flat world gives the
+    // same answers for the seeds 0 and 329731. A single biome world does not.
+    const auto sites = [&](std::uint64_t seed, std::optional<std::uint64_t> fixed) {
+        return StructureLayout::compile(seed, overworld, {rings}, plains, {.seed = fixed, .fixed_biome = true}).value();
+    };
+    const auto flat = sites(329731, 0), five = sites(5, {}), mixed = sites(329731, {});
+    constexpr std::array<ChunkPos, 34> flat_sites{{
+        {-694,273}, {-688,-22}, {-641,-307}, {-512,521}, {-498,-25}, {-433,-528}, {-422,-339}, {-395,262},
+        {-297,-93}, {-242,654}, {-210,190}, {-181,-642}, {-164,455}, {-133,-489}, {-95,73}, {-81,-342},
+        {-19,-108}, {48,713}, {70,312}, {96,-717}, {127,49}, {143,511}, {186,-493}, {218,-206}, {282,93},
+        {349,653}, {361,-584}, {375,297}, {449,-295}, {539,22}, {584,456}, {614,-407}, {679,-128}, {706,181}}};
+    constexpr std::array<ChunkPos, 34> five_sites{{
+        {-696,-28}, {-663,-322}, {-639,262}, {-504,533}, {-480,-13}, {-431,-507}, {-424,309}, {-399,-288},
+        {-295,19}, {-238,647}, {-207,-722}, {-187,-287}, {-158,453}, {-155,-506}, {-138,273}, {-116,84},
+        {-16,-98}, {52,668}, {99,-668}, {119,51}, {148,483}, {157,-316}, {168,-513}, {187,289}, {318,-23},
+        {319,580}, {380,-607}, {415,315}, {423,-299}, {481,8}, {582,452}, {607,-411}, {655,-114}, {713,172}}};
+    constexpr std::array<ChunkPos, 34> mixed_sites{{
+        {-708,67}, {-689,-237}, {-628,355}, {-530,-483}, {-503,-52}, {-423,245}, {-403,538}, {-365,-316},
+        {-305,124}, {-275,-222}, {-271,-621}, {-222,506}, {-162,699}, {-121,-522}, {-63,-77}, {-44,347},
+        {-39,131}, {5,-703}, {46,-301}, {99,465}, {137,709}, {153,-31}, {201,-457}, {271,213}, {282,-110},
+        {297,-635}, {371,322}, {400,-245}, {423,596}, {518,-442}, {533,53}, {626,367}, {687,-214}, {722,80}}};
+    for (std::size_t i = 0; i < flat_sites.size(); ++i)
+        require(flat->selected(0, flat_sites[i]) && five->selected(0, five_sites[i]) &&
+                mixed->selected(0, mixed_sites[i]), "located stronghold " + std::to_string(i));
 }
 
 CIRCUIT_TEST("Structure exclusions have finite work and preserve weighted alternatives") {

@@ -96,9 +96,9 @@ bool ChatTrust::fresh(Clock::time_point now) const {
     return snapshot && now < snapshot->expires;
 }
 
-bool ChatTrust::certificate(ChatKey::Bytes body, ChatKey::Bytes signature, Clock::time_point now) const {
+bool ChatTrust::certificate(ChatKey::Bytes body, ChatKey::Bytes signature) const {
     const auto snapshot = current_.load();
-    return snapshot && now < snapshot->expires && std::ranges::any_of(snapshot->issuers, [&](const ChatKey& issuer) {
+    return snapshot && std::ranges::any_of(snapshot->issuers, [&](const ChatKey& issuer) {
         return issuer.certificate(body, signature);
     });
 }

@@ -605,15 +605,15 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     std::size_t clock{};
     const auto describe = [&](const Command& write, const gameplay::PlacementResult* result) {
         using namespace view::command_feedback;
-        if (std::holds_alternative<SetDayTime>(write.body) || std::holds_alternative<SetWeather>(write.body)) {
+        if (contracts::holds_alternative<SetDayTime>(write.body) || contracts::holds_alternative<SetWeather>(write.body)) {
             while (clock < planned->clocks.size() && !planned->clocks[clock].admission) ++clock;
             if (clock < planned->clocks.size()) report(calendar_reply(planned->clocks[clock++].result, modern));
-        } else if (const auto* setting = std::get_if<SetGameRule>(&write.body)) {
+        } else if (const auto* setting = contracts::get_if<SetGameRule>(&write.body)) {
             const auto* known = world.bundle().schema.game_rule(setting->name);
             const auto boolean = known && known->type == GameRuleType::boolean;
             report(translated("commands.gamerule.set", strings({setting->name,
                 boolean ? std::string(setting->value ? "true" : "false") : std::to_string(setting->value)})));
-        } else if (const auto* command = std::get_if<StoredPlacement>(&write.body);
+        } else if (const auto* command = contracts::get_if<StoredPlacement>(&write.body);
                    command && result && result->status == gameplay::PlacementStatus::placed) {
             if (command->operation) {
                 // Replies that name an entity need the view's labels.
@@ -635,7 +635,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         while (applied < end) {
             const auto& write = writes.at(applied++);
             const auto result = source.apply(write);
-            if (const auto* command = std::get_if<StoredPlacement>(&write.body); command && result.placement && result.success)
+            if (const auto* command = contracts::get_if<StoredPlacement>(&write.body); command && result.placement && result.success)
                 announce(*command, *result.placement);
             if (result.success) describe(write, result.placement);
             changed |= result.success;

@@ -1698,14 +1698,54 @@ struct EntityFields {
     bool operator==(const EntityFields&) const = default;
 };
 
+// Each stable kind owns its slot, including the four kinds that
+// share a timer schema. Retagging a payload cannot change its species.
+struct EntityPayloads : contracts::Alternatives<
+    ItemPayload, FallingPayload, TntPayload, ArrowPayload, SnowballPayload, MinecartPayload,
+    BoatPayload, OrbPayload, AnimalPayload, AnimalPayload, AnimalPayload, AnimalPayload, EggPayload,
+    ExperienceBottlePayload, EnderPearlPayload, EndermitePayload, SplashPayload, ZombiePayload, FireworkRocketPayload,
+    DrownedPayload, TridentPayload, SkeletonPayload, StrayPayload, BoggedPayload, LightningPayload, ZombifiedPiglinPayload,
+    FishPayload, FishPayload, FishPayload, FishPayload, CreeperPayload, AreaCloudPayload,
+    FishingPayload, SpiderPayload, SpiderPayload, GroundMobPayload, GroundMobPayload,
+    GroundMobPayload, GroundMobPayload, HuskPayload, WitherSkeletonPayload, GroundMobPayload, CrystalPayload,
+    GroundMobPayload, DragonRecord, FireballPayload, FireballPayload, FireballPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload, GroundMobPayload, GroundMobPayload, ZombieVillagerPayload,
+    OminousItemPayload, GroundMobPayload, FireballPayload, FireballPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload, GroundMobPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload, GroundMobPayload, GroundMobPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload, FireballPayload, GroundMobPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload, FangPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload,
+    FireballPayload, FireballPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload,
+    GroundMobPayload, GroundMobPayload, GroundMobPayload,
+    HangingPayload, HangingPayload, HangingPayload,
+    ExhibitPayload, ExhibitPayload, ExhibitPayload, ExhibitPayload, ExhibitPayload,
+    GroundMobPayload, GroundMobPayload, EyePayload> {};
+
 struct Entity : EntityHeader {
     Entity() = default;
     explicit Entity(EntityKind k) { set_kind(k); }
+    // Defined in one file. The payload has over a hundred alternatives, and
+    // copying it inline doubled every object file that handles an entity.
+    Entity(const Entity&);
+    Entity(Entity&&) noexcept;
+    Entity& operator=(const Entity&);
+    Entity& operator=(Entity&&) noexcept;
+    ~Entity();
     [[nodiscard]] bool fish_family() const noexcept { return fish_species(kind) != contracts::FishSpecies::none; }
     FishPayload& fish();
     const FishPayload& fish() const;
-    FishingPayload& fishing() { return std::get<FishingPayload>(payload_); }
-    const FishingPayload& fishing() const { return std::get<FishingPayload>(payload_); }
+    FishingPayload& fishing() { return contracts::get<FishingPayload>(payload_); }
+    const FishingPayload& fishing() const { return contracts::get<FishingPayload>(payload_); }
     [[nodiscard]] bool fireball_family() const noexcept {
         return kind == EntityKind::dragon_fireball || kind == EntityKind::small_fireball || kind == EntityKind::fireball;
     }
@@ -1726,14 +1766,14 @@ struct Entity : EntityHeader {
     const ExhibitPayload& exhibit() const;
     HangingPayload& wall();
     const HangingPayload& wall() const;
-    FangPayload& fangs() { return std::get<FangPayload>(payload_); }
-    const FangPayload& fangs() const { return std::get<FangPayload>(payload_); }
-    OminousItemPayload& ominous_item() { return std::get<OminousItemPayload>(payload_); }
-    EyePayload& eye() { return std::get<EyePayload>(payload_); }
-    const OminousItemPayload& ominous_item() const { return std::get<OminousItemPayload>(payload_); }
-    const EyePayload& eye() const { return std::get<EyePayload>(payload_); }
-    AreaCloudPayload& area_cloud() { return std::get<AreaCloudPayload>(payload_); }
-    const AreaCloudPayload& area_cloud() const { return std::get<AreaCloudPayload>(payload_); }
+    FangPayload& fangs() { return contracts::get<FangPayload>(payload_); }
+    const FangPayload& fangs() const { return contracts::get<FangPayload>(payload_); }
+    OminousItemPayload& ominous_item() { return contracts::get<OminousItemPayload>(payload_); }
+    EyePayload& eye() { return contracts::get<EyePayload>(payload_); }
+    const OminousItemPayload& ominous_item() const { return contracts::get<OminousItemPayload>(payload_); }
+    const EyePayload& eye() const { return contracts::get<EyePayload>(payload_); }
+    AreaCloudPayload& area_cloud() { return contracts::get<AreaCloudPayload>(payload_); }
+    const AreaCloudPayload& area_cloud() const { return contracts::get<AreaCloudPayload>(payload_); }
     [[nodiscard]] bool slime_family() const noexcept {
         return kind == EntityKind::slime || kind == EntityKind::magma_cube;
     }
@@ -1756,8 +1796,8 @@ struct Entity : EntityHeader {
     }
     SpiderPayload& spider();
     const SpiderPayload& spider() const;
-    CreeperPayload& creeper() { return std::get<CreeperPayload>(payload_); }
-    const CreeperPayload& creeper() const { return std::get<CreeperPayload>(payload_); }
+    CreeperPayload& creeper() { return contracts::get<CreeperPayload>(payload_); }
+    const CreeperPayload& creeper() const { return contracts::get<CreeperPayload>(payload_); }
     [[nodiscard]] bool spider_or_creeper() const noexcept {
         return spider_family() || kind == EntityKind::creeper;
     }
@@ -1851,43 +1891,43 @@ struct Entity : EntityHeader {
     [[nodiscard]] double arrow_damage() const noexcept;
     [[nodiscard]] bool set_arrow_damage(double);
     void fade_arrow();
-    ItemPayload& item() { return std::get<ItemPayload>(payload_); }
-    const ItemPayload& item() const { return std::get<ItemPayload>(payload_); }
-    OrbPayload& orb() { return std::get<OrbPayload>(payload_); }
-    const OrbPayload& orb() const { return std::get<OrbPayload>(payload_); }
-    FallingPayload& falling() { return std::get<FallingPayload>(payload_); }
-    const FallingPayload& falling() const { return std::get<FallingPayload>(payload_); }
-    TntPayload& tnt() { return std::get<TntPayload>(payload_); }
-    const TntPayload& tnt() const { return std::get<TntPayload>(payload_); }
-    ArrowPayload& arrow() { return std::get<ArrowPayload>(payload_); }
-    const ArrowPayload& arrow() const { return std::get<ArrowPayload>(payload_); }
-    SnowballPayload& snowball() { return std::get<SnowballPayload>(payload_); }
-    const SnowballPayload& snowball() const { return std::get<SnowballPayload>(payload_); }
+    ItemPayload& item() { return contracts::get<ItemPayload>(payload_); }
+    const ItemPayload& item() const { return contracts::get<ItemPayload>(payload_); }
+    OrbPayload& orb() { return contracts::get<OrbPayload>(payload_); }
+    const OrbPayload& orb() const { return contracts::get<OrbPayload>(payload_); }
+    FallingPayload& falling() { return contracts::get<FallingPayload>(payload_); }
+    const FallingPayload& falling() const { return contracts::get<FallingPayload>(payload_); }
+    TntPayload& tnt() { return contracts::get<TntPayload>(payload_); }
+    const TntPayload& tnt() const { return contracts::get<TntPayload>(payload_); }
+    ArrowPayload& arrow() { return contracts::get<ArrowPayload>(payload_); }
+    const ArrowPayload& arrow() const { return contracts::get<ArrowPayload>(payload_); }
+    SnowballPayload& snowball() { return contracts::get<SnowballPayload>(payload_); }
+    const SnowballPayload& snowball() const { return contracts::get<SnowballPayload>(payload_); }
     [[nodiscard]] entity::Uuid throwable_caster() const noexcept {
         if (kind == EntityKind::snowball) return snowball().caster;
         return kind == EntityKind::splash ? splash().mob_owner() : entity::Uuid{};
     }
-    EggPayload& egg() { return std::get<EggPayload>(payload_); }
-    const EggPayload& egg() const { return std::get<EggPayload>(payload_); }
-    ExperienceBottlePayload& experience_bottle() { return std::get<ExperienceBottlePayload>(payload_); }
-    const ExperienceBottlePayload& experience_bottle() const { return std::get<ExperienceBottlePayload>(payload_); }
-    SplashPayload& splash() { return std::get<SplashPayload>(payload_); }
-    const SplashPayload& splash() const { return std::get<SplashPayload>(payload_); }
-    EnderPearlPayload& ender_pearl() { return std::get<EnderPearlPayload>(payload_); }
-    const EnderPearlPayload& ender_pearl() const { return std::get<EnderPearlPayload>(payload_); }
-    EndermitePayload& endermite() { return std::get<EndermitePayload>(payload_); }
-    const EndermitePayload& endermite() const { return std::get<EndermitePayload>(payload_); }
+    EggPayload& egg() { return contracts::get<EggPayload>(payload_); }
+    const EggPayload& egg() const { return contracts::get<EggPayload>(payload_); }
+    ExperienceBottlePayload& experience_bottle() { return contracts::get<ExperienceBottlePayload>(payload_); }
+    const ExperienceBottlePayload& experience_bottle() const { return contracts::get<ExperienceBottlePayload>(payload_); }
+    SplashPayload& splash() { return contracts::get<SplashPayload>(payload_); }
+    const SplashPayload& splash() const { return contracts::get<SplashPayload>(payload_); }
+    EnderPearlPayload& ender_pearl() { return contracts::get<EnderPearlPayload>(payload_); }
+    const EnderPearlPayload& ender_pearl() const { return contracts::get<EnderPearlPayload>(payload_); }
+    EndermitePayload& endermite() { return contracts::get<EndermitePayload>(payload_); }
+    const EndermitePayload& endermite() const { return contracts::get<EndermitePayload>(payload_); }
     SkeletonPayload& skeleton() {
-        if (kind == EntityKind::stray) return std::get<StrayPayload>(payload_);
-        if (kind == EntityKind::bogged) return std::get<BoggedPayload>(payload_);
-        if (kind == EntityKind::wither_skeleton) return std::get<WitherSkeletonPayload>(payload_);
-        return std::get<SkeletonPayload>(payload_);
+        if (kind == EntityKind::stray) return contracts::get<StrayPayload>(payload_);
+        if (kind == EntityKind::bogged) return contracts::get<BoggedPayload>(payload_);
+        if (kind == EntityKind::wither_skeleton) return contracts::get<WitherSkeletonPayload>(payload_);
+        return contracts::get<SkeletonPayload>(payload_);
     }
     const SkeletonPayload& skeleton() const {
-        if (kind == EntityKind::stray) return std::get<StrayPayload>(payload_);
-        if (kind == EntityKind::bogged) return std::get<BoggedPayload>(payload_);
-        if (kind == EntityKind::wither_skeleton) return std::get<WitherSkeletonPayload>(payload_);
-        return std::get<SkeletonPayload>(payload_);
+        if (kind == EntityKind::stray) return contracts::get<StrayPayload>(payload_);
+        if (kind == EntityKind::bogged) return contracts::get<BoggedPayload>(payload_);
+        if (kind == EntityKind::wither_skeleton) return contracts::get<WitherSkeletonPayload>(payload_);
+        return contracts::get<SkeletonPayload>(payload_);
     }
     UndeadPayload& undead() {
         if (skeleton_family()) return skeleton();
@@ -1897,8 +1937,8 @@ struct Entity : EntityHeader {
         if (skeleton_family()) return skeleton();
         return zombie();
     }
-    DrownedPayload& drowned() { return std::get<DrownedPayload>(payload_); }
-    const DrownedPayload& drowned() const { return std::get<DrownedPayload>(payload_); }
+    DrownedPayload& drowned() { return contracts::get<DrownedPayload>(payload_); }
+    const DrownedPayload& drowned() const { return contracts::get<DrownedPayload>(payload_); }
     [[nodiscard]] bool village_family() const noexcept {
         return kind == EntityKind::villager || kind == EntityKind::zombie_villager;
     }
@@ -1908,37 +1948,37 @@ struct Entity : EntityHeader {
     const VillageState& resident() const {
         if (kind == EntityKind::wandering_trader) return mob().equipped().market.read();
         if (kind == EntityKind::villager) return mob().villager();
-        return std::get<ZombieVillagerPayload>(payload_).resident.read();
+        return contracts::get<ZombieVillagerPayload>(payload_).resident.read();
     }
     VillageState& edit_resident() {
         if (kind == EntityKind::wandering_trader) return mob().edit_equipped().market.edit();
         if (kind == EntityKind::villager) return mob().edit_villager();
-        return std::get<ZombieVillagerPayload>(payload_).resident.edit();
+        return contracts::get<ZombieVillagerPayload>(payload_).resident.edit();
     }
-    PiglinAnger& piglin() { return std::get<ZombifiedPiglinPayload>(payload_).anger; }
-    const PiglinAnger& piglin() const { return std::get<ZombifiedPiglinPayload>(payload_).anger; }
+    PiglinAnger& piglin() { return contracts::get<ZombifiedPiglinPayload>(payload_).anger; }
+    const PiglinAnger& piglin() const { return contracts::get<ZombifiedPiglinPayload>(payload_).anger; }
     ZombiePayload& zombie() {
-        if (kind == EntityKind::zombie_villager) return std::get<ZombieVillagerPayload>(payload_);
-        if (kind == EntityKind::zombified_piglin) return std::get<ZombifiedPiglinPayload>(payload_);
-        if (kind == EntityKind::husk) return std::get<HuskPayload>(payload_);
-        return kind == EntityKind::drowned ? drowned() : std::get<ZombiePayload>(payload_);
+        if (kind == EntityKind::zombie_villager) return contracts::get<ZombieVillagerPayload>(payload_);
+        if (kind == EntityKind::zombified_piglin) return contracts::get<ZombifiedPiglinPayload>(payload_);
+        if (kind == EntityKind::husk) return contracts::get<HuskPayload>(payload_);
+        return kind == EntityKind::drowned ? drowned() : contracts::get<ZombiePayload>(payload_);
     }
     const ZombiePayload& zombie() const {
-        if (kind == EntityKind::zombie_villager) return std::get<ZombieVillagerPayload>(payload_);
-        if (kind == EntityKind::zombified_piglin) return std::get<ZombifiedPiglinPayload>(payload_);
-        if (kind == EntityKind::husk) return std::get<HuskPayload>(payload_);
-        return kind == EntityKind::drowned ? drowned() : std::get<ZombiePayload>(payload_);
+        if (kind == EntityKind::zombie_villager) return contracts::get<ZombieVillagerPayload>(payload_);
+        if (kind == EntityKind::zombified_piglin) return contracts::get<ZombifiedPiglinPayload>(payload_);
+        if (kind == EntityKind::husk) return contracts::get<HuskPayload>(payload_);
+        return kind == EntityKind::drowned ? drowned() : contracts::get<ZombiePayload>(payload_);
     }
-    DragonState& dragon() { return std::get<DragonRecord>(payload_).edit(); }
-    const DragonState& dragon() const { return std::get<DragonRecord>(payload_).read(); }
-    CrystalPayload& crystal() { return std::get<CrystalPayload>(payload_); }
-    const CrystalPayload& crystal() const { return std::get<CrystalPayload>(payload_); }
-    LightningPayload& lightning() { return std::get<LightningPayload>(payload_); }
-    const LightningPayload& lightning() const { return std::get<LightningPayload>(payload_); }
-    TridentPayload& trident() { return std::get<TridentPayload>(payload_); }
-    const TridentPayload& trident() const { return std::get<TridentPayload>(payload_); }
-    FireworkRocketPayload& rocket() { return std::get<FireworkRocketPayload>(payload_); }
-    const FireworkRocketPayload& rocket() const { return std::get<FireworkRocketPayload>(payload_); }
+    DragonState& dragon() { return contracts::get<DragonRecord>(payload_).edit(); }
+    const DragonState& dragon() const { return contracts::get<DragonRecord>(payload_).read(); }
+    CrystalPayload& crystal() { return contracts::get<CrystalPayload>(payload_); }
+    const CrystalPayload& crystal() const { return contracts::get<CrystalPayload>(payload_); }
+    LightningPayload& lightning() { return contracts::get<LightningPayload>(payload_); }
+    const LightningPayload& lightning() const { return contracts::get<LightningPayload>(payload_); }
+    TridentPayload& trident() { return contracts::get<TridentPayload>(payload_); }
+    const TridentPayload& trident() const { return contracts::get<TridentPayload>(payload_); }
+    FireworkRocketPayload& rocket() { return contracts::get<FireworkRocketPayload>(payload_); }
+    const FireworkRocketPayload& rocket() const { return contracts::get<FireworkRocketPayload>(payload_); }
     [[nodiscard]] bool is_vehicle() const noexcept {
         return kind == EntityKind::boat || kind == EntityKind::minecart;
     }
@@ -1948,10 +1988,10 @@ struct Entity : EntityHeader {
     // cargo snapshot and publish a replacement at commit time.
     CartRecord& vehicle_load() { return kind == EntityKind::boat ? boat().load : minecart().load; }
     const CartRecord& vehicle_load() const { return kind == EntityKind::boat ? boat().load : minecart().load; }
-    MinecartPayload& minecart() { return std::get<MinecartPayload>(payload_); }
-    const MinecartPayload& minecart() const { return std::get<MinecartPayload>(payload_); }
-    BoatPayload& boat() { return std::get<BoatPayload>(payload_); }
-    const BoatPayload& boat() const { return std::get<BoatPayload>(payload_); }
+    MinecartPayload& minecart() { return contracts::get<MinecartPayload>(payload_); }
+    const MinecartPayload& minecart() const { return contracts::get<MinecartPayload>(payload_); }
+    BoatPayload& boat() { return contracts::get<BoatPayload>(payload_); }
+    const BoatPayload& boat() const { return contracts::get<BoatPayload>(payload_); }
     AnimalPayload& animal();
     const AnimalPayload& animal() const;
     [[nodiscard]] const std::vector<effects::Effect>& animal_effects() const noexcept;
@@ -2139,37 +2179,7 @@ struct Entity : EntityHeader {
     bool operator==(const Entity&) const;
 
 private:
-    // Each stable kind owns its slot, including the four kinds that
-    // share a timer schema. Retagging a payload cannot change its species.
-    std::variant<ItemPayload, FallingPayload, TntPayload, ArrowPayload, SnowballPayload, MinecartPayload,
-                 BoatPayload, OrbPayload, AnimalPayload, AnimalPayload, AnimalPayload, AnimalPayload, EggPayload,
-                 ExperienceBottlePayload, EnderPearlPayload, EndermitePayload, SplashPayload, ZombiePayload, FireworkRocketPayload,
-                 DrownedPayload, TridentPayload, SkeletonPayload, StrayPayload, BoggedPayload, LightningPayload, ZombifiedPiglinPayload,
-                 FishPayload, FishPayload, FishPayload, FishPayload, CreeperPayload, AreaCloudPayload,
-                 FishingPayload, SpiderPayload, SpiderPayload, GroundMobPayload, GroundMobPayload,
-                 GroundMobPayload, GroundMobPayload, HuskPayload, WitherSkeletonPayload, GroundMobPayload, CrystalPayload,
-                 GroundMobPayload, DragonRecord, FireballPayload, FireballPayload, FireballPayload,
-                 GroundMobPayload, GroundMobPayload, GroundMobPayload, GroundMobPayload, GroundMobPayload, ZombieVillagerPayload,
-                 OminousItemPayload, GroundMobPayload, FireballPayload, FireballPayload,
-                 GroundMobPayload, GroundMobPayload, GroundMobPayload, GroundMobPayload,
-                 GroundMobPayload, GroundMobPayload, GroundMobPayload, GroundMobPayload, GroundMobPayload,
-                   GroundMobPayload, GroundMobPayload, GroundMobPayload,
-                   GroundMobPayload, GroundMobPayload, GroundMobPayload, FireballPayload, GroundMobPayload,
-                   GroundMobPayload, GroundMobPayload, GroundMobPayload,
-                   GroundMobPayload, GroundMobPayload, GroundMobPayload, FangPayload,
-                   GroundMobPayload, GroundMobPayload, GroundMobPayload,
-                   GroundMobPayload, GroundMobPayload, GroundMobPayload,
-                   FireballPayload, FireballPayload,
-                   GroundMobPayload, GroundMobPayload, GroundMobPayload,
-                   GroundMobPayload, GroundMobPayload, GroundMobPayload,
-                   GroundMobPayload, GroundMobPayload, GroundMobPayload,
-                   GroundMobPayload, GroundMobPayload, GroundMobPayload,
-                   GroundMobPayload, GroundMobPayload, GroundMobPayload,
-                   GroundMobPayload, GroundMobPayload, GroundMobPayload,
-                   GroundMobPayload, GroundMobPayload, GroundMobPayload,
-                   HangingPayload, HangingPayload, HangingPayload,
-                   ExhibitPayload, ExhibitPayload, ExhibitPayload, ExhibitPayload, ExhibitPayload,
-                   GroundMobPayload, GroundMobPayload, EyePayload> payload_;
+    contracts::OneOf<EntityPayloads> payload_;
     void install_animal_extra(AnimalFractions, std::vector<effects::Effect>, AnimalAttacker, AnimalEffectProfile,
                               AnimalTraits, const AnimalName&, std::optional<GroundRoam>);
     void keep_animal_extra(AnimalFractions, std::vector<effects::Effect>);
@@ -2732,3 +2742,5 @@ std::string first_difference(const WorldDump& a, const WorldDump& b);
 std::uint64_t digest(const WorldDump& dump);
 
 } // namespace circuit::gameplay
+
+extern template class circuit::contracts::OneOf<circuit::gameplay::EntityPayloads>; // entity_payloads.cpp
