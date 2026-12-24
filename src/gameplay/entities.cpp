@@ -4,6 +4,7 @@
 #include "shell.hpp"
 #include "boat.hpp"
 #include "body_candidates.hpp"
+#include "growth.hpp"
 #include "internal.hpp"
 #include "block_path.hpp"
 #include "creature_drag.hpp"
@@ -16,6 +17,7 @@
 #include "precipitation.hpp"
 #include "zombie.hpp"
 #include "cauldron_contact.hpp"
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/contracts/cauldron_contact.hpp>
 #include "animal_internal.hpp"
 #include "endermite.hpp"
@@ -73,37 +75,6 @@ constexpr registry::Box full_cube{0.0, 0.0, 0.0, 1.0, 1.0, 1.0};
 
 bool live(const RuleContext& ctx) { return ctx.bundle().rules->id == contracts::portal_rules; }
 
-// Bamboo and pointed dripstone stand off the middle of their cell by a
-// distance that depends on the column (minecraft.wiki "Bamboo", "Pointed
-// Dripstone"; items_on_shapes, items_into_shapes, offset_shapes). Their
-// recorded shapes are those of the column 0, 0, which stands off by the most
-// to the north-west. 0 for other blocks.
-struct Aside { double x{}, z{}; };
-Aside aside(BlockState s, BlockPos p) {
-    if (!s.is(BlockType::other)) return {};
-    struct Range {
-        std::uint32_t first, count;
-        explicit Range(std::string_view name) {
-            const auto type = registry::block(registry::find_block(registry::releases().front(), name).value());
-            first = type.first_state;
-            count = type.state_count;
-        }
-        bool holds(std::uint32_t state) const { return state - first < count; }
-    };
-    static const Range bamboo{"bamboo"}, dripstone{"pointed_dripstone"};
-    const auto state = s.registry_state();
-    const double most = bamboo.holds(state) ? .25 : dripstone.holds(state) ? .125 : 0.;
-    if (most == 0.) return {};
-    // The X term wraps at 32 bits, everything else at 64.
-    const auto word = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(p.x) * 3129871U);
-    const auto k = static_cast<std::uint64_t>(word) ^ (static_cast<std::uint64_t>(p.z) * 116129781U);
-    const auto mixed = static_cast<std::uint64_t>(std::bit_cast<std::int64_t>(k * k * 42317861U + k * 11U) >> 16);
-    const auto off = [&](std::uint64_t nibble) {
-        return most + std::clamp((static_cast<double>(static_cast<float>(nibble & 15) / 15.f) - .5) * .5, -most, most);
-    };
-    return {off(mixed), off(mixed >> 8)};
-}
-
 bool is_powder_snow(BlockState s) {
     static const auto snow = registry::block(registry::find_block(registry::releases().front(), "powder_snow").value()).first_state;
     return s.is(BlockType::other) && s.registry_state() == snow;
@@ -140,18 +111,12 @@ physics::ShapeAt shapes(RuleContext& ctx, std::optional<double> strider_feet = {
             return moving->back();
         }
         if (snow && is_powder_snow(s)) return {snow, 1};
-        const auto boxes = physics::collision_boxes(s, ctx.bundle().schema.content_release);
-        if (const auto [x, z] = aside(s, p); (x != 0. || z != 0.) && live(ctx)) {
-            auto& there = moving->emplace_back(boxes.begin(), boxes.end());
-            for (auto& b : there) b = {b.min_x + x, b.min_y, b.min_z + z, b.max_x + x, b.max_y, b.max_z + z};
-            return there;
-        }
-        return boxes;
+        return physics::collision_boxes(s, p, ctx.bundle());
     };
 }
 
-// The water a cell holds: a waterlogged block and a bubble column hold a
-// source. Rules before the live ones only know water blocks.
+// The water a cell holds: a waterlogged block, a sea plant and a bubble column
+// hold a source. Rules before the live ones only know water blocks.
 BlockState water_in(const RuleContext& ctx, BlockState s) {
     if (!s.is(BlockType::water) && !s.is_unloaded() && live(ctx) && detail::holds_water_fluid(s)) return blocks::water_source();
     return s;
@@ -446,10 +411,10 @@ void lift_in_columns(RuleContext& ctx, Vec3 from, Vec3 to, Vec3& velocity, doubl
 }
 
 // The kinds that bubble columns push as they move, before their speed is
-// damped; the others at the end of their tick (inside_blocks).
+// damped; the others at the end of their tick (inside_blocks). Items and
+// falling blocks do it themselves (growth::ride_bubbles).
 static bool lifted_on_the_way(const Entity& e) noexcept {
-    return e.kind == EntityKind::item || e.kind == EntityKind::experience_orb || e.kind == EntityKind::primed_tnt ||
-           e.kind == EntityKind::falling_block || e.kind == EntityKind::minecart;
+    return e.kind == EntityKind::experience_orb || e.kind == EntityKind::primed_tnt || e.kind == EntityKind::minecart;
 }
 
 bool move_entity(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement, double width, double height, const Entity* self,
@@ -473,11 +438,13 @@ bool move_entity(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement
             ctx.world().contains_y(on.y) && vibration::sensor(ctx.block(on))) vibration::stepped(ctx, on, *self, position);
     // Honey and soul sand slow what moves in or on them: the block at its
     // feet, or the one half a block below, in the column that holds it up
-    // (items and primed TNT observed).
+    // (items and primed TNT observed), but not under water or, with the v15
+    // rules, a bubble column (items_bubbles_diagonal).
     const auto read = [&](BlockPos cell) { return ctx.world().contains_y(cell.y) ? ctx.block(cell) : blocks::air(); };
     const auto here = read(contracts::block_of(position));
-    float f = here.is(BlockType::water) ? 1.0f : speed_factor(here);
-    if (f == 1.0f && !here.is(BlockType::water))
+    const bool water = here.is(BlockType::water) || (live(ctx) && is_bubble_column(here));
+    float f = water ? 1.0f : speed_factor(here);
+    if (f == 1.0f && !water)
         f = speed_factor(read(ground_cell(ctx, physics::box_at(position, width, height), position, made, landed, floor_reach(ctx, self))));
     if (self && self->footsteps.traction) f = 1.f;
     velocity = {velocity.x * static_cast<double>(f), velocity.y, velocity.z * static_cast<double>(f)};
@@ -846,6 +813,7 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
             if (live(ctx)) (void)detail::slide_on_honey(ctx, e, start, p, v, item_size, item_size, true);
             else detail::honey_slide(ctx, p, v, item_size, item_size, e.on_ground);
         }
+        if (live(ctx)) detail::growth::ride_bubbles(ctx, start, p, item_size, v.y);
         float f = 0.98f;
         if (e.on_ground) f = slipperiness(ctx.block(detail::ground_cell(ctx, physics::box_at(p, item_size, item_size), p, moved, true, live(ctx) ? detail::floor_reach(ctx, &e) : 0.5000001))) * 0.98f;
         v = {v.x * static_cast<double>(f), v.y * 0.98, v.z * static_cast<double>(f)};
@@ -1171,14 +1139,10 @@ physics::Aabb entity_box(const Entity& e) {
     return physics::box_at(e.position, d.width, d.height);
 }
 
-std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids) {
-    // Force responses are outside the stationary timer model. Keep the
+std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids, bool animals) {
+    // Most force responses are outside the stationary timer model. Keep the
     // full geometry in read-only queries, including the adult bounds.
-    std::erase_if(ids, [&](EntityId id) { return animal_species(ctx.peek_entity(id)->kind).has_value(); });
-    return all_in_section_order(ctx, std::move(ids));
-}
-
-std::vector<EntityId> all_in_section_order(RuleContext& ctx, std::vector<EntityId> ids) {
+    if (!animals) std::erase_if(ids, [&](EntityId id) { return animal_species(ctx.peek_entity(id)->kind).has_value(); });
     // Sections by chunk x (ascending), then chunk z and section y as the
     // target versions key them: in 22 and 20 bits, so that negative ones
     // come after positive ones (tnt_items, tnt_entity_order).
@@ -1189,6 +1153,10 @@ std::vector<EntityId> all_in_section_order(RuleContext& ctx, std::vector<EntityI
     };
     std::ranges::sort(ids, {}, key);
     return ids;
+}
+
+std::vector<EntityId> all_in_section_order(RuleContext& ctx, std::vector<EntityId> ids) {
+    return entities_in_section_order(ctx, std::move(ids), true);
 }
 
 std::vector<EntityId> entities_intersecting(RuleContext& ctx, const physics::Aabb& area) {

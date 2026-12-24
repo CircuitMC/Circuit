@@ -1,0 +1,1663 @@
+circuit-trace 2
+title Fast items in bubble columns over magma and soul sand
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms water scheduled_ticks
+area 0 0 0 47 40 15
+ticks 90
+changes ordered
+entities observed
+rng observed
+
+at 0 set 2 1 2 minecraft:glass
+at 0 set 2 1 3 minecraft:glass
+at 0 set 2 1 4 minecraft:glass
+at 0 set 2 2 2 minecraft:glass
+at 0 set 2 2 3 minecraft:glass
+at 0 set 2 2 4 minecraft:glass
+at 0 set 2 3 2 minecraft:glass
+at 0 set 2 3 3 minecraft:glass
+at 0 set 2 3 4 minecraft:glass
+at 0 set 2 4 2 minecraft:glass
+at 0 set 2 4 3 minecraft:glass
+at 0 set 2 4 4 minecraft:glass
+at 0 set 2 5 2 minecraft:glass
+at 0 set 2 5 3 minecraft:glass
+at 0 set 2 5 4 minecraft:glass
+at 0 set 2 6 2 minecraft:glass
+at 0 set 2 6 3 minecraft:glass
+at 0 set 2 6 4 minecraft:glass
+at 0 set 2 7 2 minecraft:glass
+at 0 set 2 7 3 minecraft:glass
+at 0 set 2 7 4 minecraft:glass
+at 0 set 3 1 2 minecraft:glass
+at 0 set 3 1 3 minecraft:glass
+at 0 set 3 1 4 minecraft:glass
+at 0 set 3 2 2 minecraft:glass
+at 0 set 3 2 3 minecraft:glass
+at 0 set 3 2 4 minecraft:glass
+at 0 set 3 3 2 minecraft:glass
+at 0 set 3 3 3 minecraft:glass
+at 0 set 3 3 4 minecraft:glass
+at 0 set 3 4 2 minecraft:glass
+at 0 set 3 4 3 minecraft:glass
+at 0 set 3 4 4 minecraft:glass
+at 0 set 3 5 2 minecraft:glass
+at 0 set 3 5 3 minecraft:glass
+at 0 set 3 5 4 minecraft:glass
+at 0 set 3 6 2 minecraft:glass
+at 0 set 3 6 3 minecraft:glass
+at 0 set 3 6 4 minecraft:glass
+at 0 set 3 7 2 minecraft:glass
+at 0 set 3 7 3 minecraft:glass
+at 0 set 3 7 4 minecraft:glass
+at 0 set 4 1 2 minecraft:glass
+at 0 set 4 1 3 minecraft:glass
+at 0 set 4 1 4 minecraft:glass
+at 0 set 4 2 2 minecraft:glass
+at 0 set 4 2 3 minecraft:glass
+at 0 set 4 2 4 minecraft:glass
+at 0 set 4 3 2 minecraft:glass
+at 0 set 4 3 3 minecraft:glass
+at 0 set 4 3 4 minecraft:glass
+at 0 set 4 4 2 minecraft:glass
+at 0 set 4 4 3 minecraft:glass
+at 0 set 4 4 4 minecraft:glass
+at 0 set 4 5 2 minecraft:glass
+at 0 set 4 5 3 minecraft:glass
+at 0 set 4 5 4 minecraft:glass
+at 0 set 4 6 2 minecraft:glass
+at 0 set 4 6 3 minecraft:glass
+at 0 set 4 6 4 minecraft:glass
+at 0 set 4 7 2 minecraft:glass
+at 0 set 4 7 3 minecraft:glass
+at 0 set 4 7 4 minecraft:glass
+at 0 set 3 1 3 minecraft:magma_block
+at 0 set 9 1 2 minecraft:glass
+at 0 set 9 1 3 minecraft:glass
+at 0 set 9 1 4 minecraft:glass
+at 0 set 9 2 2 minecraft:glass
+at 0 set 9 2 3 minecraft:glass
+at 0 set 9 2 4 minecraft:glass
+at 0 set 9 3 2 minecraft:glass
+at 0 set 9 3 3 minecraft:glass
+at 0 set 9 3 4 minecraft:glass
+at 0 set 9 4 2 minecraft:glass
+at 0 set 9 4 3 minecraft:glass
+at 0 set 9 4 4 minecraft:glass
+at 0 set 9 5 2 minecraft:glass
+at 0 set 9 5 3 minecraft:glass
+at 0 set 9 5 4 minecraft:glass
+at 0 set 9 6 2 minecraft:glass
+at 0 set 9 6 3 minecraft:glass
+at 0 set 9 6 4 minecraft:glass
+at 0 set 9 7 2 minecraft:glass
+at 0 set 9 7 3 minecraft:glass
+at 0 set 9 7 4 minecraft:glass
+at 0 set 10 1 2 minecraft:glass
+at 0 set 10 1 3 minecraft:glass
+at 0 set 10 1 4 minecraft:glass
+at 0 set 10 2 2 minecraft:glass
+at 0 set 10 2 3 minecraft:glass
+at 0 set 10 2 4 minecraft:glass
+at 0 set 10 3 2 minecraft:glass
+at 0 set 10 3 3 minecraft:glass
+at 0 set 10 3 4 minecraft:glass
+at 0 set 10 4 2 minecraft:glass
+at 0 set 10 4 3 minecraft:glass
+at 0 set 10 4 4 minecraft:glass
+at 0 set 10 5 2 minecraft:glass
+at 0 set 10 5 3 minecraft:glass
+at 0 set 10 5 4 minecraft:glass
+at 0 set 10 6 2 minecraft:glass
+at 0 set 10 6 3 minecraft:glass
+at 0 set 10 6 4 minecraft:glass
+at 0 set 10 7 2 minecraft:glass
+at 0 set 10 7 3 minecraft:glass
+at 0 set 10 7 4 minecraft:glass
+at 0 set 11 1 2 minecraft:glass
+at 0 set 11 1 3 minecraft:glass
+at 0 set 11 1 4 minecraft:glass
+at 0 set 11 2 2 minecraft:glass
+at 0 set 11 2 3 minecraft:glass
+at 0 set 11 2 4 minecraft:glass
+at 0 set 11 3 2 minecraft:glass
+at 0 set 11 3 3 minecraft:glass
+at 0 set 11 3 4 minecraft:glass
+at 0 set 11 4 2 minecraft:glass
+at 0 set 11 4 3 minecraft:glass
+at 0 set 11 4 4 minecraft:glass
+at 0 set 11 5 2 minecraft:glass
+at 0 set 11 5 3 minecraft:glass
+at 0 set 11 5 4 minecraft:glass
+at 0 set 11 6 2 minecraft:glass
+at 0 set 11 6 3 minecraft:glass
+at 0 set 11 6 4 minecraft:glass
+at 0 set 11 7 2 minecraft:glass
+at 0 set 11 7 3 minecraft:glass
+at 0 set 11 7 4 minecraft:glass
+at 0 set 10 1 3 minecraft:magma_block
+at 0 set 16 1 2 minecraft:glass
+at 0 set 16 1 3 minecraft:glass
+at 0 set 16 1 4 minecraft:glass
+at 0 set 16 2 2 minecraft:glass
+at 0 set 16 2 3 minecraft:glass
+at 0 set 16 2 4 minecraft:glass
+at 0 set 16 3 2 minecraft:glass
+at 0 set 16 3 3 minecraft:glass
+at 0 set 16 3 4 minecraft:glass
+at 0 set 16 4 2 minecraft:glass
+at 0 set 16 4 3 minecraft:glass
+at 0 set 16 4 4 minecraft:glass
+at 0 set 16 5 2 minecraft:glass
+at 0 set 16 5 3 minecraft:glass
+at 0 set 16 5 4 minecraft:glass
+at 0 set 16 6 2 minecraft:glass
+at 0 set 16 6 3 minecraft:glass
+at 0 set 16 6 4 minecraft:glass
+at 0 set 16 7 2 minecraft:glass
+at 0 set 16 7 3 minecraft:glass
+at 0 set 16 7 4 minecraft:glass
+at 0 set 17 1 2 minecraft:glass
+at 0 set 17 1 3 minecraft:glass
+at 0 set 17 1 4 minecraft:glass
+at 0 set 17 2 2 minecraft:glass
+at 0 set 17 2 3 minecraft:glass
+at 0 set 17 2 4 minecraft:glass
+at 0 set 17 3 2 minecraft:glass
+at 0 set 17 3 3 minecraft:glass
+at 0 set 17 3 4 minecraft:glass
+at 0 set 17 4 2 minecraft:glass
+at 0 set 17 4 3 minecraft:glass
+at 0 set 17 4 4 minecraft:glass
+at 0 set 17 5 2 minecraft:glass
+at 0 set 17 5 3 minecraft:glass
+at 0 set 17 5 4 minecraft:glass
+at 0 set 17 6 2 minecraft:glass
+at 0 set 17 6 3 minecraft:glass
+at 0 set 17 6 4 minecraft:glass
+at 0 set 17 7 2 minecraft:glass
+at 0 set 17 7 3 minecraft:glass
+at 0 set 17 7 4 minecraft:glass
+at 0 set 18 1 2 minecraft:glass
+at 0 set 18 1 3 minecraft:glass
+at 0 set 18 1 4 minecraft:glass
+at 0 set 18 2 2 minecraft:glass
+at 0 set 18 2 3 minecraft:glass
+at 0 set 18 2 4 minecraft:glass
+at 0 set 18 3 2 minecraft:glass
+at 0 set 18 3 3 minecraft:glass
+at 0 set 18 3 4 minecraft:glass
+at 0 set 18 4 2 minecraft:glass
+at 0 set 18 4 3 minecraft:glass
+at 0 set 18 4 4 minecraft:glass
+at 0 set 18 5 2 minecraft:glass
+at 0 set 18 5 3 minecraft:glass
+at 0 set 18 5 4 minecraft:glass
+at 0 set 18 6 2 minecraft:glass
+at 0 set 18 6 3 minecraft:glass
+at 0 set 18 6 4 minecraft:glass
+at 0 set 18 7 2 minecraft:glass
+at 0 set 18 7 3 minecraft:glass
+at 0 set 18 7 4 minecraft:glass
+at 0 set 17 1 3 minecraft:magma_block
+at 0 set 23 1 2 minecraft:glass
+at 0 set 23 1 3 minecraft:glass
+at 0 set 23 1 4 minecraft:glass
+at 0 set 23 2 2 minecraft:glass
+at 0 set 23 2 3 minecraft:glass
+at 0 set 23 2 4 minecraft:glass
+at 0 set 23 3 2 minecraft:glass
+at 0 set 23 3 3 minecraft:glass
+at 0 set 23 3 4 minecraft:glass
+at 0 set 23 4 2 minecraft:glass
+at 0 set 23 4 3 minecraft:glass
+at 0 set 23 4 4 minecraft:glass
+at 0 set 23 5 2 minecraft:glass
+at 0 set 23 5 3 minecraft:glass
+at 0 set 23 5 4 minecraft:glass
+at 0 set 23 6 2 minecraft:glass
+at 0 set 23 6 3 minecraft:glass
+at 0 set 23 6 4 minecraft:glass
+at 0 set 23 7 2 minecraft:glass
+at 0 set 23 7 3 minecraft:glass
+at 0 set 23 7 4 minecraft:glass
+at 0 set 24 1 2 minecraft:glass
+at 0 set 24 1 3 minecraft:glass
+at 0 set 24 1 4 minecraft:glass
+at 0 set 24 2 2 minecraft:glass
+at 0 set 24 2 3 minecraft:glass
+at 0 set 24 2 4 minecraft:glass
+at 0 set 24 3 2 minecraft:glass
+at 0 set 24 3 3 minecraft:glass
+at 0 set 24 3 4 minecraft:glass
+at 0 set 24 4 2 minecraft:glass
+at 0 set 24 4 3 minecraft:glass
+at 0 set 24 4 4 minecraft:glass
+at 0 set 24 5 2 minecraft:glass
+at 0 set 24 5 3 minecraft:glass
+at 0 set 24 5 4 minecraft:glass
+at 0 set 24 6 2 minecraft:glass
+at 0 set 24 6 3 minecraft:glass
+at 0 set 24 6 4 minecraft:glass
+at 0 set 24 7 2 minecraft:glass
+at 0 set 24 7 3 minecraft:glass
+at 0 set 24 7 4 minecraft:glass
+at 0 set 25 1 2 minecraft:glass
+at 0 set 25 1 3 minecraft:glass
+at 0 set 25 1 4 minecraft:glass
+at 0 set 25 2 2 minecraft:glass
+at 0 set 25 2 3 minecraft:glass
+at 0 set 25 2 4 minecraft:glass
+at 0 set 25 3 2 minecraft:glass
+at 0 set 25 3 3 minecraft:glass
+at 0 set 25 3 4 minecraft:glass
+at 0 set 25 4 2 minecraft:glass
+at 0 set 25 4 3 minecraft:glass
+at 0 set 25 4 4 minecraft:glass
+at 0 set 25 5 2 minecraft:glass
+at 0 set 25 5 3 minecraft:glass
+at 0 set 25 5 4 minecraft:glass
+at 0 set 25 6 2 minecraft:glass
+at 0 set 25 6 3 minecraft:glass
+at 0 set 25 6 4 minecraft:glass
+at 0 set 25 7 2 minecraft:glass
+at 0 set 25 7 3 minecraft:glass
+at 0 set 25 7 4 minecraft:glass
+at 0 set 24 1 3 minecraft:magma_block
+at 0 set 30 1 2 minecraft:glass
+at 0 set 30 1 3 minecraft:glass
+at 0 set 30 1 4 minecraft:glass
+at 0 set 30 2 2 minecraft:glass
+at 0 set 30 2 3 minecraft:glass
+at 0 set 30 2 4 minecraft:glass
+at 0 set 30 3 2 minecraft:glass
+at 0 set 30 3 3 minecraft:glass
+at 0 set 30 3 4 minecraft:glass
+at 0 set 30 4 2 minecraft:glass
+at 0 set 30 4 3 minecraft:glass
+at 0 set 30 4 4 minecraft:glass
+at 0 set 30 5 2 minecraft:glass
+at 0 set 30 5 3 minecraft:glass
+at 0 set 30 5 4 minecraft:glass
+at 0 set 30 6 2 minecraft:glass
+at 0 set 30 6 3 minecraft:glass
+at 0 set 30 6 4 minecraft:glass
+at 0 set 30 7 2 minecraft:glass
+at 0 set 30 7 3 minecraft:glass
+at 0 set 30 7 4 minecraft:glass
+at 0 set 31 1 2 minecraft:glass
+at 0 set 31 1 3 minecraft:glass
+at 0 set 31 1 4 minecraft:glass
+at 0 set 31 2 2 minecraft:glass
+at 0 set 31 2 3 minecraft:glass
+at 0 set 31 2 4 minecraft:glass
+at 0 set 31 3 2 minecraft:glass
+at 0 set 31 3 3 minecraft:glass
+at 0 set 31 3 4 minecraft:glass
+at 0 set 31 4 2 minecraft:glass
+at 0 set 31 4 3 minecraft:glass
+at 0 set 31 4 4 minecraft:glass
+at 0 set 31 5 2 minecraft:glass
+at 0 set 31 5 3 minecraft:glass
+at 0 set 31 5 4 minecraft:glass
+at 0 set 31 6 2 minecraft:glass
+at 0 set 31 6 3 minecraft:glass
+at 0 set 31 6 4 minecraft:glass
+at 0 set 31 7 2 minecraft:glass
+at 0 set 31 7 3 minecraft:glass
+at 0 set 31 7 4 minecraft:glass
+at 0 set 32 1 2 minecraft:glass
+at 0 set 32 1 3 minecraft:glass
+at 0 set 32 1 4 minecraft:glass
+at 0 set 32 2 2 minecraft:glass
+at 0 set 32 2 3 minecraft:glass
+at 0 set 32 2 4 minecraft:glass
+at 0 set 32 3 2 minecraft:glass
+at 0 set 32 3 3 minecraft:glass
+at 0 set 32 3 4 minecraft:glass
+at 0 set 32 4 2 minecraft:glass
+at 0 set 32 4 3 minecraft:glass
+at 0 set 32 4 4 minecraft:glass
+at 0 set 32 5 2 minecraft:glass
+at 0 set 32 5 3 minecraft:glass
+at 0 set 32 5 4 minecraft:glass
+at 0 set 32 6 2 minecraft:glass
+at 0 set 32 6 3 minecraft:glass
+at 0 set 32 6 4 minecraft:glass
+at 0 set 32 7 2 minecraft:glass
+at 0 set 32 7 3 minecraft:glass
+at 0 set 32 7 4 minecraft:glass
+at 0 set 31 1 3 minecraft:magma_block
+at 0 set 37 1 2 minecraft:glass
+at 0 set 37 1 3 minecraft:glass
+at 0 set 37 1 4 minecraft:glass
+at 0 set 37 2 2 minecraft:glass
+at 0 set 37 2 3 minecraft:glass
+at 0 set 37 2 4 minecraft:glass
+at 0 set 37 3 2 minecraft:glass
+at 0 set 37 3 3 minecraft:glass
+at 0 set 37 3 4 minecraft:glass
+at 0 set 37 4 2 minecraft:glass
+at 0 set 37 4 3 minecraft:glass
+at 0 set 37 4 4 minecraft:glass
+at 0 set 37 5 2 minecraft:glass
+at 0 set 37 5 3 minecraft:glass
+at 0 set 37 5 4 minecraft:glass
+at 0 set 37 6 2 minecraft:glass
+at 0 set 37 6 3 minecraft:glass
+at 0 set 37 6 4 minecraft:glass
+at 0 set 37 7 2 minecraft:glass
+at 0 set 37 7 3 minecraft:glass
+at 0 set 37 7 4 minecraft:glass
+at 0 set 38 1 2 minecraft:glass
+at 0 set 38 1 3 minecraft:glass
+at 0 set 38 1 4 minecraft:glass
+at 0 set 38 2 2 minecraft:glass
+at 0 set 38 2 3 minecraft:glass
+at 0 set 38 2 4 minecraft:glass
+at 0 set 38 3 2 minecraft:glass
+at 0 set 38 3 3 minecraft:glass
+at 0 set 38 3 4 minecraft:glass
+at 0 set 38 4 2 minecraft:glass
+at 0 set 38 4 3 minecraft:glass
+at 0 set 38 4 4 minecraft:glass
+at 0 set 38 5 2 minecraft:glass
+at 0 set 38 5 3 minecraft:glass
+at 0 set 38 5 4 minecraft:glass
+at 0 set 38 6 2 minecraft:glass
+at 0 set 38 6 3 minecraft:glass
+at 0 set 38 6 4 minecraft:glass
+at 0 set 38 7 2 minecraft:glass
+at 0 set 38 7 3 minecraft:glass
+at 0 set 38 7 4 minecraft:glass
+at 0 set 39 1 2 minecraft:glass
+at 0 set 39 1 3 minecraft:glass
+at 0 set 39 1 4 minecraft:glass
+at 0 set 39 2 2 minecraft:glass
+at 0 set 39 2 3 minecraft:glass
+at 0 set 39 2 4 minecraft:glass
+at 0 set 39 3 2 minecraft:glass
+at 0 set 39 3 3 minecraft:glass
+at 0 set 39 3 4 minecraft:glass
+at 0 set 39 4 2 minecraft:glass
+at 0 set 39 4 3 minecraft:glass
+at 0 set 39 4 4 minecraft:glass
+at 0 set 39 5 2 minecraft:glass
+at 0 set 39 5 3 minecraft:glass
+at 0 set 39 5 4 minecraft:glass
+at 0 set 39 6 2 minecraft:glass
+at 0 set 39 6 3 minecraft:glass
+at 0 set 39 6 4 minecraft:glass
+at 0 set 39 7 2 minecraft:glass
+at 0 set 39 7 3 minecraft:glass
+at 0 set 39 7 4 minecraft:glass
+at 0 set 38 1 3 minecraft:magma_block
+at 0 set 2 1 10 minecraft:glass
+at 0 set 2 1 11 minecraft:glass
+at 0 set 2 1 12 minecraft:glass
+at 0 set 2 2 10 minecraft:glass
+at 0 set 2 2 11 minecraft:glass
+at 0 set 2 2 12 minecraft:glass
+at 0 set 2 3 10 minecraft:glass
+at 0 set 2 3 11 minecraft:glass
+at 0 set 2 3 12 minecraft:glass
+at 0 set 2 4 10 minecraft:glass
+at 0 set 2 4 11 minecraft:glass
+at 0 set 2 4 12 minecraft:glass
+at 0 set 2 5 10 minecraft:glass
+at 0 set 2 5 11 minecraft:glass
+at 0 set 2 5 12 minecraft:glass
+at 0 set 2 6 10 minecraft:glass
+at 0 set 2 6 11 minecraft:glass
+at 0 set 2 6 12 minecraft:glass
+at 0 set 2 7 10 minecraft:glass
+at 0 set 2 7 11 minecraft:glass
+at 0 set 2 7 12 minecraft:glass
+at 0 set 3 1 10 minecraft:glass
+at 0 set 3 1 11 minecraft:glass
+at 0 set 3 1 12 minecraft:glass
+at 0 set 3 2 10 minecraft:glass
+at 0 set 3 2 11 minecraft:glass
+at 0 set 3 2 12 minecraft:glass
+at 0 set 3 3 10 minecraft:glass
+at 0 set 3 3 11 minecraft:glass
+at 0 set 3 3 12 minecraft:glass
+at 0 set 3 4 10 minecraft:glass
+at 0 set 3 4 11 minecraft:glass
+at 0 set 3 4 12 minecraft:glass
+at 0 set 3 5 10 minecraft:glass
+at 0 set 3 5 11 minecraft:glass
+at 0 set 3 5 12 minecraft:glass
+at 0 set 3 6 10 minecraft:glass
+at 0 set 3 6 11 minecraft:glass
+at 0 set 3 6 12 minecraft:glass
+at 0 set 3 7 10 minecraft:glass
+at 0 set 3 7 11 minecraft:glass
+at 0 set 3 7 12 minecraft:glass
+at 0 set 4 1 10 minecraft:glass
+at 0 set 4 1 11 minecraft:glass
+at 0 set 4 1 12 minecraft:glass
+at 0 set 4 2 10 minecraft:glass
+at 0 set 4 2 11 minecraft:glass
+at 0 set 4 2 12 minecraft:glass
+at 0 set 4 3 10 minecraft:glass
+at 0 set 4 3 11 minecraft:glass
+at 0 set 4 3 12 minecraft:glass
+at 0 set 4 4 10 minecraft:glass
+at 0 set 4 4 11 minecraft:glass
+at 0 set 4 4 12 minecraft:glass
+at 0 set 4 5 10 minecraft:glass
+at 0 set 4 5 11 minecraft:glass
+at 0 set 4 5 12 minecraft:glass
+at 0 set 4 6 10 minecraft:glass
+at 0 set 4 6 11 minecraft:glass
+at 0 set 4 6 12 minecraft:glass
+at 0 set 4 7 10 minecraft:glass
+at 0 set 4 7 11 minecraft:glass
+at 0 set 4 7 12 minecraft:glass
+at 0 set 3 1 11 minecraft:soul_sand
+at 0 set 9 1 10 minecraft:glass
+at 0 set 9 1 11 minecraft:glass
+at 0 set 9 1 12 minecraft:glass
+at 0 set 9 2 10 minecraft:glass
+at 0 set 9 2 11 minecraft:glass
+at 0 set 9 2 12 minecraft:glass
+at 0 set 9 3 10 minecraft:glass
+at 0 set 9 3 11 minecraft:glass
+at 0 set 9 3 12 minecraft:glass
+at 0 set 9 4 10 minecraft:glass
+at 0 set 9 4 11 minecraft:glass
+at 0 set 9 4 12 minecraft:glass
+at 0 set 9 5 10 minecraft:glass
+at 0 set 9 5 11 minecraft:glass
+at 0 set 9 5 12 minecraft:glass
+at 0 set 9 6 10 minecraft:glass
+at 0 set 9 6 11 minecraft:glass
+at 0 set 9 6 12 minecraft:glass
+at 0 set 9 7 10 minecraft:glass
+at 0 set 9 7 11 minecraft:glass
+at 0 set 9 7 12 minecraft:glass
+at 0 set 10 1 10 minecraft:glass
+at 0 set 10 1 11 minecraft:glass
+at 0 set 10 1 12 minecraft:glass
+at 0 set 10 2 10 minecraft:glass
+at 0 set 10 2 11 minecraft:glass
+at 0 set 10 2 12 minecraft:glass
+at 0 set 10 3 10 minecraft:glass
+at 0 set 10 3 11 minecraft:glass
+at 0 set 10 3 12 minecraft:glass
+at 0 set 10 4 10 minecraft:glass
+at 0 set 10 4 11 minecraft:glass
+at 0 set 10 4 12 minecraft:glass
+at 0 set 10 5 10 minecraft:glass
+at 0 set 10 5 11 minecraft:glass
+at 0 set 10 5 12 minecraft:glass
+at 0 set 10 6 10 minecraft:glass
+at 0 set 10 6 11 minecraft:glass
+at 0 set 10 6 12 minecraft:glass
+at 0 set 10 7 10 minecraft:glass
+at 0 set 10 7 11 minecraft:glass
+at 0 set 10 7 12 minecraft:glass
+at 0 set 11 1 10 minecraft:glass
+at 0 set 11 1 11 minecraft:glass
+at 0 set 11 1 12 minecraft:glass
+at 0 set 11 2 10 minecraft:glass
+at 0 set 11 2 11 minecraft:glass
+at 0 set 11 2 12 minecraft:glass
+at 0 set 11 3 10 minecraft:glass
+at 0 set 11 3 11 minecraft:glass
+at 0 set 11 3 12 minecraft:glass
+at 0 set 11 4 10 minecraft:glass
+at 0 set 11 4 11 minecraft:glass
+at 0 set 11 4 12 minecraft:glass
+at 0 set 11 5 10 minecraft:glass
+at 0 set 11 5 11 minecraft:glass
+at 0 set 11 5 12 minecraft:glass
+at 0 set 11 6 10 minecraft:glass
+at 0 set 11 6 11 minecraft:glass
+at 0 set 11 6 12 minecraft:glass
+at 0 set 11 7 10 minecraft:glass
+at 0 set 11 7 11 minecraft:glass
+at 0 set 11 7 12 minecraft:glass
+at 0 set 10 1 11 minecraft:soul_sand
+at 0 set 16 1 10 minecraft:glass
+at 0 set 16 1 11 minecraft:glass
+at 0 set 16 1 12 minecraft:glass
+at 0 set 16 2 10 minecraft:glass
+at 0 set 16 2 11 minecraft:glass
+at 0 set 16 2 12 minecraft:glass
+at 0 set 16 3 10 minecraft:glass
+at 0 set 16 3 11 minecraft:glass
+at 0 set 16 3 12 minecraft:glass
+at 0 set 16 4 10 minecraft:glass
+at 0 set 16 4 11 minecraft:glass
+at 0 set 16 4 12 minecraft:glass
+at 0 set 16 5 10 minecraft:glass
+at 0 set 16 5 11 minecraft:glass
+at 0 set 16 5 12 minecraft:glass
+at 0 set 16 6 10 minecraft:glass
+at 0 set 16 6 11 minecraft:glass
+at 0 set 16 6 12 minecraft:glass
+at 0 set 16 7 10 minecraft:glass
+at 0 set 16 7 11 minecraft:glass
+at 0 set 16 7 12 minecraft:glass
+at 0 set 17 1 10 minecraft:glass
+at 0 set 17 1 11 minecraft:glass
+at 0 set 17 1 12 minecraft:glass
+at 0 set 17 2 10 minecraft:glass
+at 0 set 17 2 11 minecraft:glass
+at 0 set 17 2 12 minecraft:glass
+at 0 set 17 3 10 minecraft:glass
+at 0 set 17 3 11 minecraft:glass
+at 0 set 17 3 12 minecraft:glass
+at 0 set 17 4 10 minecraft:glass
+at 0 set 17 4 11 minecraft:glass
+at 0 set 17 4 12 minecraft:glass
+at 0 set 17 5 10 minecraft:glass
+at 0 set 17 5 11 minecraft:glass
+at 0 set 17 5 12 minecraft:glass
+at 0 set 17 6 10 minecraft:glass
+at 0 set 17 6 11 minecraft:glass
+at 0 set 17 6 12 minecraft:glass
+at 0 set 17 7 10 minecraft:glass
+at 0 set 17 7 11 minecraft:glass
+at 0 set 17 7 12 minecraft:glass
+at 0 set 18 1 10 minecraft:glass
+at 0 set 18 1 11 minecraft:glass
+at 0 set 18 1 12 minecraft:glass
+at 0 set 18 2 10 minecraft:glass
+at 0 set 18 2 11 minecraft:glass
+at 0 set 18 2 12 minecraft:glass
+at 0 set 18 3 10 minecraft:glass
+at 0 set 18 3 11 minecraft:glass
+at 0 set 18 3 12 minecraft:glass
+at 0 set 18 4 10 minecraft:glass
+at 0 set 18 4 11 minecraft:glass
+at 0 set 18 4 12 minecraft:glass
+at 0 set 18 5 10 minecraft:glass
+at 0 set 18 5 11 minecraft:glass
+at 0 set 18 5 12 minecraft:glass
+at 0 set 18 6 10 minecraft:glass
+at 0 set 18 6 11 minecraft:glass
+at 0 set 18 6 12 minecraft:glass
+at 0 set 18 7 10 minecraft:glass
+at 0 set 18 7 11 minecraft:glass
+at 0 set 18 7 12 minecraft:glass
+at 0 set 17 1 11 minecraft:soul_sand
+at 0 set 23 1 10 minecraft:glass
+at 0 set 23 1 11 minecraft:glass
+at 0 set 23 1 12 minecraft:glass
+at 0 set 23 2 10 minecraft:glass
+at 0 set 23 2 11 minecraft:glass
+at 0 set 23 2 12 minecraft:glass
+at 0 set 23 3 10 minecraft:glass
+at 0 set 23 3 11 minecraft:glass
+at 0 set 23 3 12 minecraft:glass
+at 0 set 23 4 10 minecraft:glass
+at 0 set 23 4 11 minecraft:glass
+at 0 set 23 4 12 minecraft:glass
+at 0 set 23 5 10 minecraft:glass
+at 0 set 23 5 11 minecraft:glass
+at 0 set 23 5 12 minecraft:glass
+at 0 set 23 6 10 minecraft:glass
+at 0 set 23 6 11 minecraft:glass
+at 0 set 23 6 12 minecraft:glass
+at 0 set 23 7 10 minecraft:glass
+at 0 set 23 7 11 minecraft:glass
+at 0 set 23 7 12 minecraft:glass
+at 0 set 24 1 10 minecraft:glass
+at 0 set 24 1 11 minecraft:glass
+at 0 set 24 1 12 minecraft:glass
+at 0 set 24 2 10 minecraft:glass
+at 0 set 24 2 11 minecraft:glass
+at 0 set 24 2 12 minecraft:glass
+at 0 set 24 3 10 minecraft:glass
+at 0 set 24 3 11 minecraft:glass
+at 0 set 24 3 12 minecraft:glass
+at 0 set 24 4 10 minecraft:glass
+at 0 set 24 4 11 minecraft:glass
+at 0 set 24 4 12 minecraft:glass
+at 0 set 24 5 10 minecraft:glass
+at 0 set 24 5 11 minecraft:glass
+at 0 set 24 5 12 minecraft:glass
+at 0 set 24 6 10 minecraft:glass
+at 0 set 24 6 11 minecraft:glass
+at 0 set 24 6 12 minecraft:glass
+at 0 set 24 7 10 minecraft:glass
+at 0 set 24 7 11 minecraft:glass
+at 0 set 24 7 12 minecraft:glass
+at 0 set 25 1 10 minecraft:glass
+at 0 set 25 1 11 minecraft:glass
+at 0 set 25 1 12 minecraft:glass
+at 0 set 25 2 10 minecraft:glass
+at 0 set 25 2 11 minecraft:glass
+at 0 set 25 2 12 minecraft:glass
+at 0 set 25 3 10 minecraft:glass
+at 0 set 25 3 11 minecraft:glass
+at 0 set 25 3 12 minecraft:glass
+at 0 set 25 4 10 minecraft:glass
+at 0 set 25 4 11 minecraft:glass
+at 0 set 25 4 12 minecraft:glass
+at 0 set 25 5 10 minecraft:glass
+at 0 set 25 5 11 minecraft:glass
+at 0 set 25 5 12 minecraft:glass
+at 0 set 25 6 10 minecraft:glass
+at 0 set 25 6 11 minecraft:glass
+at 0 set 25 6 12 minecraft:glass
+at 0 set 25 7 10 minecraft:glass
+at 0 set 25 7 11 minecraft:glass
+at 0 set 25 7 12 minecraft:glass
+at 0 set 24 1 11 minecraft:soul_sand
+at 0 set 30 1 10 minecraft:glass
+at 0 set 30 1 11 minecraft:glass
+at 0 set 30 1 12 minecraft:glass
+at 0 set 30 2 10 minecraft:glass
+at 0 set 30 2 11 minecraft:glass
+at 0 set 30 2 12 minecraft:glass
+at 0 set 30 3 10 minecraft:glass
+at 0 set 30 3 11 minecraft:glass
+at 0 set 30 3 12 minecraft:glass
+at 0 set 30 4 10 minecraft:glass
+at 0 set 30 4 11 minecraft:glass
+at 0 set 30 4 12 minecraft:glass
+at 0 set 30 5 10 minecraft:glass
+at 0 set 30 5 11 minecraft:glass
+at 0 set 30 5 12 minecraft:glass
+at 0 set 30 6 10 minecraft:glass
+at 0 set 30 6 11 minecraft:glass
+at 0 set 30 6 12 minecraft:glass
+at 0 set 30 7 10 minecraft:glass
+at 0 set 30 7 11 minecraft:glass
+at 0 set 30 7 12 minecraft:glass
+at 0 set 31 1 10 minecraft:glass
+at 0 set 31 1 11 minecraft:glass
+at 0 set 31 1 12 minecraft:glass
+at 0 set 31 2 10 minecraft:glass
+at 0 set 31 2 11 minecraft:glass
+at 0 set 31 2 12 minecraft:glass
+at 0 set 31 3 10 minecraft:glass
+at 0 set 31 3 11 minecraft:glass
+at 0 set 31 3 12 minecraft:glass
+at 0 set 31 4 10 minecraft:glass
+at 0 set 31 4 11 minecraft:glass
+at 0 set 31 4 12 minecraft:glass
+at 0 set 31 5 10 minecraft:glass
+at 0 set 31 5 11 minecraft:glass
+at 0 set 31 5 12 minecraft:glass
+at 0 set 31 6 10 minecraft:glass
+at 0 set 31 6 11 minecraft:glass
+at 0 set 31 6 12 minecraft:glass
+at 0 set 31 7 10 minecraft:glass
+at 0 set 31 7 11 minecraft:glass
+at 0 set 31 7 12 minecraft:glass
+at 0 set 32 1 10 minecraft:glass
+at 0 set 32 1 11 minecraft:glass
+at 0 set 32 1 12 minecraft:glass
+at 0 set 32 2 10 minecraft:glass
+at 0 set 32 2 11 minecraft:glass
+at 0 set 32 2 12 minecraft:glass
+at 0 set 32 3 10 minecraft:glass
+at 0 set 32 3 11 minecraft:glass
+at 0 set 32 3 12 minecraft:glass
+at 0 set 32 4 10 minecraft:glass
+at 0 set 32 4 11 minecraft:glass
+at 0 set 32 4 12 minecraft:glass
+at 0 set 32 5 10 minecraft:glass
+at 0 set 32 5 11 minecraft:glass
+at 0 set 32 5 12 minecraft:glass
+at 0 set 32 6 10 minecraft:glass
+at 0 set 32 6 11 minecraft:glass
+at 0 set 32 6 12 minecraft:glass
+at 0 set 32 7 10 minecraft:glass
+at 0 set 32 7 11 minecraft:glass
+at 0 set 32 7 12 minecraft:glass
+at 0 set 31 1 11 minecraft:soul_sand
+at 0 set 37 1 10 minecraft:glass
+at 0 set 37 1 11 minecraft:glass
+at 0 set 37 1 12 minecraft:glass
+at 0 set 37 2 10 minecraft:glass
+at 0 set 37 2 11 minecraft:glass
+at 0 set 37 2 12 minecraft:glass
+at 0 set 37 3 10 minecraft:glass
+at 0 set 37 3 11 minecraft:glass
+at 0 set 37 3 12 minecraft:glass
+at 0 set 37 4 10 minecraft:glass
+at 0 set 37 4 11 minecraft:glass
+at 0 set 37 4 12 minecraft:glass
+at 0 set 37 5 10 minecraft:glass
+at 0 set 37 5 11 minecraft:glass
+at 0 set 37 5 12 minecraft:glass
+at 0 set 37 6 10 minecraft:glass
+at 0 set 37 6 11 minecraft:glass
+at 0 set 37 6 12 minecraft:glass
+at 0 set 37 7 10 minecraft:glass
+at 0 set 37 7 11 minecraft:glass
+at 0 set 37 7 12 minecraft:glass
+at 0 set 38 1 10 minecraft:glass
+at 0 set 38 1 11 minecraft:glass
+at 0 set 38 1 12 minecraft:glass
+at 0 set 38 2 10 minecraft:glass
+at 0 set 38 2 11 minecraft:glass
+at 0 set 38 2 12 minecraft:glass
+at 0 set 38 3 10 minecraft:glass
+at 0 set 38 3 11 minecraft:glass
+at 0 set 38 3 12 minecraft:glass
+at 0 set 38 4 10 minecraft:glass
+at 0 set 38 4 11 minecraft:glass
+at 0 set 38 4 12 minecraft:glass
+at 0 set 38 5 10 minecraft:glass
+at 0 set 38 5 11 minecraft:glass
+at 0 set 38 5 12 minecraft:glass
+at 0 set 38 6 10 minecraft:glass
+at 0 set 38 6 11 minecraft:glass
+at 0 set 38 6 12 minecraft:glass
+at 0 set 38 7 10 minecraft:glass
+at 0 set 38 7 11 minecraft:glass
+at 0 set 38 7 12 minecraft:glass
+at 0 set 39 1 10 minecraft:glass
+at 0 set 39 1 11 minecraft:glass
+at 0 set 39 1 12 minecraft:glass
+at 0 set 39 2 10 minecraft:glass
+at 0 set 39 2 11 minecraft:glass
+at 0 set 39 2 12 minecraft:glass
+at 0 set 39 3 10 minecraft:glass
+at 0 set 39 3 11 minecraft:glass
+at 0 set 39 3 12 minecraft:glass
+at 0 set 39 4 10 minecraft:glass
+at 0 set 39 4 11 minecraft:glass
+at 0 set 39 4 12 minecraft:glass
+at 0 set 39 5 10 minecraft:glass
+at 0 set 39 5 11 minecraft:glass
+at 0 set 39 5 12 minecraft:glass
+at 0 set 39 6 10 minecraft:glass
+at 0 set 39 6 11 minecraft:glass
+at 0 set 39 6 12 minecraft:glass
+at 0 set 39 7 10 minecraft:glass
+at 0 set 39 7 11 minecraft:glass
+at 0 set 39 7 12 minecraft:glass
+at 0 set 38 1 11 minecraft:soul_sand
+
+at 1 set 3 2 3 minecraft:water[level=0]
+change 1 commands 3 2 3 minecraft:glass minecraft:water[level=0]
+at 1 set 3 3 3 minecraft:water[level=0]
+change 1 commands 3 3 3 minecraft:glass minecraft:water[level=0]
+at 1 set 3 4 3 minecraft:water[level=0]
+change 1 commands 3 4 3 minecraft:glass minecraft:water[level=0]
+at 1 set 3 5 3 minecraft:water[level=0]
+change 1 commands 3 5 3 minecraft:glass minecraft:water[level=0]
+at 1 set 3 6 3 minecraft:water[level=0]
+change 1 commands 3 6 3 minecraft:glass minecraft:water[level=0]
+at 1 set 3 7 3 minecraft:air
+change 1 commands 3 7 3 minecraft:glass minecraft:air
+at 1 set 10 2 3 minecraft:water[level=0]
+change 1 commands 10 2 3 minecraft:glass minecraft:water[level=0]
+at 1 set 10 3 3 minecraft:water[level=0]
+change 1 commands 10 3 3 minecraft:glass minecraft:water[level=0]
+at 1 set 10 4 3 minecraft:water[level=0]
+change 1 commands 10 4 3 minecraft:glass minecraft:water[level=0]
+at 1 set 10 5 3 minecraft:water[level=0]
+change 1 commands 10 5 3 minecraft:glass minecraft:water[level=0]
+at 1 set 10 6 3 minecraft:water[level=0]
+change 1 commands 10 6 3 minecraft:glass minecraft:water[level=0]
+at 1 set 10 7 3 minecraft:air
+change 1 commands 10 7 3 minecraft:glass minecraft:air
+at 1 set 17 2 3 minecraft:water[level=0]
+change 1 commands 17 2 3 minecraft:glass minecraft:water[level=0]
+at 1 set 17 3 3 minecraft:water[level=0]
+change 1 commands 17 3 3 minecraft:glass minecraft:water[level=0]
+at 1 set 17 4 3 minecraft:water[level=0]
+change 1 commands 17 4 3 minecraft:glass minecraft:water[level=0]
+at 1 set 17 5 3 minecraft:water[level=0]
+change 1 commands 17 5 3 minecraft:glass minecraft:water[level=0]
+at 1 set 17 6 3 minecraft:water[level=0]
+change 1 commands 17 6 3 minecraft:glass minecraft:water[level=0]
+at 1 set 17 7 3 minecraft:air
+change 1 commands 17 7 3 minecraft:glass minecraft:air
+at 1 set 24 2 3 minecraft:water[level=0]
+change 1 commands 24 2 3 minecraft:glass minecraft:water[level=0]
+at 1 set 24 3 3 minecraft:water[level=0]
+change 1 commands 24 3 3 minecraft:glass minecraft:water[level=0]
+at 1 set 24 4 3 minecraft:water[level=0]
+change 1 commands 24 4 3 minecraft:glass minecraft:water[level=0]
+at 1 set 24 5 3 minecraft:water[level=0]
+change 1 commands 24 5 3 minecraft:glass minecraft:water[level=0]
+at 1 set 24 6 3 minecraft:water[level=0]
+change 1 commands 24 6 3 minecraft:glass minecraft:water[level=0]
+at 1 set 24 7 3 minecraft:air
+change 1 commands 24 7 3 minecraft:glass minecraft:air
+at 1 set 31 2 3 minecraft:water[level=0]
+change 1 commands 31 2 3 minecraft:glass minecraft:water[level=0]
+at 1 set 31 3 3 minecraft:water[level=0]
+change 1 commands 31 3 3 minecraft:glass minecraft:water[level=0]
+at 1 set 31 4 3 minecraft:water[level=0]
+change 1 commands 31 4 3 minecraft:glass minecraft:water[level=0]
+at 1 set 31 5 3 minecraft:water[level=0]
+change 1 commands 31 5 3 minecraft:glass minecraft:water[level=0]
+at 1 set 31 6 3 minecraft:water[level=0]
+change 1 commands 31 6 3 minecraft:glass minecraft:water[level=0]
+at 1 set 31 7 3 minecraft:air
+change 1 commands 31 7 3 minecraft:glass minecraft:air
+at 1 set 38 2 3 minecraft:water[level=0]
+change 1 commands 38 2 3 minecraft:glass minecraft:water[level=0]
+at 1 set 38 3 3 minecraft:water[level=0]
+change 1 commands 38 3 3 minecraft:glass minecraft:water[level=0]
+at 1 set 38 4 3 minecraft:water[level=0]
+change 1 commands 38 4 3 minecraft:glass minecraft:water[level=0]
+at 1 set 38 5 3 minecraft:water[level=0]
+change 1 commands 38 5 3 minecraft:glass minecraft:water[level=0]
+at 1 set 38 6 3 minecraft:water[level=0]
+change 1 commands 38 6 3 minecraft:glass minecraft:water[level=0]
+at 1 set 38 7 3 minecraft:air
+change 1 commands 38 7 3 minecraft:glass minecraft:air
+at 1 set 3 2 11 minecraft:water[level=0]
+change 1 commands 3 2 11 minecraft:glass minecraft:water[level=0]
+at 1 set 3 3 11 minecraft:water[level=0]
+change 1 commands 3 3 11 minecraft:glass minecraft:water[level=0]
+at 1 set 3 4 11 minecraft:water[level=0]
+change 1 commands 3 4 11 minecraft:glass minecraft:water[level=0]
+at 1 set 3 5 11 minecraft:water[level=0]
+change 1 commands 3 5 11 minecraft:glass minecraft:water[level=0]
+at 1 set 3 6 11 minecraft:water[level=0]
+change 1 commands 3 6 11 minecraft:glass minecraft:water[level=0]
+at 1 set 3 7 11 minecraft:air
+change 1 commands 3 7 11 minecraft:glass minecraft:air
+at 1 set 10 2 11 minecraft:water[level=0]
+change 1 commands 10 2 11 minecraft:glass minecraft:water[level=0]
+at 1 set 10 3 11 minecraft:water[level=0]
+change 1 commands 10 3 11 minecraft:glass minecraft:water[level=0]
+at 1 set 10 4 11 minecraft:water[level=0]
+change 1 commands 10 4 11 minecraft:glass minecraft:water[level=0]
+at 1 set 10 5 11 minecraft:water[level=0]
+change 1 commands 10 5 11 minecraft:glass minecraft:water[level=0]
+at 1 set 10 6 11 minecraft:water[level=0]
+change 1 commands 10 6 11 minecraft:glass minecraft:water[level=0]
+at 1 set 10 7 11 minecraft:air
+change 1 commands 10 7 11 minecraft:glass minecraft:air
+at 1 set 17 2 11 minecraft:water[level=0]
+change 1 commands 17 2 11 minecraft:glass minecraft:water[level=0]
+at 1 set 17 3 11 minecraft:water[level=0]
+change 1 commands 17 3 11 minecraft:glass minecraft:water[level=0]
+at 1 set 17 4 11 minecraft:water[level=0]
+change 1 commands 17 4 11 minecraft:glass minecraft:water[level=0]
+at 1 set 17 5 11 minecraft:water[level=0]
+change 1 commands 17 5 11 minecraft:glass minecraft:water[level=0]
+at 1 set 17 6 11 minecraft:water[level=0]
+change 1 commands 17 6 11 minecraft:glass minecraft:water[level=0]
+at 1 set 17 7 11 minecraft:air
+change 1 commands 17 7 11 minecraft:glass minecraft:air
+at 1 set 24 2 11 minecraft:water[level=0]
+change 1 commands 24 2 11 minecraft:glass minecraft:water[level=0]
+at 1 set 24 3 11 minecraft:water[level=0]
+change 1 commands 24 3 11 minecraft:glass minecraft:water[level=0]
+at 1 set 24 4 11 minecraft:water[level=0]
+change 1 commands 24 4 11 minecraft:glass minecraft:water[level=0]
+at 1 set 24 5 11 minecraft:water[level=0]
+change 1 commands 24 5 11 minecraft:glass minecraft:water[level=0]
+at 1 set 24 6 11 minecraft:water[level=0]
+change 1 commands 24 6 11 minecraft:glass minecraft:water[level=0]
+at 1 set 24 7 11 minecraft:air
+change 1 commands 24 7 11 minecraft:glass minecraft:air
+at 1 set 31 2 11 minecraft:water[level=0]
+change 1 commands 31 2 11 minecraft:glass minecraft:water[level=0]
+at 1 set 31 3 11 minecraft:water[level=0]
+change 1 commands 31 3 11 minecraft:glass minecraft:water[level=0]
+at 1 set 31 4 11 minecraft:water[level=0]
+change 1 commands 31 4 11 minecraft:glass minecraft:water[level=0]
+at 1 set 31 5 11 minecraft:water[level=0]
+change 1 commands 31 5 11 minecraft:glass minecraft:water[level=0]
+at 1 set 31 6 11 minecraft:water[level=0]
+change 1 commands 31 6 11 minecraft:glass minecraft:water[level=0]
+at 1 set 31 7 11 minecraft:air
+change 1 commands 31 7 11 minecraft:glass minecraft:air
+at 1 set 38 2 11 minecraft:water[level=0]
+change 1 commands 38 2 11 minecraft:glass minecraft:water[level=0]
+at 1 set 38 3 11 minecraft:water[level=0]
+change 1 commands 38 3 11 minecraft:glass minecraft:water[level=0]
+at 1 set 38 4 11 minecraft:water[level=0]
+change 1 commands 38 4 11 minecraft:glass minecraft:water[level=0]
+at 1 set 38 5 11 minecraft:water[level=0]
+change 1 commands 38 5 11 minecraft:glass minecraft:water[level=0]
+at 1 set 38 6 11 minecraft:water[level=0]
+change 1 commands 38 6 11 minecraft:glass minecraft:water[level=0]
+at 1 set 38 7 11 minecraft:air
+change 1 commands 38 7 11 minecraft:glass minecraft:air
+
+change 19 block_ticks 3 2 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 3 3 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 3 4 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 3 5 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 3 6 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 10 2 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 10 3 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 10 4 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 10 5 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 10 6 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 17 2 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 17 3 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 17 4 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 17 5 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 17 6 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 24 2 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 24 3 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 24 4 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 24 5 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 24 6 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 31 2 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 31 3 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 31 4 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 31 5 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 31 6 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 38 2 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 38 3 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 38 4 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 38 5 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 38 6 3 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 19 block_ticks 3 2 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 3 3 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 3 4 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 3 5 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 3 6 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 10 2 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 10 3 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 10 4 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 10 5 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 10 6 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 17 2 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 17 3 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 17 4 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 17 5 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 17 6 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 24 2 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 24 3 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 24 4 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 24 5 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 24 6 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 31 2 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 31 3 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 31 4 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 31 5 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 31 6 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 38 2 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 38 3 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 38 4 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 38 5 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+change 19 block_ticks 38 6 11 minecraft:water[level=0] minecraft:bubble_column[drag=false]
+
+at 45 spawn-item 3.5 7.5 3.5 0 -1.0 0 minecraft:stone 1
+entity-added 45 commands e1 minecraft:item 3.5 7.5 3.5 0 -1.0 0 item=minecraft:stone count=1
+at 45 spawn-item 10.5 9.0 3.5 0 -2.2 0 minecraft:stone 1
+entity-added 45 commands e2 minecraft:item 10.5 9.0 3.5 0 -2.2 0 item=minecraft:stone count=1
+at 45 spawn-item 17.5 8.0 3.5 0 -3.0 0 minecraft:stone 1
+entity-added 45 commands e3 minecraft:item 17.5 8.0 3.5 0 -3.0 0 item=minecraft:stone count=1
+at 45 spawn-item 24.5 4.3 3.5 0 1.75 0 minecraft:stone 1
+entity-added 45 commands e4 minecraft:item 24.5 4.3 3.5 0 1.75 0 item=minecraft:stone count=1
+at 45 spawn-item 31.5 5.2 3.5 0 -0.8 0 minecraft:stone 1
+entity-added 45 commands e5 minecraft:item 31.5 5.2 3.5 0 -0.8 0 item=minecraft:stone count=1
+at 45 spawn-item 38.5 7.2 3.5 0 -0.6 0 minecraft:stone 1
+entity-added 45 commands e6 minecraft:item 38.5 7.2 3.5 0 -0.6 0 item=minecraft:stone count=1
+at 45 spawn-item 3.5 4.3 11.5 0 1.75 0 minecraft:stone 1
+entity-added 45 commands e7 minecraft:item 3.5 4.3 11.5 0 1.75 0 item=minecraft:stone count=1
+at 45 spawn-item 10.5 4.3 11.5 0 1.9 0 minecraft:stone 1
+entity-added 45 commands e8 minecraft:item 10.5 4.3 11.5 0 1.9 0 item=minecraft:stone count=1
+at 45 spawn-item 17.5 3.2 11.5 0 3.0 0 minecraft:stone 1
+entity-added 45 commands e9 minecraft:item 17.5 3.2 11.5 0 3.0 0 item=minecraft:stone count=1
+at 45 spawn-item 24.5 5.3 11.5 0 0.9 0 minecraft:stone 1
+entity-added 45 commands e10 minecraft:item 24.5 5.3 11.5 0 0.9 0 item=minecraft:stone count=1
+at 45 spawn-item 31.5 3.2 11.5 0 1.0 0 minecraft:stone 1
+entity-added 45 commands e11 minecraft:item 31.5 3.2 11.5 0 1.0 0 item=minecraft:stone count=1
+at 45 spawn-item 38.5 9.0 11.5 0 -2.2 0 minecraft:stone 1
+entity-added 45 commands e12 minecraft:item 38.5 9.0 11.5 0 -2.2 0 item=minecraft:stone count=1
+draws 45 entities level 160
+entity-order 45 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 45 e1 3.5 6.46 3.5 0 -0.882 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+entity 45 e2 10.5 6.76 3.5 0 -0.882 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+entity 45 e3 17.5 4.96 3.5 0 -0.294 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+entity 45 e4 24.5 6.05 3.5 0 1.6562 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+entity 45 e5 31.5 4.400500000023749 3.5 0 -0.294 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+entity 45 e6 38.5 6.5600000000000005 3.5 0 -0.6566000000000001 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+entity 45 e7 3.5 6.05 11.5 0 0.7839999999999999 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+entity 45 e8 10.5 6.199999999999999 11.5 0 0.7839999999999999 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+entity 45 e9 17.5 6.2 11.5 0 0.7839999999999999 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+entity 45 e10 24.5 6.2 11.5 0 0.98 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+entity 45 e11 31.5 4.2 11.5 0 0.6859999999999999 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+entity 45 e12 38.5 6.76 11.5 0 -2.0972 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+
+draws 46 entities level 96
+entity-order 46 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 46 e1 3.5 5.578500000023749 3.5 0 -0.294 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+entity 46 e2 10.5 5.878500000023749 3.5 0 -0.32339999999999997 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+entity 46 e3 17.5 4.666500000023749 3.5 0 -0.294 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+entity 46 e4 24.5 7.7062 3.5 0 1.623076 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+entity 46 e5 31.5 4.107000000047498 3.5 0 -0.294 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+entity 46 e6 38.5 5.903900000023749 3.5 0 -0.32339999999999997 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+entity 46 e7 3.5 6.834 11.5 0 0.8663199999999999 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+entity 46 e8 10.5 6.983999999999999 11.5 0 0.8663199999999999 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+entity 46 e9 17.5 6.984 11.5 0 0.8663199999999999 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+entity 46 e10 24.5 7.18 11.5 0 0.9603999999999999 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+entity 46 e11 31.5 4.886 11.5 0 0.6859999999999999 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+entity 46 e12 38.5 4.663300000023749 11.5 0 -1.839165999976726 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+
+entity-order 47 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 47 e1 3.5 5.285000000047498 3.5 0 -0.294 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+entity 47 e2 10.5 5.555600000047497 3.5 0 -0.294 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+entity 47 e3 17.5 4.373000000047498 3.5 0 -0.294 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+entity 47 e4 24.5 9.289276 3.5 0 1.5514144799999998 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+entity 47 e5 31.5 3.813500000071247 3.5 0 -0.294 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+entity 47 e6 38.5 5.5810000000474975 3.5 0 -0.294 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+entity 47 e7 3.5 7.66032 11.5 0 0.8097935999999998 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+entity 47 e8 10.5 7.810319999999999 11.5 0 0.8097935999999998 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+entity 47 e9 17.5 7.81032 11.5 0 0.8097935999999998 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+entity 47 e10 24.5 8.1004 11.5 0 0.9019919999999999 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+entity 47 e11 31.5 5.572 11.5 0 0.6859999999999999 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+entity 47 e12 38.5 2.8246340000707715 11.5 0 -1.6254926799539176 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+
+draws 48 entities level 16
+entity-order 48 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 48 e1 3.5 4.991500000071247 3.5 0 -0.294 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=false
+entity 48 e2 10.5 5.262100000071246 3.5 0 -0.294 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=false
+entity 48 e3 17.5 4.079500000071247 3.5 0 -0.294 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=false
+entity 48 e4 24.5 10.800690479999998 3.5 0 1.4811861903999997 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=false
+entity 48 e5 31.5 3.5200000000949956 3.5 0 -0.294 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=false
+entity 48 e6 38.5 5.287500000071247 3.5 0 -0.294 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=false
+entity 48 e7 3.5 8.430113599999999 11.5 0 0.7543977279999997 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=false
+entity 48 e8 10.5 8.580113599999999 11.5 0 0.7543977279999997 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=false
+entity 48 e9 17.5 8.580113599999999 11.5 0 0.7543977279999997 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=false
+entity 48 e10 24.5 8.962392000000001 11.5 0 0.8447521599999999 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=false
+entity 48 e11 31.5 6.258 11.5 0 0.7702799999999999 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=false
+entity 48 e12 38.5 1.875 11.5 0 0.0588 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=true
+
+entity-order 49 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 49 e1 3.5 4.698000000094996 3.5 0 -0.294 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=false
+entity 49 e2 10.5 4.9686000000949955 3.5 0 -0.294 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=false
+entity 49 e3 17.5 3.786000000094996 3.5 0 -0.294 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=false
+entity 49 e4 24.5 12.241876670399998 3.5 0 1.4123624665919996 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=false
+entity 49 e5 31.5 3.2265000001187443 3.5 0 -0.294 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=false
+entity 49 e6 38.5 4.994000000094996 3.5 0 -0.294 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=false
+entity 49 e7 3.5 9.144511327999998 11.5 0 0.7001097734399997 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=false
+entity 49 e8 10.5 9.294511327999999 11.5 0 0.7001097734399997 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=false
+entity 49 e9 17.5 9.294511327999999 11.5 0 0.7001097734399997 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=false
+entity 49 e10 24.5 9.76714416 11.5 0 0.7886571167999998 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=false
+entity 49 e11 31.5 7.02828 11.5 0 0.7548743999999998 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=false
+entity 49 e12 38.5 1.875 11.5 0 0.059300000023748724 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=true
+
+entity-order 50 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 50 e1 3.5 4.4045000001187455 3.5 0 -0.294 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
+entity 50 e2 10.5 4.675100000118745 3.5 0 -0.294 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
+entity 50 e3 17.5 3.4925000001187447 3.5 0 -0.294 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
+entity 50 e4 24.5 13.614239136991998 3.5 0 1.3449152172601595 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
+entity 50 e5 31.5 2.933000000142493 3.5 0 -0.294 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
+entity 50 e6 38.5 4.700500000118745 3.5 0 -0.294 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
+entity 50 e7 3.5 9.804621101439999 11.5 0 0.6469075779711997 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
+entity 50 e8 10.5 9.954621101439999 11.5 0 0.6469075779711997 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
+entity 50 e9 17.5 9.954621101439999 11.5 0 0.6469075779711997 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
+entity 50 e10 24.5 10.515801276800001 11.5 0 0.7336839744639998 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
+entity 50 e11 31.5 7.7431544 11.5 0 0.7005769119999998 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
+entity 50 e12 38.5 1.875 11.5 0 0.05980000004749745 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=true
+
+entity-order 51 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 51 e1 3.5 4.111000000142495 3.5 0 -0.294 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
+entity 51 e2 10.5 4.381600000142494 3.5 0 -0.294 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
+entity 51 e3 17.5 3.1990000001424934 3.5 0 -0.294 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
+entity 51 e4 24.5 14.919154354252157 3.5 0 1.2788169129149562 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
+entity 51 e5 31.5 2.6395000001662416 3.5 0 -0.294 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
+entity 51 e6 38.5 4.407000000142494 3.5 0 -0.294 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
+entity 51 e7 3.5 10.411528679411198 11.5 0 0.5947694264117757 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
+entity 51 e8 10.5 10.561528679411198 11.5 0 0.5947694264117757 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
+entity 51 e9 17.5 10.561528679411198 11.5 0 0.5947694264117757 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
+entity 51 e10 24.5 11.209485251264 11.5 0 0.6798102949747198 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
+entity 51 e11 31.5 8.403731312 11.5 0 0.6473653737599998 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
+entity 51 e12 38.5 1.875 11.5 0 0.060300000071246175 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=true
+
+entity-order 52 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 52 e1 3.5 3.8175000001662434 3.5 0 -0.294 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+entity 52 e2 10.5 4.088100000166243 3.5 0 -0.294 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+entity 52 e3 17.5 2.905500000166242 3.5 0 -0.294 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+entity 52 e4 24.5 16.157971267167113 3.5 0 1.2140405746566572 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+entity 52 e5 31.5 2.3460000001899903 3.5 0 -0.294 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+entity 52 e6 38.5 4.113500000166243 3.5 0 -0.294 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+entity 52 e7 3.5 10.966298105822974 11.5 0 0.5436740378835401 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+entity 52 e8 10.5 11.116298105822974 11.5 0 0.5436740378835401 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+entity 52 e9 17.5 11.116298105822974 11.5 0 0.5436740378835401 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+entity 52 e10 24.5 11.84929554623872 11.5 0 0.6270140890752254 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+entity 52 e11 31.5 9.01109668576 11.5 0 0.5952180662847998 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+entity 52 e12 38.5 1.9353000000712461 11.5 0 0.11789400006982124 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+
+entity-order 53 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 53 e1 3.5 3.524000000189992 3.5 0 -0.294 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+entity 53 e2 10.5 3.7946000001899916 3.5 0 -0.294 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+entity 53 e3 17.5 2.612000000189991 3.5 0 -0.294 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+entity 53 e4 24.5 17.33201184182377 3.5 0 1.150559763163524 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+entity 53 e5 31.5 2.052500000213739 3.5 0 -0.294 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+entity 53 e6 38.5 3.820000000189992 3.5 0 -0.294 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+entity 53 e7 3.5 11.469972143706514 11.5 0 0.49360055712586925 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+entity 53 e8 10.5 11.619972143706514 11.5 0 0.49360055712586925 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+entity 53 e9 17.5 11.619972143706514 11.5 0 0.49360055712586925 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+entity 53 e10 24.5 12.436309635313945 11.5 0 0.5752738072937208 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+entity 53 e11 31.5 9.5663147520448 11.5 0 0.5441137049591037 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+entity 53 e12 38.5 2.0531940001410676 11.5 0 0.17433612006842483 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+
+entity-order 54 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 54 e1 3.5 3.2305000002137407 3.5 0 -0.294 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=false
+entity 54 e2 10.5 3.5011000002137402 3.5 0 -0.294 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=false
+entity 54 e3 17.5 2.3185000002137395 3.5 0 -0.294 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=false
+entity 54 e4 24.5 18.442571604987297 3.5 0 1.0883485679002536 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=false
+entity 54 e5 31.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=true
+entity 54 e6 38.5 3.5265000002137405 3.5 0 -0.294 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=false
+entity 54 e7 3.5 11.923572700832382 11.5 0 0.4445285459833519 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=false
+entity 54 e8 10.5 12.073572700832383 11.5 0 0.4445285459833519 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=false
+entity 54 e9 17.5 12.073572700832383 11.5 0 0.4445285459833519 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=false
+entity 54 e10 24.5 12.971583442607665 11.5 0 0.5245683311478463 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=false
+entity 54 e11 31.5 10.070428457003903 11.5 0 0.49403143085992157 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=false
+entity 54 e12 38.5 2.2275301202094924 11.5 0 0.22964939766705633 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=false
+
+entity-order 55 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 55 e1 3.5 2.9370000002374894 3.5 0 -0.294 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+entity 55 e2 10.5 3.207600000237489 3.5 0 -0.294 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+entity 55 e3 17.5 2.025000000237488 3.5 0 -0.294 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+entity 55 e4 24.5 19.49092017288755 3.5 0 1.0273815965422484 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+entity 55 e5 31.5 2.0152000000237487 3.5 0 -0.014503999976726249 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+entity 55 e6 38.5 3.2330000002374892 3.5 0 -0.294 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+entity 55 e7 3.5 12.328101246815734 11.5 0 0.3964379750636849 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+entity 55 e8 10.5 12.478101246815735 11.5 0 0.3964379750636849 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+entity 55 e9 17.5 12.478101246815735 11.5 0 0.3964379750636849 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+entity 55 e10 24.5 13.456151773755511 11.5 0 0.47487696452488937 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+entity 55 e11 31.5 10.524459887863824 11.5 0 0.44495080224272315 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+entity 55 e12 38.5 2.4571795178765488 11.5 0 0.2838564097137152 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+
+entity-order 56 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 56 e1 3.5 2.643500000261238 3.5 0 -0.294 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=false
+entity 56 e2 10.5 2.9141000002612376 3.5 0 -0.294 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=false
+entity 56 e3 17.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=true
+entity 56 e4 24.5 20.478301769429798 3.5 0 0.9676339646114034 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=false
+entity 56 e5 31.5 2.001196000070771 3.5 0 -0.04312391995391797 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=false
+entity 56 e6 38.5 2.939500000261238 3.5 0 -0.294 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=false
+entity 56 e7 3.5 12.684539221879419 11.5 0 0.3493092155624112 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=false
+entity 56 e8 10.5 12.83453922187942 11.5 0 0.3493092155624112 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=false
+entity 56 e9 17.5 12.83453922187942 11.5 0 0.3493092155624112 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=false
+entity 56 e10 24.5 13.8910287382804 11.5 0 0.4261794252343916 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=false
+entity 56 e11 31.5 10.929410690106547 11.5 0 0.3968517861978687 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=false
+entity 56 e12 38.5 2.741035927590264 11.5 0 0.33697928151944084 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=false
+
+entity-order 57 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 57 e1 3.5 2.350000000284987 3.5 0 -0.294 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=false
+entity 57 e2 10.5 2.6206000002849863 3.5 0 -0.294 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=false
+entity 57 e3 17.5 2.0152000000237487 3.5 0 -0.014503999976726249 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=false
+entity 57 e4 24.5 21.4059357340412 3.5 0 0.9090812853191753 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=false
+entity 57 e5 31.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=true
+entity 57 e6 38.5 2.6460000002849866 3.5 0 -0.294 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=false
+entity 57 e7 3.5 12.99384843744183 11.5 0 0.30312303125116297 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=false
+entity 57 e8 10.5 13.14384843744183 11.5 0 0.30312303125116297 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=false
+entity 57 e9 17.5 13.14384843744183 11.5 0 0.30312303125116297 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=false
+entity 57 e10 24.5 14.277208163514793 11.5 0 0.3784558367297038 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=false
+entity 57 e11 31.5 11.286262476304415 11.5 0 0.3497147504739113 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=false
+entity 57 e12 38.5 3.078015209109705 11.5 0 0.389039695889052 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=false
+
+entity-order 58 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 58 e1 3.5 2.0565000003087355 3.5 0 -0.294 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=false
+entity 58 e2 10.5 2.327100000308735 3.5 0 -0.294 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=false
+entity 58 e3 17.5 2.001196000070771 3.5 0 -0.04312391995391797 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=false
+entity 58 e4 24.5 22.275017019360376 3.5 0 0.8516996596127917 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=false
+entity 58 e5 31.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=true
+entity 58 e6 38.5 2.3525000003087353 3.5 0 -0.294 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=false
+entity 58 e7 3.5 13.256971468692994 11.5 0 0.2578605706261397 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=false
+entity 58 e8 10.5 13.406971468692994 11.5 0 0.2578605706261397 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=false
+entity 58 e9 17.5 13.406971468692994 11.5 0 0.2578605706261397 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=false
+entity 58 e10 24.5 14.615664000244497 11.5 0 0.33168671999510974 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=false
+entity 58 e11 31.5 11.595977226778327 11.5 0 0.3035204554644331 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=false
+entity 58 e12 38.5 3.467054904998757 11.5 0 0.44005890197127095 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=false
+
+entity-order 59 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 59 e1 3.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=true
+entity 59 e2 10.5 2.0336000003324837 3.5 0 -0.294 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=false
+entity 59 e3 17.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=true
+entity 59 e4 24.5 23.08671667897317 3.5 0 0.7954656664205358 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=false
+entity 59 e5 31.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=false
+entity 59 e6 38.5 2.059000000332484 3.5 0 -0.294 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=false
+entity 59 e7 3.5 13.474832039319134 11.5 0 0.2135033592136169 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=false
+entity 59 e8 10.5 13.624832039319134 11.5 0 0.2135033592136169 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=false
+entity 59 e9 17.5 13.624832039319134 11.5 0 0.2135033592136169 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=false
+entity 59 e10 24.5 14.907350720239606 11.5 0 0.28585298559520755 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=false
+entity 59 e11 31.5 11.859497682242761 11.5 0 0.2582500463551445 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=false
+entity 59 e12 38.5 3.907113806970028 11.5 0 0.5488577239318455 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=false
+
+entity-order 60 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 60 e1 3.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=true
+entity 60 e2 10.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=true
+entity 60 e3 17.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=true
+entity 60 e4 24.5 23.842182345393706 3.5 0 0.7403563530921251 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=false
+entity 60 e5 31.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=false
+entity 60 e6 38.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=true
+entity 60 e7 3.5 13.648335398532751 11.5 0 0.17003329202934456 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=false
+entity 60 e8 10.5 13.798335398532751 11.5 0 0.17003329202934456 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=false
+entity 60 e9 17.5 13.798335398532751 11.5 0 0.17003329202934456 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=false
+entity 60 e10 24.5 15.153203705834814 11.5 0 0.2409359258833034 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=false
+entity 60 e11 31.5 12.077747728597906 11.5 0 0.21388504542804157 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=false
+entity 60 e12 38.5 4.4559715309018735 11.5 0 0.5966805694532087 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=false
+
+entity-order 61 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 61 e1 3.5 2.0 3.5 0 0.01570000004749745 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=true
+entity 61 e2 10.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=true
+entity 61 e3 17.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=false
+entity 61 e4 24.5 24.54253869848583 3.5 0 0.6863492260302826 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=false
+entity 61 e5 31.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=true
+entity 61 e6 38.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=true
+entity 61 e7 3.5 13.778368690562095 11.5 0 0.12743262618875767 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=false
+entity 61 e8 10.5 13.928368690562095 11.5 0 0.12743262618875767 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=false
+entity 61 e9 17.5 13.928368690562095 11.5 0 0.12743262618875767 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=false
+entity 61 e10 24.5 15.354139631718118 11.5 0 0.1969172073656373 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=false
+entity 61 e11 31.5 12.251632774025948 11.5 0 0.17040734451948072 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=false
+entity 61 e12 38.5 5.052652100355083 11.5 0 0.6435469580641445 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=false
+
+entity-order 62 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 62 e1 3.5 2.0 3.5 0 0.016200000071246175 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=true
+entity 62 e2 10.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=false
+entity 62 e3 17.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=false
+entity 62 e4 24.5 25.188887924516113 3.5 0 0.6334222415096769 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=false
+entity 62 e5 31.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=true
+entity 62 e6 38.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=false
+entity 62 e7 3.5 13.865801316750852 11.5 0 0.08568397366498251 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=false
+entity 62 e8 10.5 14.015801316750853 11.5 0 0.08568397366498251 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=false
+entity 62 e9 17.5 14.015801316750853 11.5 0 0.08568397366498251 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=false
+entity 62 e10 24.5 15.511056839083755 11.5 0 0.15377886321832454 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=false
+entity 62 e11 31.5 12.38204011854543 11.5 0 0.1277991976290911 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=false
+entity 62 e12 38.5 5.696199058419227 11.5 0 0.6859999999999999 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=false
+
+draws 63 entities level 16
+entity-order 63 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 63 e1 3.5 2.016700000094995 3.5 0 -0.013033999906904997 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=false
+entity 63 e2 10.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=false
+entity 63 e3 17.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=true
+entity 63 e4 24.5 25.78231016602579 3.5 0 0.5815537966794833 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=false
+entity 63 e5 31.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=false
+entity 63 e6 38.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=false
+entity 63 e7 3.5 13.911485290415834 11.5 0 0.04477029419168286 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=false
+entity 63 e8 10.5 14.061485290415835 11.5 0 0.04477029419168286 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=false
+entity 63 e9 17.5 14.061485290415835 11.5 0 0.04477029419168286 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=false
+entity 63 e10 24.5 15.62483570230208 11.5 0 0.11150328595395805 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=false
+entity 63 e11 31.5 12.46983931617452 11.5 0 0.08604321367650926 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=false
+entity 63 e12 38.5 6.382199058419227 11.5 0 0.7702799999999999 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=false
+
+entity-order 64 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 64 e1 3.5 2.0041660002118387 3.5 0 -0.04168331988549315 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=false
+entity 64 e2 10.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=true
+entity 64 e3 17.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=true
+entity 64 e4 24.5 26.323863962705275 3.5 0 0.5307227207458936 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=false
+entity 64 e5 31.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=false
+entity 64 e6 38.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=true
+entity 64 e7 3.5 13.916255584607518 11.5 0 0.004674888307849201 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=false
+entity 64 e8 10.5 14.066255584607518 11.5 0 0.004674888307849201 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=false
+entity 64 e9 17.5 14.066255584607518 11.5 0 0.004674888307849201 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=false
+entity 64 e10 24.5 15.696338988256038 11.5 0 0.07007322023487889 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=false
+entity 64 e11 31.5 12.515882529851028 11.5 0 0.04512234940297907 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=false
+entity 64 e12 38.5 7.152479058419226 11.5 0 0.7548743999999998 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=false
+
+entity-order 65 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 65 e1 3.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=true
+entity 65 e2 10.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=true
+entity 65 e3 17.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=false
+entity 65 e4 24.5 26.814586683451168 3.5 0 0.48090826633097566 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=false
+entity 65 e5 31.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=true
+entity 65 e6 38.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=true
+entity 65 e7 3.5 13.880930472915367 11.5 0 -0.03461860945830778 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=false
+entity 65 e8 10.5 14.030930472915367 11.5 0 -0.03461860945830778 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=false
+entity 65 e9 17.5 14.030930472915367 11.5 0 -0.03461860945830778 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=false
+entity 65 e10 24.5 15.726412208490917 11.5 0 0.029471755830181308 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=false
+entity 65 e11 31.5 12.521004879254008 11.5 0 0.005019902414919491 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=false
+entity 65 e12 38.5 7.867353458419226 11.5 0 0.7005769119999998 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=false
+
+entity-order 66 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 66 e1 3.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=true
+entity 66 e2 10.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=false
+entity 66 e3 17.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=false
+entity 66 e4 24.5 27.255494949782143 3.5 0 0.4320901010043562 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=false
+entity 66 e5 31.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=true
+entity 66 e6 38.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=false
+entity 66 e7 3.5 13.80631186345706 11.5 0 -0.07312623726914162 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=false
+entity 66 e8 10.5 13.95631186345706 11.5 0 -0.07312623726914162 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=false
+entity 66 e9 17.5 13.95631186345706 11.5 0 -0.07312623726914162 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=false
+entity 66 e10 24.5 15.715883964321097 11.5 0 -0.01031767928642232 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=false
+entity 66 e11 31.5 12.486024781668927 11.5 0 -0.034280495633378906 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=false
+entity 66 e12 38.5 8.527930370419226 11.5 0 0.6473653737599998 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=false
+
+entity-order 67 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 67 e1 3.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=false
+entity 67 e2 10.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=false
+entity 67 e3 17.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=true
+entity 67 e4 24.5 27.6475850507865 3.5 0 0.3842482989842691 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=false
+entity 67 e5 31.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=false
+entity 67 e6 38.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=false
+entity 67 e7 3.5 13.693185626187917 11.5 0 -0.11086371252375878 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=false
+entity 67 e8 10.5 13.843185626187918 11.5 0 -0.11086371252375878 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=false
+entity 67 e9 17.5 13.843185626187918 11.5 0 -0.11086371252375878 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=false
+entity 67 e10 24.5 15.665566285034675 11.5 0 -0.049311325700693874 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=false
+entity 67 e11 31.5 12.411744286035548 11.5 0 -0.07279488572071133 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=false
+entity 67 e12 38.5 9.135295744179226 11.5 0 0.5952180662847998 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=false
+
+entity-order 68 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 68 e1 3.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=false
+entity 68 e2 10.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=true
+entity 68 e3 17.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=true
+entity 68 e4 24.5 27.99183334977077 3.5 0 0.3373633330045837 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=false
+entity 68 e5 31.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=false
+entity 68 e6 38.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=true
+entity 68 e7 3.5 13.542321913664159 11.5 0 -0.1478464382732836 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=false
+entity 68 e8 10.5 13.69232191366416 11.5 0 -0.1478464382732836 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=false
+entity 68 e9 17.5 13.69232191366416 11.5 0 -0.1478464382732836 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=false
+entity 68 e10 24.5 15.576254959333982 11.5 0 -0.08752509918668 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=false
+entity 68 e11 31.5 12.298949400314836 11.5 0 -0.1105389880062971 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=false
+entity 68 e12 38.5 9.690513810464026 11.5 0 0.5441137049591037 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=false
+
+entity-order 69 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 69 e1 3.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=true
+entity 69 e2 10.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=true
+entity 69 e3 17.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=false
+entity 69 e4 24.5 28.28919668277535 3.5 0 0.2914160663444921 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=false
+entity 69 e5 31.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=true
+entity 69 e6 38.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=true
+entity 69 e7 3.5 13.354475475390876 11.5 0 -0.1840895095078179 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=false
+entity 69 e8 10.5 13.504475475390876 11.5 0 -0.1840895095078179 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=false
+entity 69 e9 17.5 13.504475475390876 11.5 0 -0.1840895095078179 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=false
+entity 69 e10 24.5 15.448729860147301 11.5 0 -0.1249745972029464 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=false
+entity 69 e11 31.5 12.14841041230854 11.5 0 -0.14752820824617116 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=false
+entity 69 e12 38.5 10.194627515423129 11.5 0 0.49403143085992157 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=false
+
+entity-order 70 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 70 e1 3.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=true
+entity 70 e2 10.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=false
+entity 70 e3 17.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=false
+entity 70 e4 24.5 28.540612749119845 3.5 0 0.24638774501760224 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=false
+entity 70 e5 31.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=true
+entity 70 e6 38.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=false
+entity 70 e7 3.5 13.130385965883058 11.5 0 -0.21960771931766154 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=false
+entity 70 e8 10.5 13.280385965883058 11.5 0 -0.21960771931766154 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=false
+entity 70 e9 17.5 13.280385965883058 11.5 0 -0.21960771931766154 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=false
+entity 70 e10 24.5 15.283755262944355 11.5 0 -0.16167510525888748 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=false
+entity 70 e11 31.5 11.960882204062369 11.5 0 -0.18377764408124775 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=false
+entity 70 e12 38.5 10.64865894628305 11.5 0 0.44495080224272315 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=false
+
+entity-order 71 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 71 e1 3.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=false
+entity 71 e2 10.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=false
+entity 71 e3 17.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=true
+entity 71 e4 24.5 28.747000494137446 3.5 0 0.20225999011725018 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=false
+entity 71 e5 31.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=false
+entity 71 e6 38.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=false
+entity 71 e7 3.5 12.870778246565395 11.5 0 -0.2544155649313083 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=false
+entity 71 e8 10.5 13.020778246565396 11.5 0 -0.2544155649313083 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=false
+entity 71 e9 17.5 13.020778246565396 11.5 0 -0.2544155649313083 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=false
+entity 71 e10 24.5 15.082080157685468 11.5 0 -0.19764160315370974 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=false
+entity 71 e11 31.5 11.737104559981121 11.5 0 -0.2193020911996228 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=false
+entity 71 e12 38.5 11.053609748525773 11.5 0 0.3968517861978687 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=false
+
+entity-order 72 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 72 e1 3.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=false
+entity 72 e2 10.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=true
+entity 72 e3 17.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=true
+entity 72 e4 24.5 28.909260484254695 3.5 0 0.15901479031490517 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=false
+entity 72 e5 31.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=false
+entity 72 e6 38.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=true
+entity 72 e7 3.5 12.576362681634087 11.5 0 -0.2885272536326821 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=false
+entity 72 e8 10.5 12.726362681634088 11.5 0 -0.2885272536326821 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=false
+entity 72 e9 17.5 12.726362681634088 11.5 0 -0.2885272536326821 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=false
+entity 72 e10 24.5 14.844438554531758 11.5 0 -0.23288877109063555 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=false
+entity 72 e11 31.5 11.4778024687815 11.5 0 -0.2541160493756303 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=false
+entity 72 e12 38.5 11.410461534723641 11.5 0 0.3497147504739113 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=false
+
+entity-order 73 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 73 e1 3.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=true
+entity 73 e2 10.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=true
+entity 73 e3 17.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=false
+entity 73 e4 24.5 29.0282752745696 3.5 0 0.11663449450860706 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=false
+entity 73 e5 31.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=true
+entity 73 e6 38.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=true
+entity 73 e7 3.5 12.247835428001405 11.5 0 -0.32195670856002845 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=false
+entity 73 e8 10.5 12.397835428001406 11.5 0 -0.32195670856002845 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=false
+entity 73 e9 17.5 12.397835428001406 11.5 0 -0.32195670856002845 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=false
+entity 73 e10 24.5 14.571549783441123 11.5 0 -0.26743099566882284 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=false
+entity 73 e11 31.5 11.18368641940587 11.5 0 -0.28823372838811767 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=false
+entity 73 e12 38.5 11.720176285197553 11.5 0 0.3035204554644331 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=false
+
+entity-order 74 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 74 e1 3.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=true
+entity 74 e2 10.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=false
+entity 74 e3 17.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=false
+entity 74 e4 24.5 29.10490976907821 3.5 0 0.07510180461843492 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=false
+entity 74 e5 31.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=true
+entity 74 e6 38.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=false
+entity 74 e7 3.5 11.885878719441378 11.5 0 -0.35471757438882784 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=false
+entity 74 e8 10.5 12.035878719441378 11.5 0 -0.35471757438882784 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=false
+entity 74 e9 17.5 12.035878719441378 11.5 0 -0.35471757438882784 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=false
+entity 74 e10 24.5 14.2641187877723 11.5 0 -0.30128237575544636 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=false
+entity 74 e11 31.5 10.855452691017753 11.5 0 -0.32166905382035527 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=false
+entity 74 e12 38.5 11.983696740661987 11.5 0 0.2582500463551445 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=false
+
+entity-order 75 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 75 e1 3.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=false
+entity 75 e2 10.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=false
+entity 75 e3 17.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=true
+entity 75 e4 24.5 29.140011573696643 3.5 0 0.03439976852606622 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=false
+entity 75 e5 31.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=false
+entity 75 e6 38.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=false
+entity 75 e7 3.5 11.49116114505255 11.5 0 -0.38682322290105126 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=false
+entity 75 e8 10.5 11.64116114505255 11.5 0 -0.38682322290105126 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=false
+entity 75 e9 17.5 11.64116114505255 11.5 0 -0.38682322290105126 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=false
+entity 75 e10 24.5 13.922836412016855 11.5 0 -0.3344567282403374 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=false
+entity 75 e11 31.5 10.493783637197398 11.5 0 -0.35443567274394816 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=false
+entity 75 e12 38.5 12.201946787017132 11.5 0 0.21388504542804157 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=false
+
+entity-order 76 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 76 e1 3.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=false
+entity 76 e2 10.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=true
+entity 76 e3 17.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=true
+entity 76 e4 24.5 29.13441134222271 3.5 0 -0.005488226844455103 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=false
+entity 76 e5 31.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=false
+entity 76 e6 38.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=true
+entity 76 e7 3.5 11.064337922151498 11.5 0 -0.4182867584430302 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=false
+entity 76 e8 10.5 11.214337922151499 11.5 0 -0.4182867584430302 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=false
+entity 76 e9 17.5 11.214337922151499 11.5 0 -0.4182867584430302 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=false
+entity 76 e10 24.5 13.548379683776517 11.5 0 -0.3669675936755306 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=false
+entity 76 e11 31.5 10.09934796445345 11.5 0 -0.3865469592890692 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=false
+entity 76 e12 38.5 12.375831832445174 11.5 0 0.17040734451948072 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=false
+
+entity-order 77 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 77 e1 3.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=true
+entity 77 e2 10.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=true
+entity 77 e3 17.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=false
+entity 77 e4 24.5 29.088923115378254 3.5 0 -0.044578462307566 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=false
+entity 77 e5 31.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=true
+entity 77 e6 38.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=true
+entity 77 e7 3.5 10.606051163708468 11.5 0 -0.4491210232741696 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=false
+entity 77 e8 10.5 10.756051163708468 11.5 0 -0.4491210232741696 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=false
+entity 77 e9 17.5 10.756051163708468 11.5 0 -0.4491210232741696 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=false
+entity 77 e10 24.5 13.141412090100987 11.5 0 -0.39882824180202 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=false
+entity 77 e11 31.5 9.67280100516438 11.5 0 -0.41801602010328776 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=false
+entity 77 e12 38.5 12.506239176964655 11.5 0 0.1277991976290911 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=false
+
+entity-order 78 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 78 e1 3.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=true
+entity 78 e2 10.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=false
+entity 78 e3 17.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=false
+entity 78 e4 24.5 29.00434465307069 3.5 0 -0.08288689306141467 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=false
+entity 78 e5 31.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=true
+entity 78 e6 38.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=false
+entity 78 e7 3.5 10.116930140434299 11.5 0 -0.4793386028086862 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=false
+entity 78 e8 10.5 10.2669301404343 11.5 0 -0.4793386028086862 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=false
+entity 78 e9 17.5 10.2669301404343 11.5 0 -0.4793386028086862 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=false
+entity 78 e10 24.5 12.702583848298968 11.5 0 -0.43005167696597957 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=false
+entity 78 e11 31.5 9.214784985061092 11.5 0 -0.44885569970122197 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=false
+entity 78 e12 38.5 12.594038374593746 11.5 0 0.08604321367650926 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=false
+
+entity-order 79 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 79 e1 3.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=false
+entity 79 e2 10.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=false
+entity 79 e3 17.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=true
+entity 79 e4 24.5 28.881457760009273 3.5 0 -0.12042915520018638 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=false
+entity 79 e5 31.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=false
+entity 79 e6 38.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=false
+entity 79 e7 3.5 9.597591537625613 11.5 0 -0.5089518307525124 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=false
+entity 79 e8 10.5 9.747591537625613 11.5 0 -0.5089518307525124 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=false
+entity 79 e9 17.5 9.747591537625613 11.5 0 -0.5089518307525124 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=false
+entity 79 e10 24.5 12.232532171332988 11.5 0 -0.46065064342665996 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=false
+entity 79 e11 31.5 8.72592928535987 11.5 0 -0.4790785857071975 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=false
+entity 79 e12 38.5 12.640081588270254 11.5 0 0.04512234940297907 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=false
+
+entity-order 80 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 80 e1 3.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=false
+entity 80 e2 10.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=true
+entity 80 e3 17.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=true
+entity 80 e4 24.5 28.721028604809085 3.5 0 -0.15722057209618265 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=false
+entity 80 e5 31.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=false
+entity 80 e6 38.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=true
+entity 80 e7 3.5 9.0486397068731 11.5 0 -0.5379727941374621 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=false
+entity 80 e8 10.5 9.1986397068731 11.5 0 -0.5379727941374621 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=false
+entity 80 e9 17.5 9.1986397068731 11.5 0 -0.5379727941374621 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=false
+entity 80 e10 24.5 11.731881527906328 11.5 0 -0.49063763055812676 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=false
+entity 80 e11 31.5 8.206850699652673 11.5 0 -0.5086970139930536 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=false
+entity 80 e12 38.5 12.645203937673234 11.5 0 0.005019902414919491 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=false
+
+entity-order 81 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 81 e1 3.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=true
+entity 81 e2 10.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=true
+entity 81 e3 17.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=false
+entity 81 e4 24.5 28.523808032712903 3.5 0 -0.193276160654259 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=false
+entity 81 e5 31.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=true
+entity 81 e6 38.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=true
+entity 81 e7 3.5 8.470666912735638 11.5 0 -0.566413338254713 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=false
+entity 81 e8 10.5 8.620666912735638 11.5 0 -0.566413338254713 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=false
+entity 81 e9 17.5 8.620666912735638 11.5 0 -0.566413338254713 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=false
+entity 81 e10 24.5 11.201243897348201 11.5 0 -0.5200248779469642 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=false
+entity 81 e11 31.5 7.658153685659619 11.5 0 -0.5377230737131925 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=false
+entity 81 e12 38.5 12.610223840088153 11.5 0 -0.034280495633378906 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=false
+
+entity-order 82 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 82 e1 3.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=true
+entity 82 e2 10.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=false
+entity 82 e3 17.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=false
+entity 82 e4 24.5 28.290531872058644 3.5 0 -0.22861063744117383 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=false
+entity 82 e5 31.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=true
+entity 82 e6 38.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=false
+entity 82 e7 3.5 7.864253574480925 11.5 0 -0.5942850714896187 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=false
+entity 82 e8 10.5 8.014253574480925 11.5 0 -0.5942850714896187 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=false
+entity 82 e9 17.5 8.014253574480925 11.5 0 -0.5942850714896187 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=false
+entity 82 e10 24.5 10.641219019401237 11.5 0 -0.548824380388025 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=false
+entity 82 e11 31.5 7.080430611946427 11.5 0 -0.5661686122389287 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=false
+entity 82 e12 38.5 12.535943344454774 11.5 0 -0.07279488572071133 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=false
+
+draws 83 entities level 16
+entity-order 83 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 83 e1 3.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=false
+entity 83 e2 10.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=false
+entity 83 e3 17.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=true
+entity 83 e4 24.5 28.02192123461747 3.5 0 -0.2632384246923503 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=false
+entity 83 e5 31.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=false
+entity 83 e6 38.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=false
+entity 83 e7 3.5 7.229968502991306 11.5 0 -0.6215993700598264 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=false
+entity 83 e8 10.5 7.379968502991306 11.5 0 -0.6215993700598264 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=false
+entity 83 e9 17.5 7.379968502991306 11.5 0 -0.6215993700598264 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=false
+entity 83 e10 24.5 10.052394639013212 11.5 0 -0.5770478927802645 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=false
+entity 83 e11 31.5 6.4742619997074975 11.5 0 -0.4960452399941501 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=false
+entity 83 e12 38.5 12.423148458734062 11.5 0 -0.1105389880062971 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=false
+
+draws 84 entities level 64
+entity-order 84 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 84 e1 3.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=false
+entity 84 e2 10.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=true
+entity 84 e3 17.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=true
+entity 84 e4 24.5 27.71868280992512 3.5 0 -0.2971736561985033 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=false
+entity 84 e5 31.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=false
+entity 84 e6 38.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=true
+entity 84 e7 3.5 6.56836913293148 11.5 0 -0.5503673826586298 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=false
+entity 84 e8 10.5 6.71836913293148 11.5 0 -0.5503673826586298 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=false
+entity 84 e9 17.5 6.71836913293148 11.5 0 -0.5503673826586298 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=false
+entity 84 e10 24.5 9.435346746232947 11.5 0 -0.6047069349246592 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=false
+entity 84 e11 31.5 5.978716759737096 11.5 0 -0.32883433517099336 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=false
+entity 84 e12 38.5 12.272609470727765 11.5 0 -0.14752820824617116 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=false
+
+draws 85 entities level 48
+entity-order 85 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 85 e1 3.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=true
+entity 85 e2 10.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=true
+entity 85 e3 17.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=false
+entity 85 e4 24.5 27.38150915372662 3.5 0 -0.3304301830745332 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=false
+entity 85 e5 31.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=true
+entity 85 e6 38.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=true
+entity 85 e7 3.5 6.018501750296599 11.5 0 -0.4408700349821835 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=false
+entity 85 e8 10.5 6.168501750296599 11.5 0 -0.4408700349821835 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=false
+entity 85 e9 17.5 6.168501750296599 11.5 0 -0.4408700349821835 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=false
+entity 85 e10 24.5 8.790639811308287 11.5 0 -0.631812796226166 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=false
+entity 85 e11 31.5 5.650382424589851 11.5 0 -0.26296764844429976 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=false
+entity 85 e12 38.5 12.085081262481594 11.5 0 -0.18377764408124775 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=false
+
+entity-order 86 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 86 e1 3.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=true
+entity 86 e2 10.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=false
+entity 86 e3 17.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=false
+entity 86 e4 24.5 27.011078970652086 3.5 0 -0.3630215794130425 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=false
+entity 86 e5 31.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=true
+entity 86 e6 38.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=false
+entity 86 e7 3.5 5.578131715338164 11.5 0 -0.3727626342592661 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=false
+entity 86 e8 10.5 5.728131715338164 11.5 0 -0.3727626342592661 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=false
+entity 86 e9 17.5 5.728131715338164 11.5 0 -0.3727626342592661 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=false
+entity 86 e10 24.5 8.11882701508212 11.5 0 -0.6583765403016427 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=false
+entity 86 e11 31.5 5.3879147761693 11.5 0 -0.19841829545214001 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=false
+entity 86 e12 38.5 11.861303618400347 11.5 0 -0.2193020911996228 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=false
+
+entity-order 87 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 87 e1 3.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=false
+entity 87 e2 10.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=false
+entity 87 e3 17.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=true
+entity 87 e4 24.5 26.608057391239043 3.5 0 -0.39496114782478164 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=false
+entity 87 e5 31.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=false
+entity 87 e6 38.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=false
+entity 87 e7 3.5 5.205869081102646 11.5 0 -0.306017381550807 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=false
+entity 87 e8 10.5 5.355869081102647 11.5 0 -0.306017381550807 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=false
+entity 87 e9 17.5 5.355869081102647 11.5 0 -0.306017381550807 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=false
+entity 87 e10 24.5 7.420450474780477 11.5 0 -0.6844090094956099 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=false
+entity 87 e11 31.5 5.189996480740908 11.5 0 -0.13515992951982347 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=false
+entity 87 e12 38.5 11.602001527200725 11.5 0 -0.2541160493756303 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=false
+
+draws 88 entities level 16
+entity-order 88 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 88 e1 3.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=false
+entity 88 e2 10.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=true
+entity 88 e3 17.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=true
+entity 88 e4 24.5 26.17309624341426 3.5 0 -0.42626192486828596 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=false
+entity 88 e5 31.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=false
+entity 88 e6 38.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=true
+entity 88 e7 3.5 4.900351699575588 11.5 0 -0.1818070338965171 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=false
+entity 88 e8 10.5 5.050351699575589 11.5 0 -0.2406070338965171 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=false
+entity 88 e9 17.5 5.050351699575589 11.5 0 -0.2406070338965171 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=false
+entity 88 e10 24.5 6.696041465284867 11.5 0 -0.6119208293056978 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=false
+entity 88 e11 31.5 5.055336551244833 11.5 0 -0.07316673090615325 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=false
+entity 88 e12 38.5 11.307885477825096 11.5 0 -0.28823372838811767 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=false
+
+draws 89 entities level 16
+entity-order 89 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 89 e1 3.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=true
+entity 89 e2 10.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=true
+entity 89 e3 17.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=false
+entity 89 e4 24.5 25.706834318545976 3.5 0 -0.4569366863709202 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=false
+entity 89 e5 31.5 2.0 3.5 0 0.0147 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=true
+entity 89 e6 38.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=true
+entity 89 e7 3.5 4.71904466570282 11.5 0 -0.118880893195313 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=false
+entity 89 e8 10.5 4.81024466570282 11.5 0 -0.11770489319531302 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=false
+entity 89 e9 17.5 4.81024466570282 11.5 0 -0.11770489319531302 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=false
+entity 89 e10 24.5 6.084620636002918 11.5 0 -0.5011924126963101 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=false
+entity 89 e11 31.5 4.982669820362429 11.5 0 0.04638660373524356 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=false
+entity 89 e12 38.5 10.979651749436979 11.5 0 -0.32166905382035527 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=false
+
+entity-order 90 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 90 e1 3.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=true
+entity 90 e2 10.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=false
+entity 90 e3 17.5 2.002186000117794 3.5 0 -0.04264371993110969 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=false
+entity 90 e4 24.5 25.209897632175057 3.5 0 -0.48699795264350176 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=false
+entity 90 e5 31.5 2.0 3.5 0 0.015200000023748725 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=true
+entity 90 e6 38.5 2.0157000000474974 3.5 0 -0.014013999953452498 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=false
+entity 90 e7 3.5 4.600663772531256 11.5 0 -0.05721327530813299 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=false
+entity 90 e8 10.5 4.693039772531256 11.5 0 -0.05606079530813301 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=false
+entity 90 e9 17.5 4.693039772531256 11.5 0 -0.05606079530813301 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=false
+entity 90 e10 24.5 5.583928223330357 11.5 0 -0.43187856441911016 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=false
+entity 90 e11 31.5 5.029556424121421 11.5 0 0.10474887168381243 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=false
+entity 90 e12 38.5 10.617982695616623 11.5 0 -0.35443567274394816 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=false

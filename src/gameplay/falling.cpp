@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "entity_travel.hpp"
-#include "falling.hpp"
 #include "internal.hpp"
+#include "growth.hpp"
+#include "animal_environment.hpp"
+#include "player_internal.hpp"
 #include "scaffolding.hpp"
+#include "world_operation.hpp"
+#include <algorithm>
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <array>
 #include <cmath>
@@ -21,6 +26,9 @@
 // it becomes its block again where its bottom center is, if that cell can be
 // replaced and the cell below cannot; otherwise it breaks and drops its item.
 // An anvil may wear as it lands (anvils_falling).
+// Concrete powder also becomes concrete at any update, and where a player puts
+// it, with water beside or above it; water below does not count, and a command
+// puts it down as it is (concrete_wet, concrete_checks).
 namespace circuit::gameplay::detail {
 namespace {
 using contracts::Vec3;
@@ -30,7 +38,7 @@ constexpr double gravity = 0.04;
 constexpr double size = static_cast<double>(0.98f);
 constexpr std::uint16_t drop_delay = 10;
 
-enum class Gravity : std::uint8_t { none, falls, concrete_powder, anvil, egg };
+enum class Gravity : std::uint8_t { none, falls, concrete_powder, anvil };
 
 // Per registry block: whether it falls, and whether it can be replaced.
 struct Kinds {
@@ -56,7 +64,6 @@ const Kinds& kinds() {
             if (name == "sand" || name == "red_sand" || name == "gravel") out.gravity[b] = Gravity::falls;
             if (name.ends_with("_concrete_powder")) out.gravity[b] = Gravity::concrete_powder;
             if (name == "anvil" || name == "chipped_anvil" || name == "damaged_anvil") out.gravity[b] = Gravity::anvil;
-            if (name == "dragon_egg") out.gravity[b] = Gravity::egg;
             for (const auto r : replaced)
                 if (name == r) out.replaceable[b] = true;
         }
@@ -102,25 +109,33 @@ void drop(RuleContext& ctx, const Entity& e) {
 } // namespace
 
 
+std::optional<BlockState> growth::wet_concrete(RuleContext& ctx, BlockPos pos, BlockState s) {
+    if (gravity_of(s) != Gravity::concrete_powder) return std::nullopt;
+    // The cell it goes into counts too, whatever water it holds
+    // (concrete_columns).
+    if (holds_water_fluid(growth::at(ctx, pos))) return concrete_of(ctx, s);
+    for (const auto d : contracts::all_directions)
+        if (d != Direction::down && holds_water_fluid(growth::at(ctx, pos.relative(d)))) return concrete_of(ctx, s);
+    return std::nullopt;
+}
+
 BlockState dusted(BlockState s, std::uint8_t stage) {
     const auto block = registry::block_of(s.registry_state());
     const std::array<registry::Property, 1> values{{{"dusted", std::to_string(stage)}}};
     return BlockState::registered(registry::state_of(*block, values).value());
 }
 
-bool falls(BlockState s) {
-    const auto kind = gravity_of(s);
-    return kind != Gravity::none && kind != Gravity::egg;
-}
-bool dragon_egg(BlockState s) { return gravity_of(s) == Gravity::egg; }
+bool falls(BlockState s) { return gravity_of(s) != Gravity::none; }
 
 void schedule_fall(RuleContext& ctx, BlockPos pos) {
-    schedule(ctx, TickList::block, pos, BlockType::other, dragon_egg(ctx.block(pos)) ? 5 : 2, 0);
+    // A dragon egg waits five ticks (dragon_egg).
+    const bool egg = growth::live(ctx) && growth::dragon_egg(ctx.block(pos));
+    schedule(ctx, TickList::block, pos, BlockType::other, egg ? 5 : 2, 0);
 }
 
 void tick_falling_block(RuleContext& ctx, BlockPos pos, BlockState s) {
     const bool fragile = ctx.bundle().rules->id == contracts::portal_rules && brushable(s);
-    const bool egg = ctx.bundle().rules->id == contracts::portal_rules && dragon_egg(s);
+    const bool egg = growth::live(ctx) && growth::dragon_egg(s);
     if ((!fragile && !egg && !falls(s)) || pos.y < ctx.world().min_y) return;
     if (fragile) {
         // A partial excavation also needs to check its support. Keep the
@@ -173,6 +188,45 @@ void spawn_falling_block(RuleContext& ctx, BlockPos pos, BlockState s, BlockStat
     record_spawn(ctx, id, e);
 }
 
+// Whether a creature wears something on its head.
+static bool covered(const Entity& body) {
+    constexpr auto head = static_cast<std::size_t>(equipment::Slot::head);
+    if (body.undead_family()) return !body.undead().loadout.get().equipment[head].empty();
+    return body.uses_mob_payload() && !body.mob().equipped().profile.gear[head].empty();
+}
+
+// What a landed anvil or the tip of a stalactite does to the creatures and
+// players its box overlaps (hurt-1.21.8.txt and hurt-1.21.4.txt, iron golems
+// under falls of 3 to 47 blocks): 2 and 6 for each block of the fall past the
+// first, at most 40, and a quarter less through anything worn on the head.
+// Other blocks, and the other pieces of a stalactite, do
+// nothing. Items below were not recorded and stay whole.
+static void crush(RuleContext& ctx, BlockState carried, Vec3 at, std::int32_t beyond) {
+    const auto n = growth::name_of(carried);
+    const bool anvil = gravity_of(carried) == Gravity::anvil;
+    if (!anvil && (n != "pointed_dripstone" || growth::value_of(carried, "thickness") != "tip" || growth::value_of(carried, "vertical_direction") != "down")) return;
+    contracts::DamageAction action;
+    action.amount = static_cast<float>(std::min(beyond, 40) * (anvil ? 2 : 6));
+    action.amount = std::min(action.amount, 40.0F);
+    action.type = anvil ? "minecraft:falling_anvil" : "minecraft:falling_stalactite";
+    const auto full = action.amount;
+    const auto strike = [&](const contracts::BoundActor& victim, bool helmet) {
+        action.target = victim;
+        action.amount = helmet ? full * 0.75F : full;
+        if (auto plan = operation::damage(ctx, action); plan && plan->apply) plan->apply();
+    };
+    const physics::Aabb box{at.x - size / 2, at.y, at.z - size / 2, at.x + size / 2, at.y + size, at.z + size / 2};
+    for (const auto target : entities_intersecting(ctx, box))
+        if (const auto* body = ctx.peek_entity(target); body && animal::woundable(*body))
+            strike({target, body->uuid.high, body->uuid.low, ctx.dimension()}, covered(*body));
+    std::vector<contracts::PlayerKey> players;
+    for (const auto& p : ctx.presences())
+        if (!p.spectator && box.intersects(player::body(p.position, ctx.player_pose(p.player)))) players.push_back(p.player);
+    for (const auto& key : players)
+        if (const auto* user = ctx.peek_player(key))
+            strike({{}, key.hi, key.lo, ctx.dimension()}, !living::equipped(user->slots, 0)[static_cast<std::size_t>(equipment::Slot::head)].empty());
+}
+
 void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     ++e.tick_count;
     ++e.falling().fall_time;
@@ -189,9 +243,16 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     // with the landing move in double precision, or before it in single.
     bool gone = false;
     const bool with_landing = ctx.bundle().rules->falls == contracts::FallDistance::with_landing;
-    const double fallen = with_landing && moved.y < 0.0 ? e.fall_distance - moved.y : e.fall_distance;
+    // Under the newest rules each move counts in single precision, which can
+    // take a fall of whole blocks just past them (hurt-1.21.8.txt: the harm of
+    // 24 falls).
+    const double dropped = with_landing && growth::live(ctx) ? static_cast<double>(static_cast<float>(moved.y)) : moved.y;
+    const double before = e.fall_distance;
+    const double fallen = with_landing && moved.y < 0.0 ? before - dropped : before;
+    std::int32_t beyond = 0; // blocks of the fall past the first, when it lands
+    if (e.on_ground && fallen > 0.0)
+        beyond = static_cast<std::int32_t>(with_landing ? std::ceil(fallen - 1.0) : std::ceil(static_cast<float>(fallen) - 1.0f));
     if (e.on_ground && fallen > 0.0 && gravity_of(e.falling().carried) == Gravity::anvil) {
-        const auto beyond = static_cast<std::int32_t>(with_landing ? std::ceil(fallen - 1.0) : std::ceil(static_cast<float>(fallen) - 1.0f));
         if (beyond > 0) {
             auto r = own_random(e);
             const bool wears = r.next_float() < 0.05f + static_cast<float>(beyond) * 0.05f;
@@ -203,9 +264,13 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
         }
     }
     entity_fell(ctx, e, p, moved, e.on_ground);
+    if (growth::live(ctx)) growth::ride_bubbles(ctx, start, p, size, v.y); // falling_bubbles
+    // A web or powder snow has ended the fall (snow_catches).
+    if (!e.on_ground && moved.y < 0.0 && e.fall_distance > 0.0) e.fall_distance = longer_fall(before, -dropped);
     const auto cell = contracts::block_of(p);
     const auto here = ctx.block(cell);
-    const bool in_water = gravity_of(e.falling().carried) == Gravity::concrete_powder && here.is(BlockType::water);
+    const bool in_water = gravity_of(e.falling().carried) == Gravity::concrete_powder &&
+        (here.is(BlockType::water) || (growth::live(ctx) && holds_water_fluid(here))); // concrete_columns
     auto carried = e.falling().carried;
     const auto fall_time = e.falling().fall_time;
     e.velocity = v;
@@ -222,6 +287,10 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     auto* self = ctx.entity(id);
     // A portal takes it before it slows down or lands.
     if (travel::leaving(ctx, *self, start, p)) return;
+    if (beyond > 0 && growth::live(ctx)) {
+        crush(ctx, carried, p, beyond);
+        self = ctx.entity(id); // drops of what died may have moved the table
+    }
     const auto remove = [&](RemovalReason reason) {
         ctx.record(TraceKind::entity_removed, cell, id.value, static_cast<std::uint64_t>(reason));
         ctx.remove_entity(id);
@@ -250,11 +319,12 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     }
     // Landed: back to its block where its bottom center is, when that cell
     // can be replaced (snow only with a single layer) and the cell below
-    // cannot; otherwise it breaks into its item.
+    // cannot; otherwise it breaks into its item. Concrete powder sets in water
+    // whatever is below (concrete_wet).
     const auto under = cell.relative(Direction::down);
     const auto below = ctx.world().contains_y(under.y) ? ctx.block(under) : blocks::air();
     bool fits = ctx.world().contains_y(cell.y) && block_replaceable(here) && !here.is_unloaded() && !below.is_unloaded()
-             && !block_replaceable(below);
+             && (!block_replaceable(below) || (in_water && growth::live(ctx)));
     if (fits && here.is(BlockType::other)) {
         const auto block = registry::block_of(here.registry_state());
         if (registry::block(*block).name == "snow")

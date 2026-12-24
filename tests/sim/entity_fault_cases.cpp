@@ -2,6 +2,7 @@
 // World states that ordinary play reaches and that once ended a tick, a
 // save or a restore with an exception.
 #include "../oracle/oracle_engine.hpp"
+#include "transit.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
@@ -868,11 +869,53 @@ CIRCUIT_TEST("spreading players who cannot travel never stops the engine") {
     }
 }
 
-CIRCUIT_TEST("a command that moves an entity ends its contact with a portal") {
-    for (auto game : games) for (const auto kind : {EntityKind::item, EntityKind::cow}) for (bool spread : {false, true}) {
+// Recorded on both official servers (netherC, `moved`): a pig at 4096.9 64 0.4
+// touches a two by three portal, is teleported to z 2.4 before its next turn,
+// and that turn still brings it to 513.309 64 0.5, with 300 ticks to wait.
+CIRCUIT_TEST("a body that a command moves after it touched a portal still goes through") {
+    using namespace transit;
+    constexpr Opening entry{{512, 64, 0}, Direction::east, 2, 3}, exit{{64, 64, 0}, Direction::east, 3, 4};
+    for (auto game : games) for (const auto kind : {EntityKind::cow, EntityKind::item})
+        for (const auto to : {Vec3{512.9, 64., 2.4}, Vec3{512.9, 64., 18.5}})
+            for (bool spread : {false, true}) {
+                if (spread && to.z < 18.) continue;
+                Transit trial(game);
+                ignite(trial, lower, exit, 11);
+                ignite(trial, surface, entry, 12);
+                trial.advance(trial.admit({ticket(13, chunk_of(block_of(to)), 1), SetDifficulty{2}}));
+                std::vector<CommandBody> floor;
+                for (int x = 508; x < 520; ++x) for (int z = 14; z < 24; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+                auto state = trial.advance(trial.admit(std::move(floor)));
+                const Vec3 start{512.9, 64., .4};
+                auto& e = kind == EntityKind::item ? put(state, kind, start) : cow(state, start, 0);
+                if (kind == EntityKind::item) e.item().stack = {items::coal, 1};
+                e.last_tick = state.time;
+                const auto id = e.id;
+                trial.open(state);
+                state = trial.advance({});
+                const auto* now = find(state, id);
+                const auto touching = [&] { return kind == EntityKind::item ? now->item().portal.nether_entry : now->gateway_cell; };
+                require(now && touching(), "one contact");
+                const auto who = actor(*now);
+                state = trial.advance(trial.admit({spread ? order(scatter({who}, 512.f, 18.f)) : order(MoveActors{to, {who}})}));
+                const auto there = std::ranges::find(state.level(lower).entities, id, &Entity::id);
+                require(there != state.level(lower).entities.end(),
+                        std::format("{} moved to {} {} is on the other side", entity_kind_name(kind), to.x, to.z));
+                if (kind == EntityKind::cow && to.z < 3.) {
+                    const auto at = there->position;
+                    require(std::abs(at.x - 65.3090909) < 1.e-5 && at.y == 64. && at.z == .5,
+                            std::format("landed at {} {} {}", at.x, at.y, at.z));
+                    require(there->gateway_wait == 300, "and waits");
+                }
+                for (int i = 0; i < 3; ++i) trial.advance({});
+            }
+}
+
+CIRCUIT_TEST("a body moved far to where no entity ticks keeps its contact, also in a saved world") {
+    for (auto game : games) for (const auto kind : {EntityKind::item, EntityKind::cow}) {
         Yard yard(game);
-        yard.f.step({order(FillBlocks{{52, 64, 4}, {52, 66, 4}, part(yard.f, "nether_portal").raw(), FillBlocks::Mode::replace, false,
-                                      game == games[1]})});
+        yard.f.step({ticket(12, {21, 0}, 1), order(FillBlocks{{52, 64, 4}, {52, 66, 4}, part(yard.f, "nether_portal").raw(),
+                                                              FillBlocks::Mode::replace, false, game == games[1]})});
         auto state = yard.f.step();
         auto& e = kind == EntityKind::item ? put(state, kind, {52.5, 64., 4.5}) : cow(state, {52.5, 64., 4.5}, 0);
         if (kind == EntityKind::item) {
@@ -882,13 +925,40 @@ CIRCUIT_TEST("a command that moves an entity ends its contact with a portal") {
         const auto id = e.id;
         const auto who = actor(e);
         yard.f.open(state);
-        const auto go = spread ? order(scatter({who}, 70.f, 8.f)) : order(MoveActors{Vec3{70.5, 64., 8.5}, {who}});
-        state = yard.f.saved_step({go});
-        const auto* now = find(state, id);
-        require(now && std::abs(now->position.x - 70.5) < 2., std::format("{} stays where the command put it", entity_kind_name(kind)));
-        require(!now->gateway_cell && (kind != EntityKind::item || !now->item().portal.nether_entry), "and has no contact left");
+        state = yard.f.saved_step({order(MoveActors{Vec3{312.5, 64., 8.5}, {who}})});
         for (int i = 0; i < 3; ++i) state = yard.f.saved_step();
-        require(find(state, id) && std::abs(find(state, id)->position.x - 70.5) < 3., "nor does it travel later");
+        const auto* now = find(state, id);
+        require(now && now->position.x == 312.5, std::format("{} waits where the command put it, not at {}", entity_kind_name(kind),
+                                                                   now ? now->position.x : 0.));
+        require((kind == EntityKind::item ? now->item().portal.nether_entry : now->gateway_cell) == BlockPos{52, 64, 4}, "with its contact");
+    }
+}
+
+// Recorded on both official servers for a cow and `damage ... at`.
+CIRCUIT_TEST("a wound from a place pushes its victim away only for the official damage types") {
+    constexpr std::string_view still[]{
+        "bad_respawn_point", "cactus", "campfire", "cramming", "dragon_breath", "drown", "dry_out", "ender_pearl", "explosion",
+        "fall", "fly_into_wall", "freeze", "generic", "generic_kill", "hot_floor", "in_fire", "in_wall", "lava", "lightning_bolt",
+        "magic", "on_fire", "out_of_world", "outside_border", "player_explosion", "stalagmite", "starve", "sweet_berry_bush", "wither"};
+    constexpr std::string_view pushing[]{
+        "arrow", "falling_anvil", "falling_block", "falling_stalactite", "fireball", "fireworks", "indirect_magic", "mace_smash",
+        "mob_attack", "mob_attack_no_aggro", "mob_projectile", "player_attack", "sonic_boom", "spit", "sting", "thorns", "thrown",
+        "trident", "unattributed_fireball", "wind_charge", "wither_skull"};
+    for (auto game : games) {
+        Yard yard(game);
+        const auto ready = yard.f.step();
+        const auto speed = [&](std::string_view type) {
+            auto state = ready;
+            const auto& e = cow(state, {60.5, 64., 8.5}, 0);
+            const auto who = actor(e);
+            yard.f.open(state);
+            state = yard.f.step({order(DamageAction{who, 1.f, "minecraft:" + std::string(type), Vec3{60.5, 64., 2.5}})});
+            const auto* now = find(state, who.id);
+            require(now != nullptr, std::format("{} leaves the cow alive", type));
+            return now->velocity.z + (now->position.z - 8.5);
+        };
+        for (const auto type : still) require(std::abs(speed(type)) < .05, std::format("{} does not push", type));
+        for (const auto type : pushing) require(speed(type) > .2, std::format("{} pushes", type));
     }
 }
 

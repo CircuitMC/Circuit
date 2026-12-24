@@ -74,9 +74,12 @@ struct ImportOptions {
     // What item components may refer to: the registries the server will send
     // (with data packs, enchantments too). Absent: the bundle's public set.
     std::optional<protocol::ComponentContext> components{};
+    // Whether a UUID is one of a player, of another entity, or unknown. Without
+    // it a projectile's pickup mode tells the two kinds of owner apart.
+    std::function<std::optional<bool>(entity::Uuid)> known_player{};
     // Opt in to persistent identities for the supported overworld. The
     // namespace belongs to the destination world and is supplied separately
-    // from Anvil. Each source entry must have a unique nonzero UUID.
+    // from Anvil. A source entry without a unique nonzero UUID is given one.
     std::optional<entity::Uuid> entity_namespace{};
     std::vector<contracts::PlayerKey> reserved_players{};
     // Opt in only when the destination retains flat_biome with flat_layers.
@@ -118,6 +121,19 @@ struct ExperimentIdentity {
     std::string fingerprint;
 };
 
+// One thing of the source world that the import changed or left out. The
+// source itself is never written to.
+struct ImportLoss {
+    std::string place;  // "minecraft:overworld block 1 64 3", "player <uuid>", "data/scoreboard.dat"
+    std::string kind;   // as counted in ImportReport::unsupported
+    std::string detail; // why, or what stands there instead
+    std::string name;   // the custom name and the owner, where there are any
+    std::size_t count{1};
+    bool operator==(const ImportLoss&) const = default;
+};
+// One line without a line break.
+[[nodiscard]] std::string loss_text(const ImportLoss&);
+
 struct ImportReport {
     std::string level_name;
     std::uint64_t seed{};
@@ -128,6 +144,9 @@ struct ImportReport {
     // minecraft:pig", ...) and count. With the reject policy a non-empty map
     // means the import failed.
     std::map<std::string, std::size_t> unsupported;
+    // The same content, one entry for each place, in reading order. Of a great
+    // many places the last are only counted, in an entry without a place.
+    std::vector<ImportLoss> losses;
     std::vector<std::string> notes; // data that is ignored or regenerated
     // A supported feature-free flat generator, if found in level.dat.
     gameplay::FlatLayers flat_layers{};
@@ -156,6 +175,19 @@ struct ImportResult {
 // Reads the world at `source`. Fails for a world of another DataVersion, a
 // malformed file, or (with the reject policy) unsupported content; the error
 // then names the content kinds.
+// One entity outside any world, in the form of the entity files: its "Pos"
+// and "UUID" included. A field that Circuit cannot keep is an error. A
+// vehicle comes first in its group and is written with its passengers.
+std::expected<gameplay::Entity, std::string> read_entity(const contracts::VersionBundle& bundle,
+                                                         const std::optional<protocol::ComponentContext>& components,
+                                                         contracts::DimensionId level, protocol::nbt::Tag saved,
+                                                         std::uint64_t now = 0,
+                                                         const std::function<std::optional<bool>(entity::Uuid)>& known_player = {});
+std::expected<protocol::nbt::Tag, std::string> write_entity(const contracts::VersionBundle& bundle,
+                                                            const std::optional<protocol::ComponentContext>& components,
+                                                            contracts::DimensionId level,
+                                                            const std::vector<const gameplay::Entity*>& group);
+
 std::expected<ImportResult, std::string> import_world(const std::filesystem::path& source, const contracts::VersionBundle& bundle,
                                                       const ImportOptions& options = {});
 

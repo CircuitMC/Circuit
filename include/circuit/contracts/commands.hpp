@@ -786,6 +786,16 @@ struct BlockHit {
     float cursor_z{};
     bool operator==(const BlockHit&) const = default;
 };
+// The square around the world spawn in which a player may not change blocks,
+// at any height.
+struct SpawnGuard {
+    std::int32_t x{}, z{}, radius{};
+    [[nodiscard]] constexpr bool covers(BlockPos p) const noexcept {
+        const auto away = [](std::int64_t a, std::int64_t b) { return a > b ? a - b : b - a; };
+        return away(p.x, x) <= radius && away(p.z, z) <= radius;
+    }
+    bool operator==(const SpawnGuard&) const = default;
+};
 // A player uses the held item along their view rather than on a block (a
 // bucket), resolved when applied. The view starts at `eye` and goes `reach`
 // blocks along `yaw` and `pitch` (degrees: yaw 0 south and 90 west, pitch 90
@@ -810,6 +820,7 @@ struct PlayerUseItem {
     bool trace_view{};
     bool fish_bucket{}; // tag 116 reserves a live-eye release for the current fish bucket
     bool extra{}; // tag 128, exchange with a body or saddle slot
+    std::optional<SpawnGuard> guard{}; // tag 309, for a player it binds
     bool operator==(const PlayerUseItem&) const = default;
 };
 // A player breaks a block, resolved when applied: air and piston parts
@@ -986,6 +997,25 @@ struct SetCommandBlocks {
     bool enabled{};
     bool force_modes{}; // tag 202, include forced default mode changes in scheduled commands
     bool operator==(const SetCommandBlocks&) const = default;
+};
+
+// What the operator of the server decides about the whole world.
+struct HostRules {
+    static constexpr std::int32_t max_size = 29'999'984, default_chain = 1'000'000;
+    bool hardcore{};   // always hard, and the dead come back as spectators
+    bool pvp{true};    // players may wound players
+    bool nether{true}; // portals lead into the Nether
+    // The farthest coordinate at which a Nether portal lets anyone out.
+    std::int32_t size{max_size};
+    // Neighbor updates one change may cause. The default leaves the limit to
+    // the bundle, and a negative number removes it.
+    std::int32_t chain{default_chain};
+    [[nodiscard]] constexpr bool valid() const noexcept { return size >= 1 && size <= max_size; }
+    bool operator==(const HostRules&) const = default;
+};
+struct SetHostRules {
+    HostRules rules;
+    bool operator==(const SetHostRules&) const = default;
 };
 
 // A data command changes an existing cell, preserving state and
@@ -1576,7 +1606,7 @@ struct CommandKinds : Alternatives<SetBlock, UseBlock, InsertItem, SpawnItem, Re
                                    PlayerGive, PlayerAttackAnimal, PlayerSnowball, PlayerEgg, PlayerBottle, PlayerPearl, CommandStorage,
                                    PlayerSplash, SpawnZombie, PlayerCrossbow, PlayerTrident, PlayerSpinTick, SpawnSkeleton, SpawnFish, PlayerFrozenTick,
                                    PlayerGlide, PlayerBoost, SpawnCreeper, PlayerIgniteCreeper, StoredPlacement, PlayerFishing, SpawnSpider,
-                                   SpawnGroundMob, ResolveLoot, PlayerStatistic, LootGrant, PlayerSignUpdate, PlayerHorn, PlayerCart, SetCommandBlocks, EditCommandBlock, BindPlayerName, ChangeBlockData, PlayerWindCharge, PlayerLingering, PlayerTransport, SetWorldSpawn, PlayerBoat, SpawnResident, PlayerVisit, PlayerMerchant, PlayerMount, WaypointChange> {};
+                                   SpawnGroundMob, ResolveLoot, PlayerStatistic, LootGrant, PlayerSignUpdate, PlayerHorn, PlayerCart, SetCommandBlocks, EditCommandBlock, BindPlayerName, ChangeBlockData, PlayerWindCharge, PlayerLingering, PlayerTransport, SetWorldSpawn, PlayerBoat, SpawnResident, PlayerVisit, PlayerMerchant, PlayerMount, WaypointChange, SetHostRules> {};
 using CommandBody = OneOf<CommandKinds>;
 extern template class OneOf<CommandKinds>; // commands.cpp
 
@@ -1602,6 +1632,7 @@ struct Command {
     if (contracts::holds_alternative<PlayerTransport>(body)) return true;
     if (contracts::holds_alternative<SetWorldSpawn>(body)) return true;
     if (contracts::holds_alternative<SetCommandBlocks>(body) || contracts::holds_alternative<EditCommandBlock>(body)) return true;
+    if (contracts::holds_alternative<SetHostRules>(body)) return true;
     if (contracts::holds_alternative<BindPlayerName>(body)) return true;
     if (contracts::holds_alternative<ChangeBlockData>(body)) return true;
     if (contracts::holds_alternative<WaypointChange>(body)) return true;
@@ -1629,7 +1660,7 @@ struct Command {
     if (const auto* drop = contracts::get_if<DropItem>(&body)) return drop->bundle_index != -1;
     if (const auto* eat = contracts::get_if<ConsumeItem>(&body)) return eat->resolved;
     if (const auto* set = contracts::get_if<SetPlayerSlot>(&body)) return set->extra || set->ender;
-    if (const auto* item = contracts::get_if<PlayerUseItem>(&body)) return item->trace_view || item->fish_bucket || item->extra;
+    if (const auto* item = contracts::get_if<PlayerUseItem>(&body)) return item->trace_view || item->fish_bucket || item->extra || item->guard;
     if (const auto* use = contracts::get_if<PlayerUse>(&body)) return use->restricted() || use->cart_item != CartItem::standard || use->cooling || use->wear_stream.has_value();
     if (const auto* mine = contracts::get_if<PlayerBreak>(&body)) return mine->wear_stream.has_value();
     if (contracts::holds_alternative<CommandStorage>(body)) return true;
@@ -1665,6 +1696,8 @@ struct Command {
         return dimension == DimensionId::overworld && home->valid();
     if (const auto* setting = contracts::get_if<SetCommandBlocks>(&body))
         return dimension == DimensionId::overworld && (setting->enabled || !setting->force_modes);
+    if (const auto* host = contracts::get_if<SetHostRules>(&body))
+        return dimension == DimensionId::overworld && host->rules.valid();
     if (const auto* binding = contracts::get_if<BindPlayerName>(&body)) return level && binding->valid();
     if (const auto* edit = contracts::get_if<EditCommandBlock>(&body)) return level && edit->valid();
     if (const auto* edit = contracts::get_if<ChangeBlockData>(&body)) return level && edit->valid();
@@ -1765,8 +1798,9 @@ struct Command {
                set->slot < extra_equipment_first + extra_equipment_slots &&
                (s.empty() ? s == ItemStack{} : s.components.empty() || s.components.protocol() == 772);
     }
-    if (const auto* use = contracts::get_if<PlayerUseItem>(&body); use && (use->trace_view || use->fish_bucket || use->extra)) {
+    if (const auto* use = contracts::get_if<PlayerUseItem>(&body); use && (use->trace_view || use->fish_bucket || use->extra || use->guard)) {
         if (!use->trace_view || (use->fish_bucket && use->extra)) return false;
+        if (use->guard && (use->extra || use->guard->radius <= 0 || dimension != DimensionId::overworld)) return false;
         // Admitted feet are within +/-4096 and the eye is less than two blocks higher.
         return level && use->player != PlayerKey{} && use->slot >= hotbar_first && use->slot <= offhand_slot &&
                within_border(use->eye) && use->eye.y >= -4096 && use->eye.y <= 4098 &&
@@ -1954,6 +1988,7 @@ struct Command {
     if (contracts::holds_alternative<WaypointChange>(command.body) && (rules != portal_rules || (!bundle_id.empty() && bundle_id != "java-1.21.8"))) return false;
     if (contracts::holds_alternative<PlayerTransport>(command.body) && rules != portal_rules) return false;
     if (contracts::holds_alternative<SetWorldSpawn>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<SetHostRules>(command.body) && rules != portal_rules) return false;
     if ((contracts::holds_alternative<SetCommandBlocks>(command.body) || contracts::holds_alternative<EditCommandBlock>(command.body))
         && rules != portal_rules) return false;
     if (contracts::holds_alternative<PlayerHorn>(command.body) && rules != portal_rules) return false;
@@ -2104,7 +2139,7 @@ struct Command {
             bundle_id != (set->stack.components.protocol() == 769 ? "java-1.21.4" : "java-1.21.8")) return false;
     }
     if (const auto* item = contracts::get_if<PlayerUseItem>(&command.body); item &&
-        ((item->fish_bucket && rules != portal_rules) || (item->extra && !extra_slots))) return false;
+        (((item->fish_bucket || item->guard) && rules != portal_rules) || (item->extra && !extra_slots))) return false;
     const auto check_undead = [&](const auto& body) {
         if (rules != portal_rules) return false;
         if (!bundle_id.empty()) {

@@ -5,6 +5,7 @@
 #include "statistics.hpp"
 #include "zombie_combat.hpp"
 #include "world_operation.hpp"
+#include <algorithm>
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/damage.hpp>
@@ -101,6 +102,17 @@ void remember_player(Entity& body) {
     else body.animal().player_credit = player_credit_ticks;
 }
 
+// Recorded on both versions: these do not push, wherever they come from.
+bool pushes(std::string_view type) {
+    if (type.starts_with("minecraft:")) type.remove_prefix(10);
+    constexpr std::string_view still[]{
+        "bad_respawn_point", "cactus", "campfire", "cramming", "dragon_breath", "drown", "dry_out", "ender_pearl",
+        "explosion", "fall", "fly_into_wall", "freeze", "generic", "generic_kill", "hot_floor", "in_fire", "in_wall",
+        "lava", "lightning_bolt", "magic", "on_fire", "out_of_world", "outside_border", "player_explosion", "stalagmite",
+        "starve", "sweet_berry_bush", "wither"};
+    return std::ranges::find(still, type) == std::end(still);
+}
+
 // A wound with a known origin pushes its victim away from there.
 void shove(Entity& body, Vec3 from) {
     const double resistance = body.undead_family() ? detail::zombie_combat(body).knockback_resistance :
@@ -125,7 +137,7 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
     if (!wound || !animal::woundable(*body)) return refused(OperationFault::unsupported);
     if (!animal::vulnerable(ctx, *body, *wound, op.amount)) return refused(OperationFault::invulnerable);
     Plan plan{true, 1};
-    plan.apply = [&ctx, level = op.target.level, id = body->id, wound = *wound, amount = op.amount, source = *source,
+    plan.apply = [&ctx, push = pushes(op.type), level = op.target.level, id = body->id, wound = *wound, amount = op.amount, source = *source,
                   cause = player::harm_of(op.type).value_or(Harm::generic)] {
         const CommandActorLevel inside(ctx, level);
         const auto* old = ctx.peek_entity(id);
@@ -139,7 +151,7 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         animal::wound(ctx, id, wound, amount);
         auto* live = ctx.entity(id);
         if (!live) return;
-        if (fresh && source.from) shove(*live, *source.from);
+        if (fresh && push && source.from) shove(*live, *source.from);
         const PlayerKey killer{source.actor.id.high, source.actor.id.low};
         if (!source.actor.human || !ctx.presence_of(killer) || before <= 0) return;
         const auto taken = std::max(0.f, before - health(*live));

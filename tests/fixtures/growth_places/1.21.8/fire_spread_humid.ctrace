@@ -1,0 +1,637 @@
+circuit-trace 2
+title Fire spreading over wooden blocks, wool and a log wall in a humid biome
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms fire support connections stairs fence_gate
+area 0 0 0 15 9 15
+ticks 800
+changes ordered
+entities observed
+rng observed
+gamerule randomTickSpeed 0
+gamerule allowFireTicksAwayFromPlayer true
+
+at 0 command fillbiome 0 0 0 15 9 15 minecraft:jungle
+at 0 set 0 0 0 minecraft:stone
+at 0 set 0 0 1 minecraft:stone
+at 0 set 0 0 2 minecraft:stone
+at 0 set 0 0 3 minecraft:stone
+at 0 set 0 0 4 minecraft:stone
+at 0 set 0 0 5 minecraft:stone
+at 0 set 0 0 6 minecraft:stone
+at 0 set 0 0 7 minecraft:stone
+at 0 set 0 0 8 minecraft:stone
+at 0 set 0 0 9 minecraft:stone
+at 0 set 0 0 10 minecraft:stone
+at 0 set 0 0 11 minecraft:stone
+at 0 set 0 0 12 minecraft:stone
+at 0 set 0 0 13 minecraft:stone
+at 0 set 0 0 14 minecraft:stone
+at 0 set 0 0 15 minecraft:stone
+at 0 set 1 0 0 minecraft:stone
+at 0 set 1 0 1 minecraft:stone
+at 0 set 1 0 2 minecraft:stone
+at 0 set 1 0 3 minecraft:stone
+at 0 set 1 0 4 minecraft:stone
+at 0 set 1 0 5 minecraft:stone
+at 0 set 1 0 6 minecraft:stone
+at 0 set 1 0 7 minecraft:stone
+at 0 set 1 0 8 minecraft:stone
+at 0 set 1 0 9 minecraft:stone
+at 0 set 1 0 10 minecraft:stone
+at 0 set 1 0 11 minecraft:stone
+at 0 set 1 0 12 minecraft:stone
+at 0 set 1 0 13 minecraft:stone
+at 0 set 1 0 14 minecraft:stone
+at 0 set 1 0 15 minecraft:stone
+at 0 set 2 0 0 minecraft:stone
+at 0 set 2 0 1 minecraft:stone
+at 0 set 2 0 2 minecraft:stone
+at 0 set 2 0 3 minecraft:stone
+at 0 set 2 0 4 minecraft:stone
+at 0 set 2 0 5 minecraft:stone
+at 0 set 2 0 6 minecraft:stone
+at 0 set 2 0 7 minecraft:stone
+at 0 set 2 0 8 minecraft:stone
+at 0 set 2 0 9 minecraft:stone
+at 0 set 2 0 10 minecraft:stone
+at 0 set 2 0 11 minecraft:stone
+at 0 set 2 0 12 minecraft:stone
+at 0 set 2 0 13 minecraft:stone
+at 0 set 2 0 14 minecraft:stone
+at 0 set 2 0 15 minecraft:stone
+at 0 set 3 0 0 minecraft:stone
+at 0 set 3 0 1 minecraft:stone
+at 0 set 3 0 2 minecraft:stone
+at 0 set 3 0 3 minecraft:stone
+at 0 set 3 0 4 minecraft:stone
+at 0 set 3 0 5 minecraft:stone
+at 0 set 3 0 6 minecraft:stone
+at 0 set 3 0 7 minecraft:stone
+at 0 set 3 0 8 minecraft:stone
+at 0 set 3 0 9 minecraft:stone
+at 0 set 3 0 10 minecraft:stone
+at 0 set 3 0 11 minecraft:stone
+at 0 set 3 0 12 minecraft:stone
+at 0 set 3 0 13 minecraft:stone
+at 0 set 3 0 14 minecraft:stone
+at 0 set 3 0 15 minecraft:stone
+at 0 set 4 0 0 minecraft:stone
+at 0 set 4 0 1 minecraft:stone
+at 0 set 4 0 2 minecraft:stone
+at 0 set 4 0 3 minecraft:stone
+at 0 set 4 0 4 minecraft:stone
+at 0 set 4 0 5 minecraft:stone
+at 0 set 4 0 6 minecraft:stone
+at 0 set 4 0 7 minecraft:stone
+at 0 set 4 0 8 minecraft:stone
+at 0 set 4 0 9 minecraft:stone
+at 0 set 4 0 10 minecraft:stone
+at 0 set 4 0 11 minecraft:stone
+at 0 set 4 0 12 minecraft:stone
+at 0 set 4 0 13 minecraft:stone
+at 0 set 4 0 14 minecraft:stone
+at 0 set 4 0 15 minecraft:stone
+at 0 set 5 0 0 minecraft:stone
+at 0 set 5 0 1 minecraft:stone
+at 0 set 5 0 2 minecraft:stone
+at 0 set 5 0 3 minecraft:stone
+at 0 set 5 0 4 minecraft:stone
+at 0 set 5 0 5 minecraft:stone
+at 0 set 5 0 6 minecraft:stone
+at 0 set 5 0 7 minecraft:stone
+at 0 set 5 0 8 minecraft:stone
+at 0 set 5 0 9 minecraft:stone
+at 0 set 5 0 10 minecraft:stone
+at 0 set 5 0 11 minecraft:stone
+at 0 set 5 0 12 minecraft:stone
+at 0 set 5 0 13 minecraft:stone
+at 0 set 5 0 14 minecraft:stone
+at 0 set 5 0 15 minecraft:stone
+at 0 set 6 0 0 minecraft:stone
+at 0 set 6 0 1 minecraft:stone
+at 0 set 6 0 2 minecraft:stone
+at 0 set 6 0 3 minecraft:stone
+at 0 set 6 0 4 minecraft:stone
+at 0 set 6 0 5 minecraft:stone
+at 0 set 6 0 6 minecraft:stone
+at 0 set 6 0 7 minecraft:stone
+at 0 set 6 0 8 minecraft:stone
+at 0 set 6 0 9 minecraft:stone
+at 0 set 6 0 10 minecraft:stone
+at 0 set 6 0 11 minecraft:stone
+at 0 set 6 0 12 minecraft:stone
+at 0 set 6 0 13 minecraft:stone
+at 0 set 6 0 14 minecraft:stone
+at 0 set 6 0 15 minecraft:stone
+at 0 set 7 0 0 minecraft:stone
+at 0 set 7 0 1 minecraft:stone
+at 0 set 7 0 2 minecraft:stone
+at 0 set 7 0 3 minecraft:stone
+at 0 set 7 0 4 minecraft:stone
+at 0 set 7 0 5 minecraft:stone
+at 0 set 7 0 6 minecraft:stone
+at 0 set 7 0 7 minecraft:stone
+at 0 set 7 0 8 minecraft:stone
+at 0 set 7 0 9 minecraft:stone
+at 0 set 7 0 10 minecraft:stone
+at 0 set 7 0 11 minecraft:stone
+at 0 set 7 0 12 minecraft:stone
+at 0 set 7 0 13 minecraft:stone
+at 0 set 7 0 14 minecraft:stone
+at 0 set 7 0 15 minecraft:stone
+at 0 set 8 0 0 minecraft:stone
+at 0 set 8 0 1 minecraft:stone
+at 0 set 8 0 2 minecraft:stone
+at 0 set 8 0 3 minecraft:stone
+at 0 set 8 0 4 minecraft:stone
+at 0 set 8 0 5 minecraft:stone
+at 0 set 8 0 6 minecraft:stone
+at 0 set 8 0 7 minecraft:stone
+at 0 set 8 0 8 minecraft:stone
+at 0 set 8 0 9 minecraft:stone
+at 0 set 8 0 10 minecraft:stone
+at 0 set 8 0 11 minecraft:stone
+at 0 set 8 0 12 minecraft:stone
+at 0 set 8 0 13 minecraft:stone
+at 0 set 8 0 14 minecraft:stone
+at 0 set 8 0 15 minecraft:stone
+at 0 set 9 0 0 minecraft:stone
+at 0 set 9 0 1 minecraft:stone
+at 0 set 9 0 2 minecraft:stone
+at 0 set 9 0 3 minecraft:stone
+at 0 set 9 0 4 minecraft:stone
+at 0 set 9 0 5 minecraft:stone
+at 0 set 9 0 6 minecraft:stone
+at 0 set 9 0 7 minecraft:stone
+at 0 set 9 0 8 minecraft:stone
+at 0 set 9 0 9 minecraft:stone
+at 0 set 9 0 10 minecraft:stone
+at 0 set 9 0 11 minecraft:stone
+at 0 set 9 0 12 minecraft:stone
+at 0 set 9 0 13 minecraft:stone
+at 0 set 9 0 14 minecraft:stone
+at 0 set 9 0 15 minecraft:stone
+at 0 set 10 0 0 minecraft:stone
+at 0 set 10 0 1 minecraft:stone
+at 0 set 10 0 2 minecraft:stone
+at 0 set 10 0 3 minecraft:stone
+at 0 set 10 0 4 minecraft:stone
+at 0 set 10 0 5 minecraft:stone
+at 0 set 10 0 6 minecraft:stone
+at 0 set 10 0 7 minecraft:stone
+at 0 set 10 0 8 minecraft:stone
+at 0 set 10 0 9 minecraft:stone
+at 0 set 10 0 10 minecraft:stone
+at 0 set 10 0 11 minecraft:stone
+at 0 set 10 0 12 minecraft:stone
+at 0 set 10 0 13 minecraft:stone
+at 0 set 10 0 14 minecraft:stone
+at 0 set 10 0 15 minecraft:stone
+at 0 set 11 0 0 minecraft:stone
+at 0 set 11 0 1 minecraft:stone
+at 0 set 11 0 2 minecraft:stone
+at 0 set 11 0 3 minecraft:stone
+at 0 set 11 0 4 minecraft:stone
+at 0 set 11 0 5 minecraft:stone
+at 0 set 11 0 6 minecraft:stone
+at 0 set 11 0 7 minecraft:stone
+at 0 set 11 0 8 minecraft:stone
+at 0 set 11 0 9 minecraft:stone
+at 0 set 11 0 10 minecraft:stone
+at 0 set 11 0 11 minecraft:stone
+at 0 set 11 0 12 minecraft:stone
+at 0 set 11 0 13 minecraft:stone
+at 0 set 11 0 14 minecraft:stone
+at 0 set 11 0 15 minecraft:stone
+at 0 set 12 0 0 minecraft:stone
+at 0 set 12 0 1 minecraft:stone
+at 0 set 12 0 2 minecraft:stone
+at 0 set 12 0 3 minecraft:stone
+at 0 set 12 0 4 minecraft:stone
+at 0 set 12 0 5 minecraft:stone
+at 0 set 12 0 6 minecraft:stone
+at 0 set 12 0 7 minecraft:stone
+at 0 set 12 0 8 minecraft:stone
+at 0 set 12 0 9 minecraft:stone
+at 0 set 12 0 10 minecraft:stone
+at 0 set 12 0 11 minecraft:stone
+at 0 set 12 0 12 minecraft:stone
+at 0 set 12 0 13 minecraft:stone
+at 0 set 12 0 14 minecraft:stone
+at 0 set 12 0 15 minecraft:stone
+at 0 set 13 0 0 minecraft:stone
+at 0 set 13 0 1 minecraft:stone
+at 0 set 13 0 2 minecraft:stone
+at 0 set 13 0 3 minecraft:stone
+at 0 set 13 0 4 minecraft:stone
+at 0 set 13 0 5 minecraft:stone
+at 0 set 13 0 6 minecraft:stone
+at 0 set 13 0 7 minecraft:stone
+at 0 set 13 0 8 minecraft:stone
+at 0 set 13 0 9 minecraft:stone
+at 0 set 13 0 10 minecraft:stone
+at 0 set 13 0 11 minecraft:stone
+at 0 set 13 0 12 minecraft:stone
+at 0 set 13 0 13 minecraft:stone
+at 0 set 13 0 14 minecraft:stone
+at 0 set 13 0 15 minecraft:stone
+at 0 set 14 0 0 minecraft:stone
+at 0 set 14 0 1 minecraft:stone
+at 0 set 14 0 2 minecraft:stone
+at 0 set 14 0 3 minecraft:stone
+at 0 set 14 0 4 minecraft:stone
+at 0 set 14 0 5 minecraft:stone
+at 0 set 14 0 6 minecraft:stone
+at 0 set 14 0 7 minecraft:stone
+at 0 set 14 0 8 minecraft:stone
+at 0 set 14 0 9 minecraft:stone
+at 0 set 14 0 10 minecraft:stone
+at 0 set 14 0 11 minecraft:stone
+at 0 set 14 0 12 minecraft:stone
+at 0 set 14 0 13 minecraft:stone
+at 0 set 14 0 14 minecraft:stone
+at 0 set 14 0 15 minecraft:stone
+at 0 set 15 0 0 minecraft:stone
+at 0 set 15 0 1 minecraft:stone
+at 0 set 15 0 2 minecraft:stone
+at 0 set 15 0 3 minecraft:stone
+at 0 set 15 0 4 minecraft:stone
+at 0 set 15 0 5 minecraft:stone
+at 0 set 15 0 6 minecraft:stone
+at 0 set 15 0 7 minecraft:stone
+at 0 set 15 0 8 minecraft:stone
+at 0 set 15 0 9 minecraft:stone
+at 0 set 15 0 10 minecraft:stone
+at 0 set 15 0 11 minecraft:stone
+at 0 set 15 0 12 minecraft:stone
+at 0 set 15 0 13 minecraft:stone
+at 0 set 15 0 14 minecraft:stone
+at 0 set 15 0 15 minecraft:stone
+
+at 1 set 2 1 2 minecraft:oak_planks
+change 1 commands 2 1 2 minecraft:air minecraft:oak_planks
+at 1 set 2 1 3 minecraft:oak_planks
+change 1 commands 2 1 3 minecraft:air minecraft:oak_planks
+at 1 set 2 1 4 minecraft:oak_planks
+change 1 commands 2 1 4 minecraft:air minecraft:oak_planks
+at 1 set 2 1 5 minecraft:oak_planks
+change 1 commands 2 1 5 minecraft:air minecraft:oak_planks
+at 1 set 2 1 6 minecraft:oak_planks
+change 1 commands 2 1 6 minecraft:air minecraft:oak_planks
+at 1 set 2 1 7 minecraft:oak_planks
+change 1 commands 2 1 7 minecraft:air minecraft:oak_planks
+at 1 set 3 1 2 minecraft:oak_planks
+change 1 commands 3 1 2 minecraft:air minecraft:oak_planks
+at 1 set 3 1 3 minecraft:oak_planks
+change 1 commands 3 1 3 minecraft:air minecraft:oak_planks
+at 1 set 3 1 4 minecraft:oak_planks
+change 1 commands 3 1 4 minecraft:air minecraft:oak_planks
+at 1 set 3 1 5 minecraft:oak_planks
+change 1 commands 3 1 5 minecraft:air minecraft:oak_planks
+at 1 set 3 1 6 minecraft:oak_planks
+change 1 commands 3 1 6 minecraft:air minecraft:oak_planks
+at 1 set 3 1 7 minecraft:oak_planks
+change 1 commands 3 1 7 minecraft:air minecraft:oak_planks
+at 1 set 4 1 2 minecraft:oak_planks
+change 1 commands 4 1 2 minecraft:air minecraft:oak_planks
+at 1 set 4 1 3 minecraft:oak_planks
+change 1 commands 4 1 3 minecraft:air minecraft:oak_planks
+at 1 set 4 1 4 minecraft:oak_planks
+change 1 commands 4 1 4 minecraft:air minecraft:oak_planks
+at 1 set 4 1 5 minecraft:oak_planks
+change 1 commands 4 1 5 minecraft:air minecraft:oak_planks
+at 1 set 4 1 6 minecraft:oak_planks
+change 1 commands 4 1 6 minecraft:air minecraft:oak_planks
+at 1 set 4 1 7 minecraft:oak_planks
+change 1 commands 4 1 7 minecraft:air minecraft:oak_planks
+at 1 set 5 1 2 minecraft:oak_planks
+change 1 commands 5 1 2 minecraft:air minecraft:oak_planks
+at 1 set 5 1 3 minecraft:oak_planks
+change 1 commands 5 1 3 minecraft:air minecraft:oak_planks
+at 1 set 5 1 4 minecraft:oak_planks
+change 1 commands 5 1 4 minecraft:air minecraft:oak_planks
+at 1 set 5 1 5 minecraft:oak_planks
+change 1 commands 5 1 5 minecraft:air minecraft:oak_planks
+at 1 set 5 1 6 minecraft:oak_planks
+change 1 commands 5 1 6 minecraft:air minecraft:oak_planks
+at 1 set 5 1 7 minecraft:oak_planks
+change 1 commands 5 1 7 minecraft:air minecraft:oak_planks
+at 1 set 6 1 2 minecraft:oak_planks
+change 1 commands 6 1 2 minecraft:air minecraft:oak_planks
+at 1 set 6 1 3 minecraft:oak_planks
+change 1 commands 6 1 3 minecraft:air minecraft:oak_planks
+at 1 set 6 1 4 minecraft:oak_planks
+change 1 commands 6 1 4 minecraft:air minecraft:oak_planks
+at 1 set 6 1 5 minecraft:oak_planks
+change 1 commands 6 1 5 minecraft:air minecraft:oak_planks
+at 1 set 6 1 6 minecraft:oak_planks
+change 1 commands 6 1 6 minecraft:air minecraft:oak_planks
+at 1 set 6 1 7 minecraft:oak_planks
+change 1 commands 6 1 7 minecraft:air minecraft:oak_planks
+at 1 set 7 1 2 minecraft:oak_planks
+change 1 commands 7 1 2 minecraft:air minecraft:oak_planks
+at 1 set 7 1 3 minecraft:oak_planks
+change 1 commands 7 1 3 minecraft:air minecraft:oak_planks
+at 1 set 7 1 4 minecraft:oak_planks
+change 1 commands 7 1 4 minecraft:air minecraft:oak_planks
+at 1 set 7 1 5 minecraft:oak_planks
+change 1 commands 7 1 5 minecraft:air minecraft:oak_planks
+at 1 set 7 1 6 minecraft:oak_planks
+change 1 commands 7 1 6 minecraft:air minecraft:oak_planks
+at 1 set 7 1 7 minecraft:oak_planks
+change 1 commands 7 1 7 minecraft:air minecraft:oak_planks
+at 1 set 8 1 2 minecraft:oak_log[axis=y]
+change 1 commands 8 1 2 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 2 2 minecraft:oak_log[axis=y]
+change 1 commands 8 2 2 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 3 2 minecraft:oak_log[axis=y]
+change 1 commands 8 3 2 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 4 2 minecraft:oak_log[axis=y]
+change 1 commands 8 4 2 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 1 3 minecraft:oak_log[axis=y]
+change 1 commands 8 1 3 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 2 3 minecraft:oak_log[axis=y]
+change 1 commands 8 2 3 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 3 3 minecraft:oak_log[axis=y]
+change 1 commands 8 3 3 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 4 3 minecraft:oak_log[axis=y]
+change 1 commands 8 4 3 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 1 4 minecraft:oak_log[axis=y]
+change 1 commands 8 1 4 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 2 4 minecraft:oak_log[axis=y]
+change 1 commands 8 2 4 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 3 4 minecraft:oak_log[axis=y]
+change 1 commands 8 3 4 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 4 4 minecraft:oak_log[axis=y]
+change 1 commands 8 4 4 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 1 5 minecraft:oak_log[axis=y]
+change 1 commands 8 1 5 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 2 5 minecraft:oak_log[axis=y]
+change 1 commands 8 2 5 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 3 5 minecraft:oak_log[axis=y]
+change 1 commands 8 3 5 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 4 5 minecraft:oak_log[axis=y]
+change 1 commands 8 4 5 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 1 6 minecraft:oak_log[axis=y]
+change 1 commands 8 1 6 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 2 6 minecraft:oak_log[axis=y]
+change 1 commands 8 2 6 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 3 6 minecraft:oak_log[axis=y]
+change 1 commands 8 3 6 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 4 6 minecraft:oak_log[axis=y]
+change 1 commands 8 4 6 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 1 7 minecraft:oak_log[axis=y]
+change 1 commands 8 1 7 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 2 7 minecraft:oak_log[axis=y]
+change 1 commands 8 2 7 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 3 7 minecraft:oak_log[axis=y]
+change 1 commands 8 3 7 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 8 4 7 minecraft:oak_log[axis=y]
+change 1 commands 8 4 7 minecraft:air minecraft:oak_log[axis=y]
+at 1 set 9 3 4 minecraft:vine[west=true]
+change 1 commands 9 3 4 minecraft:air minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 1 set 2 1 9 minecraft:white_wool
+change 1 commands 2 1 9 minecraft:air minecraft:white_wool
+at 1 set 2 2 9 minecraft:white_wool
+change 1 commands 2 2 9 minecraft:air minecraft:white_wool
+at 1 set 2 1 10 minecraft:white_wool
+change 1 commands 2 1 10 minecraft:air minecraft:white_wool
+at 1 set 2 2 10 minecraft:white_wool
+change 1 commands 2 2 10 minecraft:air minecraft:white_wool
+at 1 set 3 1 9 minecraft:white_wool
+change 1 commands 3 1 9 minecraft:air minecraft:white_wool
+at 1 set 3 2 9 minecraft:white_wool
+change 1 commands 3 2 9 minecraft:air minecraft:white_wool
+at 1 set 3 1 10 minecraft:white_wool
+change 1 commands 3 1 10 minecraft:air minecraft:white_wool
+at 1 set 3 2 10 minecraft:white_wool
+change 1 commands 3 2 10 minecraft:air minecraft:white_wool
+at 1 set 5 1 9 minecraft:hay_block[axis=y]
+change 1 commands 5 1 9 minecraft:air minecraft:hay_block[axis=y]
+at 1 set 5 2 9 minecraft:bookshelf
+change 1 commands 5 2 9 minecraft:air minecraft:bookshelf
+at 1 set 2 1 12 minecraft:oak_fence
+change 1 commands 2 1 12 minecraft:air minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 1 set 3 1 12 minecraft:oak_fence_gate[facing=north]
+change 1 commands 3 1 12 minecraft:air minecraft:oak_fence_gate[facing=north,in_wall=false,open=false,powered=false]
+change 1 commands 2 1 12 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] minecraft:oak_fence[east=true,north=false,south=false,waterlogged=false,west=false]
+at 1 set 4 1 12 minecraft:oak_stairs[facing=north]
+change 1 commands 4 1 12 minecraft:air minecraft:oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]
+at 1 set 5 1 12 minecraft:oak_slab[type=bottom]
+change 1 commands 5 1 12 minecraft:air minecraft:oak_slab[type=bottom,waterlogged=false]
+at 1 set 12 1 12 minecraft:netherrack
+change 1 commands 12 1 12 minecraft:air minecraft:netherrack
+at 1 set 14 1 14 minecraft:soul_sand
+change 1 commands 14 1 14 minecraft:air minecraft:soul_sand
+
+at 10 set 4 2 4 minecraft:fire
+change 10 commands 4 2 4 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 10 set 9 1 6 minecraft:fire
+change 10 commands 9 1 6 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 10 set 2 3 9 minecraft:fire
+change 10 commands 2 3 9 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 10 set 4 1 13 minecraft:fire
+change 10 commands 4 1 13 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 10 set 12 2 12 minecraft:fire
+change 10 commands 12 2 12 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 10 set 14 2 14 minecraft:soul_fire
+change 10 commands 14 2 14 minecraft:air minecraft:soul_fire
+at 10 set 12 5 2 minecraft:fire
+change 10 commands 12 5 2 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 10 commands 12 5 2 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:air
+draws 10 commands level 6
+
+draws 39 block_ticks level 8
+
+change 44 block_ticks 12 2 12 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+draws 44 block_ticks level 9
+
+change 46 block_ticks 4 1 13 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+draws 46 block_ticks level 9
+
+change 47 block_ticks 9 1 6 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+draws 47 block_ticks level 9
+
+change 48 block_ticks 2 3 9 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+draws 48 block_ticks level 16
+
+draws 70 block_ticks level 8
+
+draws 79 block_ticks level 8
+
+change 83 block_ticks 4 1 13 minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false]
+change 83 block_ticks 4 1 12 minecraft:oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false] minecraft:air
+change 83 block_ticks 2 2 9 minecraft:white_wool minecraft:air
+change 83 block_ticks 2 3 9 minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false] minecraft:air
+draws 83 block_ticks level 25
+
+draws 84 block_ticks level 8
+
+draws 107 block_ticks level 8
+
+draws 114 block_ticks level 2
+
+draws 116 block_ticks level 8
+
+change 119 block_ticks 9 1 6 minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false]
+draws 119 block_ticks level 9
+
+draws 138 block_ticks level 8
+
+change 151 block_ticks 4 1 13 minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=3,east=false,north=false,south=false,up=false,west=false]
+draws 151 block_ticks level 3
+
+draws 152 block_ticks level 8
+
+change 155 block_ticks 9 1 6 minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=3,east=false,north=false,south=false,up=false,west=false]
+draws 155 block_ticks level 9
+
+draws 173 block_ticks level 8
+
+draws 182 block_ticks level 2
+
+change 188 block_ticks 9 1 6 minecraft:fire[age=3,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=4,east=false,north=false,south=false,up=false,west=false]
+draws 188 block_ticks level 9
+
+draws 189 block_ticks level 8
+
+change 208 block_ticks 4 1 4 minecraft:oak_planks minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 208 block_ticks 4 2 4 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:air
+draws 208 block_ticks level 11
+
+draws 218 block_ticks level 2
+
+draws 220 block_ticks level 8
+
+draws 226 block_ticks level 8
+
+draws 240 block_ticks level 8
+
+draws 252 block_ticks level 8
+
+draws 256 block_ticks level 2
+
+draws 258 block_ticks level 8
+
+draws 274 block_ticks level 8
+
+change 284 block_ticks 9 1 6 minecraft:fire[age=4,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=5,east=false,north=false,south=false,up=false,west=false]
+draws 284 block_ticks level 9
+
+draws 291 block_ticks level 10
+
+at 300 set 12 1 12 minecraft:stone
+change 300 commands 12 1 12 minecraft:netherrack minecraft:stone
+
+change 310 block_ticks 4 1 4 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+draws 310 block_ticks level 9
+
+change 320 block_ticks 8 1 6 minecraft:oak_log[axis=y] minecraft:air
+draws 320 block_ticks level 9
+
+draws 325 block_ticks level 2
+
+change 328 block_ticks 4 1 13 minecraft:fire[age=3,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=4,east=false,north=false,south=false,up=false,west=false]
+draws 328 block_ticks level 3
+
+change 345 block_ticks 5 1 4 minecraft:oak_planks minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+change 345 block_ticks 4 1 3 minecraft:oak_planks minecraft:air
+draws 345 block_ticks level 12
+
+change 354 block_ticks 9 1 6 minecraft:fire[age=5,east=false,north=false,south=false,up=false,west=false] minecraft:air
+draws 354 block_ticks level 2
+
+draws 361 block_ticks level 2
+
+change 367 block_ticks 4 1 13 minecraft:fire[age=4,east=false,north=false,south=false,up=false,west=false] minecraft:air
+draws 367 block_ticks level 2
+
+change 377 block_ticks 4 1 4 minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false]
+draws 377 block_ticks level 9
+
+draws 378 block_ticks level 8
+
+draws 394 block_ticks level 2
+
+at 400 set 14 1 14 minecraft:stone
+change 400 commands 14 1 14 minecraft:soul_sand minecraft:stone
+change 400 commands 14 2 14 minecraft:soul_fire minecraft:air
+
+draws 415 block_ticks level 16
+
+draws 424 block_ticks level 2
+
+change 445 block_ticks 4 1 4 minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=3,east=false,north=false,south=false,up=false,west=false]
+draws 445 block_ticks level 9
+
+change 447 block_ticks 5 1 4 minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false]
+draws 447 block_ticks level 9
+
+draws 454 block_ticks level 2
+
+change 479 block_ticks 4 1 4 minecraft:fire[age=3,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=4,east=false,north=false,south=false,up=false,west=false]
+change 479 block_ticks 5 1 4 minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=3,east=false,north=false,south=false,up=false,west=false]
+draws 479 block_ticks level 18
+
+draws 484 block_ticks level 2
+
+draws 513 block_ticks level 8
+
+draws 515 block_ticks level 10
+
+change 549 block_ticks 4 1 4 minecraft:fire[age=4,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=5,east=false,north=false,south=false,up=false,west=false]
+draws 549 block_ticks level 9
+
+draws 552 block_ticks level 2
+
+change 553 block_ticks 5 1 4 minecraft:fire[age=3,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=4,east=false,north=false,south=false,up=false,west=false]
+change 553 block_ticks 6 1 4 minecraft:oak_planks minecraft:air
+draws 553 block_ticks level 10
+
+draws 583 block_ticks level 2
+
+change 584 block_ticks 5 1 5 minecraft:oak_planks minecraft:air
+draws 584 block_ticks level 9
+
+draws 586 block_ticks level 8
+
+draws 619 block_ticks level 8
+
+draws 621 block_ticks level 2
+
+draws 623 block_ticks level 8
+
+change 653 block_ticks 4 1 4 minecraft:fire[age=5,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=6,east=false,north=false,south=false,up=false,west=false]
+change 653 block_ticks 4 1 5 minecraft:oak_planks minecraft:air
+draws 653 block_ticks level 12
+
+draws 662 block_ticks level 8
+
+draws 685 block_ticks level 2
+
+draws 688 block_ticks level 8
+
+draws 696 block_ticks level 8
+
+draws 719 block_ticks level 2
+
+draws 724 block_ticks level 8
+
+change 730 block_ticks 5 1 4 minecraft:fire[age=4,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=5,east=false,north=false,south=false,up=false,west=false]
+draws 730 block_ticks level 9
+
+draws 752 block_ticks level 2
+
+change 755 block_ticks 4 1 4 minecraft:fire[age=6,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=7,east=false,north=false,south=false,up=false,west=false]
+draws 755 block_ticks level 9
+
+draws 763 block_ticks level 8
+
+draws 787 block_ticks level 2
+
+draws 792 block_ticks level 8
+
+change 799 block_ticks 5 1 4 minecraft:fire[age=5,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=6,east=false,north=false,south=false,up=false,west=false]
+draws 799 block_ticks level 9

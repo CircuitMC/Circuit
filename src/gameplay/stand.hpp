@@ -8,6 +8,8 @@ namespace circuit::gameplay::detail::stand {
     RuleContext&, contracts::PlayerKey, const Entity&, std::uint8_t slot, contracts::ItemStack hand, bool creative, float height);
 [[nodiscard]] contracts::Result<void> attack(RuleContext&, const Entity&, const PlayerInventory&, std::uint64_t admission);
 [[nodiscard]] bool impact(RuleContext&, const Entity&, const Entity& source, bool radial, bool creative);
+// By a blast that no entity caused.
+[[nodiscard]] bool blasted(RuleContext&, const Entity&);
 void burn(RuleContext&, EntityId, contracts::TraceKind, std::uint32_t source);
 [[nodiscard]] bool retire(RuleContext&, EntityId);
 } // namespace circuit::gameplay::detail::stand

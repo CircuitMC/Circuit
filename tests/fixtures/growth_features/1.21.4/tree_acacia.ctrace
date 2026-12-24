@@ -1,0 +1,385 @@
+circuit-trace 2
+title Bone meal on acacia
+game-version 1.21.4
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.4
+mechanisms bone_meal plants
+area 0 0 0 31 40 31
+ticks 16
+changes ordered
+entities observed
+rng observed
+
+at 0 set 10 0 10 minecraft:dirt
+at 0 set 10 0 11 minecraft:dirt
+at 0 set 10 0 12 minecraft:dirt
+at 0 set 10 0 13 minecraft:dirt
+at 0 set 10 0 14 minecraft:dirt
+at 0 set 10 0 15 minecraft:dirt
+at 0 set 10 0 16 minecraft:dirt
+at 0 set 10 0 17 minecraft:dirt
+at 0 set 10 0 18 minecraft:dirt
+at 0 set 10 0 19 minecraft:dirt
+at 0 set 10 0 20 minecraft:dirt
+at 0 set 10 0 21 minecraft:dirt
+at 0 set 11 0 10 minecraft:dirt
+at 0 set 11 0 11 minecraft:dirt
+at 0 set 11 0 12 minecraft:dirt
+at 0 set 11 0 13 minecraft:dirt
+at 0 set 11 0 14 minecraft:dirt
+at 0 set 11 0 15 minecraft:dirt
+at 0 set 11 0 16 minecraft:dirt
+at 0 set 11 0 17 minecraft:dirt
+at 0 set 11 0 18 minecraft:dirt
+at 0 set 11 0 19 minecraft:dirt
+at 0 set 11 0 20 minecraft:dirt
+at 0 set 11 0 21 minecraft:dirt
+at 0 set 12 0 10 minecraft:dirt
+at 0 set 12 0 11 minecraft:dirt
+at 0 set 12 0 12 minecraft:dirt
+at 0 set 12 0 13 minecraft:dirt
+at 0 set 12 0 14 minecraft:dirt
+at 0 set 12 0 15 minecraft:dirt
+at 0 set 12 0 16 minecraft:dirt
+at 0 set 12 0 17 minecraft:dirt
+at 0 set 12 0 18 minecraft:dirt
+at 0 set 12 0 19 minecraft:dirt
+at 0 set 12 0 20 minecraft:dirt
+at 0 set 12 0 21 minecraft:dirt
+at 0 set 13 0 10 minecraft:dirt
+at 0 set 13 0 11 minecraft:dirt
+at 0 set 13 0 12 minecraft:dirt
+at 0 set 13 0 13 minecraft:dirt
+at 0 set 13 0 14 minecraft:dirt
+at 0 set 13 0 15 minecraft:dirt
+at 0 set 13 0 16 minecraft:dirt
+at 0 set 13 0 17 minecraft:dirt
+at 0 set 13 0 18 minecraft:dirt
+at 0 set 13 0 19 minecraft:dirt
+at 0 set 13 0 20 minecraft:dirt
+at 0 set 13 0 21 minecraft:dirt
+at 0 set 14 0 10 minecraft:dirt
+at 0 set 14 0 11 minecraft:dirt
+at 0 set 14 0 12 minecraft:dirt
+at 0 set 14 0 13 minecraft:dirt
+at 0 set 14 0 14 minecraft:dirt
+at 0 set 14 0 15 minecraft:dirt
+at 0 set 14 0 16 minecraft:dirt
+at 0 set 14 0 17 minecraft:dirt
+at 0 set 14 0 18 minecraft:dirt
+at 0 set 14 0 19 minecraft:dirt
+at 0 set 14 0 20 minecraft:dirt
+at 0 set 14 0 21 minecraft:dirt
+at 0 set 15 0 10 minecraft:dirt
+at 0 set 15 0 11 minecraft:dirt
+at 0 set 15 0 12 minecraft:dirt
+at 0 set 15 0 13 minecraft:dirt
+at 0 set 15 0 14 minecraft:dirt
+at 0 set 15 0 15 minecraft:dirt
+at 0 set 15 0 16 minecraft:dirt
+at 0 set 15 0 17 minecraft:dirt
+at 0 set 15 0 18 minecraft:dirt
+at 0 set 15 0 19 minecraft:dirt
+at 0 set 15 0 20 minecraft:dirt
+at 0 set 15 0 21 minecraft:dirt
+at 0 set 16 0 10 minecraft:dirt
+at 0 set 16 0 11 minecraft:dirt
+at 0 set 16 0 12 minecraft:dirt
+at 0 set 16 0 13 minecraft:dirt
+at 0 set 16 0 14 minecraft:dirt
+at 0 set 16 0 15 minecraft:dirt
+at 0 set 16 0 16 minecraft:dirt
+at 0 set 16 0 17 minecraft:dirt
+at 0 set 16 0 18 minecraft:dirt
+at 0 set 16 0 19 minecraft:dirt
+at 0 set 16 0 20 minecraft:dirt
+at 0 set 16 0 21 minecraft:dirt
+at 0 set 17 0 10 minecraft:dirt
+at 0 set 17 0 11 minecraft:dirt
+at 0 set 17 0 12 minecraft:dirt
+at 0 set 17 0 13 minecraft:dirt
+at 0 set 17 0 14 minecraft:dirt
+at 0 set 17 0 15 minecraft:dirt
+at 0 set 17 0 16 minecraft:dirt
+at 0 set 17 0 17 minecraft:dirt
+at 0 set 17 0 18 minecraft:dirt
+at 0 set 17 0 19 minecraft:dirt
+at 0 set 17 0 20 minecraft:dirt
+at 0 set 17 0 21 minecraft:dirt
+at 0 set 18 0 10 minecraft:dirt
+at 0 set 18 0 11 minecraft:dirt
+at 0 set 18 0 12 minecraft:dirt
+at 0 set 18 0 13 minecraft:dirt
+at 0 set 18 0 14 minecraft:dirt
+at 0 set 18 0 15 minecraft:dirt
+at 0 set 18 0 16 minecraft:dirt
+at 0 set 18 0 17 minecraft:dirt
+at 0 set 18 0 18 minecraft:dirt
+at 0 set 18 0 19 minecraft:dirt
+at 0 set 18 0 20 minecraft:dirt
+at 0 set 18 0 21 minecraft:dirt
+at 0 set 19 0 10 minecraft:dirt
+at 0 set 19 0 11 minecraft:dirt
+at 0 set 19 0 12 minecraft:dirt
+at 0 set 19 0 13 minecraft:dirt
+at 0 set 19 0 14 minecraft:dirt
+at 0 set 19 0 15 minecraft:dirt
+at 0 set 19 0 16 minecraft:dirt
+at 0 set 19 0 17 minecraft:dirt
+at 0 set 19 0 18 minecraft:dirt
+at 0 set 19 0 19 minecraft:dirt
+at 0 set 19 0 20 minecraft:dirt
+at 0 set 19 0 21 minecraft:dirt
+at 0 set 20 0 10 minecraft:dirt
+at 0 set 20 0 11 minecraft:dirt
+at 0 set 20 0 12 minecraft:dirt
+at 0 set 20 0 13 minecraft:dirt
+at 0 set 20 0 14 minecraft:dirt
+at 0 set 20 0 15 minecraft:dirt
+at 0 set 20 0 16 minecraft:dirt
+at 0 set 20 0 17 minecraft:dirt
+at 0 set 20 0 18 minecraft:dirt
+at 0 set 20 0 19 minecraft:dirt
+at 0 set 20 0 20 minecraft:dirt
+at 0 set 20 0 21 minecraft:dirt
+at 0 set 21 0 10 minecraft:dirt
+at 0 set 21 0 11 minecraft:dirt
+at 0 set 21 0 12 minecraft:dirt
+at 0 set 21 0 13 minecraft:dirt
+at 0 set 21 0 14 minecraft:dirt
+at 0 set 21 0 15 minecraft:dirt
+at 0 set 21 0 16 minecraft:dirt
+at 0 set 21 0 17 minecraft:dirt
+at 0 set 21 0 18 minecraft:dirt
+at 0 set 21 0 19 minecraft:dirt
+at 0 set 21 0 20 minecraft:dirt
+at 0 set 21 0 21 minecraft:dirt
+at 0 set 16 1 16 minecraft:acacia_sapling[stage=0]
+
+at 1 use-with 16 1 16 minecraft:bone_meal
+draws 1 commands level 1
+
+at 2 use-with 16 1 16 minecraft:bone_meal
+draws 2 commands level 1
+
+at 3 use-with 16 1 16 minecraft:bone_meal
+change 3 commands 16 1 16 minecraft:acacia_sapling[stage=0] minecraft:acacia_sapling[stage=1]
+draws 3 commands level 1
+
+at 4 use-with 16 1 16 minecraft:bone_meal
+draws 4 commands level 1
+
+at 5 use-with 16 1 16 minecraft:bone_meal
+draws 5 commands level 1
+
+at 6 use-with 16 1 16 minecraft:bone_meal
+change 6 commands 16 1 16 minecraft:acacia_sapling[stage=1] minecraft:air
+change 6 commands 16 1 16 minecraft:air minecraft:acacia_log[axis=y]
+change 6 commands 16 2 16 minecraft:air minecraft:acacia_log[axis=y]
+change 6 commands 16 3 16 minecraft:air minecraft:acacia_log[axis=y]
+change 6 commands 15 4 16 minecraft:air minecraft:acacia_log[axis=y]
+change 6 commands 15 5 16 minecraft:air minecraft:acacia_log[axis=y]
+change 6 commands 17 2 16 minecraft:air minecraft:acacia_log[axis=y]
+change 6 commands 18 3 16 minecraft:air minecraft:acacia_log[axis=y]
+change 6 commands 19 4 16 minecraft:air minecraft:acacia_log[axis=y]
+change 6 commands 12 5 14 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 12 5 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 12 5 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 12 5 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 12 5 18 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 5 13 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 5 14 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 5 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 5 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 5 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 5 18 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 5 19 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 5 13 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 5 14 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 5 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 5 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 5 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 5 18 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 5 19 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 5 13 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 5 14 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 5 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 5 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 5 18 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 5 19 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 5 13 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 5 14 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 5 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 5 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 5 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 5 18 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 5 19 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 5 13 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 5 14 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 5 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 5 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 5 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 5 18 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 5 19 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 5 14 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 5 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 5 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 5 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 5 18 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 6 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 6 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 6 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 6 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 6 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 6 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 6 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 6 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 6 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 6 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 6 14 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 6 18 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 6 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 4 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 4 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 4 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 4 14 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 4 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 4 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 4 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 4 18 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 4 14 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 4 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 4 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 4 18 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 20 4 14 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 20 4 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 20 4 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 20 4 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 20 4 18 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 21 4 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 21 4 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 21 4 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 5 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 5 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 5 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 20 5 15 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 20 5 16 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 20 5 17 minecraft:air minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 4 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 20 4 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 15 6 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 15 5 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 14 5 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 15 5 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 16 5 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 18 4 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 19 5 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 19 4 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 19 4 18 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 20 4 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 21 4 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 15 6 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 14 6 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 15 5 14 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 14 5 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 13 5 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 15 6 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 6 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 5 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 14 5 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 15 5 18 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 5 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 17 5 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 18 5 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 18 4 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 17 4 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 19 5 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 19 4 14 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 19 5 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 18 4 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 20 5 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 20 4 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 20 5 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 15 6 14 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 6 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 13 6 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 6 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 6 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 15 6 18 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 6 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 6 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 18 4 14 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 4 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 4 16 minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 4 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 20 4 14 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 18 4 18 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 21 4 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 20 4 18 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 21 4 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 15 5 13 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 5 14 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 13 5 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 12 5 16 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 5 14 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 13 5 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 5 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 5 18 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 18 5 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 15 5 19 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 5 18 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 5 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 18 5 16 minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 18 5 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 20 5 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 5 13 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 13 5 14 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 12 5 15 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 16 5 13 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 12 5 17 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 17 5 14 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 13 5 18 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 18 5 14 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 17 5 15 minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 18 5 15 minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 14 5 19 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 17 5 17 minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 17 4 17 minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 16 5 19 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 17 5 18 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 18 5 17 minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 18 5 18 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 13 5 13 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 12 5 14 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 17 5 13 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 12 5 18 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 18 5 14 minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 13 5 19 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 17 5 18 minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 17 5 19 minecraft:acacia_leaves[distance=7,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 18 5 18 minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 17 5 19 minecraft:acacia_leaves[distance=5,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=6,persistent=false,waterlogged=false]
+change 6 block_ticks 17 4 17 minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 17 5 19 minecraft:acacia_leaves[distance=6,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 block_ticks 18 5 14 minecraft:acacia_leaves[distance=5,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 block_ticks 18 5 18 minecraft:acacia_leaves[distance=5,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 block_ticks 17 5 15 minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 18 5 15 minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 17 4 16 minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 block_ticks 18 5 16 minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 block_ticks 17 5 17 minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 18 5 17 minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 17 5 18 minecraft:acacia_leaves[distance=5,persistent=false,waterlogged=false] minecraft:acacia_leaves[distance=4,persistent=false,waterlogged=false]
+draws 6 commands level 10
+
+at 7 use-with 16 1 16 minecraft:bone_meal
+
+at 8 use-with 16 1 16 minecraft:bone_meal
+
+at 9 use-with 16 1 16 minecraft:bone_meal
+
+at 10 use-with 16 1 16 minecraft:bone_meal
+
+at 11 use-with 16 1 16 minecraft:bone_meal
+
+at 12 use-with 16 1 16 minecraft:bone_meal

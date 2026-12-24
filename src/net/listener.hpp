@@ -58,6 +58,10 @@ struct ListenerConfig {
     std::shared_ptr<const PlayerListingSource> player_listing{};
     // Independent of the server data packs selected during configuration.
     std::optional<ResourcePackOffer> resource_pack{};
+    // False closes a status request without a reply.
+    bool status{true};
+    // Average packets per second above which a player leaves. Zero disables it.
+    std::uint32_t rate_limit{};
     bool accepts_transfers{};
     bool secure_chat{};
     std::shared_ptr<const server::access::Book> access{};
@@ -96,7 +100,14 @@ private:
     pace::task<void> play(std::shared_ptr<Session> session);
     pace::task<void> write(std::shared_ptr<Session> session);
     void finish(Session& session);
-    pace::task<bool> read_batch(PacketStream& stream, ConnId id);
+    // The mean moves a quarter of the way to each second's count.
+    struct PacketRate {
+        std::chrono::steady_clock::time_point since{std::chrono::steady_clock::now()};
+        double mean{};
+        std::uint32_t count{};
+        [[nodiscard]] double received(std::chrono::steady_clock::time_point now);
+    };
+    pace::task<bool> read_batch(PacketStream& stream, ConnId id, PacketRate& rate);
 
     std::shared_ptr<const Bytes> status_response();
 
@@ -112,6 +123,8 @@ private:
     const std::size_t capacity_;
     std::size_t available_;
     std::chrono::milliseconds timeout_;
+    bool status_;
+    std::uint32_t rate_limit_;
     std::int32_t intention_, request_, ping_, pong_;
     std::int32_t response_id_;
     std::string before_online_, after_online_;

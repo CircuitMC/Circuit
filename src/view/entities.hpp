@@ -25,6 +25,9 @@ public:
                gameplay::BiomeField::Handle biomes = {}, bool stored_biomes = false,
                const gameplay::GameData* data = nullptr);
 
+    // Percentage of each kind's range. Set before the first observer joins.
+    void broadcast_range(std::int32_t percent) { range_percent_ = percent; }
+
     // The configured cap is a horizontal radius in blocks. Items in
     // current player worlds also respect the effective view radius.
     // The containing column must also have been sent to this connection.
@@ -131,6 +134,9 @@ public:
     [[nodiscard]] bool crystal_source(const contracts::TraceRecord& source) const;
     [[nodiscard]] int crystal_number(net::ConnId id) const;
     void finish_crystal() { crystal_.reset(); }
+    // Primed TNT leaves its viewers before the wounds that name it.
+    void spend(Target target);
+    [[nodiscard]] std::int32_t blast_number(net::ConnId id, Target target) const;
     [[nodiscard]] entity::Uuid creeper_identity(net::ConnId, Target) const;
     void ignite_creeper(Target, net::Outbox&, std::size_t& staged);
     void animal_event(Target target, net::Outbox& out, std::size_t& staged, std::int8_t status,
@@ -139,7 +145,8 @@ public:
     [[nodiscard]] float fish_height(net::ConnId, Target, contracts::FishSpecies) const;
     void animal_hit(Target, const contracts::TraceRecord* direct, contracts::Tick, bool guarded, std::int32_t type,
                     const Shooter&, net::Outbox&, std::size_t& staged,
-                    std::optional<contracts::Vec3> melee_velocity = {}, bool thrown = false);
+                    std::optional<contracts::Vec3> melee_velocity = {}, bool thrown = false,
+                    std::optional<contracts::Vec3> origin = {});
     void dye_sound(Target target, std::optional<net::ConnId> dyer, std::int64_t seed,
                    net::Outbox& out, std::size_t& staged) const;
     void love_started(Target target, net::Outbox& out, std::size_t& staged) const {
@@ -393,12 +400,14 @@ private:
     std::optional<server::BlockPalette> falling_blocks_;
     std::uint32_t first_, shared_last_{};
     bool item_tracking_limits_, portal_view_;
+    std::int32_t range_percent_{100};
     const gameplay::GameData* data_;
     struct CrystalBlast {
         contracts::TraceRecord origin;
         std::map<net::ConnId, std::int32_t> viewers{};
     };
     std::optional<CrystalBlast> crystal_{};
+    std::pair<Target, std::map<net::ConnId, std::int32_t>> spent_{}; // the last TNT that went off
     std::map<Target, std::int32_t> shared_numbers_;
     std::map<Slot, Observer> observers_;
     // Also track out-of-range candidates in sent columns. A camera change

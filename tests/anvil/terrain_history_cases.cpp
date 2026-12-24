@@ -54,8 +54,9 @@ CIRCUIT_TEST("Anvil classifies pending terrain updates and structural history be
             auto input = fixture::basic(bundle.data_version);
             input.set(marker, Tag::int_(0));
             fixture::write(path, input);
-            require(!anvil::import_world(path, bundle, {.unsupported = anvil::Unsupported::substitute}),
-                    "wrong NBT type is not an empty field");
+            const auto read = anvil::import_world(path, bundle, {.unsupported = anvil::Unsupported::substitute});
+            require(read && read->report.chunks == 1 && fixture::names(read->report, "chunk 0 0", marker) &&
+                    !anvil::import_world(path, bundle), "wrong NBT type is not an empty field");
         }
     }
 }

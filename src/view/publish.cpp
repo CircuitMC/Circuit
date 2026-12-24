@@ -826,7 +826,9 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
         const auto& viewer = players_.at(id);
         const auto outside = [&](const Player& p, const Client& peer) {
             const auto dx = p.position.x - viewer.position.x, dz = p.position.z - viewer.position.z;
-            const double limit = config_.tracking_distance;
+            double limit = config_.tracking_distance;
+            if (config_.broadcast_range != 100)
+                limit = std::min(limit * config_.broadcast_range / 100., 16. * viewer.view_distance);
             return p.dimension != viewer.dimension ||
                    (peer.avatar && peer.avatar->previous && peer.avatar->previous->awaiting_credits) ||
                    (client.avatar && client.avatar->previous && client.avatar->previous->awaiting_credits) ||
@@ -1161,6 +1163,19 @@ void Sessions::publish_messages(const runtime::BlockEffects& commands, net::Outb
     }
 }
 
+void Sessions::prefix_shown() {
+    prefix_->pending = false;
+    prefix_->notices.clear();
+    prefix_->verdicts.clear();
+    prefix_->snapshot.changed.clear();
+    prefix_->updates.clear();
+}
+
+// What the clients of a group wait for, when its notices did not end it.
+void Sessions::settle_prefix() {
+    for (const auto& verdict : prefix_->verdicts) settle(verdict);
+}
+
 void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
     if (!config_.presentation_fault) return present(engine, out, observe);
     recovery::Bundles bundles(out, protocol::Writer().varint(wire_.ids().id(
@@ -1168,10 +1183,23 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
     bundles_ = &bundles;
     const auto done = std::unique_ptr<recovery::Bundles*, void (*)(recovery::Bundles**)>(
         &bundles_, [](recovery::Bundles** current) { *current = nullptr; });
+    const bool standing = published_ == engine.time();
     try {
         present(recovery::Reads(engine), bundles, observe);
     } catch (const recovery::EngineFailure& failure) {
         std::rethrow_exception(failure.cause);
+    } catch (const std::exception& fault) {
+        // The world stands still. The next publication shows the state after
+        // the group of commands that failed here, if there was one.
+        if (!standing || !recover(fault, "a frozen publication")) throw;
+        for (const auto& [id, _] : clients_) stale(id);
+        if (prefix_) {
+            // The changes of this group may have been taken but not sent.
+            stale_blocks(engine);
+            settle_prefix();
+            prefix_shown();
+        }
+        end_turn();
     }
 }
 
@@ -1180,8 +1208,15 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
     const bool paused = ticking_.frozen && (!ticking_.steps || (advanced && ticking_.steps == 1));
     if (advanced && prefix_) {
         if (prefix_->pending || engine.time() != prefix_->target || engine.events().size() < prefix_->records ||
-            engine.events()[prefix_->records - 1] != prefix_->last)
-            throw std::logic_error("incomplete frozen command publication");
+            engine.events()[prefix_->records - 1] != prefix_->last) {
+            const std::logic_error error("incomplete frozen command publication");
+            if (!recover(error, "the end of a freeze", engine.events(), 0)) throw error;
+            // The turn begins with the records of the freeze, shown or not.
+            for (const auto& [id, _] : clients_) stale(id);
+            stale_blocks(engine);
+            prefix_->records = std::min(prefix_->records, engine.events().size());
+            if (!prefix_->records) prefix_.reset();
+        }
     }
     if (scores_) publish_hud(engine, out, advanced);
     if (advanced && bundle_.rules && bundle_.rules->id == portal_rules)
@@ -1307,6 +1342,7 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (prefix_ && prefix_->pending) {
                 std::size_t staged{};
                 std::vector<EntityView::BirthUpdate> items;
+                bool lost = false;
                 for (const auto& notice : prefix_->notices) try {
                     if (const auto* animal = std::get_if<AnimalNotice>(&notice)) {
                         if (animal->dyer) dye_sound({level, animal->target}, *animal->dyer, out, staged);
@@ -1389,7 +1425,9 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
                 } catch (const std::exception& e) {
                     if (!recover(e, "a frozen action")) throw;
                     for (const auto& [id, _] : clients_) stale(id);
+                    lost = true;
                 }
+                if (lost) settle_prefix();
                 view_.finish_births(items, out);
                 frozen_vitals(out);
             }
@@ -1463,12 +1501,7 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
     }, paused, shooter, !advanced && prefix_ ? &prefix_->snapshot : nullptr);
     if (prefix_) {
         if (advanced) prefix_.reset();
-        else {
-            prefix_->pending = false;
-            prefix_->notices.clear();
-            prefix_->snapshot.changed.clear();
-            prefix_->updates.clear();
-        }
+        else prefix_shown();
     }
     inventories(engine, out);
     // The shot bundles precede the empty weapon, then tracking repeats

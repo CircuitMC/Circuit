@@ -21,6 +21,8 @@ struct Disturbance {
     std::function<void(const WorldDump&, std::vector<Command>&)> start;
     std::function<void(const WorldDump&, unsigned, std::vector<Command>&)> later{};
     unsigned ticks{8};
+    // Changes the world the copies start from.
+    std::function<void(WorldDump&)> prepare{};
 };
 
 namespace disturb {
@@ -96,6 +98,25 @@ inline Disturbance trip(std::string_view name, Vec3 delta, std::optional<Dimensi
             add(out, PlayerTransport{key, PlayerTransport::Mode::teleport, goal}, to.value_or(a.dimension));
         });
     }};
+}
+// Leaves every creature one point of health, so that the next wound kills it.
+inline void weaken(WorldDump& w) {
+    for (auto& level : w.levels)
+        for (auto& e : level.entities) {
+            auto weak = e;
+            bool changed = true;
+            if (animal_species(e.kind)) changed = e.animal_health() > 1 && weak.set_animal_health(1, e.animal_last_hit());
+            else if (e.has_ground_body() && e.hostile_mob().health > 1) weak.hostile_mob().health = 1;
+            else if (e.undead_family() && e.undead().health > 1) weak.undead().health = 1;
+            else if (e.fish_family() && e.fish().health > 1) weak.fish().health = 1;
+            else changed = false;
+            if (changed && !entity_payload_fault(weak)) e = std::move(weak);
+        }
+}
+inline Disturbance mortal(std::string_view name, Disturbance how) {
+    how.name = name;
+    how.prepare = weaken;
+    return how;
 }
 // The move command, with every body as a target of its own.
 inline Disturbance moved(std::string_view name, Vec3 delta, std::optional<double> height = {}, unsigned ticks = 40) {
@@ -199,6 +220,12 @@ inline const std::vector<Disturbance>& disturbances() {
             shot("tridents", "minecraft:trident", {-1.5, .5, 0}, {1.6, 0, 0}, 4),
             shot("wind charges", "minecraft:wind_charge", {-1.5, .2, 0}, {.8, 0, 0}, 3),
             shot("end crystals", "minecraft:end_crystal", {0, 0, 1}, {}),
+            mortal("mortally wounded bodies in the void", moved("", {}, -200., 25)),
+            mortal("mortally wounded bodies in lava", around("", "lava", {}, 25)),
+            mortal("mortally wounded bodies in cactus", around("", "cactus", {1, 0, 0}, 25)),
+            mortal("mortally wounded bodies under arrows", shot("", "minecraft:arrow", {-1.5, .5, 0}, {1.6, 0, 0})),
+            mortal("mortally wounded bodies under small fireballs", shot("", "minecraft:small_fireball", {-1.5, .5, 0}, {.8, 0, 0})),
+            mortal("mortally wounded bodies by primed TNT", shot("", "minecraft:tnt", {.5, 0, .5}, {}, 1, 2)),
         };
         return out;
     }();

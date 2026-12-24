@@ -9,6 +9,14 @@ if is_mode("ubsan") then
     add_cxflags("-fno-sanitize-recover=all")
     add_ldflags("-fno-sanitize-recover=all")
 end
+-- Light optimization: the tests run several times faster than without any,
+-- and compiling takes no longer. Assertions stay on. A debugger that needs
+-- every variable wants `xmake f --full_symbols=y`, which turns it off.
+if is_mode("debug") and not has_config("full_symbols") then
+    set_optimize("fast")
+    -- With optimization GCC 13 suspects the storage of an empty std::optional.
+    add_cxflags("-Wno-maybe-uninitialized", {force = true})
+end
 set_warnings("allextra")
 set_policy("build.fence", true)
 
@@ -293,7 +301,7 @@ target_end()
 target("content_tests")
     set_kind("binary")
     set_default(false)
-    add_files("tests/content/*.cpp", "tests/view/*.cpp", "app/config.cpp", "app/console.cpp", "app/fixtures.cpp", "app/world.cpp")
+    add_files("tests/content/*.cpp", "tests/view/*.cpp", "app/config.cpp", "app/server_properties.cpp", "app/console.cpp", "app/fixtures.cpp", "app/world.cpp")
     add_files("tests/storage/live/server_recovery.cpp")
     add_deps("circuit_server", "circuit_oracle")
     on_config(function (target)

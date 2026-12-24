@@ -8,7 +8,22 @@ The examples below use `--offline` for isolated tests. Keep verified and offline
 
 ### Access lists
 
-The console accepts `op`, `deop`, `kick`, `ban`, `ban-ip`, `banlist`, `pardon`, `pardon-ip`, `whitelist` and `setidletimeout`. Persistent servers keep `ops.json`, `whitelist.json`, `banned-players.json` and `banned-ips.json` in the Circuit world directory. Console changes to whitelist activation and the idle timeout are saved in `circuit-access.json`. Explicit properties take precedence at the next start. A server without a world directory keeps its lists in memory.
+The console accepts `op`, `deop`, `kick`, `ban`, `ban-ip`, `banlist`, `pardon`, `pardon-ip`, `whitelist` and `setidletimeout`. Its replies are the English texts of the official server log. Operators in play read what the console changed, unless `broadcast-console-to-ops=false` or the `sendCommandFeedback` game rule is off.
+
+`ops.json`, `whitelist.json`, `banned-players.json`, `banned-ips.json` and `usercache.json` have the official format, so they can be copied from and to an official server. They are in the server directory when Circuit runs with [`--properties`](#official-serverproperties) and in the Circuit world directory otherwise. The first start creates the missing ones. A server without either directory keeps its lists in memory. A server that moves to `--properties` does not read the lists in its world directory any more. It names those that still have entries at the start, so that you can move them. Edit the files only while the server is stopped. `whitelist.json` is the exception: `whitelist reload` reads it again.
+
+- Entries without a usable `uuid` (with dashes) or name are dropped at the next start. A missing operator `level` counts as 0, one above 4 as 4.
+- A broken `ops.json` or `whitelist.json` is reported and starts as an empty list. A broken operator file is replaced by an empty one. A broken ban list stops the start, because an empty one would admit the banned.
+- `whitelist reload` with a broken file reports the error in the log and leaves the whitelist empty.
+- `usercache.json` remembers the last 1,000 names for a month each, so that commands find players who are offline. Circuit writes it with each save and at every autosave interval, also after `save-off`. After a crash, a player who first joined since then is unknown until the next login. In offline mode a command takes an unknown name in lower case, as on the official server, so `ban Bob` then bans `bob` and not Bob. With verified logins a name that is neither there nor on a list is unknown: Circuit does not ask the account service for it.
+
+With `enforce-whitelist`, everyone in play who is not on the whitelist leaves after `whitelist on`, `whitelist reload`, a successful `whitelist remove` or a successful `deop`. As on the official server, this includes operators, and the last three do it even while the whitelist is off. At login an operator does pass without an entry.
+
+Player names are 1 to 16 letters, digits or underscores. An official server in offline mode also lets in names with other visible characters, which Circuit's commands and saves cannot hold.
+
+A refused login shows the same translated text as the official server. A ban counts before the whitelist, then come address bans and the player limit. Only operators with `bypassesPlayerLimit` in `ops.json` may join a full server.
+
+Without `--properties`, console changes to the whitelist switch and the idle timeout are saved in `circuit-access.json`. Explicit settings take precedence at the next start.
 
 Operator privileges use the verified player UUID. Offline UUIDs can receive operator privileges on loopback listeners only. In offline mode a name does not prove account ownership. Keep offline servers isolated.
 
@@ -141,18 +156,20 @@ With `player-rules=v15` and local commands, players, functions and command block
 | `schedule` | At most 4,096 pending functions, with names of at most 256 bytes. |
 | `ride` | Players on boats, minecarts, pigs and other mounts, and creatures in minecarts. Other pairs, such as a pig on a pig, answer "Not supported for this target". |
 | `enchant` | Players and creatures with a main hand item. |
-| `damage` | Every damage type, for players and creatures. Armor stands, items and vehicles cannot be damaged. Players are not pushed. |
+| `damage` | Every damage type, for players and creatures. A creature is pushed away from the source by the types that do so on official servers. Armor stands, items and vehicles cannot be damaged. Players are not pushed. |
 | `clone` | Both areas must be loaded and fit the block budget of a command. Pending block ticks are not copied. |
 | `fillbiome` | At most 256 biomes in a filter. Flat worlds with the fixed plains habitat refuse it. |
-| `spreadplayers` | Loaded columns only, and other entities stay in their dimension. A player who died in the same tick is counted but not moved. |
+| `spreadplayers` | Loaded columns only, and other entities stay in their dimension. All searches of a tick share a budget of about four million distance tests and block reads. A search that uses it up fails like one that finds no places, and one that cannot start reports a limit. A player who died in the same tick is counted but not moved. |
 | `setblock`, `fill` | Every state, mode and filter, with `strict` on 1.21.8. Contents such as chest items or sign text are refused, except the data of command blocks and comparators. |
-| `tp`, `rotate` | Players and other entities. Other entities need loaded chunks and stay in their dimension. Passengers stay aboard a vehicle that a command moves. |
+| `tp`, `rotate` | Players and other entities, also into another dimension. Other entities need loaded chunks there. A command that would leave an entity or a passenger that the world cannot keep is refused as a whole. An item forgets a portal that it touched. Passengers stay aboard a vehicle that a command moves. |
+| `summon` | Kinds that official servers summon, except area effect clouds. The data starts from the fields that official servers fill in, accepts other numeric types and ignores unknown fields. At most 65,535 bytes of data and 64 entities with all passengers, below a height of 4,096 blocks. A fall distance above 135,424 blocks is refused, and falling entities count up to there. Data that Circuit cannot keep is refused with a message, for example `NoGravity` on primed TNT and falling blocks. So are passengers that it cannot seat, such as riders of an entity that rides itself or of a young horse. The `Owner` of an arrow, trident, splash potion or snowball must be known to the world: a player for a trident that can be picked up, and an entity otherwise. An arrow needs its `weapon` as well. `RaidId` is dropped, as on official servers, unless that raid exists; then the summon is refused. Frames and paintings hang where they are summoned, whatever block their data names. Creepers, spiders, silverfish, slimes, magma cubes, endermen, iron golems, wardens, eyes of ender, leash knots and lightning accept only the fields listed for them elsewhere on this page, and no passengers. |
+| `item replace entity` | Hands and armor of undead and other mobs that keep equipment, horse saddles and armor, the chests and loads of donkeys, mules and llamas, what villagers carry, minecarts and boats with chests, hopper minecarts, item frames, item displays and dropped items. A filled map in a frame, the hands of villagers, saddles of undead mobs and the crafting slots of players are refused. Players and other entities need separate commands. |
 
 `debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players and not inside `execute` or functions. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. `debug function`, `place feature`, `place jigsaw`, `place structure`, `reload`, `datapack`, `test`, `worldborder` and `item modify` are not available. The server leaves them out of the command list.
 
 Target selectors accept all options of the target version. A predicate option supports entity property conditions on the type and combinations of them. Text components in `tellraw` and `title` can contain selectors, scores and NBT. The dynamic parts of one command share a budget of about 500 reads, 65,536 parts and 4 MiB of text for all receivers; official servers have no such limit. A text that no packet can hold is replaced by a notice, also in `title`, where official servers disconnect the receivers. In names of teams, objectives and boss bars they cannot, and `show_item` and `show_entity` hover events are not available in typed text.
 
-A player's function is planned as a whole when it is called. If a line depends on entities or results that an earlier line changes, for example `kill @e[type=pig]` after `summon pig`, the server runs the call line by line instead, after the other commands of the same tick. Command blocks and scheduled functions always do so, also behind `execute`. Functions with macro lines, arguments or `return run`, and calls whose result is stored, are only ever planned as a whole, and such a line is refused there. At most 256 player calls can run line by line in one tick. A call behind `execute as` that is planned as a whole and ends with `return fail` reports nothing.
+A player's function is planned as a whole when it is called. If a line depends on entities or results that an earlier line changes, for example `kill @e[type=pig]` after `summon pig`, the server runs the call line by line instead, after the other commands of the same tick. Command blocks and scheduled functions always do so, also behind `execute`. Functions with macro lines, arguments or `return run`, and calls whose result is stored, are only ever planned as a whole, and such a line is refused there. At most 256 player calls can run line by line in one tick. All functions of a tick, whether players, command blocks or the schedule start them, share a budget of 65,536 lines. Every 64 entities that selectors visit, every entity whose saved form an `nbt=` option reads and every KiB that is read from storage count as a line. The call that uses the budget up may still run 65,536 lines of its own, so that a function that schedules itself again reaches that line. Later calls of the tick do not start and say so, and due schedules wait for the next tick. Official servers limit only each call by itself, with `maxCommandChainLength`. A call behind `execute as` that is planned as a whole and ends with `return fail` reports nothing.
 
 `execute` supports `on` with `attacker`, `controller`, `leasher`, `origin`, `passengers`, `target` and `vehicle`, `positioned over` with the four heightmaps, and `summon`. `on owner` finds nobody. A command behind `execute summon` runs one tick after the entity appears when a player types it, and in the same tick in functions and command blocks. The entity must be one that `/summon` can create in a loaded chunk. A leash that is tied to a fence has no entity to run commands.
 
@@ -162,7 +179,7 @@ The client receives the command list for its permission level and can request su
 
 A command that reads entities waits when an earlier command of the same tick is still to run. It then answers one tick later, and what the sender types next stays behind it. A command that still finds no settled world after 20 ticks reports an error.
 
-The files in `tests/fixtures/commands` hold conversations with the official servers. A line that starts with `-` or `%-` is a known difference, and the test fails once the answer agrees. The largest groups are mounts other than those listed for `/ride`, names of teams, objectives and boss bars that contain selectors or scores, items, minecarts and armor stands as damage targets, `/summon` with most entity data, places in unloaded chunks, containers other than chests and barrels, and the wording of syntax errors in `execute on`, `execute positioned over` and `execute summon`.
+The files in `tests/fixtures/commands` hold conversations with the official servers. A line that starts with `-` or `%-` is a known difference, and the test fails once the answer agrees. The largest groups are riders of entities that ride themselves, owners of projectiles that a saved world cannot tell apart, animals summoned with a changed movement speed, `NoGravity` on TNT, falling blocks and minecarts, mounts other than those listed for `/ride`, area effect clouds, the pitch of animals, the hands of villagers, the bodies and saddles of undead mobs, `loot replace entity`, `item modify`, names of teams, objectives and boss bars that contain selectors or scores, items, minecarts and armor stands as damage targets, places in unloaded chunks, containers other than chests and barrels, and the wording of syntax errors in `execute on`, `execute positioned over` and `execute summon`.
 
 Official servers accept commands on a dead player who has not respawned. Here such a player has left the world, so selectors do not find them. `/ride` refuses spectators, who can ride on official servers after the command, and gets a sleeping player out of bed first. In 1.21.8, SNBT operations such as `bool(...)` nest at most 512 levels deep; official servers accept 600. A command block keeps a short text when its output would exceed 262,144 bytes.
 
@@ -362,7 +379,7 @@ By default, the server list also shows a shuffled sample of up to 12 players. On
 
 A join or departure refreshes the sample at the end of the batch. Otherwise the server refreshes it about every five seconds. If you turn off listings in the client, your previous entry can remain visible until the next refresh.
 
-The server limits what one connection can ask of it. Item data in creative actions may be up to 1 MiB per stack and nest up to a fixed depth, and very large or complex item data is accepted at a limited rate that all connections share. Beyond these limits the change is refused and the client's inventory is corrected. The same happens to an item with text that clients cannot read, where the official servers close the connection, and to one with an enchantment level outside 1 to 255. An enchantment that a client lists more than once counts once, with its last level. Click or hover events that name an item or dialog that cannot be checked are left out of the text, and a selector with options is kept as plain text. A banner keeps up to 256 pattern layers and 1 MiB of data, and a larger one cannot be placed. Items can put up to 4,096 marks of their own on one map, and further ones are not shown. A player has at most 256 item cooldown groups running at once, and a use that would start another has no cooldown. A block entity with more than 128 KiB of data for the client, or one beyond the first 1 MiB of its chunk, is shown without that data. A broken shulker box keeps its contents at any size, unless they are nested too deeply for an item; then they drop beside the empty box. Items with large data reach the owner's inventory over several ticks. Other players see worn or dropped items with more than 64 KiB of data without that data. If too many actions are waiting for the next tick, for example during a long freeze, the server ignores further ones or closes the connection that sent them. A connection that reads too slowly, or that would need a packet larger than the protocol allows, is closed as well.
+The server limits what one connection can ask of it. Item data in creative actions may be up to 1 MiB per stack and nest up to a fixed depth, and very large or complex item data is accepted at a limited rate that all connections share. Beyond these limits the change is refused and the client's inventory is corrected. The same happens to an item with text that clients cannot read, where the official servers close the connection, and to one with an enchantment level outside 1 to 255. An enchantment that a client lists more than once counts once, with its last level. Click or hover events that name an item or dialog that cannot be checked are left out of the text, and a selector with options is kept as plain text. A banner keeps up to 256 pattern layers and 1 MiB of data, and a larger one cannot be placed. Items can put up to 4,096 marks of their own on one map, and further ones are not shown. When the names of the banners on a map take more than 64 KiB, those above 1 KiB are not shown. A player has at most 256 item cooldown groups running at once, and a use that would start another has no cooldown. A block entity with more than 128 KiB of data for the client, or one beyond the first 1 MiB of its chunk, is shown without that data. A broken shulker box keeps its contents at any size, unless they are nested too deeply for an item; then they drop beside the empty box. Items with large data reach the owner's inventory over several ticks. Other players see worn or dropped items with more than 64 KiB of data without that data. If too many actions are waiting for the next tick, for example during a long freeze, the server ignores further ones or closes the connection that sent them. A connection that reads too slowly, or that would need a packet larger than the protocol allows, is closed as well.
 
 When the published count reaches the limit, the server sends a translated full-server message during login, before negotiating compression. This applies even when reconnecting with the same name. If multiple players finish joining together, the simulation checks capacity again before admitting each player.
 
@@ -376,7 +393,7 @@ On a live v15 server with local commands disabled, offline players receive an un
 
 In v15 the same filter works with `/clear` and `execute if items` or `execute unless items`, including conditions in functions. For example, `/clear @s stick[custom_data={stamp:9}] 0` counts sticks with exactly that custom data. Use `custom_data~{stamp:9}` to allow additional fields, or `execute if items block 11 -60 6 container.* *[!custom_data] run setblock 1 2 3 stone` to test for an unmarked stack. Filter by component presence, exact value or negation for `custom_data`, `damage`, `potion_contents`, `suspicious_stew_effects`, `enchantments`, `unbreakable`, `intangible_projectile`, `trim`, `dyed_color`, `banner_patterns`, `base_color`, `instrument`, `use_cooldown`, `container`, `bundle_contents`, `charged_projectiles` and `use_remainder`. Exact values use the version's item argument syntax. Combine up to 16 comma-separated conditions, all of which must match. An exact stack count counts as one condition. A partial match accepts nested compounds and scalar values, excluding lists and arrays. Alternatives, ranges and other component types are unsupported.
 
-With local commands and player rules enabled, use `/item replace entity Bob hotbar.0 with minecraft:stick 3` or `/item replace entity @a weapon.offhand from entity Bob hotbar.0`. Target online players by name or player selector. Slots include `hotbar.0` to `hotbar.8`, `inventory.0` to `inventory.26`, `container.0` to `container.35`, both hands and the four armor slots. Use `air` to empty a slot. The count defaults to one and cannot exceed the item's stack limit. Player copies read one player's committed stack. The source may also be `enderchest.0` to `enderchest.26`. Close any open container first. Earlier rule sets accept plain items only. In v15, assign personal ender slots with /item replace entity Bob enderchest.0 with apple 3. The last slot is enderchest.26. Loot modifiers, cursor writes and non-player entity targets are unsupported.
+With local commands and player rules enabled, use `/item replace entity Bob hotbar.0 with minecraft:stick 3` or `/item replace entity @a weapon.offhand from entity Bob hotbar.0`. Target online players by name or player selector. Slots include `hotbar.0` to `hotbar.8`, `inventory.0` to `inventory.26`, `container.0` to `container.35`, both hands and the four armor slots. Use `air` to empty a slot. The count defaults to one and cannot exceed the item's stack limit. Player copies read one player's committed stack. The source may also be `enderchest.0` to `enderchest.26`. Close any open container first. Earlier rule sets accept plain items only. In v15, assign personal ender slots with /item replace entity Bob enderchest.0 with apple 3. The last slot is enderchest.26. Loot modifiers and cursor writes are unsupported. The table above lists what other entities accept.
 
 In v15, functions and enabled command blocks can run give, clear and item replace with player targets and the same item syntax. A clear limit applies separately to each selected inventory. A zero limit counts without removing. Use execute store result to capture the number of matching or removed items. Clear does not touch ender slots. A replacement copies the source stack before writing any destination, including a copy between slots of the same chest.
 
@@ -652,7 +669,7 @@ Each side may span up to 48 blocks. The template decoder accepts at most 32,768 
 
 ### Presentation faults
 
-A report that starts with `Presentation mismatch` on the error output means that Circuit simulated a turn but could not turn its records into packets. The server keeps running. It leaves out the effects of the affected action and sends nearby players the current blocks, entities and inventory again. The world and its saves are not affected. An item, block, chunk, trade, recipe or map that no packet can hold is shown without its data, or left out if nothing else is possible. Each kind is reported once until the server restarts, together with the records that led to it. Please include the whole report in an issue. Errors of the simulation, the storage and the world state still stop the server.
+A report that starts with `Presentation mismatch` on the error output means that Circuit simulated a turn but could not turn its records into packets. The server keeps running. It leaves out the effects of the affected action and sends nearby players the current blocks, entities and inventory again. Replies to commands, moves by a pearl or gateway and opened or closed windows are still delivered. The same holds for actions while the world is frozen. The world and its saves are not affected. An item, block, chunk, trade, recipe or map that no packet can hold is shown without its data, or left out if nothing else is possible. Each kind is reported once until the server restarts, together with the records that led to it. Please include the whole report in an issue. Errors of the simulation, the storage and the world state still stop the server.
 
 ## Configuration
 
@@ -711,7 +728,13 @@ game-rule.spawnChunkRadius=1
 | `bug-report-link` | Empty | HTTP(S) address shown in the client server links menu |
 | `accepts-transfers` | `false` | Allow inbound transfers through the regular login and admission checks |
 | `white-list` | Saved value or `false` | Require a listed UUID or operator at login |
-| `enforce-whitelist` | `false` | Remove connected players who lose their exemption or list entry |
+| `enforce-whitelist` | `false` | Remove connected players outside the [whitelist](#access-lists) |
+| `enable-status` | `true` | Answer requests of the server list |
+| `rate-limit` | `0` | Average packets per second above which a player is disconnected, zero disables the limit |
+| `hardcore`, `pvp`, `allow-nether` | `false`, `true`, `true` | [World rules](#official-serverproperties) of the operator, with v15. A saved world keeps its `hardcore`. |
+| `max-world-size`, `max-chained-neighbor-updates` | 29999984, 1000000 | Their limits, with v15 |
+| `spawn-protection` | `0` | Distance from the world spawn within which only operators change blocks |
+| `entity-broadcast-range-percentage` | `100` | Scale of the entity tracking distances, from 10 to 1000 |
 | `op-permission-level` | `4` | Level assigned by `op`, from 0 to 4 |
 | `player-idle-timeout` | Saved value or `0` | Disconnect inactive players after this many minutes, zero disables the limit |
 | `resource-pack` | Empty | Client resource pack URL offered at login |
@@ -722,6 +745,40 @@ game-rule.spawnChunkRadius=1
 | `builtin-pack` | Unset | One [built-in experiment](#built-in-experiments) from the matching official jar |
 | `vanilla-server-jar`, `data-pack` | Unset | Matching official jar followed by optional pack directories or zip files |
 | `biome-reports` | Unset | Directory containing the selected version's generated biome reports for named climate sources |
+
+### Official server.properties
+
+`--serve --properties <path>` reads an official `server.properties`. Its directory becomes the server directory, which holds the access lists and the world. `--config` and command-line options override it and supply what the official file cannot say, such as `game-version`, `player-rules`, `vanilla-server-jar` and `biome-reports`.
+
+```bash
+"$server" --serve --properties servers/home/server.properties --config home-extra.properties
+```
+
+As on the official server, a missing file is created with the defaults, and every start writes the file back with all keys in alphabetical order. Unknown keys stay, comments do not. Values that cannot be read get their default. While the server runs, only `whitelist on`, `whitelist off` and `setidletimeout` write the file. They replace changes made to it since the start.
+
+| Property | Effect in Circuit |
+| --- | --- |
+| `server-ip`, `server-port` | As officially. An empty address listens on all interfaces, unlike Circuit's own default. |
+| `level-name` | A directory below the server directory. An absolute path or one with `..` is refused. Use `--world` for a world elsewhere. |
+| `level-seed`, `level-type`, `generator-settings`, `generate-structures`, `spawn-monsters` | Used once for a new world. Every type but `flat` needs `player-rules=v15`, the official jar and the biome reports. `single_biome_surface` is refused. |
+| `max-players`, `online-mode`, `motd`, `gamemode`, `force-gamemode`, `difficulty`, `allow-flight`, `enable-command-block`, `accepts-transfers`, `enforce-secure-profile`, `hide-online-players`, `pause-when-empty-seconds`, `network-compression-threshold`, `bug-report-link` | As officially |
+| `view-distance`, `simulation-distance` | Limited to 2–32 and 1–8. The start reports a changed value. |
+| `white-list`, `enforce-whitelist`, `op-permission-level`, `player-idle-timeout`, `broadcast-console-to-ops` | See [Access lists](#access-lists) |
+| `enable-status` | `false` closes requests of the server list without an answer |
+| `rate-limit` | Packets per second, averaged over the last seconds. A player above it is disconnected, operators too. 0 is off. |
+| `spawn-protection` | Only operators change blocks this near to the world spawn in the overworld, at any height. The block or liquid in view decides, so water can still be poured into the square from a block outside it. It is off while there are no operators. |
+| `entity-broadcast-range-percentage` | Scales the distance at which entities are sent, up to the view distance |
+| `enable-query`, `query.port` | As officially |
+| `hardcore` | Decided when the world is created. The world stays hard, whatever the `difficulty` command says, and a player who dies respawns as a spectator |
+| `pvp` | `false` stops all damage that a player causes to a player |
+| `allow-nether` | `false` closes Nether portals in the overworld. Commands still reach the Nether. |
+| `max-world-size` | The farthest coordinate at which a Nether portal lets anyone out. It does not move the world border. |
+| `max-chained-neighbor-updates` | Neighbor updates one change may cause, a negative number removes the limit |
+| `resource-pack` and its companions | A usable offer is sent. Unusable parts are reported and left out. |
+
+These are kept in the file but have no effect yet: `enable-jmx-monitoring`, `enable-rcon` with its port and password, `function-permission-level`, `initial-disabled-packs`, `initial-enabled-packs`, `max-tick-time`, `prevent-proxy-connections`, `region-file-compression` and `text-filtering-config`. The start names each one that differs from its default. `broadcast-rcon-to-ops`, `log-ips`, `sync-chunk-writes` and `use-native-transport` have no counterpart in Circuit and are not reported.
+
+The file can hold passwords. Circuit creates it readable by its owner only and keeps the permissions of an existing file.
 
 ### Joining a world
 
@@ -1247,7 +1304,7 @@ Under v15 a player can bind a bed in the overworld during the day or at night. B
 
 In the Nether, use glowstone to add up to four charges to a respawn anchor. Use the charged anchor without adding fuel to bind it. A successful death respawn consumes one charge. Returning from the End can use the point without spending a charge. If the point is missing, empty or blocked, the player loses the binding and falls back to the world spawn. Forced points may be in midair. Circuit requires the destination and its loading margin to fit the world border and the player's height to fit the movement limits.
 
-Using a bed outside the Overworld or triggering a charged anchor outside the Nether causes an explosion. It can injure players and start fires. A wall can stop the push while leaving some damage. Water directly above the anchor or a neighboring water source can protect the surrounding blocks. Side flows also protect them when they contain at least two units of water and the block below that flow contains no water. Players in range can still take damage.
+Using a bed outside the Overworld or triggering a charged anchor outside the Nether causes an explosion. It injures players and creatures and starts fires. A wall can stop the push while leaving some damage. Water directly above the anchor or a neighboring water source can protect the surrounding blocks. Side flows also protect them when they contain at least two units of water and the block below that flow contains no water. Players in range can still take damage.
 
 Bed safety does not yet account for nearby hostile mobs. Exact ignition patterns, flying-player impulses and the full range of possible stand-up collisions still need verification. Keep a backup before trying v15 in an existing world.
 
@@ -1837,11 +1894,11 @@ Select `--game-version java-1.21.4` for DataVersion 4189 or `--game-version java
 
 With `--player-rules=v15` and a world namespace, `--import-anvil` can activate configured spawners. This includes the Nether and the End when you import those dimensions. Choose `--activate-passive-spawners` for cows, white sheep, chickens and pigs, or `--activate-mob-spawners` for all eighteen supported species. If you supply both options, the broader choice applies. By default the imported block data stays opaque and the clock stays inactive.
 
-Activation requires a complete record without extra components. `--activate-passive-spawners` takes one unmodified species with one matching alternative of weight one. The broader option also takes several candidates with the fields listed under the `setblock` command. Unsupported or incomplete records stop the import even with substitution enabled. The selected species and remaining delay survive export. Finish pending block actions first. Living entities in the same world must separately meet the Anvil export requirements.
+Activation requires a complete record without extra components. `--activate-passive-spawners` takes one unmodified species with one matching alternative of weight one. The broader option also takes several candidates with the fields listed under the `setblock` command. Unsupported or incomplete records stop the default import. With substitution an empty spawner stands in their place. The selected species and remaining delay survive export. Finish pending block actions first. Living entities in the same world must separately meet the Anvil export requirements.
 
 With v15, Anvil import and export preserve the world default mode in `level.dat` (`Data.GameType`, an integer from 0 through 3). If no mode has been set, the server exports the configured `game-mode`. Starting play reapplies the server configuration. Recovering or exporting a stopped world does not start play. Personal modes belong to player records and are separate from this field.
 
-The importer reports unsupported content. Opting into `--substitute-unsupported` can replace blocks and discard unsupported entities or items. Review the report. Export covers a subset of saved state and leaves lighting and heightmaps for the game to compute. Keep the original world.
+The importer reports unsupported content. Opting into `--substitute-unsupported` can replace blocks and discard unsupported entities or items. The report counts them by kind, and `import-losses.txt` in the new world directory lists each with its position. Review both. Export covers a subset of saved state and leaves lighting and heightmaps for the game to compute. Keep the original world.
 
 An item that has no saved form does not stop an export. Circuit takes out the component that cannot be saved, first from the items inside the item and only then from the item itself, and writes the rest. Empty slots at the end of a container component are dropped. The report names every such item with its dimension, position and slot, its entity, or its player and slot, together with what was left out. Other state that cannot be represented still stops the export, and nothing is left behind.
 
@@ -1860,7 +1917,7 @@ For a single-player world with `Data.Player` in `level.dat`, supply `--local-pla
   --player-rules=v15 --entity-namespace "$world_uuid" --local-player "$player_uuid"
 ```
 
-Omit `--local-player` on export to produce separate multiplayer files for everyone. If the local key disagrees with the embedded UUID or has an independent player file on input, conversion stops. Unsupported player fields also stop conversion with `--substitute-unsupported`. Close open menus before export.
+Omit `--local-player` on export to produce separate multiplayer files for everyone. If the local key disagrees with the embedded UUID, conversion stops. An independent file of the local player is a second copy, and `level.dat` holds the one in use. Unsupported player fields stop the default conversion. With `--substitute-unsupported` such a player is left out and named. Close open menus before export.
 
 ### Player statistics
 
@@ -1870,7 +1927,7 @@ The server records play time, time since death and rest, departures and deaths. 
 
 Other sources include mining, crafting and furnace output, menu openings, item pickup and voluntary drops, selected tool and projectile uses, fishing, melee damage, kills and incoming damage. The damage counters use tenths of a health point. A lethal hit can contribute more than the remaining health. Coverage varies by action. Loading a counter preserves its value even when the server has no action that increments it.
 
-Import and export pair each `stats/<uuid>.json` file with its player UUID, including a local player. Use the same game version for both operations. Unknown counters and unpaired files stop conversion.
+Import and export pair each `stats/<uuid>.json` file with its player UUID, including a local player. Use the same game version for both operations. Unknown counters and unpaired files stop the default conversion. With `--substitute-unsupported` they are left out and named.
 
 ### Custom generator packs
 

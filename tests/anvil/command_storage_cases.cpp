@@ -151,7 +151,10 @@ CIRCUIT_TEST("Anvil rejects foreign or lossy command storage records even with b
         const auto reject = [&](const Tag& record, bool extra = false) {
             write(file, record, extra);
             const auto result = load(bundle);
-            require(!result && result.error().contains("command_storage_audit.dat"), "no silent replacement");
+            require(result && result->state.command_storage.empty() && result->report.unsupported.at("command storage") == 1 &&
+                    result->report.losses.at(0).place == "data/command_storage_audit.dat", "no silent replacement");
+            const auto strict = anvil::import_world(dir, bundle, {.entity_namespace = space});
+            require(!strict && strict.error().contains("command_storage_audit.dat"), "the default imports nothing");
         };
         const auto version = bundle.data_version;
         const auto value = field("key", Tag::byte(1));
@@ -172,7 +175,7 @@ CIRCUIT_TEST("Anvil rejects foreign or lossy command storage records even with b
         write(file, file_tag(version, entries));
         fs::rename(file, dir / "data" / "command_storage_Bad.dat");
         const auto invalid = load(bundle);
-        require(!invalid && invalid.error().contains("command_storage_Bad.dat"), "reject invalid namespace");
+        require(invalid && invalid->report.losses.at(0).place == "data/command_storage_Bad.dat", "name an invalid namespace");
     }
 }
 } // namespace

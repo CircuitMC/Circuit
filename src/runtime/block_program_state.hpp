@@ -28,6 +28,7 @@ struct BlockProgramState {
     std::vector<PlacementUpdate>& placements;
     std::size_t bars{};
     BlockEffects& effects;
+    FunctionBudget& work;
     gameplay::AvatarPoses& poses;
     gameplay::AttackHands& hands;
     [[nodiscard]] gameplay::command_cell::Reply run(contracts::BlockPos pos, const contracts::CommandMemory& memory,

@@ -39,8 +39,11 @@ std::uint64_t half(const std::int64_t* p) {
 std::optional<gameplay::RaidLevel> read(const Tag& root, bool modern) {
     gameplay::RaidLevel result;
     auto* events = root.find(modern ? "raids" : "Raids");
-    if (!list(events, TagType::compound) || !field(root, modern ? "next_id" : "NextAvailableID", result.last_id) ||
+    // 1.21.8 leaves an empty list out.
+    const bool omitted = modern && !events;
+    if ((!omitted && !list(events, TagType::compound)) || !field(root, modern ? "next_id" : "NextAvailableID", result.last_id) ||
         result.last_id < 0 || !field(root, modern ? "tick" : "Tick", result.clock)) return {};
+    if (omitted) return result;
     std::set<int> ids;
     for (const auto& tag : events->items()) {
         auto& r = result.events.emplace_back();
@@ -109,7 +112,7 @@ Tag write(const gameplay::RaidLevel& level, bool modern) {
         tag.set(modern ? "heroes_of_the_village" : "HeroesOfTheVillage", std::move(heroes));
         events.push(std::move(tag));
     }
-    root.set(modern ? "raids" : "Raids", std::move(events));
+    if (!modern || !level.events.empty()) root.set(modern ? "raids" : "Raids", std::move(events));
     return root;
 }
 } // namespace circuit::server::anvil::raid_data

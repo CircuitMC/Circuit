@@ -2,10 +2,12 @@
 #pragma once
 #include <circuit/gameplay/actor_action.hpp>
 #include <circuit/gameplay/context.hpp>
+#include <circuit/gameplay/entity_loader.hpp>
 #include <circuit/gameplay/operation_fault.hpp>
 #include <circuit/gameplay/placement.hpp>
 #include <expected>
 #include <functional>
+#include <span>
 
 // The rules behind replay tag 303 (contracts/world_operation.hpp). A plan
 // inspects the world without changing it, or refuses. Its result is known
@@ -40,7 +42,7 @@ struct Source {
 };
 
 [[nodiscard]] Planned plan(RuleContext&, const contracts::WorldOperation&, Scoreboard&, const Source&,
-                           const PlacementBudget&);
+                           PlacementBudget&);
 
 // Whether a corner of a region is loaded and inside the world.
 [[nodiscard]] OperationFault corner(RuleContext&, contracts::BlockPos);
@@ -49,6 +51,13 @@ struct Source {
 void relocate(RuleContext&, contracts::EntityId, contracts::Vec3 to);
 // Where `relocate` leaves the body. Its column must be loaded.
 [[nodiscard]] contracts::Vec3 rest_point(const Entity&, contracts::Vec3 to);
+// Whether the current level can hold the entity as a command would leave it,
+// and whether that world could be saved and opened. Asked before any change.
+[[nodiscard]] OperationFault admission(RuleContext&, const Entity& future);
+// The same for the bodies of a summon and their seats.
+[[nodiscard]] OperationFault admission(RuleContext&, std::span<const LoadedEntity> party);
+// The same for an entity that arrives from a level with all that rides it.
+[[nodiscard]] OperationFault admission(RuleContext&, const Entity& lead, contracts::DimensionId from);
 // Exchanges one block and its contents. Nothing spills and no neighbor is
 // told; the caller sends the updates. Without contents a new block gets empty
 // ones. Returns the previous state of a change.
@@ -60,12 +69,14 @@ std::optional<BlockState> exchange(RuleContext&, contracts::BlockPos, BlockState
 [[nodiscard]] Planned schedule(RuleContext&, const contracts::ScheduleFunction&, const Source&);
 [[nodiscard]] Planned clear_schedule(RuleContext&, const contracts::ClearSchedule&);
 [[nodiscard]] Planned ride(RuleContext&, const contracts::RideAction&);
+[[nodiscard]] Planned summon(RuleContext&, const contracts::SummonData&);
+[[nodiscard]] Planned replace_item(RuleContext&, const contracts::SetActorItem&);
 [[nodiscard]] Planned move(RuleContext&, const contracts::MoveActors&);
 [[nodiscard]] Planned damage(RuleContext&, const contracts::DamageAction&);
 [[nodiscard]] Planned enchant(RuleContext&, const contracts::EnchantAction&);
 [[nodiscard]] Planned clone(RuleContext&, const contracts::CloneAction&, const PlacementBudget&);
 [[nodiscard]] Planned fill_blocks(RuleContext&, const contracts::FillBlocks&, const PlacementBudget&);
 [[nodiscard]] Planned fill_biome(RuleContext&, const contracts::FillBiome&);
-[[nodiscard]] Planned spread_players(RuleContext&, const contracts::SpreadPlayers&, Scoreboard&);
+[[nodiscard]] Planned spread_players(RuleContext&, const contracts::SpreadPlayers&, Scoreboard&, std::size_t& allowance);
 
 } // namespace circuit::gameplay::operation

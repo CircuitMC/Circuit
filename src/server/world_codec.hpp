@@ -23,6 +23,8 @@ public:
     // Maps the modeled states through the target version's notation and the
     // registry states through the registry's wire table.
     BlockPalette(const protocol::ContentTables& tables, const evidence::ContentMapping& mapping);
+    // The palette of the mapping's version. It is built once and never changes.
+    static std::shared_ptr<const BlockPalette> shared(const protocol::ContentTables& tables, const evidence::ContentMapping& mapping);
 
     [[nodiscard]] std::int32_t wire(BlockState state) const;
     // The state of a target-version state id.

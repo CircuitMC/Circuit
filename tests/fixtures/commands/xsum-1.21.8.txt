@@ -93,7 +93,7 @@
 < {translate:"commands.tag.list.single.empty",with:[{hover_event:{action:"show_entity",id:"minecraft:oak_boat",name:{translate:"entity.minecraft.oak_boat"},uuid:U},insertion:U,translate:"entity.minecraft.oak_boat"}]}
 > ride @s dismount
 < {translate:"commands.ride.dismount.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:oak_boat",name:{translate:"entity.minecraft.oak_boat"},uuid:U},insertion:U,translate:"entity.minecraft.oak_boat"}]}
-- execute summon pig run summon cow ~ ~2 ~
+> execute summon pig run summon cow ~ ~2 ~
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
 > execute summon pig run execute as @s run tag @s add deep
 < {translate:"commands.tag.add.success.single",with:[{"":"deep"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}

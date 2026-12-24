@@ -7,6 +7,7 @@
 #include <circuit/protocol/packets.hpp>
 #include <pace/runtime/operation.hpp>
 #include <array>
+#include <cmath>
 #include <format>
 #include <stdexcept>
 #include <system_error>
@@ -89,13 +90,14 @@ struct Listener::Session {
     std::shared_ptr<ConnectionPeer> peer;
     pace::cancellation_source closing;
     bool kicked{};
+    PacketRate rate{};
 };
 
 Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost& host, const ListenerConfig& config)
     // One exclusive kernel listener per endpoint, even across processes.
     : ids_(config.reactor), listener_(io, std::move(endpoint), {.reuse_port = false}),
       host_(host), inbox_(dynamic_cast<BoundedInbox*>(&host)), capacity_(config.max_connections),
-      available_(capacity_), timeout_(config.timeout) {
+      available_(capacity_), timeout_(config.timeout), status_(config.status), rate_limit_(config.rate_limit) {
     const auto bundle = contracts::BundleRegistry::find(config.version);
     const auto* ids = bundle ? protocol::PacketIds::for_protocol((*bundle)->protocol) : nullptr;
     if (!ids) throw std::invalid_argument("no packet table for " + config.version);
@@ -175,7 +177,7 @@ void Listener::stop() {
 
 pace::task<void> Listener::shutdown() {
     end_accept();
-    if (output_) output_->disconnect("The server is stopping");
+    if (output_) output_->disconnect("translate:multiplayer.disconnect.server_shutdown");
     // Bound the final writes even if a client has stopped reading.
     const auto until = std::chrono::steady_clock::now() + 2s;
     while (available_ != capacity_ && std::chrono::steady_clock::now() < until)
@@ -243,7 +245,23 @@ pace::task<void> Listener::connection(Permit permit, pace::tcp::stream socket, p
     else finish(*session);
 }
 
-pace::task<bool> Listener::read_batch(PacketStream& stream, ConnId id) {
+double Listener::PacketRate::received(std::chrono::steady_clock::time_point now) {
+    const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(now - since).count();
+    if (seconds > 0) {
+        mean = .75 * mean + .25 * count;
+        count = 0;
+        // Silent seconds only lower the mean. The first one decides.
+        const auto peak = mean;
+        if (seconds > 1) mean *= std::pow(.75, static_cast<double>(seconds - 1));
+        since += std::chrono::seconds(seconds);
+        ++count;
+        return peak;
+    }
+    ++count;
+    return mean;
+}
+
+pace::task<bool> Listener::read_batch(PacketStream& stream, ConnId id, PacketRate& rate) {
     // Bound each reactor turn by both packet count and decoded bytes.
     // A single legal packet may exceed the turn budget and is delivered whole.
     BoundedInbox::Room room;
@@ -258,6 +276,12 @@ pace::task<bool> Listener::read_batch(PacketStream& stream, ConnId id) {
         }
         auto packet = co_await stream.read();
         if (!packet || !protocol::open_packet(*packet) || stopping_.token().cancelled()) co_return false;
+        if (rate_limit_ && rate.received(std::chrono::steady_clock::now()) > rate_limit_) {
+            // The writer owns the final packet. Take no more input meanwhile.
+            if (!output_) co_return false;
+            output_->disconnect(id, "translate:disconnect.exceeded_packet_rate");
+            co_await wait_for_drain();
+        }
         if (inbox_) {
             // A packet may fit the limit but exceed the remaining room.
             // Keep only this decoded packet until the current prefix is taken.
@@ -283,7 +307,7 @@ pace::task<void> Listener::play(std::shared_ptr<Session> session) {
     bool more = false;
     try {
         more = co_await pace::with_cancellation(session->closing.token(),
-                                                read_batch(session->stream, session->peer->id()));
+                                                read_batch(session->stream, session->peer->id(), session->rate));
     } catch (const std::system_error&) {
         // A cancelled or failed read ends only this connection.
     }
@@ -387,7 +411,7 @@ pace::task<std::optional<JoinRequest>> Listener::negotiate(PacketStream& stream)
     if (!intent || fields.remaining()) co_return std::nullopt;
     if (login_ && (*intent == 2 || *intent == 3))
         co_return co_await login_->run(stream, decoder, *version, *intent == 3);
-    if (*intent != 1) co_return std::nullopt;
+    if (*intent != 1 || !status_) co_return std::nullopt;
 
     // One optional status request, then a ping. A ping can also arrive
     // directly after the handshake.

@@ -22,7 +22,7 @@ using namespace contracts;
 
 void EntityView::animal_hit(Target target, const TraceRecord* direct, Tick tick, bool guarded,
                             std::int32_t type, const Shooter& shooter, net::Outbox& out, std::size_t& staged,
-                            std::optional<Vec3> melee_velocity, bool thrown) {
+                            std::optional<Vec3> melee_velocity, bool thrown, std::optional<Vec3> origin) {
     if (!portal_view_) return;
     const bool melee = direct && (direct->kind == TraceKind::player_attack || direct->kind == TraceKind::player_thorns);
     if (direct && !thrown && (direct->kind == TraceKind::player_arrow_source ||
@@ -74,11 +74,11 @@ void EntityView::animal_hit(Target target, const TraceRecord* direct, Tick tick,
             network_id(peer, {target.first, {direct->a}}).value_or(-1) :
             direct && shooter && (direct->a || direct->b) ? shooter(peer, {direct->a, direct->b}).value_or(-1) : -1;
         const auto source = direct && direct->kind == TraceKind::fang_strike && !direct->a ? -1 :
-                            cart ? network_id(peer, {target.first, {direct->a}}).value_or(-1) :
+                            cart ? blast_number(peer, {target.first, {direct->a}}) :
             crystal ? crystal_number(peer) : melee || contact || blast ? cause :
             direct ? network_id(peer, {target.first, {direct->c}}).value_or(-1) : -1;
         const bool self = ball && direct->kind == TraceKind::fireball_source && !direct->a;
-        out.send(peer, wire_.damage_event(*id, type, self ? source : cause, source));
+        out.send(peer, wire_.damage_event(*id, type, self ? source : cause, source, origin));
         if (++staged == 4096) {
             out.flush();
             staged = 0;
@@ -221,8 +221,11 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
         (spider && *before > (animal_arrow_event::is_cave_spider(flags) ? 12.f : 16.f)) ||
         // A rocket at exactly five blocks can deliver a zero-damage hit.
         (snow && *before - *after > 3.00001f) ||
-        // The shell of a rolled armadillo can take the whole wound.
-        (thrown || resisted ? *after != *before : !fireworks && ground != GroundSpecies::armadillo && *after == *before) ||
+        // The shell of a rolled armadillo or the armor of a wolf can take the
+        // whole wound, and the excess over a protected one can be too small
+        // for the health to show.
+        (thrown || resisted ? *after != *before : !fireworks && !guarded && ground != GroundSpecies::armadillo &&
+                                                  ground != GroundSpecies::wolf && *after == *before) ||
         death != (*after == 0))
         throw std::logic_error("invalid arrow wound");
     const auto environmental = [&] {
@@ -267,7 +270,8 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
     const auto& registry = config_.data ? config_.data->registries : *server::synced_registries(bundle_.protocol);
     const auto type = server::registry_index(registry, "minecraft:damage_type", name);
     if (!type) throw std::logic_error("missing animal damage type");
-    view_.animal_hit({location.dimension, {wound.a}}, direct, key.tick, guarded, *type, shooter, out, staged, {}, thrown || snow);
+    view_.animal_hit({location.dimension, {wound.a}}, direct, key.tick, guarded, *type, shooter, out, staged, {}, thrown || snow,
+                     command_wound_ ? command_wound_->origin : std::nullopt);
     if (guarded) return;
 
     const auto coord = [](std::uint64_t word) { return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(word)); };
@@ -476,7 +480,7 @@ void Sessions::direct_hit(const runtime::Engine& engine, std::span<const TraceRe
             kind == animal_arrow_hurt || kind == animal_snowball_hit ||
             kind == undead_variant_projectile_hurt ||
             kind == endermite_projectile_hurt || kind == hostile_projectile_hurt ||
-            kind == blaze_hurt || kind == ghast_hurt || kind == witch_hurt || kind == cat_hurt ||
+            kind == blaze_hurt || kind == ghast_hurt || kind == breeze_hurt || kind == witch_hurt || kind == cat_hurt ||
                 kind == villager_hurt || kind == zombie_villager_hurt ||
                 contracts::equipped_species(contracts::strike::ground_species(kind)) ||
             kind == warden_projectile_hurt || kind == enderman_projectile_hurt ||
@@ -595,7 +599,7 @@ void Sessions::direct_hit(const runtime::Engine& engine, std::span<const TraceRe
         audience([&](auto id, int n) {
             // Resolve each end independently before the ordered removal.
             const auto direct = anonymous ? -1 : crystal ? view_.crystal_number(id) :
-                                view_.network_id(id, source_id).value_or(-1);
+                                cart ? view_.blast_number(id, source_id) : view_.network_id(id, source_id).value_or(-1);
             const auto cause = source.kind == fireball_source && !source.a ? direct :
                 mob_shot ? view_.network_id(id, {level_id, {source.a}}).value_or(-1) :
                 source.kind == cart_blast_source && source.b ? view_.network_id(id, {level_id, {source.b}}).value_or(-1) :

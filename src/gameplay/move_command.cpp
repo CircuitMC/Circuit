@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "boat.hpp"
+#include "entity_travel.hpp"
 #include "world_operation.hpp"
 
 // `teleport` and `rotate` for entities that are not players.
@@ -16,6 +18,13 @@ bool turn(Entity& e, float yaw, float pitch) {
     else if (e.undead_family()) body(e.undead());
     else if (e.kind == EntityKind::endermite) body(e.endermite());
     else if (e.kind == EntityKind::item) e.item().rotation = {yaw, pitch};
+    else if (e.kind == EntityKind::minecart) {
+        e.minecart().yaw = yaw;
+        e.minecart().pitch = pitch;
+    } else if (e.kind == EntityKind::boat) {
+        e.boat().yaw = yaw;
+        e.boat().fittings.pitch = pitch;
+    }
     else if (animal_species(e.kind)) {
         auto traits = e.animal_traits();
         traits.yaw = yaw;
@@ -35,6 +44,12 @@ void place(Entity& body, Vec3 to) {
     body.on_ground = true;
     if (body.exhibition()) body.exhibit().object.flags |= Exhibit::grounded;
 }
+
+// The trip that an item began at a portal of the level it leaves. The wait
+// before its next trip stays.
+void forget_gate(Entity& body) {
+    if (body.kind == EntityKind::item) body.item().portal = {false, body.item().portal.cooldown};
+}
 } // namespace
 
 Planned move(RuleContext& ctx, const MoveActors& op) {
@@ -48,20 +63,40 @@ Planned move(RuleContext& ctx, const MoveActors& op) {
         const bool turned = op.looks.empty() || turn(moved, op.looks[i].yaw, op.looks[i].pitch);
         if (op.to) {
             const auto at = rest_point(*body, *op.to);
-            if (!ctx.chunk_generation(chunk_of(block_of(at)))) return refused(OperationFault::unloaded);
+            // A frame or painting would have to leave the map it shows as well.
+            if (op.level && body->hanging()) return refused(OperationFault::unsupported);
+            if (op.level) {
+                forget_gate(moved);
+                detail::travel::enter_level(moved, *op.level);
+            }
             if (moved.hanging()) moved.wall().object.cell = block_of(*op.to);
-            place(moved, at);
+            place(moved, op.level ? *op.to : at);
         }
-        if (!turned || entity_payload_fault(moved) || !moved.supports_hanging(ctx.bundle()) ||
-            !moved.supports_exhibit(ctx.bundle())) return refused(OperationFault::unsupported);
+        if (!turned) return refused(OperationFault::unsupported);
+        const CommandActorLevel arrival(ctx, op.level.value_or(level));
+        if (const auto fault = admission(ctx, moved, level); fault != OperationFault::none) return refused(fault);
     }
     Plan plan{true, static_cast<std::int32_t>(op.targets.size()), {}, op.targets.size()};
     plan.apply = [&ctx, op, level] {
-        const CommandActorLevel inside(ctx, level);
         for (std::size_t i = 0; i < op.targets.size(); ++i) {
             const auto id = op.targets[i].id;
+            const CommandActorLevel inside(ctx, level);
+            if (op.level && !ctx.entity(id)) {
+                // Its vehicle has taken it along. It stays seated and turns.
+                const CommandActorLevel arrival(ctx, *op.level);
+                if (auto* rider = ctx.entity(id); rider && !op.looks.empty()) (void)turn(*rider, op.looks[i].yaw, op.looks[i].pitch);
+                continue;
+            }
             if (!op.looks.empty()) (void)turn(*ctx.entity(id), op.looks[i].yaw, op.looks[i].pitch);
             if (!op.to) continue;
+            if (op.level) {
+                if (ctx.vehicle_of(id).value) detail::boats::leave_seat(ctx, id);
+                forget_gate(*ctx.entity(id));
+                ctx.transfer_entity(id, *op.level, *op.to);
+                const CommandActorLevel arrival(ctx, *op.level);
+                place(*ctx.entity(id), *op.to);
+                continue;
+            }
             relocate(ctx, id, *op.to);
             if (auto* body = ctx.entity(id)) place(*body, body->position);
         }

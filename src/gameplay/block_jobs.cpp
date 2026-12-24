@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "bamboo.hpp"
-#include "falling.hpp"
 #include "block_jobs.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include "catalyst.hpp"
 #include "command_tick.hpp"
+#include "growth.hpp"
 #include "internal.hpp"
 #include "scaffolding.hpp"
 #include "sensor.hpp"
@@ -23,7 +22,6 @@ BlockJob block_job(BlockState s, bool current) {
         if (vibration::sensor(s)) return BlockJob::sensor;
         if (vibration::shrieker(s)) return BlockJob::shrieker;
         if (catalyst::block(s)) return BlockJob::catalyst;
-        if (is_bamboo_stalk(s)) return BlockJob::support;
     }
     if (lightning_rod(s)) return BlockJob::rod;
     if (is_bubble_column(s) || is_bubble_base(s)) return BlockJob::bubble;
@@ -39,7 +37,8 @@ BlockJob block_job(BlockState s, bool current) {
     if (is_cauldron(s)) return BlockJob::cauldron;
     if (is_growing_plant(s) &&
         registry::game_name(*registry::block_of(s.registry_state())).ends_with("eyeblossom")) return BlockJob::eyeblossom;
-    if (falls(s) || (current && (brushable(s) || dragon_egg(s)))) return BlockJob::falling;
+    if (falls(s) || (current && (brushable(s) || growth::dragon_egg(s)))) return BlockJob::falling;
+    if (current && growth::ticks(s)) return BlockJob::growth;
     return BlockJob::none;
 }
 

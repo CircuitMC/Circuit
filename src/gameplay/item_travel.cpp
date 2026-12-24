@@ -87,7 +87,7 @@ void item_portal_turn(RuleContext& ctx, Entity& item, Vec3 start) {
     if (state.cooldown) --state.cooldown;
     const auto path = ctx.bundle().protocol == 769 ? ItemPath::straight : ItemPath::separate_axes;
     const auto contact = portal_contact(ctx, {}, start, item.position, path);
-    if (!contact) return;
+    if (!contact || (contact->nether && nether_closed(ctx))) return;
     if (state.cooldown) state.cooldown = cooldown;
     else if (contact->nether) state.nether_entry = contact->cell;
     else if (ctx.dimension() == DimensionId::the_end) state.returning = true;
@@ -125,7 +125,7 @@ void hold_arrival(TicketSet& tickets, Tick now, const contracts::RuleLimits& lim
 NetherTrip plan_trip(RuleContext& ctx, const Entity& e) {
     const auto entry = (e.kind == EntityKind::item ? e.item().portal.nether_entry : e.gateway_cell).value();
     const auto dest = ctx.dimension() == DimensionId::the_nether ? DimensionId::overworld : DimensionId::the_nether;
-    return {nether_opening(entry, [&](BlockPos p) { return ctx.block(p); }), PortalSearch(dest, e.position)};
+    return {nether_opening(entry, [&](BlockPos p) { return ctx.block(p); }), PortalSearch(dest, e.position, ctx.host_rules().size)};
 }
 
 void request_gate_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits,

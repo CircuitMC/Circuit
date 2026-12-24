@@ -7,6 +7,7 @@
 #include "root_boat.hpp"
 #include "sensor.hpp"
 #include <circuit/gameplay/physics.hpp>
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
@@ -120,7 +121,7 @@ bool fits(RuleContext& ctx, const physics::Aabb& box) {
             for (int y = low; y < box.max_y; ++y) {
                 const auto cell = ctx.block({x, y, z});
                 if (cell.is_unloaded()) return false;
-                for (const auto& b : physics::collision_boxes(cell, ctx.bundle().schema.content_release))
+                for (const auto& b : physics::collision_boxes(cell, {x, y, z}, ctx.bundle()))
                     if (box.intersects({x + b.min_x, y + b.min_y, z + b.min_z,
                                         x + b.max_x, y + b.max_y, z + b.max_z})) return false;
             }
@@ -339,6 +340,12 @@ std::optional<std::size_t> free_seat(const Entity* hull) {
     return index;
 }
 } // namespace
+
+bool seats_another(const Entity& hull, const Entity& rider, std::size_t taken) {
+    const bool rail = hull.kind == EntityKind::minecart;
+    const std::size_t seats = rail ? hull.minecart().load.type() == CartType::passenger : hull.boat().chest() ? 1 : 2;
+    return taken < seats && !rider.leash() && can_carry(rider, rail);
+}
 
 Plan seat_user(RuleContext& ctx, EntityId id, PlayerKey key) {
     const auto* hull = ctx.peek_entity(id);

@@ -236,11 +236,14 @@ int main() {
             }
         }
         write(low / "data/probe/tags/function/all.json", R"({"values":["probe:hidden"]})");
-        const auto missing = data::DataPacks::load(bundle(), {{}, {low, top}}, lookup);
-        require(!missing && missing.error().contains("probe:hidden"), "a filtered required function is absent");
+        const auto missing = data::DataPacks::load(bundle(), {{}, {low, top}}, lookup).value();
+        require(!missing.tag("function", "probe:all") && missing.tag("function", "probe:inner") &&
+                std::ranges::contains(missing.notes(), "Couldn't load tag probe:all as it is missing following references: "
+                                                       "probe:hidden (from file/low)"),
+                "a filtered required function is absent");
     });
 
-    suite.run("function tags reject missing dependencies, cycles and malformed declarations", [] {
+    suite.run("function tags with missing dependencies, cycles and malformed declarations are left out", [] {
         TempDir dir;
         const auto root = dir.path / "pack", path = root / "data/probe/tags/function/demo.json";
         write(root / "pack.mcmeta", meta(81));
@@ -256,12 +259,55 @@ int main() {
                                R"({"values":[{"id":"probe:demo","required":"false"}]})",
                                R"({"values":[],"replace":0})"}) {
             write(path, bad);
-            require(!load(), bad);
+            const auto packs = load().value();
+            require(!packs.tag("function", "probe:demo") && packs.notes().size() == 1, bad);
         }
         write(path, R"({"values":["#probe:other"]})");
         write(path.parent_path() / "other.json", R"({"values":["#probe:demo"]})");
-        const auto cycle = load();
-        require(!cycle && cycle.error().contains("itself"), "two tags cannot reference each other");
+        const auto cycle = load().value();
+        require(!cycle.tag("function", "probe:demo") && !cycle.tag("function", "probe:other") &&
+                cycle.notes() == std::vector<std::string>{
+                    "Couldn't load tag probe:other as it is missing following references: #probe:demo (from file/pack)",
+                    "Couldn't load tag probe:demo as it is missing following references: #probe:other (from file/pack)"},
+                "two tags that reference each other are both left out");
+    });
+
+    suite.run("a missing reference removes a whole tag of a fixed registry and refuses one the packs define", [] {
+        // phase3-20261223/packs/broken_packs, both versions: "tag: missing
+        // element", "tag: vanilla tag broken by an addition", "start with tag:
+        // enchantment tag missing element".
+        TempDir dir;
+        const auto low = dir.path / "low", high = dir.path / "high";
+        for (const auto& root : {low, high})
+            write(root / "pack.mcmeta", R"({"pack":{"pack_format":61,"supported_formats":[61,81]}})");
+        write(low / "data/minecraft/tags/block/soft.json", R"({"values":["minecraft:dirt"]})");
+        write(low / "data/minecraft/tags/block/outer.json", R"({"values":["minecraft:stone","#minecraft:soft"]})");
+        write(low / "data/minecraft/tags/block/loose.json",
+              R"({"values":["minecraft:stone",{"id":"#minecraft:soft","required":false}]})");
+        write(low / "data/minecraft/tags/block/apart.json", R"({"values":["minecraft:sand"]})");
+        write(low / "data/minecraft/tags/item/gems.json", R"({"values":["minecraft:diamond"]})");
+        const data::RegistryLookup available = [](std::string_view key, std::string_view id) -> std::optional<bool> {
+            if (key == "enchantment") return id.empty() || id == "minecraft:sharpness";
+            return lookup(key, id);
+        };
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& b = **circuit::contracts::BundleRegistry::select_for_simulation(version);
+            const auto load = [&] { return data::DataPacks::load(b, {{}, {low, high}}, available); };
+            write(high / "data/minecraft/tags/block/soft.json", R"({"values":["minecraft:nope"]})");
+            write(high / "data/minecraft/tags/item/gems.json", "{");
+            const auto packs = load().value();
+            require(!packs.tag("block", "soft") && !packs.tag("block", "outer"), "with the tags that require it");
+            require(*packs.tag("block", "loose") == std::vector<std::string>{"minecraft:stone"} && packs.tag("block", "apart"),
+                    "and nothing else");
+            require(*packs.tag("item", "gems") == std::vector<std::string>{"minecraft:diamond"}, "an unreadable file adds nothing");
+            require(std::ranges::contains(packs.notes(), "Couldn't load tag minecraft:soft as it is missing following "
+                                                         "references: minecraft:nope (from file/high)"), "the reason");
+            write(high / "data/t/tags/enchantment/x.json", R"({"values":["minecraft:sharpness"]})");
+            require(load().value().tag("enchantment", "t:x"), "a whole tag of a registry of the packs");
+            write(high / "data/t/tags/enchantment/x.json", R"({"values":["t:nope"]})");
+            require(!load(), "the server does not start");
+            fs::remove(high / "data/t/tags/enchantment/x.json");
+        }
     });
 
     suite.run("function tags bound both forward and already resolved nesting and cumulative source references", [] {
@@ -786,12 +832,20 @@ int main() {
         for (auto range : {"[81,61]", "[81]", "[61,true]", "{}", "81.2", "1e25", "null"})
             refused("invalid formats for overlay", {{"pack.mcmeta", std::format(
                 R"({{"pack":{{"pack_format":81}},"overlays":{{"entries":[{{"formats":{},"directory":"other"}}]}}}})", range)}});
-        refused("lists minecraft:bedrock", {{"pack.mcmeta", meta(81)}, {"data/minecraft/tags/block/x.json", R"({"values": ["minecraft:bedrock"]})"}});
-        refused("refers to itself", {{"pack.mcmeta", meta(81)},
-                                     {"data/minecraft/tags/block/x.json", R"({"values": ["#minecraft:y"]})"},
-                                     {"data/minecraft/tags/block/y.json", R"({"values": ["#minecraft:x"]})"}});
-        refused("does not exist", {{"pack.mcmeta", meta(81)}, {"data/minecraft/tags/block/x.json", R"({"values": ["#minecraft:none"]})"}});
-        refused("invalid JSON", {{"pack.mcmeta", meta(81)}, {"data/minecraft/tags/block/x.json", R"({"values": [)"}});
+        // Both official servers start with these and leave the tags out
+        // (phase3-20261223/packs/broken_packs, "start with tag: ...").
+        const auto left_out = [&](std::string_view what, const std::string& text) {
+            const auto p = dir.path / std::format("t{}", std::hash<std::string_view>{}(what));
+            write(p / "pack.mcmeta", meta(81));
+            write(p / "data/minecraft/tags/block/x.json", text);
+            const auto r = data::DataPacks::load(bundle(), {{}, {p}}, lookup);
+            require(r && !r->tag("block", "x") && r->notes().size() == 1 && r->notes().front().contains(what),
+                    r ? "not left out" : r.error());
+        };
+        left_out("missing following references: minecraft:bedrock", R"({"values": ["minecraft:bedrock"]})");
+        left_out("missing following references: #minecraft:x", R"({"values": ["#minecraft:x"]})");
+        left_out("missing following references: #minecraft:none", R"({"values": ["#minecraft:none"]})");
+        left_out("invalid JSON", R"({"values": [)");
         // A jar that is not the official one is refused by its SHA-1.
         const auto jar = make_zip({{"version.json", "{}"}}, false);
         std::ofstream(dir.path / "server.jar", std::ios::binary).write(reinterpret_cast<const char*>(jar.data()), static_cast<std::streamsize>(jar.size()));

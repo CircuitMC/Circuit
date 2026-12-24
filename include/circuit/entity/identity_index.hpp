@@ -4,6 +4,7 @@
 #include <circuit/entity/identity.hpp>
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -49,6 +50,19 @@ public:
     // Call birth() in order with no other identity changes in between.
     [[nodiscard]] bool can_birth(contracts::EntityId first, unsigned count) const;
     [[nodiscard]] Uuid birth(contracts::EntityId id);
+    // A birth with a UUID chosen by its command.
+    [[nodiscard]] bool can_claim(Uuid uuid) const {
+        return uuid != Uuid{} && !entity_occupied(uuid) && !player_reserved(uuid);
+    }
+    // Whether a UUID names a player or another entity. Empty when it is unknown.
+    [[nodiscard]] std::optional<bool> known_player(Uuid uuid) const {
+        if (player_reserved(uuid)) return true;
+        return entities_.contains(uuid) ? std::optional(false) : std::nullopt;
+    }
+    // Whether every owner in the entity's records is known in that role. An
+    // unknown one could later join as a player or appear as an entity.
+    [[nodiscard]] bool can_refer(const gameplay::Entity& entity) const;
+    void claim(Uuid uuid) { entities_.insert(uuid); }
     void remove(Uuid uuid);
 
 private:

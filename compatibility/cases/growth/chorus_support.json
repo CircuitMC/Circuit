@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/fixtures/growth/{1.21.4,1.21.8}/ (chorus_cut, chorus_support_part), checked by tests/content/growth_trace_cases.cpp with the official jars on the engine and the oracle under circuit-reference-rules-v15; external: circuit-harness 0.38.0",
+  "status": "passing",
+  "description": "Chorus plants and flowers breaking a tick after they lose their support, with their drops, in random surroundings and when a plant is cut"
+}

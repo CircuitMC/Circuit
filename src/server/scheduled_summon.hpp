@@ -2,7 +2,9 @@
 #pragma once
 #include <circuit/contracts/commands.hpp>
 #include <circuit/contracts/version.hpp>
+#include <circuit/contracts/world_operation.hpp>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 namespace circuit::server {
@@ -10,6 +12,8 @@ class Wire;
 struct PreparedSummon {
     contracts::BlockPos block{};
     std::shared_ptr<const contracts::CommandBody> body;
+    // Instead of a body, when the data is more than its rules can read.
+    std::optional<contracts::SummonData> data{};
 };
 
 // Parse against the resolved execute frame. Nothing in the returned

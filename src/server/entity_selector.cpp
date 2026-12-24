@@ -778,7 +778,13 @@ std::expected<std::vector<EntityTarget>, EntityTargetError> match(
                 if (!named(*name)) return;
             }
             if (!selector.data.empty() && !world.read_entity) return void(missing = true);
-            if (!stored([&](std::string_view field) { return world.read_entity(e, field); },
+            // Each read writes the whole saved form of the entity.
+            const auto read = [&](std::string_view field) -> std::optional<protocol::nbt::Tag> {
+                if (remaining < form_visits) return {};
+                remaining -= form_visits;
+                return world.read_entity(e, field);
+            };
+            if (!stored(read,
                         living(e), living(e) && e.kind != gameplay::EntityKind::armor_stand) || !approved(type)) return;
             accept({level, e.id, e.uuid}, squared);
         };

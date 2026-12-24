@@ -67,6 +67,7 @@ public:
     ~Oracle();
     void interpreter(runtime::BlockInterpreter fn) { interpreter_ = std::move(fn); }
     void generator(gameplay::WorldGenerator::Handle value) { generator_ = std::move(value); }
+    void entity_loader(gameplay::EntityLoader value) { load_entity_ = std::move(value); }
     Oracle(const Oracle&) = delete;
     Oracle& operator=(const Oracle&) = delete;
 
@@ -198,6 +199,8 @@ private:
     void accept_end_arrivals(std::vector<gameplay::Presence>& waiting);
     std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals_;
     void change_level(contracts::DimensionId from, contracts::EntityId id, bool& spawn_held);
+    [[nodiscard]] Party take_party(contracts::DimensionId from, contracts::EntityId id);
+    void transfer(contracts::DimensionId from, contracts::EntityId id, contracts::DimensionId to, contracts::Vec3 place);
     // Where the avatars have not had their turn yet, the seated players wait.
     void settle_party(contracts::DimensionId level, Party& party, float turned, std::vector<gameplay::Presence>* waiting = nullptr);
     void find_portal(contracts::DimensionId level, gameplay::detail::PortalSearch& search);
@@ -225,17 +228,20 @@ private:
     std::vector<runtime::StorageUpdate> storage_updates_;
     gameplay::StorageWriter store_number_{};
     gameplay::PlacementBudget placement_budget_{};
+    runtime::FunctionBudget function_budget_{};
     std::vector<runtime::PlacementUpdate> placement_updates_;
     gameplay::SequenceSettings sequence_settings_; // changed only by /random reset *
     std::int64_t day_time_{};
     std::uint8_t difficulty_{};
     bool command_blocks_{};
     bool forced_modes_{};
+    contracts::HostRules host_rules_{};
     std::optional<contracts::SetWorldSpawn> world_spawn_{};
     contracts::BlockPos shared_spawn() const noexcept { return world_spawn_ ? world_spawn_->position : overworld_spawn_; }
     float shared_yaw() const noexcept { return world_spawn_ ? world_spawn_->angle : overworld_spawn_angle_; }
     runtime::BlockInterpreter interpreter_{};
     gameplay::WorldGenerator::Handle generator_{};
+    gameplay::EntityLoader load_entity_{};
     std::optional<std::uint8_t> default_game_mode_;
     bool spawn_monsters_{};
     gameplay::TraderSchedule traders_{};

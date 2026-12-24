@@ -578,7 +578,9 @@ std::optional<Record> inspect(const Entity& e, const VersionBundle& bundle, cons
 
 std::optional<Entity> read(const Tag& source, entity::Uuid identity, std::optional<entity::Uuid> owner,
                            contracts::EntityId local, contracts::ChunkPos slot, const VersionBundle& bundle,
-                           DimensionId level, const Stacks& stacks, bool defer_caster) {
+                           DimensionId level, const Stacks& stacks, bool defer_caster,
+                           const std::function<std::optional<bool>(entity::Uuid)>& known_player) {
+    const auto by_player = owner && known_player ? known_player(*owner) : std::nullopt;
     const auto position = vector(source.find("Pos"));
     const auto speed = vector(source.find("Motion"));
     const auto* rotation = source.find("Rotation");
@@ -879,7 +881,7 @@ std::optional<Entity> read(const Tag& source, entity::Uuid identity, std::option
         if (kind == EntityKind::splash) e.splash().lingering = lingering;
         if (owner || source.find("Owner")) {
             if (!owner || *owner == entity::Uuid{}) return {};
-            if (!lingering) {
+            if (!lingering && !by_player.value_or(false)) {
                 if (!defer_caster) return {};
                 if (kind == EntityKind::splash) e.splash().set_mob_owner(*owner);
                 else if (kind == EntityKind::snowball) e.snowball().caster = *owner;
@@ -887,7 +889,7 @@ std::optional<Entity> read(const Tag& source, entity::Uuid identity, std::option
             }
         }
         auto& flight = thrown(e).emplace();
-        if (lingering) flight.owner = player;
+        if (lingering || by_player.value_or(false)) flight.owner = player;
         flight.ownerless = !owner;
         flight.launched = number("HasBeenShot", TagType::byte_) != 0;
         flight.extinguished = bundle.protocol == 769 && flight.launched && number("Fire", TagType::short_) == 0;
@@ -901,7 +903,7 @@ std::optional<Entity> read(const Tag& source, entity::Uuid identity, std::option
         auto& t = e.trident();
         t.pickup = static_cast<std::uint8_t>(number("pickup", TagType::byte_));
         if (!owner) t.ownerless = true;
-        else if (t.pickup) t.owner = player;
+        else if (by_player.value_or(t.pickup != 0)) t.owner = player;
         else t.mob_owner = *owner;
         t.projectile = std::move(*ammo);
         t.left_owner = left;
@@ -962,7 +964,7 @@ std::optional<Entity> read(const Tag& source, entity::Uuid identity, std::option
         shot.pickup_disabled = pickup == 0;
         // A missing Owner is a distinct case even when pickup is disabled.
         // The world identity check rejects a mob UUID reserved by a player.
-        if (owner && shot.pickup_disabled) shot.set_mob_owner(*owner);
+        if (owner && !by_player.value_or(!shot.pickup_disabled)) shot.set_mob_owner(*owner);
         if (shot.mob || shot.ownerless) {
             const auto* damage = source.find("damage");
             if (!damage || damage->type() != TagType::double_ || !e.set_arrow_damage(damage->real())) return {};

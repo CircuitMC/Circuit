@@ -7,6 +7,7 @@
 #include "tracked_map.hpp"
 #include "world_store.hpp"
 #include "../gameplay/item_travel.hpp"
+#include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/structure_program.hpp>
 #include <circuit/gameplay/weather.hpp>
@@ -55,7 +56,7 @@ struct StrictLevel {
     // Columns whose entities started ticking in this tick's chunk stage.
     // The entities already in them take their first turn in the next tick.
     std::set<ChunkPos> raised;
-    std::optional<std::vector<ChunkPos>> random_order;
+    gameplay::RandomTickOrder random_order;
     std::set<ChunkPos> entity_columns, block_entity_columns;
     void update_activity(ChunkPos pos);
     std::unordered_map<EntityId, Entity*> by_id;
@@ -151,8 +152,10 @@ public:
     gameplay::StorageWriter store_number{};
     BlockInterpreter block_interpreter{};
     gameplay::WorldGenerator::Handle world_generator{};
+    gameplay::EntityLoader load_entity{};
     const gameplay::StructurePrograms structure_programs;
     gameplay::PlacementBudget placement_budget{};
+    FunctionBudget function_budget{};
     std::vector<PlacementUpdate> placement_updates;
     // The world and level headers at both ends of the last tick, or at its
     // start while one is open. They leave out what the columns, inventories
@@ -286,6 +289,7 @@ private:
     void accept_nether_arrivals(std::vector<Presence>& later);
     void publish_traveller(std::unique_ptr<Entity> item);
     [[nodiscard]] Party take_party(EntityId id);
+    void transfer_entity(EntityId id, contracts::DimensionId to, contracts::Vec3 at) override;
     // The seated players of a party that arrives in a level whose avatars
     // are still to take their turn go to `later`. They had theirs at home.
     void publish_party(Party party, float turned, std::vector<Presence>* later = nullptr);
@@ -295,6 +299,14 @@ private:
     Tick now() const override;
     std::string_view biome_at(BlockPos pos) const override;
     const gameplay::WorldGenerator* generator() const noexcept override { return world_generator.get(); }
+    const gameplay::EntityLoader* entity_loader() const noexcept override { return load_entity ? &load_entity : nullptr; }
+    bool can_claim(entity::Uuid uuid) const override { return identities && identities->can_claim(uuid); }
+    std::optional<bool> known_player(entity::Uuid uuid) const override { return identities ? identities->known_player(uuid) : std::nullopt; }
+    bool can_refer(const Entity& e) const override { return identities && identities->can_refer(e); }
+    EntityId claim_entity(const Entity& prototype) override {
+        identities->claim(prototype.uuid);
+        return enter_entity(prototype, true);
+    }
     std::optional<gameplay::ColumnBiomes> column_biomes(ChunkPos pos) const override;
     void replace_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) override;
     BlockState load_block(BlockPos pos) override;
@@ -327,6 +339,7 @@ private:
     std::uint8_t difficulty() override { return header.difficulty; }
     bool command_blocks() const override { return header.command_blocks; }
     bool force_game_mode() const override { return header.forced_modes; }
+    contracts::HostRules host_rules() const override { return header.host_rules; }
     contracts::ChunkPos world_spawn_column() const override { return contracts::chunk_of(shared_spawn()); }
     gameplay::command_cell::Reply run_command_block(BlockPos, const contracts::CommandMemory&, EntityId) override;
     Sky sky() override { return {header.day_time, darken, header.weather.rain_visible(), header.weather.thunder_visible()}; }

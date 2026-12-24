@@ -320,6 +320,14 @@ std::string describe(const Kept& a, const Kept& b) {
 }
 } // namespace
 
+namespace {
+std::string losses_of(const anvil::ImportReport& report) {
+    std::string out;
+    for (const auto& loss : report.losses) out += "; " + anvil::loss_text(loss);
+    return out;
+}
+} // namespace
+
 int main() {
     Suite suite("anvil_tests");
     const auto root = temporary_directory();
@@ -1492,12 +1500,7 @@ int main() {
                 };
                 reject(previous);
                 auto& item = state.level(DimensionId::overworld).entities.at(0).item();
-                item.portal = {true, 0};
-                reject(selected);
                 item.portal = {false, -1};
-                reject(selected);
-                item.portal = {};
-                item.portal.nether_entry = BlockPos{15, 0, 0};
                 reject(selected);
                 item.portal = {false, 0, true};
                 reject(selected);
@@ -2040,9 +2043,13 @@ int main() {
                     "section order is immaterial and light can extend beyond the world height");
 
             const auto reject = [&] {
-                for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute})
-                    require(!anvil::import_world(dir, selected, {.unsupported = policy, .read_flat_biome = true}),
-                            "a fixed biome must describe every section exactly once");
+                require(!anvil::import_world(dir, selected, {.read_flat_biome = true}),
+                        "a fixed biome must describe every section exactly once");
+                const auto loose = anvil::import_world(dir, selected,
+                                                       {.unsupported = anvil::Unsupported::substitute, .read_flat_biome = true});
+                require(loose && (loose->report.unsupported.contains("biomes of a chunk") ||
+                                  loose->report.unsupported.contains("damaged chunk")),
+                        "the column keeps the fixed biome and is named" + (loose ? losses_of(loose->report) : loose.error()));
             };
             const auto invalid = [&](Tag list) {
                 write(file, region({{{0, 0}, terrain(std::move(list))}}));
@@ -2106,7 +2113,7 @@ int main() {
             for (const auto name : {"r.-67108864.67108863.mca", "r.0007.-00.mca"}) {
                 write(files / name, truncated);
                 const auto result = anvil::import_world(dir, bundle());
-                require(!result && result.error().contains("header truncated"), "read every syntactically valid region");
+                require(!result && result.error().contains("cut within its header"), "read every syntactically valid region");
                 fs::remove(files / name);
             }
             for (const auto& axis : {std::string("67108864"), std::string("-67108865"), std::string(200, '9')}) {
@@ -2145,7 +2152,11 @@ int main() {
             write(dir / "data" / name, truncated);
             for (const auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
                 const auto result = anvil::import_world(dir, bundle(), {.unsupported = policy});
-                require(!result && result.error() == std::format("data/{}: invalid map id", name), "fail before reading the map");
+                const auto text = std::format("data/{}: unreadable file (invalid map id)", name);
+                if (policy == anvil::Unsupported::reject)
+                    require(!result && result.error().contains(text), "fail before reading the map");
+                else require(result && result->state.maps.size() == 2 && result->report.losses.size() == 1 &&
+                             anvil::loss_text(result->report.losses[0]) == text, "name the file and keep the other maps");
             }
             fs::remove(dir / "data" / name);
         }
@@ -2182,7 +2193,9 @@ int main() {
                                                         path + "a", qualified + "z"}) {
             put({key});
             const auto result = anvil::import_world(dir, bundle(), {.unsupported = anvil::Unsupported::substitute});
-            require(!result && result.error().contains("invalid sequence id"), "a malformed id is always fatal");
+            require(!anvil::import_world(dir, bundle()) && result && result->state.overworld().sequences.empty() &&
+                    result->report.losses.size() == 1 && result->report.losses[0].detail.contains("invalid sequence id"),
+                    "a malformed id costs the file");
         }
     });
 
@@ -2269,7 +2282,10 @@ int main() {
                 const auto dir = hand_made_world(root / "wide", {{{0, 0}, std::move(column)}});
                 for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
                     const auto bad = anvil::import_world(dir, bundle(), {.unsupported = policy});
-                    require(!bad && bad.error().contains("position"), "never wrap a wide coordinate into an existing column");
+                    if (policy == anvil::Unsupported::reject)
+                        require(!bad && bad.error().contains("position"), "never wrap a wide coordinate into an existing column");
+                    else require(bad && losses_of(bad->report).contains("position") &&
+                                 bad->report.scheduled_ticks == 0 && bad->report.block_entities == 0, "name the record and leave it out" + (bad ? losses_of(bad->report) : bad.error()));
                 }
             }
     });
@@ -2336,7 +2352,10 @@ int main() {
                 write(source / "data" / "chunks.dat", gzip_bytes(named(record)));
                 for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
                     const auto result = anvil::import_world(source, selected, {.unsupported = policy});
-                    require(!result && result.error().contains("chunks.dat"), "reject malformed forced chunk data");
+                    if (policy == anvil::Unsupported::reject)
+                        require(!result && result.error().contains("chunks.dat"), "reject malformed forced chunk data");
+                    else require(result && result->report.forced_chunks.empty() && result->report.unsupported.size() == 1 &&
+                                 result->report.losses[0].place == "data/chunks.dat", "name the file and force nothing");
                 }
             };
             auto wrong = saved_forced_chunks(dv == 4189 ? 4440 : 4189);
@@ -2497,7 +2516,10 @@ int main() {
             write(source / "data" / "chunks.dat", bytes);
             for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
                 const auto result = anvil::import_world(source, bundle(), {.unsupported = policy});
-                require(!result && result.error().contains("chunks.dat"), "reject corrupt saved data");
+                if (policy == anvil::Unsupported::reject)
+                    require(!result && result.error().contains("chunks.dat"), "reject corrupt saved data");
+                else require(result && result->report.forced_chunks.empty() && result->report.unsupported.size() == 1 &&
+                             result->report.losses[0].place == "data/chunks.dat", "name the corrupt file");
             }
         };
         auto raw = named(saved_forced_chunks(4440));
@@ -2695,7 +2717,10 @@ int main() {
                 write(path, bytes);
                 for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
                     const auto result = anvil::import_world(dir, b, {.unsupported = policy});
-                    require(!result && result.error().contains("random_sequences.dat"), "malformed sequence file is never substituted");
+                    if (policy == anvil::Unsupported::reject)
+                        require(!result && result.error().contains("random_sequences.dat"), "malformed sequence file");
+                    else require(result && result->state.overworld().sequences.empty() && result->report.losses.size() == 1 &&
+                                 result->report.losses[0].place == "data/random_sequences.dat", "the whole file is named");
                 }
             };
             auto data = Tag::compound();
@@ -2870,9 +2895,14 @@ int main() {
         const auto substituted = anvil::import_world(dir, bundle(), {.unsupported = anvil::Unsupported::substitute});
         require(substituted.has_value(), "substitution succeeds");
         const auto at = [&](std::int32_t i) { return state_at(substituted->state, {i & 15, i >> 8, (i >> 4) & 15}); };
-        require(at(1) == blocks::stone() && at(2) == blocks::obsidian() && at(3) == blocks::glass() && at(4) == blocks::air() &&
-                    at(5) == blocks::lever(true, Direction::east, blocks::LeverFace::floor) && at(7) == blocks::stone(),
-                "stand-ins by shape; supported blocks kept");
+        // As the official servers read them: the block, with the default for a wrong property.
+        const auto plain = [](const char* name) {
+            const auto type = circuit::gameplay::registry::find_block(bundle().schema.content_release, name).value();
+            return BlockState::registered(circuit::gameplay::registry::block(type).default_state);
+        };
+        require(at(1) == plain("dirt") && at(2) == plain("bedrock") && at(3) == plain("glass_pane") && at(4) == blocks::air() &&
+                    at(5) == blocks::lever(true, Direction::east, blocks::LeverFace::floor) && at(7) == plain("dirt"),
+                "known blocks kept; an unknown one leaves air");
         require(substituted->report.unsupported.at("block minecraft:dirt") == 2, "counts per kind");
         require(substituted->report.spawn == BlockPos{1, -61, 2} && substituted->report.seed == 42 && substituted->state.time == 100,
                 "level data");
@@ -3027,8 +3057,10 @@ int main() {
                 items::raw_damage(worn) == 251, "the effective tool wear is capped independently of the saved value");
         require(stone.item == items::stone && stone.count == 1 && stone.damage == 0 &&
                 items::raw_damage(stone) == 1, "stone retains a damage component without effective wear");
-        require(c0->slots[10].empty() && c0->slots[13].empty() && c0->slots[14].empty(),
-                "substitution drops the unsupported enchantment and negative or mistyped damage");
+        for (const auto slot : {10, 13, 14})
+            require(!c0->slots[slot].empty() && c0->slots[slot].components.empty() && items::raw_damage(c0->slots[slot]).value_or(0) == 0,
+                    std::format("slot {} ({} items) is kept without the unsupported enchantment and the negative or mistyped damage{}",
+                                slot, c0->slots[slot].count, losses_of(r->report)));
         require(c0->slots[11].components.added().size() == 1 && c0->slots[12].components.added().size() == 2,
                 "trims, banner patterns and base colors are kept");
         // Damage, components, names and the sign's data export and come back.
@@ -3092,21 +3124,21 @@ int main() {
                     "day time and game rules imported; normal when the file names no difficulty");
         }
         expect_error(hand_made_world(root / "rule-bounds", {{{0, 0}, good}}, with_rules({{"spawnChunkRadius", "33"}}, 0)),
-                     "game rule spawnChunkRadius has the invalid value 33", "a rule out of bounds");
+                     "game rule spawnChunkRadius (the invalid value 33", "a rule out of bounds");
         expect_error(hand_made_world(root / "rule-bool", {{{0, 0}, good}}, with_rules({{"keepInventory", "1"}}, 0)),
-                     "game rule keepInventory has the invalid value 1", "a boolean rule");
+                     "game rule keepInventory (the invalid value 1", "a boolean rule");
         expect_error(hand_made_world(root / "day", {{{0, 0}, good}}, with_rules({}, -1)), "negative day time", "a negative day time");
         {
             auto level = level_dat();
             auto data = *level.find("Data");
             data.set("Difficulty", Tag::byte(4));
             level.set("Data", std::move(data));
-            expect_error(hand_made_world(root / "difficulty", {{{0, 0}, good}}, level), "invalid difficulty", "a difficulty above hard");
+            expect_error(hand_made_world(root / "difficulty", {{{0, 0}, good}}, level), "level.dat: difficulty (4", "a difficulty above hard");
         }
         {
             auto bad = good;
             bad.set("xPos", Tag::int_(5));
-            expect_error(hand_made_world(root / "moved", {{{0, 0}, bad}}), "does not match", "misplaced chunk");
+            expect_error(hand_made_world(root / "moved", {{{0, 0}, bad}}), "chunk stored in the place of another (saved as chunk 5 0)", "misplaced chunk");
         }
         {
             auto bad = chunk({0, 0}, {block("minecraft:air"), block("minecraft:stone")});
@@ -3151,7 +3183,7 @@ int main() {
             expect_error(dir, "compression type 9", "unknown compression");
             bytes.resize(8192 + 100);
             write(dir / "region" / "r.0.0.mca", bytes);
-            expect_error(dir, "outside the file", "truncated region");
+            expect_error(dir, "damaged chunk", "truncated region");
         }
         // Chunks the game never re-saved keep their old version: unsupported.
         {
@@ -3331,13 +3363,20 @@ int main() {
                 const auto opaque = anvil::import_world(copy, version, {.entity_namespace = ns}).value();
                 require(opaque.state.overworld().block_entities.front().second == raw, "canonical mob block entity");
             }
+            // The default refuses such a cage. Substitution names it and leaves
+            // an empty spawner, never a cage with other contents.
             const auto reject = [&](Tag be, bool present = true, bool hosted = true) {
                 const auto source = create(std::move(be), present, hosted);
                 for (const auto& mode : {active, expanded, together}) {
                     auto substitute = mode;
                     substitute.unsupported = anvil::Unsupported::substitute;
-                    require(!anvil::import_world(source, version, mode) &&
-                            !anvil::import_world(source, version, substitute), "no lossy activation");
+                    const auto read = anvil::import_world(source, version, substitute);
+                    require(read.has_value(), read ? "" : read.error());
+                    require(std::ranges::none_of(read->state.overworld().block_entities,
+                                                 [](const auto& entry) { return entry.second.spawner.has_value(); }),
+                            "no lossy activation");
+                    require(present ? !anvil::import_world(source, version, mode) && !read->report.losses.empty()
+                                    : read->report.losses.empty(), "a record that is lost is named");
                 }
             };
             const auto cow = profile("minecraft:cow");

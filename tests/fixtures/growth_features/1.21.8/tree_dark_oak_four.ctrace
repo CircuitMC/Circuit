@@ -1,0 +1,621 @@
+circuit-trace 2
+title Bone meal on dark oak four
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms bone_meal plants
+area 0 0 0 31 40 31
+ticks 16
+changes ordered
+entities observed
+rng observed
+
+at 0 set 10 0 10 minecraft:dirt
+at 0 set 10 0 11 minecraft:dirt
+at 0 set 10 0 12 minecraft:dirt
+at 0 set 10 0 13 minecraft:dirt
+at 0 set 10 0 14 minecraft:dirt
+at 0 set 10 0 15 minecraft:dirt
+at 0 set 10 0 16 minecraft:dirt
+at 0 set 10 0 17 minecraft:dirt
+at 0 set 10 0 18 minecraft:dirt
+at 0 set 10 0 19 minecraft:dirt
+at 0 set 10 0 20 minecraft:dirt
+at 0 set 10 0 21 minecraft:dirt
+at 0 set 11 0 10 minecraft:dirt
+at 0 set 11 0 11 minecraft:dirt
+at 0 set 11 0 12 minecraft:dirt
+at 0 set 11 0 13 minecraft:dirt
+at 0 set 11 0 14 minecraft:dirt
+at 0 set 11 0 15 minecraft:dirt
+at 0 set 11 0 16 minecraft:dirt
+at 0 set 11 0 17 minecraft:dirt
+at 0 set 11 0 18 minecraft:dirt
+at 0 set 11 0 19 minecraft:dirt
+at 0 set 11 0 20 minecraft:dirt
+at 0 set 11 0 21 minecraft:dirt
+at 0 set 12 0 10 minecraft:dirt
+at 0 set 12 0 11 minecraft:dirt
+at 0 set 12 0 12 minecraft:dirt
+at 0 set 12 0 13 minecraft:dirt
+at 0 set 12 0 14 minecraft:dirt
+at 0 set 12 0 15 minecraft:dirt
+at 0 set 12 0 16 minecraft:dirt
+at 0 set 12 0 17 minecraft:dirt
+at 0 set 12 0 18 minecraft:dirt
+at 0 set 12 0 19 minecraft:dirt
+at 0 set 12 0 20 minecraft:dirt
+at 0 set 12 0 21 minecraft:dirt
+at 0 set 13 0 10 minecraft:dirt
+at 0 set 13 0 11 minecraft:dirt
+at 0 set 13 0 12 minecraft:dirt
+at 0 set 13 0 13 minecraft:dirt
+at 0 set 13 0 14 minecraft:dirt
+at 0 set 13 0 15 minecraft:dirt
+at 0 set 13 0 16 minecraft:dirt
+at 0 set 13 0 17 minecraft:dirt
+at 0 set 13 0 18 minecraft:dirt
+at 0 set 13 0 19 minecraft:dirt
+at 0 set 13 0 20 minecraft:dirt
+at 0 set 13 0 21 minecraft:dirt
+at 0 set 14 0 10 minecraft:dirt
+at 0 set 14 0 11 minecraft:dirt
+at 0 set 14 0 12 minecraft:dirt
+at 0 set 14 0 13 minecraft:dirt
+at 0 set 14 0 14 minecraft:dirt
+at 0 set 14 0 15 minecraft:dirt
+at 0 set 14 0 16 minecraft:dirt
+at 0 set 14 0 17 minecraft:dirt
+at 0 set 14 0 18 minecraft:dirt
+at 0 set 14 0 19 minecraft:dirt
+at 0 set 14 0 20 minecraft:dirt
+at 0 set 14 0 21 minecraft:dirt
+at 0 set 15 0 10 minecraft:dirt
+at 0 set 15 0 11 minecraft:dirt
+at 0 set 15 0 12 minecraft:dirt
+at 0 set 15 0 13 minecraft:dirt
+at 0 set 15 0 14 minecraft:dirt
+at 0 set 15 0 15 minecraft:dirt
+at 0 set 15 0 16 minecraft:dirt
+at 0 set 15 0 17 minecraft:dirt
+at 0 set 15 0 18 minecraft:dirt
+at 0 set 15 0 19 minecraft:dirt
+at 0 set 15 0 20 minecraft:dirt
+at 0 set 15 0 21 minecraft:dirt
+at 0 set 16 0 10 minecraft:dirt
+at 0 set 16 0 11 minecraft:dirt
+at 0 set 16 0 12 minecraft:dirt
+at 0 set 16 0 13 minecraft:dirt
+at 0 set 16 0 14 minecraft:dirt
+at 0 set 16 0 15 minecraft:dirt
+at 0 set 16 0 16 minecraft:dirt
+at 0 set 16 0 17 minecraft:dirt
+at 0 set 16 0 18 minecraft:dirt
+at 0 set 16 0 19 minecraft:dirt
+at 0 set 16 0 20 minecraft:dirt
+at 0 set 16 0 21 minecraft:dirt
+at 0 set 17 0 10 minecraft:dirt
+at 0 set 17 0 11 minecraft:dirt
+at 0 set 17 0 12 minecraft:dirt
+at 0 set 17 0 13 minecraft:dirt
+at 0 set 17 0 14 minecraft:dirt
+at 0 set 17 0 15 minecraft:dirt
+at 0 set 17 0 16 minecraft:dirt
+at 0 set 17 0 17 minecraft:dirt
+at 0 set 17 0 18 minecraft:dirt
+at 0 set 17 0 19 minecraft:dirt
+at 0 set 17 0 20 minecraft:dirt
+at 0 set 17 0 21 minecraft:dirt
+at 0 set 18 0 10 minecraft:dirt
+at 0 set 18 0 11 minecraft:dirt
+at 0 set 18 0 12 minecraft:dirt
+at 0 set 18 0 13 minecraft:dirt
+at 0 set 18 0 14 minecraft:dirt
+at 0 set 18 0 15 minecraft:dirt
+at 0 set 18 0 16 minecraft:dirt
+at 0 set 18 0 17 minecraft:dirt
+at 0 set 18 0 18 minecraft:dirt
+at 0 set 18 0 19 minecraft:dirt
+at 0 set 18 0 20 minecraft:dirt
+at 0 set 18 0 21 minecraft:dirt
+at 0 set 19 0 10 minecraft:dirt
+at 0 set 19 0 11 minecraft:dirt
+at 0 set 19 0 12 minecraft:dirt
+at 0 set 19 0 13 minecraft:dirt
+at 0 set 19 0 14 minecraft:dirt
+at 0 set 19 0 15 minecraft:dirt
+at 0 set 19 0 16 minecraft:dirt
+at 0 set 19 0 17 minecraft:dirt
+at 0 set 19 0 18 minecraft:dirt
+at 0 set 19 0 19 minecraft:dirt
+at 0 set 19 0 20 minecraft:dirt
+at 0 set 19 0 21 minecraft:dirt
+at 0 set 20 0 10 minecraft:dirt
+at 0 set 20 0 11 minecraft:dirt
+at 0 set 20 0 12 minecraft:dirt
+at 0 set 20 0 13 minecraft:dirt
+at 0 set 20 0 14 minecraft:dirt
+at 0 set 20 0 15 minecraft:dirt
+at 0 set 20 0 16 minecraft:dirt
+at 0 set 20 0 17 minecraft:dirt
+at 0 set 20 0 18 minecraft:dirt
+at 0 set 20 0 19 minecraft:dirt
+at 0 set 20 0 20 minecraft:dirt
+at 0 set 20 0 21 minecraft:dirt
+at 0 set 21 0 10 minecraft:dirt
+at 0 set 21 0 11 minecraft:dirt
+at 0 set 21 0 12 minecraft:dirt
+at 0 set 21 0 13 minecraft:dirt
+at 0 set 21 0 14 minecraft:dirt
+at 0 set 21 0 15 minecraft:dirt
+at 0 set 21 0 16 minecraft:dirt
+at 0 set 21 0 17 minecraft:dirt
+at 0 set 21 0 18 minecraft:dirt
+at 0 set 21 0 19 minecraft:dirt
+at 0 set 21 0 20 minecraft:dirt
+at 0 set 21 0 21 minecraft:dirt
+at 0 set 15 1 15 minecraft:dark_oak_sapling[stage=0]
+at 0 set 15 1 16 minecraft:dark_oak_sapling[stage=0]
+at 0 set 16 1 15 minecraft:dark_oak_sapling[stage=0]
+at 0 set 16 1 16 minecraft:dark_oak_sapling[stage=0]
+
+at 1 use-with 15 1 15 minecraft:bone_meal
+draws 1 commands level 1
+
+at 2 use-with 15 1 15 minecraft:bone_meal
+draws 2 commands level 1
+
+at 3 use-with 15 1 15 minecraft:bone_meal
+change 3 commands 15 1 15 minecraft:dark_oak_sapling[stage=0] minecraft:dark_oak_sapling[stage=1]
+draws 3 commands level 1
+
+at 4 use-with 15 1 15 minecraft:bone_meal
+draws 4 commands level 1
+
+at 5 use-with 15 1 15 minecraft:bone_meal
+draws 5 commands level 1
+
+at 6 use-with 15 1 15 minecraft:bone_meal
+change 6 commands 15 1 15 minecraft:dark_oak_sapling[stage=1] minecraft:air
+change 6 commands 16 1 15 minecraft:dark_oak_sapling[stage=0] minecraft:air
+change 6 commands 15 1 16 minecraft:dark_oak_sapling[stage=0] minecraft:air
+change 6 commands 16 1 16 minecraft:dark_oak_sapling[stage=0] minecraft:air
+change 6 commands 15 1 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 1 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 1 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 1 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 2 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 2 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 2 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 2 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 3 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 3 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 3 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 3 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 4 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 4 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 4 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 4 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 5 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 5 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 5 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 5 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 6 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 6 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 6 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 6 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 7 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 7 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 7 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 7 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 8 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 8 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 15 8 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 8 16 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 7 14 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 6 14 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 5 14 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 16 4 14 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 17 7 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 17 6 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 17 5 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 17 4 15 minecraft:air minecraft:dark_oak_log[axis=y]
+change 6 commands 13 7 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 7 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 7 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 7 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 7 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 7 18 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 7 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 7 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 7 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 7 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 7 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 7 18 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 7 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 7 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 7 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 7 18 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 7 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 7 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 7 18 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 7 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 7 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 7 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 7 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 7 18 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 7 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 7 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 7 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 7 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 7 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 7 18 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 12 8 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 12 8 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 12 8 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 12 8 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 12 8 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 8 12 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 8 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 8 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 8 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 8 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 8 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 8 18 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 8 19 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 8 12 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 8 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 8 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 8 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 8 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 8 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 8 18 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 8 19 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 8 12 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 8 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 8 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 8 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 8 18 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 8 19 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 8 12 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 8 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 8 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 8 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 8 18 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 8 19 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 8 12 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 8 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 8 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 8 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 8 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 8 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 8 18 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 8 19 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 8 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 8 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 8 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 8 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 8 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 8 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 8 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 8 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 8 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 8 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 9 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 13 9 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 9 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 9 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 9 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 14 9 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 9 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 9 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 9 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 9 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 9 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 9 18 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 9 13 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 9 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 9 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 9 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 9 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 9 18 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 9 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 9 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 9 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 9 17 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 9 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 18 9 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 10 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 10 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 10 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 10 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 7 12 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 16 7 12 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 17 7 12 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 7 14 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 7 15 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 19 7 16 minecraft:air minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false]
+change 6 commands 15 9 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 15 8 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 14 8 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 16 9 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 16 8 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 15 9 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 14 8 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 15 7 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 14 7 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 16 7 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 16 9 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 14 7 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 17 8 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 15 8 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 17 7 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 16 8 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 17 8 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 15 7 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 16 7 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 17 7 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 18 7 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 commands 15 10 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 14 8 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 10 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 13 8 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 8 14 minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 14 8 16 minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 17 8 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 17 8 16 minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 15 8 18 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 8 18 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 18 8 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 15 9 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 9 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 14 9 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 15 7 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 13 7 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 15 9 16 minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 14 7 15 minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 9 16 minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 17 7 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 17 9 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 14 7 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 15 7 17 minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 7 17 minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 17 7 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 19 7 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 15 8 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 13 8 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 8 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 15 10 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 10 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 14 8 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 18 8 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 8 17 minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 17 8 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 14 9 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 14 7 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 7 12 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 9 15 minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 15 7 14 minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 13 7 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 17 9 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 15 9 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 14 7 16 minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 9 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 18 7 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 17 7 16 minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 15 7 18 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 16 7 18 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 18 7 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 commands 13 8 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 15 8 12 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 12 8 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 8 12 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 10 15 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 8 14 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 18 8 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 8 18 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 18 8 16 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 8 18 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 8 18 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 19 8 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 9 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 13 9 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 7 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 9 14 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 9 16 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 9 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 13 7 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 9 16 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 15 9 18 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 18 7 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 9 18 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 18 9 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 7 17 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 18 7 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 8 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 12 8 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 13 8 15 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 15 8 13 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 15 10 16 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 8 13 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 10 16 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 13 8 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 8 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 8 17 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 18 8 15 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 8 17 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 15 8 19 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 19 8 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 8 19 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 18 8 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 15 9 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 13 9 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 9 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 9 15 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 15 7 12 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 13 7 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 7 14 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 13 7 16 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 9 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 7 12 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 15 9 17 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 9 15 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 9 17 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 18 9 15 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 9 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 14 7 18 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 15 7 18 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 19 7 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 16 7 18 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 18 7 16 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 17 7 18 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 19 7 16 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 commands 13 8 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 12 8 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 14 8 12 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 12 8 15 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 14 8 13 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 16 8 12 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 12 8 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 17 8 12 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 17 8 13 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 13 8 17 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 18 8 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 13 8 18 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 18 8 14 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 19 8 14 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 14 8 19 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 19 8 15 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 18 8 17 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 19 8 16 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 16 8 19 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 17 8 18 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 17 8 19 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 19 8 17 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 13 9 15 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 13 7 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 15 9 13 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 13 7 14 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 15 7 12 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 16 9 13 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 17 9 14 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 14 9 17 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 13 7 18 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 18 9 15 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 14 7 18 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 18 9 16 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 16 9 18 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 17 9 17 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 17 7 18 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 19 7 16 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 18 7 17 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 18 7 18 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 commands 13 8 12 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 12 8 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 13 7 13 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 17 8 12 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 18 8 13 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 13 8 18 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 19 8 13 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 13 7 18 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 13 8 19 minecraft:dark_oak_leaves[distance=7,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 19 8 14 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 19 8 17 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 17 8 19 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 18 7 18 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 commands 19 8 13 minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=6,persistent=false,waterlogged=false]
+change 6 commands 13 8 19 minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=6,persistent=false,waterlogged=false]
+change 6 block_ticks 13 7 13 minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 block_ticks 13 7 18 minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 block_ticks 13 8 19 minecraft:dark_oak_leaves[distance=6,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 block_ticks 14 7 18 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 15 7 12 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 15 8 12 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 block_ticks 15 9 13 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 16 8 12 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 17 8 12 minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 block_ticks 18 8 13 minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 block_ticks 19 7 16 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 19 8 13 minecraft:dark_oak_leaves[distance=6,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false]
+change 6 block_ticks 14 8 13 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 17 8 13 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 13 7 14 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 15 7 14 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 block_ticks 18 8 14 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 19 8 14 minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 6 block_ticks 13 7 15 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 14 7 15 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 block_ticks 14 9 15 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 block_ticks 17 9 15 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 block_ticks 19 8 15 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 14 7 16 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 block_ticks 17 7 16 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 block_ticks 18 7 16 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 block_ticks 13 8 17 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 15 7 17 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 block_ticks 15 9 17 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 block_ticks 16 7 17 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 6 block_ticks 17 7 17 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 block_ticks 18 7 17 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 13 8 18 minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+draws 6 commands level 21
+
+at 7 use-with 15 1 15 minecraft:bone_meal
+change 7 block_ticks 13 7 14 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 7 block_ticks 15 7 18 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 7 block_ticks 15 8 13 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 7 block_ticks 16 8 13 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 7 block_ticks 17 8 14 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 7 block_ticks 14 7 14 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 7 block_ticks 13 7 15 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 7 block_ticks 18 8 15 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 7 block_ticks 13 7 16 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 7 block_ticks 13 8 15 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 7 block_ticks 13 9 15 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 7 block_ticks 16 9 15 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 7 block_ticks 18 9 15 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 7 block_ticks 17 9 14 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 7 block_ticks 14 8 16 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 7 block_ticks 17 8 16 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 7 block_ticks 18 8 16 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 7 block_ticks 14 8 17 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 7 block_ticks 14 9 17 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 7 block_ticks 15 9 16 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 7 block_ticks 16 7 18 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 7 block_ticks 16 8 17 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 7 block_ticks 17 7 18 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 7 block_ticks 17 8 17 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 7 block_ticks 18 7 18 minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+change 7 block_ticks 18 8 17 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+
+at 8 use-with 15 1 15 minecraft:bone_meal
+change 8 block_ticks 15 8 12 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 8 block_ticks 16 8 14 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 8 block_ticks 16 9 13 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 8 block_ticks 13 7 14 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 8 block_ticks 12 8 15 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 8 block_ticks 16 9 14 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 8 block_ticks 16 9 16 minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=1,persistent=false,waterlogged=false]
+change 8 block_ticks 16 10 15 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 8 block_ticks 18 9 16 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 8 block_ticks 14 9 16 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 8 block_ticks 17 9 16 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 8 block_ticks 19 8 16 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 8 block_ticks 15 10 16 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 8 block_ticks 16 8 18 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 8 block_ticks 16 9 17 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 8 block_ticks 17 8 18 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 8 block_ticks 17 9 17 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 8 block_ticks 19 8 17 minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+
+at 9 use-with 15 1 15 minecraft:bone_meal
+change 9 block_ticks 16 10 16 minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=2,persistent=false,waterlogged=false]
+change 9 block_ticks 16 8 19 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 9 block_ticks 16 9 18 minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=3,persistent=false,waterlogged=false]
+change 9 block_ticks 17 8 19 minecraft:dark_oak_leaves[distance=5,persistent=false,waterlogged=false] minecraft:dark_oak_leaves[distance=4,persistent=false,waterlogged=false]
+
+at 10 use-with 15 1 15 minecraft:bone_meal
+
+at 11 use-with 15 1 15 minecraft:bone_meal
+
+at 12 use-with 15 1 15 minecraft:bone_meal

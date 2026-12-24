@@ -52,8 +52,9 @@ bool pending(BlockState s) {
 }
 
 bool surface(RuleContext& ctx, BlockPos pos) {
-    const auto water = ctx.block(pos.relative(Direction::down));
-    return water.is(BlockType::water) && water.level() == 0;
+    // A water source, or a block that holds water (attached_grounds).
+    const auto below = ctx.block(pos.relative(Direction::down));
+    return below.is(BlockType::water) ? below == blocks::water_source() : holds_water_fluid(below);
 }
 
 void neighbor(RuleContext& ctx, BlockPos pos, BlockState s) {

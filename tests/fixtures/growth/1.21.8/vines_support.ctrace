@@ -1,0 +1,1320 @@
+circuit-trace 2
+title Vines losing their supports
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms support loot
+area 0 0 0 63 5 47
+ticks 30
+changes ordered
+entities observed
+rng observed
+
+at 0 set 2 2 3 minecraft:dirt_path
+at 0 set 1 2 2 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 2 3 2 minecraft:vine[east=true,north=true,south=false,up=false,west=false]
+at 0 set 2 2 2 minecraft:vine[east=true,north=true,south=true,up=true,west=false]
+at 0 set 2 2 6 minecraft:stone
+at 0 set 2 2 8 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 1 2 7 minecraft:glass
+at 0 set 3 2 7 minecraft:glass
+at 0 set 2 3 7 minecraft:vine[east=false,north=true,south=false,up=false,west=true]
+at 0 set 2 2 7 minecraft:vine[east=false,north=false,south=true,up=true,west=true]
+at 0 set 2 2 11 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 1 2 12 minecraft:dirt_path
+at 0 set 3 2 12 minecraft:glass
+at 0 set 2 3 12 minecraft:vine[east=true,north=false,south=true,up=false,west=true]
+at 0 set 2 2 12 minecraft:vine[east=true,north=true,south=true,up=true,west=false]
+at 0 set 2 2 18 minecraft:dirt_path
+at 0 set 3 2 17 minecraft:dirt_path
+at 0 set 2 3 17 minecraft:stone
+at 0 set 2 2 17 minecraft:vine[east=true,north=true,south=true,up=false,west=false]
+at 0 set 2 2 21 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 1 2 22 minecraft:stone
+at 0 set 2 3 22 minecraft:vine[east=false,north=true,south=true,up=false,west=false]
+at 0 set 2 2 22 minecraft:vine[east=true,north=false,south=true,up=false,west=true]
+at 0 set 1 2 27 minecraft:stone
+at 0 set 3 2 27 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 2 3 27 minecraft:stone
+at 0 set 2 2 27 minecraft:vine[east=false,north=true,south=true,up=false,west=true]
+at 0 set 2 2 31 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 2 2 33 minecraft:stone
+at 0 set 1 2 32 minecraft:glass
+at 0 set 2 2 32 minecraft:vine[east=true,north=false,south=false,up=false,west=true]
+at 0 set 2 2 38 minecraft:glass
+at 0 set 1 2 37 minecraft:stone
+at 0 set 3 2 37 minecraft:dirt_path
+at 0 set 2 3 37 minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 0 set 2 2 37 minecraft:vine[east=true,north=true,south=false,up=false,west=true]
+at 0 set 2 2 41 minecraft:stone
+at 0 set 3 2 42 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 2 3 42 minecraft:stone
+at 0 set 2 2 42 minecraft:vine[east=false,north=true,south=true,up=true,west=false]
+at 0 set 7 2 1 minecraft:dirt_path
+at 0 set 7 2 3 minecraft:stone
+at 0 set 6 2 2 minecraft:glass
+at 0 set 8 2 2 minecraft:dirt_path
+at 0 set 7 3 2 minecraft:vine[east=true,north=false,south=true,up=false,west=false]
+at 0 set 7 2 2 minecraft:vine[east=true,north=false,south=false,up=true,west=true]
+at 0 set 7 2 8 minecraft:stone
+at 0 set 6 2 7 minecraft:stone
+at 0 set 7 3 7 minecraft:stone
+at 0 set 7 2 7 minecraft:vine[east=true,north=false,south=true,up=true,west=true]
+at 0 set 6 2 12 minecraft:glass
+at 0 set 8 2 12 minecraft:dirt_path
+at 0 set 7 3 12 minecraft:stone
+at 0 set 7 2 12 minecraft:vine[east=false,north=false,south=false,up=false,west=false]
+at 0 set 7 2 18 minecraft:glass
+at 0 set 6 2 17 minecraft:stone
+at 0 set 8 2 17 minecraft:glass
+at 0 set 7 3 17 minecraft:stone
+at 0 set 7 2 17 minecraft:vine[east=false,north=true,south=true,up=true,west=true]
+at 0 set 7 2 21 minecraft:glass
+at 0 set 7 2 23 minecraft:stone
+at 0 set 6 2 22 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 8 2 22 minecraft:glass
+at 0 set 7 3 22 minecraft:stone
+at 0 set 7 2 22 minecraft:vine[east=true,north=false,south=false,up=true,west=true]
+at 0 set 7 2 26 minecraft:glass
+at 0 set 7 2 28 minecraft:stone
+at 0 set 6 2 27 minecraft:stone
+at 0 set 8 2 27 minecraft:dirt_path
+at 0 set 7 2 27 minecraft:vine[east=true,north=true,south=true,up=false,west=false]
+at 0 set 7 2 31 minecraft:stone
+at 0 set 7 2 33 minecraft:stone
+at 0 set 8 2 32 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 7 3 32 minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+at 0 set 7 2 32 minecraft:vine[east=true,north=false,south=false,up=false,west=true]
+at 0 set 7 2 36 minecraft:glass
+at 0 set 7 2 38 minecraft:stone
+at 0 set 6 2 37 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 8 2 37 minecraft:dirt_path
+at 0 set 7 3 37 minecraft:vine[east=true,north=true,south=true,up=false,west=false]
+at 0 set 7 2 37 minecraft:vine[east=true,north=false,south=false,up=true,west=false]
+at 0 set 7 2 41 minecraft:glass
+at 0 set 7 2 43 minecraft:stone
+at 0 set 8 2 42 minecraft:dirt_path
+at 0 set 7 3 42 minecraft:vine[east=false,north=true,south=true,up=false,west=false]
+at 0 set 7 2 42 minecraft:vine[east=true,north=true,south=true,up=false,west=true]
+at 0 set 12 2 1 minecraft:glass
+at 0 set 12 2 3 minecraft:glass
+at 0 set 11 2 2 minecraft:dirt_path
+at 0 set 13 2 2 minecraft:dirt_path
+at 0 set 12 3 2 minecraft:stone
+at 0 set 12 2 2 minecraft:vine[east=true,north=true,south=false,up=true,west=false]
+at 0 set 12 2 8 minecraft:stone
+at 0 set 11 2 7 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 13 2 7 minecraft:dirt_path
+at 0 set 12 3 7 minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+at 0 set 12 2 7 minecraft:vine[east=false,north=true,south=true,up=true,west=false]
+at 0 set 11 2 12 minecraft:dirt_path
+at 0 set 13 2 12 minecraft:glass
+at 0 set 12 3 12 minecraft:stone
+at 0 set 12 2 12 minecraft:vine[east=true,north=true,south=false,up=false,west=false]
+at 0 set 12 2 16 minecraft:dirt_path
+at 0 set 11 2 17 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 12 3 17 minecraft:stone
+at 0 set 12 2 17 minecraft:vine[east=false,north=true,south=true,up=true,west=true]
+at 0 set 12 2 21 minecraft:stone
+at 0 set 11 2 22 minecraft:glass
+at 0 set 13 2 22 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 12 2 22 minecraft:vine[east=true,north=false,south=true,up=true,west=false]
+at 0 set 12 2 28 minecraft:dirt_path
+at 0 set 13 2 27 minecraft:dirt_path
+at 0 set 12 3 27 minecraft:stone
+at 0 set 12 2 27 minecraft:vine[east=true,north=true,south=false,up=true,west=false]
+at 0 set 12 2 31 minecraft:dirt_path
+at 0 set 12 2 33 minecraft:stone
+at 0 set 13 2 32 minecraft:dirt_path
+at 0 set 12 3 32 minecraft:vine[east=true,north=false,south=true,up=false,west=true]
+at 0 set 12 2 32 minecraft:vine[east=true,north=true,south=true,up=true,west=false]
+at 0 set 12 2 36 minecraft:stone
+at 0 set 11 2 37 minecraft:stone
+at 0 set 13 2 37 minecraft:glass
+at 0 set 12 3 37 minecraft:vine[east=true,north=true,south=true,up=false,west=false]
+at 0 set 12 2 37 minecraft:vine[east=true,north=true,south=true,up=false,west=true]
+at 0 set 12 2 41 minecraft:dirt_path
+at 0 set 11 2 42 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 13 2 42 minecraft:stone
+at 0 set 12 3 42 minecraft:stone
+at 0 set 12 2 42 minecraft:vine[east=true,north=false,south=false,up=false,west=true]
+at 0 set 17 2 3 minecraft:stone
+at 0 set 16 2 2 minecraft:glass
+at 0 set 17 3 2 minecraft:vine[east=true,north=true,south=true,up=false,west=false]
+at 0 set 17 2 2 minecraft:vine[east=true,north=true,south=false,up=true,west=false]
+at 0 set 17 2 6 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 17 2 8 minecraft:stone
+at 0 set 16 2 7 minecraft:stone
+at 0 set 18 2 7 minecraft:glass
+at 0 set 17 3 7 minecraft:stone
+at 0 set 17 2 7 minecraft:vine[east=true,north=true,south=true,up=false,west=false]
+at 0 set 17 2 13 minecraft:dirt_path
+at 0 set 17 3 12 minecraft:vine[east=true,north=true,south=false,up=false,west=true]
+at 0 set 17 2 12 minecraft:vine[east=true,north=false,south=true,up=true,west=false]
+at 0 set 17 3 17 minecraft:stone
+at 0 set 17 2 17 minecraft:vine[east=true,north=false,south=false,up=true,west=true]
+at 0 set 17 2 21 minecraft:glass
+at 0 set 16 2 22 minecraft:stone
+at 0 set 18 2 22 minecraft:dirt_path
+at 0 set 17 3 22 minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 0 set 17 2 22 minecraft:vine[east=false,north=true,south=false,up=true,west=false]
+at 0 set 17 2 28 minecraft:stone
+at 0 set 18 2 27 minecraft:dirt_path
+at 0 set 17 3 27 minecraft:vine[east=true,north=false,south=true,up=false,west=true]
+at 0 set 17 2 27 minecraft:vine[east=true,north=false,south=true,up=true,west=true]
+at 0 set 16 2 32 minecraft:glass
+at 0 set 18 2 32 minecraft:dirt_path
+at 0 set 17 3 32 minecraft:stone
+at 0 set 17 2 32 minecraft:vine[east=true,north=true,south=true,up=true,west=true]
+at 0 set 17 2 36 minecraft:stone
+at 0 set 17 2 38 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 18 2 37 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 17 3 37 minecraft:stone
+at 0 set 17 2 37 minecraft:vine[east=false,north=false,south=true,up=true,west=true]
+at 0 set 17 2 41 minecraft:dirt_path
+at 0 set 17 2 43 minecraft:stone
+at 0 set 17 3 42 minecraft:stone
+at 0 set 17 2 42 minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 0 set 22 2 1 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 22 2 2 minecraft:vine[east=true,north=false,south=false,up=true,west=true]
+at 0 set 23 2 7 minecraft:glass
+at 0 set 22 3 7 minecraft:stone
+at 0 set 22 2 7 minecraft:vine[east=true,north=true,south=true,up=true,west=false]
+at 0 set 21 2 12 minecraft:stone
+at 0 set 23 2 12 minecraft:dirt_path
+at 0 set 22 3 12 minecraft:stone
+at 0 set 22 2 12 minecraft:vine[east=false,north=true,south=true,up=true,west=false]
+at 0 set 22 2 16 minecraft:glass
+at 0 set 22 2 18 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 21 2 17 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 23 2 17 minecraft:stone
+at 0 set 22 2 17 minecraft:vine[east=true,north=true,south=true,up=false,west=false]
+at 0 set 22 2 21 minecraft:stone
+at 0 set 22 2 23 minecraft:dirt_path
+at 0 set 23 2 22 minecraft:dirt_path
+at 0 set 22 3 22 minecraft:vine[east=false,north=true,south=true,up=false,west=true]
+at 0 set 22 2 22 minecraft:vine[east=false,north=false,south=false,up=false,west=false]
+at 0 set 22 2 26 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 22 2 28 minecraft:stone
+at 0 set 23 2 27 minecraft:glass
+at 0 set 22 3 27 minecraft:vine[east=true,north=true,south=false,up=false,west=false]
+at 0 set 22 2 27 minecraft:vine[east=true,north=false,south=false,up=true,west=true]
+at 0 set 22 2 31 minecraft:stone
+at 0 set 21 2 32 minecraft:stone
+at 0 set 22 2 32 minecraft:vine[east=true,north=true,south=true,up=false,west=true]
+at 0 set 22 2 38 minecraft:glass
+at 0 set 21 2 37 minecraft:stone
+at 0 set 23 2 37 minecraft:stone
+at 0 set 22 3 37 minecraft:vine[east=true,north=false,south=false,up=false,west=true]
+at 0 set 22 2 37 minecraft:vine[east=true,north=false,south=true,up=true,west=true]
+at 0 set 22 2 43 minecraft:stone
+at 0 set 21 2 42 minecraft:glass
+at 0 set 23 2 42 minecraft:dirt_path
+at 0 set 22 2 42 minecraft:vine[east=false,north=false,south=true,up=true,west=true]
+at 0 set 27 2 1 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 26 2 2 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 28 2 2 minecraft:glass
+at 0 set 27 3 2 minecraft:vine[east=true,north=false,south=true,up=false,west=true]
+at 0 set 27 2 2 minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 0 set 27 2 6 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 27 2 8 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 26 2 7 minecraft:glass
+at 0 set 27 3 7 minecraft:stone
+at 0 set 27 2 7 minecraft:vine[east=true,north=false,south=false,up=true,west=true]
+at 0 set 27 2 11 minecraft:stone
+at 0 set 26 2 12 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 27 2 12 minecraft:vine[east=false,north=true,south=true,up=false,west=true]
+at 0 set 27 2 18 minecraft:stone
+at 0 set 28 2 17 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 27 3 17 minecraft:stone
+at 0 set 27 2 17 minecraft:vine[east=false,north=true,south=true,up=false,west=true]
+at 0 set 27 2 23 minecraft:dirt_path
+at 0 set 26 2 22 minecraft:stone
+at 0 set 28 2 22 minecraft:stone
+at 0 set 27 2 22 minecraft:vine[east=false,north=true,south=false,up=false,west=true]
+at 0 set 28 2 27 minecraft:stone
+at 0 set 27 3 27 minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 0 set 27 2 27 minecraft:vine[east=false,north=true,south=true,up=true,west=false]
+at 0 set 27 2 31 minecraft:dirt_path
+at 0 set 27 2 33 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 26 2 32 minecraft:stone
+at 0 set 28 2 32 minecraft:glass
+at 0 set 27 3 32 minecraft:stone
+at 0 set 27 2 32 minecraft:vine[east=false,north=true,south=true,up=false,west=true]
+at 0 set 27 2 36 minecraft:glass
+at 0 set 28 2 37 minecraft:dirt_path
+at 0 set 27 3 37 minecraft:vine[east=false,north=false,south=false,up=false,west=false]
+at 0 set 27 2 37 minecraft:vine[east=true,north=true,south=true,up=true,west=false]
+at 0 set 26 2 42 minecraft:dirt_path
+at 0 set 28 2 42 minecraft:glass
+at 0 set 27 2 42 minecraft:vine[east=false,north=true,south=true,up=false,west=true]
+at 0 set 32 2 1 minecraft:glass
+at 0 set 32 2 3 minecraft:glass
+at 0 set 33 2 2 minecraft:glass
+at 0 set 32 2 2 minecraft:vine[east=true,north=true,south=false,up=true,west=true]
+at 0 set 31 2 7 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 32 3 7 minecraft:stone
+at 0 set 32 2 7 minecraft:vine[east=true,north=true,south=true,up=true,west=false]
+at 0 set 32 2 11 minecraft:stone
+at 0 set 32 2 13 minecraft:glass
+at 0 set 31 2 12 minecraft:glass
+at 0 set 32 2 12 minecraft:vine[east=true,north=false,south=false,up=false,west=true]
+at 0 set 31 2 17 minecraft:stone
+at 0 set 33 2 17 minecraft:stone
+at 0 set 32 3 17 minecraft:stone
+at 0 set 32 2 17 minecraft:vine[east=true,north=true,south=false,up=true,west=false]
+at 0 set 32 2 23 minecraft:glass
+at 0 set 31 2 22 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 33 2 22 minecraft:stone
+at 0 set 32 2 22 minecraft:vine[east=false,north=true,south=true,up=false,west=false]
+at 0 set 32 2 26 minecraft:glass
+at 0 set 31 2 27 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 32 3 27 minecraft:vine[east=true,north=false,south=false,up=false,west=true]
+at 0 set 32 2 27 minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 0 set 31 2 32 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 32 3 32 minecraft:stone
+at 0 set 32 2 32 minecraft:vine[east=false,north=true,south=true,up=true,west=false]
+at 0 set 32 2 36 minecraft:glass
+at 0 set 32 2 38 minecraft:dirt_path
+at 0 set 31 2 37 minecraft:glass
+at 0 set 32 2 37 minecraft:vine[east=true,north=false,south=true,up=false,west=true]
+at 0 set 32 2 41 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 31 2 42 minecraft:glass
+at 0 set 33 2 42 minecraft:glass
+at 0 set 32 2 42 minecraft:vine[east=false,north=false,south=true,up=false,west=true]
+at 0 set 37 3 2 minecraft:vine[east=true,north=false,south=true,up=false,west=true]
+at 0 set 37 2 2 minecraft:vine[east=false,north=true,south=true,up=false,west=false]
+at 0 set 37 2 6 minecraft:glass
+at 0 set 37 2 8 minecraft:stone
+at 0 set 36 2 7 minecraft:dirt_path
+at 0 set 38 2 7 minecraft:dirt_path
+at 0 set 37 2 7 minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 0 set 38 2 12 minecraft:stone
+at 0 set 37 3 12 minecraft:vine[east=true,north=false,south=false,up=false,west=true]
+at 0 set 37 2 12 minecraft:vine[east=false,north=false,south=false,up=true,west=true]
+at 0 set 37 2 16 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 37 2 18 minecraft:dirt_path
+at 0 set 36 2 17 minecraft:glass
+at 0 set 37 3 17 minecraft:stone
+at 0 set 37 2 17 minecraft:vine[east=true,north=false,south=true,up=false,west=false]
+at 0 set 37 2 21 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 36 2 22 minecraft:glass
+at 0 set 37 2 22 minecraft:vine[east=false,north=true,south=false,up=true,west=true]
+at 0 set 37 2 28 minecraft:dirt_path
+at 0 set 38 2 27 minecraft:dirt_path
+at 0 set 37 3 27 minecraft:stone
+at 0 set 37 2 27 minecraft:vine[east=true,north=true,south=true,up=false,west=true]
+at 0 set 37 2 33 minecraft:stone
+at 0 set 37 2 32 minecraft:vine[east=true,north=true,south=true,up=true,west=true]
+at 0 set 37 2 36 minecraft:glass
+at 0 set 37 2 38 minecraft:dirt_path
+at 0 set 36 2 37 minecraft:dirt_path
+at 0 set 37 2 37 minecraft:vine[east=true,north=true,south=true,up=true,west=true]
+at 0 set 37 2 41 minecraft:glass
+at 0 set 37 2 43 minecraft:dirt_path
+at 0 set 36 2 42 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 38 2 42 minecraft:dirt_path
+at 0 set 37 3 42 minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 0 set 37 2 42 minecraft:vine[east=true,north=false,south=false,up=true,west=true]
+at 0 set 42 2 1 minecraft:stone
+at 0 set 41 2 2 minecraft:dirt_path
+at 0 set 43 2 2 minecraft:stone
+at 0 set 42 3 2 minecraft:stone
+at 0 set 42 2 2 minecraft:vine[east=false,north=true,south=true,up=false,west=false]
+at 0 set 42 2 6 minecraft:stone
+at 0 set 41 2 7 minecraft:stone
+at 0 set 42 3 7 minecraft:vine[east=true,north=true,south=false,up=false,west=false]
+at 0 set 42 2 7 minecraft:vine[east=true,north=false,south=false,up=true,west=false]
+at 0 set 42 2 11 minecraft:stone
+at 0 set 42 2 12 minecraft:vine[east=false,north=true,south=true,up=true,west=true]
+at 0 set 42 2 18 minecraft:glass
+at 0 set 43 2 17 minecraft:glass
+at 0 set 42 2 17 minecraft:vine[east=true,north=true,south=true,up=false,west=true]
+at 0 set 43 2 22 minecraft:stone
+at 0 set 42 2 22 minecraft:vine[east=true,north=true,south=true,up=true,west=false]
+at 0 set 42 2 28 minecraft:dirt_path
+at 0 set 41 2 27 minecraft:glass
+at 0 set 43 2 27 minecraft:dirt_path
+at 0 set 42 3 27 minecraft:stone
+at 0 set 42 2 27 minecraft:vine[east=false,north=true,south=true,up=true,west=false]
+at 0 set 42 2 31 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 43 2 32 minecraft:stone
+at 0 set 42 3 32 minecraft:vine[east=false,north=false,south=true,up=false,west=true]
+at 0 set 42 2 32 minecraft:vine[east=true,north=true,south=false,up=true,west=false]
+at 0 set 42 2 37 minecraft:vine[east=true,north=true,south=true,up=true,west=false]
+at 0 set 41 2 42 minecraft:dirt_path
+at 0 set 43 2 42 minecraft:glass
+at 0 set 42 3 42 minecraft:stone
+at 0 set 42 2 42 minecraft:vine[east=true,north=false,south=true,up=false,west=true]
+at 0 set 47 2 3 minecraft:dirt_path
+at 0 set 48 2 2 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 47 3 2 minecraft:stone
+at 0 set 47 2 2 minecraft:vine[east=false,north=true,south=true,up=false,west=true]
+at 0 set 47 2 6 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 47 2 8 minecraft:stone
+at 0 set 48 2 7 minecraft:glass
+at 0 set 47 2 7 minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 0 set 46 2 12 minecraft:glass
+at 0 set 47 2 12 minecraft:vine[east=false,north=false,south=true,up=true,west=false]
+at 0 set 47 2 16 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 47 2 18 minecraft:dirt_path
+at 0 set 46 2 17 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 48 2 17 minecraft:glass
+at 0 set 47 2 17 minecraft:vine[east=false,north=false,south=false,up=true,west=true]
+at 0 set 46 2 22 minecraft:dirt_path
+at 0 set 47 3 22 minecraft:stone
+at 0 set 47 2 22 minecraft:vine[east=false,north=false,south=true,up=false,west=true]
+at 0 set 47 2 26 minecraft:glass
+at 0 set 46 2 27 minecraft:dirt_path
+at 0 set 48 2 27 minecraft:dirt_path
+at 0 set 47 2 27 minecraft:vine[east=true,north=true,south=false,up=false,west=false]
+at 0 set 47 2 31 minecraft:glass
+at 0 set 47 2 33 minecraft:dirt_path
+at 0 set 46 2 32 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 47 3 32 minecraft:stone
+at 0 set 47 2 32 minecraft:vine[east=true,north=true,south=true,up=true,west=true]
+at 0 set 47 2 37 minecraft:vine[east=true,north=true,south=true,up=false,west=true]
+at 0 set 47 2 43 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 48 2 42 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 47 2 42 minecraft:vine[east=true,north=true,south=true,up=false,west=true]
+at 0 set 52 2 3 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 53 2 2 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 52 2 2 minecraft:vine[east=true,north=false,south=true,up=true,west=false]
+at 0 set 51 2 7 minecraft:glass
+at 0 set 53 2 7 minecraft:glass
+at 0 set 52 3 7 minecraft:vine[east=false,north=true,south=true,up=false,west=true]
+at 0 set 52 2 7 minecraft:vine[east=true,north=false,south=true,up=false,west=false]
+at 0 set 52 2 11 minecraft:dirt_path
+at 0 set 52 2 13 minecraft:glass
+at 0 set 51 2 12 minecraft:stone
+at 0 set 52 3 12 minecraft:vine[east=true,north=true,south=false,up=false,west=true]
+at 0 set 52 2 12 minecraft:vine[east=true,north=true,south=true,up=false,west=true]
+at 0 set 52 2 18 minecraft:dirt_path
+at 0 set 51 2 17 minecraft:glass
+at 0 set 52 2 17 minecraft:vine[east=true,north=true,south=false,up=false,west=true]
+at 0 set 52 2 21 minecraft:dirt_path
+at 0 set 52 2 23 minecraft:stone
+at 0 set 51 2 22 minecraft:glass
+at 0 set 52 3 22 minecraft:vine[east=false,north=true,south=false,up=false,west=true]
+at 0 set 52 2 22 minecraft:vine[east=false,north=true,south=true,up=false,west=true]
+at 0 set 52 2 26 minecraft:dirt_path
+at 0 set 51 2 27 minecraft:stone
+at 0 set 53 2 27 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 52 3 27 minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 0 set 52 2 27 minecraft:vine[east=true,north=false,south=true,up=true,west=true]
+at 0 set 52 2 33 minecraft:glass
+at 0 set 51 2 32 minecraft:glass
+at 0 set 53 2 32 minecraft:dirt_path
+at 0 set 52 3 32 minecraft:vine[east=false,north=false,south=true,up=false,west=true]
+at 0 set 52 2 32 minecraft:vine[east=false,north=true,south=false,up=false,west=true]
+at 0 set 52 2 36 minecraft:dirt_path
+at 0 set 52 2 38 minecraft:dirt_path
+at 0 set 52 3 37 minecraft:vine[east=true,north=true,south=false,up=false,west=false]
+at 0 set 52 2 37 minecraft:vine[east=true,north=true,south=true,up=false,west=true]
+at 0 set 52 3 42 minecraft:vine[east=true,north=false,south=true,up=false,west=true]
+at 0 set 52 2 42 minecraft:vine[east=true,north=false,south=true,up=true,west=true]
+at 0 set 57 2 1 minecraft:glass
+at 0 set 56 2 2 minecraft:glass
+at 0 set 58 2 2 minecraft:stone
+at 0 set 57 3 2 minecraft:stone
+at 0 set 57 2 2 minecraft:vine[east=true,north=false,south=true,up=true,west=true]
+at 0 set 57 2 8 minecraft:glass
+at 0 set 58 2 7 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 57 3 7 minecraft:stone
+at 0 set 57 2 7 minecraft:vine[east=false,north=false,south=false,up=false,west=false]
+at 0 set 57 2 11 minecraft:glass
+at 0 set 56 2 12 minecraft:dirt_path
+at 0 set 58 2 12 minecraft:glass
+at 0 set 57 3 12 minecraft:stone
+at 0 set 57 2 12 minecraft:vine[east=true,north=false,south=false,up=false,west=true]
+at 0 set 57 2 16 minecraft:glass
+at 0 set 56 2 17 minecraft:dirt_path
+at 0 set 57 2 17 minecraft:vine[east=true,north=true,south=true,up=false,west=false]
+at 0 set 57 2 23 minecraft:dirt_path
+at 0 set 56 2 22 minecraft:dirt_path
+at 0 set 57 3 22 minecraft:vine[east=true,north=true,south=false,up=false,west=false]
+at 0 set 57 2 22 minecraft:vine[east=false,north=true,south=true,up=false,west=true]
+at 0 set 57 2 28 minecraft:stone
+at 0 set 56 2 27 minecraft:stone
+at 0 set 57 3 27 minecraft:vine[east=true,north=true,south=false,up=false,west=false]
+at 0 set 57 2 27 minecraft:vine[east=false,north=false,south=true,up=true,west=false]
+at 0 set 56 2 32 minecraft:dirt_path
+at 0 set 57 2 32 minecraft:vine[east=true,north=true,south=true,up=false,west=false]
+at 0 set 56 2 37 minecraft:stone
+at 0 set 58 2 37 minecraft:glass
+at 0 set 57 2 37 minecraft:vine[east=true,north=false,south=true,up=false,west=false]
+at 0 set 57 2 41 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 57 2 43 minecraft:dirt_path
+at 0 set 56 2 42 minecraft:stone
+at 0 set 58 2 42 minecraft:stone
+at 0 set 57 3 42 minecraft:stone
+at 0 set 57 2 42 minecraft:vine[east=false,north=false,south=false,up=true,west=true]
+
+at 3 set 1 2 7 minecraft:air
+change 3 commands 1 2 7 minecraft:glass minecraft:air
+change 3 commands 2 2 7 minecraft:vine[east=false,north=false,south=true,up=true,west=true] minecraft:vine[east=false,north=false,south=true,up=false,west=true]
+at 3 set 3 2 37 minecraft:air
+change 3 commands 3 2 37 minecraft:dirt_path minecraft:air
+change 3 commands 2 2 37 minecraft:vine[east=true,north=true,south=false,up=false,west=true] minecraft:vine[east=false,north=true,south=false,up=false,west=true]
+at 3 set 8 2 2 minecraft:air
+change 3 commands 8 2 2 minecraft:dirt_path minecraft:air
+change 3 commands 7 2 2 minecraft:vine[east=true,north=false,south=false,up=true,west=true] minecraft:vine[east=true,north=false,south=false,up=false,west=true]
+at 3 set 7 2 18 minecraft:air
+change 3 commands 7 2 18 minecraft:glass minecraft:air
+change 3 commands 7 2 17 minecraft:vine[east=false,north=true,south=true,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=true,west=true]
+at 3 set 7 2 23 minecraft:air
+change 3 commands 7 2 23 minecraft:stone minecraft:air
+at 3 set 6 2 27 minecraft:air
+change 3 commands 6 2 27 minecraft:stone minecraft:air
+change 3 commands 7 2 27 minecraft:vine[east=true,north=true,south=true,up=false,west=false] minecraft:vine[east=false,north=true,south=true,up=false,west=false]
+at 3 set 7 2 36 minecraft:air
+change 3 commands 7 2 36 minecraft:glass minecraft:air
+change 3 commands 7 2 37 minecraft:vine[east=true,north=false,south=false,up=true,west=false] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 3 set 12 2 3 minecraft:air
+change 3 commands 12 2 3 minecraft:glass minecraft:air
+change 3 commands 12 2 2 minecraft:vine[east=true,north=true,south=false,up=true,west=false] minecraft:vine[east=false,north=true,south=false,up=true,west=false]
+at 3 set 11 2 22 minecraft:air
+change 3 commands 11 2 22 minecraft:glass minecraft:air
+change 3 commands 12 2 22 minecraft:vine[east=true,north=false,south=true,up=true,west=false] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 3 set 13 2 27 minecraft:air
+change 3 commands 13 2 27 minecraft:dirt_path minecraft:air
+change 3 commands 12 2 27 minecraft:vine[east=true,north=true,south=false,up=true,west=false] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 3 set 12 2 33 minecraft:air
+change 3 commands 12 2 33 minecraft:stone minecraft:air
+change 3 commands 12 2 32 minecraft:vine[east=true,north=true,south=true,up=true,west=false] minecraft:vine[east=true,north=false,south=true,up=false,west=false]
+at 3 set 11 2 37 minecraft:air
+change 3 commands 11 2 37 minecraft:stone minecraft:air
+change 3 commands 12 2 37 minecraft:vine[east=true,north=true,south=true,up=false,west=true] minecraft:vine[east=true,north=true,south=true,up=false,west=false]
+at 3 set 12 2 41 minecraft:air
+change 3 commands 12 2 41 minecraft:dirt_path minecraft:air
+at 3 set 16 2 2 minecraft:air
+change 3 commands 16 2 2 minecraft:glass minecraft:air
+change 3 commands 17 2 2 minecraft:vine[east=true,north=true,south=false,up=true,west=false] minecraft:vine[east=true,north=true,south=false,up=false,west=false]
+at 3 set 17 2 8 minecraft:air
+change 3 commands 17 2 8 minecraft:stone minecraft:air
+change 3 commands 17 2 7 minecraft:vine[east=true,north=true,south=true,up=false,west=false] minecraft:vine[east=true,north=true,south=false,up=false,west=false]
+at 3 set 18 2 22 minecraft:air
+change 3 commands 18 2 22 minecraft:dirt_path minecraft:air
+change 3 commands 17 2 22 minecraft:vine[east=false,north=true,south=false,up=true,west=false] minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 3 set 18 2 27 minecraft:air
+change 3 commands 18 2 27 minecraft:dirt_path minecraft:air
+change 3 commands 17 2 27 minecraft:vine[east=true,north=false,south=true,up=true,west=true] minecraft:vine[east=true,north=false,south=true,up=false,west=true]
+at 3 set 18 2 37 minecraft:air
+change 3 commands 18 2 37 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 3 commands 17 2 37 minecraft:vine[east=false,north=false,south=true,up=true,west=true] minecraft:vine[east=false,north=false,south=true,up=true,west=false]
+at 3 set 17 2 43 minecraft:air
+change 3 commands 17 2 43 minecraft:stone minecraft:air
+at 3 set 21 2 12 minecraft:air
+change 3 commands 21 2 12 minecraft:stone minecraft:air
+change 3 commands 22 2 12 minecraft:vine[east=false,north=true,south=true,up=true,west=false] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 3 set 22 2 16 minecraft:air
+change 3 commands 22 2 16 minecraft:glass minecraft:air
+change 3 commands 22 2 17 minecraft:vine[east=true,north=true,south=true,up=false,west=false] minecraft:vine[east=true,north=false,south=true,up=false,west=false]
+at 3 set 22 2 28 minecraft:air
+change 3 commands 22 2 28 minecraft:stone minecraft:air
+change 3 commands 22 2 27 minecraft:vine[east=true,north=false,south=false,up=true,west=true] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 3 set 21 2 32 minecraft:air
+change 3 commands 21 2 32 minecraft:stone minecraft:air
+change 3 commands 22 2 32 minecraft:vine[east=true,north=true,south=true,up=false,west=true] minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 3 set 23 2 37 minecraft:air
+change 3 commands 23 2 37 minecraft:stone minecraft:air
+change 3 commands 22 2 37 minecraft:vine[east=true,north=false,south=true,up=true,west=true] minecraft:vine[east=true,north=false,south=true,up=false,west=true]
+at 3 set 22 2 43 minecraft:air
+change 3 commands 22 2 43 minecraft:stone minecraft:air
+change 3 commands 22 2 42 minecraft:vine[east=false,north=false,south=true,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 3 set 28 2 2 minecraft:air
+change 3 commands 28 2 2 minecraft:glass minecraft:air
+at 3 set 27 2 6 minecraft:air
+change 3 commands 27 2 6 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 3 commands 27 2 7 minecraft:vine[east=true,north=false,south=false,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=true,west=true]
+at 3 set 27 2 11 minecraft:air
+change 3 commands 27 2 11 minecraft:stone minecraft:air
+change 3 commands 27 2 12 minecraft:vine[east=false,north=true,south=true,up=false,west=true] minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 3 set 27 2 23 minecraft:air
+change 3 commands 27 2 23 minecraft:dirt_path minecraft:air
+change 3 commands 27 2 22 minecraft:vine[east=false,north=true,south=false,up=false,west=true] minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 3 set 28 2 32 minecraft:air
+change 3 commands 28 2 32 minecraft:glass minecraft:air
+change 3 commands 27 2 32 minecraft:vine[east=false,north=true,south=true,up=false,west=true] minecraft:vine[east=false,north=false,south=true,up=false,west=true]
+at 3 set 28 2 37 minecraft:air
+change 3 commands 28 2 37 minecraft:dirt_path minecraft:air
+change 3 commands 27 2 37 minecraft:vine[east=true,north=true,south=true,up=true,west=false] minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 3 set 26 2 42 minecraft:air
+change 3 commands 26 2 42 minecraft:dirt_path minecraft:air
+change 3 commands 27 2 42 minecraft:vine[east=false,north=true,south=true,up=false,west=true] minecraft:air
+at 3 set 33 2 2 minecraft:air
+change 3 commands 33 2 2 minecraft:glass minecraft:air
+change 3 commands 32 2 2 minecraft:vine[east=true,north=true,south=false,up=true,west=true] minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 3 set 32 2 23 minecraft:air
+change 3 commands 32 2 23 minecraft:glass minecraft:air
+change 3 commands 32 2 22 minecraft:vine[east=false,north=true,south=true,up=false,west=false] minecraft:air
+at 3 set 32 2 26 minecraft:air
+change 3 commands 32 2 26 minecraft:glass minecraft:air
+change 3 commands 32 2 27 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 3 set 32 2 38 minecraft:air
+change 3 commands 32 2 38 minecraft:dirt_path minecraft:air
+change 3 commands 32 2 37 minecraft:vine[east=true,north=false,south=true,up=false,west=true] minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 3 set 38 2 7 minecraft:air
+change 3 commands 38 2 7 minecraft:dirt_path minecraft:air
+change 3 commands 37 2 7 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 3 set 37 2 28 minecraft:air
+change 3 commands 37 2 28 minecraft:dirt_path minecraft:air
+change 3 commands 37 2 27 minecraft:vine[east=true,north=true,south=true,up=false,west=true] minecraft:air
+at 3 set 37 2 36 minecraft:air
+change 3 commands 37 2 36 minecraft:glass minecraft:air
+change 3 commands 37 2 37 minecraft:vine[east=true,north=true,south=true,up=true,west=true] minecraft:air
+at 3 set 38 2 42 minecraft:air
+change 3 commands 38 2 42 minecraft:dirt_path minecraft:air
+change 3 commands 37 2 42 minecraft:vine[east=true,north=false,south=false,up=true,west=true] minecraft:vine[east=true,north=false,south=false,up=false,west=true]
+at 3 set 42 2 1 minecraft:air
+change 3 commands 42 2 1 minecraft:stone minecraft:air
+change 3 commands 42 2 2 minecraft:vine[east=false,north=true,south=true,up=false,west=false] minecraft:air
+at 3 set 42 2 6 minecraft:air
+change 3 commands 42 2 6 minecraft:stone minecraft:air
+change 3 commands 42 2 7 minecraft:vine[east=true,north=false,south=false,up=true,west=false] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 3 set 41 2 27 minecraft:air
+change 3 commands 41 2 27 minecraft:glass minecraft:air
+change 3 commands 42 2 27 minecraft:vine[east=false,north=true,south=true,up=true,west=false] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 3 set 41 2 42 minecraft:air
+change 3 commands 41 2 42 minecraft:dirt_path minecraft:air
+change 3 commands 42 2 42 minecraft:vine[east=true,north=false,south=true,up=false,west=true] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 3 set 47 2 3 minecraft:air
+change 3 commands 47 2 3 minecraft:dirt_path minecraft:air
+change 3 commands 47 2 2 minecraft:vine[east=false,north=true,south=true,up=false,west=true] minecraft:air
+at 3 set 47 2 6 minecraft:air
+change 3 commands 47 2 6 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 3 commands 47 2 7 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:air
+at 3 set 47 2 18 minecraft:air
+change 3 commands 47 2 18 minecraft:dirt_path minecraft:air
+change 3 commands 47 2 17 minecraft:vine[east=false,north=false,south=false,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 3 set 48 2 27 minecraft:air
+change 3 commands 48 2 27 minecraft:dirt_path minecraft:air
+change 3 commands 47 2 27 minecraft:vine[east=true,north=true,south=false,up=false,west=false] minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 3 set 47 2 31 minecraft:air
+change 3 commands 47 2 31 minecraft:glass minecraft:air
+change 3 commands 47 2 32 minecraft:vine[east=true,north=true,south=true,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=true,west=true]
+at 3 set 51 2 7 minecraft:air
+change 3 commands 51 2 7 minecraft:glass minecraft:air
+at 3 set 52 2 11 minecraft:air
+change 3 commands 52 2 11 minecraft:dirt_path minecraft:air
+at 3 set 52 2 23 minecraft:air
+change 3 commands 52 2 23 minecraft:stone minecraft:air
+change 3 commands 52 2 22 minecraft:vine[east=false,north=true,south=true,up=false,west=true] minecraft:vine[east=false,north=true,south=false,up=false,west=true]
+at 3 set 52 2 26 minecraft:air
+change 3 commands 52 2 26 minecraft:dirt_path minecraft:air
+change 3 commands 52 2 27 minecraft:vine[east=true,north=false,south=true,up=true,west=true] minecraft:vine[east=true,north=false,south=false,up=false,west=true]
+at 3 set 51 2 32 minecraft:air
+change 3 commands 51 2 32 minecraft:glass minecraft:air
+change 3 commands 52 2 32 minecraft:vine[east=false,north=true,south=false,up=false,west=true] minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 3 set 57 2 1 minecraft:air
+change 3 commands 57 2 1 minecraft:glass minecraft:air
+change 3 commands 57 2 2 minecraft:vine[east=true,north=false,south=true,up=true,west=true] minecraft:vine[east=true,north=false,south=false,up=true,west=true]
+at 3 set 57 2 8 minecraft:air
+change 3 commands 57 2 8 minecraft:glass minecraft:air
+change 3 commands 57 2 7 minecraft:vine[east=false,north=false,south=false,up=false,west=false] minecraft:air
+at 3 set 57 2 11 minecraft:air
+change 3 commands 57 2 11 minecraft:glass minecraft:air
+change 3 commands 57 2 12 minecraft:vine[east=true,north=false,south=false,up=false,west=true] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 3 set 56 2 22 minecraft:air
+change 3 commands 56 2 22 minecraft:dirt_path minecraft:air
+change 3 commands 57 2 22 minecraft:vine[east=false,north=true,south=true,up=false,west=true] minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 3 set 57 2 28 minecraft:air
+change 3 commands 57 2 28 minecraft:stone minecraft:air
+change 3 commands 57 2 27 minecraft:vine[east=false,north=false,south=true,up=true,west=false] minecraft:air
+at 3 set 56 2 37 minecraft:air
+change 3 commands 56 2 37 minecraft:stone minecraft:air
+change 3 commands 57 2 37 minecraft:vine[east=true,north=false,south=true,up=false,west=false] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 3 set 57 2 41 minecraft:air
+change 3 commands 57 2 41 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+
+at 7 set 2 2 8 minecraft:air
+change 7 commands 2 2 8 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 7 commands 2 2 7 minecraft:vine[east=false,north=false,south=true,up=false,west=true] minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 7 set 2 2 11 minecraft:air
+change 7 commands 2 2 11 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 7 commands 2 2 12 minecraft:vine[east=true,north=true,south=true,up=true,west=false] minecraft:vine[east=true,north=false,south=true,up=false,west=false]
+at 7 set 3 2 17 minecraft:air
+change 7 commands 3 2 17 minecraft:dirt_path minecraft:air
+change 7 commands 2 2 17 minecraft:vine[east=true,north=true,south=true,up=false,west=false] minecraft:air
+at 7 set 1 2 22 minecraft:air
+change 7 commands 1 2 22 minecraft:stone minecraft:air
+change 7 commands 2 2 22 minecraft:vine[east=true,north=false,south=true,up=false,west=true] minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+at 7 set 1 2 32 minecraft:air
+change 7 commands 1 2 32 minecraft:glass minecraft:air
+change 7 commands 2 2 32 minecraft:vine[east=true,north=false,south=false,up=false,west=true] minecraft:air
+at 7 set 1 2 37 minecraft:air
+change 7 commands 1 2 37 minecraft:stone minecraft:air
+change 7 commands 2 2 37 minecraft:vine[east=false,north=true,south=false,up=false,west=true] minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 7 set 2 2 41 minecraft:air
+change 7 commands 2 2 41 minecraft:stone minecraft:air
+change 7 commands 2 2 42 minecraft:vine[east=false,north=true,south=true,up=true,west=false] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 7 set 6 2 2 minecraft:air
+change 7 commands 6 2 2 minecraft:glass minecraft:air
+change 7 commands 7 2 2 minecraft:vine[east=true,north=false,south=false,up=false,west=true] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 7 set 7 2 8 minecraft:air
+change 7 commands 7 2 8 minecraft:stone minecraft:air
+change 7 commands 7 2 7 minecraft:vine[east=true,north=false,south=true,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=true,west=true]
+at 7 set 8 2 22 minecraft:air
+change 7 commands 8 2 22 minecraft:glass minecraft:air
+change 7 commands 7 2 22 minecraft:vine[east=true,north=false,south=false,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=true,west=true]
+at 7 set 7 2 26 minecraft:air
+change 7 commands 7 2 26 minecraft:glass minecraft:air
+change 7 commands 7 2 27 minecraft:vine[east=false,north=true,south=true,up=false,west=false] minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+at 7 set 7 2 33 minecraft:air
+change 7 commands 7 2 33 minecraft:stone minecraft:air
+change 7 commands 7 2 32 minecraft:vine[east=true,north=false,south=false,up=false,west=true] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 7 set 8 2 37 minecraft:air
+change 7 commands 8 2 37 minecraft:dirt_path minecraft:air
+at 7 set 7 2 43 minecraft:air
+change 7 commands 7 2 43 minecraft:stone minecraft:air
+change 7 commands 7 2 42 minecraft:vine[east=true,north=true,south=true,up=false,west=true] minecraft:vine[east=false,north=true,south=true,up=false,west=false]
+at 7 set 13 2 2 minecraft:air
+change 7 commands 13 2 2 minecraft:dirt_path minecraft:air
+at 7 set 12 2 8 minecraft:air
+change 7 commands 12 2 8 minecraft:stone minecraft:air
+change 7 commands 12 2 7 minecraft:vine[east=false,north=true,south=true,up=true,west=false] minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+at 7 set 11 2 12 minecraft:air
+change 7 commands 11 2 12 minecraft:dirt_path minecraft:air
+change 7 commands 12 2 12 minecraft:vine[east=true,north=true,south=false,up=false,west=false] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 7 set 12 2 16 minecraft:air
+change 7 commands 12 2 16 minecraft:dirt_path minecraft:air
+change 7 commands 12 2 17 minecraft:vine[east=false,north=true,south=true,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=true,west=true]
+at 7 set 12 2 36 minecraft:air
+change 7 commands 12 2 36 minecraft:stone minecraft:air
+at 7 set 17 2 6 minecraft:air
+change 7 commands 17 2 6 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 7 commands 17 2 7 minecraft:vine[east=true,north=true,south=false,up=false,west=false] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 7 set 16 2 22 minecraft:air
+change 7 commands 16 2 22 minecraft:stone minecraft:air
+at 7 set 17 2 38 minecraft:air
+change 7 commands 17 2 38 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 7 commands 17 2 37 minecraft:vine[east=false,north=false,south=true,up=true,west=false] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 7 set 23 2 12 minecraft:air
+change 7 commands 23 2 12 minecraft:dirt_path minecraft:air
+at 7 set 21 2 17 minecraft:air
+change 7 commands 21 2 17 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 7 set 23 2 22 minecraft:air
+change 7 commands 23 2 22 minecraft:dirt_path minecraft:air
+change 7 commands 22 2 22 minecraft:vine[east=false,north=false,south=false,up=false,west=false] minecraft:air
+at 7 set 23 2 27 minecraft:air
+change 7 commands 23 2 27 minecraft:glass minecraft:air
+at 7 set 22 2 31 minecraft:air
+change 7 commands 22 2 31 minecraft:stone minecraft:air
+change 7 commands 22 2 32 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:air
+at 7 set 23 2 42 minecraft:air
+change 7 commands 23 2 42 minecraft:dirt_path minecraft:air
+at 7 set 26 2 2 minecraft:air
+change 7 commands 26 2 2 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 7 set 27 2 8 minecraft:air
+change 7 commands 27 2 8 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 7 set 28 2 17 minecraft:air
+change 7 commands 28 2 17 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 7 commands 27 2 17 minecraft:vine[east=false,north=true,south=true,up=false,west=true] minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+at 7 set 27 2 31 minecraft:air
+change 7 commands 27 2 31 minecraft:dirt_path minecraft:air
+at 7 set 28 2 42 minecraft:air
+change 7 commands 28 2 42 minecraft:glass minecraft:air
+at 7 set 32 2 11 minecraft:air
+change 7 commands 32 2 11 minecraft:stone minecraft:air
+change 7 commands 32 2 12 minecraft:vine[east=true,north=false,south=false,up=false,west=true] minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 7 set 33 2 17 minecraft:air
+change 7 commands 33 2 17 minecraft:stone minecraft:air
+change 7 commands 32 2 17 minecraft:vine[east=true,north=true,south=false,up=true,west=false] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 7 set 31 2 27 minecraft:air
+change 7 commands 31 2 27 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 7 set 31 2 37 minecraft:air
+change 7 commands 31 2 37 minecraft:glass minecraft:air
+change 7 commands 32 2 37 minecraft:vine[east=false,north=false,south=false,up=false,west=true] minecraft:air
+at 7 set 32 2 41 minecraft:air
+change 7 commands 32 2 41 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 7 commands 32 2 42 minecraft:vine[east=false,north=false,south=true,up=false,west=true] minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 7 set 37 2 6 minecraft:air
+change 7 commands 37 2 6 minecraft:glass minecraft:air
+at 7 set 37 2 18 minecraft:air
+change 7 commands 37 2 18 minecraft:dirt_path minecraft:air
+change 7 commands 37 2 17 minecraft:vine[east=true,north=false,south=true,up=false,west=false] minecraft:air
+at 7 set 36 2 22 minecraft:air
+change 7 commands 36 2 22 minecraft:glass minecraft:air
+change 7 commands 37 2 22 minecraft:vine[east=false,north=true,south=false,up=true,west=true] minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 7 set 37 2 41 minecraft:air
+change 7 commands 37 2 41 minecraft:glass minecraft:air
+at 7 set 41 2 7 minecraft:air
+change 7 commands 41 2 7 minecraft:stone minecraft:air
+at 7 set 42 2 18 minecraft:air
+change 7 commands 42 2 18 minecraft:glass minecraft:air
+change 7 commands 42 2 17 minecraft:vine[east=true,north=true,south=true,up=false,west=true] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 7 set 42 2 31 minecraft:air
+change 7 commands 42 2 31 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 7 commands 42 2 32 minecraft:vine[east=true,north=true,south=false,up=true,west=false] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 7 set 43 2 42 minecraft:air
+change 7 commands 43 2 42 minecraft:glass minecraft:air
+change 7 commands 42 2 42 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 7 set 46 2 17 minecraft:air
+change 7 commands 46 2 17 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 7 commands 47 2 17 minecraft:vine[east=false,north=false,south=false,up=false,west=true] minecraft:air
+at 7 set 46 2 22 minecraft:air
+change 7 commands 46 2 22 minecraft:dirt_path minecraft:air
+change 7 commands 47 2 22 minecraft:vine[east=false,north=false,south=true,up=false,west=true] minecraft:air
+at 7 set 47 2 26 minecraft:air
+change 7 commands 47 2 26 minecraft:glass minecraft:air
+change 7 commands 47 2 27 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:air
+at 7 set 46 2 32 minecraft:air
+change 7 commands 46 2 32 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 7 commands 47 2 32 minecraft:vine[east=false,north=false,south=false,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 7 set 51 2 12 minecraft:air
+change 7 commands 51 2 12 minecraft:stone minecraft:air
+at 7 set 51 2 22 minecraft:air
+change 7 commands 51 2 22 minecraft:glass minecraft:air
+at 7 set 53 2 32 minecraft:air
+change 7 commands 53 2 32 minecraft:dirt_path minecraft:air
+at 7 set 52 2 36 minecraft:air
+change 7 commands 52 2 36 minecraft:dirt_path minecraft:air
+change 7 commands 52 2 37 minecraft:vine[east=true,north=true,south=true,up=false,west=true] minecraft:vine[east=true,north=true,south=false,up=false,west=false]
+at 7 set 56 2 2 minecraft:air
+change 7 commands 56 2 2 minecraft:glass minecraft:air
+change 7 commands 57 2 2 minecraft:vine[east=true,north=false,south=false,up=true,west=true] minecraft:vine[east=true,north=false,south=false,up=true,west=false]
+at 7 set 56 2 27 minecraft:air
+change 7 commands 56 2 27 minecraft:stone minecraft:air
+at 7 set 56 2 32 minecraft:air
+change 7 commands 56 2 32 minecraft:dirt_path minecraft:air
+change 7 commands 57 2 32 minecraft:vine[east=true,north=true,south=true,up=false,west=false] minecraft:air
+at 7 set 56 2 42 minecraft:air
+change 7 commands 56 2 42 minecraft:stone minecraft:air
+change 7 commands 57 2 42 minecraft:vine[east=false,north=false,south=false,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+
+at 11 set 2 2 3 minecraft:air
+change 11 commands 2 2 3 minecraft:dirt_path minecraft:air
+change 11 commands 2 2 2 minecraft:vine[east=true,north=true,south=true,up=true,west=false] minecraft:vine[east=true,north=true,south=false,up=false,west=false]
+at 11 set 3 2 7 minecraft:air
+change 11 commands 3 2 7 minecraft:glass minecraft:air
+at 11 set 1 2 12 minecraft:air
+change 11 commands 1 2 12 minecraft:dirt_path minecraft:air
+at 11 set 3 2 27 minecraft:air
+change 11 commands 3 2 27 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 11 commands 2 2 27 minecraft:vine[east=false,north=true,south=true,up=false,west=true] minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 11 set 2 2 31 minecraft:air
+change 11 commands 2 2 31 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 11 set 2 2 38 minecraft:air
+change 11 commands 2 2 38 minecraft:glass minecraft:air
+at 11 set 7 2 1 minecraft:air
+change 11 commands 7 2 1 minecraft:dirt_path minecraft:air
+at 11 set 6 2 12 minecraft:air
+change 11 commands 6 2 12 minecraft:glass minecraft:air
+change 11 commands 7 2 12 minecraft:vine[east=false,north=false,south=false,up=false,west=false] minecraft:air
+at 11 set 8 2 17 minecraft:air
+change 11 commands 8 2 17 minecraft:glass minecraft:air
+at 11 set 6 2 22 minecraft:air
+change 11 commands 6 2 22 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 11 commands 7 2 22 minecraft:vine[east=false,north=false,south=false,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 11 set 7 2 28 minecraft:air
+change 11 commands 7 2 28 minecraft:stone minecraft:air
+change 11 commands 7 2 27 minecraft:vine[east=false,north=false,south=true,up=false,west=false] minecraft:air
+at 11 set 7 2 31 minecraft:air
+change 11 commands 7 2 31 minecraft:stone minecraft:air
+at 11 set 7 2 38 minecraft:air
+change 11 commands 7 2 38 minecraft:stone minecraft:air
+at 11 set 8 2 42 minecraft:air
+change 11 commands 8 2 42 minecraft:dirt_path minecraft:air
+at 11 set 12 2 1 minecraft:air
+change 11 commands 12 2 1 minecraft:glass minecraft:air
+change 11 commands 12 2 2 minecraft:vine[east=false,north=true,south=false,up=true,west=false] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 11 set 11 2 7 minecraft:air
+change 11 commands 11 2 7 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 11 set 13 2 12 minecraft:air
+change 11 commands 13 2 12 minecraft:glass minecraft:air
+change 11 commands 12 2 12 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 11 set 11 2 17 minecraft:air
+change 11 commands 11 2 17 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 11 commands 12 2 17 minecraft:vine[east=false,north=false,south=false,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 11 set 12 2 21 minecraft:air
+change 11 commands 12 2 21 minecraft:stone minecraft:air
+at 11 set 12 2 28 minecraft:air
+change 11 commands 12 2 28 minecraft:dirt_path minecraft:air
+at 11 set 13 2 32 minecraft:air
+change 11 commands 13 2 32 minecraft:dirt_path minecraft:air
+at 11 set 13 2 37 minecraft:air
+change 11 commands 13 2 37 minecraft:glass minecraft:air
+at 11 set 11 2 42 minecraft:air
+change 11 commands 11 2 42 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 11 commands 12 2 42 minecraft:vine[east=true,north=false,south=false,up=false,west=true] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 11 set 17 2 3 minecraft:air
+change 11 commands 17 2 3 minecraft:stone minecraft:air
+at 11 set 18 2 7 minecraft:air
+change 11 commands 18 2 7 minecraft:glass minecraft:air
+change 11 commands 17 2 7 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 11 set 17 2 13 minecraft:air
+change 11 commands 17 2 13 minecraft:dirt_path minecraft:air
+change 11 commands 17 2 12 minecraft:vine[east=true,north=false,south=true,up=true,west=false] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 11 set 17 2 21 minecraft:air
+change 11 commands 17 2 21 minecraft:glass minecraft:air
+at 11 set 17 2 28 minecraft:air
+change 11 commands 17 2 28 minecraft:stone minecraft:air
+at 11 set 16 2 32 minecraft:air
+change 11 commands 16 2 32 minecraft:glass minecraft:air
+change 11 commands 17 2 32 minecraft:vine[east=true,north=true,south=true,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 11 set 17 2 36 minecraft:air
+change 11 commands 17 2 36 minecraft:stone minecraft:air
+at 11 set 17 2 41 minecraft:air
+change 11 commands 17 2 41 minecraft:dirt_path minecraft:air
+at 11 set 22 2 1 minecraft:air
+change 11 commands 22 2 1 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 11 commands 22 2 2 minecraft:vine[east=true,north=false,south=false,up=true,west=true] minecraft:air
+at 11 set 23 2 7 minecraft:air
+change 11 commands 23 2 7 minecraft:glass minecraft:air
+change 11 commands 22 2 7 minecraft:vine[east=true,north=true,south=true,up=true,west=false] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 11 set 23 2 17 minecraft:air
+change 11 commands 23 2 17 minecraft:stone minecraft:air
+change 11 commands 22 2 17 minecraft:vine[east=true,north=false,south=true,up=false,west=false] minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+at 11 set 22 2 21 minecraft:air
+change 11 commands 22 2 21 minecraft:stone minecraft:air
+at 11 set 22 2 26 minecraft:air
+change 11 commands 22 2 26 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 11 set 22 2 38 minecraft:air
+change 11 commands 22 2 38 minecraft:glass minecraft:air
+change 11 commands 22 2 37 minecraft:vine[east=true,north=false,south=true,up=false,west=true] minecraft:vine[east=true,north=false,south=false,up=false,west=true]
+at 11 set 21 2 42 minecraft:air
+change 11 commands 21 2 42 minecraft:glass minecraft:air
+change 11 commands 22 2 42 minecraft:vine[east=false,north=false,south=false,up=false,west=true] minecraft:air
+at 11 set 27 2 1 minecraft:air
+change 11 commands 27 2 1 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 11 set 26 2 7 minecraft:air
+change 11 commands 26 2 7 minecraft:glass minecraft:air
+change 11 commands 27 2 7 minecraft:vine[east=false,north=false,south=false,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 11 set 26 2 12 minecraft:air
+change 11 commands 26 2 12 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 11 commands 27 2 12 minecraft:vine[east=false,north=false,south=false,up=false,west=true] minecraft:air
+at 11 set 27 2 18 minecraft:air
+change 11 commands 27 2 18 minecraft:stone minecraft:air
+change 11 commands 27 2 17 minecraft:vine[east=false,north=false,south=true,up=false,west=false] minecraft:air
+at 11 set 28 2 22 minecraft:air
+change 11 commands 28 2 22 minecraft:stone minecraft:air
+at 11 set 28 2 27 minecraft:air
+change 11 commands 28 2 27 minecraft:stone minecraft:air
+change 11 commands 27 2 27 minecraft:vine[east=false,north=true,south=true,up=true,west=false] minecraft:air
+at 11 set 26 2 32 minecraft:air
+change 11 commands 26 2 32 minecraft:stone minecraft:air
+change 11 commands 27 2 32 minecraft:vine[east=false,north=false,south=true,up=false,west=true] minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+at 11 set 27 2 36 minecraft:air
+change 11 commands 27 2 36 minecraft:glass minecraft:air
+change 11 commands 27 2 37 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:air
+at 11 set 32 2 1 minecraft:air
+change 11 commands 32 2 1 minecraft:glass minecraft:air
+change 11 commands 32 2 2 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:air
+at 11 set 31 2 7 minecraft:air
+change 11 commands 31 2 7 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 11 commands 32 2 7 minecraft:vine[east=true,north=true,south=true,up=true,west=false] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 11 set 31 2 12 minecraft:air
+change 11 commands 31 2 12 minecraft:glass minecraft:air
+change 11 commands 32 2 12 minecraft:vine[east=false,north=false,south=false,up=false,west=true] minecraft:air
+at 11 set 31 2 22 minecraft:air
+change 11 commands 31 2 22 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 11 set 32 2 36 minecraft:air
+change 11 commands 32 2 36 minecraft:glass minecraft:air
+at 11 set 33 2 42 minecraft:air
+change 11 commands 33 2 42 minecraft:glass minecraft:air
+at 11 set 37 2 8 minecraft:air
+change 11 commands 37 2 8 minecraft:stone minecraft:air
+at 11 set 37 2 16 minecraft:air
+change 11 commands 37 2 16 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 11 set 37 2 33 minecraft:air
+change 11 commands 37 2 33 minecraft:stone minecraft:air
+change 11 commands 37 2 32 minecraft:vine[east=true,north=true,south=true,up=true,west=true] minecraft:air
+at 11 set 37 2 38 minecraft:air
+change 11 commands 37 2 38 minecraft:dirt_path minecraft:air
+at 11 set 37 2 43 minecraft:air
+change 11 commands 37 2 43 minecraft:dirt_path minecraft:air
+at 11 set 43 2 2 minecraft:air
+change 11 commands 43 2 2 minecraft:stone minecraft:air
+at 11 set 42 2 11 minecraft:air
+change 11 commands 42 2 11 minecraft:stone minecraft:air
+change 11 commands 42 2 12 minecraft:vine[east=false,north=true,south=true,up=true,west=true] minecraft:air
+at 11 set 43 2 17 minecraft:air
+change 11 commands 43 2 17 minecraft:glass minecraft:air
+change 11 commands 42 2 17 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 11 set 43 2 22 minecraft:air
+change 11 commands 43 2 22 minecraft:stone minecraft:air
+change 11 commands 42 2 22 minecraft:vine[east=true,north=true,south=true,up=true,west=false] minecraft:air
+at 11 set 43 2 27 minecraft:air
+change 11 commands 43 2 27 minecraft:dirt_path minecraft:air
+at 11 set 48 2 2 minecraft:air
+change 11 commands 48 2 2 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 11 set 47 2 8 minecraft:air
+change 11 commands 47 2 8 minecraft:stone minecraft:air
+at 11 set 48 2 17 minecraft:air
+change 11 commands 48 2 17 minecraft:glass minecraft:air
+at 11 set 46 2 27 minecraft:air
+change 11 commands 46 2 27 minecraft:dirt_path minecraft:air
+at 11 set 48 2 42 minecraft:air
+change 11 commands 48 2 42 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 11 commands 47 2 42 minecraft:vine[east=true,north=true,south=true,up=false,west=true] minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+at 11 set 53 2 2 minecraft:air
+change 11 commands 53 2 2 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 11 commands 52 2 2 minecraft:vine[east=true,north=false,south=true,up=true,west=false] minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+at 11 set 52 2 13 minecraft:air
+change 11 commands 52 2 13 minecraft:glass minecraft:air
+change 11 commands 52 2 12 minecraft:vine[east=true,north=true,south=true,up=false,west=true] minecraft:vine[east=true,north=true,south=false,up=false,west=true]
+at 11 set 51 2 17 minecraft:air
+change 11 commands 51 2 17 minecraft:glass minecraft:air
+change 11 commands 52 2 17 minecraft:vine[east=true,north=true,south=false,up=false,west=true] minecraft:air
+at 11 set 52 2 21 minecraft:air
+change 11 commands 52 2 21 minecraft:dirt_path minecraft:air
+at 11 set 51 2 27 minecraft:air
+change 11 commands 51 2 27 minecraft:stone minecraft:air
+change 11 commands 52 2 27 minecraft:vine[east=true,north=false,south=false,up=false,west=true] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 11 set 58 2 2 minecraft:air
+change 11 commands 58 2 2 minecraft:stone minecraft:air
+change 11 commands 57 2 2 minecraft:vine[east=true,north=false,south=false,up=true,west=false] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 11 set 58 2 12 minecraft:air
+change 11 commands 58 2 12 minecraft:glass minecraft:air
+change 11 commands 57 2 12 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 11 set 56 2 17 minecraft:air
+change 11 commands 56 2 17 minecraft:dirt_path minecraft:air
+change 11 commands 57 2 17 minecraft:vine[east=true,north=true,south=true,up=false,west=false] minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 11 set 57 2 23 minecraft:air
+change 11 commands 57 2 23 minecraft:dirt_path minecraft:air
+at 11 set 58 2 37 minecraft:air
+change 11 commands 58 2 37 minecraft:glass minecraft:air
+change 11 commands 57 2 37 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 11 set 57 2 43 minecraft:air
+change 11 commands 57 2 43 minecraft:dirt_path minecraft:air
+
+at 15 set 1 2 2 minecraft:air
+change 15 commands 1 2 2 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 15 set 2 2 6 minecraft:air
+change 15 commands 2 2 6 minecraft:stone minecraft:air
+at 15 set 3 2 12 minecraft:air
+change 15 commands 3 2 12 minecraft:glass minecraft:air
+at 15 set 2 2 18 minecraft:air
+change 15 commands 2 2 18 minecraft:dirt_path minecraft:air
+at 15 set 2 2 21 minecraft:air
+change 15 commands 2 2 21 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 15 set 1 2 27 minecraft:air
+change 15 commands 1 2 27 minecraft:stone minecraft:air
+change 15 commands 2 2 27 minecraft:vine[east=false,north=false,south=false,up=false,west=true] minecraft:air
+at 15 set 2 2 33 minecraft:air
+change 15 commands 2 2 33 minecraft:stone minecraft:air
+at 15 set 3 2 42 minecraft:air
+change 15 commands 3 2 42 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 15 set 7 2 3 minecraft:air
+change 15 commands 7 2 3 minecraft:stone minecraft:air
+at 15 set 6 2 7 minecraft:air
+change 15 commands 6 2 7 minecraft:stone minecraft:air
+change 15 commands 7 2 7 minecraft:vine[east=false,north=false,south=false,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 15 set 8 2 12 minecraft:air
+change 15 commands 8 2 12 minecraft:dirt_path minecraft:air
+at 15 set 6 2 17 minecraft:air
+change 15 commands 6 2 17 minecraft:stone minecraft:air
+change 15 commands 7 2 17 minecraft:vine[east=false,north=false,south=false,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 15 set 7 2 21 minecraft:air
+change 15 commands 7 2 21 minecraft:glass minecraft:air
+at 15 set 8 2 27 minecraft:air
+change 15 commands 8 2 27 minecraft:dirt_path minecraft:air
+at 15 set 8 2 32 minecraft:air
+change 15 commands 8 2 32 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 15 commands 7 2 32 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 15 set 6 2 37 minecraft:air
+change 15 commands 6 2 37 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 15 set 7 2 41 minecraft:air
+change 15 commands 7 2 41 minecraft:glass minecraft:air
+at 15 set 11 2 2 minecraft:air
+change 15 commands 11 2 2 minecraft:dirt_path minecraft:air
+at 15 set 13 2 7 minecraft:air
+change 15 commands 13 2 7 minecraft:dirt_path minecraft:air
+at 15 set 13 2 22 minecraft:air
+change 15 commands 13 2 22 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 15 commands 12 2 22 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 15 set 12 2 31 minecraft:air
+change 15 commands 12 2 31 minecraft:dirt_path minecraft:air
+at 15 set 13 2 42 minecraft:air
+change 15 commands 13 2 42 minecraft:stone minecraft:air
+change 15 commands 12 2 42 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 15 set 16 2 7 minecraft:air
+change 15 commands 16 2 7 minecraft:stone minecraft:air
+at 15 set 18 2 32 minecraft:air
+change 15 commands 18 2 32 minecraft:dirt_path minecraft:air
+at 15 set 22 2 18 minecraft:air
+change 15 commands 22 2 18 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 15 commands 22 2 17 minecraft:vine[east=false,north=false,south=true,up=false,west=false] minecraft:air
+at 15 set 22 2 23 minecraft:air
+change 15 commands 22 2 23 minecraft:dirt_path minecraft:air
+at 15 set 21 2 37 minecraft:air
+change 15 commands 21 2 37 minecraft:stone minecraft:air
+at 15 set 26 2 22 minecraft:air
+change 15 commands 26 2 22 minecraft:stone minecraft:air
+change 15 commands 27 2 22 minecraft:vine[east=false,north=false,south=false,up=false,west=true] minecraft:air
+at 15 set 27 2 33 minecraft:air
+change 15 commands 27 2 33 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 15 commands 27 2 32 minecraft:vine[east=false,north=false,south=true,up=false,west=false] minecraft:air
+at 15 set 32 2 3 minecraft:air
+change 15 commands 32 2 3 minecraft:glass minecraft:air
+at 15 set 32 2 13 minecraft:air
+change 15 commands 32 2 13 minecraft:glass minecraft:air
+at 15 set 31 2 17 minecraft:air
+change 15 commands 31 2 17 minecraft:stone minecraft:air
+at 15 set 33 2 22 minecraft:air
+change 15 commands 33 2 22 minecraft:stone minecraft:air
+at 15 set 31 2 32 minecraft:air
+change 15 commands 31 2 32 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 15 commands 32 2 32 minecraft:vine[east=false,north=true,south=true,up=true,west=false] minecraft:vine[east=false,north=false,south=false,up=true,west=false]
+at 15 set 31 2 42 minecraft:air
+change 15 commands 31 2 42 minecraft:glass minecraft:air
+change 15 commands 32 2 42 minecraft:vine[east=false,north=false,south=false,up=false,west=true] minecraft:air
+at 15 set 36 2 7 minecraft:air
+change 15 commands 36 2 7 minecraft:dirt_path minecraft:air
+at 15 set 38 2 12 minecraft:air
+change 15 commands 38 2 12 minecraft:stone minecraft:air
+change 15 commands 37 2 12 minecraft:vine[east=false,north=false,south=false,up=true,west=true] minecraft:vine[east=false,north=false,south=false,up=false,west=true]
+at 15 set 36 2 17 minecraft:air
+change 15 commands 36 2 17 minecraft:glass minecraft:air
+at 15 set 37 2 21 minecraft:air
+change 15 commands 37 2 21 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 15 commands 37 2 22 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:air
+at 15 set 38 2 27 minecraft:air
+change 15 commands 38 2 27 minecraft:dirt_path minecraft:air
+at 15 set 36 2 37 minecraft:air
+change 15 commands 36 2 37 minecraft:dirt_path minecraft:air
+at 15 set 36 2 42 minecraft:air
+change 15 commands 36 2 42 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 15 commands 37 2 42 minecraft:vine[east=true,north=false,south=false,up=false,west=true] minecraft:vine[east=true,north=false,south=false,up=false,west=false]
+at 15 set 41 2 2 minecraft:air
+change 15 commands 41 2 2 minecraft:dirt_path minecraft:air
+at 15 set 42 2 28 minecraft:air
+change 15 commands 42 2 28 minecraft:dirt_path minecraft:air
+at 15 set 43 2 32 minecraft:air
+change 15 commands 43 2 32 minecraft:stone minecraft:air
+change 15 commands 42 2 32 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 15 set 48 2 7 minecraft:air
+change 15 commands 48 2 7 minecraft:glass minecraft:air
+at 15 set 46 2 12 minecraft:air
+change 15 commands 46 2 12 minecraft:glass minecraft:air
+change 15 commands 47 2 12 minecraft:vine[east=false,north=false,south=true,up=true,west=false] minecraft:air
+at 15 set 47 2 16 minecraft:air
+change 15 commands 47 2 16 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 15 set 47 2 33 minecraft:air
+change 15 commands 47 2 33 minecraft:dirt_path minecraft:air
+at 15 set 47 2 43 minecraft:air
+change 15 commands 47 2 43 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 15 commands 47 2 42 minecraft:vine[east=false,north=false,south=true,up=false,west=false] minecraft:air
+at 15 set 52 2 3 minecraft:air
+change 15 commands 52 2 3 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+change 15 commands 52 2 2 minecraft:vine[east=false,north=false,south=true,up=false,west=false] minecraft:air
+at 15 set 53 2 7 minecraft:air
+change 15 commands 53 2 7 minecraft:glass minecraft:air
+change 15 commands 52 2 7 minecraft:vine[east=true,north=false,south=true,up=false,west=false] minecraft:vine[east=false,north=false,south=true,up=false,west=false]
+at 15 set 52 2 18 minecraft:air
+change 15 commands 52 2 18 minecraft:dirt_path minecraft:air
+at 15 set 53 2 27 minecraft:air
+change 15 commands 53 2 27 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 15 set 52 2 33 minecraft:air
+change 15 commands 52 2 33 minecraft:glass minecraft:air
+at 15 set 52 2 38 minecraft:air
+change 15 commands 52 2 38 minecraft:dirt_path minecraft:air
+at 15 set 58 2 7 minecraft:air
+change 15 commands 58 2 7 minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false] minecraft:air
+at 15 set 56 2 12 minecraft:air
+change 15 commands 56 2 12 minecraft:dirt_path minecraft:air
+at 15 set 57 2 16 minecraft:air
+change 15 commands 57 2 16 minecraft:glass minecraft:air
+change 15 commands 57 2 17 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:air
+at 15 set 58 2 42 minecraft:air
+change 15 commands 58 2 42 minecraft:stone minecraft:air
+
+at 20 set 2 3 2 minecraft:air
+change 20 commands 2 3 2 minecraft:vine[east=true,north=true,south=false,up=false,west=false] minecraft:air
+change 20 commands 2 2 2 minecraft:vine[east=true,north=true,south=false,up=false,west=false] minecraft:air
+at 20 set 2 3 7 minecraft:air
+change 20 commands 2 3 7 minecraft:vine[east=false,north=true,south=false,up=false,west=true] minecraft:air
+change 20 commands 2 2 7 minecraft:vine[east=false,north=false,south=false,up=false,west=true] minecraft:air
+at 20 set 2 3 12 minecraft:air
+change 20 commands 2 3 12 minecraft:vine[east=true,north=false,south=true,up=false,west=true] minecraft:air
+change 20 commands 2 2 12 minecraft:vine[east=true,north=false,south=true,up=false,west=false] minecraft:air
+at 20 set 2 3 17 minecraft:air
+change 20 commands 2 3 17 minecraft:stone minecraft:air
+at 20 set 2 3 22 minecraft:air
+change 20 commands 2 3 22 minecraft:vine[east=false,north=true,south=true,up=false,west=false] minecraft:air
+change 20 commands 2 2 22 minecraft:vine[east=false,north=false,south=true,up=false,west=false] minecraft:air
+at 20 set 2 3 27 minecraft:air
+change 20 commands 2 3 27 minecraft:stone minecraft:air
+at 20 set 2 3 37 minecraft:air
+change 20 commands 2 3 37 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:air
+change 20 commands 2 2 37 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:air
+at 20 set 2 3 42 minecraft:air
+change 20 commands 2 3 42 minecraft:stone minecraft:air
+change 20 commands 2 2 42 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 7 3 2 minecraft:air
+change 20 commands 7 3 2 minecraft:vine[east=true,north=false,south=true,up=false,west=false] minecraft:air
+change 20 commands 7 2 2 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 20 set 7 3 7 minecraft:air
+change 20 commands 7 3 7 minecraft:stone minecraft:air
+change 20 commands 7 2 7 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 7 3 12 minecraft:air
+change 20 commands 7 3 12 minecraft:stone minecraft:air
+at 20 set 7 3 17 minecraft:air
+change 20 commands 7 3 17 minecraft:stone minecraft:air
+change 20 commands 7 2 17 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 7 3 22 minecraft:air
+change 20 commands 7 3 22 minecraft:stone minecraft:air
+change 20 commands 7 2 22 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 7 3 32 minecraft:air
+change 20 commands 7 3 32 minecraft:vine[east=false,north=false,south=true,up=false,west=false] minecraft:air
+at 20 set 7 3 37 minecraft:air
+change 20 commands 7 3 37 minecraft:vine[east=true,north=true,south=true,up=false,west=false] minecraft:air
+change 20 commands 7 2 37 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 20 set 7 3 42 minecraft:air
+change 20 commands 7 3 42 minecraft:vine[east=false,north=true,south=true,up=false,west=false] minecraft:air
+change 20 commands 7 2 42 minecraft:vine[east=false,north=true,south=true,up=false,west=false] minecraft:air
+at 20 set 12 3 2 minecraft:air
+change 20 commands 12 3 2 minecraft:stone minecraft:air
+change 20 commands 12 2 2 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 12 3 7 minecraft:air
+change 20 commands 12 3 7 minecraft:vine[east=false,north=false,south=true,up=false,west=false] minecraft:air
+change 20 commands 12 2 7 minecraft:vine[east=false,north=false,south=true,up=false,west=false] minecraft:air
+at 20 set 12 3 12 minecraft:air
+change 20 commands 12 3 12 minecraft:stone minecraft:air
+at 20 set 12 3 17 minecraft:air
+change 20 commands 12 3 17 minecraft:stone minecraft:air
+change 20 commands 12 2 17 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 12 3 27 minecraft:air
+change 20 commands 12 3 27 minecraft:stone minecraft:air
+change 20 commands 12 2 27 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 12 3 32 minecraft:air
+change 20 commands 12 3 32 minecraft:vine[east=true,north=false,south=true,up=false,west=true] minecraft:air
+change 20 commands 12 2 32 minecraft:vine[east=true,north=false,south=true,up=false,west=false] minecraft:air
+at 20 set 12 3 37 minecraft:air
+change 20 commands 12 3 37 minecraft:vine[east=true,north=true,south=true,up=false,west=false] minecraft:air
+change 20 commands 12 2 37 minecraft:vine[east=true,north=true,south=true,up=false,west=false] minecraft:air
+at 20 set 12 3 42 minecraft:air
+change 20 commands 12 3 42 minecraft:stone minecraft:air
+at 20 set 17 3 2 minecraft:air
+change 20 commands 17 3 2 minecraft:vine[east=true,north=true,south=true,up=false,west=false] minecraft:air
+change 20 commands 17 2 2 minecraft:vine[east=true,north=true,south=false,up=false,west=false] minecraft:air
+at 20 set 17 3 7 minecraft:air
+change 20 commands 17 3 7 minecraft:stone minecraft:air
+at 20 set 17 3 12 minecraft:air
+change 20 commands 17 3 12 minecraft:vine[east=true,north=true,south=false,up=false,west=true] minecraft:air
+change 20 commands 17 2 12 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 20 set 17 3 17 minecraft:air
+change 20 commands 17 3 17 minecraft:stone minecraft:air
+change 20 commands 17 2 17 minecraft:vine[east=true,north=false,south=false,up=true,west=true] minecraft:air
+at 20 set 17 3 22 minecraft:air
+change 20 commands 17 3 22 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:air
+change 20 commands 17 2 22 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:air
+at 20 set 17 3 27 minecraft:air
+change 20 commands 17 3 27 minecraft:vine[east=true,north=false,south=true,up=false,west=true] minecraft:air
+change 20 commands 17 2 27 minecraft:vine[east=true,north=false,south=true,up=false,west=true] minecraft:air
+at 20 set 17 3 32 minecraft:air
+change 20 commands 17 3 32 minecraft:stone minecraft:air
+change 20 commands 17 2 32 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 17 3 37 minecraft:air
+change 20 commands 17 3 37 minecraft:stone minecraft:air
+change 20 commands 17 2 37 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 17 3 42 minecraft:air
+change 20 commands 17 3 42 minecraft:stone minecraft:air
+change 20 commands 17 2 42 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 22 3 7 minecraft:air
+change 20 commands 22 3 7 minecraft:stone minecraft:air
+change 20 commands 22 2 7 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 22 3 12 minecraft:air
+change 20 commands 22 3 12 minecraft:stone minecraft:air
+change 20 commands 22 2 12 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 22 3 22 minecraft:air
+change 20 commands 22 3 22 minecraft:vine[east=false,north=true,south=true,up=false,west=true] minecraft:air
+at 20 set 22 3 27 minecraft:air
+change 20 commands 22 3 27 minecraft:vine[east=true,north=true,south=false,up=false,west=false] minecraft:air
+change 20 commands 22 2 27 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 20 set 22 3 37 minecraft:air
+change 20 commands 22 3 37 minecraft:vine[east=true,north=false,south=false,up=false,west=true] minecraft:air
+change 20 commands 22 2 37 minecraft:vine[east=true,north=false,south=false,up=false,west=true] minecraft:air
+at 20 set 27 3 2 minecraft:air
+change 20 commands 27 3 2 minecraft:vine[east=true,north=false,south=true,up=false,west=true] minecraft:air
+change 20 commands 27 2 2 minecraft:vine[east=false,north=false,south=false,up=false,west=true] minecraft:air
+at 20 set 27 3 7 minecraft:air
+change 20 commands 27 3 7 minecraft:stone minecraft:air
+change 20 commands 27 2 7 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 27 3 17 minecraft:air
+change 20 commands 27 3 17 minecraft:stone minecraft:air
+at 20 set 27 3 27 minecraft:air
+change 20 commands 27 3 27 minecraft:vine[east=false,north=false,south=false,up=false,west=true] minecraft:air
+at 20 set 27 3 32 minecraft:air
+change 20 commands 27 3 32 minecraft:stone minecraft:air
+at 20 set 27 3 37 minecraft:air
+change 20 commands 27 3 37 minecraft:vine[east=false,north=false,south=false,up=false,west=false] minecraft:air
+at 20 set 32 3 7 minecraft:air
+change 20 commands 32 3 7 minecraft:stone minecraft:air
+change 20 commands 32 2 7 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 32 3 17 minecraft:air
+change 20 commands 32 3 17 minecraft:stone minecraft:air
+change 20 commands 32 2 17 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 32 3 27 minecraft:air
+change 20 commands 32 3 27 minecraft:vine[east=true,north=false,south=false,up=false,west=true] minecraft:air
+at 20 set 32 3 32 minecraft:air
+change 20 commands 32 3 32 minecraft:stone minecraft:air
+change 20 commands 32 2 32 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 37 3 2 minecraft:air
+change 20 commands 37 3 2 minecraft:vine[east=true,north=false,south=true,up=false,west=true] minecraft:air
+change 20 commands 37 2 2 minecraft:vine[east=false,north=true,south=true,up=false,west=false] minecraft:air
+at 20 set 37 3 12 minecraft:air
+change 20 commands 37 3 12 minecraft:vine[east=true,north=false,south=false,up=false,west=true] minecraft:air
+change 20 commands 37 2 12 minecraft:vine[east=false,north=false,south=false,up=false,west=true] minecraft:air
+at 20 set 37 3 17 minecraft:air
+change 20 commands 37 3 17 minecraft:stone minecraft:air
+at 20 set 37 3 27 minecraft:air
+change 20 commands 37 3 27 minecraft:stone minecraft:air
+at 20 set 37 3 42 minecraft:air
+change 20 commands 37 3 42 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+change 20 commands 37 2 42 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 20 set 42 3 2 minecraft:air
+change 20 commands 42 3 2 minecraft:stone minecraft:air
+at 20 set 42 3 7 minecraft:air
+change 20 commands 42 3 7 minecraft:vine[east=true,north=true,south=false,up=false,west=false] minecraft:air
+change 20 commands 42 2 7 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 20 set 42 3 27 minecraft:air
+change 20 commands 42 3 27 minecraft:stone minecraft:air
+change 20 commands 42 2 27 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 42 3 32 minecraft:air
+change 20 commands 42 3 32 minecraft:vine[east=false,north=false,south=true,up=false,west=true] minecraft:air
+at 20 set 42 3 42 minecraft:air
+change 20 commands 42 3 42 minecraft:stone minecraft:air
+at 20 set 47 3 2 minecraft:air
+change 20 commands 47 3 2 minecraft:stone minecraft:air
+at 20 set 47 3 22 minecraft:air
+change 20 commands 47 3 22 minecraft:stone minecraft:air
+at 20 set 47 3 32 minecraft:air
+change 20 commands 47 3 32 minecraft:stone minecraft:air
+change 20 commands 47 2 32 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 52 3 7 minecraft:air
+change 20 commands 52 3 7 minecraft:vine[east=false,north=true,south=true,up=false,west=true] minecraft:air
+change 20 commands 52 2 7 minecraft:vine[east=false,north=false,south=true,up=false,west=false] minecraft:air
+at 20 set 52 3 12 minecraft:air
+change 20 commands 52 3 12 minecraft:vine[east=true,north=true,south=false,up=false,west=true] minecraft:air
+change 20 commands 52 2 12 minecraft:vine[east=true,north=true,south=false,up=false,west=true] minecraft:air
+at 20 set 52 3 22 minecraft:air
+change 20 commands 52 3 22 minecraft:vine[east=false,north=true,south=false,up=false,west=true] minecraft:air
+change 20 commands 52 2 22 minecraft:vine[east=false,north=true,south=false,up=false,west=true] minecraft:air
+at 20 set 52 3 27 minecraft:air
+change 20 commands 52 3 27 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+change 20 commands 52 2 27 minecraft:vine[east=true,north=false,south=false,up=false,west=false] minecraft:air
+at 20 set 52 3 32 minecraft:air
+change 20 commands 52 3 32 minecraft:vine[east=false,north=false,south=true,up=false,west=true] minecraft:air
+change 20 commands 52 2 32 minecraft:vine[east=false,north=false,south=false,up=false,west=true] minecraft:air
+at 20 set 52 3 37 minecraft:air
+change 20 commands 52 3 37 minecraft:vine[east=true,north=true,south=false,up=false,west=false] minecraft:air
+change 20 commands 52 2 37 minecraft:vine[east=true,north=true,south=false,up=false,west=false] minecraft:air
+at 20 set 52 3 42 minecraft:air
+change 20 commands 52 3 42 minecraft:vine[east=true,north=false,south=true,up=false,west=true] minecraft:air
+change 20 commands 52 2 42 minecraft:vine[east=true,north=false,south=true,up=true,west=true] minecraft:air
+at 20 set 57 3 2 minecraft:air
+change 20 commands 57 3 2 minecraft:stone minecraft:air
+change 20 commands 57 2 2 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air
+at 20 set 57 3 7 minecraft:air
+change 20 commands 57 3 7 minecraft:stone minecraft:air
+at 20 set 57 3 12 minecraft:air
+change 20 commands 57 3 12 minecraft:stone minecraft:air
+at 20 set 57 3 22 minecraft:air
+change 20 commands 57 3 22 minecraft:vine[east=true,north=true,south=false,up=false,west=false] minecraft:air
+change 20 commands 57 2 22 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:air
+at 20 set 57 3 27 minecraft:air
+change 20 commands 57 3 27 minecraft:vine[east=true,north=true,south=false,up=false,west=false] minecraft:air
+at 20 set 57 3 42 minecraft:air
+change 20 commands 57 3 42 minecraft:stone minecraft:air
+change 20 commands 57 2 42 minecraft:vine[east=false,north=false,south=false,up=true,west=false] minecraft:air

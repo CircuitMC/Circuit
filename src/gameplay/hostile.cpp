@@ -14,6 +14,7 @@
 #include "team_rules.hpp"
 #include "village_life.hpp"
 #include "gifts.hpp"
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/entity_bounds.hpp>
 #include "hostile.hpp"
 #include "wither.hpp"
@@ -795,7 +796,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     else if (moved.y < 0) {
         // Both releases count each downward step as a float. Only the
         // older one rounds the running sum after every addition.
-        e.fall_distance += static_cast<float>(-moved.y);
+        e.fall_distance = longer_fall(e.fall_distance, static_cast<float>(-moved.y));
         if (ctx.bundle().rules->falls != contracts::FallDistance::with_landing)
             e.fall_distance = static_cast<float>(e.fall_distance);
     }

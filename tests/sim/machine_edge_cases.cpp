@@ -5,6 +5,7 @@
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/runtime/strict.hpp>
 
@@ -205,7 +206,7 @@ CIRCUIT_TEST("a still animal that machines push down for ever keeps a fall that 
         Yard yard(game);
         yard.step({place({3, 67, 3}, blocks::piston(Direction::down))});
         auto still = cow(3, {3.5, 65.5, 3.5}, false);
-        const double most = yard.bundle.shape(surface).height + 131072. + 4096.;
+        const double most = fall_limit;
         still.fall_distance = most - .25;
         yard.put({still});
         yard.step({place({3, 68, 3}, blocks::redstone_block())});

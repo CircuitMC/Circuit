@@ -5,7 +5,9 @@
 #include "cart_motion.hpp"
 #include "command_tick.hpp"
 #include "passive_spawn.hpp"
+#include "piston_motion.hpp"
 #include <circuit/gameplay/physics.hpp>
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/gameplay/sky.hpp>
 #include <circuit/gameplay/survival.hpp>
 #include <algorithm>
@@ -64,7 +66,6 @@ enum class BoatStatus : std::uint8_t { in_water = 1, under_water = 2, under_flow
 // under the box; 0 when there are none.
 float ground_friction(RuleContext& ctx, const physics::Aabb& box) {
     const physics::Aabb under{box.min_x, box.min_y - 0.001, box.min_z, box.max_x, box.min_y, box.max_z};
-    const auto& release = ctx.bundle().schema.content_release;
     float sum = 0.0f;
     int count = 0;
     for (auto x = static_cast<std::int32_t>(cell(under.min_x)); x <= static_cast<std::int32_t>(cell(under.max_x)); ++x)
@@ -74,13 +75,10 @@ float ground_friction(RuleContext& ctx, const physics::Aabb& box) {
                 const auto s = ctx.block({x, y, z});
                 if (s.is_unloaded()) continue;
                 bool meets = false;
-                const auto touches = [&](const registry::Box& b) {
-                    return physics::Aabb{x + b.min_x, y + b.min_y, z + b.min_z, x + b.max_x, y + b.max_y, z + b.max_z}.intersects(under);
-                };
                 // A block on the move counts where it is (push_over_edges).
-                if (s.is(BlockType::moving_piston) && ctx.bundle().rules->id == contracts::portal_rules)
-                    meets = std::ranges::any_of(moving_block_boxes(ctx, {x, y, z}), touches);
-                else meets = std::ranges::any_of(physics::collision_boxes(s, release), touches);
+                std::vector<registry::Box> room;
+                for (const auto& b : detail::boxes_struck(ctx, {x, y, z}, s, room))
+                    if (physics::Aabb{x + b.min_x, y + b.min_y, z + b.min_z, x + b.max_x, y + b.max_y, z + b.max_z}.intersects(under)) meets = true;
                 if (!meets) continue;
                 sum += slipperiness(s);
                 ++count;

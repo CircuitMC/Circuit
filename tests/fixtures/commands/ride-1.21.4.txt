@@ -120,14 +120,14 @@
 > execute in the_nether run forceload add 0 0
 < {translate:"commands.forceload.added.single",with:["[0, 0]","minecraft:the_nether"]}
 . 20
-- execute in the_nether run summon pig 0 80 0 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+> execute in the_nether run summon pig 0 80 0 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
-- execute in the_nether run tag @n[type=pig,x=0,y=80,z=0] add n1
+> execute in the_nether run tag @n[type=pig,x=0,y=80,z=0] add n1
 < {translate:"commands.tag.add.success.single",with:[{"":"n1"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
-- ride @e[tag=p1,limit=1] mount @e[tag=n1,limit=1]
+> ride @e[tag=p1,limit=1] mount @e[tag=n1,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.ride.mount.failure.wrong_dimension"}],text:""}
-- ride @s mount @e[tag=n1,limit=1]
+> ride @s mount @e[tag=n1,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.ride.mount.failure.wrong_dimension"}],text:""}
 > ride

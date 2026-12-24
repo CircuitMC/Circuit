@@ -5,6 +5,7 @@
 #include "precipitation.hpp"
 #include "sensor.hpp"
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/entity_height.hpp>
 #include <algorithm>
 #include <array>
 #include <string_view>
@@ -99,7 +100,7 @@ void hear_landing(RuleContext& ctx, const Entity& e, Vec3 position, Vec3 moved) 
 void entity_fell(RuleContext& ctx, Entity& e, Vec3 position, Vec3 moved, bool on_ground) {
     hear_splash(ctx, e, position, moved);
     if (!on_ground) {
-        if (moved.y < 0.0) e.fall_distance -= moved.y;
+        if (moved.y < 0.0) e.fall_distance = longer_fall(e.fall_distance, -moved.y);
         // Webs and powder snow end a fall (snow_catches).
         if (caught(ctx, e, position)) e.fall_distance = 0.0;
         return;

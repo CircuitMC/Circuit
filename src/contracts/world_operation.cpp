@@ -284,8 +284,39 @@ bool read(Reader& r, RunCommand& op) {
     return r.text(op.text, max_operation_command) && r.get(op.player.hi) && r.get(op.player.lo);
 }
 
+void write(Writer& w, const SummonData& op) {
+    w.text(op.kind);
+    for (const auto part : {op.at.x, op.at.y, op.at.z}) w.put(std::bit_cast<std::uint64_t>(part));
+    w.text(op.data);
+}
+bool read(Reader& r, SummonData& op) {
+    return r.text(op.kind, max_operation_name) && r.real(op.at.x) && r.real(op.at.y) && r.real(op.at.z) &&
+        r.text(op.data, max_summon_data);
+}
+
+void write(Writer& w, const SetActorItem& op) {
+    w.actors(op.targets);
+    w.put(op.slot);
+    w.put(op.stack.item);
+    w.put(op.stack.count);
+    w.put(op.stack.damage);
+    write_patch(w.out, op.stack.components);
+}
+bool read(Reader& r, SetActorItem& op) {
+    if (!r.actors(op.targets) || !r.get(op.slot) || !r.get(op.stack.item) || !r.get(op.stack.count) || !r.get(op.stack.damage))
+        return false;
+    auto rest = r.in.subspan(r.at);
+    auto patch = read_patch(rest);
+    if (!patch) return false;
+    r.at = r.in.size() - rest.size();
+    op.stack.components = std::move(*patch);
+    return true;
+}
+
 void write(Writer& w, const MoveActors& op) {
-    w.flag(op.to.has_value());
+    // 0: turn only, 1: within the level, 2: into the level that follows.
+    w.put(static_cast<std::uint8_t>(op.to ? op.level ? 2 : 1 : 0));
+    if (op.to && op.level) w.put(static_cast<std::uint8_t>(*op.level));
     if (op.to)
         for (const auto part : {op.to->x, op.to->y, op.to->z}) w.put(std::bit_cast<std::uint64_t>(part));
     w.actors(op.targets);
@@ -296,8 +327,10 @@ void write(Writer& w, const MoveActors& op) {
     }
 }
 bool read(Reader& r, MoveActors& op) {
-    bool moves{}, turns{};
-    if (!r.flag(moves)) return false;
+    std::uint8_t moves{};
+    bool turns{};
+    if (!r.get(moves) || moves > 2) return false;
+    if (moves == 2 && !r.choice(op.level.emplace(), DimensionId::the_end)) return false;
     if (moves) {
         auto& to = op.to.emplace();
         if (!r.real(to.x) || !r.real(to.y) || !r.real(to.z)) return false;
@@ -378,10 +411,19 @@ bool valid_operation(const WorldOperation& op) noexcept {
         [](const RunCommand& o) {
             return !o.text.empty() && o.text.size() <= max_operation_command && !o.text.contains('\0') && o.player != PlayerKey{};
         },
+        [](const SummonData& o) {
+            return valid_name(o.kind) && finite(o.at) && within_border(o.at) && std::abs(o.at.y) <= 4096 && !o.data.empty() &&
+                o.data.size() <= max_summon_data;
+        },
+        [](const SetActorItem& o) {
+            return valid_actors(o.targets) && std::ranges::all_of(o.targets, [](const auto& t) { return t.id.value != 0; }) &&
+                o.slot <= 600 && (o.stack.empty() ? o.stack == ItemStack{} : o.stack.count <= 99);
+        },
         [](const MoveActors& o) {
             return (o.to || !o.looks.empty()) && valid_actors(o.targets) &&
                 (!o.to || (finite(*o.to) && within_border(*o.to) && std::abs(o.to->y) <= 4096)) &&
                 std::ranges::all_of(o.targets, [&](const auto& t) { return t.id.value && t.level == o.targets.front().level; }) &&
+                (!o.level || (o.to && valid_dimension(static_cast<std::uint8_t>(*o.level)) && *o.level != o.targets.front().level)) &&
                 (o.looks.empty() || o.looks.size() == o.targets.size()) &&
                 std::ranges::all_of(o.looks, [](const auto& look) {
                     return std::isfinite(look.yaw) && std::abs(look.yaw) < 360 && std::abs(look.pitch) <= 90;

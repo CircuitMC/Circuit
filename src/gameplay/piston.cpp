@@ -6,6 +6,7 @@
 #include "sensor.hpp"
 #include "wall_mount.hpp"
 #include <map>
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <algorithm>
 #include <optional>
@@ -442,10 +443,6 @@ bool unmoved(EntityKind kind) {
     return kind == EntityKind::area_effect_cloud || kind == EntityKind::lightning_bolt || kind == EntityKind::ominous_item_spawner;
 }
 
-// The longest fall a saved world holds: from the highest place of an entity to
-// the lowest.
-double max_fall(const contracts::WorldShape& world) { return world.height + 131072. + 4096.; }
-
 // Moves an entity as a piston does: against the blocks, at most 0.51 on
 // each axis in one tick from all pistons together. What moves at `mover`, a
 // block or a base's arm, lets through what it pushes itself, and so does what
@@ -475,9 +472,7 @@ void piston_move(RuleContext& ctx, EntityId id, Vec3 push, std::optional<BlockPo
     e->on_ground = move_entity_by(ctx, p, v, push, box.max_x - box.min_x, box.max_y - box.min_y, e, &moved, mover);
     if (e->kind != EntityKind::boat) entity_fell(ctx, *e, p, moved, e->on_ground);
     if (live(ctx) && e->fall_distance > 0.) {
-        // A body that does not move by itself never lands: what a machine adds
-        // to its fall stays within the falls that a world can hold.
-        e->fall_distance = std::min(e->fall_distance, max_fall(ctx.world()));
+        // The older release counts falls in single precision.
         if (ctx.bundle().protocol == 769) e->fall_distance = static_cast<float>(e->fall_distance);
     }
     e->velocity = v;
@@ -596,7 +591,7 @@ bool moves_along(RuleContext& ctx, BlockPos mover, BlockPos other) {
 }
 
 std::span<const registry::Box> boxes_struck(RuleContext& ctx, BlockPos pos, BlockState s, std::vector<registry::Box>& room) {
-    if (!s.is(BlockType::moving_piston) || !live(ctx)) return physics::collision_boxes(s, ctx.bundle().schema.content_release);
+    if (!s.is(BlockType::moving_piston) || !live(ctx)) return physics::collision_boxes(s, pos, ctx.bundle());
     return room = moving_block_boxes(ctx, pos);
 }
 

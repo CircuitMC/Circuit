@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "bamboo.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
@@ -90,8 +89,6 @@ void grow_bamboo_stalk(RuleContext& ctx, BlockPos pos, BlockState s, int height)
     const int stage = (height >= 11 && ctx.random_float() < 0.25F) || height == 15 ? 1 : 0;
     set_block(ctx, pos.relative(Direction::up), bamboo(ctx, thick, leaves, stage));
 }
-
-bool is_bamboo_stalk(BlockState s) { return s.is(BlockType::other) && name_of(s) == "bamboo"; }
 
 bool is_bamboo(BlockState s) {
     if (!s.is(BlockType::other)) return false;

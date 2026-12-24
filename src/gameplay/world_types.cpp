@@ -8,6 +8,7 @@
 #include "cow_breeding.hpp"
 #include "block_jobs.hpp"
 #include "boat.hpp"
+#include "growth.hpp"
 #include "internal.hpp"
 #include "tripwire.hpp"
 #include "item_wear.hpp"
@@ -59,7 +60,7 @@ std::optional<EntityTags> EntityTags::make(std::vector<std::string> names) {
 std::uint32_t fluid_ticks::target(BlockState state) {
     if (state.is(BlockType::water)) return state.level() == 0 && !state.flag() ? water : flowing_water;
     if (gameplay::is_lava(state)) return is_lava_source(state) ? lava : flowing_lava;
-    return detail::is_bubble_column(state) || waterlogged_block(state) ? water : 0;
+    return detail::is_bubble_column(state) || waterlogged_block(state) || detail::growth::sea_plant(state) ? water : 0;
 }
 
 std::uint32_t registry_tick_target(BlockState state) noexcept {
@@ -1332,6 +1333,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
     if (a.end_fight != b.end_fight) return "End fight";
     if (a.world_spawn != b.world_spawn) return "overworld spawn";
     if (a.command_blocks != b.command_blocks || a.forced_modes != b.forced_modes) return "command block setting";
+    if (a.host_rules != b.host_rules) return "server rules";
     if (a.difficulty != b.difficulty) return std::format("difficulty {} != {}", a.difficulty, b.difficulty);
     if (a.sequence_settings != b.sequence_settings) return "random sequence settings";
     if (a.weather != b.weather) {
@@ -1607,6 +1609,13 @@ std::uint64_t digest(const WorldDump& d) {
     h.add(d.difficulty);
     if (d.command_blocks) { h.add(UINT64_MAX); h.add(0x434d444f); }
     if (d.forced_modes) { h.add(UINT64_MAX); h.add(0x464d4f44); }
+    if (const auto& r = d.host_rules; r != contracts::HostRules{}) {
+        h.add(UINT64_MAX);
+        h.add(0x484f5354);
+        h.add((r.pvp ? 1U : 0U) | (r.nether ? 2U : 0U) | (r.hardcore ? 4U : 0U));
+        h.add(static_cast<std::uint32_t>(r.size));
+        h.add(static_cast<std::uint32_t>(r.chain));
+    }
     if (d.world_spawn) {
         h.add(UINT64_MAX);
         h.add(0x5350574e);
@@ -5451,12 +5460,6 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
             return "entity stack";
         if (!it.rotation.finite()) return "item rotation";
         if (!it.portal.valid() || (it.portal.active() && !valid_velocity(e.velocity))) return "item portal state";
-        if (const auto source = it.portal.nether_entry) {
-            constexpr double reach = max_entity_speed + 2.;
-            if (!contracts::finite(e.position) || std::abs(e.position.x - source->x) > reach ||
-                std::abs(e.position.y - source->y) > reach || std::abs(e.position.z - source->z) > reach)
-                return "distant item portal contact";
-        }
         if (!valid_item_age(it.age)) return "entity age";
         // Both releases keep live drops with nonpositive Health. Damage, not
         // loading, performs the removal check. Both NBT counters are signed.

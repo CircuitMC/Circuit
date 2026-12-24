@@ -20,9 +20,16 @@ using Read = std::expected<protocol::Bytes, std::string> (*)(
 using Write = std::expected<void, std::string> (*)(
     const std::filesystem::path&, std::span<const std::byte>, std::size_t, bool compressed);
 
+// Told of what a file or a player lost, and of why. Without it each is an
+// error. An empty kind is a remark: nothing is lost.
+using Lost = std::function<void(const std::string& place, const std::string& kind, const std::string& why)>;
+
+// Whose files stand in playerdata, readable or not.
+[[nodiscard]] std::vector<contracts::PlayerKey> identities(const std::filesystem::path& world);
 [[nodiscard]] std::expected<std::vector<gameplay::PlayerInventory>, std::string>
 load(const std::filesystem::path& world, const contracts::VersionBundle&, const PlayerFiles&, const Items&, Read,
-     const std::optional<protocol::nbt::Tag>& embedded, const ReadRoot& = {}, gameplay::RaidState* = nullptr);
+     const std::optional<protocol::nbt::Tag>& embedded, const ReadRoot& = {}, gameplay::RaidState* = nullptr,
+     const Lost& lost = {});
 [[nodiscard]] std::expected<void, std::string>
 save(const std::filesystem::path& world, std::span<const gameplay::PlayerInventory>,
      const contracts::VersionBundle&, const PlayerFiles&, const Items&, Write, std::optional<protocol::nbt::Tag>& embedded,

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../src/server/block_interpreter.hpp"
+#include "../src/server/entity_data.hpp"
 #include "../src/server/world_generator.hpp"
 #include "world.hpp"
 #include "../src/server/anvil_experiment.hpp"
@@ -700,6 +701,7 @@ runtime::EngineOptions World::options() const {
     result.data = data_->game;
     result.store_number = server::storage_edit::assign;
     result.block_interpreter = server::command_interpreter(*data_);
+    result.load_entity = server::entity_loader(*data_);
     if (!generator_ && data_->packs && bundle_.rules->id == portal_rules)
         generator_ = server::world_generator(bundle_, *data_->packs, terrain_, config_.seed);
     result.generator = generator_;
@@ -786,6 +788,10 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
         state.entity_namespace = config_.entity_namespace;
         state.spawn_monsters = config_.spawn_monsters.value_or(false);
         state.spawn_water_ambient = config_.spawn_water_ambient.value_or(false);
+        // Part of the first checkpoint: a crash before the first tick must
+        // not leave an ordinary world.
+        if (bundle_.rules->id == portal_rules) state.host_rules = config_.host_rules;
+        if (state.host_rules.hardcore) state.difficulty = contracts::max_difficulty;
         for (const auto& [name, value] : config_.rules)
             gameplay::set_game_rule(bundle_, state.game_rules, {name, value});
         bonus_chest_ = config_.bonus_chest.value_or(false);
@@ -1192,7 +1198,10 @@ void World::start() {
     // with no explicit override already uses the configured fallback.
     if (state.default_game_mode && *state.default_game_mode != config_.game_mode)
         enqueue(SetDefaultGameMode{config_.game_mode});
-    if (state.difficulty != config_.difficulty) enqueue(SetDifficulty{config_.difficulty});
+    // A world is born hardcore or not. The setting counts for a new one.
+    if (!creating_ && !config_.world.empty()) config_.host_rules.hardcore = state.host_rules.hardcore;
+    if (state.host_rules != config_.host_rules) enqueue(SetHostRules{config_.host_rules});
+    if (!config_.host_rules.hardcore && state.difficulty != config_.difficulty) enqueue(SetDifficulty{config_.difficulty});
     const bool force_modes = config_.command_blocks && config_.force_game_mode;
     if (state.command_blocks != config_.command_blocks || state.forced_modes != force_modes)
         enqueue(SetCommandBlocks{config_.command_blocks, force_modes});
@@ -1789,6 +1798,15 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     require(directory.checkpoint_columns({std::string(bundle.id), std::string(bundle.rules->id), imported->report.seed,
                                           std::move(imported->state), {{metadata, std::move(extra)}}},
                                          nullptr, std::move(profile)));
+    if (!imported->report.losses.empty()) {
+        // The world is complete without this list. It is for its operator.
+        const auto file = config.world / "import-losses.txt";
+        std::ofstream list(file, std::ios::binary);
+        for (const auto& loss : imported->report.losses) list << server::anvil::loss_text(loss) << '\n';
+        list.close();
+        imported->report.notes.push_back(list ? "Each change and omission is listed with its place in " + file.string()
+                                              : "Cannot write the list of changes to " + file.string());
+    }
     return std::move(imported->report);
 }
 } // namespace circuit::app

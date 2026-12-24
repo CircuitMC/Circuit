@@ -36,8 +36,8 @@ BlockState changed(BlockState block, std::string_view stage, unsigned power) {
 
 void click(RuleContext& ctx, BlockPos pos, BlockState state, bool active) {
     if (read(state).wet) return;
-    // Its pitch is one draw from the level random, when it wakes and when it
-    // comes to rest (sensor_sources).
+    // Either click takes its pitch from the level random (sensor_breaks and
+    // vine_hosts_more, both official servers).
     const auto pitch = .8f + .2f * ctx.random_float();
     ctx.record(TraceKind::sensor_click, pos, state.raw(), std::bit_cast<std::uint32_t>(pitch), active);
 }

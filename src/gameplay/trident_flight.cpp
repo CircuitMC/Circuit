@@ -14,6 +14,7 @@
 #include "precipitation.hpp"
 #include "projectile_contact.hpp"
 #include "trident_damage.hpp"
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/trident.hpp>
 #include <algorithm>

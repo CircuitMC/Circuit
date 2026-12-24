@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "command_echo.hpp"
 #include "command_error.hpp"
 #include "command_feedback.hpp"
 #include "../server/access_command.hpp"
 #include "../server/command_target.hpp"
+#include <algorithm>
 #include <chrono>
 #include <format>
 #include <set>
@@ -30,31 +32,46 @@ Tag feedback(const Reply& reply, bool modern) {
     return translated(reply.key, std::move(values));
 }
 
+// The English texts of the official server log.
 std::string console_text(const Reply& reply) {
-    const auto& key = reply.key;
-    const std::string name = reply.arguments.empty() ? "" : reply.arguments.front();
-    if (key == "commands.op.success") return "Made " + name + " a server operator";
-    if (key == "commands.deop.success") return "Made " + name + " no longer a server operator";
-    if (key == "commands.whitelist.add.success") return "Added " + name + " to the whitelist";
-    if (key == "commands.whitelist.remove.success") return "Removed " + name + " from the whitelist";
+    const std::string_view key = reply.key;
+    const auto text = [&](std::size_t i) { return i < reply.arguments.size() ? reply.arguments[i] : std::string{}; };
+    const auto count = reply.count.value_or(0);
+    if (key == "commands.op.success") return std::format("Made {} a server operator", text(0));
+    if (key == "commands.op.failed") return "Nothing changed. The player already is an operator";
+    if (key == "commands.deop.success") return std::format("Made {} no longer a server operator", text(0));
+    if (key == "commands.deop.failed") return "Nothing changed. The player is not an operator";
+    if (key == "commands.whitelist.add.success") return std::format("Added {} to the whitelist", text(0));
+    if (key == "commands.whitelist.add.failed") return "Player is already whitelisted";
+    if (key == "commands.whitelist.remove.success") return std::format("Removed {} from the whitelist", text(0));
+    if (key == "commands.whitelist.remove.failed") return "Player is not whitelisted";
     if (key == "commands.whitelist.none") return "There are no whitelisted players";
-    if (key == "commands.whitelist.list") return std::format("Whitelisted players ({}): {}", reply.count.value(), name);
-    if (key == "commands.whitelist.enabled") return "Turned on the whitelist";
-    if (key == "commands.whitelist.disabled") return "Turned off the whitelist";
+    if (key == "commands.whitelist.list") return std::format("There are {} whitelisted player(s): {}", count, text(0));
+    if (key == "commands.whitelist.enabled") return "Whitelist is now turned on";
+    if (key == "commands.whitelist.disabled") return "Whitelist is now turned off";
+    if (key == "commands.whitelist.alreadyOn") return "Whitelist is already turned on";
+    if (key == "commands.whitelist.alreadyOff") return "Whitelist is already turned off";
     if (key == "commands.whitelist.reloaded") return "Reloaded the whitelist";
-    if (key == "commands.kick.success") return "Kicked " + name + ": " + reply.arguments.at(1);
-    if (key == "commands.ban.success" || key == "commands.banip.success")
-        return "Banned " + name + ": " + reply.arguments.at(1);
-    if (key == "commands.pardon.success" || key == "commands.pardonip.success") return "Unbanned " + name;
+    if (key == "commands.kick.success") return std::format("Kicked {}: {}", text(0), text(1).empty() ? "Kicked by an operator" : text(1));
+    if (key == "commands.ban.success") return std::format("Banned {}: {}", text(0), text(1));
+    if (key == "commands.ban.failed") return "Nothing changed. The player is already banned";
+    if (key == "commands.banip.success") return std::format("Banned IP {}: {}", text(0), text(1));
+    if (key == "commands.banip.failed") return "Nothing changed. That IP is already banned";
+    if (key == "commands.banip.info") return std::format("This ban affects {} player(s): {}", count, text(0));
+    if (key == "commands.pardon.success") return std::format("Unbanned {}", text(0));
+    if (key == "commands.pardon.failed") return "Nothing changed. The player isn't banned";
+    if (key == "commands.pardonip.success") return std::format("Unbanned IP {}", text(0));
+    if (key == "commands.pardonip.failed") return "Nothing changed. That IP isn't banned";
     if (key == "commands.banlist.none") return "There are no bans";
-    if (key == "commands.banlist.list") return std::format("There are {} bans", reply.count.value());
-    if (key == "commands.banlist.entry") return name + " was banned by " + reply.arguments.at(1) + ": " + reply.arguments.at(2);
-    if (key == "commands.setidletimeout.success.disabled") return "Disabled the idle timeout";
-    if (key == "commands.setidletimeout.success") return std::format("Idle timeout: {} minutes", reply.count.value());
-    if (key == "commands.banip.info") return "Affected players: " + name;
-    if (key == "argument.player.unknown" || key == "argument.entity.notfound.player") return "No player was found";
+    if (key == "commands.banlist.list") return std::format("There are {} ban(s):", count);
+    if (key == "commands.banlist.entry") return std::format("{} was banned by {}: {}", text(0), text(1), text(2));
+    if (key == "commands.setidletimeout.success.disabled") return "The player idle timeout is now disabled";
+    if (key == "commands.setidletimeout.success") return std::format("The player idle timeout is now {} minute(s)", count);
+    if (key == "argument.player.unknown") return "That player does not exist";
+    if (key == "argument.entity.notfound.player") return "No player was found";
+    if (key == "commands.banip.invalid" || key == "commands.pardonip.invalid")
+        return key.contains("pardon") ? "Invalid IP address" : "Invalid IP address or unknown player";
     if (key == "commands.generic.failed") return "Could not update the access list";
-    if (key.ends_with(".failed") || key.contains(".already")) return "Nothing changed";
     return "Invalid command arguments";
 }
 } // namespace
@@ -63,6 +80,16 @@ std::uint8_t Sessions::permission(const Player& player) const {
     if (config_.allow_local_commands) return 4;
     if (!config_.access || (!player.verified && !config_.local_operators)) return 0;
     return config_.access->level(player.profile.uuid);
+}
+
+std::optional<contracts::SpawnGuard> Sessions::spawn_guard(const Player& player, const runtime::Engine& engine) const {
+    if (!config_.spawn_protection || player.dimension != contracts::DimensionId::overworld || !config_.access ||
+        config_.allow_local_commands) return std::nullopt;
+    const auto& operators = config_.access->entries().operators;
+    if (operators.empty() || (operators.contains(player.profile.uuid) && (player.verified || config_.local_operators))) return std::nullopt;
+    const auto& moved = engine.globals().world_spawn;
+    const auto center = moved ? moved->position : contracts::block_of(config_.spawn({}));
+    return contracts::SpawnGuard{center.x, center.z, config_.spawn_protection};
 }
 
 void Sessions::permission_update(const Player& player, net::Outbox& out, bool send_level) const {
@@ -125,19 +152,45 @@ void Sessions::admin_command(Player* sender, std::string_view text, net::Outbox&
         const auto& player = players_.at(id);
         if (before != permission(player)) permission_update(player, out, true);
     }
+    const auto rule = [&](std::string_view name) { return gameplay::game_rule_value(bundle_, game_rules_, name) != 0; };
+    const auto body_of = [&](const Reply& line) {
+        if (line.key != "commands.kick.success" || line.arguments.size() != 2) return feedback(line, modern);
+        // The official reply names the player as chat does.
+        const auto& name = line.arguments[0];
+        const auto player = std::ranges::find_if(players_, [&](const auto& p) { return p.second.profile.name == name; });
+        if (player == players_.end()) return feedback(line, modern);
+        auto values = Tag::list(TagType::compound);
+        values.push(display_name(player->second, modern));
+        auto reason = translated("multiplayer.disconnect.kicked");
+        if (!line.arguments[1].empty()) {
+            reason = Tag::compound();
+            reason.set("", Tag::string(line.arguments[1]));
+        }
+        values.push(std::move(reason));
+        return translated(line.key, std::move(values));
+    };
     for (const auto& line : result.replies) {
-        if (!sender) config_.console_reply(console_text(line));
-        else {
-            auto body = feedback(line, modern);
+        const bool shared = !line.error && broadcast_reply(line.key);
+        if (sender) {
+            auto body = body_of(line);
             if (line.error) body = red_line(std::move(body));
             out.send(sender->id, wire_.system_chat(body));
+            if (shared && config_.console_reply && rule("logAdminCommands"))
+                config_.console_reply(std::format("[{}: {}]", sender->profile.name, console_text(line)));
+            continue;
         }
+        config_.console_reply(console_text(line));
+        if (!shared || !config_.broadcast_console || !rule("sendCommandFeedback")) continue;
+        const auto told = wire_.system_chat(operator_line(Tag::string("Server"), body_of(line)));
+        for (const auto& [id, player] : players_)
+            if (current_roster(player) && permission(player) >= 1) out.send(id, told);
     }
     std::set<net::ConnId> closing;
     for (const auto player : result.disconnect) {
         const auto it = online_.find(player);
         if (it != online_.end()) closing.insert(it->second);
     }
+    if (!result.warning.empty() && config_.console_reply) config_.console_reply(result.warning);
     if (result.recheck_whitelist && config_.enforce_whitelist) {
         for (const auto& [uuid, id] : online_) if (!config_.access->listed(uuid)) closing.insert(id);
     }

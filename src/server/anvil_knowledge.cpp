@@ -86,7 +86,21 @@ std::string timestamp(std::int64_t ms) {
 }
 
 using Completion = std::map<std::string, bool>;
-bool read_advancements(KnowledgeData& data, Completion& done, std::string_view text, std::int32_t version) {
+bool read_advancement(std::map<std::string, std::int64_t>& entries, const Json& record) {
+    if (record.kind() != Json::Kind::object || record.members().size() != 2) return false;
+    const auto* criteria = record.find("criteria");
+    const auto* flag = record.find("done");
+    if (!criteria || criteria->kind() != Json::Kind::object || criteria->members().empty() ||
+        !flag || flag->kind() != Json::Kind::boolean) return false;
+    for (const auto& [key, value] : criteria->members()) {
+        if (value.kind() != Json::Kind::string) return false;
+        const auto ms = date(value.as_string());
+        if (!ms || !entries.emplace(key, *ms).second) return false;
+    }
+    return true;
+}
+
+bool read_advancements(KnowledgeData& data, Completion& done, std::string_view text, std::int32_t version, const Omitted& omitted) {
     const auto root = Json::parse(text, 4);
     if (!root || root->kind() != Json::Kind::object || root->members().size() > Knowledge::max_entries + 1) return false;
     bool seen_version = false;
@@ -97,19 +111,15 @@ bool read_advancements(KnowledgeData& data, Completion& done, std::string_view t
             seen_version = true;
             continue;
         }
-        if (record.kind() != Json::Kind::object || record.members().size() != 2) return false;
-        const auto* criteria = record.find("criteria");
-        const auto* flag = record.find("done");
-        if (!criteria || criteria->kind() != Json::Kind::object || criteria->members().empty() ||
-            criteria->members().size() > remaining || !flag || flag->kind() != Json::Kind::boolean ||
-            !done.emplace(name, flag->as_bool()).second) return false;
-        remaining -= criteria->members().size();
-        auto& entries = data.advancements[name];
-        for (const auto& [key, value] : criteria->members()) {
-            if (value.kind() != Json::Kind::string) return false;
-            const auto ms = date(value.as_string());
-            if (!ms || !entries.emplace(key, *ms).second) return false;
+        std::map<std::string, std::int64_t> entries;
+        if (!read_advancement(entries, record)) {
+            if (!omitted) return false;
+            omitted(name, "malformed");
+            continue;
         }
+        if (entries.size() > remaining || !done.emplace(name, record.find("done")->as_bool()).second) return false;
+        remaining -= entries.size();
+        data.advancements.emplace(name, std::move(entries));
     }
     return seen_version;
 }
@@ -129,13 +139,52 @@ std::expected<Completion, std::string> completion(const Knowledge& journal, cons
 
 std::expected<void, std::string>
 read_progress(gameplay::PlayerInventory& inventory, const Tag* recipes, std::optional<std::string_view> advancements,
-              const contracts::VersionBundle& bundle, const PlayerFiles& options) {
+              const contracts::VersionBundle& bundle, const PlayerFiles& options, const Omitted& omitted) {
     KnowledgeData data;
     Completion saved;
     if (recipes && !read_recipes(data, *recipes)) return std::unexpected("malformed player recipeBook");
     if (advancements && (advancements->size() > options.max_file_bytes ||
-                         !read_advancements(data, saved, *advancements, bundle.data_version)))
-        return std::unexpected("malformed, oversized or incompatible player advancements");
+                         !read_advancements(data, saved, *advancements, bundle.data_version, omitted))) {
+        constexpr auto why = "malformed, oversized or incompatible player advancements";
+        if (!omitted) return std::unexpected(why);
+        omitted({}, why);
+        data.advancements.clear();
+        saved.clear();
+    }
+    if (omitted && !data.advancements.empty() && !options.book) {
+        omitted({}, "advancement definitions are required for player progress");
+        data.advancements.clear();
+        saved.clear();
+    }
+    if (omitted && !data.advancements.empty()) {
+        // What the game no longer has goes alone, as on the official servers.
+        // The mark of a finished advancement follows from its criteria.
+        std::erase_if(data.advancements, [&](const auto& entry) {
+            KnowledgeData alone;
+            alone.advancements.insert(entry);
+            if (Knowledge::make(std::move(alone))) return false;
+            omitted(entry.first, "malformed");
+            saved.erase(entry.first);
+            return true;
+        });
+        if (auto known = Knowledge::make(data)) {
+            const auto state = restore_book(*options.book, *known);
+            for (const auto& [name, criteria] : state.unavailable.advancements) {
+                auto& kept = data.advancements.at(name);
+                for (const auto& [criterion, _] : criteria) kept.erase(criterion);
+                if (kept.empty()) {
+                    omitted(name, "unknown");
+                    data.advancements.erase(name);
+                    saved.erase(name);
+                } else for (const auto& [criterion, _] : criteria) omitted(name, "unknown criterion " + criterion);
+            }
+            for (auto& [name, done] : saved) {
+                const bool complete = state.done.contains(options.book->advancement_ids.at(name));
+                if (done != complete) omitted(name, complete ? "all criteria met; read as done" : "criteria missing; read as not done");
+                done = complete;
+            }
+        }
+    }
     auto journal = Knowledge::make(std::move(data));
     if (!journal) return std::unexpected("invalid or oversized player progress");
     const auto flags = completion(*journal, options);

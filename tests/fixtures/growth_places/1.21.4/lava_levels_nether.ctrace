@@ -1,0 +1,5102 @@
+circuit-trace 2
+title Lava spreading and receding in minecraft:the_nether, watched by commands on an unmodified server
+game-version 1.21.4
+source controlled_experiment
+harness none
+mechanisms lava scheduled_ticks
+dimension minecraft:the_nether
+area 0 199 0 31 207 34
+ticks 420
+changes none
+entities none
+rng none
+gamerule randomTickSpeed 0
+
+at 0 set 0 200 0 minecraft:stone
+at 0 set 0 200 1 minecraft:stone
+at 0 set 0 200 2 minecraft:stone
+at 0 set 0 200 3 minecraft:stone
+at 0 set 0 200 4 minecraft:stone
+at 0 set 0 200 5 minecraft:stone
+at 0 set 0 200 6 minecraft:stone
+at 0 set 0 200 7 minecraft:stone
+at 0 set 0 200 8 minecraft:stone
+at 0 set 0 200 9 minecraft:stone
+at 0 set 0 200 10 minecraft:stone
+at 0 set 0 200 11 minecraft:stone
+at 0 set 0 200 12 minecraft:stone
+at 0 set 0 200 13 minecraft:stone
+at 0 set 0 200 14 minecraft:stone
+at 0 set 0 200 15 minecraft:stone
+at 0 set 0 200 16 minecraft:stone
+at 0 set 0 200 17 minecraft:stone
+at 0 set 0 200 18 minecraft:stone
+at 0 set 0 200 19 minecraft:stone
+at 0 set 0 200 20 minecraft:stone
+at 0 set 0 200 21 minecraft:stone
+at 0 set 0 200 22 minecraft:stone
+at 0 set 0 200 23 minecraft:stone
+at 0 set 0 200 24 minecraft:stone
+at 0 set 0 200 25 minecraft:stone
+at 0 set 0 200 26 minecraft:stone
+at 0 set 0 200 27 minecraft:stone
+at 0 set 0 200 28 minecraft:stone
+at 0 set 0 200 29 minecraft:stone
+at 0 set 0 200 30 minecraft:stone
+at 0 set 0 200 31 minecraft:stone
+at 0 set 0 200 32 minecraft:stone
+at 0 set 0 200 33 minecraft:stone
+at 0 set 0 200 34 minecraft:stone
+at 0 set 0 201 0 minecraft:stone
+at 0 set 0 201 1 minecraft:stone
+at 0 set 0 201 2 minecraft:stone
+at 0 set 1 200 0 minecraft:stone
+at 0 set 1 200 1 minecraft:stone
+at 0 set 1 200 2 minecraft:stone
+at 0 set 1 200 3 minecraft:stone
+at 0 set 1 200 4 minecraft:stone
+at 0 set 1 200 5 minecraft:stone
+at 0 set 1 200 6 minecraft:stone
+at 0 set 1 200 7 minecraft:stone
+at 0 set 1 200 8 minecraft:stone
+at 0 set 1 200 9 minecraft:stone
+at 0 set 1 200 10 minecraft:stone
+at 0 set 1 200 11 minecraft:stone
+at 0 set 1 200 12 minecraft:stone
+at 0 set 1 200 13 minecraft:stone
+at 0 set 1 200 14 minecraft:stone
+at 0 set 1 200 15 minecraft:stone
+at 0 set 1 200 16 minecraft:stone
+at 0 set 1 200 17 minecraft:stone
+at 0 set 1 200 18 minecraft:stone
+at 0 set 1 200 19 minecraft:stone
+at 0 set 1 200 20 minecraft:stone
+at 0 set 1 200 21 minecraft:stone
+at 0 set 1 200 22 minecraft:stone
+at 0 set 1 200 23 minecraft:stone
+at 0 set 1 200 24 minecraft:stone
+at 0 set 1 200 25 minecraft:stone
+at 0 set 1 200 26 minecraft:stone
+at 0 set 1 200 27 minecraft:stone
+at 0 set 1 200 28 minecraft:stone
+at 0 set 1 200 29 minecraft:stone
+at 0 set 1 200 30 minecraft:stone
+at 0 set 1 200 31 minecraft:stone
+at 0 set 1 200 32 minecraft:stone
+at 0 set 1 200 33 minecraft:stone
+at 0 set 1 200 34 minecraft:stone
+at 0 set 1 201 0 minecraft:stone
+at 0 set 1 201 2 minecraft:stone
+at 0 set 2 200 0 minecraft:stone
+at 0 set 2 200 1 minecraft:stone
+at 0 set 2 200 2 minecraft:stone
+at 0 set 2 200 3 minecraft:stone
+at 0 set 2 200 4 minecraft:stone
+at 0 set 2 200 5 minecraft:stone
+at 0 set 2 200 6 minecraft:stone
+at 0 set 2 200 7 minecraft:stone
+at 0 set 2 200 8 minecraft:stone
+at 0 set 2 200 9 minecraft:stone
+at 0 set 2 200 10 minecraft:stone
+at 0 set 2 200 11 minecraft:stone
+at 0 set 2 200 12 minecraft:stone
+at 0 set 2 200 13 minecraft:stone
+at 0 set 2 200 14 minecraft:stone
+at 0 set 2 200 15 minecraft:stone
+at 0 set 2 200 16 minecraft:stone
+at 0 set 2 200 17 minecraft:stone
+at 0 set 2 200 18 minecraft:stone
+at 0 set 2 200 19 minecraft:stone
+at 0 set 2 200 20 minecraft:stone
+at 0 set 2 200 21 minecraft:stone
+at 0 set 2 200 22 minecraft:stone
+at 0 set 2 200 23 minecraft:stone
+at 0 set 2 200 24 minecraft:stone
+at 0 set 2 200 25 minecraft:stone
+at 0 set 2 200 26 minecraft:stone
+at 0 set 2 200 27 minecraft:stone
+at 0 set 2 200 28 minecraft:stone
+at 0 set 2 200 29 minecraft:stone
+at 0 set 2 200 30 minecraft:stone
+at 0 set 2 200 31 minecraft:stone
+at 0 set 2 200 32 minecraft:stone
+at 0 set 2 200 33 minecraft:stone
+at 0 set 2 200 34 minecraft:stone
+at 0 set 2 201 0 minecraft:stone
+at 0 set 2 201 2 minecraft:stone
+at 0 set 3 200 0 minecraft:stone
+at 0 set 3 200 1 minecraft:stone
+at 0 set 3 200 2 minecraft:stone
+at 0 set 3 200 3 minecraft:stone
+at 0 set 3 200 4 minecraft:stone
+at 0 set 3 200 5 minecraft:stone
+at 0 set 3 200 6 minecraft:stone
+at 0 set 3 200 7 minecraft:stone
+at 0 set 3 200 8 minecraft:stone
+at 0 set 3 200 9 minecraft:stone
+at 0 set 3 200 10 minecraft:stone
+at 0 set 3 200 11 minecraft:stone
+at 0 set 3 200 12 minecraft:stone
+at 0 set 3 200 13 minecraft:stone
+at 0 set 3 200 14 minecraft:stone
+at 0 set 3 200 15 minecraft:stone
+at 0 set 3 200 16 minecraft:stone
+at 0 set 3 200 17 minecraft:stone
+at 0 set 3 200 18 minecraft:stone
+at 0 set 3 200 19 minecraft:stone
+at 0 set 3 200 20 minecraft:stone
+at 0 set 3 200 21 minecraft:stone
+at 0 set 3 200 22 minecraft:stone
+at 0 set 3 200 23 minecraft:stone
+at 0 set 3 200 24 minecraft:stone
+at 0 set 3 200 25 minecraft:stone
+at 0 set 3 200 26 minecraft:stone
+at 0 set 3 200 27 minecraft:stone
+at 0 set 3 200 28 minecraft:stone
+at 0 set 3 200 29 minecraft:stone
+at 0 set 3 200 30 minecraft:stone
+at 0 set 3 200 31 minecraft:stone
+at 0 set 3 200 32 minecraft:stone
+at 0 set 3 200 33 minecraft:stone
+at 0 set 3 200 34 minecraft:stone
+at 0 set 3 201 0 minecraft:stone
+at 0 set 3 201 2 minecraft:stone
+at 0 set 4 200 0 minecraft:stone
+at 0 set 4 200 1 minecraft:stone
+at 0 set 4 200 2 minecraft:stone
+at 0 set 4 200 3 minecraft:stone
+at 0 set 4 200 4 minecraft:stone
+at 0 set 4 200 5 minecraft:stone
+at 0 set 4 200 6 minecraft:stone
+at 0 set 4 200 7 minecraft:stone
+at 0 set 4 200 8 minecraft:stone
+at 0 set 4 200 9 minecraft:stone
+at 0 set 4 200 10 minecraft:stone
+at 0 set 4 200 11 minecraft:stone
+at 0 set 4 200 12 minecraft:stone
+at 0 set 4 200 13 minecraft:stone
+at 0 set 4 200 14 minecraft:stone
+at 0 set 4 200 15 minecraft:stone
+at 0 set 4 200 16 minecraft:stone
+at 0 set 4 200 17 minecraft:stone
+at 0 set 4 200 18 minecraft:stone
+at 0 set 4 200 19 minecraft:stone
+at 0 set 4 200 20 minecraft:stone
+at 0 set 4 200 21 minecraft:stone
+at 0 set 4 200 22 minecraft:stone
+at 0 set 4 200 23 minecraft:stone
+at 0 set 4 200 24 minecraft:stone
+at 0 set 4 200 25 minecraft:stone
+at 0 set 4 200 26 minecraft:stone
+at 0 set 4 200 27 minecraft:stone
+at 0 set 4 200 28 minecraft:stone
+at 0 set 4 200 29 minecraft:stone
+at 0 set 4 200 30 minecraft:stone
+at 0 set 4 200 31 minecraft:stone
+at 0 set 4 200 32 minecraft:stone
+at 0 set 4 200 33 minecraft:stone
+at 0 set 4 200 34 minecraft:stone
+at 0 set 4 201 0 minecraft:stone
+at 0 set 4 201 2 minecraft:stone
+at 0 set 5 200 0 minecraft:stone
+at 0 set 5 200 1 minecraft:stone
+at 0 set 5 200 2 minecraft:stone
+at 0 set 5 200 3 minecraft:stone
+at 0 set 5 200 4 minecraft:stone
+at 0 set 5 200 5 minecraft:stone
+at 0 set 5 200 6 minecraft:stone
+at 0 set 5 200 7 minecraft:stone
+at 0 set 5 200 8 minecraft:stone
+at 0 set 5 200 9 minecraft:stone
+at 0 set 5 200 10 minecraft:stone
+at 0 set 5 200 11 minecraft:stone
+at 0 set 5 200 12 minecraft:stone
+at 0 set 5 200 13 minecraft:stone
+at 0 set 5 200 14 minecraft:stone
+at 0 set 5 200 15 minecraft:stone
+at 0 set 5 200 16 minecraft:stone
+at 0 set 5 200 17 minecraft:stone
+at 0 set 5 200 18 minecraft:stone
+at 0 set 5 200 19 minecraft:stone
+at 0 set 5 200 20 minecraft:stone
+at 0 set 5 200 21 minecraft:stone
+at 0 set 5 200 22 minecraft:stone
+at 0 set 5 200 23 minecraft:stone
+at 0 set 5 200 24 minecraft:stone
+at 0 set 5 200 25 minecraft:stone
+at 0 set 5 200 26 minecraft:stone
+at 0 set 5 200 27 minecraft:stone
+at 0 set 5 200 28 minecraft:stone
+at 0 set 5 200 29 minecraft:stone
+at 0 set 5 200 30 minecraft:stone
+at 0 set 5 200 31 minecraft:stone
+at 0 set 5 200 32 minecraft:stone
+at 0 set 5 200 33 minecraft:stone
+at 0 set 5 200 34 minecraft:stone
+at 0 set 5 201 0 minecraft:stone
+at 0 set 5 201 2 minecraft:stone
+at 0 set 6 200 0 minecraft:stone
+at 0 set 6 200 1 minecraft:stone
+at 0 set 6 200 2 minecraft:stone
+at 0 set 6 200 3 minecraft:stone
+at 0 set 6 200 4 minecraft:stone
+at 0 set 6 200 5 minecraft:stone
+at 0 set 6 200 6 minecraft:stone
+at 0 set 6 200 7 minecraft:stone
+at 0 set 6 200 8 minecraft:stone
+at 0 set 6 200 9 minecraft:stone
+at 0 set 6 200 10 minecraft:stone
+at 0 set 6 200 11 minecraft:stone
+at 0 set 6 200 12 minecraft:stone
+at 0 set 6 200 13 minecraft:stone
+at 0 set 6 200 14 minecraft:stone
+at 0 set 6 200 15 minecraft:stone
+at 0 set 6 200 16 minecraft:stone
+at 0 set 6 200 17 minecraft:stone
+at 0 set 6 200 18 minecraft:stone
+at 0 set 6 200 19 minecraft:stone
+at 0 set 6 200 20 minecraft:stone
+at 0 set 6 200 21 minecraft:stone
+at 0 set 6 200 22 minecraft:stone
+at 0 set 6 200 23 minecraft:stone
+at 0 set 6 200 24 minecraft:stone
+at 0 set 6 200 25 minecraft:stone
+at 0 set 6 200 26 minecraft:stone
+at 0 set 6 200 27 minecraft:stone
+at 0 set 6 200 28 minecraft:stone
+at 0 set 6 200 29 minecraft:stone
+at 0 set 6 200 30 minecraft:stone
+at 0 set 6 200 31 minecraft:stone
+at 0 set 6 200 32 minecraft:stone
+at 0 set 6 200 33 minecraft:stone
+at 0 set 6 200 34 minecraft:stone
+at 0 set 6 201 0 minecraft:stone
+at 0 set 6 201 2 minecraft:stone
+at 0 set 7 200 0 minecraft:stone
+at 0 set 7 200 1 minecraft:stone
+at 0 set 7 200 2 minecraft:stone
+at 0 set 7 200 3 minecraft:stone
+at 0 set 7 200 4 minecraft:stone
+at 0 set 7 200 5 minecraft:stone
+at 0 set 7 200 6 minecraft:stone
+at 0 set 7 200 7 minecraft:stone
+at 0 set 7 200 8 minecraft:stone
+at 0 set 7 200 9 minecraft:stone
+at 0 set 7 200 10 minecraft:stone
+at 0 set 7 200 11 minecraft:stone
+at 0 set 7 200 12 minecraft:stone
+at 0 set 7 200 13 minecraft:stone
+at 0 set 7 200 14 minecraft:stone
+at 0 set 7 200 15 minecraft:stone
+at 0 set 7 200 16 minecraft:stone
+at 0 set 7 200 17 minecraft:stone
+at 0 set 7 200 18 minecraft:stone
+at 0 set 7 200 19 minecraft:stone
+at 0 set 7 200 20 minecraft:stone
+at 0 set 7 200 21 minecraft:stone
+at 0 set 7 200 22 minecraft:stone
+at 0 set 7 200 23 minecraft:stone
+at 0 set 7 200 24 minecraft:stone
+at 0 set 7 200 25 minecraft:stone
+at 0 set 7 200 26 minecraft:stone
+at 0 set 7 200 27 minecraft:stone
+at 0 set 7 200 28 minecraft:stone
+at 0 set 7 200 29 minecraft:stone
+at 0 set 7 200 30 minecraft:stone
+at 0 set 7 200 31 minecraft:stone
+at 0 set 7 200 32 minecraft:stone
+at 0 set 7 200 33 minecraft:stone
+at 0 set 7 200 34 minecraft:stone
+at 0 set 7 201 0 minecraft:stone
+at 0 set 7 201 2 minecraft:stone
+at 0 set 8 200 0 minecraft:stone
+at 0 set 8 200 1 minecraft:stone
+at 0 set 8 200 2 minecraft:stone
+at 0 set 8 200 3 minecraft:stone
+at 0 set 8 200 4 minecraft:stone
+at 0 set 8 200 5 minecraft:stone
+at 0 set 8 200 6 minecraft:stone
+at 0 set 8 200 7 minecraft:stone
+at 0 set 8 200 8 minecraft:stone
+at 0 set 8 200 9 minecraft:stone
+at 0 set 8 200 10 minecraft:stone
+at 0 set 8 200 11 minecraft:stone
+at 0 set 8 200 12 minecraft:stone
+at 0 set 8 200 13 minecraft:stone
+at 0 set 8 200 14 minecraft:stone
+at 0 set 8 200 15 minecraft:stone
+at 0 set 8 200 16 minecraft:stone
+at 0 set 8 200 17 minecraft:stone
+at 0 set 8 200 18 minecraft:stone
+at 0 set 8 200 19 minecraft:stone
+at 0 set 8 200 20 minecraft:stone
+at 0 set 8 200 21 minecraft:stone
+at 0 set 8 200 22 minecraft:stone
+at 0 set 8 200 23 minecraft:stone
+at 0 set 8 200 24 minecraft:stone
+at 0 set 8 200 25 minecraft:stone
+at 0 set 8 200 26 minecraft:stone
+at 0 set 8 200 27 minecraft:stone
+at 0 set 8 200 28 minecraft:stone
+at 0 set 8 200 29 minecraft:stone
+at 0 set 8 200 30 minecraft:stone
+at 0 set 8 200 31 minecraft:stone
+at 0 set 8 200 32 minecraft:stone
+at 0 set 8 200 33 minecraft:stone
+at 0 set 8 200 34 minecraft:stone
+at 0 set 8 201 0 minecraft:stone
+at 0 set 8 201 2 minecraft:stone
+at 0 set 8 205 25 minecraft:stone
+at 0 set 9 200 0 minecraft:stone
+at 0 set 9 200 1 minecraft:stone
+at 0 set 9 200 2 minecraft:stone
+at 0 set 9 200 3 minecraft:stone
+at 0 set 9 200 4 minecraft:stone
+at 0 set 9 200 5 minecraft:stone
+at 0 set 9 200 6 minecraft:stone
+at 0 set 9 200 7 minecraft:stone
+at 0 set 9 200 8 minecraft:stone
+at 0 set 9 200 9 minecraft:stone
+at 0 set 9 200 10 minecraft:stone
+at 0 set 9 200 11 minecraft:stone
+at 0 set 9 200 12 minecraft:stone
+at 0 set 9 200 13 minecraft:stone
+at 0 set 9 200 14 minecraft:stone
+at 0 set 9 200 15 minecraft:stone
+at 0 set 9 200 16 minecraft:stone
+at 0 set 9 200 17 minecraft:stone
+at 0 set 9 200 18 minecraft:stone
+at 0 set 9 200 19 minecraft:stone
+at 0 set 9 200 20 minecraft:stone
+at 0 set 9 200 21 minecraft:stone
+at 0 set 9 200 22 minecraft:stone
+at 0 set 9 200 23 minecraft:stone
+at 0 set 9 200 24 minecraft:stone
+at 0 set 9 200 25 minecraft:stone
+at 0 set 9 200 26 minecraft:stone
+at 0 set 9 200 27 minecraft:stone
+at 0 set 9 200 28 minecraft:stone
+at 0 set 9 200 29 minecraft:stone
+at 0 set 9 200 30 minecraft:stone
+at 0 set 9 200 31 minecraft:stone
+at 0 set 9 200 32 minecraft:stone
+at 0 set 9 200 33 minecraft:stone
+at 0 set 9 200 34 minecraft:stone
+at 0 set 9 201 0 minecraft:stone
+at 0 set 9 201 2 minecraft:stone
+at 0 set 10 200 0 minecraft:stone
+at 0 set 10 200 1 minecraft:stone
+at 0 set 10 200 2 minecraft:stone
+at 0 set 10 200 3 minecraft:stone
+at 0 set 10 200 4 minecraft:stone
+at 0 set 10 200 5 minecraft:stone
+at 0 set 10 200 6 minecraft:stone
+at 0 set 10 200 7 minecraft:stone
+at 0 set 10 200 8 minecraft:stone
+at 0 set 10 200 9 minecraft:stone
+at 0 set 10 200 10 minecraft:stone
+at 0 set 10 200 11 minecraft:stone
+at 0 set 10 200 12 minecraft:stone
+at 0 set 10 200 13 minecraft:stone
+at 0 set 10 200 14 minecraft:stone
+at 0 set 10 200 15 minecraft:stone
+at 0 set 10 200 16 minecraft:stone
+at 0 set 10 200 17 minecraft:stone
+at 0 set 10 200 18 minecraft:stone
+at 0 set 10 200 19 minecraft:stone
+at 0 set 10 200 20 minecraft:stone
+at 0 set 10 200 21 minecraft:stone
+at 0 set 10 200 22 minecraft:stone
+at 0 set 10 200 23 minecraft:stone
+at 0 set 10 200 24 minecraft:stone
+at 0 set 10 200 25 minecraft:stone
+at 0 set 10 200 26 minecraft:stone
+at 0 set 10 200 27 minecraft:stone
+at 0 set 10 200 28 minecraft:stone
+at 0 set 10 200 29 minecraft:stone
+at 0 set 10 200 30 minecraft:stone
+at 0 set 10 200 31 minecraft:stone
+at 0 set 10 200 32 minecraft:stone
+at 0 set 10 200 33 minecraft:stone
+at 0 set 10 200 34 minecraft:stone
+at 0 set 10 201 0 minecraft:stone
+at 0 set 10 201 2 minecraft:stone
+at 0 set 11 200 0 minecraft:stone
+at 0 set 11 200 1 minecraft:stone
+at 0 set 11 200 2 minecraft:stone
+at 0 set 11 200 3 minecraft:stone
+at 0 set 11 200 4 minecraft:stone
+at 0 set 11 200 5 minecraft:stone
+at 0 set 11 200 6 minecraft:stone
+at 0 set 11 200 7 minecraft:stone
+at 0 set 11 200 8 minecraft:stone
+at 0 set 11 200 9 minecraft:stone
+at 0 set 11 200 10 minecraft:stone
+at 0 set 11 200 11 minecraft:stone
+at 0 set 11 200 12 minecraft:stone
+at 0 set 11 200 13 minecraft:stone
+at 0 set 11 200 14 minecraft:stone
+at 0 set 11 200 15 minecraft:stone
+at 0 set 11 200 16 minecraft:stone
+at 0 set 11 200 17 minecraft:stone
+at 0 set 11 200 18 minecraft:stone
+at 0 set 11 200 19 minecraft:stone
+at 0 set 11 200 20 minecraft:stone
+at 0 set 11 200 21 minecraft:stone
+at 0 set 11 200 22 minecraft:stone
+at 0 set 11 200 23 minecraft:stone
+at 0 set 11 200 24 minecraft:stone
+at 0 set 11 200 25 minecraft:stone
+at 0 set 11 200 26 minecraft:stone
+at 0 set 11 200 27 minecraft:stone
+at 0 set 11 200 28 minecraft:stone
+at 0 set 11 200 29 minecraft:stone
+at 0 set 11 200 30 minecraft:stone
+at 0 set 11 200 31 minecraft:stone
+at 0 set 11 200 32 minecraft:stone
+at 0 set 11 200 33 minecraft:stone
+at 0 set 11 200 34 minecraft:stone
+at 0 set 11 201 0 minecraft:stone
+at 0 set 11 201 2 minecraft:stone
+at 0 set 12 200 0 minecraft:stone
+at 0 set 12 200 1 minecraft:stone
+at 0 set 12 200 2 minecraft:stone
+at 0 set 12 200 3 minecraft:stone
+at 0 set 12 200 4 minecraft:stone
+at 0 set 12 200 5 minecraft:stone
+at 0 set 12 200 6 minecraft:stone
+at 0 set 12 200 7 minecraft:stone
+at 0 set 12 200 8 minecraft:stone
+at 0 set 12 200 9 minecraft:stone
+at 0 set 12 200 10 minecraft:stone
+at 0 set 12 200 11 minecraft:stone
+at 0 set 12 200 12 minecraft:stone
+at 0 set 12 200 13 minecraft:stone
+at 0 set 12 200 14 minecraft:stone
+at 0 set 12 200 15 minecraft:stone
+at 0 set 12 200 16 minecraft:stone
+at 0 set 12 200 17 minecraft:stone
+at 0 set 12 200 18 minecraft:stone
+at 0 set 12 200 19 minecraft:stone
+at 0 set 12 200 20 minecraft:stone
+at 0 set 12 200 21 minecraft:stone
+at 0 set 12 200 22 minecraft:stone
+at 0 set 12 200 23 minecraft:stone
+at 0 set 12 200 24 minecraft:stone
+at 0 set 12 200 25 minecraft:stone
+at 0 set 12 200 26 minecraft:stone
+at 0 set 12 200 27 minecraft:stone
+at 0 set 12 200 28 minecraft:stone
+at 0 set 12 200 29 minecraft:stone
+at 0 set 12 200 30 minecraft:stone
+at 0 set 12 200 31 minecraft:stone
+at 0 set 12 200 32 minecraft:stone
+at 0 set 12 200 33 minecraft:stone
+at 0 set 12 200 34 minecraft:stone
+at 0 set 12 201 0 minecraft:stone
+at 0 set 12 201 2 minecraft:stone
+at 0 set 13 200 0 minecraft:stone
+at 0 set 13 200 1 minecraft:stone
+at 0 set 13 200 2 minecraft:stone
+at 0 set 13 200 3 minecraft:stone
+at 0 set 13 200 4 minecraft:stone
+at 0 set 13 200 5 minecraft:stone
+at 0 set 13 200 6 minecraft:stone
+at 0 set 13 200 7 minecraft:stone
+at 0 set 13 200 8 minecraft:stone
+at 0 set 13 200 9 minecraft:stone
+at 0 set 13 200 10 minecraft:stone
+at 0 set 13 200 11 minecraft:stone
+at 0 set 13 200 12 minecraft:stone
+at 0 set 13 200 13 minecraft:stone
+at 0 set 13 200 14 minecraft:stone
+at 0 set 13 200 15 minecraft:stone
+at 0 set 13 200 16 minecraft:stone
+at 0 set 13 200 17 minecraft:stone
+at 0 set 13 200 18 minecraft:stone
+at 0 set 13 200 19 minecraft:stone
+at 0 set 13 200 20 minecraft:stone
+at 0 set 13 200 21 minecraft:stone
+at 0 set 13 200 22 minecraft:stone
+at 0 set 13 200 23 minecraft:stone
+at 0 set 13 200 24 minecraft:stone
+at 0 set 13 200 25 minecraft:stone
+at 0 set 13 200 26 minecraft:stone
+at 0 set 13 200 27 minecraft:stone
+at 0 set 13 200 28 minecraft:stone
+at 0 set 13 200 29 minecraft:stone
+at 0 set 13 200 30 minecraft:stone
+at 0 set 13 200 31 minecraft:stone
+at 0 set 13 200 32 minecraft:stone
+at 0 set 13 200 33 minecraft:stone
+at 0 set 13 200 34 minecraft:stone
+at 0 set 13 201 0 minecraft:stone
+at 0 set 13 201 2 minecraft:stone
+at 0 set 14 200 0 minecraft:stone
+at 0 set 14 200 1 minecraft:stone
+at 0 set 14 200 2 minecraft:stone
+at 0 set 14 200 3 minecraft:stone
+at 0 set 14 200 4 minecraft:stone
+at 0 set 14 200 5 minecraft:stone
+at 0 set 14 200 6 minecraft:stone
+at 0 set 14 200 7 minecraft:stone
+at 0 set 14 200 8 minecraft:stone
+at 0 set 14 200 9 minecraft:stone
+at 0 set 14 200 10 minecraft:stone
+at 0 set 14 200 11 minecraft:stone
+at 0 set 14 200 12 minecraft:stone
+at 0 set 14 200 13 minecraft:stone
+at 0 set 14 200 14 minecraft:stone
+at 0 set 14 200 15 minecraft:stone
+at 0 set 14 200 16 minecraft:stone
+at 0 set 14 200 17 minecraft:stone
+at 0 set 14 200 18 minecraft:stone
+at 0 set 14 200 19 minecraft:stone
+at 0 set 14 200 20 minecraft:stone
+at 0 set 14 200 21 minecraft:stone
+at 0 set 14 200 22 minecraft:stone
+at 0 set 14 200 23 minecraft:stone
+at 0 set 14 200 24 minecraft:stone
+at 0 set 14 200 25 minecraft:stone
+at 0 set 14 200 26 minecraft:stone
+at 0 set 14 200 27 minecraft:stone
+at 0 set 14 200 28 minecraft:stone
+at 0 set 14 200 29 minecraft:stone
+at 0 set 14 200 30 minecraft:stone
+at 0 set 14 200 31 minecraft:stone
+at 0 set 14 200 32 minecraft:stone
+at 0 set 14 200 33 minecraft:stone
+at 0 set 14 200 34 minecraft:stone
+at 0 set 14 201 0 minecraft:stone
+at 0 set 14 201 2 minecraft:stone
+at 0 set 15 200 0 minecraft:stone
+at 0 set 15 200 1 minecraft:stone
+at 0 set 15 200 2 minecraft:stone
+at 0 set 15 200 3 minecraft:stone
+at 0 set 15 200 4 minecraft:stone
+at 0 set 15 200 5 minecraft:stone
+at 0 set 15 200 6 minecraft:stone
+at 0 set 15 200 7 minecraft:stone
+at 0 set 15 200 8 minecraft:stone
+at 0 set 15 200 9 minecraft:stone
+at 0 set 15 200 10 minecraft:stone
+at 0 set 15 200 11 minecraft:stone
+at 0 set 15 200 12 minecraft:stone
+at 0 set 15 200 13 minecraft:stone
+at 0 set 15 200 14 minecraft:stone
+at 0 set 15 200 15 minecraft:stone
+at 0 set 15 200 16 minecraft:stone
+at 0 set 15 200 17 minecraft:stone
+at 0 set 15 200 18 minecraft:stone
+at 0 set 15 200 19 minecraft:stone
+at 0 set 15 200 20 minecraft:stone
+at 0 set 15 200 21 minecraft:stone
+at 0 set 15 200 22 minecraft:stone
+at 0 set 15 200 23 minecraft:stone
+at 0 set 15 200 24 minecraft:stone
+at 0 set 15 200 25 minecraft:stone
+at 0 set 15 200 26 minecraft:stone
+at 0 set 15 200 27 minecraft:stone
+at 0 set 15 200 28 minecraft:stone
+at 0 set 15 200 29 minecraft:stone
+at 0 set 15 200 30 minecraft:stone
+at 0 set 15 200 31 minecraft:stone
+at 0 set 15 200 32 minecraft:stone
+at 0 set 15 200 33 minecraft:stone
+at 0 set 15 200 34 minecraft:stone
+at 0 set 15 201 0 minecraft:stone
+at 0 set 15 201 1 minecraft:stone
+at 0 set 15 201 2 minecraft:stone
+at 0 set 16 200 0 minecraft:stone
+at 0 set 16 200 1 minecraft:stone
+at 0 set 16 200 2 minecraft:stone
+at 0 set 16 200 3 minecraft:stone
+at 0 set 16 200 4 minecraft:stone
+at 0 set 16 200 5 minecraft:stone
+at 0 set 16 200 6 minecraft:stone
+at 0 set 16 200 7 minecraft:stone
+at 0 set 16 200 8 minecraft:stone
+at 0 set 16 200 9 minecraft:stone
+at 0 set 16 200 10 minecraft:stone
+at 0 set 16 200 11 minecraft:stone
+at 0 set 16 200 12 minecraft:stone
+at 0 set 16 200 13 minecraft:stone
+at 0 set 16 200 14 minecraft:stone
+at 0 set 16 200 15 minecraft:stone
+at 0 set 16 200 16 minecraft:stone
+at 0 set 16 200 17 minecraft:stone
+at 0 set 16 200 18 minecraft:stone
+at 0 set 16 200 19 minecraft:stone
+at 0 set 16 200 20 minecraft:stone
+at 0 set 16 200 21 minecraft:stone
+at 0 set 16 200 22 minecraft:stone
+at 0 set 16 200 23 minecraft:stone
+at 0 set 16 200 24 minecraft:stone
+at 0 set 16 200 25 minecraft:stone
+at 0 set 16 200 26 minecraft:stone
+at 0 set 16 200 27 minecraft:stone
+at 0 set 16 200 28 minecraft:stone
+at 0 set 16 200 29 minecraft:stone
+at 0 set 16 200 30 minecraft:stone
+at 0 set 16 200 31 minecraft:stone
+at 0 set 16 200 32 minecraft:stone
+at 0 set 16 200 33 minecraft:stone
+at 0 set 16 200 34 minecraft:stone
+at 0 set 17 200 0 minecraft:stone
+at 0 set 17 200 1 minecraft:stone
+at 0 set 17 200 2 minecraft:stone
+at 0 set 17 200 3 minecraft:stone
+at 0 set 17 200 4 minecraft:stone
+at 0 set 17 200 5 minecraft:stone
+at 0 set 17 200 6 minecraft:stone
+at 0 set 17 200 7 minecraft:stone
+at 0 set 17 200 8 minecraft:stone
+at 0 set 17 200 9 minecraft:stone
+at 0 set 17 200 10 minecraft:stone
+at 0 set 17 200 11 minecraft:stone
+at 0 set 17 200 12 minecraft:stone
+at 0 set 17 200 13 minecraft:stone
+at 0 set 17 200 14 minecraft:stone
+at 0 set 17 200 15 minecraft:stone
+at 0 set 17 200 16 minecraft:stone
+at 0 set 17 200 17 minecraft:stone
+at 0 set 17 200 18 minecraft:stone
+at 0 set 17 200 19 minecraft:stone
+at 0 set 17 200 20 minecraft:stone
+at 0 set 17 200 21 minecraft:stone
+at 0 set 17 200 22 minecraft:stone
+at 0 set 17 200 23 minecraft:stone
+at 0 set 17 200 24 minecraft:stone
+at 0 set 17 200 25 minecraft:stone
+at 0 set 17 200 26 minecraft:stone
+at 0 set 17 200 27 minecraft:stone
+at 0 set 17 200 28 minecraft:stone
+at 0 set 17 200 29 minecraft:stone
+at 0 set 17 200 30 minecraft:stone
+at 0 set 17 200 31 minecraft:stone
+at 0 set 17 200 32 minecraft:stone
+at 0 set 17 200 33 minecraft:stone
+at 0 set 17 200 34 minecraft:stone
+at 0 set 18 200 0 minecraft:stone
+at 0 set 18 200 1 minecraft:stone
+at 0 set 18 200 2 minecraft:stone
+at 0 set 18 200 3 minecraft:stone
+at 0 set 18 200 4 minecraft:stone
+at 0 set 18 200 5 minecraft:stone
+at 0 set 18 200 6 minecraft:stone
+at 0 set 18 200 7 minecraft:stone
+at 0 set 18 200 8 minecraft:stone
+at 0 set 18 200 9 minecraft:stone
+at 0 set 18 200 10 minecraft:stone
+at 0 set 18 200 11 minecraft:stone
+at 0 set 18 200 12 minecraft:stone
+at 0 set 18 200 13 minecraft:stone
+at 0 set 18 200 14 minecraft:stone
+at 0 set 18 200 15 minecraft:stone
+at 0 set 18 200 16 minecraft:stone
+at 0 set 18 200 17 minecraft:stone
+at 0 set 18 200 18 minecraft:stone
+at 0 set 18 200 19 minecraft:stone
+at 0 set 18 200 20 minecraft:stone
+at 0 set 18 200 21 minecraft:stone
+at 0 set 18 200 22 minecraft:stone
+at 0 set 18 200 23 minecraft:stone
+at 0 set 18 200 24 minecraft:stone
+at 0 set 18 200 25 minecraft:stone
+at 0 set 18 200 26 minecraft:stone
+at 0 set 18 200 27 minecraft:stone
+at 0 set 18 200 28 minecraft:stone
+at 0 set 18 200 29 minecraft:stone
+at 0 set 18 200 30 minecraft:stone
+at 0 set 18 200 31 minecraft:stone
+at 0 set 18 200 32 minecraft:stone
+at 0 set 18 200 33 minecraft:stone
+at 0 set 18 200 34 minecraft:stone
+at 0 set 19 199 25 minecraft:stone
+at 0 set 19 200 0 minecraft:stone
+at 0 set 19 200 1 minecraft:stone
+at 0 set 19 200 2 minecraft:stone
+at 0 set 19 200 3 minecraft:stone
+at 0 set 19 200 4 minecraft:stone
+at 0 set 19 200 5 minecraft:stone
+at 0 set 19 200 6 minecraft:stone
+at 0 set 19 200 7 minecraft:stone
+at 0 set 19 200 8 minecraft:stone
+at 0 set 19 200 9 minecraft:stone
+at 0 set 19 200 10 minecraft:stone
+at 0 set 19 200 11 minecraft:stone
+at 0 set 19 200 12 minecraft:stone
+at 0 set 19 200 13 minecraft:stone
+at 0 set 19 200 14 minecraft:stone
+at 0 set 19 200 15 minecraft:stone
+at 0 set 19 200 16 minecraft:stone
+at 0 set 19 200 17 minecraft:stone
+at 0 set 19 200 18 minecraft:stone
+at 0 set 19 200 19 minecraft:stone
+at 0 set 19 200 20 minecraft:stone
+at 0 set 19 200 21 minecraft:stone
+at 0 set 19 200 22 minecraft:stone
+at 0 set 19 200 23 minecraft:stone
+at 0 set 19 200 24 minecraft:stone
+at 0 set 19 200 26 minecraft:stone
+at 0 set 19 200 27 minecraft:stone
+at 0 set 19 200 28 minecraft:stone
+at 0 set 19 200 29 minecraft:stone
+at 0 set 19 200 30 minecraft:stone
+at 0 set 19 200 31 minecraft:stone
+at 0 set 19 200 32 minecraft:stone
+at 0 set 19 200 33 minecraft:stone
+at 0 set 19 200 34 minecraft:stone
+at 0 set 20 200 0 minecraft:stone
+at 0 set 20 200 1 minecraft:stone
+at 0 set 20 200 2 minecraft:stone
+at 0 set 20 200 3 minecraft:stone
+at 0 set 20 200 4 minecraft:stone
+at 0 set 20 200 5 minecraft:stone
+at 0 set 20 200 6 minecraft:stone
+at 0 set 20 200 7 minecraft:stone
+at 0 set 20 200 8 minecraft:stone
+at 0 set 20 200 9 minecraft:stone
+at 0 set 20 200 10 minecraft:stone
+at 0 set 20 200 11 minecraft:stone
+at 0 set 20 200 12 minecraft:stone
+at 0 set 20 200 13 minecraft:stone
+at 0 set 20 200 14 minecraft:stone
+at 0 set 20 200 15 minecraft:stone
+at 0 set 20 200 16 minecraft:stone
+at 0 set 20 200 17 minecraft:stone
+at 0 set 20 200 18 minecraft:stone
+at 0 set 20 200 19 minecraft:stone
+at 0 set 20 200 20 minecraft:stone
+at 0 set 20 200 21 minecraft:stone
+at 0 set 20 200 22 minecraft:stone
+at 0 set 20 200 23 minecraft:stone
+at 0 set 20 200 24 minecraft:stone
+at 0 set 20 200 25 minecraft:stone
+at 0 set 20 200 26 minecraft:stone
+at 0 set 20 200 27 minecraft:stone
+at 0 set 20 200 28 minecraft:stone
+at 0 set 20 200 29 minecraft:stone
+at 0 set 20 200 30 minecraft:stone
+at 0 set 20 200 31 minecraft:stone
+at 0 set 20 200 32 minecraft:stone
+at 0 set 20 200 33 minecraft:stone
+at 0 set 20 200 34 minecraft:stone
+at 0 set 21 200 0 minecraft:stone
+at 0 set 21 200 1 minecraft:stone
+at 0 set 21 200 2 minecraft:stone
+at 0 set 21 200 3 minecraft:stone
+at 0 set 21 200 4 minecraft:stone
+at 0 set 21 200 5 minecraft:stone
+at 0 set 21 200 6 minecraft:stone
+at 0 set 21 200 7 minecraft:stone
+at 0 set 21 200 8 minecraft:stone
+at 0 set 21 200 9 minecraft:stone
+at 0 set 21 200 10 minecraft:stone
+at 0 set 21 200 11 minecraft:stone
+at 0 set 21 200 12 minecraft:stone
+at 0 set 21 200 13 minecraft:stone
+at 0 set 21 200 14 minecraft:stone
+at 0 set 21 200 15 minecraft:stone
+at 0 set 21 200 16 minecraft:stone
+at 0 set 21 200 17 minecraft:stone
+at 0 set 21 200 18 minecraft:stone
+at 0 set 21 200 19 minecraft:stone
+at 0 set 21 200 20 minecraft:stone
+at 0 set 21 200 21 minecraft:stone
+at 0 set 21 200 22 minecraft:stone
+at 0 set 21 200 23 minecraft:stone
+at 0 set 21 200 24 minecraft:stone
+at 0 set 21 200 25 minecraft:stone
+at 0 set 21 200 26 minecraft:stone
+at 0 set 21 200 27 minecraft:stone
+at 0 set 21 200 28 minecraft:stone
+at 0 set 21 200 29 minecraft:stone
+at 0 set 21 200 30 minecraft:stone
+at 0 set 21 200 31 minecraft:stone
+at 0 set 21 200 32 minecraft:stone
+at 0 set 21 200 33 minecraft:stone
+at 0 set 21 200 34 minecraft:stone
+at 0 set 22 200 0 minecraft:stone
+at 0 set 22 200 1 minecraft:stone
+at 0 set 22 200 2 minecraft:stone
+at 0 set 22 200 3 minecraft:stone
+at 0 set 22 200 4 minecraft:stone
+at 0 set 22 200 5 minecraft:stone
+at 0 set 22 200 6 minecraft:stone
+at 0 set 22 200 7 minecraft:stone
+at 0 set 22 200 8 minecraft:stone
+at 0 set 22 200 9 minecraft:stone
+at 0 set 22 200 10 minecraft:stone
+at 0 set 22 200 11 minecraft:stone
+at 0 set 22 200 12 minecraft:stone
+at 0 set 22 200 13 minecraft:stone
+at 0 set 22 200 14 minecraft:stone
+at 0 set 22 200 15 minecraft:stone
+at 0 set 22 200 16 minecraft:stone
+at 0 set 22 200 17 minecraft:stone
+at 0 set 22 200 18 minecraft:stone
+at 0 set 22 200 19 minecraft:stone
+at 0 set 22 200 20 minecraft:stone
+at 0 set 22 200 21 minecraft:stone
+at 0 set 22 200 22 minecraft:stone
+at 0 set 22 200 23 minecraft:stone
+at 0 set 22 200 24 minecraft:stone
+at 0 set 22 200 25 minecraft:stone
+at 0 set 22 200 26 minecraft:stone
+at 0 set 22 200 27 minecraft:stone
+at 0 set 22 200 28 minecraft:stone
+at 0 set 22 200 29 minecraft:stone
+at 0 set 22 200 30 minecraft:stone
+at 0 set 22 200 31 minecraft:stone
+at 0 set 22 200 32 minecraft:stone
+at 0 set 22 200 33 minecraft:stone
+at 0 set 22 200 34 minecraft:stone
+at 0 set 23 200 0 minecraft:stone
+at 0 set 23 200 1 minecraft:stone
+at 0 set 23 200 2 minecraft:stone
+at 0 set 23 200 3 minecraft:stone
+at 0 set 23 200 4 minecraft:stone
+at 0 set 23 200 5 minecraft:stone
+at 0 set 23 200 6 minecraft:stone
+at 0 set 23 200 7 minecraft:stone
+at 0 set 23 200 8 minecraft:stone
+at 0 set 23 200 9 minecraft:stone
+at 0 set 23 200 10 minecraft:stone
+at 0 set 23 200 11 minecraft:stone
+at 0 set 23 200 12 minecraft:stone
+at 0 set 23 200 13 minecraft:stone
+at 0 set 23 200 14 minecraft:stone
+at 0 set 23 200 15 minecraft:stone
+at 0 set 23 200 16 minecraft:stone
+at 0 set 23 200 17 minecraft:stone
+at 0 set 23 200 18 minecraft:stone
+at 0 set 23 200 19 minecraft:stone
+at 0 set 23 200 20 minecraft:stone
+at 0 set 23 200 21 minecraft:stone
+at 0 set 23 200 22 minecraft:stone
+at 0 set 23 200 23 minecraft:stone
+at 0 set 23 200 24 minecraft:stone
+at 0 set 23 200 25 minecraft:stone
+at 0 set 23 200 26 minecraft:stone
+at 0 set 23 200 27 minecraft:stone
+at 0 set 23 200 28 minecraft:stone
+at 0 set 23 200 29 minecraft:stone
+at 0 set 23 200 30 minecraft:stone
+at 0 set 23 200 31 minecraft:stone
+at 0 set 23 200 32 minecraft:stone
+at 0 set 23 200 33 minecraft:stone
+at 0 set 23 200 34 minecraft:stone
+at 0 set 24 200 0 minecraft:stone
+at 0 set 24 200 1 minecraft:stone
+at 0 set 24 200 2 minecraft:stone
+at 0 set 24 200 3 minecraft:stone
+at 0 set 24 200 4 minecraft:stone
+at 0 set 24 200 5 minecraft:stone
+at 0 set 24 200 6 minecraft:stone
+at 0 set 24 200 7 minecraft:stone
+at 0 set 24 200 8 minecraft:stone
+at 0 set 24 200 9 minecraft:stone
+at 0 set 24 200 10 minecraft:stone
+at 0 set 24 200 11 minecraft:stone
+at 0 set 24 200 12 minecraft:stone
+at 0 set 24 200 13 minecraft:stone
+at 0 set 24 200 14 minecraft:stone
+at 0 set 24 200 15 minecraft:stone
+at 0 set 24 200 16 minecraft:stone
+at 0 set 24 200 17 minecraft:stone
+at 0 set 24 200 18 minecraft:stone
+at 0 set 24 200 19 minecraft:stone
+at 0 set 24 200 20 minecraft:stone
+at 0 set 24 200 21 minecraft:stone
+at 0 set 24 200 22 minecraft:stone
+at 0 set 24 200 23 minecraft:stone
+at 0 set 24 200 24 minecraft:stone
+at 0 set 24 200 25 minecraft:stone
+at 0 set 24 200 26 minecraft:stone
+at 0 set 24 200 27 minecraft:stone
+at 0 set 24 200 28 minecraft:stone
+at 0 set 24 200 29 minecraft:stone
+at 0 set 24 200 30 minecraft:stone
+at 0 set 24 200 31 minecraft:stone
+at 0 set 24 200 32 minecraft:stone
+at 0 set 24 200 33 minecraft:stone
+at 0 set 24 200 34 minecraft:stone
+at 0 set 25 200 0 minecraft:stone
+at 0 set 25 200 1 minecraft:stone
+at 0 set 25 200 2 minecraft:stone
+at 0 set 25 200 3 minecraft:stone
+at 0 set 25 200 4 minecraft:stone
+at 0 set 25 200 5 minecraft:stone
+at 0 set 25 200 6 minecraft:stone
+at 0 set 25 200 7 minecraft:stone
+at 0 set 25 200 8 minecraft:stone
+at 0 set 25 200 9 minecraft:stone
+at 0 set 25 200 10 minecraft:stone
+at 0 set 25 200 11 minecraft:stone
+at 0 set 25 200 12 minecraft:stone
+at 0 set 25 200 13 minecraft:stone
+at 0 set 25 200 14 minecraft:stone
+at 0 set 25 200 15 minecraft:stone
+at 0 set 25 200 16 minecraft:stone
+at 0 set 25 200 17 minecraft:stone
+at 0 set 25 200 18 minecraft:stone
+at 0 set 25 200 19 minecraft:stone
+at 0 set 25 200 20 minecraft:stone
+at 0 set 25 200 21 minecraft:stone
+at 0 set 25 200 22 minecraft:stone
+at 0 set 25 200 23 minecraft:stone
+at 0 set 25 200 24 minecraft:stone
+at 0 set 25 200 25 minecraft:stone
+at 0 set 25 200 26 minecraft:stone
+at 0 set 25 200 27 minecraft:stone
+at 0 set 25 200 28 minecraft:stone
+at 0 set 25 200 29 minecraft:stone
+at 0 set 25 200 30 minecraft:stone
+at 0 set 25 200 31 minecraft:stone
+at 0 set 25 200 32 minecraft:stone
+at 0 set 25 200 33 minecraft:stone
+at 0 set 25 200 34 minecraft:stone
+at 0 set 26 200 0 minecraft:stone
+at 0 set 26 200 1 minecraft:stone
+at 0 set 26 200 2 minecraft:stone
+at 0 set 26 200 3 minecraft:stone
+at 0 set 26 200 4 minecraft:stone
+at 0 set 26 200 5 minecraft:stone
+at 0 set 26 200 6 minecraft:stone
+at 0 set 26 200 7 minecraft:stone
+at 0 set 26 200 8 minecraft:stone
+at 0 set 26 200 9 minecraft:stone
+at 0 set 26 200 10 minecraft:stone
+at 0 set 26 200 11 minecraft:stone
+at 0 set 26 200 12 minecraft:stone
+at 0 set 26 200 13 minecraft:stone
+at 0 set 26 200 14 minecraft:stone
+at 0 set 26 200 15 minecraft:stone
+at 0 set 26 200 16 minecraft:stone
+at 0 set 26 200 17 minecraft:stone
+at 0 set 26 200 18 minecraft:stone
+at 0 set 26 200 19 minecraft:stone
+at 0 set 26 200 20 minecraft:stone
+at 0 set 26 200 21 minecraft:stone
+at 0 set 26 200 22 minecraft:stone
+at 0 set 26 200 23 minecraft:stone
+at 0 set 26 200 24 minecraft:stone
+at 0 set 26 200 25 minecraft:stone
+at 0 set 26 200 26 minecraft:stone
+at 0 set 26 200 27 minecraft:stone
+at 0 set 26 200 28 minecraft:stone
+at 0 set 26 200 29 minecraft:stone
+at 0 set 26 200 30 minecraft:stone
+at 0 set 26 200 31 minecraft:stone
+at 0 set 26 200 32 minecraft:stone
+at 0 set 26 200 33 minecraft:stone
+at 0 set 26 200 34 minecraft:stone
+at 0 set 27 200 0 minecraft:stone
+at 0 set 27 200 1 minecraft:stone
+at 0 set 27 200 2 minecraft:stone
+at 0 set 27 200 3 minecraft:stone
+at 0 set 27 200 4 minecraft:stone
+at 0 set 27 200 5 minecraft:stone
+at 0 set 27 200 6 minecraft:stone
+at 0 set 27 200 7 minecraft:stone
+at 0 set 27 200 8 minecraft:stone
+at 0 set 27 200 9 minecraft:stone
+at 0 set 27 200 10 minecraft:stone
+at 0 set 27 200 11 minecraft:stone
+at 0 set 27 200 12 minecraft:stone
+at 0 set 27 200 13 minecraft:stone
+at 0 set 27 200 14 minecraft:stone
+at 0 set 27 200 15 minecraft:stone
+at 0 set 27 200 16 minecraft:stone
+at 0 set 27 200 17 minecraft:stone
+at 0 set 27 200 18 minecraft:stone
+at 0 set 27 200 19 minecraft:stone
+at 0 set 27 200 20 minecraft:stone
+at 0 set 27 200 21 minecraft:stone
+at 0 set 27 200 22 minecraft:stone
+at 0 set 27 200 23 minecraft:stone
+at 0 set 27 200 24 minecraft:stone
+at 0 set 27 200 25 minecraft:stone
+at 0 set 27 200 26 minecraft:stone
+at 0 set 27 200 27 minecraft:stone
+at 0 set 27 200 28 minecraft:stone
+at 0 set 27 200 29 minecraft:stone
+at 0 set 27 200 30 minecraft:stone
+at 0 set 27 200 31 minecraft:stone
+at 0 set 27 200 32 minecraft:stone
+at 0 set 27 200 33 minecraft:stone
+at 0 set 27 200 34 minecraft:stone
+at 0 set 28 199 10 minecraft:stone
+at 0 set 28 200 0 minecraft:stone
+at 0 set 28 200 1 minecraft:stone
+at 0 set 28 200 2 minecraft:stone
+at 0 set 28 200 3 minecraft:stone
+at 0 set 28 200 4 minecraft:stone
+at 0 set 28 200 5 minecraft:stone
+at 0 set 28 200 6 minecraft:stone
+at 0 set 28 200 7 minecraft:stone
+at 0 set 28 200 8 minecraft:stone
+at 0 set 28 200 9 minecraft:stone
+at 0 set 28 200 11 minecraft:stone
+at 0 set 28 200 12 minecraft:stone
+at 0 set 28 200 13 minecraft:stone
+at 0 set 28 200 14 minecraft:stone
+at 0 set 28 200 15 minecraft:stone
+at 0 set 28 200 16 minecraft:stone
+at 0 set 28 200 17 minecraft:stone
+at 0 set 28 200 18 minecraft:stone
+at 0 set 28 200 19 minecraft:stone
+at 0 set 28 200 20 minecraft:stone
+at 0 set 28 200 21 minecraft:stone
+at 0 set 28 200 22 minecraft:stone
+at 0 set 28 200 23 minecraft:stone
+at 0 set 28 200 24 minecraft:stone
+at 0 set 28 200 25 minecraft:stone
+at 0 set 28 200 26 minecraft:stone
+at 0 set 28 200 27 minecraft:stone
+at 0 set 28 200 28 minecraft:stone
+at 0 set 28 200 29 minecraft:stone
+at 0 set 28 200 30 minecraft:stone
+at 0 set 28 200 31 minecraft:stone
+at 0 set 28 200 32 minecraft:stone
+at 0 set 28 200 33 minecraft:stone
+at 0 set 28 200 34 minecraft:stone
+at 0 set 29 200 0 minecraft:stone
+at 0 set 29 200 1 minecraft:stone
+at 0 set 29 200 2 minecraft:stone
+at 0 set 29 200 3 minecraft:stone
+at 0 set 29 200 4 minecraft:stone
+at 0 set 29 200 5 minecraft:stone
+at 0 set 29 200 6 minecraft:stone
+at 0 set 29 200 7 minecraft:stone
+at 0 set 29 200 8 minecraft:stone
+at 0 set 29 200 9 minecraft:stone
+at 0 set 29 200 10 minecraft:stone
+at 0 set 29 200 11 minecraft:stone
+at 0 set 29 200 12 minecraft:stone
+at 0 set 29 200 13 minecraft:stone
+at 0 set 29 200 14 minecraft:stone
+at 0 set 29 200 15 minecraft:stone
+at 0 set 29 200 16 minecraft:stone
+at 0 set 29 200 17 minecraft:stone
+at 0 set 29 200 18 minecraft:stone
+at 0 set 29 200 19 minecraft:stone
+at 0 set 29 200 20 minecraft:stone
+at 0 set 29 200 21 minecraft:stone
+at 0 set 29 200 22 minecraft:stone
+at 0 set 29 200 23 minecraft:stone
+at 0 set 29 200 24 minecraft:stone
+at 0 set 29 200 25 minecraft:stone
+at 0 set 29 200 26 minecraft:stone
+at 0 set 29 200 27 minecraft:stone
+at 0 set 29 200 28 minecraft:stone
+at 0 set 29 200 29 minecraft:stone
+at 0 set 29 200 30 minecraft:stone
+at 0 set 29 200 31 minecraft:stone
+at 0 set 29 200 32 minecraft:stone
+at 0 set 29 200 33 minecraft:stone
+at 0 set 29 200 34 minecraft:stone
+at 0 set 30 200 0 minecraft:stone
+at 0 set 30 200 1 minecraft:stone
+at 0 set 30 200 2 minecraft:stone
+at 0 set 30 200 3 minecraft:stone
+at 0 set 30 200 4 minecraft:stone
+at 0 set 30 200 5 minecraft:stone
+at 0 set 30 200 6 minecraft:stone
+at 0 set 30 200 7 minecraft:stone
+at 0 set 30 200 8 minecraft:stone
+at 0 set 30 200 9 minecraft:stone
+at 0 set 30 200 10 minecraft:stone
+at 0 set 30 200 11 minecraft:stone
+at 0 set 30 200 12 minecraft:stone
+at 0 set 30 200 13 minecraft:stone
+at 0 set 30 200 14 minecraft:stone
+at 0 set 30 200 15 minecraft:stone
+at 0 set 30 200 16 minecraft:stone
+at 0 set 30 200 17 minecraft:stone
+at 0 set 30 200 18 minecraft:stone
+at 0 set 30 200 19 minecraft:stone
+at 0 set 30 200 20 minecraft:stone
+at 0 set 30 200 21 minecraft:stone
+at 0 set 30 200 22 minecraft:stone
+at 0 set 30 200 23 minecraft:stone
+at 0 set 30 200 24 minecraft:stone
+at 0 set 30 200 25 minecraft:stone
+at 0 set 30 200 26 minecraft:stone
+at 0 set 30 200 27 minecraft:stone
+at 0 set 30 200 28 minecraft:stone
+at 0 set 30 200 29 minecraft:stone
+at 0 set 30 200 30 minecraft:stone
+at 0 set 30 200 31 minecraft:stone
+at 0 set 30 200 32 minecraft:stone
+at 0 set 30 200 33 minecraft:stone
+at 0 set 30 200 34 minecraft:stone
+at 0 set 31 200 0 minecraft:stone
+at 0 set 31 200 1 minecraft:stone
+at 0 set 31 200 2 minecraft:stone
+at 0 set 31 200 3 minecraft:stone
+at 0 set 31 200 4 minecraft:stone
+at 0 set 31 200 5 minecraft:stone
+at 0 set 31 200 6 minecraft:stone
+at 0 set 31 200 7 minecraft:stone
+at 0 set 31 200 8 minecraft:stone
+at 0 set 31 200 9 minecraft:stone
+at 0 set 31 200 10 minecraft:stone
+at 0 set 31 200 11 minecraft:stone
+at 0 set 31 200 12 minecraft:stone
+at 0 set 31 200 13 minecraft:stone
+at 0 set 31 200 14 minecraft:stone
+at 0 set 31 200 15 minecraft:stone
+at 0 set 31 200 16 minecraft:stone
+at 0 set 31 200 17 minecraft:stone
+at 0 set 31 200 18 minecraft:stone
+at 0 set 31 200 19 minecraft:stone
+at 0 set 31 200 20 minecraft:stone
+at 0 set 31 200 21 minecraft:stone
+at 0 set 31 200 22 minecraft:stone
+at 0 set 31 200 23 minecraft:stone
+at 0 set 31 200 24 minecraft:stone
+at 0 set 31 200 25 minecraft:stone
+at 0 set 31 200 26 minecraft:stone
+at 0 set 31 200 27 minecraft:stone
+at 0 set 31 200 28 minecraft:stone
+at 0 set 31 200 29 minecraft:stone
+at 0 set 31 200 30 minecraft:stone
+at 0 set 31 200 31 minecraft:stone
+at 0 set 31 200 32 minecraft:stone
+at 0 set 31 200 33 minecraft:stone
+at 0 set 31 200 34 minecraft:stone
+at 1 set 1 201 1 minecraft:lava[level=0]
+at 1 set 8 201 10 minecraft:lava[level=0]
+at 1 set 24 201 10 minecraft:lava[level=0]
+at 1 set 24 201 25 minecraft:lava[level=0]
+at 1 set 8 206 25 minecraft:lava[level=0]
+at 200 set 1 201 1 minecraft:air
+at 200 set 8 201 10 minecraft:air
+at 200 set 24 201 10 minecraft:air
+at 200 set 24 201 25 minecraft:air
+at 200 set 8 206 25 minecraft:air
+block 1 1 201 1 minecraft:lava[level=0]
+block 1 8 201 10 minecraft:lava[level=0]
+block 1 8 206 25 minecraft:lava[level=0]
+block 1 24 201 10 minecraft:lava[level=0]
+block 1 24 201 25 minecraft:lava[level=0]
+block 9 2 201 1 minecraft:air
+block 9 7 201 10 minecraft:air
+block 9 7 206 25 minecraft:air
+block 9 8 201 9 minecraft:air
+block 9 8 201 11 minecraft:air
+block 9 8 206 24 minecraft:air
+block 9 8 206 26 minecraft:air
+block 9 9 201 10 minecraft:air
+block 9 9 206 25 minecraft:air
+block 9 23 201 25 minecraft:air
+block 9 25 201 10 minecraft:air
+block 10 2 201 1 minecraft:lava[level=1]
+block 10 7 201 10 minecraft:lava[level=1]
+block 10 7 206 25 minecraft:lava[level=1]
+block 10 8 201 9 minecraft:lava[level=1]
+block 10 8 201 11 minecraft:lava[level=1]
+block 10 8 206 24 minecraft:lava[level=1]
+block 10 8 206 26 minecraft:lava[level=1]
+block 10 9 201 10 minecraft:lava[level=1]
+block 10 9 206 25 minecraft:lava[level=1]
+block 10 23 201 25 minecraft:lava[level=1]
+block 10 25 201 10 minecraft:lava[level=1]
+block 19 3 201 1 minecraft:air
+block 19 6 201 10 minecraft:air
+block 19 7 201 9 minecraft:air
+block 19 7 201 11 minecraft:air
+block 19 7 205 25 minecraft:air
+block 19 8 201 8 minecraft:air
+block 19 8 201 12 minecraft:air
+block 19 8 205 24 minecraft:air
+block 19 8 205 26 minecraft:air
+block 19 9 201 9 minecraft:air
+block 19 9 201 11 minecraft:air
+block 19 9 205 25 minecraft:air
+block 19 10 201 10 minecraft:air
+block 19 22 201 25 minecraft:air
+block 19 26 201 10 minecraft:air
+block 20 3 201 1 minecraft:lava[level=2]
+block 20 6 201 10 minecraft:lava[level=2]
+block 20 7 201 9 minecraft:lava[level=2]
+block 20 7 201 11 minecraft:lava[level=2]
+block 20 7 205 25 minecraft:lava[level=8]
+block 20 8 201 8 minecraft:lava[level=2]
+block 20 8 201 12 minecraft:lava[level=2]
+block 20 8 205 24 minecraft:lava[level=8]
+block 20 8 205 26 minecraft:lava[level=8]
+block 20 9 201 9 minecraft:lava[level=2]
+block 20 9 201 11 minecraft:lava[level=2]
+block 20 9 205 25 minecraft:lava[level=8]
+block 20 10 201 10 minecraft:lava[level=2]
+block 20 22 201 25 minecraft:lava[level=2]
+block 20 26 201 10 minecraft:lava[level=2]
+block 29 4 201 1 minecraft:air
+block 29 5 201 10 minecraft:air
+block 29 6 201 9 minecraft:air
+block 29 6 201 11 minecraft:air
+block 29 7 201 8 minecraft:air
+block 29 7 201 12 minecraft:air
+block 29 7 204 25 minecraft:air
+block 29 8 201 7 minecraft:air
+block 29 8 201 13 minecraft:air
+block 29 8 204 24 minecraft:air
+block 29 8 204 26 minecraft:air
+block 29 9 201 8 minecraft:air
+block 29 9 201 12 minecraft:air
+block 29 9 204 25 minecraft:air
+block 29 10 201 9 minecraft:air
+block 29 10 201 11 minecraft:air
+block 29 11 201 10 minecraft:air
+block 29 21 201 25 minecraft:air
+block 29 27 201 10 minecraft:air
+block 30 4 201 1 minecraft:lava[level=3]
+block 30 5 201 10 minecraft:lava[level=3]
+block 30 6 201 9 minecraft:lava[level=3]
+block 30 6 201 11 minecraft:lava[level=3]
+block 30 7 201 8 minecraft:lava[level=3]
+block 30 7 201 12 minecraft:lava[level=3]
+block 30 7 204 25 minecraft:lava[level=8]
+block 30 8 201 7 minecraft:lava[level=3]
+block 30 8 201 13 minecraft:lava[level=3]
+block 30 8 204 24 minecraft:lava[level=8]
+block 30 8 204 26 minecraft:lava[level=8]
+block 30 9 201 8 minecraft:lava[level=3]
+block 30 9 201 12 minecraft:lava[level=3]
+block 30 9 204 25 minecraft:lava[level=8]
+block 30 10 201 9 minecraft:lava[level=3]
+block 30 10 201 11 minecraft:lava[level=3]
+block 30 11 201 10 minecraft:lava[level=3]
+block 30 21 201 25 minecraft:lava[level=3]
+block 30 27 201 10 minecraft:lava[level=3]
+block 39 4 201 10 minecraft:air
+block 39 5 201 1 minecraft:air
+block 39 5 201 9 minecraft:air
+block 39 5 201 11 minecraft:air
+block 39 6 201 8 minecraft:air
+block 39 6 201 12 minecraft:air
+block 39 7 201 7 minecraft:air
+block 39 7 201 13 minecraft:air
+block 39 7 203 25 minecraft:air
+block 39 8 201 6 minecraft:air
+block 39 8 201 14 minecraft:air
+block 39 8 203 24 minecraft:air
+block 39 8 203 26 minecraft:air
+block 39 9 201 7 minecraft:air
+block 39 9 201 13 minecraft:air
+block 39 9 203 25 minecraft:air
+block 39 10 201 8 minecraft:air
+block 39 10 201 12 minecraft:air
+block 39 11 201 9 minecraft:air
+block 39 11 201 11 minecraft:air
+block 39 12 201 10 minecraft:air
+block 39 20 201 25 minecraft:air
+block 39 28 201 10 minecraft:air
+block 40 4 201 10 minecraft:lava[level=4]
+block 40 5 201 1 minecraft:lava[level=4]
+block 40 5 201 9 minecraft:lava[level=4]
+block 40 5 201 11 minecraft:lava[level=4]
+block 40 6 201 8 minecraft:lava[level=4]
+block 40 6 201 12 minecraft:lava[level=4]
+block 40 7 201 7 minecraft:lava[level=4]
+block 40 7 201 13 minecraft:lava[level=4]
+block 40 7 203 25 minecraft:lava[level=8]
+block 40 8 201 6 minecraft:lava[level=4]
+block 40 8 201 14 minecraft:lava[level=4]
+block 40 8 203 24 minecraft:lava[level=8]
+block 40 8 203 26 minecraft:lava[level=8]
+block 40 9 201 7 minecraft:lava[level=4]
+block 40 9 201 13 minecraft:lava[level=4]
+block 40 9 203 25 minecraft:lava[level=8]
+block 40 10 201 8 minecraft:lava[level=4]
+block 40 10 201 12 minecraft:lava[level=4]
+block 40 11 201 9 minecraft:lava[level=4]
+block 40 11 201 11 minecraft:lava[level=4]
+block 40 12 201 10 minecraft:lava[level=4]
+block 40 20 201 25 minecraft:lava[level=4]
+block 40 28 201 10 minecraft:lava[level=4]
+block 49 3 201 10 minecraft:air
+block 49 4 201 9 minecraft:air
+block 49 4 201 11 minecraft:air
+block 49 5 201 8 minecraft:air
+block 49 5 201 12 minecraft:air
+block 49 6 201 1 minecraft:air
+block 49 6 201 7 minecraft:air
+block 49 6 201 13 minecraft:air
+block 49 7 201 6 minecraft:air
+block 49 7 201 14 minecraft:air
+block 49 7 202 25 minecraft:air
+block 49 8 201 5 minecraft:air
+block 49 8 201 15 minecraft:air
+block 49 8 202 24 minecraft:air
+block 49 8 202 26 minecraft:air
+block 49 9 201 6 minecraft:air
+block 49 9 201 14 minecraft:air
+block 49 9 202 25 minecraft:air
+block 49 10 201 7 minecraft:air
+block 49 10 201 13 minecraft:air
+block 49 11 201 8 minecraft:air
+block 49 11 201 12 minecraft:air
+block 49 12 201 9 minecraft:air
+block 49 12 201 11 minecraft:air
+block 49 13 201 10 minecraft:air
+block 49 19 201 25 minecraft:air
+block 49 28 200 10 minecraft:air
+block 50 3 201 10 minecraft:lava[level=5]
+block 50 4 201 9 minecraft:lava[level=5]
+block 50 4 201 11 minecraft:lava[level=5]
+block 50 5 201 8 minecraft:lava[level=5]
+block 50 5 201 12 minecraft:lava[level=5]
+block 50 6 201 1 minecraft:lava[level=5]
+block 50 6 201 7 minecraft:lava[level=5]
+block 50 6 201 13 minecraft:lava[level=5]
+block 50 7 201 6 minecraft:lava[level=5]
+block 50 7 201 14 minecraft:lava[level=5]
+block 50 7 202 25 minecraft:lava[level=8]
+block 50 8 201 5 minecraft:lava[level=5]
+block 50 8 201 15 minecraft:lava[level=5]
+block 50 8 202 24 minecraft:lava[level=8]
+block 50 8 202 26 minecraft:lava[level=8]
+block 50 9 201 6 minecraft:lava[level=5]
+block 50 9 201 14 minecraft:lava[level=5]
+block 50 9 202 25 minecraft:lava[level=8]
+block 50 10 201 7 minecraft:lava[level=5]
+block 50 10 201 13 minecraft:lava[level=5]
+block 50 11 201 8 minecraft:lava[level=5]
+block 50 11 201 12 minecraft:lava[level=5]
+block 50 12 201 9 minecraft:lava[level=5]
+block 50 12 201 11 minecraft:lava[level=5]
+block 50 13 201 10 minecraft:lava[level=5]
+block 50 19 201 25 minecraft:lava[level=5]
+block 50 28 200 10 minecraft:lava[level=8]
+block 59 2 201 10 minecraft:air
+block 59 3 201 9 minecraft:air
+block 59 3 201 11 minecraft:air
+block 59 4 201 8 minecraft:air
+block 59 4 201 12 minecraft:air
+block 59 5 201 7 minecraft:air
+block 59 5 201 13 minecraft:air
+block 59 6 201 6 minecraft:air
+block 59 6 201 14 minecraft:air
+block 59 7 201 1 minecraft:air
+block 59 7 201 5 minecraft:air
+block 59 7 201 15 minecraft:air
+block 59 7 201 25 minecraft:air
+block 59 8 201 4 minecraft:air
+block 59 8 201 16 minecraft:air
+block 59 8 201 24 minecraft:air
+block 59 8 201 26 minecraft:air
+block 59 9 201 5 minecraft:air
+block 59 9 201 15 minecraft:air
+block 59 9 201 25 minecraft:air
+block 59 10 201 6 minecraft:air
+block 59 10 201 14 minecraft:air
+block 59 11 201 7 minecraft:air
+block 59 11 201 13 minecraft:air
+block 59 12 201 8 minecraft:air
+block 59 12 201 12 minecraft:air
+block 59 13 201 9 minecraft:air
+block 59 13 201 11 minecraft:air
+block 59 14 201 10 minecraft:air
+block 59 19 200 25 minecraft:air
+block 60 2 201 10 minecraft:lava[level=6]
+block 60 3 201 9 minecraft:lava[level=6]
+block 60 3 201 11 minecraft:lava[level=6]
+block 60 4 201 8 minecraft:lava[level=6]
+block 60 4 201 12 minecraft:lava[level=6]
+block 60 5 201 7 minecraft:lava[level=6]
+block 60 5 201 13 minecraft:lava[level=6]
+block 60 6 201 6 minecraft:lava[level=6]
+block 60 6 201 14 minecraft:lava[level=6]
+block 60 7 201 1 minecraft:lava[level=6]
+block 60 7 201 5 minecraft:lava[level=6]
+block 60 7 201 15 minecraft:lava[level=6]
+block 60 7 201 25 minecraft:lava[level=8]
+block 60 8 201 4 minecraft:lava[level=6]
+block 60 8 201 16 minecraft:lava[level=6]
+block 60 8 201 24 minecraft:lava[level=8]
+block 60 8 201 26 minecraft:lava[level=8]
+block 60 9 201 5 minecraft:lava[level=6]
+block 60 9 201 15 minecraft:lava[level=6]
+block 60 9 201 25 minecraft:lava[level=8]
+block 60 10 201 6 minecraft:lava[level=6]
+block 60 10 201 14 minecraft:lava[level=6]
+block 60 11 201 7 minecraft:lava[level=6]
+block 60 11 201 13 minecraft:lava[level=6]
+block 60 12 201 8 minecraft:lava[level=6]
+block 60 12 201 12 minecraft:lava[level=6]
+block 60 13 201 9 minecraft:lava[level=6]
+block 60 13 201 11 minecraft:lava[level=6]
+block 60 14 201 10 minecraft:lava[level=6]
+block 60 19 200 25 minecraft:lava[level=8]
+block 69 1 201 10 minecraft:air
+block 69 2 201 9 minecraft:air
+block 69 2 201 11 minecraft:air
+block 69 3 201 8 minecraft:air
+block 69 3 201 12 minecraft:air
+block 69 4 201 7 minecraft:air
+block 69 4 201 13 minecraft:air
+block 69 5 201 6 minecraft:air
+block 69 5 201 14 minecraft:air
+block 69 6 201 5 minecraft:air
+block 69 6 201 15 minecraft:air
+block 69 6 201 25 minecraft:air
+block 69 7 201 4 minecraft:air
+block 69 7 201 16 minecraft:air
+block 69 7 201 24 minecraft:air
+block 69 7 201 26 minecraft:air
+block 69 8 201 1 minecraft:air
+block 69 8 201 3 minecraft:air
+block 69 8 201 17 minecraft:air
+block 69 8 201 23 minecraft:air
+block 69 8 201 25 minecraft:air
+block 69 8 201 27 minecraft:air
+block 69 9 201 4 minecraft:air
+block 69 9 201 16 minecraft:air
+block 69 9 201 24 minecraft:air
+block 69 9 201 26 minecraft:air
+block 69 10 201 5 minecraft:air
+block 69 10 201 15 minecraft:air
+block 69 10 201 25 minecraft:air
+block 69 11 201 6 minecraft:air
+block 69 11 201 14 minecraft:air
+block 69 12 201 7 minecraft:air
+block 69 12 201 13 minecraft:air
+block 69 13 201 8 minecraft:air
+block 69 13 201 12 minecraft:air
+block 69 14 201 9 minecraft:air
+block 69 14 201 11 minecraft:air
+block 69 15 201 10 minecraft:air
+block 70 1 201 10 minecraft:lava[level=7]
+block 70 2 201 9 minecraft:lava[level=7]
+block 70 2 201 11 minecraft:lava[level=7]
+block 70 3 201 8 minecraft:lava[level=7]
+block 70 3 201 12 minecraft:lava[level=7]
+block 70 4 201 7 minecraft:lava[level=7]
+block 70 4 201 13 minecraft:lava[level=7]
+block 70 5 201 6 minecraft:lava[level=7]
+block 70 5 201 14 minecraft:lava[level=7]
+block 70 6 201 5 minecraft:lava[level=7]
+block 70 6 201 15 minecraft:lava[level=7]
+block 70 6 201 25 minecraft:lava[level=1]
+block 70 7 201 4 minecraft:lava[level=7]
+block 70 7 201 16 minecraft:lava[level=7]
+block 70 7 201 24 minecraft:lava[level=1]
+block 70 7 201 26 minecraft:lava[level=1]
+block 70 8 201 1 minecraft:lava[level=7]
+block 70 8 201 3 minecraft:lava[level=7]
+block 70 8 201 17 minecraft:lava[level=7]
+block 70 8 201 23 minecraft:lava[level=1]
+block 70 8 201 25 minecraft:lava[level=1]
+block 70 8 201 27 minecraft:lava[level=1]
+block 70 9 201 4 minecraft:lava[level=7]
+block 70 9 201 16 minecraft:lava[level=7]
+block 70 9 201 24 minecraft:lava[level=1]
+block 70 9 201 26 minecraft:lava[level=1]
+block 70 10 201 5 minecraft:lava[level=7]
+block 70 10 201 15 minecraft:lava[level=7]
+block 70 10 201 25 minecraft:lava[level=1]
+block 70 11 201 6 minecraft:lava[level=7]
+block 70 11 201 14 minecraft:lava[level=7]
+block 70 12 201 7 minecraft:lava[level=7]
+block 70 12 201 13 minecraft:lava[level=7]
+block 70 13 201 8 minecraft:lava[level=7]
+block 70 13 201 12 minecraft:lava[level=7]
+block 70 14 201 9 minecraft:lava[level=7]
+block 70 14 201 11 minecraft:lava[level=7]
+block 70 15 201 10 minecraft:lava[level=7]
+block 79 5 201 25 minecraft:air
+block 79 6 201 24 minecraft:air
+block 79 6 201 26 minecraft:air
+block 79 7 201 23 minecraft:air
+block 79 7 201 27 minecraft:air
+block 79 8 201 22 minecraft:air
+block 79 8 201 28 minecraft:air
+block 79 9 201 23 minecraft:air
+block 79 9 201 27 minecraft:air
+block 79 10 201 24 minecraft:air
+block 79 10 201 26 minecraft:air
+block 79 11 201 25 minecraft:air
+block 80 5 201 25 minecraft:lava[level=2]
+block 80 6 201 24 minecraft:lava[level=2]
+block 80 6 201 26 minecraft:lava[level=2]
+block 80 7 201 23 minecraft:lava[level=2]
+block 80 7 201 27 minecraft:lava[level=2]
+block 80 8 201 22 minecraft:lava[level=2]
+block 80 8 201 28 minecraft:lava[level=2]
+block 80 9 201 23 minecraft:lava[level=2]
+block 80 9 201 27 minecraft:lava[level=2]
+block 80 10 201 24 minecraft:lava[level=2]
+block 80 10 201 26 minecraft:lava[level=2]
+block 80 11 201 25 minecraft:lava[level=2]
+block 89 4 201 25 minecraft:air
+block 89 5 201 24 minecraft:air
+block 89 5 201 26 minecraft:air
+block 89 6 201 23 minecraft:air
+block 89 6 201 27 minecraft:air
+block 89 7 201 22 minecraft:air
+block 89 7 201 28 minecraft:air
+block 89 8 201 21 minecraft:air
+block 89 8 201 29 minecraft:air
+block 89 9 201 22 minecraft:air
+block 89 9 201 28 minecraft:air
+block 89 10 201 23 minecraft:air
+block 89 10 201 27 minecraft:air
+block 89 11 201 24 minecraft:air
+block 89 11 201 26 minecraft:air
+block 89 12 201 25 minecraft:air
+block 90 4 201 25 minecraft:lava[level=3]
+block 90 5 201 24 minecraft:lava[level=3]
+block 90 5 201 26 minecraft:lava[level=3]
+block 90 6 201 23 minecraft:lava[level=3]
+block 90 6 201 27 minecraft:lava[level=3]
+block 90 7 201 22 minecraft:lava[level=3]
+block 90 7 201 28 minecraft:lava[level=3]
+block 90 8 201 21 minecraft:lava[level=3]
+block 90 8 201 29 minecraft:lava[level=3]
+block 90 9 201 22 minecraft:lava[level=3]
+block 90 9 201 28 minecraft:lava[level=3]
+block 90 10 201 23 minecraft:lava[level=3]
+block 90 10 201 27 minecraft:lava[level=3]
+block 90 11 201 24 minecraft:lava[level=3]
+block 90 11 201 26 minecraft:lava[level=3]
+block 90 12 201 25 minecraft:lava[level=3]
+block 99 3 201 25 minecraft:air
+block 99 4 201 24 minecraft:air
+block 99 4 201 26 minecraft:air
+block 99 5 201 23 minecraft:air
+block 99 5 201 27 minecraft:air
+block 99 6 201 22 minecraft:air
+block 99 6 201 28 minecraft:air
+block 99 7 201 21 minecraft:air
+block 99 7 201 29 minecraft:air
+block 99 8 201 20 minecraft:air
+block 99 8 201 30 minecraft:air
+block 99 9 201 21 minecraft:air
+block 99 9 201 29 minecraft:air
+block 99 10 201 22 minecraft:air
+block 99 10 201 28 minecraft:air
+block 99 11 201 23 minecraft:air
+block 99 11 201 27 minecraft:air
+block 99 12 201 24 minecraft:air
+block 99 12 201 26 minecraft:air
+block 99 13 201 25 minecraft:air
+block 100 3 201 25 minecraft:lava[level=4]
+block 100 4 201 24 minecraft:lava[level=4]
+block 100 4 201 26 minecraft:lava[level=4]
+block 100 5 201 23 minecraft:lava[level=4]
+block 100 5 201 27 minecraft:lava[level=4]
+block 100 6 201 22 minecraft:lava[level=4]
+block 100 6 201 28 minecraft:lava[level=4]
+block 100 7 201 21 minecraft:lava[level=4]
+block 100 7 201 29 minecraft:lava[level=4]
+block 100 8 201 20 minecraft:lava[level=4]
+block 100 8 201 30 minecraft:lava[level=4]
+block 100 9 201 21 minecraft:lava[level=4]
+block 100 9 201 29 minecraft:lava[level=4]
+block 100 10 201 22 minecraft:lava[level=4]
+block 100 10 201 28 minecraft:lava[level=4]
+block 100 11 201 23 minecraft:lava[level=4]
+block 100 11 201 27 minecraft:lava[level=4]
+block 100 12 201 24 minecraft:lava[level=4]
+block 100 12 201 26 minecraft:lava[level=4]
+block 100 13 201 25 minecraft:lava[level=4]
+block 109 2 201 25 minecraft:air
+block 109 3 201 24 minecraft:air
+block 109 3 201 26 minecraft:air
+block 109 4 201 23 minecraft:air
+block 109 4 201 27 minecraft:air
+block 109 5 201 22 minecraft:air
+block 109 5 201 28 minecraft:air
+block 109 6 201 21 minecraft:air
+block 109 6 201 29 minecraft:air
+block 109 7 201 20 minecraft:air
+block 109 7 201 30 minecraft:air
+block 109 8 201 19 minecraft:air
+block 109 8 201 31 minecraft:air
+block 109 9 201 20 minecraft:air
+block 109 9 201 30 minecraft:air
+block 109 10 201 21 minecraft:air
+block 109 10 201 29 minecraft:air
+block 109 11 201 22 minecraft:air
+block 109 11 201 28 minecraft:air
+block 109 12 201 23 minecraft:air
+block 109 12 201 27 minecraft:air
+block 109 13 201 24 minecraft:air
+block 109 13 201 26 minecraft:air
+block 109 14 201 25 minecraft:air
+block 110 2 201 25 minecraft:lava[level=5]
+block 110 3 201 24 minecraft:lava[level=5]
+block 110 3 201 26 minecraft:lava[level=5]
+block 110 4 201 23 minecraft:lava[level=5]
+block 110 4 201 27 minecraft:lava[level=5]
+block 110 5 201 22 minecraft:lava[level=5]
+block 110 5 201 28 minecraft:lava[level=5]
+block 110 6 201 21 minecraft:lava[level=5]
+block 110 6 201 29 minecraft:lava[level=5]
+block 110 7 201 20 minecraft:lava[level=5]
+block 110 7 201 30 minecraft:lava[level=5]
+block 110 8 201 19 minecraft:lava[level=5]
+block 110 8 201 31 minecraft:lava[level=5]
+block 110 9 201 20 minecraft:lava[level=5]
+block 110 9 201 30 minecraft:lava[level=5]
+block 110 10 201 21 minecraft:lava[level=5]
+block 110 10 201 29 minecraft:lava[level=5]
+block 110 11 201 22 minecraft:lava[level=5]
+block 110 11 201 28 minecraft:lava[level=5]
+block 110 12 201 23 minecraft:lava[level=5]
+block 110 12 201 27 minecraft:lava[level=5]
+block 110 13 201 24 minecraft:lava[level=5]
+block 110 13 201 26 minecraft:lava[level=5]
+block 110 14 201 25 minecraft:lava[level=5]
+block 119 1 201 25 minecraft:air
+block 119 2 201 24 minecraft:air
+block 119 2 201 26 minecraft:air
+block 119 3 201 23 minecraft:air
+block 119 3 201 27 minecraft:air
+block 119 4 201 22 minecraft:air
+block 119 4 201 28 minecraft:air
+block 119 5 201 21 minecraft:air
+block 119 5 201 29 minecraft:air
+block 119 6 201 20 minecraft:air
+block 119 6 201 30 minecraft:air
+block 119 7 201 19 minecraft:air
+block 119 7 201 31 minecraft:air
+block 119 8 201 18 minecraft:air
+block 119 8 201 32 minecraft:air
+block 119 9 201 19 minecraft:air
+block 119 9 201 31 minecraft:air
+block 119 10 201 20 minecraft:air
+block 119 10 201 30 minecraft:air
+block 119 11 201 21 minecraft:air
+block 119 11 201 29 minecraft:air
+block 119 12 201 22 minecraft:air
+block 119 12 201 28 minecraft:air
+block 119 13 201 23 minecraft:air
+block 119 13 201 27 minecraft:air
+block 119 14 201 24 minecraft:air
+block 119 14 201 26 minecraft:air
+block 119 15 201 25 minecraft:air
+block 120 1 201 25 minecraft:lava[level=6]
+block 120 2 201 24 minecraft:lava[level=6]
+block 120 2 201 26 minecraft:lava[level=6]
+block 120 3 201 23 minecraft:lava[level=6]
+block 120 3 201 27 minecraft:lava[level=6]
+block 120 4 201 22 minecraft:lava[level=6]
+block 120 4 201 28 minecraft:lava[level=6]
+block 120 5 201 21 minecraft:lava[level=6]
+block 120 5 201 29 minecraft:lava[level=6]
+block 120 6 201 20 minecraft:lava[level=6]
+block 120 6 201 30 minecraft:lava[level=6]
+block 120 7 201 19 minecraft:lava[level=6]
+block 120 7 201 31 minecraft:lava[level=6]
+block 120 8 201 18 minecraft:lava[level=6]
+block 120 8 201 32 minecraft:lava[level=6]
+block 120 9 201 19 minecraft:lava[level=6]
+block 120 9 201 31 minecraft:lava[level=6]
+block 120 10 201 20 minecraft:lava[level=6]
+block 120 10 201 30 minecraft:lava[level=6]
+block 120 11 201 21 minecraft:lava[level=6]
+block 120 11 201 29 minecraft:lava[level=6]
+block 120 12 201 22 minecraft:lava[level=6]
+block 120 12 201 28 minecraft:lava[level=6]
+block 120 13 201 23 minecraft:lava[level=6]
+block 120 13 201 27 minecraft:lava[level=6]
+block 120 14 201 24 minecraft:lava[level=6]
+block 120 14 201 26 minecraft:lava[level=6]
+block 120 15 201 25 minecraft:lava[level=6]
+block 129 0 201 25 minecraft:air
+block 129 1 201 24 minecraft:air
+block 129 1 201 26 minecraft:air
+block 129 2 201 23 minecraft:air
+block 129 2 201 27 minecraft:air
+block 129 3 201 22 minecraft:air
+block 129 3 201 28 minecraft:air
+block 129 4 201 21 minecraft:air
+block 129 4 201 29 minecraft:air
+block 129 5 201 20 minecraft:air
+block 129 5 201 30 minecraft:air
+block 129 6 201 19 minecraft:air
+block 129 6 201 31 minecraft:air
+block 129 7 201 18 minecraft:air
+block 129 7 201 32 minecraft:air
+block 129 8 201 33 minecraft:air
+block 129 9 201 18 minecraft:air
+block 129 9 201 32 minecraft:air
+block 129 10 201 19 minecraft:air
+block 129 10 201 31 minecraft:air
+block 129 11 201 20 minecraft:air
+block 129 11 201 30 minecraft:air
+block 129 12 201 21 minecraft:air
+block 129 12 201 29 minecraft:air
+block 129 13 201 22 minecraft:air
+block 129 13 201 28 minecraft:air
+block 129 14 201 23 minecraft:air
+block 129 14 201 27 minecraft:air
+block 129 15 201 24 minecraft:air
+block 129 15 201 26 minecraft:air
+block 129 16 201 25 minecraft:air
+block 130 0 201 25 minecraft:lava[level=7]
+block 130 1 201 24 minecraft:lava[level=7]
+block 130 1 201 26 minecraft:lava[level=7]
+block 130 2 201 23 minecraft:lava[level=7]
+block 130 2 201 27 minecraft:lava[level=7]
+block 130 3 201 22 minecraft:lava[level=7]
+block 130 3 201 28 minecraft:lava[level=7]
+block 130 4 201 21 minecraft:lava[level=7]
+block 130 4 201 29 minecraft:lava[level=7]
+block 130 5 201 20 minecraft:lava[level=7]
+block 130 5 201 30 minecraft:lava[level=7]
+block 130 6 201 19 minecraft:lava[level=7]
+block 130 6 201 31 minecraft:lava[level=7]
+block 130 7 201 18 minecraft:lava[level=7]
+block 130 7 201 32 minecraft:lava[level=7]
+block 130 8 201 33 minecraft:lava[level=7]
+block 130 9 201 18 minecraft:lava[level=7]
+block 130 9 201 32 minecraft:lava[level=7]
+block 130 10 201 19 minecraft:lava[level=7]
+block 130 10 201 31 minecraft:lava[level=7]
+block 130 11 201 20 minecraft:lava[level=7]
+block 130 11 201 30 minecraft:lava[level=7]
+block 130 12 201 21 minecraft:lava[level=7]
+block 130 12 201 29 minecraft:lava[level=7]
+block 130 13 201 22 minecraft:lava[level=7]
+block 130 13 201 28 minecraft:lava[level=7]
+block 130 14 201 23 minecraft:lava[level=7]
+block 130 14 201 27 minecraft:lava[level=7]
+block 130 15 201 24 minecraft:lava[level=7]
+block 130 15 201 26 minecraft:lava[level=7]
+block 130 16 201 25 minecraft:lava[level=7]
+block 199 1 201 1 minecraft:lava[level=0]
+block 199 8 201 10 minecraft:lava[level=0]
+block 199 8 206 25 minecraft:lava[level=0]
+block 199 24 201 10 minecraft:lava[level=0]
+block 199 24 201 25 minecraft:lava[level=0]
+block 200 1 201 1 minecraft:air
+block 200 8 201 10 minecraft:air
+block 200 8 206 25 minecraft:air
+block 200 24 201 10 minecraft:air
+block 200 24 201 25 minecraft:air
+block 208 1 201 1 minecraft:air
+block 208 2 201 1 minecraft:lava[level=1]
+block 208 7 201 10 minecraft:lava[level=1]
+block 208 7 206 25 minecraft:lava[level=1]
+block 208 8 201 9 minecraft:lava[level=1]
+block 208 8 201 10 minecraft:air
+block 208 8 201 11 minecraft:lava[level=1]
+block 208 8 206 24 minecraft:lava[level=1]
+block 208 8 206 26 minecraft:lava[level=1]
+block 208 9 201 10 minecraft:lava[level=1]
+block 208 9 206 25 minecraft:lava[level=1]
+block 208 23 201 25 minecraft:lava[level=1]
+block 208 25 201 10 minecraft:lava[level=1]
+block 209 1 201 1 minecraft:lava[level=4]
+block 209 2 201 1 minecraft:lava[level=3]
+block 209 7 201 10 minecraft:lava[level=3]
+block 209 7 206 25 minecraft:air
+block 209 8 201 9 minecraft:lava[level=3]
+block 209 8 201 10 minecraft:lava[level=2]
+block 209 8 201 11 minecraft:lava[level=3]
+block 209 8 206 24 minecraft:air
+block 209 8 206 26 minecraft:air
+block 209 9 201 10 minecraft:lava[level=3]
+block 209 9 206 25 minecraft:air
+block 209 23 201 25 minecraft:lava[level=3]
+block 209 25 201 10 minecraft:lava[level=3]
+block 218 3 201 1 minecraft:lava[level=2]
+block 218 6 201 10 minecraft:lava[level=2]
+block 218 7 201 9 minecraft:lava[level=2]
+block 218 7 201 11 minecraft:lava[level=2]
+block 218 7 205 25 minecraft:lava[level=8]
+block 218 8 201 8 minecraft:lava[level=2]
+block 218 8 201 10 minecraft:lava[level=2]
+block 218 8 201 12 minecraft:lava[level=2]
+block 218 8 205 24 minecraft:lava[level=8]
+block 218 8 205 26 minecraft:lava[level=8]
+block 218 9 201 9 minecraft:lava[level=2]
+block 218 9 201 11 minecraft:lava[level=2]
+block 218 9 205 25 minecraft:lava[level=8]
+block 218 10 201 10 minecraft:lava[level=2]
+block 218 22 201 25 minecraft:lava[level=2]
+block 218 26 201 10 minecraft:lava[level=2]
+block 219 3 201 1 minecraft:lava[level=4]
+block 219 6 201 10 minecraft:lava[level=4]
+block 219 7 201 9 minecraft:lava[level=4]
+block 219 7 201 11 minecraft:lava[level=4]
+block 219 7 205 25 minecraft:air
+block 219 8 201 8 minecraft:lava[level=4]
+block 219 8 201 10 minecraft:lava[level=4]
+block 219 8 201 12 minecraft:lava[level=4]
+block 219 8 205 24 minecraft:air
+block 219 8 205 26 minecraft:air
+block 219 9 201 9 minecraft:lava[level=4]
+block 219 9 201 11 minecraft:lava[level=4]
+block 219 9 205 25 minecraft:air
+block 219 10 201 10 minecraft:lava[level=4]
+block 219 22 201 25 minecraft:lava[level=4]
+block 219 26 201 10 minecraft:lava[level=4]
+block 228 2 201 1 minecraft:lava[level=3]
+block 228 4 201 1 minecraft:lava[level=3]
+block 228 5 201 10 minecraft:lava[level=3]
+block 228 6 201 9 minecraft:lava[level=3]
+block 228 6 201 11 minecraft:lava[level=3]
+block 228 7 201 8 minecraft:lava[level=3]
+block 228 7 201 10 minecraft:lava[level=3]
+block 228 7 201 12 minecraft:lava[level=3]
+block 228 7 204 25 minecraft:lava[level=8]
+block 228 8 201 7 minecraft:lava[level=3]
+block 228 8 201 9 minecraft:lava[level=3]
+block 228 8 201 11 minecraft:lava[level=3]
+block 228 8 201 13 minecraft:lava[level=3]
+block 228 8 204 24 minecraft:lava[level=8]
+block 228 8 204 26 minecraft:lava[level=8]
+block 228 9 201 8 minecraft:lava[level=3]
+block 228 9 201 10 minecraft:lava[level=3]
+block 228 9 201 12 minecraft:lava[level=3]
+block 228 9 204 25 minecraft:lava[level=8]
+block 228 10 201 9 minecraft:lava[level=3]
+block 228 10 201 11 minecraft:lava[level=3]
+block 228 11 201 10 minecraft:lava[level=3]
+block 228 21 201 25 minecraft:lava[level=3]
+block 228 23 201 25 minecraft:lava[level=3]
+block 228 25 201 10 minecraft:lava[level=3]
+block 228 27 201 10 minecraft:lava[level=3]
+block 229 2 201 1 minecraft:lava[level=5]
+block 229 4 201 1 minecraft:lava[level=5]
+block 229 5 201 10 minecraft:lava[level=5]
+block 229 6 201 9 minecraft:lava[level=5]
+block 229 6 201 11 minecraft:lava[level=5]
+block 229 7 201 8 minecraft:lava[level=5]
+block 229 7 201 10 minecraft:lava[level=5]
+block 229 7 201 12 minecraft:lava[level=5]
+block 229 7 204 25 minecraft:air
+block 229 8 201 7 minecraft:lava[level=5]
+block 229 8 201 9 minecraft:lava[level=5]
+block 229 8 201 11 minecraft:lava[level=5]
+block 229 8 201 13 minecraft:lava[level=5]
+block 229 8 204 24 minecraft:air
+block 229 8 204 26 minecraft:air
+block 229 9 201 8 minecraft:lava[level=5]
+block 229 9 201 10 minecraft:lava[level=5]
+block 229 9 201 12 minecraft:lava[level=5]
+block 229 9 204 25 minecraft:air
+block 229 10 201 9 minecraft:lava[level=5]
+block 229 10 201 11 minecraft:lava[level=5]
+block 229 11 201 10 minecraft:lava[level=5]
+block 229 21 201 25 minecraft:lava[level=5]
+block 229 23 201 25 minecraft:lava[level=5]
+block 229 25 201 10 minecraft:lava[level=5]
+block 229 27 201 10 minecraft:lava[level=5]
+block 238 1 201 1 minecraft:lava[level=4]
+block 238 3 201 1 minecraft:lava[level=4]
+block 238 4 201 10 minecraft:lava[level=4]
+block 238 5 201 1 minecraft:lava[level=4]
+block 238 5 201 9 minecraft:lava[level=4]
+block 238 5 201 11 minecraft:lava[level=4]
+block 238 6 201 8 minecraft:lava[level=4]
+block 238 6 201 10 minecraft:lava[level=4]
+block 238 6 201 12 minecraft:lava[level=4]
+block 238 7 201 7 minecraft:lava[level=4]
+block 238 7 201 9 minecraft:lava[level=4]
+block 238 7 201 11 minecraft:lava[level=4]
+block 238 7 201 13 minecraft:lava[level=4]
+block 238 7 203 25 minecraft:lava[level=8]
+block 238 8 201 6 minecraft:lava[level=4]
+block 238 8 201 8 minecraft:lava[level=4]
+block 238 8 201 10 minecraft:lava[level=4]
+block 238 8 201 12 minecraft:lava[level=4]
+block 238 8 201 14 minecraft:lava[level=4]
+block 238 8 203 24 minecraft:lava[level=8]
+block 238 8 203 26 minecraft:lava[level=8]
+block 238 9 201 7 minecraft:lava[level=4]
+block 238 9 201 9 minecraft:lava[level=4]
+block 238 9 201 11 minecraft:lava[level=4]
+block 238 9 201 13 minecraft:lava[level=4]
+block 238 9 203 25 minecraft:lava[level=8]
+block 238 10 201 8 minecraft:lava[level=4]
+block 238 10 201 10 minecraft:lava[level=4]
+block 238 10 201 12 minecraft:lava[level=4]
+block 238 11 201 9 minecraft:lava[level=4]
+block 238 11 201 11 minecraft:lava[level=4]
+block 238 12 201 10 minecraft:lava[level=4]
+block 238 20 201 25 minecraft:lava[level=4]
+block 238 22 201 25 minecraft:lava[level=4]
+block 238 23 201 25 minecraft:lava[level=5]
+block 238 26 201 10 minecraft:lava[level=4]
+block 238 28 201 10 minecraft:lava[level=4]
+block 239 1 201 1 minecraft:lava[level=6]
+block 239 3 201 1 minecraft:lava[level=6]
+block 239 4 201 10 minecraft:lava[level=6]
+block 239 5 201 1 minecraft:lava[level=6]
+block 239 5 201 9 minecraft:lava[level=6]
+block 239 5 201 11 minecraft:lava[level=6]
+block 239 6 201 8 minecraft:lava[level=6]
+block 239 6 201 10 minecraft:lava[level=6]
+block 239 6 201 12 minecraft:lava[level=6]
+block 239 7 201 7 minecraft:lava[level=6]
+block 239 7 201 9 minecraft:lava[level=6]
+block 239 7 201 11 minecraft:lava[level=6]
+block 239 7 201 13 minecraft:lava[level=6]
+block 239 7 203 25 minecraft:air
+block 239 8 201 6 minecraft:lava[level=6]
+block 239 8 201 8 minecraft:lava[level=6]
+block 239 8 201 10 minecraft:lava[level=6]
+block 239 8 201 12 minecraft:lava[level=6]
+block 239 8 201 14 minecraft:lava[level=6]
+block 239 8 203 24 minecraft:air
+block 239 8 203 26 minecraft:air
+block 239 9 201 7 minecraft:lava[level=6]
+block 239 9 201 9 minecraft:lava[level=6]
+block 239 9 201 11 minecraft:lava[level=6]
+block 239 9 201 13 minecraft:lava[level=6]
+block 239 9 203 25 minecraft:air
+block 239 10 201 8 minecraft:lava[level=6]
+block 239 10 201 10 minecraft:lava[level=6]
+block 239 10 201 12 minecraft:lava[level=6]
+block 239 11 201 9 minecraft:lava[level=6]
+block 239 11 201 11 minecraft:lava[level=6]
+block 239 12 201 10 minecraft:lava[level=6]
+block 239 20 201 25 minecraft:lava[level=6]
+block 239 22 201 25 minecraft:lava[level=6]
+block 239 23 201 25 minecraft:lava[level=7]
+block 239 26 201 10 minecraft:lava[level=6]
+block 239 28 201 10 minecraft:lava[level=6]
+block 248 2 201 1 minecraft:lava[level=5]
+block 248 3 201 10 minecraft:lava[level=5]
+block 248 4 201 1 minecraft:lava[level=5]
+block 248 4 201 9 minecraft:lava[level=5]
+block 248 4 201 11 minecraft:lava[level=5]
+block 248 5 201 8 minecraft:lava[level=5]
+block 248 5 201 10 minecraft:lava[level=5]
+block 248 5 201 12 minecraft:lava[level=5]
+block 248 6 201 1 minecraft:lava[level=5]
+block 248 6 201 7 minecraft:lava[level=5]
+block 248 6 201 9 minecraft:lava[level=5]
+block 248 6 201 11 minecraft:lava[level=5]
+block 248 6 201 13 minecraft:lava[level=5]
+block 248 7 201 6 minecraft:lava[level=5]
+block 248 7 201 8 minecraft:lava[level=5]
+block 248 7 201 10 minecraft:lava[level=5]
+block 248 7 201 12 minecraft:lava[level=5]
+block 248 7 201 14 minecraft:lava[level=5]
+block 248 7 202 25 minecraft:lava[level=8]
+block 248 8 201 5 minecraft:lava[level=5]
+block 248 8 201 7 minecraft:lava[level=5]
+block 248 8 201 9 minecraft:lava[level=5]
+block 248 8 201 11 minecraft:lava[level=5]
+block 248 8 201 13 minecraft:lava[level=5]
+block 248 8 201 15 minecraft:lava[level=5]
+block 248 8 202 24 minecraft:lava[level=8]
+block 248 8 202 26 minecraft:lava[level=8]
+block 248 9 201 6 minecraft:lava[level=5]
+block 248 9 201 8 minecraft:lava[level=5]
+block 248 9 201 10 minecraft:lava[level=5]
+block 248 9 201 12 minecraft:lava[level=5]
+block 248 9 201 14 minecraft:lava[level=5]
+block 248 9 202 25 minecraft:lava[level=8]
+block 248 10 201 7 minecraft:lava[level=5]
+block 248 10 201 9 minecraft:lava[level=5]
+block 248 10 201 11 minecraft:lava[level=5]
+block 248 10 201 13 minecraft:lava[level=5]
+block 248 11 201 8 minecraft:lava[level=5]
+block 248 11 201 10 minecraft:lava[level=5]
+block 248 11 201 12 minecraft:lava[level=5]
+block 248 12 201 9 minecraft:lava[level=5]
+block 248 12 201 11 minecraft:lava[level=5]
+block 248 13 201 10 minecraft:lava[level=5]
+block 248 19 201 25 minecraft:lava[level=5]
+block 248 21 201 25 minecraft:lava[level=5]
+block 248 22 201 25 minecraft:lava[level=6]
+block 248 23 201 25 minecraft:lava[level=7]
+block 248 25 201 10 minecraft:lava[level=5]
+block 248 27 201 10 minecraft:lava[level=5]
+block 248 28 200 10 minecraft:lava[level=8]
+block 248 28 201 10 minecraft:lava[level=6]
+block 249 2 201 1 minecraft:lava[level=7]
+block 249 3 201 10 minecraft:lava[level=7]
+block 249 4 201 1 minecraft:lava[level=7]
+block 249 4 201 9 minecraft:lava[level=7]
+block 249 4 201 11 minecraft:lava[level=7]
+block 249 5 201 8 minecraft:lava[level=7]
+block 249 5 201 10 minecraft:lava[level=7]
+block 249 5 201 12 minecraft:lava[level=7]
+block 249 6 201 1 minecraft:lava[level=7]
+block 249 6 201 7 minecraft:lava[level=7]
+block 249 6 201 9 minecraft:lava[level=7]
+block 249 6 201 11 minecraft:lava[level=7]
+block 249 6 201 13 minecraft:lava[level=7]
+block 249 7 201 6 minecraft:lava[level=7]
+block 249 7 201 8 minecraft:lava[level=7]
+block 249 7 201 10 minecraft:lava[level=7]
+block 249 7 201 12 minecraft:lava[level=7]
+block 249 7 201 14 minecraft:lava[level=7]
+block 249 7 202 25 minecraft:air
+block 249 8 201 5 minecraft:lava[level=7]
+block 249 8 201 7 minecraft:lava[level=7]
+block 249 8 201 9 minecraft:lava[level=7]
+block 249 8 201 11 minecraft:lava[level=7]
+block 249 8 201 13 minecraft:lava[level=7]
+block 249 8 201 15 minecraft:lava[level=7]
+block 249 8 202 24 minecraft:air
+block 249 8 202 26 minecraft:air
+block 249 9 201 6 minecraft:lava[level=7]
+block 249 9 201 8 minecraft:lava[level=7]
+block 249 9 201 10 minecraft:lava[level=7]
+block 249 9 201 12 minecraft:lava[level=7]
+block 249 9 201 14 minecraft:lava[level=7]
+block 249 9 202 25 minecraft:air
+block 249 10 201 7 minecraft:lava[level=7]
+block 249 10 201 9 minecraft:lava[level=7]
+block 249 10 201 11 minecraft:lava[level=7]
+block 249 10 201 13 minecraft:lava[level=7]
+block 249 11 201 8 minecraft:lava[level=7]
+block 249 11 201 10 minecraft:lava[level=7]
+block 249 11 201 12 minecraft:lava[level=7]
+block 249 12 201 9 minecraft:lava[level=7]
+block 249 12 201 11 minecraft:lava[level=7]
+block 249 13 201 10 minecraft:lava[level=7]
+block 249 19 201 25 minecraft:lava[level=7]
+block 249 21 201 25 minecraft:lava[level=7]
+block 249 22 201 25 minecraft:air
+block 249 23 201 25 minecraft:air
+block 249 25 201 10 minecraft:lava[level=7]
+block 249 27 201 10 minecraft:lava[level=7]
+block 249 28 200 10 minecraft:air
+block 249 28 201 10 minecraft:air
+block 258 1 201 1 minecraft:lava[level=6]
+block 258 2 201 10 minecraft:lava[level=6]
+block 258 3 201 1 minecraft:lava[level=6]
+block 258 3 201 9 minecraft:lava[level=6]
+block 258 3 201 11 minecraft:lava[level=6]
+block 258 4 201 8 minecraft:lava[level=6]
+block 258 4 201 10 minecraft:lava[level=6]
+block 258 4 201 12 minecraft:lava[level=6]
+block 258 5 201 1 minecraft:lava[level=6]
+block 258 5 201 7 minecraft:lava[level=6]
+block 258 5 201 9 minecraft:lava[level=6]
+block 258 5 201 11 minecraft:lava[level=6]
+block 258 5 201 13 minecraft:lava[level=6]
+block 258 6 201 6 minecraft:lava[level=6]
+block 258 6 201 8 minecraft:lava[level=6]
+block 258 6 201 10 minecraft:lava[level=6]
+block 258 6 201 12 minecraft:lava[level=6]
+block 258 6 201 14 minecraft:lava[level=6]
+block 258 7 201 1 minecraft:lava[level=6]
+block 258 7 201 5 minecraft:lava[level=6]
+block 258 7 201 7 minecraft:lava[level=6]
+block 258 7 201 9 minecraft:lava[level=6]
+block 258 7 201 11 minecraft:lava[level=6]
+block 258 7 201 13 minecraft:lava[level=6]
+block 258 7 201 15 minecraft:lava[level=6]
+block 258 7 201 25 minecraft:lava[level=8]
+block 258 8 201 4 minecraft:lava[level=6]
+block 258 8 201 6 minecraft:lava[level=6]
+block 258 8 201 8 minecraft:lava[level=6]
+block 258 8 201 10 minecraft:lava[level=6]
+block 258 8 201 12 minecraft:lava[level=6]
+block 258 8 201 14 minecraft:lava[level=6]
+block 258 8 201 16 minecraft:lava[level=6]
+block 258 8 201 24 minecraft:lava[level=8]
+block 258 8 201 26 minecraft:lava[level=8]
+block 258 9 201 5 minecraft:lava[level=6]
+block 258 9 201 7 minecraft:lava[level=6]
+block 258 9 201 9 minecraft:lava[level=6]
+block 258 9 201 11 minecraft:lava[level=6]
+block 258 9 201 13 minecraft:lava[level=6]
+block 258 9 201 15 minecraft:lava[level=6]
+block 258 9 201 25 minecraft:lava[level=8]
+block 258 10 201 6 minecraft:lava[level=6]
+block 258 10 201 8 minecraft:lava[level=6]
+block 258 10 201 10 minecraft:lava[level=6]
+block 258 10 201 12 minecraft:lava[level=6]
+block 258 10 201 14 minecraft:lava[level=6]
+block 258 11 201 7 minecraft:lava[level=6]
+block 258 11 201 9 minecraft:lava[level=6]
+block 258 11 201 11 minecraft:lava[level=6]
+block 258 11 201 13 minecraft:lava[level=6]
+block 258 12 201 8 minecraft:lava[level=6]
+block 258 12 201 10 minecraft:lava[level=6]
+block 258 12 201 12 minecraft:lava[level=6]
+block 258 13 201 9 minecraft:lava[level=6]
+block 258 13 201 11 minecraft:lava[level=6]
+block 258 14 201 10 minecraft:lava[level=6]
+block 258 20 201 25 minecraft:lava[level=6]
+block 258 21 201 25 minecraft:lava[level=7]
+block 258 26 201 10 minecraft:lava[level=6]
+block 258 27 201 10 minecraft:lava[level=7]
+block 259 1 201 1 minecraft:air
+block 259 2 201 10 minecraft:air
+block 259 3 201 1 minecraft:air
+block 259 3 201 9 minecraft:air
+block 259 3 201 11 minecraft:air
+block 259 4 201 8 minecraft:air
+block 259 4 201 10 minecraft:air
+block 259 4 201 12 minecraft:air
+block 259 5 201 1 minecraft:air
+block 259 5 201 7 minecraft:air
+block 259 5 201 9 minecraft:air
+block 259 5 201 11 minecraft:air
+block 259 5 201 13 minecraft:air
+block 259 6 201 6 minecraft:air
+block 259 6 201 8 minecraft:air
+block 259 6 201 10 minecraft:air
+block 259 6 201 12 minecraft:air
+block 259 6 201 14 minecraft:air
+block 259 7 201 1 minecraft:air
+block 259 7 201 5 minecraft:air
+block 259 7 201 7 minecraft:air
+block 259 7 201 9 minecraft:air
+block 259 7 201 11 minecraft:air
+block 259 7 201 13 minecraft:air
+block 259 7 201 15 minecraft:air
+block 259 7 201 25 minecraft:lava[level=2]
+block 259 8 201 4 minecraft:air
+block 259 8 201 6 minecraft:air
+block 259 8 201 8 minecraft:air
+block 259 8 201 10 minecraft:air
+block 259 8 201 12 minecraft:air
+block 259 8 201 14 minecraft:air
+block 259 8 201 16 minecraft:air
+block 259 8 201 24 minecraft:lava[level=2]
+block 259 8 201 26 minecraft:lava[level=2]
+block 259 9 201 5 minecraft:air
+block 259 9 201 7 minecraft:air
+block 259 9 201 9 minecraft:air
+block 259 9 201 11 minecraft:air
+block 259 9 201 13 minecraft:air
+block 259 9 201 15 minecraft:air
+block 259 9 201 25 minecraft:lava[level=2]
+block 259 10 201 6 minecraft:air
+block 259 10 201 8 minecraft:air
+block 259 10 201 10 minecraft:air
+block 259 10 201 12 minecraft:air
+block 259 10 201 14 minecraft:air
+block 259 11 201 7 minecraft:air
+block 259 11 201 9 minecraft:air
+block 259 11 201 11 minecraft:air
+block 259 11 201 13 minecraft:air
+block 259 12 201 8 minecraft:air
+block 259 12 201 10 minecraft:air
+block 259 12 201 12 minecraft:air
+block 259 13 201 9 minecraft:air
+block 259 13 201 11 minecraft:air
+block 259 14 201 10 minecraft:air
+block 259 20 201 25 minecraft:air
+block 259 21 201 25 minecraft:air
+block 259 26 201 10 minecraft:air
+block 259 27 201 10 minecraft:air
+block 268 1 201 10 minecraft:lava[level=7]
+block 268 2 201 1 minecraft:lava[level=7]
+block 268 2 201 9 minecraft:lava[level=7]
+block 268 2 201 11 minecraft:lava[level=7]
+block 268 3 201 8 minecraft:lava[level=7]
+block 268 3 201 10 minecraft:lava[level=7]
+block 268 3 201 12 minecraft:lava[level=7]
+block 268 4 201 1 minecraft:lava[level=7]
+block 268 4 201 7 minecraft:lava[level=7]
+block 268 4 201 9 minecraft:lava[level=7]
+block 268 4 201 11 minecraft:lava[level=7]
+block 268 4 201 13 minecraft:lava[level=7]
+block 268 5 201 6 minecraft:lava[level=7]
+block 268 5 201 8 minecraft:lava[level=7]
+block 268 5 201 10 minecraft:lava[level=7]
+block 268 5 201 12 minecraft:lava[level=7]
+block 268 5 201 14 minecraft:lava[level=7]
+block 268 6 201 1 minecraft:lava[level=7]
+block 268 6 201 5 minecraft:lava[level=7]
+block 268 6 201 7 minecraft:lava[level=7]
+block 268 6 201 9 minecraft:lava[level=7]
+block 268 6 201 11 minecraft:lava[level=7]
+block 268 6 201 13 minecraft:lava[level=7]
+block 268 6 201 15 minecraft:lava[level=7]
+block 268 6 201 25 minecraft:lava[level=1]
+block 268 7 201 4 minecraft:lava[level=7]
+block 268 7 201 6 minecraft:lava[level=7]
+block 268 7 201 8 minecraft:lava[level=7]
+block 268 7 201 10 minecraft:lava[level=7]
+block 268 7 201 12 minecraft:lava[level=7]
+block 268 7 201 14 minecraft:lava[level=7]
+block 268 7 201 16 minecraft:lava[level=7]
+block 268 7 201 24 minecraft:lava[level=1]
+block 268 7 201 26 minecraft:lava[level=1]
+block 268 8 201 1 minecraft:lava[level=7]
+block 268 8 201 3 minecraft:lava[level=7]
+block 268 8 201 5 minecraft:lava[level=7]
+block 268 8 201 7 minecraft:lava[level=7]
+block 268 8 201 9 minecraft:lava[level=7]
+block 268 8 201 11 minecraft:lava[level=7]
+block 268 8 201 13 minecraft:lava[level=7]
+block 268 8 201 15 minecraft:lava[level=7]
+block 268 8 201 23 minecraft:lava[level=1]
+block 268 8 201 25 minecraft:lava[level=1]
+block 268 8 201 27 minecraft:lava[level=1]
+block 268 9 201 4 minecraft:lava[level=7]
+block 268 9 201 6 minecraft:lava[level=7]
+block 268 9 201 8 minecraft:lava[level=7]
+block 268 9 201 10 minecraft:lava[level=7]
+block 268 9 201 12 minecraft:lava[level=7]
+block 268 9 201 14 minecraft:lava[level=7]
+block 268 9 201 16 minecraft:lava[level=7]
+block 268 9 201 24 minecraft:lava[level=1]
+block 268 9 201 26 minecraft:lava[level=1]
+block 268 10 201 5 minecraft:lava[level=7]
+block 268 10 201 7 minecraft:lava[level=7]
+block 268 10 201 9 minecraft:lava[level=7]
+block 268 10 201 11 minecraft:lava[level=7]
+block 268 10 201 13 minecraft:lava[level=7]
+block 268 10 201 15 minecraft:lava[level=7]
+block 268 10 201 25 minecraft:lava[level=1]
+block 268 11 201 6 minecraft:lava[level=7]
+block 268 11 201 8 minecraft:lava[level=7]
+block 268 11 201 10 minecraft:lava[level=7]
+block 268 11 201 12 minecraft:lava[level=7]
+block 268 11 201 14 minecraft:lava[level=7]
+block 268 12 201 7 minecraft:lava[level=7]
+block 268 12 201 9 minecraft:lava[level=7]
+block 268 12 201 11 minecraft:lava[level=7]
+block 268 12 201 13 minecraft:lava[level=7]
+block 268 13 201 8 minecraft:lava[level=7]
+block 268 13 201 10 minecraft:lava[level=7]
+block 268 13 201 12 minecraft:lava[level=7]
+block 268 14 201 9 minecraft:lava[level=7]
+block 268 14 201 11 minecraft:lava[level=7]
+block 268 15 201 10 minecraft:lava[level=7]
+block 268 19 201 25 minecraft:lava[level=7]
+block 268 25 201 10 minecraft:lava[level=7]
+block 269 1 201 10 minecraft:air
+block 269 2 201 1 minecraft:air
+block 269 2 201 9 minecraft:air
+block 269 2 201 11 minecraft:air
+block 269 3 201 8 minecraft:air
+block 269 3 201 10 minecraft:air
+block 269 3 201 12 minecraft:air
+block 269 4 201 1 minecraft:air
+block 269 4 201 7 minecraft:air
+block 269 4 201 9 minecraft:air
+block 269 4 201 11 minecraft:air
+block 269 4 201 13 minecraft:air
+block 269 5 201 6 minecraft:air
+block 269 5 201 8 minecraft:air
+block 269 5 201 10 minecraft:air
+block 269 5 201 12 minecraft:air
+block 269 5 201 14 minecraft:air
+block 269 6 201 1 minecraft:air
+block 269 6 201 5 minecraft:air
+block 269 6 201 7 minecraft:air
+block 269 6 201 9 minecraft:air
+block 269 6 201 11 minecraft:air
+block 269 6 201 13 minecraft:air
+block 269 6 201 15 minecraft:air
+block 269 6 201 25 minecraft:lava[level=3]
+block 269 7 201 4 minecraft:air
+block 269 7 201 6 minecraft:air
+block 269 7 201 8 minecraft:air
+block 269 7 201 10 minecraft:air
+block 269 7 201 12 minecraft:air
+block 269 7 201 14 minecraft:air
+block 269 7 201 16 minecraft:air
+block 269 7 201 24 minecraft:lava[level=3]
+block 269 7 201 26 minecraft:lava[level=3]
+block 269 8 201 1 minecraft:air
+block 269 8 201 3 minecraft:air
+block 269 8 201 5 minecraft:air
+block 269 8 201 7 minecraft:air
+block 269 8 201 9 minecraft:air
+block 269 8 201 11 minecraft:air
+block 269 8 201 13 minecraft:air
+block 269 8 201 15 minecraft:air
+block 269 8 201 23 minecraft:lava[level=3]
+block 269 8 201 25 minecraft:lava[level=3]
+block 269 8 201 27 minecraft:lava[level=3]
+block 269 9 201 4 minecraft:air
+block 269 9 201 6 minecraft:air
+block 269 9 201 8 minecraft:air
+block 269 9 201 10 minecraft:air
+block 269 9 201 12 minecraft:air
+block 269 9 201 14 minecraft:air
+block 269 9 201 16 minecraft:air
+block 269 9 201 24 minecraft:lava[level=3]
+block 269 9 201 26 minecraft:lava[level=3]
+block 269 10 201 5 minecraft:air
+block 269 10 201 7 minecraft:air
+block 269 10 201 9 minecraft:air
+block 269 10 201 11 minecraft:air
+block 269 10 201 13 minecraft:air
+block 269 10 201 15 minecraft:air
+block 269 10 201 25 minecraft:lava[level=3]
+block 269 11 201 6 minecraft:air
+block 269 11 201 8 minecraft:air
+block 269 11 201 10 minecraft:air
+block 269 11 201 12 minecraft:air
+block 269 11 201 14 minecraft:air
+block 269 12 201 7 minecraft:air
+block 269 12 201 9 minecraft:air
+block 269 12 201 11 minecraft:air
+block 269 12 201 13 minecraft:air
+block 269 13 201 8 minecraft:air
+block 269 13 201 10 minecraft:air
+block 269 13 201 12 minecraft:air
+block 269 14 201 9 minecraft:air
+block 269 14 201 11 minecraft:air
+block 269 15 201 10 minecraft:air
+block 269 19 201 25 minecraft:air
+block 269 25 201 10 minecraft:air
+block 278 5 201 25 minecraft:lava[level=2]
+block 278 6 201 24 minecraft:lava[level=2]
+block 278 6 201 26 minecraft:lava[level=2]
+block 278 7 201 23 minecraft:lava[level=2]
+block 278 7 201 25 minecraft:lava[level=2]
+block 278 7 201 27 minecraft:lava[level=2]
+block 278 8 201 22 minecraft:lava[level=2]
+block 278 8 201 24 minecraft:lava[level=2]
+block 278 8 201 26 minecraft:lava[level=2]
+block 278 8 201 28 minecraft:lava[level=2]
+block 278 9 201 23 minecraft:lava[level=2]
+block 278 9 201 25 minecraft:lava[level=2]
+block 278 9 201 27 minecraft:lava[level=2]
+block 278 10 201 24 minecraft:lava[level=2]
+block 278 10 201 26 minecraft:lava[level=2]
+block 278 11 201 25 minecraft:lava[level=2]
+block 278 19 200 25 minecraft:lava[level=8]
+block 279 5 201 25 minecraft:lava[level=4]
+block 279 6 201 24 minecraft:lava[level=4]
+block 279 6 201 26 minecraft:lava[level=4]
+block 279 7 201 23 minecraft:lava[level=4]
+block 279 7 201 25 minecraft:lava[level=4]
+block 279 7 201 27 minecraft:lava[level=4]
+block 279 8 201 22 minecraft:lava[level=4]
+block 279 8 201 24 minecraft:lava[level=4]
+block 279 8 201 26 minecraft:lava[level=4]
+block 279 8 201 28 minecraft:lava[level=4]
+block 279 9 201 23 minecraft:lava[level=4]
+block 279 9 201 25 minecraft:lava[level=4]
+block 279 9 201 27 minecraft:lava[level=4]
+block 279 10 201 24 minecraft:lava[level=4]
+block 279 10 201 26 minecraft:lava[level=4]
+block 279 11 201 25 minecraft:lava[level=4]
+block 279 19 200 25 minecraft:air
+block 288 4 201 25 minecraft:lava[level=3]
+block 288 5 201 24 minecraft:lava[level=3]
+block 288 5 201 26 minecraft:lava[level=3]
+block 288 6 201 23 minecraft:lava[level=3]
+block 288 6 201 25 minecraft:lava[level=3]
+block 288 6 201 27 minecraft:lava[level=3]
+block 288 7 201 22 minecraft:lava[level=3]
+block 288 7 201 24 minecraft:lava[level=3]
+block 288 7 201 26 minecraft:lava[level=3]
+block 288 7 201 28 minecraft:lava[level=3]
+block 288 8 201 21 minecraft:lava[level=3]
+block 288 8 201 23 minecraft:lava[level=3]
+block 288 8 201 25 minecraft:lava[level=3]
+block 288 8 201 27 minecraft:lava[level=3]
+block 288 8 201 29 minecraft:lava[level=3]
+block 288 9 201 22 minecraft:lava[level=3]
+block 288 9 201 24 minecraft:lava[level=3]
+block 288 9 201 26 minecraft:lava[level=3]
+block 288 9 201 28 minecraft:lava[level=3]
+block 288 10 201 23 minecraft:lava[level=3]
+block 288 10 201 25 minecraft:lava[level=3]
+block 288 10 201 27 minecraft:lava[level=3]
+block 288 11 201 24 minecraft:lava[level=3]
+block 288 11 201 26 minecraft:lava[level=3]
+block 288 12 201 25 minecraft:lava[level=3]
+block 289 4 201 25 minecraft:lava[level=5]
+block 289 5 201 24 minecraft:lava[level=5]
+block 289 5 201 26 minecraft:lava[level=5]
+block 289 6 201 23 minecraft:lava[level=5]
+block 289 6 201 25 minecraft:lava[level=5]
+block 289 6 201 27 minecraft:lava[level=5]
+block 289 7 201 22 minecraft:lava[level=5]
+block 289 7 201 24 minecraft:lava[level=5]
+block 289 7 201 26 minecraft:lava[level=5]
+block 289 7 201 28 minecraft:lava[level=5]
+block 289 8 201 21 minecraft:lava[level=5]
+block 289 8 201 23 minecraft:lava[level=5]
+block 289 8 201 25 minecraft:lava[level=5]
+block 289 8 201 27 minecraft:lava[level=5]
+block 289 8 201 29 minecraft:lava[level=5]
+block 289 9 201 22 minecraft:lava[level=5]
+block 289 9 201 24 minecraft:lava[level=5]
+block 289 9 201 26 minecraft:lava[level=5]
+block 289 9 201 28 minecraft:lava[level=5]
+block 289 10 201 23 minecraft:lava[level=5]
+block 289 10 201 25 minecraft:lava[level=5]
+block 289 10 201 27 minecraft:lava[level=5]
+block 289 11 201 24 minecraft:lava[level=5]
+block 289 11 201 26 minecraft:lava[level=5]
+block 289 12 201 25 minecraft:lava[level=5]
+block 298 3 201 25 minecraft:lava[level=4]
+block 298 4 201 24 minecraft:lava[level=4]
+block 298 4 201 26 minecraft:lava[level=4]
+block 298 5 201 23 minecraft:lava[level=4]
+block 298 5 201 25 minecraft:lava[level=4]
+block 298 5 201 27 minecraft:lava[level=4]
+block 298 6 201 22 minecraft:lava[level=4]
+block 298 6 201 24 minecraft:lava[level=4]
+block 298 6 201 26 minecraft:lava[level=4]
+block 298 6 201 28 minecraft:lava[level=4]
+block 298 7 201 21 minecraft:lava[level=4]
+block 298 7 201 23 minecraft:lava[level=4]
+block 298 7 201 25 minecraft:lava[level=4]
+block 298 7 201 27 minecraft:lava[level=4]
+block 298 7 201 29 minecraft:lava[level=4]
+block 298 8 201 20 minecraft:lava[level=4]
+block 298 8 201 22 minecraft:lava[level=4]
+block 298 8 201 24 minecraft:lava[level=4]
+block 298 8 201 26 minecraft:lava[level=4]
+block 298 8 201 28 minecraft:lava[level=4]
+block 298 8 201 30 minecraft:lava[level=4]
+block 298 9 201 21 minecraft:lava[level=4]
+block 298 9 201 23 minecraft:lava[level=4]
+block 298 9 201 25 minecraft:lava[level=4]
+block 298 9 201 27 minecraft:lava[level=4]
+block 298 9 201 29 minecraft:lava[level=4]
+block 298 10 201 22 minecraft:lava[level=4]
+block 298 10 201 24 minecraft:lava[level=4]
+block 298 10 201 26 minecraft:lava[level=4]
+block 298 10 201 28 minecraft:lava[level=4]
+block 298 11 201 23 minecraft:lava[level=4]
+block 298 11 201 25 minecraft:lava[level=4]
+block 298 11 201 27 minecraft:lava[level=4]
+block 298 12 201 24 minecraft:lava[level=4]
+block 298 12 201 26 minecraft:lava[level=4]
+block 298 13 201 25 minecraft:lava[level=4]
+block 299 3 201 25 minecraft:lava[level=6]
+block 299 4 201 24 minecraft:lava[level=6]
+block 299 4 201 26 minecraft:lava[level=6]
+block 299 5 201 23 minecraft:lava[level=6]
+block 299 5 201 25 minecraft:lava[level=6]
+block 299 5 201 27 minecraft:lava[level=6]
+block 299 6 201 22 minecraft:lava[level=6]
+block 299 6 201 24 minecraft:lava[level=6]
+block 299 6 201 26 minecraft:lava[level=6]
+block 299 6 201 28 minecraft:lava[level=6]
+block 299 7 201 21 minecraft:lava[level=6]
+block 299 7 201 23 minecraft:lava[level=6]
+block 299 7 201 25 minecraft:lava[level=6]
+block 299 7 201 27 minecraft:lava[level=6]
+block 299 7 201 29 minecraft:lava[level=6]
+block 299 8 201 20 minecraft:lava[level=6]
+block 299 8 201 22 minecraft:lava[level=6]
+block 299 8 201 24 minecraft:lava[level=6]
+block 299 8 201 26 minecraft:lava[level=6]
+block 299 8 201 28 minecraft:lava[level=6]
+block 299 8 201 30 minecraft:lava[level=6]
+block 299 9 201 21 minecraft:lava[level=6]
+block 299 9 201 23 minecraft:lava[level=6]
+block 299 9 201 25 minecraft:lava[level=6]
+block 299 9 201 27 minecraft:lava[level=6]
+block 299 9 201 29 minecraft:lava[level=6]
+block 299 10 201 22 minecraft:lava[level=6]
+block 299 10 201 24 minecraft:lava[level=6]
+block 299 10 201 26 minecraft:lava[level=6]
+block 299 10 201 28 minecraft:lava[level=6]
+block 299 11 201 23 minecraft:lava[level=6]
+block 299 11 201 25 minecraft:lava[level=6]
+block 299 11 201 27 minecraft:lava[level=6]
+block 299 12 201 24 minecraft:lava[level=6]
+block 299 12 201 26 minecraft:lava[level=6]
+block 299 13 201 25 minecraft:lava[level=6]
+block 308 2 201 25 minecraft:lava[level=5]
+block 308 3 201 24 minecraft:lava[level=5]
+block 308 3 201 26 minecraft:lava[level=5]
+block 308 4 201 23 minecraft:lava[level=5]
+block 308 4 201 25 minecraft:lava[level=5]
+block 308 4 201 27 minecraft:lava[level=5]
+block 308 5 201 22 minecraft:lava[level=5]
+block 308 5 201 24 minecraft:lava[level=5]
+block 308 5 201 26 minecraft:lava[level=5]
+block 308 5 201 28 minecraft:lava[level=5]
+block 308 6 201 21 minecraft:lava[level=5]
+block 308 6 201 23 minecraft:lava[level=5]
+block 308 6 201 25 minecraft:lava[level=5]
+block 308 6 201 27 minecraft:lava[level=5]
+block 308 6 201 29 minecraft:lava[level=5]
+block 308 7 201 20 minecraft:lava[level=5]
+block 308 7 201 22 minecraft:lava[level=5]
+block 308 7 201 24 minecraft:lava[level=5]
+block 308 7 201 26 minecraft:lava[level=5]
+block 308 7 201 28 minecraft:lava[level=5]
+block 308 7 201 30 minecraft:lava[level=5]
+block 308 8 201 19 minecraft:lava[level=5]
+block 308 8 201 21 minecraft:lava[level=5]
+block 308 8 201 23 minecraft:lava[level=5]
+block 308 8 201 25 minecraft:lava[level=5]
+block 308 8 201 27 minecraft:lava[level=5]
+block 308 8 201 29 minecraft:lava[level=5]
+block 308 8 201 31 minecraft:lava[level=5]
+block 308 9 201 20 minecraft:lava[level=5]
+block 308 9 201 22 minecraft:lava[level=5]
+block 308 9 201 24 minecraft:lava[level=5]
+block 308 9 201 26 minecraft:lava[level=5]
+block 308 9 201 28 minecraft:lava[level=5]
+block 308 9 201 30 minecraft:lava[level=5]
+block 308 10 201 21 minecraft:lava[level=5]
+block 308 10 201 23 minecraft:lava[level=5]
+block 308 10 201 25 minecraft:lava[level=5]
+block 308 10 201 27 minecraft:lava[level=5]
+block 308 10 201 29 minecraft:lava[level=5]
+block 308 11 201 22 minecraft:lava[level=5]
+block 308 11 201 24 minecraft:lava[level=5]
+block 308 11 201 26 minecraft:lava[level=5]
+block 308 11 201 28 minecraft:lava[level=5]
+block 308 12 201 23 minecraft:lava[level=5]
+block 308 12 201 25 minecraft:lava[level=5]
+block 308 12 201 27 minecraft:lava[level=5]
+block 308 13 201 24 minecraft:lava[level=5]
+block 308 13 201 26 minecraft:lava[level=5]
+block 308 14 201 25 minecraft:lava[level=5]
+block 309 2 201 25 minecraft:lava[level=7]
+block 309 3 201 24 minecraft:lava[level=7]
+block 309 3 201 26 minecraft:lava[level=7]
+block 309 4 201 23 minecraft:lava[level=7]
+block 309 4 201 25 minecraft:lava[level=7]
+block 309 4 201 27 minecraft:lava[level=7]
+block 309 5 201 22 minecraft:lava[level=7]
+block 309 5 201 24 minecraft:lava[level=7]
+block 309 5 201 26 minecraft:lava[level=7]
+block 309 5 201 28 minecraft:lava[level=7]
+block 309 6 201 21 minecraft:lava[level=7]
+block 309 6 201 23 minecraft:lava[level=7]
+block 309 6 201 25 minecraft:lava[level=7]
+block 309 6 201 27 minecraft:lava[level=7]
+block 309 6 201 29 minecraft:lava[level=7]
+block 309 7 201 20 minecraft:lava[level=7]
+block 309 7 201 22 minecraft:lava[level=7]
+block 309 7 201 24 minecraft:lava[level=7]
+block 309 7 201 26 minecraft:lava[level=7]
+block 309 7 201 28 minecraft:lava[level=7]
+block 309 7 201 30 minecraft:lava[level=7]
+block 309 8 201 19 minecraft:lava[level=7]
+block 309 8 201 21 minecraft:lava[level=7]
+block 309 8 201 23 minecraft:lava[level=7]
+block 309 8 201 25 minecraft:lava[level=7]
+block 309 8 201 27 minecraft:lava[level=7]
+block 309 8 201 29 minecraft:lava[level=7]
+block 309 8 201 31 minecraft:lava[level=7]
+block 309 9 201 20 minecraft:lava[level=7]
+block 309 9 201 22 minecraft:lava[level=7]
+block 309 9 201 24 minecraft:lava[level=7]
+block 309 9 201 26 minecraft:lava[level=7]
+block 309 9 201 28 minecraft:lava[level=7]
+block 309 9 201 30 minecraft:lava[level=7]
+block 309 10 201 21 minecraft:lava[level=7]
+block 309 10 201 23 minecraft:lava[level=7]
+block 309 10 201 25 minecraft:lava[level=7]
+block 309 10 201 27 minecraft:lava[level=7]
+block 309 10 201 29 minecraft:lava[level=7]
+block 309 11 201 22 minecraft:lava[level=7]
+block 309 11 201 24 minecraft:lava[level=7]
+block 309 11 201 26 minecraft:lava[level=7]
+block 309 11 201 28 minecraft:lava[level=7]
+block 309 12 201 23 minecraft:lava[level=7]
+block 309 12 201 25 minecraft:lava[level=7]
+block 309 12 201 27 minecraft:lava[level=7]
+block 309 13 201 24 minecraft:lava[level=7]
+block 309 13 201 26 minecraft:lava[level=7]
+block 309 14 201 25 minecraft:lava[level=7]
+block 318 1 201 25 minecraft:lava[level=6]
+block 318 2 201 24 minecraft:lava[level=6]
+block 318 2 201 26 minecraft:lava[level=6]
+block 318 3 201 23 minecraft:lava[level=6]
+block 318 3 201 25 minecraft:lava[level=6]
+block 318 3 201 27 minecraft:lava[level=6]
+block 318 4 201 22 minecraft:lava[level=6]
+block 318 4 201 24 minecraft:lava[level=6]
+block 318 4 201 26 minecraft:lava[level=6]
+block 318 4 201 28 minecraft:lava[level=6]
+block 318 5 201 21 minecraft:lava[level=6]
+block 318 5 201 23 minecraft:lava[level=6]
+block 318 5 201 25 minecraft:lava[level=6]
+block 318 5 201 27 minecraft:lava[level=6]
+block 318 5 201 29 minecraft:lava[level=6]
+block 318 6 201 20 minecraft:lava[level=6]
+block 318 6 201 22 minecraft:lava[level=6]
+block 318 6 201 24 minecraft:lava[level=6]
+block 318 6 201 26 minecraft:lava[level=6]
+block 318 6 201 28 minecraft:lava[level=6]
+block 318 6 201 30 minecraft:lava[level=6]
+block 318 7 201 19 minecraft:lava[level=6]
+block 318 7 201 21 minecraft:lava[level=6]
+block 318 7 201 23 minecraft:lava[level=6]
+block 318 7 201 25 minecraft:lava[level=6]
+block 318 7 201 27 minecraft:lava[level=6]
+block 318 7 201 29 minecraft:lava[level=6]
+block 318 7 201 31 minecraft:lava[level=6]
+block 318 8 201 18 minecraft:lava[level=6]
+block 318 8 201 20 minecraft:lava[level=6]
+block 318 8 201 22 minecraft:lava[level=6]
+block 318 8 201 24 minecraft:lava[level=6]
+block 318 8 201 26 minecraft:lava[level=6]
+block 318 8 201 28 minecraft:lava[level=6]
+block 318 8 201 30 minecraft:lava[level=6]
+block 318 8 201 32 minecraft:lava[level=6]
+block 318 9 201 19 minecraft:lava[level=6]
+block 318 9 201 21 minecraft:lava[level=6]
+block 318 9 201 23 minecraft:lava[level=6]
+block 318 9 201 25 minecraft:lava[level=6]
+block 318 9 201 27 minecraft:lava[level=6]
+block 318 9 201 29 minecraft:lava[level=6]
+block 318 9 201 31 minecraft:lava[level=6]
+block 318 10 201 20 minecraft:lava[level=6]
+block 318 10 201 22 minecraft:lava[level=6]
+block 318 10 201 24 minecraft:lava[level=6]
+block 318 10 201 26 minecraft:lava[level=6]
+block 318 10 201 28 minecraft:lava[level=6]
+block 318 10 201 30 minecraft:lava[level=6]
+block 318 11 201 21 minecraft:lava[level=6]
+block 318 11 201 23 minecraft:lava[level=6]
+block 318 11 201 25 minecraft:lava[level=6]
+block 318 11 201 27 minecraft:lava[level=6]
+block 318 11 201 29 minecraft:lava[level=6]
+block 318 12 201 22 minecraft:lava[level=6]
+block 318 12 201 24 minecraft:lava[level=6]
+block 318 12 201 26 minecraft:lava[level=6]
+block 318 12 201 28 minecraft:lava[level=6]
+block 318 13 201 23 minecraft:lava[level=6]
+block 318 13 201 25 minecraft:lava[level=6]
+block 318 13 201 27 minecraft:lava[level=6]
+block 318 14 201 24 minecraft:lava[level=6]
+block 318 14 201 26 minecraft:lava[level=6]
+block 318 15 201 25 minecraft:lava[level=6]
+block 319 1 201 25 minecraft:air
+block 319 2 201 24 minecraft:air
+block 319 2 201 26 minecraft:air
+block 319 3 201 23 minecraft:air
+block 319 3 201 25 minecraft:air
+block 319 3 201 27 minecraft:air
+block 319 4 201 22 minecraft:air
+block 319 4 201 24 minecraft:air
+block 319 4 201 26 minecraft:air
+block 319 4 201 28 minecraft:air
+block 319 5 201 21 minecraft:air
+block 319 5 201 23 minecraft:air
+block 319 5 201 25 minecraft:air
+block 319 5 201 27 minecraft:air
+block 319 5 201 29 minecraft:air
+block 319 6 201 20 minecraft:air
+block 319 6 201 22 minecraft:air
+block 319 6 201 24 minecraft:air
+block 319 6 201 26 minecraft:air
+block 319 6 201 28 minecraft:air
+block 319 6 201 30 minecraft:air
+block 319 7 201 19 minecraft:air
+block 319 7 201 21 minecraft:air
+block 319 7 201 23 minecraft:air
+block 319 7 201 25 minecraft:air
+block 319 7 201 27 minecraft:air
+block 319 7 201 29 minecraft:air
+block 319 7 201 31 minecraft:air
+block 319 8 201 18 minecraft:air
+block 319 8 201 20 minecraft:air
+block 319 8 201 22 minecraft:air
+block 319 8 201 24 minecraft:air
+block 319 8 201 26 minecraft:air
+block 319 8 201 28 minecraft:air
+block 319 8 201 30 minecraft:air
+block 319 8 201 32 minecraft:air
+block 319 9 201 19 minecraft:air
+block 319 9 201 21 minecraft:air
+block 319 9 201 23 minecraft:air
+block 319 9 201 25 minecraft:air
+block 319 9 201 27 minecraft:air
+block 319 9 201 29 minecraft:air
+block 319 9 201 31 minecraft:air
+block 319 10 201 20 minecraft:air
+block 319 10 201 22 minecraft:air
+block 319 10 201 24 minecraft:air
+block 319 10 201 26 minecraft:air
+block 319 10 201 28 minecraft:air
+block 319 10 201 30 minecraft:air
+block 319 11 201 21 minecraft:air
+block 319 11 201 23 minecraft:air
+block 319 11 201 25 minecraft:air
+block 319 11 201 27 minecraft:air
+block 319 11 201 29 minecraft:air
+block 319 12 201 22 minecraft:air
+block 319 12 201 24 minecraft:air
+block 319 12 201 26 minecraft:air
+block 319 12 201 28 minecraft:air
+block 319 13 201 23 minecraft:air
+block 319 13 201 25 minecraft:air
+block 319 13 201 27 minecraft:air
+block 319 14 201 24 minecraft:air
+block 319 14 201 26 minecraft:air
+block 319 15 201 25 minecraft:air
+block 328 0 201 25 minecraft:lava[level=7]
+block 328 1 201 24 minecraft:lava[level=7]
+block 328 1 201 26 minecraft:lava[level=7]
+block 328 2 201 23 minecraft:lava[level=7]
+block 328 2 201 25 minecraft:lava[level=7]
+block 328 2 201 27 minecraft:lava[level=7]
+block 328 3 201 22 minecraft:lava[level=7]
+block 328 3 201 24 minecraft:lava[level=7]
+block 328 3 201 26 minecraft:lava[level=7]
+block 328 3 201 28 minecraft:lava[level=7]
+block 328 4 201 21 minecraft:lava[level=7]
+block 328 4 201 23 minecraft:lava[level=7]
+block 328 4 201 25 minecraft:lava[level=7]
+block 328 4 201 27 minecraft:lava[level=7]
+block 328 4 201 29 minecraft:lava[level=7]
+block 328 5 201 20 minecraft:lava[level=7]
+block 328 5 201 22 minecraft:lava[level=7]
+block 328 5 201 24 minecraft:lava[level=7]
+block 328 5 201 26 minecraft:lava[level=7]
+block 328 5 201 28 minecraft:lava[level=7]
+block 328 5 201 30 minecraft:lava[level=7]
+block 328 6 201 19 minecraft:lava[level=7]
+block 328 6 201 21 minecraft:lava[level=7]
+block 328 6 201 23 minecraft:lava[level=7]
+block 328 6 201 25 minecraft:lava[level=7]
+block 328 6 201 27 minecraft:lava[level=7]
+block 328 6 201 29 minecraft:lava[level=7]
+block 328 6 201 31 minecraft:lava[level=7]
+block 328 7 201 18 minecraft:lava[level=7]
+block 328 7 201 20 minecraft:lava[level=7]
+block 328 7 201 22 minecraft:lava[level=7]
+block 328 7 201 24 minecraft:lava[level=7]
+block 328 7 201 26 minecraft:lava[level=7]
+block 328 7 201 28 minecraft:lava[level=7]
+block 328 7 201 30 minecraft:lava[level=7]
+block 328 7 201 32 minecraft:lava[level=7]
+block 328 8 201 17 minecraft:lava[level=7]
+block 328 8 201 19 minecraft:lava[level=7]
+block 328 8 201 21 minecraft:lava[level=7]
+block 328 8 201 23 minecraft:lava[level=7]
+block 328 8 201 25 minecraft:lava[level=7]
+block 328 8 201 27 minecraft:lava[level=7]
+block 328 8 201 29 minecraft:lava[level=7]
+block 328 8 201 31 minecraft:lava[level=7]
+block 328 8 201 33 minecraft:lava[level=7]
+block 328 9 201 18 minecraft:lava[level=7]
+block 328 9 201 20 minecraft:lava[level=7]
+block 328 9 201 22 minecraft:lava[level=7]
+block 328 9 201 24 minecraft:lava[level=7]
+block 328 9 201 26 minecraft:lava[level=7]
+block 328 9 201 28 minecraft:lava[level=7]
+block 328 9 201 30 minecraft:lava[level=7]
+block 328 9 201 32 minecraft:lava[level=7]
+block 328 10 201 19 minecraft:lava[level=7]
+block 328 10 201 21 minecraft:lava[level=7]
+block 328 10 201 23 minecraft:lava[level=7]
+block 328 10 201 25 minecraft:lava[level=7]
+block 328 10 201 27 minecraft:lava[level=7]
+block 328 10 201 29 minecraft:lava[level=7]
+block 328 10 201 31 minecraft:lava[level=7]
+block 328 11 201 20 minecraft:lava[level=7]
+block 328 11 201 22 minecraft:lava[level=7]
+block 328 11 201 24 minecraft:lava[level=7]
+block 328 11 201 26 minecraft:lava[level=7]
+block 328 11 201 28 minecraft:lava[level=7]
+block 328 11 201 30 minecraft:lava[level=7]
+block 328 12 201 21 minecraft:lava[level=7]
+block 328 12 201 23 minecraft:lava[level=7]
+block 328 12 201 25 minecraft:lava[level=7]
+block 328 12 201 27 minecraft:lava[level=7]
+block 328 12 201 29 minecraft:lava[level=7]
+block 328 13 201 22 minecraft:lava[level=7]
+block 328 13 201 24 minecraft:lava[level=7]
+block 328 13 201 26 minecraft:lava[level=7]
+block 328 13 201 28 minecraft:lava[level=7]
+block 328 14 201 23 minecraft:lava[level=7]
+block 328 14 201 25 minecraft:lava[level=7]
+block 328 14 201 27 minecraft:lava[level=7]
+block 328 15 201 24 minecraft:lava[level=7]
+block 328 15 201 26 minecraft:lava[level=7]
+block 328 16 201 25 minecraft:lava[level=7]
+block 329 0 201 25 minecraft:air
+block 329 1 201 24 minecraft:air
+block 329 1 201 26 minecraft:air
+block 329 2 201 23 minecraft:air
+block 329 2 201 25 minecraft:air
+block 329 2 201 27 minecraft:air
+block 329 3 201 22 minecraft:air
+block 329 3 201 24 minecraft:air
+block 329 3 201 26 minecraft:air
+block 329 3 201 28 minecraft:air
+block 329 4 201 21 minecraft:air
+block 329 4 201 23 minecraft:air
+block 329 4 201 25 minecraft:air
+block 329 4 201 27 minecraft:air
+block 329 4 201 29 minecraft:air
+block 329 5 201 20 minecraft:air
+block 329 5 201 22 minecraft:air
+block 329 5 201 24 minecraft:air
+block 329 5 201 26 minecraft:air
+block 329 5 201 28 minecraft:air
+block 329 5 201 30 minecraft:air
+block 329 6 201 19 minecraft:air
+block 329 6 201 21 minecraft:air
+block 329 6 201 23 minecraft:air
+block 329 6 201 25 minecraft:air
+block 329 6 201 27 minecraft:air
+block 329 6 201 29 minecraft:air
+block 329 6 201 31 minecraft:air
+block 329 7 201 18 minecraft:air
+block 329 7 201 20 minecraft:air
+block 329 7 201 22 minecraft:air
+block 329 7 201 24 minecraft:air
+block 329 7 201 26 minecraft:air
+block 329 7 201 28 minecraft:air
+block 329 7 201 30 minecraft:air
+block 329 7 201 32 minecraft:air
+block 329 8 201 17 minecraft:air
+block 329 8 201 19 minecraft:air
+block 329 8 201 21 minecraft:air
+block 329 8 201 23 minecraft:air
+block 329 8 201 25 minecraft:air
+block 329 8 201 27 minecraft:air
+block 329 8 201 29 minecraft:air
+block 329 8 201 31 minecraft:air
+block 329 8 201 33 minecraft:air
+block 329 9 201 18 minecraft:air
+block 329 9 201 20 minecraft:air
+block 329 9 201 22 minecraft:air
+block 329 9 201 24 minecraft:air
+block 329 9 201 26 minecraft:air
+block 329 9 201 28 minecraft:air
+block 329 9 201 30 minecraft:air
+block 329 9 201 32 minecraft:air
+block 329 10 201 19 minecraft:air
+block 329 10 201 21 minecraft:air
+block 329 10 201 23 minecraft:air
+block 329 10 201 25 minecraft:air
+block 329 10 201 27 minecraft:air
+block 329 10 201 29 minecraft:air
+block 329 10 201 31 minecraft:air
+block 329 11 201 20 minecraft:air
+block 329 11 201 22 minecraft:air
+block 329 11 201 24 minecraft:air
+block 329 11 201 26 minecraft:air
+block 329 11 201 28 minecraft:air
+block 329 11 201 30 minecraft:air
+block 329 12 201 21 minecraft:air
+block 329 12 201 23 minecraft:air
+block 329 12 201 25 minecraft:air
+block 329 12 201 27 minecraft:air
+block 329 12 201 29 minecraft:air
+block 329 13 201 22 minecraft:air
+block 329 13 201 24 minecraft:air
+block 329 13 201 26 minecraft:air
+block 329 13 201 28 minecraft:air
+block 329 14 201 23 minecraft:air
+block 329 14 201 25 minecraft:air
+block 329 14 201 27 minecraft:air
+block 329 15 201 24 minecraft:air
+block 329 15 201 26 minecraft:air
+block 329 16 201 25 minecraft:air
+block 420 0 201 3 minecraft:air
+block 420 0 201 4 minecraft:air
+block 420 0 201 5 minecraft:air
+block 420 0 201 6 minecraft:air
+block 420 0 201 7 minecraft:air
+block 420 0 201 8 minecraft:air
+block 420 0 201 9 minecraft:air
+block 420 0 201 10 minecraft:air
+block 420 0 201 11 minecraft:air
+block 420 0 201 12 minecraft:air
+block 420 0 201 13 minecraft:air
+block 420 0 201 14 minecraft:air
+block 420 0 201 15 minecraft:air
+block 420 0 201 16 minecraft:air
+block 420 0 201 17 minecraft:air
+block 420 0 201 18 minecraft:air
+block 420 0 201 19 minecraft:air
+block 420 0 201 20 minecraft:air
+block 420 0 201 21 minecraft:air
+block 420 0 201 22 minecraft:air
+block 420 0 201 23 minecraft:air
+block 420 0 201 24 minecraft:air
+block 420 0 201 25 minecraft:air
+block 420 0 201 26 minecraft:air
+block 420 0 201 27 minecraft:air
+block 420 0 201 28 minecraft:air
+block 420 0 201 29 minecraft:air
+block 420 0 201 30 minecraft:air
+block 420 0 201 31 minecraft:air
+block 420 0 201 32 minecraft:air
+block 420 0 201 33 minecraft:air
+block 420 0 201 34 minecraft:air
+block 420 1 201 1 minecraft:air
+block 420 1 201 3 minecraft:air
+block 420 1 201 4 minecraft:air
+block 420 1 201 5 minecraft:air
+block 420 1 201 6 minecraft:air
+block 420 1 201 7 minecraft:air
+block 420 1 201 8 minecraft:air
+block 420 1 201 9 minecraft:air
+block 420 1 201 10 minecraft:air
+block 420 1 201 11 minecraft:air
+block 420 1 201 12 minecraft:air
+block 420 1 201 13 minecraft:air
+block 420 1 201 14 minecraft:air
+block 420 1 201 15 minecraft:air
+block 420 1 201 16 minecraft:air
+block 420 1 201 17 minecraft:air
+block 420 1 201 18 minecraft:air
+block 420 1 201 19 minecraft:air
+block 420 1 201 20 minecraft:air
+block 420 1 201 21 minecraft:air
+block 420 1 201 22 minecraft:air
+block 420 1 201 23 minecraft:air
+block 420 1 201 24 minecraft:air
+block 420 1 201 25 minecraft:air
+block 420 1 201 26 minecraft:air
+block 420 1 201 27 minecraft:air
+block 420 1 201 28 minecraft:air
+block 420 1 201 29 minecraft:air
+block 420 1 201 30 minecraft:air
+block 420 1 201 31 minecraft:air
+block 420 1 201 32 minecraft:air
+block 420 1 201 33 minecraft:air
+block 420 1 201 34 minecraft:air
+block 420 1 202 18 minecraft:air
+block 420 1 202 19 minecraft:air
+block 420 1 202 20 minecraft:air
+block 420 1 202 21 minecraft:air
+block 420 1 202 22 minecraft:air
+block 420 1 202 23 minecraft:air
+block 420 1 202 24 minecraft:air
+block 420 1 202 25 minecraft:air
+block 420 1 202 26 minecraft:air
+block 420 1 202 27 minecraft:air
+block 420 1 202 28 minecraft:air
+block 420 1 202 29 minecraft:air
+block 420 1 202 30 minecraft:air
+block 420 1 202 31 minecraft:air
+block 420 1 202 32 minecraft:air
+block 420 1 203 18 minecraft:air
+block 420 1 203 19 minecraft:air
+block 420 1 203 20 minecraft:air
+block 420 1 203 21 minecraft:air
+block 420 1 203 22 minecraft:air
+block 420 1 203 23 minecraft:air
+block 420 1 203 24 minecraft:air
+block 420 1 203 25 minecraft:air
+block 420 1 203 26 minecraft:air
+block 420 1 203 27 minecraft:air
+block 420 1 203 28 minecraft:air
+block 420 1 203 29 minecraft:air
+block 420 1 203 30 minecraft:air
+block 420 1 203 31 minecraft:air
+block 420 1 203 32 minecraft:air
+block 420 1 204 18 minecraft:air
+block 420 1 204 19 minecraft:air
+block 420 1 204 20 minecraft:air
+block 420 1 204 21 minecraft:air
+block 420 1 204 22 minecraft:air
+block 420 1 204 23 minecraft:air
+block 420 1 204 24 minecraft:air
+block 420 1 204 25 minecraft:air
+block 420 1 204 26 minecraft:air
+block 420 1 204 27 minecraft:air
+block 420 1 204 28 minecraft:air
+block 420 1 204 29 minecraft:air
+block 420 1 204 30 minecraft:air
+block 420 1 204 31 minecraft:air
+block 420 1 204 32 minecraft:air
+block 420 1 205 18 minecraft:air
+block 420 1 205 19 minecraft:air
+block 420 1 205 20 minecraft:air
+block 420 1 205 21 minecraft:air
+block 420 1 205 22 minecraft:air
+block 420 1 205 23 minecraft:air
+block 420 1 205 24 minecraft:air
+block 420 1 205 25 minecraft:air
+block 420 1 205 26 minecraft:air
+block 420 1 205 27 minecraft:air
+block 420 1 205 28 minecraft:air
+block 420 1 205 29 minecraft:air
+block 420 1 205 30 minecraft:air
+block 420 1 205 31 minecraft:air
+block 420 1 205 32 minecraft:air
+block 420 1 206 18 minecraft:air
+block 420 1 206 19 minecraft:air
+block 420 1 206 20 minecraft:air
+block 420 1 206 21 minecraft:air
+block 420 1 206 22 minecraft:air
+block 420 1 206 23 minecraft:air
+block 420 1 206 24 minecraft:air
+block 420 1 206 25 minecraft:air
+block 420 1 206 26 minecraft:air
+block 420 1 206 27 minecraft:air
+block 420 1 206 28 minecraft:air
+block 420 1 206 29 minecraft:air
+block 420 1 206 30 minecraft:air
+block 420 1 206 31 minecraft:air
+block 420 1 206 32 minecraft:air
+block 420 2 201 1 minecraft:air
+block 420 2 201 3 minecraft:air
+block 420 2 201 4 minecraft:air
+block 420 2 201 5 minecraft:air
+block 420 2 201 6 minecraft:air
+block 420 2 201 7 minecraft:air
+block 420 2 201 8 minecraft:air
+block 420 2 201 9 minecraft:air
+block 420 2 201 10 minecraft:air
+block 420 2 201 11 minecraft:air
+block 420 2 201 12 minecraft:air
+block 420 2 201 13 minecraft:air
+block 420 2 201 14 minecraft:air
+block 420 2 201 15 minecraft:air
+block 420 2 201 16 minecraft:air
+block 420 2 201 17 minecraft:air
+block 420 2 201 18 minecraft:air
+block 420 2 201 19 minecraft:air
+block 420 2 201 20 minecraft:air
+block 420 2 201 21 minecraft:air
+block 420 2 201 22 minecraft:air
+block 420 2 201 23 minecraft:air
+block 420 2 201 24 minecraft:air
+block 420 2 201 25 minecraft:air
+block 420 2 201 26 minecraft:air
+block 420 2 201 27 minecraft:air
+block 420 2 201 28 minecraft:air
+block 420 2 201 29 minecraft:air
+block 420 2 201 30 minecraft:air
+block 420 2 201 31 minecraft:air
+block 420 2 201 32 minecraft:air
+block 420 2 201 33 minecraft:air
+block 420 2 201 34 minecraft:air
+block 420 2 202 18 minecraft:air
+block 420 2 202 19 minecraft:air
+block 420 2 202 20 minecraft:air
+block 420 2 202 21 minecraft:air
+block 420 2 202 22 minecraft:air
+block 420 2 202 23 minecraft:air
+block 420 2 202 24 minecraft:air
+block 420 2 202 25 minecraft:air
+block 420 2 202 26 minecraft:air
+block 420 2 202 27 minecraft:air
+block 420 2 202 28 minecraft:air
+block 420 2 202 29 minecraft:air
+block 420 2 202 30 minecraft:air
+block 420 2 202 31 minecraft:air
+block 420 2 202 32 minecraft:air
+block 420 2 203 18 minecraft:air
+block 420 2 203 19 minecraft:air
+block 420 2 203 20 minecraft:air
+block 420 2 203 21 minecraft:air
+block 420 2 203 22 minecraft:air
+block 420 2 203 23 minecraft:air
+block 420 2 203 24 minecraft:air
+block 420 2 203 25 minecraft:air
+block 420 2 203 26 minecraft:air
+block 420 2 203 27 minecraft:air
+block 420 2 203 28 minecraft:air
+block 420 2 203 29 minecraft:air
+block 420 2 203 30 minecraft:air
+block 420 2 203 31 minecraft:air
+block 420 2 203 32 minecraft:air
+block 420 2 204 18 minecraft:air
+block 420 2 204 19 minecraft:air
+block 420 2 204 20 minecraft:air
+block 420 2 204 21 minecraft:air
+block 420 2 204 22 minecraft:air
+block 420 2 204 23 minecraft:air
+block 420 2 204 24 minecraft:air
+block 420 2 204 25 minecraft:air
+block 420 2 204 26 minecraft:air
+block 420 2 204 27 minecraft:air
+block 420 2 204 28 minecraft:air
+block 420 2 204 29 minecraft:air
+block 420 2 204 30 minecraft:air
+block 420 2 204 31 minecraft:air
+block 420 2 204 32 minecraft:air
+block 420 2 205 18 minecraft:air
+block 420 2 205 19 minecraft:air
+block 420 2 205 20 minecraft:air
+block 420 2 205 21 minecraft:air
+block 420 2 205 22 minecraft:air
+block 420 2 205 23 minecraft:air
+block 420 2 205 24 minecraft:air
+block 420 2 205 25 minecraft:air
+block 420 2 205 26 minecraft:air
+block 420 2 205 27 minecraft:air
+block 420 2 205 28 minecraft:air
+block 420 2 205 29 minecraft:air
+block 420 2 205 30 minecraft:air
+block 420 2 205 31 minecraft:air
+block 420 2 205 32 minecraft:air
+block 420 2 206 18 minecraft:air
+block 420 2 206 19 minecraft:air
+block 420 2 206 20 minecraft:air
+block 420 2 206 21 minecraft:air
+block 420 2 206 22 minecraft:air
+block 420 2 206 23 minecraft:air
+block 420 2 206 24 minecraft:air
+block 420 2 206 25 minecraft:air
+block 420 2 206 26 minecraft:air
+block 420 2 206 27 minecraft:air
+block 420 2 206 28 minecraft:air
+block 420 2 206 29 minecraft:air
+block 420 2 206 30 minecraft:air
+block 420 2 206 31 minecraft:air
+block 420 2 206 32 minecraft:air
+block 420 3 201 1 minecraft:air
+block 420 3 201 3 minecraft:air
+block 420 3 201 4 minecraft:air
+block 420 3 201 5 minecraft:air
+block 420 3 201 6 minecraft:air
+block 420 3 201 7 minecraft:air
+block 420 3 201 8 minecraft:air
+block 420 3 201 9 minecraft:air
+block 420 3 201 10 minecraft:air
+block 420 3 201 11 minecraft:air
+block 420 3 201 12 minecraft:air
+block 420 3 201 13 minecraft:air
+block 420 3 201 14 minecraft:air
+block 420 3 201 15 minecraft:air
+block 420 3 201 16 minecraft:air
+block 420 3 201 17 minecraft:air
+block 420 3 201 18 minecraft:air
+block 420 3 201 19 minecraft:air
+block 420 3 201 20 minecraft:air
+block 420 3 201 21 minecraft:air
+block 420 3 201 22 minecraft:air
+block 420 3 201 23 minecraft:air
+block 420 3 201 24 minecraft:air
+block 420 3 201 25 minecraft:air
+block 420 3 201 26 minecraft:air
+block 420 3 201 27 minecraft:air
+block 420 3 201 28 minecraft:air
+block 420 3 201 29 minecraft:air
+block 420 3 201 30 minecraft:air
+block 420 3 201 31 minecraft:air
+block 420 3 201 32 minecraft:air
+block 420 3 201 33 minecraft:air
+block 420 3 201 34 minecraft:air
+block 420 3 202 18 minecraft:air
+block 420 3 202 19 minecraft:air
+block 420 3 202 20 minecraft:air
+block 420 3 202 21 minecraft:air
+block 420 3 202 22 minecraft:air
+block 420 3 202 23 minecraft:air
+block 420 3 202 24 minecraft:air
+block 420 3 202 25 minecraft:air
+block 420 3 202 26 minecraft:air
+block 420 3 202 27 minecraft:air
+block 420 3 202 28 minecraft:air
+block 420 3 202 29 minecraft:air
+block 420 3 202 30 minecraft:air
+block 420 3 202 31 minecraft:air
+block 420 3 202 32 minecraft:air
+block 420 3 203 18 minecraft:air
+block 420 3 203 19 minecraft:air
+block 420 3 203 20 minecraft:air
+block 420 3 203 21 minecraft:air
+block 420 3 203 22 minecraft:air
+block 420 3 203 23 minecraft:air
+block 420 3 203 24 minecraft:air
+block 420 3 203 25 minecraft:air
+block 420 3 203 26 minecraft:air
+block 420 3 203 27 minecraft:air
+block 420 3 203 28 minecraft:air
+block 420 3 203 29 minecraft:air
+block 420 3 203 30 minecraft:air
+block 420 3 203 31 minecraft:air
+block 420 3 203 32 minecraft:air
+block 420 3 204 18 minecraft:air
+block 420 3 204 19 minecraft:air
+block 420 3 204 20 minecraft:air
+block 420 3 204 21 minecraft:air
+block 420 3 204 22 minecraft:air
+block 420 3 204 23 minecraft:air
+block 420 3 204 24 minecraft:air
+block 420 3 204 25 minecraft:air
+block 420 3 204 26 minecraft:air
+block 420 3 204 27 minecraft:air
+block 420 3 204 28 minecraft:air
+block 420 3 204 29 minecraft:air
+block 420 3 204 30 minecraft:air
+block 420 3 204 31 minecraft:air
+block 420 3 204 32 minecraft:air
+block 420 3 205 18 minecraft:air
+block 420 3 205 19 minecraft:air
+block 420 3 205 20 minecraft:air
+block 420 3 205 21 minecraft:air
+block 420 3 205 22 minecraft:air
+block 420 3 205 23 minecraft:air
+block 420 3 205 24 minecraft:air
+block 420 3 205 25 minecraft:air
+block 420 3 205 26 minecraft:air
+block 420 3 205 27 minecraft:air
+block 420 3 205 28 minecraft:air
+block 420 3 205 29 minecraft:air
+block 420 3 205 30 minecraft:air
+block 420 3 205 31 minecraft:air
+block 420 3 205 32 minecraft:air
+block 420 3 206 18 minecraft:air
+block 420 3 206 19 minecraft:air
+block 420 3 206 20 minecraft:air
+block 420 3 206 21 minecraft:air
+block 420 3 206 22 minecraft:air
+block 420 3 206 23 minecraft:air
+block 420 3 206 24 minecraft:air
+block 420 3 206 25 minecraft:air
+block 420 3 206 26 minecraft:air
+block 420 3 206 27 minecraft:air
+block 420 3 206 28 minecraft:air
+block 420 3 206 29 minecraft:air
+block 420 3 206 30 minecraft:air
+block 420 3 206 31 minecraft:air
+block 420 3 206 32 minecraft:air
+block 420 4 201 1 minecraft:air
+block 420 4 201 3 minecraft:air
+block 420 4 201 4 minecraft:air
+block 420 4 201 5 minecraft:air
+block 420 4 201 6 minecraft:air
+block 420 4 201 7 minecraft:air
+block 420 4 201 8 minecraft:air
+block 420 4 201 9 minecraft:air
+block 420 4 201 10 minecraft:air
+block 420 4 201 11 minecraft:air
+block 420 4 201 12 minecraft:air
+block 420 4 201 13 minecraft:air
+block 420 4 201 14 minecraft:air
+block 420 4 201 15 minecraft:air
+block 420 4 201 16 minecraft:air
+block 420 4 201 17 minecraft:air
+block 420 4 201 18 minecraft:air
+block 420 4 201 19 minecraft:air
+block 420 4 201 20 minecraft:air
+block 420 4 201 21 minecraft:air
+block 420 4 201 22 minecraft:air
+block 420 4 201 23 minecraft:air
+block 420 4 201 24 minecraft:air
+block 420 4 201 25 minecraft:air
+block 420 4 201 26 minecraft:air
+block 420 4 201 27 minecraft:air
+block 420 4 201 28 minecraft:air
+block 420 4 201 29 minecraft:air
+block 420 4 201 30 minecraft:air
+block 420 4 201 31 minecraft:air
+block 420 4 201 32 minecraft:air
+block 420 4 201 33 minecraft:air
+block 420 4 201 34 minecraft:air
+block 420 4 202 18 minecraft:air
+block 420 4 202 19 minecraft:air
+block 420 4 202 20 minecraft:air
+block 420 4 202 21 minecraft:air
+block 420 4 202 22 minecraft:air
+block 420 4 202 23 minecraft:air
+block 420 4 202 24 minecraft:air
+block 420 4 202 25 minecraft:air
+block 420 4 202 26 minecraft:air
+block 420 4 202 27 minecraft:air
+block 420 4 202 28 minecraft:air
+block 420 4 202 29 minecraft:air
+block 420 4 202 30 minecraft:air
+block 420 4 202 31 minecraft:air
+block 420 4 202 32 minecraft:air
+block 420 4 203 18 minecraft:air
+block 420 4 203 19 minecraft:air
+block 420 4 203 20 minecraft:air
+block 420 4 203 21 minecraft:air
+block 420 4 203 22 minecraft:air
+block 420 4 203 23 minecraft:air
+block 420 4 203 24 minecraft:air
+block 420 4 203 25 minecraft:air
+block 420 4 203 26 minecraft:air
+block 420 4 203 27 minecraft:air
+block 420 4 203 28 minecraft:air
+block 420 4 203 29 minecraft:air
+block 420 4 203 30 minecraft:air
+block 420 4 203 31 minecraft:air
+block 420 4 203 32 minecraft:air
+block 420 4 204 18 minecraft:air
+block 420 4 204 19 minecraft:air
+block 420 4 204 20 minecraft:air
+block 420 4 204 21 minecraft:air
+block 420 4 204 22 minecraft:air
+block 420 4 204 23 minecraft:air
+block 420 4 204 24 minecraft:air
+block 420 4 204 25 minecraft:air
+block 420 4 204 26 minecraft:air
+block 420 4 204 27 minecraft:air
+block 420 4 204 28 minecraft:air
+block 420 4 204 29 minecraft:air
+block 420 4 204 30 minecraft:air
+block 420 4 204 31 minecraft:air
+block 420 4 204 32 minecraft:air
+block 420 4 205 18 minecraft:air
+block 420 4 205 19 minecraft:air
+block 420 4 205 20 minecraft:air
+block 420 4 205 21 minecraft:air
+block 420 4 205 22 minecraft:air
+block 420 4 205 23 minecraft:air
+block 420 4 205 24 minecraft:air
+block 420 4 205 25 minecraft:air
+block 420 4 205 26 minecraft:air
+block 420 4 205 27 minecraft:air
+block 420 4 205 28 minecraft:air
+block 420 4 205 29 minecraft:air
+block 420 4 205 30 minecraft:air
+block 420 4 205 31 minecraft:air
+block 420 4 205 32 minecraft:air
+block 420 4 206 18 minecraft:air
+block 420 4 206 19 minecraft:air
+block 420 4 206 20 minecraft:air
+block 420 4 206 21 minecraft:air
+block 420 4 206 22 minecraft:air
+block 420 4 206 23 minecraft:air
+block 420 4 206 24 minecraft:air
+block 420 4 206 25 minecraft:air
+block 420 4 206 26 minecraft:air
+block 420 4 206 27 minecraft:air
+block 420 4 206 28 minecraft:air
+block 420 4 206 29 minecraft:air
+block 420 4 206 30 minecraft:air
+block 420 4 206 31 minecraft:air
+block 420 4 206 32 minecraft:air
+block 420 5 201 1 minecraft:air
+block 420 5 201 3 minecraft:air
+block 420 5 201 4 minecraft:air
+block 420 5 201 5 minecraft:air
+block 420 5 201 6 minecraft:air
+block 420 5 201 7 minecraft:air
+block 420 5 201 8 minecraft:air
+block 420 5 201 9 minecraft:air
+block 420 5 201 10 minecraft:air
+block 420 5 201 11 minecraft:air
+block 420 5 201 12 minecraft:air
+block 420 5 201 13 minecraft:air
+block 420 5 201 14 minecraft:air
+block 420 5 201 15 minecraft:air
+block 420 5 201 16 minecraft:air
+block 420 5 201 17 minecraft:air
+block 420 5 201 18 minecraft:air
+block 420 5 201 19 minecraft:air
+block 420 5 201 20 minecraft:air
+block 420 5 201 21 minecraft:air
+block 420 5 201 22 minecraft:air
+block 420 5 201 23 minecraft:air
+block 420 5 201 24 minecraft:air
+block 420 5 201 25 minecraft:air
+block 420 5 201 26 minecraft:air
+block 420 5 201 27 minecraft:air
+block 420 5 201 28 minecraft:air
+block 420 5 201 29 minecraft:air
+block 420 5 201 30 minecraft:air
+block 420 5 201 31 minecraft:air
+block 420 5 201 32 minecraft:air
+block 420 5 201 33 minecraft:air
+block 420 5 201 34 minecraft:air
+block 420 5 202 18 minecraft:air
+block 420 5 202 19 minecraft:air
+block 420 5 202 20 minecraft:air
+block 420 5 202 21 minecraft:air
+block 420 5 202 22 minecraft:air
+block 420 5 202 23 minecraft:air
+block 420 5 202 24 minecraft:air
+block 420 5 202 25 minecraft:air
+block 420 5 202 26 minecraft:air
+block 420 5 202 27 minecraft:air
+block 420 5 202 28 minecraft:air
+block 420 5 202 29 minecraft:air
+block 420 5 202 30 minecraft:air
+block 420 5 202 31 minecraft:air
+block 420 5 202 32 minecraft:air
+block 420 5 203 18 minecraft:air
+block 420 5 203 19 minecraft:air
+block 420 5 203 20 minecraft:air
+block 420 5 203 21 minecraft:air
+block 420 5 203 22 minecraft:air
+block 420 5 203 23 minecraft:air
+block 420 5 203 24 minecraft:air
+block 420 5 203 25 minecraft:air
+block 420 5 203 26 minecraft:air
+block 420 5 203 27 minecraft:air
+block 420 5 203 28 minecraft:air
+block 420 5 203 29 minecraft:air
+block 420 5 203 30 minecraft:air
+block 420 5 203 31 minecraft:air
+block 420 5 203 32 minecraft:air
+block 420 5 204 18 minecraft:air
+block 420 5 204 19 minecraft:air
+block 420 5 204 20 minecraft:air
+block 420 5 204 21 minecraft:air
+block 420 5 204 22 minecraft:air
+block 420 5 204 23 minecraft:air
+block 420 5 204 24 minecraft:air
+block 420 5 204 25 minecraft:air
+block 420 5 204 26 minecraft:air
+block 420 5 204 27 minecraft:air
+block 420 5 204 28 minecraft:air
+block 420 5 204 29 minecraft:air
+block 420 5 204 30 minecraft:air
+block 420 5 204 31 minecraft:air
+block 420 5 204 32 minecraft:air
+block 420 5 205 18 minecraft:air
+block 420 5 205 19 minecraft:air
+block 420 5 205 20 minecraft:air
+block 420 5 205 21 minecraft:air
+block 420 5 205 22 minecraft:air
+block 420 5 205 23 minecraft:air
+block 420 5 205 24 minecraft:air
+block 420 5 205 25 minecraft:air
+block 420 5 205 26 minecraft:air
+block 420 5 205 27 minecraft:air
+block 420 5 205 28 minecraft:air
+block 420 5 205 29 minecraft:air
+block 420 5 205 30 minecraft:air
+block 420 5 205 31 minecraft:air
+block 420 5 205 32 minecraft:air
+block 420 5 206 18 minecraft:air
+block 420 5 206 19 minecraft:air
+block 420 5 206 20 minecraft:air
+block 420 5 206 21 minecraft:air
+block 420 5 206 22 minecraft:air
+block 420 5 206 23 minecraft:air
+block 420 5 206 24 minecraft:air
+block 420 5 206 25 minecraft:air
+block 420 5 206 26 minecraft:air
+block 420 5 206 27 minecraft:air
+block 420 5 206 28 minecraft:air
+block 420 5 206 29 minecraft:air
+block 420 5 206 30 minecraft:air
+block 420 5 206 31 minecraft:air
+block 420 5 206 32 minecraft:air
+block 420 6 201 1 minecraft:air
+block 420 6 201 3 minecraft:air
+block 420 6 201 4 minecraft:air
+block 420 6 201 5 minecraft:air
+block 420 6 201 6 minecraft:air
+block 420 6 201 7 minecraft:air
+block 420 6 201 8 minecraft:air
+block 420 6 201 9 minecraft:air
+block 420 6 201 10 minecraft:air
+block 420 6 201 11 minecraft:air
+block 420 6 201 12 minecraft:air
+block 420 6 201 13 minecraft:air
+block 420 6 201 14 minecraft:air
+block 420 6 201 15 minecraft:air
+block 420 6 201 16 minecraft:air
+block 420 6 201 17 minecraft:air
+block 420 6 201 18 minecraft:air
+block 420 6 201 19 minecraft:air
+block 420 6 201 20 minecraft:air
+block 420 6 201 21 minecraft:air
+block 420 6 201 22 minecraft:air
+block 420 6 201 23 minecraft:air
+block 420 6 201 24 minecraft:air
+block 420 6 201 25 minecraft:air
+block 420 6 201 26 minecraft:air
+block 420 6 201 27 minecraft:air
+block 420 6 201 28 minecraft:air
+block 420 6 201 29 minecraft:air
+block 420 6 201 30 minecraft:air
+block 420 6 201 31 minecraft:air
+block 420 6 201 32 minecraft:air
+block 420 6 201 33 minecraft:air
+block 420 6 201 34 minecraft:air
+block 420 6 202 18 minecraft:air
+block 420 6 202 19 minecraft:air
+block 420 6 202 20 minecraft:air
+block 420 6 202 21 minecraft:air
+block 420 6 202 22 minecraft:air
+block 420 6 202 23 minecraft:air
+block 420 6 202 24 minecraft:air
+block 420 6 202 25 minecraft:air
+block 420 6 202 26 minecraft:air
+block 420 6 202 27 minecraft:air
+block 420 6 202 28 minecraft:air
+block 420 6 202 29 minecraft:air
+block 420 6 202 30 minecraft:air
+block 420 6 202 31 minecraft:air
+block 420 6 202 32 minecraft:air
+block 420 6 203 18 minecraft:air
+block 420 6 203 19 minecraft:air
+block 420 6 203 20 minecraft:air
+block 420 6 203 21 minecraft:air
+block 420 6 203 22 minecraft:air
+block 420 6 203 23 minecraft:air
+block 420 6 203 24 minecraft:air
+block 420 6 203 25 minecraft:air
+block 420 6 203 26 minecraft:air
+block 420 6 203 27 minecraft:air
+block 420 6 203 28 minecraft:air
+block 420 6 203 29 minecraft:air
+block 420 6 203 30 minecraft:air
+block 420 6 203 31 minecraft:air
+block 420 6 203 32 minecraft:air
+block 420 6 204 18 minecraft:air
+block 420 6 204 19 minecraft:air
+block 420 6 204 20 minecraft:air
+block 420 6 204 21 minecraft:air
+block 420 6 204 22 minecraft:air
+block 420 6 204 23 minecraft:air
+block 420 6 204 24 minecraft:air
+block 420 6 204 25 minecraft:air
+block 420 6 204 26 minecraft:air
+block 420 6 204 27 minecraft:air
+block 420 6 204 28 minecraft:air
+block 420 6 204 29 minecraft:air
+block 420 6 204 30 minecraft:air
+block 420 6 204 31 minecraft:air
+block 420 6 204 32 minecraft:air
+block 420 6 205 18 minecraft:air
+block 420 6 205 19 minecraft:air
+block 420 6 205 20 minecraft:air
+block 420 6 205 21 minecraft:air
+block 420 6 205 22 minecraft:air
+block 420 6 205 23 minecraft:air
+block 420 6 205 24 minecraft:air
+block 420 6 205 25 minecraft:air
+block 420 6 205 26 minecraft:air
+block 420 6 205 27 minecraft:air
+block 420 6 205 28 minecraft:air
+block 420 6 205 29 minecraft:air
+block 420 6 205 30 minecraft:air
+block 420 6 205 31 minecraft:air
+block 420 6 205 32 minecraft:air
+block 420 6 206 18 minecraft:air
+block 420 6 206 19 minecraft:air
+block 420 6 206 20 minecraft:air
+block 420 6 206 21 minecraft:air
+block 420 6 206 22 minecraft:air
+block 420 6 206 23 minecraft:air
+block 420 6 206 24 minecraft:air
+block 420 6 206 25 minecraft:air
+block 420 6 206 26 minecraft:air
+block 420 6 206 27 minecraft:air
+block 420 6 206 28 minecraft:air
+block 420 6 206 29 minecraft:air
+block 420 6 206 30 minecraft:air
+block 420 6 206 31 minecraft:air
+block 420 6 206 32 minecraft:air
+block 420 7 201 1 minecraft:air
+block 420 7 201 3 minecraft:air
+block 420 7 201 4 minecraft:air
+block 420 7 201 5 minecraft:air
+block 420 7 201 6 minecraft:air
+block 420 7 201 7 minecraft:air
+block 420 7 201 8 minecraft:air
+block 420 7 201 9 minecraft:air
+block 420 7 201 10 minecraft:air
+block 420 7 201 11 minecraft:air
+block 420 7 201 12 minecraft:air
+block 420 7 201 13 minecraft:air
+block 420 7 201 14 minecraft:air
+block 420 7 201 15 minecraft:air
+block 420 7 201 16 minecraft:air
+block 420 7 201 17 minecraft:air
+block 420 7 201 18 minecraft:air
+block 420 7 201 19 minecraft:air
+block 420 7 201 20 minecraft:air
+block 420 7 201 21 minecraft:air
+block 420 7 201 22 minecraft:air
+block 420 7 201 23 minecraft:air
+block 420 7 201 24 minecraft:air
+block 420 7 201 25 minecraft:air
+block 420 7 201 26 minecraft:air
+block 420 7 201 27 minecraft:air
+block 420 7 201 28 minecraft:air
+block 420 7 201 29 minecraft:air
+block 420 7 201 30 minecraft:air
+block 420 7 201 31 minecraft:air
+block 420 7 201 32 minecraft:air
+block 420 7 201 33 minecraft:air
+block 420 7 201 34 minecraft:air
+block 420 7 202 18 minecraft:air
+block 420 7 202 19 minecraft:air
+block 420 7 202 20 minecraft:air
+block 420 7 202 21 minecraft:air
+block 420 7 202 22 minecraft:air
+block 420 7 202 23 minecraft:air
+block 420 7 202 24 minecraft:air
+block 420 7 202 25 minecraft:air
+block 420 7 202 26 minecraft:air
+block 420 7 202 27 minecraft:air
+block 420 7 202 28 minecraft:air
+block 420 7 202 29 minecraft:air
+block 420 7 202 30 minecraft:air
+block 420 7 202 31 minecraft:air
+block 420 7 202 32 minecraft:air
+block 420 7 203 18 minecraft:air
+block 420 7 203 19 minecraft:air
+block 420 7 203 20 minecraft:air
+block 420 7 203 21 minecraft:air
+block 420 7 203 22 minecraft:air
+block 420 7 203 23 minecraft:air
+block 420 7 203 24 minecraft:air
+block 420 7 203 25 minecraft:air
+block 420 7 203 26 minecraft:air
+block 420 7 203 27 minecraft:air
+block 420 7 203 28 minecraft:air
+block 420 7 203 29 minecraft:air
+block 420 7 203 30 minecraft:air
+block 420 7 203 31 minecraft:air
+block 420 7 203 32 minecraft:air
+block 420 7 204 18 minecraft:air
+block 420 7 204 19 minecraft:air
+block 420 7 204 20 minecraft:air
+block 420 7 204 21 minecraft:air
+block 420 7 204 22 minecraft:air
+block 420 7 204 23 minecraft:air
+block 420 7 204 24 minecraft:air
+block 420 7 204 25 minecraft:air
+block 420 7 204 26 minecraft:air
+block 420 7 204 27 minecraft:air
+block 420 7 204 28 minecraft:air
+block 420 7 204 29 minecraft:air
+block 420 7 204 30 minecraft:air
+block 420 7 204 31 minecraft:air
+block 420 7 204 32 minecraft:air
+block 420 7 205 18 minecraft:air
+block 420 7 205 19 minecraft:air
+block 420 7 205 20 minecraft:air
+block 420 7 205 21 minecraft:air
+block 420 7 205 22 minecraft:air
+block 420 7 205 23 minecraft:air
+block 420 7 205 24 minecraft:air
+block 420 7 205 25 minecraft:air
+block 420 7 205 26 minecraft:air
+block 420 7 205 27 minecraft:air
+block 420 7 205 28 minecraft:air
+block 420 7 205 29 minecraft:air
+block 420 7 205 30 minecraft:air
+block 420 7 205 31 minecraft:air
+block 420 7 205 32 minecraft:air
+block 420 7 206 18 minecraft:air
+block 420 7 206 19 minecraft:air
+block 420 7 206 20 minecraft:air
+block 420 7 206 21 minecraft:air
+block 420 7 206 22 minecraft:air
+block 420 7 206 23 minecraft:air
+block 420 7 206 24 minecraft:air
+block 420 7 206 25 minecraft:air
+block 420 7 206 26 minecraft:air
+block 420 7 206 27 minecraft:air
+block 420 7 206 28 minecraft:air
+block 420 7 206 29 minecraft:air
+block 420 7 206 30 minecraft:air
+block 420 7 206 31 minecraft:air
+block 420 7 206 32 minecraft:air
+block 420 8 201 1 minecraft:air
+block 420 8 201 3 minecraft:air
+block 420 8 201 4 minecraft:air
+block 420 8 201 5 minecraft:air
+block 420 8 201 6 minecraft:air
+block 420 8 201 7 minecraft:air
+block 420 8 201 8 minecraft:air
+block 420 8 201 9 minecraft:air
+block 420 8 201 10 minecraft:air
+block 420 8 201 11 minecraft:air
+block 420 8 201 12 minecraft:air
+block 420 8 201 13 minecraft:air
+block 420 8 201 14 minecraft:air
+block 420 8 201 15 minecraft:air
+block 420 8 201 16 minecraft:air
+block 420 8 201 17 minecraft:air
+block 420 8 201 18 minecraft:air
+block 420 8 201 19 minecraft:air
+block 420 8 201 20 minecraft:air
+block 420 8 201 21 minecraft:air
+block 420 8 201 22 minecraft:air
+block 420 8 201 23 minecraft:air
+block 420 8 201 24 minecraft:air
+block 420 8 201 25 minecraft:air
+block 420 8 201 26 minecraft:air
+block 420 8 201 27 minecraft:air
+block 420 8 201 28 minecraft:air
+block 420 8 201 29 minecraft:air
+block 420 8 201 30 minecraft:air
+block 420 8 201 31 minecraft:air
+block 420 8 201 32 minecraft:air
+block 420 8 201 33 minecraft:air
+block 420 8 201 34 minecraft:air
+block 420 8 202 18 minecraft:air
+block 420 8 202 19 minecraft:air
+block 420 8 202 20 minecraft:air
+block 420 8 202 21 minecraft:air
+block 420 8 202 22 minecraft:air
+block 420 8 202 23 minecraft:air
+block 420 8 202 24 minecraft:air
+block 420 8 202 25 minecraft:air
+block 420 8 202 26 minecraft:air
+block 420 8 202 27 minecraft:air
+block 420 8 202 28 minecraft:air
+block 420 8 202 29 minecraft:air
+block 420 8 202 30 minecraft:air
+block 420 8 202 31 minecraft:air
+block 420 8 202 32 minecraft:air
+block 420 8 203 18 minecraft:air
+block 420 8 203 19 minecraft:air
+block 420 8 203 20 minecraft:air
+block 420 8 203 21 minecraft:air
+block 420 8 203 22 minecraft:air
+block 420 8 203 23 minecraft:air
+block 420 8 203 24 minecraft:air
+block 420 8 203 25 minecraft:air
+block 420 8 203 26 minecraft:air
+block 420 8 203 27 minecraft:air
+block 420 8 203 28 minecraft:air
+block 420 8 203 29 minecraft:air
+block 420 8 203 30 minecraft:air
+block 420 8 203 31 minecraft:air
+block 420 8 203 32 minecraft:air
+block 420 8 204 18 minecraft:air
+block 420 8 204 19 minecraft:air
+block 420 8 204 20 minecraft:air
+block 420 8 204 21 minecraft:air
+block 420 8 204 22 minecraft:air
+block 420 8 204 23 minecraft:air
+block 420 8 204 24 minecraft:air
+block 420 8 204 25 minecraft:air
+block 420 8 204 26 minecraft:air
+block 420 8 204 27 minecraft:air
+block 420 8 204 28 minecraft:air
+block 420 8 204 29 minecraft:air
+block 420 8 204 30 minecraft:air
+block 420 8 204 31 minecraft:air
+block 420 8 204 32 minecraft:air
+block 420 8 205 18 minecraft:air
+block 420 8 205 19 minecraft:air
+block 420 8 205 20 minecraft:air
+block 420 8 205 21 minecraft:air
+block 420 8 205 22 minecraft:air
+block 420 8 205 23 minecraft:air
+block 420 8 205 24 minecraft:air
+block 420 8 205 26 minecraft:air
+block 420 8 205 27 minecraft:air
+block 420 8 205 28 minecraft:air
+block 420 8 205 29 minecraft:air
+block 420 8 205 30 minecraft:air
+block 420 8 205 31 minecraft:air
+block 420 8 205 32 minecraft:air
+block 420 8 206 18 minecraft:air
+block 420 8 206 19 minecraft:air
+block 420 8 206 20 minecraft:air
+block 420 8 206 21 minecraft:air
+block 420 8 206 22 minecraft:air
+block 420 8 206 23 minecraft:air
+block 420 8 206 24 minecraft:air
+block 420 8 206 25 minecraft:air
+block 420 8 206 26 minecraft:air
+block 420 8 206 27 minecraft:air
+block 420 8 206 28 minecraft:air
+block 420 8 206 29 minecraft:air
+block 420 8 206 30 minecraft:air
+block 420 8 206 31 minecraft:air
+block 420 8 206 32 minecraft:air
+block 420 9 201 1 minecraft:air
+block 420 9 201 3 minecraft:air
+block 420 9 201 4 minecraft:air
+block 420 9 201 5 minecraft:air
+block 420 9 201 6 minecraft:air
+block 420 9 201 7 minecraft:air
+block 420 9 201 8 minecraft:air
+block 420 9 201 9 minecraft:air
+block 420 9 201 10 minecraft:air
+block 420 9 201 11 minecraft:air
+block 420 9 201 12 minecraft:air
+block 420 9 201 13 minecraft:air
+block 420 9 201 14 minecraft:air
+block 420 9 201 15 minecraft:air
+block 420 9 201 16 minecraft:air
+block 420 9 201 17 minecraft:air
+block 420 9 201 18 minecraft:air
+block 420 9 201 19 minecraft:air
+block 420 9 201 20 minecraft:air
+block 420 9 201 21 minecraft:air
+block 420 9 201 22 minecraft:air
+block 420 9 201 23 minecraft:air
+block 420 9 201 24 minecraft:air
+block 420 9 201 25 minecraft:air
+block 420 9 201 26 minecraft:air
+block 420 9 201 27 minecraft:air
+block 420 9 201 28 minecraft:air
+block 420 9 201 29 minecraft:air
+block 420 9 201 30 minecraft:air
+block 420 9 201 31 minecraft:air
+block 420 9 201 32 minecraft:air
+block 420 9 201 33 minecraft:air
+block 420 9 201 34 minecraft:air
+block 420 9 202 18 minecraft:air
+block 420 9 202 19 minecraft:air
+block 420 9 202 20 minecraft:air
+block 420 9 202 21 minecraft:air
+block 420 9 202 22 minecraft:air
+block 420 9 202 23 minecraft:air
+block 420 9 202 24 minecraft:air
+block 420 9 202 25 minecraft:air
+block 420 9 202 26 minecraft:air
+block 420 9 202 27 minecraft:air
+block 420 9 202 28 minecraft:air
+block 420 9 202 29 minecraft:air
+block 420 9 202 30 minecraft:air
+block 420 9 202 31 minecraft:air
+block 420 9 202 32 minecraft:air
+block 420 9 203 18 minecraft:air
+block 420 9 203 19 minecraft:air
+block 420 9 203 20 minecraft:air
+block 420 9 203 21 minecraft:air
+block 420 9 203 22 minecraft:air
+block 420 9 203 23 minecraft:air
+block 420 9 203 24 minecraft:air
+block 420 9 203 25 minecraft:air
+block 420 9 203 26 minecraft:air
+block 420 9 203 27 minecraft:air
+block 420 9 203 28 minecraft:air
+block 420 9 203 29 minecraft:air
+block 420 9 203 30 minecraft:air
+block 420 9 203 31 minecraft:air
+block 420 9 203 32 minecraft:air
+block 420 9 204 18 minecraft:air
+block 420 9 204 19 minecraft:air
+block 420 9 204 20 minecraft:air
+block 420 9 204 21 minecraft:air
+block 420 9 204 22 minecraft:air
+block 420 9 204 23 minecraft:air
+block 420 9 204 24 minecraft:air
+block 420 9 204 25 minecraft:air
+block 420 9 204 26 minecraft:air
+block 420 9 204 27 minecraft:air
+block 420 9 204 28 minecraft:air
+block 420 9 204 29 minecraft:air
+block 420 9 204 30 minecraft:air
+block 420 9 204 31 minecraft:air
+block 420 9 204 32 minecraft:air
+block 420 9 205 18 minecraft:air
+block 420 9 205 19 minecraft:air
+block 420 9 205 20 minecraft:air
+block 420 9 205 21 minecraft:air
+block 420 9 205 22 minecraft:air
+block 420 9 205 23 minecraft:air
+block 420 9 205 24 minecraft:air
+block 420 9 205 25 minecraft:air
+block 420 9 205 26 minecraft:air
+block 420 9 205 27 minecraft:air
+block 420 9 205 28 minecraft:air
+block 420 9 205 29 minecraft:air
+block 420 9 205 30 minecraft:air
+block 420 9 205 31 minecraft:air
+block 420 9 205 32 minecraft:air
+block 420 9 206 18 minecraft:air
+block 420 9 206 19 minecraft:air
+block 420 9 206 20 minecraft:air
+block 420 9 206 21 minecraft:air
+block 420 9 206 22 minecraft:air
+block 420 9 206 23 minecraft:air
+block 420 9 206 24 minecraft:air
+block 420 9 206 25 minecraft:air
+block 420 9 206 26 minecraft:air
+block 420 9 206 27 minecraft:air
+block 420 9 206 28 minecraft:air
+block 420 9 206 29 minecraft:air
+block 420 9 206 30 minecraft:air
+block 420 9 206 31 minecraft:air
+block 420 9 206 32 minecraft:air
+block 420 10 201 1 minecraft:air
+block 420 10 201 3 minecraft:air
+block 420 10 201 4 minecraft:air
+block 420 10 201 5 minecraft:air
+block 420 10 201 6 minecraft:air
+block 420 10 201 7 minecraft:air
+block 420 10 201 8 minecraft:air
+block 420 10 201 9 minecraft:air
+block 420 10 201 10 minecraft:air
+block 420 10 201 11 minecraft:air
+block 420 10 201 12 minecraft:air
+block 420 10 201 13 minecraft:air
+block 420 10 201 14 minecraft:air
+block 420 10 201 15 minecraft:air
+block 420 10 201 16 minecraft:air
+block 420 10 201 17 minecraft:air
+block 420 10 201 18 minecraft:air
+block 420 10 201 19 minecraft:air
+block 420 10 201 20 minecraft:air
+block 420 10 201 21 minecraft:air
+block 420 10 201 22 minecraft:air
+block 420 10 201 23 minecraft:air
+block 420 10 201 24 minecraft:air
+block 420 10 201 25 minecraft:air
+block 420 10 201 26 minecraft:air
+block 420 10 201 27 minecraft:air
+block 420 10 201 28 minecraft:air
+block 420 10 201 29 minecraft:air
+block 420 10 201 30 minecraft:air
+block 420 10 201 31 minecraft:air
+block 420 10 201 32 minecraft:air
+block 420 10 201 33 minecraft:air
+block 420 10 201 34 minecraft:air
+block 420 10 202 18 minecraft:air
+block 420 10 202 19 minecraft:air
+block 420 10 202 20 minecraft:air
+block 420 10 202 21 minecraft:air
+block 420 10 202 22 minecraft:air
+block 420 10 202 23 minecraft:air
+block 420 10 202 24 minecraft:air
+block 420 10 202 25 minecraft:air
+block 420 10 202 26 minecraft:air
+block 420 10 202 27 minecraft:air
+block 420 10 202 28 minecraft:air
+block 420 10 202 29 minecraft:air
+block 420 10 202 30 minecraft:air
+block 420 10 202 31 minecraft:air
+block 420 10 202 32 minecraft:air
+block 420 10 203 18 minecraft:air
+block 420 10 203 19 minecraft:air
+block 420 10 203 20 minecraft:air
+block 420 10 203 21 minecraft:air
+block 420 10 203 22 minecraft:air
+block 420 10 203 23 minecraft:air
+block 420 10 203 24 minecraft:air
+block 420 10 203 25 minecraft:air
+block 420 10 203 26 minecraft:air
+block 420 10 203 27 minecraft:air
+block 420 10 203 28 minecraft:air
+block 420 10 203 29 minecraft:air
+block 420 10 203 30 minecraft:air
+block 420 10 203 31 minecraft:air
+block 420 10 203 32 minecraft:air
+block 420 10 204 18 minecraft:air
+block 420 10 204 19 minecraft:air
+block 420 10 204 20 minecraft:air
+block 420 10 204 21 minecraft:air
+block 420 10 204 22 minecraft:air
+block 420 10 204 23 minecraft:air
+block 420 10 204 24 minecraft:air
+block 420 10 204 25 minecraft:air
+block 420 10 204 26 minecraft:air
+block 420 10 204 27 minecraft:air
+block 420 10 204 28 minecraft:air
+block 420 10 204 29 minecraft:air
+block 420 10 204 30 minecraft:air
+block 420 10 204 31 minecraft:air
+block 420 10 204 32 minecraft:air
+block 420 10 205 18 minecraft:air
+block 420 10 205 19 minecraft:air
+block 420 10 205 20 minecraft:air
+block 420 10 205 21 minecraft:air
+block 420 10 205 22 minecraft:air
+block 420 10 205 23 minecraft:air
+block 420 10 205 24 minecraft:air
+block 420 10 205 25 minecraft:air
+block 420 10 205 26 minecraft:air
+block 420 10 205 27 minecraft:air
+block 420 10 205 28 minecraft:air
+block 420 10 205 29 minecraft:air
+block 420 10 205 30 minecraft:air
+block 420 10 205 31 minecraft:air
+block 420 10 205 32 minecraft:air
+block 420 10 206 18 minecraft:air
+block 420 10 206 19 minecraft:air
+block 420 10 206 20 minecraft:air
+block 420 10 206 21 minecraft:air
+block 420 10 206 22 minecraft:air
+block 420 10 206 23 minecraft:air
+block 420 10 206 24 minecraft:air
+block 420 10 206 25 minecraft:air
+block 420 10 206 26 minecraft:air
+block 420 10 206 27 minecraft:air
+block 420 10 206 28 minecraft:air
+block 420 10 206 29 minecraft:air
+block 420 10 206 30 minecraft:air
+block 420 10 206 31 minecraft:air
+block 420 10 206 32 minecraft:air
+block 420 11 201 1 minecraft:air
+block 420 11 201 3 minecraft:air
+block 420 11 201 4 minecraft:air
+block 420 11 201 5 minecraft:air
+block 420 11 201 6 minecraft:air
+block 420 11 201 7 minecraft:air
+block 420 11 201 8 minecraft:air
+block 420 11 201 9 minecraft:air
+block 420 11 201 10 minecraft:air
+block 420 11 201 11 minecraft:air
+block 420 11 201 12 minecraft:air
+block 420 11 201 13 minecraft:air
+block 420 11 201 14 minecraft:air
+block 420 11 201 15 minecraft:air
+block 420 11 201 16 minecraft:air
+block 420 11 201 17 minecraft:air
+block 420 11 201 18 minecraft:air
+block 420 11 201 19 minecraft:air
+block 420 11 201 20 minecraft:air
+block 420 11 201 21 minecraft:air
+block 420 11 201 22 minecraft:air
+block 420 11 201 23 minecraft:air
+block 420 11 201 24 minecraft:air
+block 420 11 201 25 minecraft:air
+block 420 11 201 26 minecraft:air
+block 420 11 201 27 minecraft:air
+block 420 11 201 28 minecraft:air
+block 420 11 201 29 minecraft:air
+block 420 11 201 30 minecraft:air
+block 420 11 201 31 minecraft:air
+block 420 11 201 32 minecraft:air
+block 420 11 201 33 minecraft:air
+block 420 11 201 34 minecraft:air
+block 420 11 202 18 minecraft:air
+block 420 11 202 19 minecraft:air
+block 420 11 202 20 minecraft:air
+block 420 11 202 21 minecraft:air
+block 420 11 202 22 minecraft:air
+block 420 11 202 23 minecraft:air
+block 420 11 202 24 minecraft:air
+block 420 11 202 25 minecraft:air
+block 420 11 202 26 minecraft:air
+block 420 11 202 27 minecraft:air
+block 420 11 202 28 minecraft:air
+block 420 11 202 29 minecraft:air
+block 420 11 202 30 minecraft:air
+block 420 11 202 31 minecraft:air
+block 420 11 202 32 minecraft:air
+block 420 11 203 18 minecraft:air
+block 420 11 203 19 minecraft:air
+block 420 11 203 20 minecraft:air
+block 420 11 203 21 minecraft:air
+block 420 11 203 22 minecraft:air
+block 420 11 203 23 minecraft:air
+block 420 11 203 24 minecraft:air
+block 420 11 203 25 minecraft:air
+block 420 11 203 26 minecraft:air
+block 420 11 203 27 minecraft:air
+block 420 11 203 28 minecraft:air
+block 420 11 203 29 minecraft:air
+block 420 11 203 30 minecraft:air
+block 420 11 203 31 minecraft:air
+block 420 11 203 32 minecraft:air
+block 420 11 204 18 minecraft:air
+block 420 11 204 19 minecraft:air
+block 420 11 204 20 minecraft:air
+block 420 11 204 21 minecraft:air
+block 420 11 204 22 minecraft:air
+block 420 11 204 23 minecraft:air
+block 420 11 204 24 minecraft:air
+block 420 11 204 25 minecraft:air
+block 420 11 204 26 minecraft:air
+block 420 11 204 27 minecraft:air
+block 420 11 204 28 minecraft:air
+block 420 11 204 29 minecraft:air
+block 420 11 204 30 minecraft:air
+block 420 11 204 31 minecraft:air
+block 420 11 204 32 minecraft:air
+block 420 11 205 18 minecraft:air
+block 420 11 205 19 minecraft:air
+block 420 11 205 20 minecraft:air
+block 420 11 205 21 minecraft:air
+block 420 11 205 22 minecraft:air
+block 420 11 205 23 minecraft:air
+block 420 11 205 24 minecraft:air
+block 420 11 205 25 minecraft:air
+block 420 11 205 26 minecraft:air
+block 420 11 205 27 minecraft:air
+block 420 11 205 28 minecraft:air
+block 420 11 205 29 minecraft:air
+block 420 11 205 30 minecraft:air
+block 420 11 205 31 minecraft:air
+block 420 11 205 32 minecraft:air
+block 420 11 206 18 minecraft:air
+block 420 11 206 19 minecraft:air
+block 420 11 206 20 minecraft:air
+block 420 11 206 21 minecraft:air
+block 420 11 206 22 minecraft:air
+block 420 11 206 23 minecraft:air
+block 420 11 206 24 minecraft:air
+block 420 11 206 25 minecraft:air
+block 420 11 206 26 minecraft:air
+block 420 11 206 27 minecraft:air
+block 420 11 206 28 minecraft:air
+block 420 11 206 29 minecraft:air
+block 420 11 206 30 minecraft:air
+block 420 11 206 31 minecraft:air
+block 420 11 206 32 minecraft:air
+block 420 12 201 1 minecraft:air
+block 420 12 201 3 minecraft:air
+block 420 12 201 4 minecraft:air
+block 420 12 201 5 minecraft:air
+block 420 12 201 6 minecraft:air
+block 420 12 201 7 minecraft:air
+block 420 12 201 8 minecraft:air
+block 420 12 201 9 minecraft:air
+block 420 12 201 10 minecraft:air
+block 420 12 201 11 minecraft:air
+block 420 12 201 12 minecraft:air
+block 420 12 201 13 minecraft:air
+block 420 12 201 14 minecraft:air
+block 420 12 201 15 minecraft:air
+block 420 12 201 16 minecraft:air
+block 420 12 201 17 minecraft:air
+block 420 12 201 18 minecraft:air
+block 420 12 201 19 minecraft:air
+block 420 12 201 20 minecraft:air
+block 420 12 201 21 minecraft:air
+block 420 12 201 22 minecraft:air
+block 420 12 201 23 minecraft:air
+block 420 12 201 24 minecraft:air
+block 420 12 201 25 minecraft:air
+block 420 12 201 26 minecraft:air
+block 420 12 201 27 minecraft:air
+block 420 12 201 28 minecraft:air
+block 420 12 201 29 minecraft:air
+block 420 12 201 30 minecraft:air
+block 420 12 201 31 minecraft:air
+block 420 12 201 32 minecraft:air
+block 420 12 201 33 minecraft:air
+block 420 12 201 34 minecraft:air
+block 420 12 202 18 minecraft:air
+block 420 12 202 19 minecraft:air
+block 420 12 202 20 minecraft:air
+block 420 12 202 21 minecraft:air
+block 420 12 202 22 minecraft:air
+block 420 12 202 23 minecraft:air
+block 420 12 202 24 minecraft:air
+block 420 12 202 25 minecraft:air
+block 420 12 202 26 minecraft:air
+block 420 12 202 27 minecraft:air
+block 420 12 202 28 minecraft:air
+block 420 12 202 29 minecraft:air
+block 420 12 202 30 minecraft:air
+block 420 12 202 31 minecraft:air
+block 420 12 202 32 minecraft:air
+block 420 12 203 18 minecraft:air
+block 420 12 203 19 minecraft:air
+block 420 12 203 20 minecraft:air
+block 420 12 203 21 minecraft:air
+block 420 12 203 22 minecraft:air
+block 420 12 203 23 minecraft:air
+block 420 12 203 24 minecraft:air
+block 420 12 203 25 minecraft:air
+block 420 12 203 26 minecraft:air
+block 420 12 203 27 minecraft:air
+block 420 12 203 28 minecraft:air
+block 420 12 203 29 minecraft:air
+block 420 12 203 30 minecraft:air
+block 420 12 203 31 minecraft:air
+block 420 12 203 32 minecraft:air
+block 420 12 204 18 minecraft:air
+block 420 12 204 19 minecraft:air
+block 420 12 204 20 minecraft:air
+block 420 12 204 21 minecraft:air
+block 420 12 204 22 minecraft:air
+block 420 12 204 23 minecraft:air
+block 420 12 204 24 minecraft:air
+block 420 12 204 25 minecraft:air
+block 420 12 204 26 minecraft:air
+block 420 12 204 27 minecraft:air
+block 420 12 204 28 minecraft:air
+block 420 12 204 29 minecraft:air
+block 420 12 204 30 minecraft:air
+block 420 12 204 31 minecraft:air
+block 420 12 204 32 minecraft:air
+block 420 12 205 18 minecraft:air
+block 420 12 205 19 minecraft:air
+block 420 12 205 20 minecraft:air
+block 420 12 205 21 minecraft:air
+block 420 12 205 22 minecraft:air
+block 420 12 205 23 minecraft:air
+block 420 12 205 24 minecraft:air
+block 420 12 205 25 minecraft:air
+block 420 12 205 26 minecraft:air
+block 420 12 205 27 minecraft:air
+block 420 12 205 28 minecraft:air
+block 420 12 205 29 minecraft:air
+block 420 12 205 30 minecraft:air
+block 420 12 205 31 minecraft:air
+block 420 12 205 32 minecraft:air
+block 420 12 206 18 minecraft:air
+block 420 12 206 19 minecraft:air
+block 420 12 206 20 minecraft:air
+block 420 12 206 21 minecraft:air
+block 420 12 206 22 minecraft:air
+block 420 12 206 23 minecraft:air
+block 420 12 206 24 minecraft:air
+block 420 12 206 25 minecraft:air
+block 420 12 206 26 minecraft:air
+block 420 12 206 27 minecraft:air
+block 420 12 206 28 minecraft:air
+block 420 12 206 29 minecraft:air
+block 420 12 206 30 minecraft:air
+block 420 12 206 31 minecraft:air
+block 420 12 206 32 minecraft:air
+block 420 13 201 1 minecraft:air
+block 420 13 201 3 minecraft:air
+block 420 13 201 4 minecraft:air
+block 420 13 201 5 minecraft:air
+block 420 13 201 6 minecraft:air
+block 420 13 201 7 minecraft:air
+block 420 13 201 8 minecraft:air
+block 420 13 201 9 minecraft:air
+block 420 13 201 10 minecraft:air
+block 420 13 201 11 minecraft:air
+block 420 13 201 12 minecraft:air
+block 420 13 201 13 minecraft:air
+block 420 13 201 14 minecraft:air
+block 420 13 201 15 minecraft:air
+block 420 13 201 16 minecraft:air
+block 420 13 201 17 minecraft:air
+block 420 13 201 18 minecraft:air
+block 420 13 201 19 minecraft:air
+block 420 13 201 20 minecraft:air
+block 420 13 201 21 minecraft:air
+block 420 13 201 22 minecraft:air
+block 420 13 201 23 minecraft:air
+block 420 13 201 24 minecraft:air
+block 420 13 201 25 minecraft:air
+block 420 13 201 26 minecraft:air
+block 420 13 201 27 minecraft:air
+block 420 13 201 28 minecraft:air
+block 420 13 201 29 minecraft:air
+block 420 13 201 30 minecraft:air
+block 420 13 201 31 minecraft:air
+block 420 13 201 32 minecraft:air
+block 420 13 201 33 minecraft:air
+block 420 13 201 34 minecraft:air
+block 420 13 202 18 minecraft:air
+block 420 13 202 19 minecraft:air
+block 420 13 202 20 minecraft:air
+block 420 13 202 21 minecraft:air
+block 420 13 202 22 minecraft:air
+block 420 13 202 23 minecraft:air
+block 420 13 202 24 minecraft:air
+block 420 13 202 25 minecraft:air
+block 420 13 202 26 minecraft:air
+block 420 13 202 27 minecraft:air
+block 420 13 202 28 minecraft:air
+block 420 13 202 29 minecraft:air
+block 420 13 202 30 minecraft:air
+block 420 13 202 31 minecraft:air
+block 420 13 202 32 minecraft:air
+block 420 13 203 18 minecraft:air
+block 420 13 203 19 minecraft:air
+block 420 13 203 20 minecraft:air
+block 420 13 203 21 minecraft:air
+block 420 13 203 22 minecraft:air
+block 420 13 203 23 minecraft:air
+block 420 13 203 24 minecraft:air
+block 420 13 203 25 minecraft:air
+block 420 13 203 26 minecraft:air
+block 420 13 203 27 minecraft:air
+block 420 13 203 28 minecraft:air
+block 420 13 203 29 minecraft:air
+block 420 13 203 30 minecraft:air
+block 420 13 203 31 minecraft:air
+block 420 13 203 32 minecraft:air
+block 420 13 204 18 minecraft:air
+block 420 13 204 19 minecraft:air
+block 420 13 204 20 minecraft:air
+block 420 13 204 21 minecraft:air
+block 420 13 204 22 minecraft:air
+block 420 13 204 23 minecraft:air
+block 420 13 204 24 minecraft:air
+block 420 13 204 25 minecraft:air
+block 420 13 204 26 minecraft:air
+block 420 13 204 27 minecraft:air
+block 420 13 204 28 minecraft:air
+block 420 13 204 29 minecraft:air
+block 420 13 204 30 minecraft:air
+block 420 13 204 31 minecraft:air
+block 420 13 204 32 minecraft:air
+block 420 13 205 18 minecraft:air
+block 420 13 205 19 minecraft:air
+block 420 13 205 20 minecraft:air
+block 420 13 205 21 minecraft:air
+block 420 13 205 22 minecraft:air
+block 420 13 205 23 minecraft:air
+block 420 13 205 24 minecraft:air
+block 420 13 205 25 minecraft:air
+block 420 13 205 26 minecraft:air
+block 420 13 205 27 minecraft:air
+block 420 13 205 28 minecraft:air
+block 420 13 205 29 minecraft:air
+block 420 13 205 30 minecraft:air
+block 420 13 205 31 minecraft:air
+block 420 13 205 32 minecraft:air
+block 420 13 206 18 minecraft:air
+block 420 13 206 19 minecraft:air
+block 420 13 206 20 minecraft:air
+block 420 13 206 21 minecraft:air
+block 420 13 206 22 minecraft:air
+block 420 13 206 23 minecraft:air
+block 420 13 206 24 minecraft:air
+block 420 13 206 25 minecraft:air
+block 420 13 206 26 minecraft:air
+block 420 13 206 27 minecraft:air
+block 420 13 206 28 minecraft:air
+block 420 13 206 29 minecraft:air
+block 420 13 206 30 minecraft:air
+block 420 13 206 31 minecraft:air
+block 420 13 206 32 minecraft:air
+block 420 14 201 1 minecraft:air
+block 420 14 201 3 minecraft:air
+block 420 14 201 4 minecraft:air
+block 420 14 201 5 minecraft:air
+block 420 14 201 6 minecraft:air
+block 420 14 201 7 minecraft:air
+block 420 14 201 8 minecraft:air
+block 420 14 201 9 minecraft:air
+block 420 14 201 10 minecraft:air
+block 420 14 201 11 minecraft:air
+block 420 14 201 12 minecraft:air
+block 420 14 201 13 minecraft:air
+block 420 14 201 14 minecraft:air
+block 420 14 201 15 minecraft:air
+block 420 14 201 16 minecraft:air
+block 420 14 201 17 minecraft:air
+block 420 14 201 18 minecraft:air
+block 420 14 201 19 minecraft:air
+block 420 14 201 20 minecraft:air
+block 420 14 201 21 minecraft:air
+block 420 14 201 22 minecraft:air
+block 420 14 201 23 minecraft:air
+block 420 14 201 24 minecraft:air
+block 420 14 201 25 minecraft:air
+block 420 14 201 26 minecraft:air
+block 420 14 201 27 minecraft:air
+block 420 14 201 28 minecraft:air
+block 420 14 201 29 minecraft:air
+block 420 14 201 30 minecraft:air
+block 420 14 201 31 minecraft:air
+block 420 14 201 32 minecraft:air
+block 420 14 201 33 minecraft:air
+block 420 14 201 34 minecraft:air
+block 420 14 202 18 minecraft:air
+block 420 14 202 19 minecraft:air
+block 420 14 202 20 minecraft:air
+block 420 14 202 21 minecraft:air
+block 420 14 202 22 minecraft:air
+block 420 14 202 23 minecraft:air
+block 420 14 202 24 minecraft:air
+block 420 14 202 25 minecraft:air
+block 420 14 202 26 minecraft:air
+block 420 14 202 27 minecraft:air
+block 420 14 202 28 minecraft:air
+block 420 14 202 29 minecraft:air
+block 420 14 202 30 minecraft:air
+block 420 14 202 31 minecraft:air
+block 420 14 202 32 minecraft:air
+block 420 14 203 18 minecraft:air
+block 420 14 203 19 minecraft:air
+block 420 14 203 20 minecraft:air
+block 420 14 203 21 minecraft:air
+block 420 14 203 22 minecraft:air
+block 420 14 203 23 minecraft:air
+block 420 14 203 24 minecraft:air
+block 420 14 203 25 minecraft:air
+block 420 14 203 26 minecraft:air
+block 420 14 203 27 minecraft:air
+block 420 14 203 28 minecraft:air
+block 420 14 203 29 minecraft:air
+block 420 14 203 30 minecraft:air
+block 420 14 203 31 minecraft:air
+block 420 14 203 32 minecraft:air
+block 420 14 204 18 minecraft:air
+block 420 14 204 19 minecraft:air
+block 420 14 204 20 minecraft:air
+block 420 14 204 21 minecraft:air
+block 420 14 204 22 minecraft:air
+block 420 14 204 23 minecraft:air
+block 420 14 204 24 minecraft:air
+block 420 14 204 25 minecraft:air
+block 420 14 204 26 minecraft:air
+block 420 14 204 27 minecraft:air
+block 420 14 204 28 minecraft:air
+block 420 14 204 29 minecraft:air
+block 420 14 204 30 minecraft:air
+block 420 14 204 31 minecraft:air
+block 420 14 204 32 minecraft:air
+block 420 14 205 18 minecraft:air
+block 420 14 205 19 minecraft:air
+block 420 14 205 20 minecraft:air
+block 420 14 205 21 minecraft:air
+block 420 14 205 22 minecraft:air
+block 420 14 205 23 minecraft:air
+block 420 14 205 24 minecraft:air
+block 420 14 205 25 minecraft:air
+block 420 14 205 26 minecraft:air
+block 420 14 205 27 minecraft:air
+block 420 14 205 28 minecraft:air
+block 420 14 205 29 minecraft:air
+block 420 14 205 30 minecraft:air
+block 420 14 205 31 minecraft:air
+block 420 14 205 32 minecraft:air
+block 420 14 206 18 minecraft:air
+block 420 14 206 19 minecraft:air
+block 420 14 206 20 minecraft:air
+block 420 14 206 21 minecraft:air
+block 420 14 206 22 minecraft:air
+block 420 14 206 23 minecraft:air
+block 420 14 206 24 minecraft:air
+block 420 14 206 25 minecraft:air
+block 420 14 206 26 minecraft:air
+block 420 14 206 27 minecraft:air
+block 420 14 206 28 minecraft:air
+block 420 14 206 29 minecraft:air
+block 420 14 206 30 minecraft:air
+block 420 14 206 31 minecraft:air
+block 420 14 206 32 minecraft:air
+block 420 15 201 3 minecraft:air
+block 420 15 201 4 minecraft:air
+block 420 15 201 5 minecraft:air
+block 420 15 201 6 minecraft:air
+block 420 15 201 7 minecraft:air
+block 420 15 201 8 minecraft:air
+block 420 15 201 9 minecraft:air
+block 420 15 201 10 minecraft:air
+block 420 15 201 11 minecraft:air
+block 420 15 201 12 minecraft:air
+block 420 15 201 13 minecraft:air
+block 420 15 201 14 minecraft:air
+block 420 15 201 15 minecraft:air
+block 420 15 201 16 minecraft:air
+block 420 15 201 17 minecraft:air
+block 420 15 201 18 minecraft:air
+block 420 15 201 19 minecraft:air
+block 420 15 201 20 minecraft:air
+block 420 15 201 21 minecraft:air
+block 420 15 201 22 minecraft:air
+block 420 15 201 23 minecraft:air
+block 420 15 201 24 minecraft:air
+block 420 15 201 25 minecraft:air
+block 420 15 201 26 minecraft:air
+block 420 15 201 27 minecraft:air
+block 420 15 201 28 minecraft:air
+block 420 15 201 29 minecraft:air
+block 420 15 201 30 minecraft:air
+block 420 15 201 31 minecraft:air
+block 420 15 201 32 minecraft:air
+block 420 15 201 33 minecraft:air
+block 420 15 201 34 minecraft:air
+block 420 15 202 18 minecraft:air
+block 420 15 202 19 minecraft:air
+block 420 15 202 20 minecraft:air
+block 420 15 202 21 minecraft:air
+block 420 15 202 22 minecraft:air
+block 420 15 202 23 minecraft:air
+block 420 15 202 24 minecraft:air
+block 420 15 202 25 minecraft:air
+block 420 15 202 26 minecraft:air
+block 420 15 202 27 minecraft:air
+block 420 15 202 28 minecraft:air
+block 420 15 202 29 minecraft:air
+block 420 15 202 30 minecraft:air
+block 420 15 202 31 minecraft:air
+block 420 15 202 32 minecraft:air
+block 420 15 203 18 minecraft:air
+block 420 15 203 19 minecraft:air
+block 420 15 203 20 minecraft:air
+block 420 15 203 21 minecraft:air
+block 420 15 203 22 minecraft:air
+block 420 15 203 23 minecraft:air
+block 420 15 203 24 minecraft:air
+block 420 15 203 25 minecraft:air
+block 420 15 203 26 minecraft:air
+block 420 15 203 27 minecraft:air
+block 420 15 203 28 minecraft:air
+block 420 15 203 29 minecraft:air
+block 420 15 203 30 minecraft:air
+block 420 15 203 31 minecraft:air
+block 420 15 203 32 minecraft:air
+block 420 15 204 18 minecraft:air
+block 420 15 204 19 minecraft:air
+block 420 15 204 20 minecraft:air
+block 420 15 204 21 minecraft:air
+block 420 15 204 22 minecraft:air
+block 420 15 204 23 minecraft:air
+block 420 15 204 24 minecraft:air
+block 420 15 204 25 minecraft:air
+block 420 15 204 26 minecraft:air
+block 420 15 204 27 minecraft:air
+block 420 15 204 28 minecraft:air
+block 420 15 204 29 minecraft:air
+block 420 15 204 30 minecraft:air
+block 420 15 204 31 minecraft:air
+block 420 15 204 32 minecraft:air
+block 420 15 205 18 minecraft:air
+block 420 15 205 19 minecraft:air
+block 420 15 205 20 minecraft:air
+block 420 15 205 21 minecraft:air
+block 420 15 205 22 minecraft:air
+block 420 15 205 23 minecraft:air
+block 420 15 205 24 minecraft:air
+block 420 15 205 25 minecraft:air
+block 420 15 205 26 minecraft:air
+block 420 15 205 27 minecraft:air
+block 420 15 205 28 minecraft:air
+block 420 15 205 29 minecraft:air
+block 420 15 205 30 minecraft:air
+block 420 15 205 31 minecraft:air
+block 420 15 205 32 minecraft:air
+block 420 15 206 18 minecraft:air
+block 420 15 206 19 minecraft:air
+block 420 15 206 20 minecraft:air
+block 420 15 206 21 minecraft:air
+block 420 15 206 22 minecraft:air
+block 420 15 206 23 minecraft:air
+block 420 15 206 24 minecraft:air
+block 420 15 206 25 minecraft:air
+block 420 15 206 26 minecraft:air
+block 420 15 206 27 minecraft:air
+block 420 15 206 28 minecraft:air
+block 420 15 206 29 minecraft:air
+block 420 15 206 30 minecraft:air
+block 420 15 206 31 minecraft:air
+block 420 15 206 32 minecraft:air
+block 420 16 201 0 minecraft:air
+block 420 16 201 1 minecraft:air
+block 420 16 201 2 minecraft:air
+block 420 16 201 3 minecraft:air
+block 420 16 201 4 minecraft:air
+block 420 16 201 5 minecraft:air
+block 420 16 201 6 minecraft:air
+block 420 16 201 7 minecraft:air
+block 420 16 201 8 minecraft:air
+block 420 16 201 9 minecraft:air
+block 420 16 201 10 minecraft:air
+block 420 16 201 11 minecraft:air
+block 420 16 201 12 minecraft:air
+block 420 16 201 13 minecraft:air
+block 420 16 201 14 minecraft:air
+block 420 16 201 15 minecraft:air
+block 420 16 201 16 minecraft:air
+block 420 16 201 17 minecraft:air
+block 420 16 201 18 minecraft:air
+block 420 16 201 19 minecraft:air
+block 420 16 201 20 minecraft:air
+block 420 16 201 21 minecraft:air
+block 420 16 201 22 minecraft:air
+block 420 16 201 23 minecraft:air
+block 420 16 201 24 minecraft:air
+block 420 16 201 25 minecraft:air
+block 420 16 201 26 minecraft:air
+block 420 16 201 27 minecraft:air
+block 420 16 201 28 minecraft:air
+block 420 16 201 29 minecraft:air
+block 420 16 201 30 minecraft:air
+block 420 16 201 31 minecraft:air
+block 420 16 201 32 minecraft:air
+block 420 16 201 33 minecraft:air
+block 420 16 201 34 minecraft:air
+block 420 17 201 0 minecraft:air
+block 420 17 201 1 minecraft:air
+block 420 17 201 2 minecraft:air
+block 420 17 201 3 minecraft:air
+block 420 17 201 4 minecraft:air
+block 420 17 201 5 minecraft:air
+block 420 17 201 6 minecraft:air
+block 420 17 201 7 minecraft:air
+block 420 17 201 8 minecraft:air
+block 420 17 201 9 minecraft:air
+block 420 17 201 10 minecraft:air
+block 420 17 201 11 minecraft:air
+block 420 17 201 12 minecraft:air
+block 420 17 201 13 minecraft:air
+block 420 17 201 14 minecraft:air
+block 420 17 201 15 minecraft:air
+block 420 17 201 16 minecraft:air
+block 420 17 201 17 minecraft:air
+block 420 17 201 18 minecraft:air
+block 420 17 201 19 minecraft:air
+block 420 17 201 20 minecraft:air
+block 420 17 201 21 minecraft:air
+block 420 17 201 22 minecraft:air
+block 420 17 201 23 minecraft:air
+block 420 17 201 24 minecraft:air
+block 420 17 201 25 minecraft:air
+block 420 17 201 26 minecraft:air
+block 420 17 201 27 minecraft:air
+block 420 17 201 28 minecraft:air
+block 420 17 201 29 minecraft:air
+block 420 17 201 30 minecraft:air
+block 420 17 201 31 minecraft:air
+block 420 17 201 32 minecraft:air
+block 420 17 201 33 minecraft:air
+block 420 17 201 34 minecraft:air
+block 420 18 201 0 minecraft:air
+block 420 18 201 1 minecraft:air
+block 420 18 201 2 minecraft:air
+block 420 18 201 3 minecraft:air
+block 420 18 201 4 minecraft:air
+block 420 18 201 5 minecraft:air
+block 420 18 201 6 minecraft:air
+block 420 18 201 7 minecraft:air
+block 420 18 201 8 minecraft:air
+block 420 18 201 9 minecraft:air
+block 420 18 201 10 minecraft:air
+block 420 18 201 11 minecraft:air
+block 420 18 201 12 minecraft:air
+block 420 18 201 13 minecraft:air
+block 420 18 201 14 minecraft:air
+block 420 18 201 15 minecraft:air
+block 420 18 201 16 minecraft:air
+block 420 18 201 17 minecraft:air
+block 420 18 201 18 minecraft:air
+block 420 18 201 19 minecraft:air
+block 420 18 201 20 minecraft:air
+block 420 18 201 21 minecraft:air
+block 420 18 201 22 minecraft:air
+block 420 18 201 23 minecraft:air
+block 420 18 201 24 minecraft:air
+block 420 18 201 25 minecraft:air
+block 420 18 201 26 minecraft:air
+block 420 18 201 27 minecraft:air
+block 420 18 201 28 minecraft:air
+block 420 18 201 29 minecraft:air
+block 420 18 201 30 minecraft:air
+block 420 18 201 31 minecraft:air
+block 420 18 201 32 minecraft:air
+block 420 18 201 33 minecraft:air
+block 420 18 201 34 minecraft:air
+block 420 19 200 25 minecraft:air
+block 420 19 201 0 minecraft:air
+block 420 19 201 1 minecraft:air
+block 420 19 201 2 minecraft:air
+block 420 19 201 3 minecraft:air
+block 420 19 201 4 minecraft:air
+block 420 19 201 5 minecraft:air
+block 420 19 201 6 minecraft:air
+block 420 19 201 7 minecraft:air
+block 420 19 201 8 minecraft:air
+block 420 19 201 9 minecraft:air
+block 420 19 201 10 minecraft:air
+block 420 19 201 11 minecraft:air
+block 420 19 201 12 minecraft:air
+block 420 19 201 13 minecraft:air
+block 420 19 201 14 minecraft:air
+block 420 19 201 15 minecraft:air
+block 420 19 201 16 minecraft:air
+block 420 19 201 17 minecraft:air
+block 420 19 201 18 minecraft:air
+block 420 19 201 19 minecraft:air
+block 420 19 201 20 minecraft:air
+block 420 19 201 21 minecraft:air
+block 420 19 201 22 minecraft:air
+block 420 19 201 23 minecraft:air
+block 420 19 201 24 minecraft:air
+block 420 19 201 25 minecraft:air
+block 420 19 201 26 minecraft:air
+block 420 19 201 27 minecraft:air
+block 420 19 201 28 minecraft:air
+block 420 19 201 29 minecraft:air
+block 420 19 201 30 minecraft:air
+block 420 19 201 31 minecraft:air
+block 420 19 201 32 minecraft:air
+block 420 19 201 33 minecraft:air
+block 420 19 201 34 minecraft:air
+block 420 20 201 0 minecraft:air
+block 420 20 201 1 minecraft:air
+block 420 20 201 2 minecraft:air
+block 420 20 201 3 minecraft:air
+block 420 20 201 4 minecraft:air
+block 420 20 201 5 minecraft:air
+block 420 20 201 6 minecraft:air
+block 420 20 201 7 minecraft:air
+block 420 20 201 8 minecraft:air
+block 420 20 201 9 minecraft:air
+block 420 20 201 10 minecraft:air
+block 420 20 201 11 minecraft:air
+block 420 20 201 12 minecraft:air
+block 420 20 201 13 minecraft:air
+block 420 20 201 14 minecraft:air
+block 420 20 201 15 minecraft:air
+block 420 20 201 16 minecraft:air
+block 420 20 201 17 minecraft:air
+block 420 20 201 18 minecraft:air
+block 420 20 201 19 minecraft:air
+block 420 20 201 20 minecraft:air
+block 420 20 201 21 minecraft:air
+block 420 20 201 22 minecraft:air
+block 420 20 201 23 minecraft:air
+block 420 20 201 24 minecraft:air
+block 420 20 201 25 minecraft:air
+block 420 20 201 26 minecraft:air
+block 420 20 201 27 minecraft:air
+block 420 20 201 28 minecraft:air
+block 420 20 201 29 minecraft:air
+block 420 20 201 30 minecraft:air
+block 420 20 201 31 minecraft:air
+block 420 20 201 32 minecraft:air
+block 420 20 201 33 minecraft:air
+block 420 20 201 34 minecraft:air
+block 420 21 201 0 minecraft:air
+block 420 21 201 1 minecraft:air
+block 420 21 201 2 minecraft:air
+block 420 21 201 3 minecraft:air
+block 420 21 201 4 minecraft:air
+block 420 21 201 5 minecraft:air
+block 420 21 201 6 minecraft:air
+block 420 21 201 7 minecraft:air
+block 420 21 201 8 minecraft:air
+block 420 21 201 9 minecraft:air
+block 420 21 201 10 minecraft:air
+block 420 21 201 11 minecraft:air
+block 420 21 201 12 minecraft:air
+block 420 21 201 13 minecraft:air
+block 420 21 201 14 minecraft:air
+block 420 21 201 15 minecraft:air
+block 420 21 201 16 minecraft:air
+block 420 21 201 17 minecraft:air
+block 420 21 201 18 minecraft:air
+block 420 21 201 19 minecraft:air
+block 420 21 201 20 minecraft:air
+block 420 21 201 21 minecraft:air
+block 420 21 201 22 minecraft:air
+block 420 21 201 23 minecraft:air
+block 420 21 201 24 minecraft:air
+block 420 21 201 25 minecraft:air
+block 420 21 201 26 minecraft:air
+block 420 21 201 27 minecraft:air
+block 420 21 201 28 minecraft:air
+block 420 21 201 29 minecraft:air
+block 420 21 201 30 minecraft:air
+block 420 21 201 31 minecraft:air
+block 420 21 201 32 minecraft:air
+block 420 21 201 33 minecraft:air
+block 420 21 201 34 minecraft:air
+block 420 22 201 0 minecraft:air
+block 420 22 201 1 minecraft:air
+block 420 22 201 2 minecraft:air
+block 420 22 201 3 minecraft:air
+block 420 22 201 4 minecraft:air
+block 420 22 201 5 minecraft:air
+block 420 22 201 6 minecraft:air
+block 420 22 201 7 minecraft:air
+block 420 22 201 8 minecraft:air
+block 420 22 201 9 minecraft:air
+block 420 22 201 10 minecraft:air
+block 420 22 201 11 minecraft:air
+block 420 22 201 12 minecraft:air
+block 420 22 201 13 minecraft:air
+block 420 22 201 14 minecraft:air
+block 420 22 201 15 minecraft:air
+block 420 22 201 16 minecraft:air
+block 420 22 201 17 minecraft:air
+block 420 22 201 18 minecraft:air
+block 420 22 201 19 minecraft:air
+block 420 22 201 20 minecraft:air
+block 420 22 201 21 minecraft:air
+block 420 22 201 22 minecraft:air
+block 420 22 201 23 minecraft:air
+block 420 22 201 24 minecraft:air
+block 420 22 201 25 minecraft:air
+block 420 22 201 26 minecraft:air
+block 420 22 201 27 minecraft:air
+block 420 22 201 28 minecraft:air
+block 420 22 201 29 minecraft:air
+block 420 22 201 30 minecraft:air
+block 420 22 201 31 minecraft:air
+block 420 22 201 32 minecraft:air
+block 420 22 201 33 minecraft:air
+block 420 22 201 34 minecraft:air
+block 420 23 201 0 minecraft:air
+block 420 23 201 1 minecraft:air
+block 420 23 201 2 minecraft:air
+block 420 23 201 3 minecraft:air
+block 420 23 201 4 minecraft:air
+block 420 23 201 5 minecraft:air
+block 420 23 201 6 minecraft:air
+block 420 23 201 7 minecraft:air
+block 420 23 201 8 minecraft:air
+block 420 23 201 9 minecraft:air
+block 420 23 201 10 minecraft:air
+block 420 23 201 11 minecraft:air
+block 420 23 201 12 minecraft:air
+block 420 23 201 13 minecraft:air
+block 420 23 201 14 minecraft:air
+block 420 23 201 15 minecraft:air
+block 420 23 201 16 minecraft:air
+block 420 23 201 17 minecraft:air
+block 420 23 201 18 minecraft:air
+block 420 23 201 19 minecraft:air
+block 420 23 201 20 minecraft:air
+block 420 23 201 21 minecraft:air
+block 420 23 201 22 minecraft:air
+block 420 23 201 23 minecraft:air
+block 420 23 201 24 minecraft:air
+block 420 23 201 25 minecraft:air
+block 420 23 201 26 minecraft:air
+block 420 23 201 27 minecraft:air
+block 420 23 201 28 minecraft:air
+block 420 23 201 29 minecraft:air
+block 420 23 201 30 minecraft:air
+block 420 23 201 31 minecraft:air
+block 420 23 201 32 minecraft:air
+block 420 23 201 33 minecraft:air
+block 420 23 201 34 minecraft:air
+block 420 24 201 0 minecraft:air
+block 420 24 201 1 minecraft:air
+block 420 24 201 2 minecraft:air
+block 420 24 201 3 minecraft:air
+block 420 24 201 4 minecraft:air
+block 420 24 201 5 minecraft:air
+block 420 24 201 6 minecraft:air
+block 420 24 201 7 minecraft:air
+block 420 24 201 8 minecraft:air
+block 420 24 201 9 minecraft:air
+block 420 24 201 10 minecraft:air
+block 420 24 201 11 minecraft:air
+block 420 24 201 12 minecraft:air
+block 420 24 201 13 minecraft:air
+block 420 24 201 14 minecraft:air
+block 420 24 201 15 minecraft:air
+block 420 24 201 16 minecraft:air
+block 420 24 201 17 minecraft:air
+block 420 24 201 18 minecraft:air
+block 420 24 201 19 minecraft:air
+block 420 24 201 20 minecraft:air
+block 420 24 201 21 minecraft:air
+block 420 24 201 22 minecraft:air
+block 420 24 201 23 minecraft:air
+block 420 24 201 24 minecraft:air
+block 420 24 201 25 minecraft:air
+block 420 24 201 26 minecraft:air
+block 420 24 201 27 minecraft:air
+block 420 24 201 28 minecraft:air
+block 420 24 201 29 minecraft:air
+block 420 24 201 30 minecraft:air
+block 420 24 201 31 minecraft:air
+block 420 24 201 32 minecraft:air
+block 420 24 201 33 minecraft:air
+block 420 24 201 34 minecraft:air
+block 420 25 201 0 minecraft:air
+block 420 25 201 1 minecraft:air
+block 420 25 201 2 minecraft:air
+block 420 25 201 3 minecraft:air
+block 420 25 201 4 minecraft:air
+block 420 25 201 5 minecraft:air
+block 420 25 201 6 minecraft:air
+block 420 25 201 7 minecraft:air
+block 420 25 201 8 minecraft:air
+block 420 25 201 9 minecraft:air
+block 420 25 201 10 minecraft:air
+block 420 25 201 11 minecraft:air
+block 420 25 201 12 minecraft:air
+block 420 25 201 13 minecraft:air
+block 420 25 201 14 minecraft:air
+block 420 25 201 15 minecraft:air
+block 420 25 201 16 minecraft:air
+block 420 25 201 17 minecraft:air
+block 420 25 201 18 minecraft:air
+block 420 25 201 19 minecraft:air
+block 420 25 201 20 minecraft:air
+block 420 25 201 21 minecraft:air
+block 420 25 201 22 minecraft:air
+block 420 25 201 23 minecraft:air
+block 420 25 201 24 minecraft:air
+block 420 25 201 25 minecraft:air
+block 420 25 201 26 minecraft:air
+block 420 25 201 27 minecraft:air
+block 420 25 201 28 minecraft:air
+block 420 25 201 29 minecraft:air
+block 420 25 201 30 minecraft:air
+block 420 25 201 31 minecraft:air
+block 420 25 201 32 minecraft:air
+block 420 25 201 33 minecraft:air
+block 420 25 201 34 minecraft:air
+block 420 26 201 0 minecraft:air
+block 420 26 201 1 minecraft:air
+block 420 26 201 2 minecraft:air
+block 420 26 201 3 minecraft:air
+block 420 26 201 4 minecraft:air
+block 420 26 201 5 minecraft:air
+block 420 26 201 6 minecraft:air
+block 420 26 201 7 minecraft:air
+block 420 26 201 8 minecraft:air
+block 420 26 201 9 minecraft:air
+block 420 26 201 10 minecraft:air
+block 420 26 201 11 minecraft:air
+block 420 26 201 12 minecraft:air
+block 420 26 201 13 minecraft:air
+block 420 26 201 14 minecraft:air
+block 420 26 201 15 minecraft:air
+block 420 26 201 16 minecraft:air
+block 420 26 201 17 minecraft:air
+block 420 26 201 18 minecraft:air
+block 420 26 201 19 minecraft:air
+block 420 26 201 20 minecraft:air
+block 420 26 201 21 minecraft:air
+block 420 26 201 22 minecraft:air
+block 420 26 201 23 minecraft:air
+block 420 26 201 24 minecraft:air
+block 420 26 201 25 minecraft:air
+block 420 26 201 26 minecraft:air
+block 420 26 201 27 minecraft:air
+block 420 26 201 28 minecraft:air
+block 420 26 201 29 minecraft:air
+block 420 26 201 30 minecraft:air
+block 420 26 201 31 minecraft:air
+block 420 26 201 32 minecraft:air
+block 420 26 201 33 minecraft:air
+block 420 26 201 34 minecraft:air
+block 420 27 201 0 minecraft:air
+block 420 27 201 1 minecraft:air
+block 420 27 201 2 minecraft:air
+block 420 27 201 3 minecraft:air
+block 420 27 201 4 minecraft:air
+block 420 27 201 5 minecraft:air
+block 420 27 201 6 minecraft:air
+block 420 27 201 7 minecraft:air
+block 420 27 201 8 minecraft:air
+block 420 27 201 9 minecraft:air
+block 420 27 201 10 minecraft:air
+block 420 27 201 11 minecraft:air
+block 420 27 201 12 minecraft:air
+block 420 27 201 13 minecraft:air
+block 420 27 201 14 minecraft:air
+block 420 27 201 15 minecraft:air
+block 420 27 201 16 minecraft:air
+block 420 27 201 17 minecraft:air
+block 420 27 201 18 minecraft:air
+block 420 27 201 19 minecraft:air
+block 420 27 201 20 minecraft:air
+block 420 27 201 21 minecraft:air
+block 420 27 201 22 minecraft:air
+block 420 27 201 23 minecraft:air
+block 420 27 201 24 minecraft:air
+block 420 27 201 25 minecraft:air
+block 420 27 201 26 minecraft:air
+block 420 27 201 27 minecraft:air
+block 420 27 201 28 minecraft:air
+block 420 27 201 29 minecraft:air
+block 420 27 201 30 minecraft:air
+block 420 27 201 31 minecraft:air
+block 420 27 201 32 minecraft:air
+block 420 27 201 33 minecraft:air
+block 420 27 201 34 minecraft:air
+block 420 28 200 10 minecraft:air
+block 420 28 201 0 minecraft:air
+block 420 28 201 1 minecraft:air
+block 420 28 201 2 minecraft:air
+block 420 28 201 3 minecraft:air
+block 420 28 201 4 minecraft:air
+block 420 28 201 5 minecraft:air
+block 420 28 201 6 minecraft:air
+block 420 28 201 7 minecraft:air
+block 420 28 201 8 minecraft:air
+block 420 28 201 9 minecraft:air
+block 420 28 201 10 minecraft:air
+block 420 28 201 11 minecraft:air
+block 420 28 201 12 minecraft:air
+block 420 28 201 13 minecraft:air
+block 420 28 201 14 minecraft:air
+block 420 28 201 15 minecraft:air
+block 420 28 201 16 minecraft:air
+block 420 28 201 17 minecraft:air
+block 420 28 201 18 minecraft:air
+block 420 28 201 19 minecraft:air
+block 420 28 201 20 minecraft:air
+block 420 28 201 21 minecraft:air
+block 420 28 201 22 minecraft:air
+block 420 28 201 23 minecraft:air
+block 420 28 201 24 minecraft:air
+block 420 28 201 25 minecraft:air
+block 420 28 201 26 minecraft:air
+block 420 28 201 27 minecraft:air
+block 420 28 201 28 minecraft:air
+block 420 28 201 29 minecraft:air
+block 420 28 201 30 minecraft:air
+block 420 28 201 31 minecraft:air
+block 420 28 201 32 minecraft:air
+block 420 28 201 33 minecraft:air
+block 420 28 201 34 minecraft:air
+block 420 29 201 0 minecraft:air
+block 420 29 201 1 minecraft:air
+block 420 29 201 2 minecraft:air
+block 420 29 201 3 minecraft:air
+block 420 29 201 4 minecraft:air
+block 420 29 201 5 minecraft:air
+block 420 29 201 6 minecraft:air
+block 420 29 201 7 minecraft:air
+block 420 29 201 8 minecraft:air
+block 420 29 201 9 minecraft:air
+block 420 29 201 10 minecraft:air
+block 420 29 201 11 minecraft:air
+block 420 29 201 12 minecraft:air
+block 420 29 201 13 minecraft:air
+block 420 29 201 14 minecraft:air
+block 420 29 201 15 minecraft:air
+block 420 29 201 16 minecraft:air
+block 420 29 201 17 minecraft:air
+block 420 29 201 18 minecraft:air
+block 420 29 201 19 minecraft:air
+block 420 29 201 20 minecraft:air
+block 420 29 201 21 minecraft:air
+block 420 29 201 22 minecraft:air
+block 420 29 201 23 minecraft:air
+block 420 29 201 24 minecraft:air
+block 420 29 201 25 minecraft:air
+block 420 29 201 26 minecraft:air
+block 420 29 201 27 minecraft:air
+block 420 29 201 28 minecraft:air
+block 420 29 201 29 minecraft:air
+block 420 29 201 30 minecraft:air
+block 420 29 201 31 minecraft:air
+block 420 29 201 32 minecraft:air
+block 420 29 201 33 minecraft:air
+block 420 29 201 34 minecraft:air
+block 420 30 201 0 minecraft:air
+block 420 30 201 1 minecraft:air
+block 420 30 201 2 minecraft:air
+block 420 30 201 3 minecraft:air
+block 420 30 201 4 minecraft:air
+block 420 30 201 5 minecraft:air
+block 420 30 201 6 minecraft:air
+block 420 30 201 7 minecraft:air
+block 420 30 201 8 minecraft:air
+block 420 30 201 9 minecraft:air
+block 420 30 201 10 minecraft:air
+block 420 30 201 11 minecraft:air
+block 420 30 201 12 minecraft:air
+block 420 30 201 13 minecraft:air
+block 420 30 201 14 minecraft:air
+block 420 30 201 15 minecraft:air
+block 420 30 201 16 minecraft:air
+block 420 30 201 17 minecraft:air
+block 420 30 201 18 minecraft:air
+block 420 30 201 19 minecraft:air
+block 420 30 201 20 minecraft:air
+block 420 30 201 21 minecraft:air
+block 420 30 201 22 minecraft:air
+block 420 30 201 23 minecraft:air
+block 420 30 201 24 minecraft:air
+block 420 30 201 25 minecraft:air
+block 420 30 201 26 minecraft:air
+block 420 30 201 27 minecraft:air
+block 420 30 201 28 minecraft:air
+block 420 30 201 29 minecraft:air
+block 420 30 201 30 minecraft:air
+block 420 30 201 31 minecraft:air
+block 420 30 201 32 minecraft:air
+block 420 30 201 33 minecraft:air
+block 420 30 201 34 minecraft:air
+block 420 31 201 0 minecraft:air
+block 420 31 201 1 minecraft:air
+block 420 31 201 2 minecraft:air
+block 420 31 201 3 minecraft:air
+block 420 31 201 4 minecraft:air
+block 420 31 201 5 minecraft:air
+block 420 31 201 6 minecraft:air
+block 420 31 201 7 minecraft:air
+block 420 31 201 8 minecraft:air
+block 420 31 201 9 minecraft:air
+block 420 31 201 10 minecraft:air
+block 420 31 201 11 minecraft:air
+block 420 31 201 12 minecraft:air
+block 420 31 201 13 minecraft:air
+block 420 31 201 14 minecraft:air
+block 420 31 201 15 minecraft:air
+block 420 31 201 16 minecraft:air
+block 420 31 201 17 minecraft:air
+block 420 31 201 18 minecraft:air
+block 420 31 201 19 minecraft:air
+block 420 31 201 20 minecraft:air
+block 420 31 201 21 minecraft:air
+block 420 31 201 22 minecraft:air
+block 420 31 201 23 minecraft:air
+block 420 31 201 24 minecraft:air
+block 420 31 201 25 minecraft:air
+block 420 31 201 26 minecraft:air
+block 420 31 201 27 minecraft:air
+block 420 31 201 28 minecraft:air
+block 420 31 201 29 minecraft:air
+block 420 31 201 30 minecraft:air
+block 420 31 201 31 minecraft:air
+block 420 31 201 32 minecraft:air
+block 420 31 201 33 minecraft:air
+block 420 31 201 34 minecraft:air

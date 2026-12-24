@@ -39,24 +39,25 @@ bool is_log(BlockState s) {
     return n == "crimson_stem" || n == "warped_stem" || n == "stripped_crimson_stem" || n == "stripped_warped_stem";
 }
 
-int distance_at(BlockState s) {
+} // namespace
+
+int leaf_distance(BlockState s) {
     if (is_log(s)) return 0;
     if (is_leaves(s)) return property(s, "distance");
     return 7;
 }
-} // namespace
 
 bool is_leaves(BlockState s) { return s.is(BlockType::other) && name_of(s).ends_with("_leaves"); }
 
 void leaves_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d) {
-    const int distance = distance_at(ctx.block(pos.relative(d))) + 1;
+    const int distance = leaf_distance(ctx.block(pos.relative(d))) + 1;
     if (distance != 1 || property(s, "distance") != distance) schedule(ctx, TickList::block, pos, BlockType::other, 1, 0);
 }
 
 void tick_leaves(RuleContext& ctx, BlockPos pos, BlockState s) {
     int distance = 7;
     for (const auto d : contracts::all_directions) {
-        distance = std::min(distance, distance_at(ctx.block(pos.relative(d))) + 1);
+        distance = std::min(distance, leaf_distance(ctx.block(pos.relative(d))) + 1);
         if (distance == 1) break;
     }
     if (distance == property(s, "distance")) return;
