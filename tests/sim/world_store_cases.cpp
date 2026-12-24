@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/runtime/world_store.hpp"
 #include "../support/check.hpp"
+#include <circuit/contracts/version.hpp>
 #include <array>
 #include <bit>
 #include <cstdint>
 #include <optional>
+#include <random>
 #include <stdexcept>
 #include <vector>
 
@@ -118,4 +120,53 @@ CIRCUIT_TEST("writable section rejects invalid writes before touching the cursor
     require(rejected(4096, blocks::stone()), "index outside the section");
     require(rejected(0, BlockState::unloaded_sentinel()), "unloaded is a read sentinel");
     require(section.view().bits == 0 && dump(section).blocks.empty(), "rejected writes changed nothing");
+}
+
+CIRCUIT_TEST("a section names the cells of the wanted states like a full scan") {
+    const auto states = distinct_states();
+    std::mt19937 random(11);
+    for (const unsigned kinds : {1U, 2U, 7U, 40U}) {
+        Section section;
+        const auto verify = [&](unsigned modulus) {
+            const auto wanted = [&](BlockState s) { return s.raw() % modulus == 0; };
+            std::vector<std::uint32_t> expected, found;
+            const auto view = section.view();
+            for (std::uint32_t i = 0; i < 4096; ++i)
+                if (wanted(view.at(i))) expected.push_back(i);
+            section.visit(wanted, [&](std::uint32_t i) { found.push_back(i); });
+            require(found == expected, "the same cells in the same order");
+        };
+        verify(1);
+        verify(blocks::stone().raw());
+        // Air returns to some cells, so that slots lose their last block.
+        for (int round = 0; round < 6000; ++round) {
+            const auto state = random() % 3 ? states[random() % kinds] : blocks::air();
+            section.write(random() % 4096, state, [] {});
+            if (round % 500 == 0)
+                for (const unsigned modulus : {1U, 2U, 3U, 1000003U}) verify(modulus);
+        }
+    }
+}
+
+CIRCUIT_TEST("a column that was let go is not found again among the last ones") {
+    using runtime::detail::ColumnStore;
+    const contracts::WorldShape shape = (*contracts::BundleRegistry::select_for_simulation("java-1.21.8"))->world;
+    LevelDump level;
+    level.dimension = contracts::DimensionId::overworld;
+    // Sixteen columns apart they compete for one place.
+    const std::array<contracts::ChunkPos, 3> places{{{1, 1}, {17, 1}, {1, -15}}};
+    for (const auto at : places)
+        level.chunks.push_back({.pos = at, .level = ChunkLevel::entity_ticking, .load = 31, .simulation = 31});
+    const ColumnStore live(shape, level);
+    ColumnStore store(shape);
+    for (int round = 0; round < 3; ++round) {
+        for (const auto at : places) require(!store.generation(at), "not there yet");
+        for (const auto at : places) store.share(at, live);
+        for (const auto at : places) require(store.generation(at) && store.record(at)->pos == at, "each its own column");
+        store.forget(places[0]);
+        require(!store.generation(places[0]) && !store.record(places[0]), "let go");
+        require(store.generation(places[1]) && store.generation(places[2]), "the others stay");
+        store.forget(places[1]);
+        store.forget(places[2]);
+    }
 }

@@ -172,9 +172,9 @@ std::optional<Vec3> hunt(RuleContext& ctx, Entity& source, double reach, float d
     const Vec3 eye{feet.x, feet.y + zombie.eyes(), feet.z};
     const Entity* prey{};
     double best = reach * reach;
-    for (const auto id : entities_intersecting(ctx, box.inflate(reach, 8., reach))) {
+    for (const auto id : villagers_intersecting(ctx, box.inflate(reach, 8., reach))) {
         const auto* other = ctx.peek_entity(id);
-        if (!other || other->kind != EntityKind::villager || other->mob().health <= 0 ||
+        if (!other || other->mob().health <= 0 ||
             team_rules::allied(ctx, source.uuid, other->uuid)) continue;
         const auto at = other->position;
         const double x = at.x - feet.x, y = at.y - feet.y, z = at.z - feet.z;

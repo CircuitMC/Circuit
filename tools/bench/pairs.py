@@ -23,7 +23,10 @@ SAME = ("digest", "frames", "frame_bytes", "loaded", "entities", "ticks")
 
 
 def fields(line):
-    return dict(word.split("=", 1) for word in line.split()[1:])
+    found = dict(word.split("=", 1) for word in line.split()[1:])
+    if "cpu_ns" in found:
+        found["cpu_mean"] = statistics.fmean(map(int, found["cpu_ns"].split(","))) / 1e6
+    return found
 
 
 def run(binary, arguments, out, label):

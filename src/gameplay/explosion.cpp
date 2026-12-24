@@ -67,9 +67,7 @@ float blast_resistance(BlockState s) {
         const auto block = registry::block_of(s.registry_state());
         float r = block ? registry::block(*block).resistance : 0.0f;
         // A waterlogged block resists as its water does.
-        for (const auto& [key, value] : registry::properties(s.registry_state()))
-            if (key == "waterlogged" && value == "true") r = std::max(r, 100.0f);
-        return r;
+        return waterlogged_block(s) ? std::max(r, 100.0f) : r;
     }
     // Kinds of one type may resist differently (iron and oak doors).
     if (has_variant(s.type()))

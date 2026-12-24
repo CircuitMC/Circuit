@@ -903,16 +903,32 @@ std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<En
     return ids;
 }
 
-std::vector<EntityId> entities_intersecting(RuleContext& ctx, const physics::Aabb& area) {
-    // Retain the original fixed-body cell bounds here. body_candidates
-    // handles the additional reach of slimes before the box check.
+namespace {
+// Retain the original fixed-body cell bounds here. body_candidates
+// handles the additional reach of slimes before the box check.
+std::pair<BlockPos, BlockPos> body_cells(const physics::Aabb& area) {
     const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
-    const BlockPos low{cell(area.min_x) - 1, cell(area.min_y) - 2, cell(area.min_z) - 1};
-    const BlockPos high{cell(area.max_x) + 1, cell(area.max_y), cell(area.max_z) + 1};
-    std::vector<EntityId> out;
-    for (const auto id : body_candidates(ctx, low, high))
-        if (const auto* e = ctx.peek_entity(id); e && entity_box(*e).intersects(area)) out.push_back(id);
-    return out;
+    return {{cell(area.min_x) - 1, cell(area.min_y) - 2, cell(area.min_z) - 1},
+            {cell(area.max_x) + 1, cell(area.max_y), cell(area.max_z) + 1}};
+}
+
+std::vector<EntityId> touching(RuleContext& ctx, std::vector<EntityId> ids, const physics::Aabb& area) {
+    std::erase_if(ids, [&](EntityId id) {
+        const auto* e = ctx.peek_entity(id);
+        return !e || !entity_box(*e).intersects(area);
+    });
+    return ids;
+}
+} // namespace
+
+std::vector<EntityId> entities_intersecting(RuleContext& ctx, const physics::Aabb& area) {
+    const auto [low, high] = body_cells(area);
+    return touching(ctx, body_candidates(ctx, low, high), area);
+}
+
+std::vector<EntityId> villagers_intersecting(RuleContext& ctx, const physics::Aabb& area) {
+    const auto [low, high] = body_cells(area);
+    return touching(ctx, ctx.villagers_in_cells(low, high), area);
 }
 } // namespace detail
 

@@ -344,13 +344,10 @@ std::vector<BlockPos> ColumnStore::find_blocks(ChunkPos low, ChunkPos high,
         const auto* column = loaded(pos);
         if (!column) continue;
         const auto inspect = [&](const Entry& entry) {
-            // Test live palette slots first. Skip sections with no matching cells.
-            if (!entry.section.includes_if(matches)) return;
             const auto origin = contracts::chunk_origin(pos, entry.y * 16);
-            const auto view = entry.section.view();
-            for (std::uint32_t i = 0; i != 4096; ++i)
-                if (matches(view.at(i)))
-                    found.push_back({origin.x + int(i & 15), origin.y + int(i >> 8), origin.z + int((i >> 4) & 15)});
+            entry.section.visit(matches, [&](std::uint32_t i) {
+                found.push_back({origin.x + int(i & 15), origin.y + int(i >> 8), origin.z + int((i >> 4) & 15)});
+            });
         };
         if (column->generated)
             for (const auto& entry : flat_.entries)

@@ -332,10 +332,17 @@ std::vector<EntityId> StrictWorld::entities_in_cells(BlockPos low, BlockPos high
 }
 
 std::vector<EntityId> StrictWorld::warden_listeners(BlockPos low, BlockPos high) {
+    return active().in_cells(active().wardens, low, high);
+}
+
+std::vector<EntityId> StrictWorld::villagers_in_cells(BlockPos low, BlockPos high) {
+    return active().in_cells(active().villagers, low, high);
+}
+
+std::vector<EntityId> StrictLevel::in_cells(const std::set<EntityId>& ids, BlockPos low, BlockPos high) const {
     std::vector<EntityId> result;
-    const auto& level = active();
-    for (const auto id : level.wardens) {
-        const auto* e = level.find(id);
+    for (const auto id : ids) {
+        const auto* e = find(id);
         if (!e) continue;
         const auto p = block_of(e->position);
         if (p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y && p.z >= low.z && p.z <= high.z)
@@ -360,7 +367,7 @@ EntityId StrictWorld::enter_entity(const Entity& prototype, bool returning) {
     appearances.emplace(std::pair{dimension(), e.id}, e);
     ++header.next_entity_id;
     lv.by_id.emplace(e.id, &e);
-    if (e.kind == gameplay::EntityKind::warden) lv.wardens.insert(e.id);
+    if (auto* list = lv.listed(e.kind)) list->insert(e.id);
     if (e.kind == gameplay::EntityKind::fishing_bobber &&
         !lv.lines.emplace(e.fishing().owner, e.id).second) throw std::logic_error("strict: duplicate fishing line");
     if (gameplay::indexed_actor(e) && e.uuid != entity::Uuid{} &&
@@ -411,7 +418,7 @@ void StrictWorld::detach_entity(EntityId id, bool release_uuid) {
             score_releases.emplace_back(preceding, uuid);
         }
     }
-    if (node.mapped()->kind == gameplay::EntityKind::warden) lv.wardens.erase(id);
+    if (auto* list = lv.listed(node.mapped()->kind)) list->erase(id);
     if (node.mapped()->kind == gameplay::EntityKind::ender_pearl) lv.pearls.erase(id);
     if (node.mapped()->kind == gameplay::EntityKind::fishing_bobber)
         lv.lines.erase(node.mapped()->fishing().owner);

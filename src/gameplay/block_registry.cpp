@@ -62,14 +62,25 @@ BlockInfo block(std::uint32_t index) noexcept {
 
 std::optional<std::uint32_t> block_of(std::uint32_t state) noexcept {
     if (state < 1 || state > data::state_count) return std::nullopt;
-    const auto* end = data::blocks + data::block_count;
-    const auto it = std::upper_bound(data::blocks, end, state, [](std::uint32_t s, const data::BlockData& b) { return s < b.first_state; });
-    return static_cast<std::uint32_t>(it - data::blocks - 1);
+    static const auto owners = [] {
+        std::vector<std::uint16_t> out(data::state_count + 1);
+        for (std::uint32_t b = 0; b < data::block_count; ++b)
+            std::fill_n(out.begin() + data::blocks[b].first_state, data::blocks[b].state_count, static_cast<std::uint16_t>(b));
+        return out;
+    }();
+    return owners[state];
 }
 
 std::string_view game_name(std::uint32_t block) noexcept {
-    const std::string_view name = data::blocks[block].name;
-    return name.substr(0, name.find('@'));
+    static const auto all = [] {
+        std::vector<std::string_view> out;
+        for (std::uint32_t b = 0; b < data::block_count; ++b) {
+            const std::string_view name = data::blocks[b].name;
+            out.push_back(name.substr(0, name.find('@')));
+        }
+        return out;
+    }();
+    return all[block];
 }
 
 std::vector<std::string_view> releases() {

@@ -150,6 +150,18 @@ CIRCUIT_TEST("both resident registries map every workstation and reserve only be
     }
 }
 
+CIRCUIT_TEST("the table of village sites holds what the names say of every state") {
+    std::size_t sites = 0;
+    for (std::uint32_t s = 1; s <= registry::state_count(); ++s) {
+        const auto state = BlockState::registered(s);
+        sites += village::named_site(state);
+        require(village::point_of_interest(state) == village::named_site(state), registry::notation(s).c_str());
+    }
+    require(sites > 200, "beds, bells and workstations");
+    for (const auto& state : {blocks::composter(3), blocks::barrel(Direction::up), blocks::stone(), blocks::air()})
+        require(village::point_of_interest(state) == village::named_site(state), "blocks with rules of their own");
+}
+
 CIRCUIT_TEST("resident food keeps excess nutrition and trading gossip is capped") {
     VillageState v;
     v.food = 1;

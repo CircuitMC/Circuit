@@ -42,12 +42,29 @@ public:
         return false;
     }
 
-    template<class Matches>
-    [[nodiscard]] bool includes_if(Matches matches) const {
-        if (!bits_) return matches(air);
+    // Calls out(index), ascending, for each cell whose state matches. Asks
+    // once for each state in use and stops after the last such cell.
+    template <class Matches, class Out>
+    void visit(Matches matches, Out out) const {
+        if (!bits_) {
+            if (matches(air))
+                for (std::uint32_t i = 0; i < cells; ++i) out(i);
+            return;
+        }
+        // Most sections have none and allocate nothing.
+        std::vector<bool> wanted;
+        std::size_t left = 0;
         for (std::uint16_t i = 0; i < size_; ++i)
-            if (uses_[i] && matches(palette_[i])) return true;
-        return false;
+            if (uses_[i] && matches(palette_[i])) {
+                wanted.resize(size_);
+                wanted[i] = true;
+                left += uses_[i];
+            }
+        for (std::uint32_t i = 0; left; ++i)
+            if (wanted[slot(i)]) {
+                out(i);
+                --left;
+            }
     }
 
     // The cells that hold anything but ordinary air.
