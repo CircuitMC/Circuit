@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include <circuit/contracts/trial.hpp>
+#include <circuit/contracts/spawner_plan.hpp>
 #include <circuit/contracts/command_storage.hpp>
 #include <bit>
 #include <stdexcept>
@@ -158,3 +158,33 @@ std::optional<Record> decode(std::span<const std::byte> payload, bool vault) {
     return decoded;
 }
 } // namespace circuit::contracts::trial
+
+namespace circuit::contracts::cage {
+namespace {
+bool plan(auto& io, auto& p) {
+    const auto candidate = [&](auto& c) {
+        return trial::mob(io, c.creature) && trial::optional(io, c.light, [&](auto& l) {
+            return io.value(l.block_min) && io.value(l.block_max) && io.value(l.sky_min) && io.value(l.sky_max);
+        });
+    };
+    return candidate(p.current) && trial::list(io, p.potentials, trial::max_choices, [&](auto& row) {
+        return io.value(row.weight) && candidate(row.data);
+    });
+}
+} // namespace
+
+std::vector<std::byte> encode(const Record& value) {
+    if (!value || !value->valid()) throw std::invalid_argument("invalid spawner plan");
+    trial::Output io;
+    if (!plan(io, *value) || io.bytes.size() > trial::max_payload) throw std::length_error("spawner plan limit");
+    return std::move(io.bytes);
+}
+
+std::optional<Record> decode(std::span<const std::byte> payload) {
+    if (payload.empty() || payload.size() > trial::max_payload) return {};
+    trial::Input io{payload};
+    Plan value;
+    if (!plan(io, value) || !io.bytes.empty() || !value.valid()) return {};
+    return Record(std::move(value));
+}
+} // namespace circuit::contracts::cage

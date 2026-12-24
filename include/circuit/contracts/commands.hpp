@@ -7,6 +7,7 @@
 #include <circuit/contracts/villager.hpp>
 #include <circuit/contracts/cat.hpp>
 #include <circuit/contracts/equipped.hpp>
+#include <circuit/contracts/spawner_plan.hpp>
 #include <circuit/contracts/trial.hpp>
 #include <circuit/contracts/excavation.hpp>
 #include <circuit/contracts/apiary.hpp>
@@ -60,6 +61,7 @@ struct SetBlock {
     Brushable treasure{}; // Extended tag 255, no active excavation.
     apiary::Record hive{}; // Extended tag 292.
     HeartRecord heart{}; // Extended tag 297.
+    cage::Record plan{}; // Extended tag 305, only with a spawner.
     bool operator==(const SetBlock&) const = default;
 };
 // Interaction with a block, as a player's use: toggles a lever, cycles a
@@ -1916,6 +1918,8 @@ struct Command {
     if (const auto* mine = contracts::get_if<PlayerBreak>(&body); mine && mine->wear_stream)
         return level && !mine->spared;
     if (const auto* set = contracts::get_if<SetBlock>(&body)) {
+        if (set->plan) return level && set->command_placement && set->spawner && set->spawner->valid() && !set->program &&
+            !set->trial && !set->treasure && !set->hive && !set->heart && set->plan->valid();
         if (set->heart) return level && set->command_placement && !set->spawner && !set->program &&
             !set->trial && !set->treasure && !set->hive && set->heart->portable();
         if (set->hive) return level && set->command_placement && !set->spawner && !set->program &&
@@ -1961,6 +1965,7 @@ struct Command {
         if (rules != portal_rules) return false;
         if (set->spawner && set->spawner->mob == SpawnerMob::happy_ghast &&
             !bundle_id.empty() && bundle_id != "java-1.21.8") return false;
+        if (set->plan && !set->plan->fits(bundle_id == "java-1.21.8" || bundle_id.empty() ? 772 : 769)) return false;
         if (set->treasure && !bundle_id.empty() &&
             ((bundle_id != "java-1.21.4" && bundle_id != "java-1.21.8") ||
              !set->treasure->valid(bundle_id == "java-1.21.4" ? 769 : 772))) return false;

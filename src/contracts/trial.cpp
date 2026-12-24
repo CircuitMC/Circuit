@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include <circuit/contracts/trial.hpp>
+#include <circuit/contracts/spawner_plan.hpp>
 #include <circuit/contracts/command_storage.hpp>
 #include <algorithm>
 
@@ -7,7 +7,7 @@ namespace circuit::contracts::trial {
 namespace {
 bool chance(float x) { return !std::signbit(x) && x <= 1; }
 
-bool spawn(const Spawn& mob) {
+bool spawn(const Spawn& mob) noexcept {
     if (mob.position && (!within_border(*mob.position) || !(mob.position->y >= -4096 && mob.position->y < 4096)))
         return false;
     if (mob.size && (*mob.size < 0 || *mob.size > 126)) return false;
@@ -41,6 +41,8 @@ bool profile(const Profile& value) {
     return id && valid_storage_id(*id);
 }
 } // namespace
+
+bool valid(const Spawn& mob) noexcept { return spawn(mob); }
 
 bool valid(const Config& c) noexcept {
     const auto count = [](float value) { return !std::signbit(value) && value <= 65535; };
@@ -78,3 +80,12 @@ bool Record::valid(std::int32_t protocol) const noexcept {
     return false;
 }
 } // namespace circuit::contracts::trial
+
+namespace circuit::contracts::cage {
+bool Plan::valid() const noexcept {
+    const auto candidate = [](const Candidate& c) {
+        return !c.creature.id.empty() && trial::valid(c.creature) && (!c.light || c.light->valid());
+    };
+    return candidate(current) && trial::choices(potentials, candidate);
+}
+} // namespace circuit::contracts::cage

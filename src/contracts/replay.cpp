@@ -162,6 +162,15 @@ public:
         at_ += size;
         return true;
     }
+    bool read_plan(cage::Record& value) {
+        std::uint32_t size{};
+        if (!get(size) || size > trial::max_payload || size > in_.size() - at_) return false;
+        auto decoded = cage::decode(in_.subspan(at_, size));
+        if (!decoded) return false;
+        value = std::move(*decoded);
+        at_ += size;
+        return true;
+    }
     bool trial_cell(trial::Record& value, bool vault) {
         std::uint32_t size{};
         if (!get(size) || size > trial::max_payload || size > in_.size() - at_) return false;
@@ -296,6 +305,7 @@ private:
 // A single byte through tag 254. Escape 255 introduces a little-endian
 // u16 tag, with no second representation for the old command bytes.
 std::uint16_t tag_of(const CommandBody& body) {
+    if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->plan) return 305;
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->heart) return 297;
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->hive) return 292;
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->treasure) return 255;
@@ -1264,6 +1274,11 @@ void encode_command(Writer& w, const Command& c) {
             w.put(static_cast<std::uint8_t>(body.expected_generation.has_value()));
             if (body.expected_generation) w.put(body.expected_generation->value);
             if (body.spawner) encode_spawner(w, *body.spawner);
+            if (body.plan) {
+                const auto payload = cage::encode(body.plan);
+                w.put(static_cast<std::uint32_t>(payload.size()));
+                w.raw(payload);
+            }
             if (body.program) encode_program(w, *body.program);
             if (body.heart) {
                 w.put(body.heart->high);
@@ -2706,7 +2721,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
         c.body = std::move(change);
         return valid_extension(c);
     }
-    case 0: case 62: case 81: case 125: case 169: case 176: case 177: case 255: case 292: case 297: {
+    case 0: case 62: case 81: case 125: case 169: case 176: case 177: case 255: case 292: case 297: case 305: {
         SetBlock b;
         b.command_placement = tag != 0;
         std::uint8_t has{};
@@ -2723,6 +2738,12 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
             if (!r.stack(e.item) || !r.get(size) || size > max_storage_id_bytes ||
                 !r.bytes(size, e.table) || !r.get(e.seed) || !e.valid()) return false;
             b.treasure = Brushable{std::move(e)};
+        }
+        if (tag == 305) {
+            auto next = r;
+            std::uint8_t target{};
+            if (!next.get(target) || !decode_spawner(r, b.spawner.emplace(), target > std::to_underlying(AnimalSpecies::pig)) ||
+                !r.read_plan(b.plan)) return false;
         }
         if (tag == 292 && !r.read_hive(b.hive)) return false;
         if (tag == 297) {
