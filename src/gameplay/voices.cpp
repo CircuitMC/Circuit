@@ -102,7 +102,7 @@ std::optional<Cue> words(RuleContext& ctx, const Entity& e, const Body& own, Rng
         // One that shakes in another dimension sounds as it does in flight.
         const auto& state = e.mob().equipped();
         const auto& nether = std::get<contracts::NetherData>(state.profile.data);
-        if (state.flee || (!e.mob().no_ai && !nether.immune && ctx.dimension() != DimensionId::nether))
+        if (state.flee || (!e.mob().no_ai && !nether.immune && ctx.dimension() != DimensionId::the_nether))
             return say(Voice::hoglin_retreat);
         return say(pursuing(e) ? Voice::hoglin_angry : Voice::hoglin);
     }
