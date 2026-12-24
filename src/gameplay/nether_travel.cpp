@@ -161,14 +161,22 @@ Vec3 gate_position(Vec3 p, double width, double height, std::optional<NetherOpen
         // A body that fills the opening comes out in its middle, or on its floor.
         if (from->width > width) across = std::clamp((offset - width / 2) / (from->width - width), 0., 1.);
         if (from->height > height) above = std::clamp((p.y - corner.y) / (from->height - height), 0., 1.);
-        depth = along == Direction::east ? z : x;
+        // A fast body can be past the opening, and both official servers keep
+        // that distance. One moved further away since it touched the portal
+        // has to land in the columns the arrival ticket loads.
+        constexpr double reach = 32.;
+        depth = std::clamp(along == Direction::east ? z : x, -reach, reach);
     }
     const auto u = across * (to.width - width) + width / 2;
     const auto v = above * (to.height - height);
     const auto dest = to.origin;
-    return to.along == Direction::east
+    auto feet = to.along == Direction::east
         ? Vec3{dest.x + u, dest.y + v, dest.z + depth}
         : Vec3{dest.x + depth, dest.y + v, dest.z + u};
+    const double edge = contracts::world_border - 1.;
+    if (from) (to.along == Direction::east ? feet.z : feet.x) =
+        std::clamp(to.along == Direction::east ? feet.z : feet.x, -edge, edge);
+    return feet;
 }
 
 float nether_arrival(Entity& e, std::optional<NetherOpening> from, NetherOpening to) {

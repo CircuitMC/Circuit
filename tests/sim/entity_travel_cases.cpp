@@ -409,6 +409,30 @@ CIRCUIT_TEST("a mob and its holder that both travel stay tied") {
     }
 }
 
+CIRCUIT_TEST("a body that is far from its portal when it leaves still lands in a loaded column") {
+    // Both official servers keep a distance of 2.4 blocks (diag_arrow in netherC).
+    // How far a body can get is not recorded; it must not leave the arrival area.
+    struct Case { double from, landed; };
+    for (auto game : games) for (bool quarter : {false, true})
+        for (const auto c : {Case{2.4, 2.4}, Case{-1.6, -1.6}, Case{500.4, 32.}, Case{-500.4, -32.}}) {
+            Transit trial(game);
+            ignite(trial, lower, quarter ? turned : across, 11);
+            ignite(trial, surface, near, 12);
+            put(trial, surface, {plain(EntityKind::primed_tnt, inside)});
+            auto state = trial.advance(trial.admit({ticket(13, chunk_of(block_of({inside.x, 64., c.from})), 1)}));
+            auto& body = state.level(surface).entities.front();
+            require(body.gateway_cell.has_value(), "one contact");
+            body.position.z = c.from;
+            body.tnt().fuse = 80;
+            trial.open(state);
+            state = trial.advance({});
+            const auto& there = at(state, lower);
+            require(std::abs((quarter ? there.position.x - 64. : there.position.z) - c.landed) < 1.e-6, "beside the exit");
+            trial.open(state);
+            require(find(trial.advance({}), lower), "still there");
+        }
+}
+
 CIRCUIT_TEST("a gateway takes each travelling kind with its own cooldown and keeps its motion") {
     // Recorded with an exact exit on both official servers (endA).
     constexpr BlockPos cell{1, 64, 2}, exit{24, 74, 3};
