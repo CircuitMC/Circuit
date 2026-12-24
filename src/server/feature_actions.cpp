@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "feature_program.hpp"
 #include "density_json.hpp"
+#include "../gameplay/block_jobs.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <algorithm>
 #include <map>
@@ -29,7 +30,6 @@ Action simple(const Compiler& c, const Json& config) {
     if (config.members().size() != 1u + update) unsupported("simple block");
     const bool turn = update && field(config, "schedule_tick").kind() == Kind::boolean && field(config, "schedule_tick").as_bool();
     if (update) flag(config, "schedule_tick", turn);
-    c.plan.turns |= turn;
     auto state = c.palette(field(config, "to_place"));
     StateMask support;
     std::map<Slot, std::pair<Slot, Slot>> plants;
@@ -45,9 +45,19 @@ Action simple(const Compiler& c, const Json& config) {
         const auto high = materials.alter(i, "half", "upper");
         plants.emplace(i, std::pair{low, high});
     }
-    const auto detail = turn ? Change::turn : std::uint16_t{};
-    return [state = std::move(state), plants = std::move(plants), support, detail](Window& view, Site p, Stream& random) {
+    // Any block may ask for a turn. One without a job in it gets none here: the
+    // turn would change nothing, and a saved world refuses it.
+    StateMask turns;
+    for (std::size_t i = 0; turn && i < state.values.size(); ++i) {
+        const auto& block = materials[i].block;
+        if (state.values[i] && (!block.is(gameplay::BlockType::other) ||
+                                gameplay::detail::block_job(block, true) != gameplay::detail::BlockJob::none))
+            turns.set(i);
+    }
+    c.plan.turns |= turns.any();
+    return [state = std::move(state), plants = std::move(plants), support, turns](Window& view, Site p, Stream& random) {
         const auto slot = state(random, p);
+        const auto detail = turns[slot] ? Change::turn : std::uint16_t{};
         if (!view.inside(p)) return false;
         const auto& m = view.plan.materials[slot];
         if (support.test(slot) && !survives(view, p, m.name)) return false;

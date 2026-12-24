@@ -136,16 +136,19 @@ CIRCUIT_TEST("a falling spring writes a source block with an immediate fluid tur
     }
 }
 
-CIRCUIT_TEST("a simple block can leave a turn of its own") {
+CIRCUIT_TEST("a simple block can leave a turn of its own, and none in a block that has no use for it") {
     // Pale gardens place closed eyeblossoms this way. All 13 of a frozen
     // official garden have a block tick without remaining delay.
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
-        for (const bool turn : {false, true}) {
+        for (const std::string block : {"closed_eyeblossom", "glowstone", "poppy"}) for (const bool turn : {false, true}) {
             Features pack;
+            pack.place(8, "soil", R"({"type":"minecraft:simple_block","config":{"to_place":{
+                "type":"minecraft:simple_state_provider","state":{"Name":"minecraft:dirt"}}}})",
+                R"([{"type":"minecraft:fixed_placement","positions":[[6,2,6]]}])");
             pack.place(9, "flower", std::string(R"({"type":"minecraft:simple_block","config":{"schedule_tick":)") +
                 (turn ? "true" : "false") + R"(,"to_place":{"type":"minecraft:simple_state_provider",
-                "state":{"Name":"minecraft:glowstone"}}}})",
+                "state":{"Name":"minecraft:)" + block + R"("}}}})",
                 R"([{"type":"minecraft:fixed_placement","positions":[[6,3,6]]}])");
             pack.finish();
             const auto made = pack.make(b);
@@ -154,8 +157,8 @@ CIRCUIT_TEST("a simple block can leave a turn of its own") {
             const auto cells = (*made)->column({0, 0}, &queue);
             const auto state = (*made)->palette()[cells[cell(6, 3, 6)]];
             require(gameplay::registry::game_name(gameplay::registry::block_of(
-                        *gameplay::physics::registry_state_of(state)).value()) == "glowstone", "the block");
-            require(queue == (turn ? Source::FluidUpdates{{{6, 3, 6}, state, 0, true}} : Source::FluidUpdates{}), "its turn");
+                        *gameplay::physics::registry_state_of(state)).value()) == block, "the block");
+            require(queue == (turn && block == "closed_eyeblossom" ? Source::FluidUpdates{{{6, 3, 6}, state, 0, true}} : Source::FluidUpdates{}), "its turn");
         }
     }
 }

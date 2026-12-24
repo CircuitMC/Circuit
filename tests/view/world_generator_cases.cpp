@@ -41,6 +41,10 @@ struct World {
               pack.files["data/minecraft/tags/block/logs.json"] = R"({"values":["minecraft:oak_log"]})";
               pack.files["data/lab/worldgen/configured_feature/block.json"] = R"({"type":"minecraft:simple_block","config":{
                   "to_place":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:gold_block"}}}})";
+              for (const std::string plant : {"closed_eyeblossom", "glowstone"})
+                  pack.files["data/lab/worldgen/configured_feature/" + plant + ".json"] =
+                      R"({"type":"minecraft:simple_block","config":{"schedule_tick":true,"to_place":{
+                      "type":"minecraft:simple_state_provider","state":{"Name":"minecraft:)" + plant + R"("}}}})";
               pack.files["data/lab/worldgen/configured_feature/odd.json"] = R"({"type":"lab:odd","config":{}})";
               pack.save();
               std::vector<std::filesystem::path> roots{pack.root};
@@ -78,6 +82,20 @@ CIRCUIT_TEST("the generator service places one feature in a live level and names
         require(placed.has_value(), placed ? "" : placed.error().message);
         require(placed->blocks.size() == 1 && placed->blocks[0].pos == BlockPos{3, 60, -5} &&
                 name(placed->blocks[0].state) == "gold_block" && placed->turns.empty() && placed->residents.empty(), "one block");
+        // An official server saves the turn of either block with a delay of one
+        // tick; that of glowstone does nothing and has no counterpart here.
+        const auto turning = [&](std::string_view key) {
+            auto soil = view;
+            const auto dirt = registry::find_block(world.bundle.schema.content_release, "minecraft:dirt").value();
+            soil.block = [dirt](BlockPos p) {
+                return p.y < 60 ? gameplay::BlockState::registered(registry::block(dirt).default_state) : gameplay::blocks::air();
+            };
+            const auto made = world.service->feature(level, key, {8, 60, 8}, soil, random);
+            require(made && made->blocks.size() == 1, "a block over dirt");
+            return made->turns;
+        };
+        require(turning("lab:glowstone").empty() &&
+                turning("lab:closed_eyeblossom") == std::vector{gameplay::GeneratedTurn{{8, 60, 8}, 1, false}}, "turns");
         require(reason(world.service->feature(level, "lab:none", {}, view, random)) == GenerationFailure::unknown, "unknown");
         require(reason(world.service->feature(level, "lab:odd", {}, view, random)) == GenerationFailure::unsupported, "unsupported");
         require(reason(world.service->feature(level, "lab:block", {100, 60, 0}, view, random)) == GenerationFailure::unloaded,
