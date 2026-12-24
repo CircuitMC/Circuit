@@ -12,6 +12,7 @@
   "note": "The middle button selects, swaps or, in creative mode, creates the item of a block or an entity.",
   "deviations": [
     "the block entity data of furnaces, brewing stands and crafters is not copied",
-    "the distance at which survival players can pick entities was not recorded"
+    "the distance at which survival players can pick entities was not recorded",
+    "picks are refused while ticks are frozen"
   ]
 }

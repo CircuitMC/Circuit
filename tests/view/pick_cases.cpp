@@ -124,6 +124,22 @@ CIRCUIT_TEST("blocks without an item of their name give the recorded one or none
     }
 }
 
+// Not recorded on the official servers. Circuit's readable inventory stays at
+// the last closed tick, so a pick would restore what was dropped since.
+CIRCUIT_TEST("a pick during a freeze changes no inventory") {
+    for (auto version : versions) {
+        Picker h(version);
+        h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::none, h.out);
+        const auto next = h.queue.next_admission();
+        h.input(h.play("pick_item_from_block").position({target.x, target.y, target.z}).boolean(false).take());
+        h.sessions.process(h.network, h.out, *h.engine);
+        require(h.queue.next_admission() == next, "nothing is queued");
+        h.sessions.ticking({20, false, 0}, view::Sessions::TickNotice::none, h.out);
+        h.pick();
+        require(h.slot(36) == ItemStack{items::stone, 1}, "the next one works");
+    }
+}
+
 CIRCUIT_TEST("a light block keeps its level on the picked item except for the usual one") {
     for (auto version : versions) {
         Picker h(version);
