@@ -284,4 +284,64 @@ CIRCUIT_TEST("an animal in full flight stops at the edge of the loaded columns")
         }
     }
 }
+
+CIRCUIT_TEST("a blast leaves an area effect cloud where it is and in a state that can be saved") {
+    for (auto game : games) for (double distance : {1., 3.}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 53; x < 62; ++x) for (int z = 6; z < 11; ++z) floor.push_back(place({x, 63, z}, part(f, "obsidian")));
+        auto state = f.step(std::move(floor));
+        auto& cloud = put(state, EntityKind::area_effect_cloud);
+        cloud.area_cloud().effects = {{0, {{1, 600}}}};
+        cloud.tick_count = cloud.area_cloud().age = 9;
+        const auto id = cloud.id;
+        f.open(state);
+        state = f.step({SummonEntity{"minecraft:tnt", {56.5 + distance, 64., 8.5}, {}, 2}});
+        for (int i = 0; i < 5; ++i) {
+            state = f.saved_step();
+            const auto* now = find(state, id);
+            require(now && now->position == feet && now->velocity == Vec3{}, "clouds have no motion");
+        }
+    }
+}
+
+CIRCUIT_TEST("a piston does not move an area effect cloud") {
+    for (auto game : games) for (const std::string_view load : {"stone", "slime_block", "honey_block"}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 52; x < 62; ++x) for (int z = 6; z < 11; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+        floor.push_back(place({54, 64, 8}, blocks::piston(Direction::east)));
+        floor.push_back(place({55, 64, 8}, part(f, load)));
+        auto state = f.step(std::move(floor));
+        const auto id = put(state, EntityKind::area_effect_cloud, {56.3, 64., 8.5}).id;
+        auto& cloud = state.level(level).entities.back();
+        cloud.area_cloud().effects = {{0, {{1, 600}}}};
+        cloud.tick_count = cloud.area_cloud().age = 9;
+        f.open(state);
+        f.saved_step({place({54, 64, 7}, blocks::redstone_block())});
+        for (int i = 0; i < 5; ++i) {
+            state = f.saved_step();
+            const auto* now = find(state, id);
+            require(now && now->position == Vec3{56.3, 64., 8.5} && now->velocity == Vec3{}, "clouds ignore pistons");
+        }
+        require(state_at(state, {55, 64, 8}).is(BlockType::piston_head),
+                std::format("the piston has pushed its {}: {} {}", load, int(state_at(state, {55, 64, 8}).type()), int(state_at(state, {56, 64, 8}).type())));
+    }
+}
+
+CIRCUIT_TEST("many blasts in one tick keep a speed that a saved world accepts") {
+    for (auto game : games) {
+        Field f(game);
+        std::vector<CommandBody> shot{place({56, 63, 8}, part(f, "obsidian"))};
+        shot.push_back(SummonEntity{"minecraft:tnt", {56.5, 69., 8.5}, {}, 60});
+        for (int i = 0; i < 140; ++i) shot.push_back(SummonEntity{"minecraft:tnt", {56.5, 68., 8.5}, {}, 2});
+        auto state = f.step(std::move(shot));
+        double fastest{};
+        for (int i = 0; i < 5; ++i) {
+            state = f.saved_step();
+            for (const auto& e : state.level(level).entities) fastest = std::max(fastest, std::abs(e.velocity.y));
+        }
+        require(fastest > 60. && fastest <= max_entity_speed, std::format("the launch reaches the documented limit, not {}", fastest));
+    }
+}
 } // namespace

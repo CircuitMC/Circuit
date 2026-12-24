@@ -434,7 +434,8 @@ void push_entities(RuleContext& ctx, BlockPos pos) {
     const auto o = contracts::offset(move->dir);
     for (const auto id : entities_in_section_order(ctx, entities_intersecting(ctx, area))) {
         auto* e = ctx.entity(id);
-        if (!e) continue;
+        // Neither a stroke nor slime moves a cloud (both official servers).
+        if (!e || e->kind == EntityKind::area_effect_cloud) continue;
         if (slime) {
             auto& v = e->velocity;
             if (o.dx != 0) v.x = o.dx;
@@ -471,7 +472,7 @@ void carry_stuck(RuleContext& ctx, BlockPos pos) {
                                    .move(o.dx * back, 0.0, o.dz * back);
     for (const auto id : entities_in_section_order(ctx, entities_intersecting(ctx, area))) {
         const auto* e = ctx.peek_entity(id);
-        if (!e || !e->on_ground) continue;
+        if (!e || !e->on_ground || e->kind == EntityKind::area_effect_cloud) continue;
         const auto& p = e->position;
         if (p.x < area.min_x || p.x > area.max_x || p.z < area.min_z || p.z > area.max_z) continue;
         piston_move(ctx, id, {o.dx * step, 0.0, o.dz * step});
