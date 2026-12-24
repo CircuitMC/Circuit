@@ -253,9 +253,16 @@ void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::
 }
 
 void Sessions::settle_births(const runtime::Engine& engine) {
-    const auto& events = engine.events();
+    const bool still = prefix_ || (ticking_.frozen && !ticking_.steps);
     for (auto& command : waiting_commands_) {
-        if (!command.rest || !command.born.empty() || settled_admission_ <= command.births.back()) continue;
+        if (!command.rest || !command.born.empty()) continue;
+        // A frozen world completes no tick, so nobody learns who was born.
+        if (still) {
+            if (++command.turns > max_waiting_turns) command.born.resize(command.births.size());
+            continue;
+        }
+        if (settled_admission_ <= command.births.back()) continue;
+        const auto& events = engine.events();
         for (const auto admission : command.births) {
             auto& target = command.born.emplace_back();
             const auto found = std::ranges::find_if(events, [&](const auto& e) { return e.kind == TraceKind::command_applied && e.a == admission; });
