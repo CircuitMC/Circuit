@@ -1328,7 +1328,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             return;
         }
         const auto column = chunk_of(block_of(to));
-        const bool turn_here = avatars() && turn && engine.column({p.dimension, column}).has_value();
+        const bool turn_here = avatars() && turn && engine.generation({p.dimension, column}).has_value();
         const auto tickets = column == chunk_of(block_of(p.position)) ? 0u : 4u;
         if (!commands_.can_admit(tickets + (avatars() ? 1u : 0u) + (turn_here ? 1u : 0u))) return;
         const bool stationary = to == p.position;

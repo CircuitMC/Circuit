@@ -7,6 +7,7 @@
 #include <circuit/runtime/engine.hpp>
 #include <array>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -93,6 +94,10 @@ private:
     std::optional<Encoding> nether_, end_;
     std::optional<VoidLighting> void_lighting_;
     std::unordered_map<contracts::ChunkKey, SentLight> sent_;
+    // Columns whose last snapshot had no light. A column that loads is a
+    // candidate in the next tick anyway. One whose light could not be used
+    // may never be, so these are read again until they have a sample.
+    std::set<contracts::ChunkKey> unlit_;
 };
 
 } // namespace circuit::view

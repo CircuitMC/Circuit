@@ -731,7 +731,7 @@ void Sessions::teleport_level(Player& p, DimensionId to, Vec3 position, std::opt
     if (c.transfer || c.awaiting_resume || !c.avatar || !c.avatar->previous || c.avatar->previous->living.dead ||
         c.avatar->previous->awaiting_credits || c.avatar->respawning || !projects(to) || !fits_tickets(position, config_)) return;
     const auto center = chunk_of(block_of(position));
-    const bool orient = turn && engine.column({to, center}).has_value();
+    const bool orient = turn && engine.generation({to, center}).has_value();
     if (!commands_.can_admit(orient ? 7 : 6)) return;
 
     // Resolve cursor and grid ownership in the source. Keep the camera

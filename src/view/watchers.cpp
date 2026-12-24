@@ -174,10 +174,7 @@ void ChunkWatchers::refresh(const runtime::Engine& engine, net::Outbox& out, Cha
         if (it == columns_.end()) continue;
         const auto& column = it->second;
         // A ticket level change can leave the column in the same generation.
-        if (column.generation) {
-            const auto current = engine.column(key);
-            if (current && current->generation == column.generation) continue;
-        }
+        if (column.generation && engine.generation(key) == column.generation) continue;
         for (const auto id : column.subscribers) {
             auto& observer = observers_.at(id);
             observer.known.erase(key);
