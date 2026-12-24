@@ -38,7 +38,7 @@ std::string digest(std::string_view text) {
 
 CIRCUIT_TEST("every permission level sees the official command declarations") {
     // Absent roots, and roots without one of their branches (docs/SERVER.md).
-    const std::set<std::string, std::less<>> absent{"datapack", "reload", "test", "worldborder"}, partial{"debug", "item", "place"};
+    const std::set<std::string, std::less<>> absent{"datapack", "reload", "test"}, partial{"debug", "item", "place"};
     for (const auto* version : {"1.21.4", "1.21.8"}) {
         const auto& bundle = **contracts::BundleRegistry::find(std::string("java-") + version);
         std::ifstream file(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/tree-" + version + ".txt");

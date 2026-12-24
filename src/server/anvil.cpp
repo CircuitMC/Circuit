@@ -913,6 +913,38 @@ std::optional<float> spawn_angle(const Tag& level) {
     return angle;
 }
 
+// A missing field has its default. At rest the target is ignored (both
+// official servers). They cannot load a negative diameter, and neither do we.
+std::optional<contracts::WorldBorder> read_border(const Tag& level) {
+    contracts::WorldBorder border;
+    bool good = true;
+    const auto field = [&](std::string_view key, double fallback) {
+        if (!level.find(key)) return fallback;
+        const auto value = real(level, key);
+        if (!value || !std::isfinite(*value)) good = false;
+        return value.value_or(fallback) + 0.;
+    };
+    const auto whole = [&](std::string_view key, std::int32_t fallback) {
+        const auto value = field(key, fallback);
+        if (!(value >= INT32_MIN && value <= INT32_MAX)) good = false;
+        return good ? static_cast<std::int32_t>(value) : fallback;
+    };
+    constexpr auto farthest = contracts::WorldBorder::farthest;
+    border.x = std::clamp(field("BorderCenterX", 0), -farthest, farthest);
+    border.z = std::clamp(field("BorderCenterZ", 0), -farthest, farthest);
+    border.rest(field("BorderSize", contracts::WorldBorder::widest));
+    border.damage = field("BorderDamagePerBlock", border.damage);
+    border.buffer = field("BorderSafeZone", border.buffer);
+    border.warning_blocks = whole("BorderWarningBlocks", border.warning_blocks);
+    border.warning_seconds = whole("BorderWarningTime", border.warning_seconds);
+    if (const auto* time = level.find("BorderSizeLerpTime")) {
+        if (!is_integral(time->type())) good = false;
+        else if (time->integer() > 0) border.move(field("BorderSizeLerpTarget", border.to), time->integer());
+    }
+    if (!good || !border.valid()) return std::nullopt;
+    return border;
+}
+
 bool valid_void_spawn(BlockPos ground, const contracts::WorldShape& world, const gameplay::VoidPreset& preset) {
     return contracts::within_border(ground) &&
            static_cast<std::int64_t>(ground.y) - world.min_y == (preset.start_platform ? 3 : -1);
@@ -2258,6 +2290,9 @@ private:
                 if (!fight) return std::unexpected(fight.error());
                 result_.state.end_fight = std::move(*fight);
             }
+            const auto border = read_border(*level);
+            if (!border) return std::unexpected("level.dat: invalid world border");
+            result_.state.border = *border;
         }
         // Missing coordinates have defaults. A supplied coordinate must fit
         // both the Int written to level.dat and the stored ground position.
@@ -3947,6 +3982,9 @@ public:
         }
         if (auto ok = check_dimensions(); !ok) return std::unexpected(ok.error());
         if (auto ok = validate_level(); !ok) return std::unexpected(ok.error());
+        if (world_.border != contracts::WorldBorder{} && (!world_.border.valid() || !bundle_.rules ||
+                                                          bundle_.rules->id != contracts::portal_rules))
+            return std::unexpected("invalid world border");
         if (world_.world_spawn && (!world_.world_spawn->valid() || !bundle_.rules ||
                                    bundle_.rules->id != contracts::portal_rules))
             return std::unexpected("invalid shared world spawn");
@@ -5531,6 +5569,16 @@ private:
             data.set("WanderingTraderSpawnDelay",Tag::int_(timer.delay));
             data.set("WanderingTraderSpawnChance",Tag::int_(timer.chance));
             if (timer.last != entity::Uuid{}) data.set("WanderingTraderId",end_actor_id(timer.last));
+            const auto& border = world_.border;
+            data.set("BorderCenterX", Tag::double_(border.x));
+            data.set("BorderCenterZ", Tag::double_(border.z));
+            data.set("BorderSize", Tag::double_(border.size()));
+            data.set("BorderSizeLerpTime", Tag::long_(border.left()));
+            data.set("BorderSizeLerpTarget", Tag::double_(border.to));
+            data.set("BorderSafeZone", Tag::double_(border.buffer));
+            data.set("BorderDamagePerBlock", Tag::double_(border.damage));
+            data.set("BorderWarningBlocks", Tag::double_(border.warning_blocks));
+            data.set("BorderWarningTime", Tag::double_(border.warning_seconds));
         }
         data.set("clearWeatherTime", Tag::int_(world_.weather.clear_time));
         data.set("rainTime", Tag::int_(world_.weather.rain_time));

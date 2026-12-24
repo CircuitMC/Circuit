@@ -765,6 +765,16 @@ private:
     std::map<protocol::Uuid, server::PlayerBook> books_;
     void broadcast(const net::Bytes& packet, net::Outbox& out) const;
     std::map<std::string, std::int32_t> game_rules_;
+    // The world border at the present moment (world_border.cpp). The engine
+    // follows with the milliseconds that its queue receives.
+    contracts::WorldBorder border_{};
+    Clock::time_point border_since_{};
+    std::int64_t border_due_{};
+    void pass_border_time();
+    void prepare_border();
+    [[nodiscard]] const contracts::WorldBorder& present_border();
+    [[nodiscard]] bool inside_border(contracts::DimensionId, contracts::BlockPos);
+    void border_command(const Player&, std::string_view input, contracts::Vec3 origin, net::Outbox&);
     std::array<bool, contracts::dimension_count> save_forced_chunks_{true, true, true};
     void forceload_command(const Player&, contracts::DimensionId, contracts::Vec3 origin, std::string_view input, net::Outbox&);
     // Query order is the signed packed column key, with Z in the high half.

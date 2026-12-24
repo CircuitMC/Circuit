@@ -433,7 +433,12 @@ public:
     Bytes set_health(float health, std::int32_t food, float saturation) const;
     Bytes spawn_position(WirePosition pos, float angle) const;
     Bytes server_data(std::string_view motd) const;
-    Bytes initialize_border() const;
+    Bytes initialize_border(const contracts::WorldBorder& border = {}) const;
+    Bytes border_size(double diameter) const;
+    Bytes border_lerp(double from, double to, std::int64_t milliseconds) const;
+    Bytes border_center(double x, double z) const;
+    Bytes border_warning_distance(std::int32_t blocks) const;
+    Bytes border_warning_delay(std::int32_t seconds) const;
     Bytes ticking_state(float rate, bool frozen) const;
     Bytes ticking_step(std::int32_t steps) const;
     Bytes set_time(std::int64_t world_age, std::int64_t time_of_day, bool advancing) const;

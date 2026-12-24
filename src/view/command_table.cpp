@@ -23,7 +23,7 @@ constexpr std::string_view modern_tree =
 // Paths whose command does not exist here. Remove an entry together with
 // the change that implements it.
 constexpr std::string_view missing[]{
-    "test", "reload", "datapack", "worldborder", "item modify", "place feature", "place jigsaw", "place structure",
+    "test", "reload", "datapack", "item modify", "place feature", "place jigsaw", "place structure",
     "debug function",
 };
 

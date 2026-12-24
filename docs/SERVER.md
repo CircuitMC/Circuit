@@ -148,7 +148,9 @@ With `player-rules=v15` and local commands, players, functions and command block
 | `setblock`, `fill` | Every state, mode and filter, with `strict` on 1.21.8. Contents such as chest items or sign text are refused, except the data of command blocks and comparators. |
 | `tp`, `rotate` | Players and other entities. Other entities need loaded chunks and stay in their dimension. |
 
-`debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players and not inside `execute` or functions. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. `debug function`, `place feature`, `place jigsaw`, `place structure`, `reload`, `datapack`, `test`, `worldborder` and `item modify` are not available. The server leaves them out of the command list.
+`worldborder` works for players with local commands or operator level 2, and not yet from the console, inside `execute`, functions or command blocks. The border is saved in checkpoints and in `level.dat`.
+
+`debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players and not inside `execute` or functions. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. `debug function`, `place feature`, `place jigsaw`, `place structure`, `reload`, `datapack`, `test` and `item modify` are not available. The server leaves them out of the command list.
 
 Target selectors accept all options of the target version. A predicate option supports entity property conditions on the type and combinations of them. Text components in `tellraw` and `title` can contain selectors, scores and NBT. In names of teams, objectives and boss bars they cannot, and `show_item` and `show_entity` hover events are not available in typed text.
 

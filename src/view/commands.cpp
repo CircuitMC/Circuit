@@ -421,6 +421,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return difficulty_command(sender, text, out);
     if (text == "forceload" || text.starts_with("forceload ")) return forceload_command(sender, sender.dimension, sender.position, text, out);
     if (text == "gamerule" || text.starts_with("gamerule ")) return gamerule_command(sender, text, out);
+    if (bundle_.rules->id == portal_rules && (text == "worldborder" || text.starts_with("worldborder ")))
+        return border_command(sender, text, sender.position, out);
     // Without modifiers "execute run" is the command that follows it.
     if (text.starts_with("execute run ") && !reward && avatars() && config_.command_help && operation_commands(*config_.command_help))
         return local_command(sender, text.substr(12), out, engine, reward);

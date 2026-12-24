@@ -10,7 +10,7 @@ struct Wire::Ids {
     std::int32_t login_disconnect, hello, login_compression, login_finished;
     std::int32_t cfg_custom_payload, cfg_disconnect, cfg_finish, cfg_keep_alive, cfg_registry_data, cfg_features,
         cfg_known_packs, cfg_update_tags;
-    std::int32_t server_data, initialize_border, ticking_state, ticking_step;
+    std::int32_t server_data, initialize_border, border_size, border_lerp, border_center, border_warning_distance, border_warning_delay, ticking_state, ticking_step;
     std::int32_t title, subtitle, actionbar, title_times, clear_titles;
     std::int32_t boss_event;
     std::int32_t update_advancements, select_advancements_tab, sb_seen_advancements;

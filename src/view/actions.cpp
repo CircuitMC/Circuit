@@ -539,6 +539,8 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const auto at = block(dig->pos);
         if (dig->status == 1 && reachable(p, at)) cancel_dig(p, at, out);
         if (dig->status != 0 && dig->status != 2) return;
+        // Beyond the world border only the sequence is acknowledged.
+        if (!inside_border(level, at)) return;
         if (!allowed(at)) {
             correct(engine, out, id, at);
             return;
@@ -619,6 +621,8 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const bool valid = use->face >= 0 && use->face < 6;
         const auto face = valid ? static_cast<Direction>(use->face) : Direction::up;
         const auto beside = at.relative(face);
+        // The clicked block counts, not the one beside it.
+        if (valid && !inside_border(level, at)) return;
         if (!valid || !allowed(at) || (use->hand != 0 && use->hand != 1)) {
             correct(engine, out, id, at);
             if (valid) correct(engine, out, id, beside);
@@ -1003,6 +1007,7 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
             if (auto value = engine.entity(level, entity); value && pickup(id, *value)) taken.emplace(level, entity);
         }
     }
+    prepare_border();
     prepare_tick();
 }
 

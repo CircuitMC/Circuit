@@ -218,11 +218,37 @@ Bytes Wire::server_data(std::string_view motd) const {
     return packet(id_->server_data, w);
 }
 
-Bytes Wire::initialize_border() const {
+Bytes Wire::initialize_border(const contracts::WorldBorder& border) const {
     Writer w;
-    w.f64(0).f64(0).f64(59'999'968).f64(59'999'968);
-    w.varlong(0).varint(29'999'984).varint(5).varint(15);
+    w.f64(border.x).f64(border.z).f64(border.size()).f64(border.to);
+    w.varlong(border.left()).varint(static_cast<std::int32_t>(contracts::WorldBorder::farthest))
+        .varint(border.warning_blocks).varint(border.warning_seconds);
     return packet(id_->initialize_border, w);
+}
+Bytes Wire::border_size(double diameter) const {
+    Writer w;
+    w.f64(diameter);
+    return packet(id_->border_size, w);
+}
+Bytes Wire::border_lerp(double from, double to, std::int64_t milliseconds) const {
+    Writer w;
+    w.f64(from).f64(to).varlong(milliseconds);
+    return packet(id_->border_lerp, w);
+}
+Bytes Wire::border_center(double x, double z) const {
+    Writer w;
+    w.f64(x).f64(z);
+    return packet(id_->border_center, w);
+}
+Bytes Wire::border_warning_distance(std::int32_t blocks) const {
+    Writer w;
+    w.varint(blocks);
+    return packet(id_->border_warning_distance, w);
+}
+Bytes Wire::border_warning_delay(std::int32_t seconds) const {
+    Writer w;
+    w.varint(seconds);
+    return packet(id_->border_warning_delay, w);
 }
 
 Bytes Wire::ticking_state(float rate, bool frozen) const {

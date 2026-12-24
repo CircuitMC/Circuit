@@ -500,6 +500,47 @@ CIRCUIT_TEST("Anvil void columns keep edits and require the selected biome even 
     }
 }
 
+CIRCUIT_TEST("level.dat keeps the world border and what is left of its move") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, circuit::contracts::portal_rules);
+        TemporaryDirectory dir;
+        // The values that both official servers saved in the middle of a move.
+        circuit::contracts::WorldBorder saved;
+        saved.x = 12.25;
+        saved.z = -6.5;
+        saved.damage = 0.35f;
+        saved.buffer = 2.5;
+        saved.warning_blocks = 11;
+        saved.warning_seconds = 22;
+        saved.rest(1000.5);
+        saved.move(3000, 100000);
+        saved.advance(117);
+        circuit::gameplay::WorldDump world;
+        world.border = saved;
+        anvil::export_world(world, bundle, dir.path / "moving").value();
+        auto expected = saved;
+        expected.rest(saved.size());
+        expected.move(3000, 99883);
+        const auto loaded = anvil::import_world(dir.path / "moving", bundle).value().state.border;
+        require(loaded == expected && std::abs(loaded.size() - 1002.839415) < 1e-6, "resume with the remaining time");
+        const auto read = [&](auto edit) {
+            auto level = Tag::compound();
+            edit(level);
+            write_level(dir.path / "edited", bundle, std::move(level));
+            return anvil::import_world(dir.path / "edited", bundle);
+        };
+        fs::create_directories(dir.path / "edited");
+        require(read([](Tag&) {}).value().state.border == circuit::contracts::WorldBorder{}, "defaults for missing fields");
+        const auto odd = read([](Tag& level) {
+            level.set("BorderCenterX", Tag::double_(4e7)).set("BorderSize", Tag::double_(0.1)).set("BorderSizeLerpTarget", Tag::double_(0));
+            level.set("BorderDamagePerBlock", Tag::double_(-1)).set("BorderSafeZone", Tag::double_(-2));
+        }).value().state.border;
+        require(odd.x == 29999984 && odd.size() == 0.1 && !odd.moving() && odd.damage == -1 && odd.buffer == -2, "as both servers load them");
+        const auto negative = read([](Tag& level) { level.set("BorderSize", Tag::double_(-50)); });
+        require(!negative && negative.error().contains("border"), "refuse what stops the official servers");
+    }
+}
+
 CIRCUIT_TEST("Anvil spawn angle keeps every Float bit and rejects numeric narrowing") {
     for (auto id : versions) {
         const auto& bundle = **BundleRegistry::select_for_simulation(id);

@@ -48,6 +48,11 @@ Wire::Wire(std::int32_t protocol, protocol::ComponentContext components) : proto
     ids->set_time = cb(State::play, "set_time");
     ids->server_data = cb(State::play, "server_data");
     ids->initialize_border = cb(State::play, "initialize_border");
+    ids->border_size = cb(State::play, "set_border_size");
+    ids->border_lerp = cb(State::play, "set_border_lerp_size");
+    ids->border_center = cb(State::play, "set_border_center");
+    ids->border_warning_distance = cb(State::play, "set_border_warning_distance");
+    ids->border_warning_delay = cb(State::play, "set_border_warning_delay");
     ids->ticking_state = cb(State::play, "ticking_state");
     ids->ticking_step = cb(State::play, "ticking_step");
     ids->chunk_center = cb(State::play, "set_chunk_cache_center");
