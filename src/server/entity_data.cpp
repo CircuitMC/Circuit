@@ -185,9 +185,9 @@ Tag without(const Tag& from, std::string_view field) {
     return out;
 }
 
-// What hangs on a wall takes its place and its turn from the block and the
+// What hangs on a wall takes its place from the summon and its turn from the
 // face. False for a painting that does not exist.
-bool hang(Tag& saved, const Tag& given, contracts::Vec3 at, std::int32_t protocol) {
+bool hang(Tag& saved, contracts::Vec3 at, std::int32_t protocol) {
     using enum contracts::Direction;
     const bool art = saved.find("id")->text() == "minecraft:painting";
     contracts::WallObject object;
@@ -202,20 +202,12 @@ bool hang(Tag& saved, const Tag& given, contracts::Vec3 at, std::int32_t protoco
         if (!index) return false;
         object.variant = *index;
     }
+    // Recorded: the block in the data never counts, however near it is.
     if (protocol == 769) {
-        std::int32_t* const parts[]{&object.cell.x, &object.cell.y, &object.cell.z};
-        const std::string names[]{"TileX", "TileY", "TileZ"};
-        for (std::size_t i = 0; i < 3; ++i) {
-            if (const auto* own = given.find(names[i]); own && numeric(*own))
-                *parts[i] = static_cast<std::int32_t>(as(TagType::int_, *own).integer());
-            saved.set(names[i], Tag::int_(*parts[i]));
-        }
-    } else {
-        if (const auto* own = given.find("block_pos"); own && own->type() == TagType::int_array && own->array().size() == 3)
-            object.cell = {static_cast<std::int32_t>(own->array()[0]), static_cast<std::int32_t>(own->array()[1]),
-                           static_cast<std::int32_t>(own->array()[2])};
-        saved.set("block_pos", Tag::int_array({object.cell.x, object.cell.y, object.cell.z}));
-    }
+        saved.set("TileX", Tag::int_(object.cell.x));
+        saved.set("TileY", Tag::int_(object.cell.y));
+        saved.set("TileZ", Tag::int_(object.cell.z));
+    } else saved.set("block_pos", Tag::int_array({object.cell.x, object.cell.y, object.cell.z}));
     auto pos = Tag::list(TagType::double_), turn = Tag::list(TagType::float_);
     const auto center = object.center(art);
     for (const auto part : {center.x, center.y, center.z}) pos.push(Tag::double_(part));
@@ -223,6 +215,18 @@ bool hang(Tag& saved, const Tag& given, contracts::Vec3 at, std::int32_t protoco
     saved.set("Pos", std::move(pos));
     saved.set("Rotation", std::move(turn));
     return true;
+}
+
+// Whether a field of the summon that this kind knows is missing in the body
+// that was read. The official servers would use it.
+bool loses(const Tag& data, const Tag& saved, const Tag& normal, const Tag& written) {
+    constexpr std::string_view common[]{"CustomName", "CustomNameVisible", "Silent", "NoGravity", "Glowing", "TicksFrozen", "HasVisualFire"};
+    return std::ranges::any_of(data.keys(), [&](const std::string& key) {
+        const auto* given = saved.find(key);
+        const auto* base = normal.find(key);
+        if (!given || written.find(key) || key == "Pos" || (!base && std::ranges::find(common, key) == std::end(common))) return false;
+        return base ? protocol::nbt::canonical(*given) != protocol::nbt::canonical(*base) : !numeric(*given) || as(TagType::double_, *given).real() != 0;
+    });
 }
 
 struct Loader {
@@ -266,13 +270,20 @@ struct Loader {
         auto pos = Tag::list(TagType::double_);
         for (const auto part : {at.x, at.y, at.z}) pos.push(Tag::double_(part));
         saved->set("Pos", std::move(pos));
-        if ((id.ends_with("item_frame") || id == "minecraft:painting") && !hang(*saved, data, at, bundle.protocol))
+        if ((id.ends_with("item_frame") || id == "minecraft:painting") && !hang(*saved, at, bundle.protocol))
             return std::unexpected(unsupported);
+        if (const auto* raid = saved->find("RaidId")) {
+            // Recorded: nobody joins a raid that does not exist.
+            if (origin.raid && origin.raid(static_cast<std::int32_t>(raid->integer()))) return std::unexpected(unsupported);
+            saved = without(*saved, "RaidId");
+        }
         const auto* chosen = data.find("UUID");
         const bool named = chosen && chosen->type() == TagType::int_array && chosen->array().size() == 4;
         if (!named) saved->set("UUID", Tag::int_array({0, 0, 0, static_cast<std::int32_t>(party.size() + 1)}));
-        auto body = anvil::read_entity(bundle, components, origin.level, std::move(*saved), origin.now);
+        auto body = anvil::read_entity(bundle, components, origin.level, *saved, origin.now, origin.player);
         if (!body) return std::unexpected(unsupported);
+        if (const auto written = anvil::write_entity(bundle, components, origin.level, {&*body});
+            written && loses(data, *saved, *saved_entity(kind, Tag::compound(), bundle.protocol), *written)) return std::unexpected(unsupported);
         if (!named) body->uuid = {};
         body->id = {};
         const auto own = party.size();

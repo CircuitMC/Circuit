@@ -157,7 +157,8 @@ Planned replace_item(RuleContext& ctx, const SetActorItem& op) {
         const auto* body = find_body(ctx, target);
         if (!body) return refused(OperationFault::missing);
         auto copy = *body;
-        const auto result = set_actor_item(copy, op.slot, op.stack, ctx.bundle().protocol);
+        auto result = set_actor_item(copy, op.slot, op.stack, ctx.bundle().protocol);
+        if (result == SlotChange::done && admission(ctx, copy) != OperationFault::none) result = SlotChange::unsupported;
         if (result == SlotChange::done) changed.push_back(target);
         lacking |= result == SlotChange::unsupported;
     }

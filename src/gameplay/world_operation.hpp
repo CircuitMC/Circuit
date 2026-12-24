@@ -2,10 +2,12 @@
 #pragma once
 #include <circuit/gameplay/actor_action.hpp>
 #include <circuit/gameplay/context.hpp>
+#include <circuit/gameplay/entity_loader.hpp>
 #include <circuit/gameplay/operation_fault.hpp>
 #include <circuit/gameplay/placement.hpp>
 #include <expected>
 #include <functional>
+#include <span>
 
 // The rules behind replay tag 303 (contracts/world_operation.hpp). A plan
 // inspects the world without changing it, or refuses. Its result is known
@@ -49,6 +51,13 @@ struct Source {
 void relocate(RuleContext&, contracts::EntityId, contracts::Vec3 to);
 // Where `relocate` leaves the body. Its column must be loaded.
 [[nodiscard]] contracts::Vec3 rest_point(const Entity&, contracts::Vec3 to);
+// Whether the current level can hold the entity as a command would leave it,
+// and whether that world could be saved and opened. Asked before any change.
+[[nodiscard]] OperationFault admission(RuleContext&, const Entity& future);
+// The same for the bodies of a summon and their seats.
+[[nodiscard]] OperationFault admission(RuleContext&, std::span<const LoadedEntity> party);
+// The same for an entity that arrives from a level with all that rides it.
+[[nodiscard]] OperationFault admission(RuleContext&, const Entity& lead, contracts::DimensionId from);
 // Exchanges one block and its contents. Nothing spills and no neighbor is
 // told; the caller sends the updates. Without contents a new block gets empty
 // ones. Returns the previous state of a change.

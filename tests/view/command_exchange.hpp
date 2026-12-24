@@ -187,6 +187,7 @@ struct Server {
     const VersionBundle& bundle;
     CommandQueue queue;
     std::unique_ptr<runtime::Engine> engine;
+    runtime::EngineOptions options;
     avatar::TickSessions sessions;
     server::Wire wire;
     MemoryNetwork network;
@@ -229,7 +230,6 @@ struct Server {
         WorldDump initial{};
         initial.next_entity_id = 1;
         initial.entity_namespace = avatar::ns;
-        runtime::EngineOptions options;
         options.overworld_floor_y = -61;
         if (data) {
             options.data = data->game;
