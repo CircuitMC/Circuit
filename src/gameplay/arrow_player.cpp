@@ -33,10 +33,11 @@
 #include <cmath>
 #include <numbers>
 
-namespace circuit::gameplay::detail {
+namespace circuit::gameplay::player {
+using contracts::Vec3;
 // Shield activation is input for this tick. A change to the hand, the
 // selected slot or the body can make an earlier report stale.
-std::optional<std::uint8_t> player::guard_against(RuleContext& ctx, const PlayerInventory& inventory, Vec3 from) {
+std::optional<std::uint8_t> guard_against(RuleContext& ctx, const PlayerInventory& inventory, Vec3 from) {
     const auto slot = ctx.raised_shield(inventory.player);
     const auto& a = *inventory.avatar;
     if (!slot || a.sleeping_at || (*slot != contracts::offhand_slot && *slot != contracts::hotbar_first + a.held))
@@ -52,12 +53,14 @@ std::optional<std::uint8_t> player::guard_against(RuleContext& ctx, const Player
     return forward > 0 ? slot : std::nullopt;
 }
 
-void player::wear_guard(RuleContext& ctx, PlayerInventory& inventory, std::uint8_t slot, float amount) {
+void wear_guard(RuleContext& ctx, PlayerInventory& inventory, std::uint8_t slot, float amount) {
     const auto& components = inventory.slots[slot].components;
     if (amount >= 3 && !std::ranges::any_of(components.added(), [](const auto& c) { return c.type == 4; }))
-        player::damage_slot(ctx, inventory, slot, static_cast<int>(std::min(1 + amount, static_cast<float>(contracts::max_held_wear))));
+        damage_slot(ctx, inventory, slot, static_cast<int>(std::min(1 + amount, static_cast<float>(contracts::max_held_wear))));
 }
+} // namespace circuit::gameplay::player
 
+namespace circuit::gameplay::detail {
 namespace {
 using contracts::PlayerKey;
 using contracts::Vec3;
