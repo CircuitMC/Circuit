@@ -17,7 +17,7 @@ struct OperatorMenu {
     std::shared_ptr<const CommandHelp> help;
 };
 
-struct ExtraCommands { bool effects{}, spawnpoint{}, recipes{}, spectate{}, attributes{}, items{}, clear{}, default_mode{}, give{}, block_source{}, block_target{}, data{}, player_data{}, storage{}, entity_data{}, advancements{}, loot{}, locate{}, teams{}, criteria{}, minecart_improvements{}, dialogs{}, waypoints{}, transfer{}, administration{}; std::uint8_t permission{4}; };
+struct ExtraCommands { bool effects{}, spawnpoint{}, recipes{}, spectate{}, attributes{}, items{}, clear{}, default_mode{}, give{}, block_source{}, block_target{}, data{}, player_data{}, storage{}, entity_data{}, advancements{}, loot{}, locate{}, teams{}, criteria{}, minecart_improvements{}, dialogs{}, waypoints{}, transfer{}, administration{}, operations{}; std::uint8_t permission{4}; };
 
 [[nodiscard]] OperatorMenu operator_menu(const contracts::VersionBundle&, std::optional<std::uint8_t> difficulty,
                                          bool players, bool messages = false, ExtraCommands extra = {});
@@ -40,6 +40,8 @@ struct ExtraCommands { bool effects{}, spawnpoint{}, recipes{}, spectate{}, attr
 [[nodiscard]] bool recipe_commands(const CommandHelp&);
 [[nodiscard]] bool personal_spawn_command(const CommandHelp&);
 [[nodiscard]] bool effect_commands(const CommandHelp&);
+// The world operations of replay tag 303 and the reads of their roots.
+[[nodiscard]] bool operation_commands(const CommandHelp&);
 [[nodiscard]] bool message_commands(const CommandHelp&);
 
 // An unknown root fails. A recognized terminal has no further usage lines.

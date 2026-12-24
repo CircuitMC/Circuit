@@ -27,14 +27,8 @@ enum class ItemComponentUse { command, inspection };
 [[nodiscard]] std::optional<protocol::nbt::Tag> item_components(
     const contracts::ItemStack&, const protocol::ContentTables&, const protocol::ComponentCodec&,
     const protocol::ComponentContext&, ItemComponentUse = ItemComponentUse::command);
-// A complete SNBT literal for command storage. Its numeric and array
-// forms are separate from the accepted item component subset.
-struct MixedList {
-    std::size_t offset{};
-    protocol::nbt::TagType actual{}, expected{};
-};
-[[nodiscard]] std::optional<protocol::nbt::Tag> storage_literal(
-    std::string_view input, bool modern = false, MixedList* error = nullptr);
+// A complete SNBT literal, or nothing. snbt::read names the fault.
+[[nodiscard]] std::optional<protocol::nbt::Tag> storage_literal(std::string_view input, bool modern = false);
 // A heterogeneous 772 list stores scalar elements inside single-key
 // compounds. Other list elements are ordinary compounds.
 [[nodiscard]] const protocol::nbt::Tag& storage_element(const protocol::nbt::Tag&);

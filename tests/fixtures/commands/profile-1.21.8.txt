@@ -1,0 +1,44 @@
+# debug, perf, jfr and version, Java 1.21.8, official server, 2026-12-23
+# perf saves no report and jfr never starts here, so their later replies are left out.
+# The start and stop replies were recorded behind "execute store", which Circuit does not offer for these commands.
+> debug stop
+< {color:"red",extra:[{translate:"commands.debug.notRunning"}],text:""}
+> debug start
+< {translate:"commands.debug.started"}
+> debug start
+< {color:"red",extra:[{translate:"commands.debug.alreadyRunning"}],text:""}
+* debug stop
+< {translate:"commands.debug.stopped",with:[{"":"0.66"},{"":14},{"":"21.19"}]}
+> debug
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/debug"},color:"gray",extra:[{"":"debug"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> debug foo
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/debug foo"},color:"gray",extra:[{"":"debug "},{color:"red",text:"foo",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> perf stop
+< {color:"red",extra:[{translate:"commands.perf.notRunning"}],text:""}
+> perf start
+< {translate:"commands.perf.started"}
+> perf start
+< {color:"red",extra:[{translate:"commands.perf.alreadyRunning"}],text:""}
+~ perf stop
+> perf
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/perf"},color:"gray",extra:[{"":"perf"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> perf foo
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/perf foo"},color:"gray",extra:[{"":"perf "},{color:"red",text:"foo",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> version
+< {translate:"commands.version.header"}
+< {translate:"commands.version.id",with:["1.21.8"]}
+< {translate:"commands.version.name",with:["1.21.8"]}
+< {translate:"commands.version.data",with:[4440]}
+< {translate:"commands.version.series",with:["main"]}
+< {translate:"commands.version.protocol",with:[{"":772},{"":"0x304"}]}
+< {translate:"commands.version.build_time",with:["Thu Jul 17 13:00:57 BST 2025"]}
+< {translate:"commands.version.pack.resource",with:[64]}
+< {translate:"commands.version.pack.data",with:[81]}
+< {translate:"commands.version.stable.yes"}
+> version x
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/version x"},color:"gray",extra:[{"":"version "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}

@@ -1,0 +1,5573 @@
+# Command suggestions, Java 1.21.8, official server, 2026-12-23.
+#   > command     the operator alice runs it
+#   ? request     alice asks for suggestions
+#   %name request  another player asks: bob has no level, opN has level N
+#   = start length count hash   of the reply; FNV-1a over "text\ttooltip key\n"
+#   + text [key]  the suggestions, up to 100
+> data modify storage t:s v set value 1
+> team add tt
+> bossbar add t:b "x"
+> tag @s add aa
+> tag @s add bb
+> random value 1..5 circuit:q
+> scoreboard objectives add trg trigger
+> scoreboard players enable @s trg
+> schedule function t:two 100s
+> ban-ip 9.9.9.9
+> ban zed
+> forceload add 0 0
+? advancement 
+= 12 0 2 6409b0bdd7be4df3
++ grant
++ revoke
+? attribute 
+= 10 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? ban 
+= 4 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? bossbar 
+= 8 0 5 265738dc12642b2d
++ add
++ get
++ list
++ remove
++ set
+? clear 
+= 6 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? clone 
+= 6 0 4 85c061fc36cbc4af
++ from
++ ~
++ ~ ~
++ ~ ~ ~
+? damage 
+= 7 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? damage @s 1 
+= 12 0 49 9f6f522eecfb316f
++ minecraft:arrow
++ minecraft:bad_respawn_point
++ minecraft:cactus
++ minecraft:campfire
++ minecraft:cramming
++ minecraft:dragon_breath
++ minecraft:drown
++ minecraft:dry_out
++ minecraft:ender_pearl
++ minecraft:explosion
++ minecraft:fall
++ minecraft:falling_anvil
++ minecraft:falling_block
++ minecraft:falling_stalactite
++ minecraft:fireball
++ minecraft:fireworks
++ minecraft:fly_into_wall
++ minecraft:freeze
++ minecraft:generic
++ minecraft:generic_kill
++ minecraft:hot_floor
++ minecraft:in_fire
++ minecraft:in_wall
++ minecraft:indirect_magic
++ minecraft:lava
++ minecraft:lightning_bolt
++ minecraft:mace_smash
++ minecraft:magic
++ minecraft:mob_attack
++ minecraft:mob_attack_no_aggro
++ minecraft:mob_projectile
++ minecraft:on_fire
++ minecraft:out_of_world
++ minecraft:outside_border
++ minecraft:player_attack
++ minecraft:player_explosion
++ minecraft:sonic_boom
++ minecraft:spit
++ minecraft:stalagmite
++ minecraft:starve
++ minecraft:sting
++ minecraft:sweet_berry_bush
++ minecraft:thorns
++ minecraft:thrown
++ minecraft:trident
++ minecraft:unattributed_fireball
++ minecraft:wind_charge
++ minecraft:wither
++ minecraft:wither_skull
+? data 
+= 5 0 4 6b307703f6a99cad
++ get
++ merge
++ modify
++ remove
+? data get 
+= 9 0 3 70d8ebf461f9b385
++ block
++ entity
++ storage
+? data get storage 
+= 17 0 1 eec69dd11c6d41eb
++ t:s
+? datapack 
+= 9 0 4 73eddc6cce534592
++ create
++ disable
++ enable
++ list
+? datapack enable 
+= 0 0 0 cbf29ce484222325
+? defaultgamemode 
+= 16 0 4 d6aacf4fc802012d
++ adventure
++ creative
++ spectator
++ survival
+? difficulty 
+= 11 0 4 39728a23a84183c0
++ easy
++ hard
++ normal
++ peaceful
+? effect 
+= 7 0 2 ee800e731f364783
++ clear
++ give
+? effect give @s 
+= 15 0 39 d0092326e659af41
++ minecraft:absorption
++ minecraft:bad_omen
++ minecraft:blindness
++ minecraft:conduit_power
++ minecraft:darkness
++ minecraft:dolphins_grace
++ minecraft:fire_resistance
++ minecraft:glowing
++ minecraft:haste
++ minecraft:health_boost
++ minecraft:hero_of_the_village
++ minecraft:hunger
++ minecraft:infested
++ minecraft:instant_damage
++ minecraft:instant_health
++ minecraft:invisibility
++ minecraft:jump_boost
++ minecraft:levitation
++ minecraft:luck
++ minecraft:mining_fatigue
++ minecraft:nausea
++ minecraft:night_vision
++ minecraft:oozing
++ minecraft:poison
++ minecraft:raid_omen
++ minecraft:regeneration
++ minecraft:resistance
++ minecraft:saturation
++ minecraft:slow_falling
++ minecraft:slowness
++ minecraft:speed
++ minecraft:strength
++ minecraft:trial_omen
++ minecraft:unluck
++ minecraft:water_breathing
++ minecraft:weakness
++ minecraft:weaving
++ minecraft:wind_charged
++ minecraft:wither
+? enchant @s 
+= 11 0 42 508ae7a891d367fb
++ minecraft:aqua_affinity
++ minecraft:bane_of_arthropods
++ minecraft:binding_curse
++ minecraft:blast_protection
++ minecraft:breach
++ minecraft:channeling
++ minecraft:density
++ minecraft:depth_strider
++ minecraft:efficiency
++ minecraft:feather_falling
++ minecraft:fire_aspect
++ minecraft:fire_protection
++ minecraft:flame
++ minecraft:fortune
++ minecraft:frost_walker
++ minecraft:impaling
++ minecraft:infinity
++ minecraft:knockback
++ minecraft:looting
++ minecraft:loyalty
++ minecraft:luck_of_the_sea
++ minecraft:lure
++ minecraft:mending
++ minecraft:multishot
++ minecraft:piercing
++ minecraft:power
++ minecraft:projectile_protection
++ minecraft:protection
++ minecraft:punch
++ minecraft:quick_charge
++ minecraft:respiration
++ minecraft:riptide
++ minecraft:sharpness
++ minecraft:silk_touch
++ minecraft:smite
++ minecraft:soul_speed
++ minecraft:sweeping_edge
++ minecraft:swift_sneak
++ minecraft:thorns
++ minecraft:unbreaking
++ minecraft:vanishing_curse
++ minecraft:wind_burst
+? execute 
+= 8 0 14 31d69c59b4fba300
++ align
++ anchored
++ as
++ at
++ facing
++ if
++ in
++ on
++ positioned
++ rotated
++ run
++ store
++ summon
++ unless
+? execute as 
+= 11 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? execute at 
+= 11 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? execute if 
+= 11 0 11 b148462ecbdbefee
++ biome
++ block
++ blocks
++ data
++ dimension
++ entity
++ function
++ items
++ loaded
++ predicate
++ score
+? execute store result 
+= 21 0 5 3124600aa4b1ea17
++ block
++ bossbar
++ entity
++ score
++ storage
+? execute align 
+= 0 0 0 cbf29ce484222325
+? execute anchored 
+= 17 0 2 a1e0836c16b15c73
++ eyes
++ feet
+? execute in 
+= 11 0 3 d53a2727ef3d3378
++ minecraft:overworld
++ minecraft:the_end
++ minecraft:the_nether
+? execute on 
+= 11 0 8 acd9265d11238b5d
++ attacker
++ controller
++ leasher
++ origin
++ owner
++ passengers
++ target
++ vehicle
+? execute facing 
+= 15 0 4 78086f12996f65ae
++ entity
++ ~
++ ~ ~
++ ~ ~ ~
+? execute positioned 
+= 19 0 5 0fc709de97ed6860
++ as
++ over
++ ~
++ ~ ~
++ ~ ~ ~
+? execute summon 
+= 15 0 149 dd3f44eab4d45f93
+? experience 
+= 11 0 3 ff309607594421d1
++ add
++ query
++ set
+? fill 0 0 0 0 0 0 
+= 17 0 1000 4835c1277da9a585
+? fill 0 0 0 0 0 0 stone 
+= 23 0 6 7072357567f8a7f2
++ destroy
++ hollow
++ keep
++ outline
++ replace
++ strict
+? fillbiome 0 0 0 0 0 0 
+= 22 0 65 c43e364412e44d7b
++ minecraft:badlands
++ minecraft:bamboo_jungle
++ minecraft:basalt_deltas
++ minecraft:beach
++ minecraft:birch_forest
++ minecraft:cherry_grove
++ minecraft:cold_ocean
++ minecraft:crimson_forest
++ minecraft:dark_forest
++ minecraft:deep_cold_ocean
++ minecraft:deep_dark
++ minecraft:deep_frozen_ocean
++ minecraft:deep_lukewarm_ocean
++ minecraft:deep_ocean
++ minecraft:desert
++ minecraft:dripstone_caves
++ minecraft:end_barrens
++ minecraft:end_highlands
++ minecraft:end_midlands
++ minecraft:eroded_badlands
++ minecraft:flower_forest
++ minecraft:forest
++ minecraft:frozen_ocean
++ minecraft:frozen_peaks
++ minecraft:frozen_river
++ minecraft:grove
++ minecraft:ice_spikes
++ minecraft:jagged_peaks
++ minecraft:jungle
++ minecraft:lukewarm_ocean
++ minecraft:lush_caves
++ minecraft:mangrove_swamp
++ minecraft:meadow
++ minecraft:mushroom_fields
++ minecraft:nether_wastes
++ minecraft:ocean
++ minecraft:old_growth_birch_forest
++ minecraft:old_growth_pine_taiga
++ minecraft:old_growth_spruce_taiga
++ minecraft:pale_garden
++ minecraft:plains
++ minecraft:river
++ minecraft:savanna
++ minecraft:savanna_plateau
++ minecraft:small_end_islands
++ minecraft:snowy_beach
++ minecraft:snowy_plains
++ minecraft:snowy_slopes
++ minecraft:snowy_taiga
++ minecraft:soul_sand_valley
++ minecraft:sparse_jungle
++ minecraft:stony_peaks
++ minecraft:stony_shore
++ minecraft:sunflower_plains
++ minecraft:swamp
++ minecraft:taiga
++ minecraft:the_end
++ minecraft:the_void
++ minecraft:warm_ocean
++ minecraft:warped_forest
++ minecraft:windswept_forest
++ minecraft:windswept_gravelly_hills
++ minecraft:windswept_hills
++ minecraft:windswept_savanna
++ minecraft:wooded_badlands
+? forceload 
+= 10 0 3 27872cb4716bf175
++ add
++ query
++ remove
+? function 
+= 9 0 14 a063d53b51aa1fac
++ #t:tag
++ t:dq
++ t:fail
++ t:mac
++ t:many
++ t:nest
++ t:note
++ t:re
++ t:roll
++ t:say
++ t:say2
++ t:taglist
++ t:tq
++ t:who
+? gamemode 
+= 9 0 4 d6aacf4fc802012d
++ adventure
++ creative
++ spectator
++ survival
+? gamemode survival 
+= 18 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? gamerule 
+= 9 0 55 6ef2ce07819206be
++ allowFireTicksAwayFromPlayer
++ announceAdvancements
++ blockExplosionDropDecay
++ commandBlockOutput
++ commandModificationBlockLimit
++ disableElytraMovementCheck
++ disablePlayerMovementCheck
++ disableRaids
++ doDaylightCycle
++ doEntityDrops
++ doFireTick
++ doImmediateRespawn
++ doInsomnia
++ doLimitedCrafting
++ doMobLoot
++ doMobSpawning
++ doPatrolSpawning
++ doTileDrops
++ doTraderSpawning
++ doVinesSpread
++ doWardenSpawning
++ doWeatherCycle
++ drowningDamage
++ enderPearlsVanishOnDeath
++ fallDamage
++ fireDamage
++ forgiveDeadPlayers
++ freezeDamage
++ globalSoundEvents
++ keepInventory
++ lavaSourceConversion
++ locatorBar
++ logAdminCommands
++ maxCommandChainLength
++ maxCommandForkCount
++ maxEntityCramming
++ mobExplosionDropDecay
++ mobGriefing
++ naturalRegeneration
++ playersNetherPortalCreativeDelay
++ playersNetherPortalDefaultDelay
++ playersSleepingPercentage
++ projectilesCanBreakBlocks
++ randomTickSpeed
++ reducedDebugInfo
++ sendCommandFeedback
++ showDeathMessages
++ snowAccumulationHeight
++ spawnChunkRadius
++ spawnRadius
++ spectatorsGenerateChunks
++ tntExplodes
++ tntExplosionDropDecay
++ universalAnger
++ waterSourceConversion
+? give @s sto
+= 8 3 33 657b114408ca1669
++ minecraft:chiseled_stone_bricks
++ minecraft:cracked_stone_bricks
++ minecraft:end_stone
++ minecraft:end_stone_brick_slab
++ minecraft:end_stone_brick_stairs
++ minecraft:end_stone_brick_wall
++ minecraft:end_stone_bricks
++ minecraft:infested_chiseled_stone_bricks
++ minecraft:infested_cracked_stone_bricks
++ minecraft:infested_mossy_stone_bricks
++ minecraft:infested_stone
++ minecraft:infested_stone_bricks
++ minecraft:mossy_stone_brick_slab
++ minecraft:mossy_stone_brick_stairs
++ minecraft:mossy_stone_brick_wall
++ minecraft:mossy_stone_bricks
++ minecraft:smooth_stone
++ minecraft:smooth_stone_slab
++ minecraft:stone
++ minecraft:stone_axe
++ minecraft:stone_brick_slab
++ minecraft:stone_brick_stairs
++ minecraft:stone_brick_wall
++ minecraft:stone_bricks
++ minecraft:stone_button
++ minecraft:stone_hoe
++ minecraft:stone_pickaxe
++ minecraft:stone_pressure_plate
++ minecraft:stone_shovel
++ minecraft:stone_slab
++ minecraft:stone_stairs
++ minecraft:stone_sword
++ minecraft:stonecutter
+? give @s 
+= 8 0 1000 f2efd297963460f4
+? help 
+= 0 0 0 cbf29ce484222325
+? item replace entity @s 
+= 23 0 156 dda793878f7f36ad
+? item 
+= 5 0 2 eef060d7d6bfb7f7
++ modify
++ replace
+? jfr 
+= 4 0 2 d021fed42748fcb3
++ start
++ stop
+? kill 
+= 5 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? list 
+= 5 0 1 39beee9ae9d7a60c
++ uuids
+? locate 
+= 7 0 3 934c8371bf544053
++ biome
++ poi
++ structure
+? locate biome minecraft:pl
+= 13 12 1 a5d9df8e439917ec
++ minecraft:plains
+? loot 
+= 5 0 4 1745ed1eaa7bcdcc
++ give
++ insert
++ replace
++ spawn
+? loot give @s loot minecraft:chests/
+= 18 17 56 71b86ca4e5200f69
++ minecraft:chests/abandoned_mineshaft
++ minecraft:chests/ancient_city
++ minecraft:chests/ancient_city_ice_box
++ minecraft:chests/bastion_bridge
++ minecraft:chests/bastion_hoglin_stable
++ minecraft:chests/bastion_other
++ minecraft:chests/bastion_treasure
++ minecraft:chests/buried_treasure
++ minecraft:chests/desert_pyramid
++ minecraft:chests/end_city_treasure
++ minecraft:chests/igloo_chest
++ minecraft:chests/jungle_temple
++ minecraft:chests/jungle_temple_dispenser
++ minecraft:chests/nether_bridge
++ minecraft:chests/pillager_outpost
++ minecraft:chests/ruined_portal
++ minecraft:chests/shipwreck_map
++ minecraft:chests/shipwreck_supply
++ minecraft:chests/shipwreck_treasure
++ minecraft:chests/simple_dungeon
++ minecraft:chests/spawn_bonus_chest
++ minecraft:chests/stronghold_corridor
++ minecraft:chests/stronghold_crossing
++ minecraft:chests/stronghold_library
++ minecraft:chests/trial_chambers/corridor
++ minecraft:chests/trial_chambers/entrance
++ minecraft:chests/trial_chambers/intersection
++ minecraft:chests/trial_chambers/intersection_barrel
++ minecraft:chests/trial_chambers/reward
++ minecraft:chests/trial_chambers/reward_common
++ minecraft:chests/trial_chambers/reward_ominous
++ minecraft:chests/trial_chambers/reward_ominous_common
++ minecraft:chests/trial_chambers/reward_ominous_rare
++ minecraft:chests/trial_chambers/reward_ominous_unique
++ minecraft:chests/trial_chambers/reward_rare
++ minecraft:chests/trial_chambers/reward_unique
++ minecraft:chests/trial_chambers/supply
++ minecraft:chests/underwater_ruin_big
++ minecraft:chests/underwater_ruin_small
++ minecraft:chests/village/village_armorer
++ minecraft:chests/village/village_butcher
++ minecraft:chests/village/village_cartographer
++ minecraft:chests/village/village_desert_house
++ minecraft:chests/village/village_fisher
++ minecraft:chests/village/village_fletcher
++ minecraft:chests/village/village_mason
++ minecraft:chests/village/village_plains_house
++ minecraft:chests/village/village_savanna_house
++ minecraft:chests/village/village_shepherd
++ minecraft:chests/village/village_snowy_house
++ minecraft:chests/village/village_taiga_house
++ minecraft:chests/village/village_tannery
++ minecraft:chests/village/village_temple
++ minecraft:chests/village/village_toolsmith
++ minecraft:chests/village/village_weaponsmith
++ minecraft:chests/woodland_mansion
+? me 
+= 0 0 0 cbf29ce484222325
+? msg 
+= 4 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? op 
+= 0 0 0 cbf29ce484222325
+? deop 
+= 5 0 5 c53dcc0abcf37588
++ alice
++ op1
++ op2
++ op3
++ op4
+? pardon 
+= 7 0 1 08c8903170b01ff7
++ zed
+? particle 
+= 9 0 114 74c68cd93cf939b6
+? perf 
+= 5 0 2 d021fed42748fcb3
++ start
++ stop
+? place 
+= 6 0 4 1efaa925317ad1e9
++ feature
++ jigsaw
++ structure
++ template
+? playsound 
+= 10 0 1000 6b722a40950b4eff
+? random 
+= 7 0 3 ca3b4d5861a24787
++ reset
++ roll
++ value
+? random value 1..2 
+= 18 0 1 9aaf2436fd1030b6
++ circuit:q
+? recipe 
+= 7 0 2 bf0852fe3c5ecdcf
++ give
++ take
+? recipe give @s 
+= 15 0 1000 b8075bda67ba1883
+? ride @s 
+= 8 0 2 dac1698fe5f7008f
++ dismount
++ mount
+? rotate 
+= 7 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? save-all 
+= 9 0 1 99df9f56421ff622
++ flush
+? say 
+= 0 0 0 cbf29ce484222325
+? schedule 
+= 9 0 2 175e6b510aee616a
++ clear
++ function
+? schedule function 
+= 18 0 14 a063d53b51aa1fac
++ #t:tag
++ t:dq
++ t:fail
++ t:mac
++ t:many
++ t:nest
++ t:note
++ t:re
++ t:roll
++ t:say
++ t:say2
++ t:taglist
++ t:tq
++ t:who
+? schedule clear 
+= 0 0 0 cbf29ce484222325
+? scoreboard 
+= 11 0 2 89642ec256117557
++ objectives
++ players
+? scoreboard objectives add x 
+= 28 0 1000 5c32ee52f90cd483
+? scoreboard objectives add x minecraft.
+= 28 10 1000 89d4eaba3fab1632
+? scoreboard objectives add x minecraft.mined:minecraft.sto
+= 28 29 10 8bfe0dfb1c348bb8
++ minecraft.mined:minecraft.stone
++ minecraft.mined:minecraft.stone_brick_slab
++ minecraft.mined:minecraft.stone_brick_stairs
++ minecraft.mined:minecraft.stone_brick_wall
++ minecraft.mined:minecraft.stone_bricks
++ minecraft.mined:minecraft.stone_button
++ minecraft.mined:minecraft.stone_pressure_plate
++ minecraft.mined:minecraft.stone_slab
++ minecraft.mined:minecraft.stone_stairs
++ minecraft.mined:minecraft.stonecutter
+? scoreboard objectives setdisplay 
+= 33 0 19 7e3eeb3fdc7cc414
++ below_name
++ list
++ sidebar
++ sidebar.team.aqua
++ sidebar.team.black
++ sidebar.team.blue
++ sidebar.team.dark_aqua
++ sidebar.team.dark_blue
++ sidebar.team.dark_gray
++ sidebar.team.dark_green
++ sidebar.team.dark_purple
++ sidebar.team.dark_red
++ sidebar.team.gold
++ sidebar.team.gray
++ sidebar.team.green
++ sidebar.team.light_purple
++ sidebar.team.red
++ sidebar.team.white
++ sidebar.team.yellow
+? scoreboard objectives modify 
+= 29 0 3 94e3a775a48becc0
++ trg
++ zR
++ zS
+? scoreboard objectives modify zR 
+= 32 0 4 21910f166c64cc38
++ displayautoupdate
++ displayname
++ numberformat
++ rendertype
+? scoreboard players 
+= 19 0 9 fb6ba486c918a592
++ add
++ display
++ enable
++ get
++ list
++ operation
++ remove
++ reset
++ set
+? scoreboard players set 
+= 23 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? scoreboard players set @s 
+= 26 0 3 94e3a775a48becc0
++ trg
++ zR
++ zS
+? scoreboard players operation @s zR 
+= 35 0 9 8b84bdd73f4f6772
++ %=
++ *=
++ +=
++ -=
++ /=
++ <
++ =
++ >
++ ><
+? scoreboard players get 
+= 23 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? setblock 0 0 0 
+= 15 0 1000 4835c1277da9a585
+? setblock 0 0 0 oak_stairs[
+= 26 0 5 92b6ca5b33e6f17a
++ ]
++ facing=
++ half=
++ shape=
++ waterlogged=
+? setblock 0 0 0 oak_stairs[facing=
+= 33 0 4 78e63aec6d298bf1
++ east
++ north
++ south
++ west
+? setblock 
+= 9 0 3 c935dd82710aaaa2
++ ~
++ ~ ~
++ ~ ~ ~
+? spawnpoint 
+= 11 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? spectate 
+= 9 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? spreadplayers 
+= 14 0 2 88dfafb723cb8321
++ ~
++ ~ ~
+? stopsound 
+= 10 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? stopsound @s 
+= 13 0 12 fa624bce50875596
++ *
++ ambient
++ block
++ hostile
++ master
++ music
++ neutral
++ player
++ record
++ ui
++ voice
++ weather
+? stopsound @s master 
+= 20 0 1000 6b722a40950b4eff
+? summon 
+= 7 0 149 dd3f44eab4d45f93
+? summon pi
+= 7 2 5 1782e19e4664ee05
++ minecraft:pig [entity.minecraft.pig]
++ minecraft:piglin [entity.minecraft.piglin]
++ minecraft:piglin_brute [entity.minecraft.piglin_brute]
++ minecraft:pillager [entity.minecraft.pillager]
++ minecraft:zombified_piglin [entity.minecraft.zombified_piglin]
+? tag 
+= 4 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? tag @s 
+= 7 0 3 83685b8211552d53
++ add
++ list
++ remove
+? tag @s remove 
+= 14 0 2 26c6ea613e395adf
++ aa
++ bb
+? team 
+= 5 0 7 2a9ce1ed017aacb9
++ add
++ empty
++ join
++ leave
++ list
++ modify
++ remove
+? team join 
+= 10 0 1 8ebfd7ef6e3e7eba
++ tt
+? team modify 
+= 12 0 1 8ebfd7ef6e3e7eba
++ tt
+? team modify tt 
+= 15 0 9 fb78312e05808284
++ collisionRule
++ color
++ deathMessageVisibility
++ displayName
++ friendlyFire
++ nametagVisibility
++ prefix
++ seeFriendlyInvisibles
++ suffix
+? team modify tt color 
+= 21 0 17 c0d9d19a7d7fed24
++ aqua
++ black
++ blue
++ dark_aqua
++ dark_blue
++ dark_gray
++ dark_green
++ dark_purple
++ dark_red
++ gold
++ gray
++ green
++ light_purple
++ red
++ reset
++ white
++ yellow
+? team modify tt collisionRule 
+= 29 0 4 b9d88127fe71ef03
++ always
++ never
++ pushOtherTeams
++ pushOwnTeam
+? teleport 
+= 9 0 10 d4a03d7d44c21601
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
++ ~
++ ~ ~
++ ~ ~ ~
+? tell 
+= 5 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? tellraw 
+= 8 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? tick 
+= 5 0 6 7ebe803654dc616c
++ freeze
++ query
++ rate
++ sprint
++ step
++ unfreeze
+? tick rate 
+= 10 0 1 17e92e0b3543bc78
++ 20
+? time 
+= 5 0 3 ff309607594421d1
++ add
++ query
++ set
+? time set 
+= 9 0 4 6492e9ce78e6c51b
++ day
++ midnight
++ night
++ noon
+? time add 5
+= 10 0 3 bc2db07f5890b3b1
++ d
++ s
++ t
+? title 
+= 6 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? title @s 
+= 9 0 6 bed82486e971d068
++ actionbar
++ clear
++ reset
++ subtitle
++ times
++ title
+? tm 
+= 0 0 0 cbf29ce484222325
+? transfer 
+= 0 0 0 cbf29ce484222325
+? trigger 
+= 8 0 1 ef974ba6ce4da14f
++ trg
+? version
+= 0 0 0 cbf29ce484222325
+? w 
+= 2 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? weather 
+= 8 0 3 e3999584c7556e29
++ clear
++ rain
++ thunder
+? weather rain 
+= 0 0 0 cbf29ce484222325
+? whitelist 
+= 10 0 6 eaa159b1f6d0fe89
++ add
++ list
++ off
++ on
++ reload
++ remove
+? worldborder 
+= 12 0 6 f51169d4c587d7c0
++ add
++ center
++ damage
++ get
++ set
++ warning
+? xp add @s 5 
+= 12 0 2 af7d18e1176e2be1
++ levels
++ points
+? setidletimeout 
+= 0 0 0 cbf29ce484222325
+? 
+= 0 0 87 5c1fe1bd8335508e
++ advancement
++ attribute
++ ban
++ ban-ip
++ banlist
++ bossbar
++ clear
++ clone
++ damage
++ data
++ datapack
++ debug
++ defaultgamemode
++ deop
++ dialog
++ difficulty
++ effect
++ enchant
++ execute
++ experience
++ fill
++ fillbiome
++ forceload
++ function
++ gamemode
++ gamerule
++ give
++ help
++ item
++ jfr
++ kick
++ kill
++ list
++ locate
++ loot
++ me
++ msg
++ op
++ pardon
++ pardon-ip
++ particle
++ perf
++ place
++ playsound
++ random
++ recipe
++ reload
++ return
++ ride
++ rotate
++ save-all
++ save-off
++ save-on
++ say
++ schedule
++ scoreboard
++ seed
++ setblock
++ setidletimeout
++ setworldspawn
++ spawnpoint
++ spectate
++ spreadplayers
++ stop
++ stopsound
++ summon
++ tag
++ team
++ teammsg
++ teleport
++ tell
++ tellraw
++ test
++ tick
++ time
++ title
++ tm
++ tp
++ transfer
++ trigger
++ version
++ w
++ waypoint
++ weather
++ whitelist
++ worldborder
++ xp
+? g
+= 0 1 3 eb0a7e3ea2b2c22e
++ gamemode
++ gamerule
++ give
+? ga
+= 0 2 2 ee334bca6e0cf7d0
++ gamemode
++ gamerule
+? /ga
+= 1 2 2 ee334bca6e0cf7d0
++ gamemode
++ gamerule
+? /
+= 1 0 87 5c1fe1bd8335508e
++ advancement
++ attribute
++ ban
++ ban-ip
++ banlist
++ bossbar
++ clear
++ clone
++ damage
++ data
++ datapack
++ debug
++ defaultgamemode
++ deop
++ dialog
++ difficulty
++ effect
++ enchant
++ execute
++ experience
++ fill
++ fillbiome
++ forceload
++ function
++ gamemode
++ gamerule
++ give
++ help
++ item
++ jfr
++ kick
++ kill
++ list
++ locate
++ loot
++ me
++ msg
++ op
++ pardon
++ pardon-ip
++ particle
++ perf
++ place
++ playsound
++ random
++ recipe
++ reload
++ return
++ ride
++ rotate
++ save-all
++ save-off
++ save-on
++ say
++ schedule
++ scoreboard
++ seed
++ setblock
++ setidletimeout
++ setworldspawn
++ spawnpoint
++ spectate
++ spreadplayers
++ stop
++ stopsound
++ summon
++ tag
++ team
++ teammsg
++ teleport
++ tell
++ tellraw
++ test
++ tick
++ time
++ title
++ tm
++ tp
++ transfer
++ trigger
++ version
++ w
++ waypoint
++ weather
++ whitelist
++ worldborder
++ xp
+? @
+= 0 0 0 cbf29ce484222325
+? foo 
+= 0 0 0 cbf29ce484222325
+? gamemode x
+= 0 0 0 cbf29ce484222325
+? gamemode c
+= 9 1 1 7da6dee5ec1f353b
++ creative
+? gamemode creative @
+= 18 1 6 fd1ccb42cf2f85b1
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
+? gamemode creative @e[
+= 21 0 21 7860abe8738a9723
++ advancements= [argument.entity.options.advancements.description]
++ distance= [argument.entity.options.distance.description]
++ dx= [argument.entity.options.dx.description]
++ dy= [argument.entity.options.dy.description]
++ dz= [argument.entity.options.dz.description]
++ gamemode= [argument.entity.options.gamemode.description]
++ level= [argument.entity.options.level.description]
++ limit= [argument.entity.options.limit.description]
++ name= [argument.entity.options.name.description]
++ nbt= [argument.entity.options.nbt.description]
++ predicate= [argument.entity.options.predicate.description]
++ scores= [argument.entity.options.scores.description]
++ sort= [argument.entity.options.sort.description]
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ type= [argument.entity.options.type.description]
++ x= [argument.entity.options.x.description]
++ x_rotation= [argument.entity.options.x_rotation.description]
++ y= [argument.entity.options.y.description]
++ y_rotation= [argument.entity.options.y_rotation.description]
++ z= [argument.entity.options.z.description]
+? gamemode creative @e[t
+= 21 1 3 00601a3550175bc5
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ type= [argument.entity.options.type.description]
+? gamemode creative @a[gamemode=
+= 30 0 8 6669e562d390c8ab
++ !adventure
++ !creative
++ !spectator
++ !survival
++ adventure
++ creative
++ spectator
++ survival
+? gamemode creative @a[gamemode=!
+= 30 1 4 b65e5e94c24f1143
++ !adventure
++ !creative
++ !spectator
++ !survival
+? gamemode creative @a[gamemode=c
+= 30 1 1 7da6dee5ec1f353b
++ creative
+? gamemode creative @a[limit=1,
+= 29 0 19 92f9f9f3a96cd6f5
++ advancements= [argument.entity.options.advancements.description]
++ distance= [argument.entity.options.distance.description]
++ dx= [argument.entity.options.dx.description]
++ dy= [argument.entity.options.dy.description]
++ dz= [argument.entity.options.dz.description]
++ gamemode= [argument.entity.options.gamemode.description]
++ level= [argument.entity.options.level.description]
++ name= [argument.entity.options.name.description]
++ nbt= [argument.entity.options.nbt.description]
++ predicate= [argument.entity.options.predicate.description]
++ scores= [argument.entity.options.scores.description]
++ sort= [argument.entity.options.sort.description]
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ x= [argument.entity.options.x.description]
++ x_rotation= [argument.entity.options.x_rotation.description]
++ y= [argument.entity.options.y.description]
++ y_rotation= [argument.entity.options.y_rotation.description]
++ z= [argument.entity.options.z.description]
+? gamemode creative @a[limit=1
+= 28 0 2 9095da1aed91b7f4
++ ,
++ ]
+? gamemode creative @a[sort=
+= 26 0 4 ddd8f79b6b3d776b
++ arbitrary
++ furthest
++ nearest
++ random
+? gamemode creative @a[team=
+= 26 0 2 9095da1aed91b7f4
++ ,
++ ]
+? gamemode creative @a[tag=
+= 25 0 2 9095da1aed91b7f4
++ ,
++ ]
+? gamemode creative @a[scores=
+= 0 0 0 cbf29ce484222325
+? gamemode creative @a[scores={
+= 0 0 0 cbf29ce484222325
+? gamemode creative @a[name=
+= 26 0 2 9095da1aed91b7f4
++ ,
++ ]
+? gamemode creative @a[distance=
+= 0 0 0 cbf29ce484222325
+? kill @e[type=
+= 13 0 380 2a9341d80d98b7ad
+? kill @e[type=!
+= 13 1 190 77f22f306ea13bc5
+? kill @e[type=pi
+= 13 2 5 e9fcfeae4fb2f691
++ minecraft:pig
++ minecraft:piglin
++ minecraft:piglin_brute
++ minecraft:pillager
++ minecraft:zombified_piglin
+? kill @e[type=#
+= 14 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[nbt=
+= 0 0 0 cbf29ce484222325
+? kill @e[predicate=
+= 18 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[advancements=
+= 0 0 0 cbf29ce484222325
+? kill @e[type=pig]
+= 0 0 0 cbf29ce484222325
+? kill @e[type=pig,type
+= 21 0 20 cd11566caa237427
++ advancements= [argument.entity.options.advancements.description]
++ distance= [argument.entity.options.distance.description]
++ dx= [argument.entity.options.dx.description]
++ dy= [argument.entity.options.dy.description]
++ dz= [argument.entity.options.dz.description]
++ gamemode= [argument.entity.options.gamemode.description]
++ level= [argument.entity.options.level.description]
++ limit= [argument.entity.options.limit.description]
++ name= [argument.entity.options.name.description]
++ nbt= [argument.entity.options.nbt.description]
++ predicate= [argument.entity.options.predicate.description]
++ scores= [argument.entity.options.scores.description]
++ sort= [argument.entity.options.sort.description]
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ x= [argument.entity.options.x.description]
++ x_rotation= [argument.entity.options.x_rotation.description]
++ y= [argument.entity.options.y.description]
++ y_rotation= [argument.entity.options.y_rotation.description]
++ z= [argument.entity.options.z.description]
+? kill al
+= 5 2 1 248a5860cb5c7c40
++ alice
+? kill ali
+= 5 3 1 248a5860cb5c7c40
++ alice
+? execute as alice run 
+= 21 0 87 5c1fe1bd8335508e
++ advancement
++ attribute
++ ban
++ ban-ip
++ banlist
++ bossbar
++ clear
++ clone
++ damage
++ data
++ datapack
++ debug
++ defaultgamemode
++ deop
++ dialog
++ difficulty
++ effect
++ enchant
++ execute
++ experience
++ fill
++ fillbiome
++ forceload
++ function
++ gamemode
++ gamerule
++ give
++ help
++ item
++ jfr
++ kick
++ kill
++ list
++ locate
++ loot
++ me
++ msg
++ op
++ pardon
++ pardon-ip
++ particle
++ perf
++ place
++ playsound
++ random
++ recipe
++ reload
++ return
++ ride
++ rotate
++ save-all
++ save-off
++ save-on
++ say
++ schedule
++ scoreboard
++ seed
++ setblock
++ setidletimeout
++ setworldspawn
++ spawnpoint
++ spectate
++ spreadplayers
++ stop
++ stopsound
++ summon
++ tag
++ team
++ teammsg
++ teleport
++ tell
++ tellraw
++ test
++ tick
++ time
++ title
++ tm
++ tp
++ transfer
++ trigger
++ version
++ w
++ waypoint
++ weather
++ whitelist
++ worldborder
++ xp
+? execute as alice run gamemode 
+= 30 0 4 d6aacf4fc802012d
++ adventure
++ creative
++ spectator
++ survival
+? execute as alice at @s if entity @s run kill 
+= 45 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? execute if score alice 
+= 23 0 3 94e3a775a48becc0
++ trg
++ zR
++ zS
+? execute if score alice zR 
+= 26 0 6 d5c72a83af6031d3
++ <
++ <=
++ =
++ >
++ >=
++ matches
+? execute if score alice zR matches 
+= 0 0 0 cbf29ce484222325
+? execute if block 0 0 0 
+= 23 0 1000 63f9ffe83096f5bf
+? execute if data storage 
+= 24 0 1 eec69dd11c6d41eb
++ t:s
+? execute if biome 0 0 0 
+= 23 0 137 7ebc7f474469caa2
+? return 
+= 7 0 2 b41617435d70304c
++ fail
++ run
+? return run 
+= 11 0 87 5c1fe1bd8335508e
++ advancement
++ attribute
++ ban
++ ban-ip
++ banlist
++ bossbar
++ clear
++ clone
++ damage
++ data
++ datapack
++ debug
++ defaultgamemode
++ deop
++ dialog
++ difficulty
++ effect
++ enchant
++ execute
++ experience
++ fill
++ fillbiome
++ forceload
++ function
++ gamemode
++ gamerule
++ give
++ help
++ item
++ jfr
++ kick
++ kill
++ list
++ locate
++ loot
++ me
++ msg
++ op
++ pardon
++ pardon-ip
++ particle
++ perf
++ place
++ playsound
++ random
++ recipe
++ reload
++ return
++ ride
++ rotate
++ save-all
++ save-off
++ save-on
++ say
++ schedule
++ scoreboard
++ seed
++ setblock
++ setidletimeout
++ setworldspawn
++ spawnpoint
++ spectate
++ spreadplayers
++ stop
++ stopsound
++ summon
++ tag
++ team
++ teammsg
++ teleport
++ tell
++ tellraw
++ test
++ tick
++ time
++ title
++ tm
++ tp
++ transfer
++ trigger
++ version
++ w
++ waypoint
++ weather
++ whitelist
++ worldborder
++ xp
+? setworldspawn 
+= 14 0 3 c935dd82710aaaa2
++ ~
++ ~ ~
++ ~ ~ ~
+? setblock ~ 
+= 9 2 2 5f7f3706574fe279
++ ~ ~
++ ~ ~ ~
+? setblock ~
+= 9 1 2 5f7f3706574fe279
++ ~ ~
++ ~ ~ ~
+? tp @s ~ ~
+= 0 0 0 cbf29ce484222325
+? teleport @s ^ 
+= 0 0 0 cbf29ce484222325
+? effect clear @s 
+= 16 0 39 d0092326e659af41
++ minecraft:absorption
++ minecraft:bad_omen
++ minecraft:blindness
++ minecraft:conduit_power
++ minecraft:darkness
++ minecraft:dolphins_grace
++ minecraft:fire_resistance
++ minecraft:glowing
++ minecraft:haste
++ minecraft:health_boost
++ minecraft:hero_of_the_village
++ minecraft:hunger
++ minecraft:infested
++ minecraft:instant_damage
++ minecraft:instant_health
++ minecraft:invisibility
++ minecraft:jump_boost
++ minecraft:levitation
++ minecraft:luck
++ minecraft:mining_fatigue
++ minecraft:nausea
++ minecraft:night_vision
++ minecraft:oozing
++ minecraft:poison
++ minecraft:raid_omen
++ minecraft:regeneration
++ minecraft:resistance
++ minecraft:saturation
++ minecraft:slow_falling
++ minecraft:slowness
++ minecraft:speed
++ minecraft:strength
++ minecraft:trial_omen
++ minecraft:unluck
++ minecraft:water_breathing
++ minecraft:weakness
++ minecraft:weaving
++ minecraft:wind_charged
++ minecraft:wither
+? clear @s sto
+= 9 3 33 657b114408ca1669
++ minecraft:chiseled_stone_bricks
++ minecraft:cracked_stone_bricks
++ minecraft:end_stone
++ minecraft:end_stone_brick_slab
++ minecraft:end_stone_brick_stairs
++ minecraft:end_stone_brick_wall
++ minecraft:end_stone_bricks
++ minecraft:infested_chiseled_stone_bricks
++ minecraft:infested_cracked_stone_bricks
++ minecraft:infested_mossy_stone_bricks
++ minecraft:infested_stone
++ minecraft:infested_stone_bricks
++ minecraft:mossy_stone_brick_slab
++ minecraft:mossy_stone_brick_stairs
++ minecraft:mossy_stone_brick_wall
++ minecraft:mossy_stone_bricks
++ minecraft:smooth_stone
++ minecraft:smooth_stone_slab
++ minecraft:stone
++ minecraft:stone_axe
++ minecraft:stone_brick_slab
++ minecraft:stone_brick_stairs
++ minecraft:stone_brick_wall
++ minecraft:stone_bricks
++ minecraft:stone_button
++ minecraft:stone_hoe
++ minecraft:stone_pickaxe
++ minecraft:stone_pressure_plate
++ minecraft:stone_shovel
++ minecraft:stone_slab
++ minecraft:stone_stairs
++ minecraft:stone_sword
++ minecraft:stonecutter
+? clear @s #
+= 10 0 179 5d06ed4d3c610f8c
+? attribute @s 
+= 13 0 35 041ff355f189fd08
++ minecraft:armor
++ minecraft:armor_toughness
++ minecraft:attack_damage
++ minecraft:attack_knockback
++ minecraft:attack_speed
++ minecraft:block_break_speed
++ minecraft:block_interaction_range
++ minecraft:burning_time
++ minecraft:camera_distance
++ minecraft:entity_interaction_range
++ minecraft:explosion_knockback_resistance
++ minecraft:fall_damage_multiplier
++ minecraft:flying_speed
++ minecraft:follow_range
++ minecraft:gravity
++ minecraft:jump_strength
++ minecraft:knockback_resistance
++ minecraft:luck
++ minecraft:max_absorption
++ minecraft:max_health
++ minecraft:mining_efficiency
++ minecraft:movement_efficiency
++ minecraft:movement_speed
++ minecraft:oxygen_bonus
++ minecraft:safe_fall_distance
++ minecraft:scale
++ minecraft:sneaking_speed
++ minecraft:spawn_reinforcements
++ minecraft:step_height
++ minecraft:submerged_mining_speed
++ minecraft:sweeping_damage_ratio
++ minecraft:tempt_range
++ minecraft:water_movement_efficiency
++ minecraft:waypoint_receive_range
++ minecraft:waypoint_transmit_range
+? attribute @s minecraft:arm
+= 13 13 2 f70e8978f3f90fdc
++ minecraft:armor
++ minecraft:armor_toughness
+? bossbar set 
+= 12 0 1 8200fcd16fcf64f4
++ t:b
+? bossbar set t:b 
+= 16 0 7 dfddf02e5b70e40e
++ color
++ max
++ name
++ players
++ style
++ value
++ visible
+? bossbar set t:b color 
+= 22 0 7 3bf14278d7220981
++ blue
++ green
++ pink
++ purple
++ red
++ white
++ yellow
+? bossbar get 
+= 12 0 1 8200fcd16fcf64f4
++ t:b
+? advancement grant @s only 
+= 26 0 1000 a977d1985729c698
+? advancement grant @s only minecraft:story/root 
+= 47 0 1 edf82ba9512a9527
++ crafting_table
+? advancement grant 
+= 18 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? damage @s 1 minecraft:generic 
+= 30 0 2 e80fdc39ab6f3cd5
++ at
++ by
+? data modify storage t:s v 
+= 26 0 5 428b7563de3b4461
++ append
++ insert
++ merge
++ prepend
++ set
+? data modify storage t:s v set 
+= 30 0 3 752eefbcac0f2a4a
++ from
++ string
++ value
+? data merge 
+= 11 0 3 70d8ebf461f9b385
++ block
++ entity
++ storage
+? data remove 
+= 12 0 3 70d8ebf461f9b385
++ block
++ entity
++ storage
+? debug 
+= 6 0 3 368d94bb8ef63d52
++ function
++ start
++ stop
+? enchant 
+= 8 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? fetchprofile 
+= 0 0 0 cbf29ce484222325
+? publish 
+= 0 0 0 cbf29ce484222325
+? reload 
+= 0 0 0 cbf29ce484222325
+? seed 
+= 0 0 0 cbf29ce484222325
+? stop 
+= 0 0 0 cbf29ce484222325
+? test 
+= 5 0 17 a9100f84b648b297
++ clearall
++ clearthat
++ clearthese
++ create
++ locate
++ pos
++ resetclosest
++ resetthat
++ resetthese
++ run
++ runclosest
++ runfailed
++ runmultiple
++ runthat
++ runthese
++ stop
++ verify
+? dialog 
+= 7 0 2 fcdfef7fd75cd77b
++ clear
++ show
+? waypoint 
+= 9 0 2 af525b9d32273abf
++ list
++ modify
+? waypoint modify @s 
+= 19 0 2 b0e09a927c8c61cf
++ color
++ style
+? waypoint list 
+= 0 0 0 cbf29ce484222325
+%bob 
+= 0 0 87 5c1fe1bd8335508e
++ advancement
++ attribute
++ ban
++ ban-ip
++ banlist
++ bossbar
++ clear
++ clone
++ damage
++ data
++ datapack
++ debug
++ defaultgamemode
++ deop
++ dialog
++ difficulty
++ effect
++ enchant
++ execute
++ experience
++ fill
++ fillbiome
++ forceload
++ function
++ gamemode
++ gamerule
++ give
++ help
++ item
++ jfr
++ kick
++ kill
++ list
++ locate
++ loot
++ me
++ msg
++ op
++ pardon
++ pardon-ip
++ particle
++ perf
++ place
++ playsound
++ random
++ recipe
++ reload
++ return
++ ride
++ rotate
++ save-all
++ save-off
++ save-on
++ say
++ schedule
++ scoreboard
++ seed
++ setblock
++ setidletimeout
++ setworldspawn
++ spawnpoint
++ spectate
++ spreadplayers
++ stop
++ stopsound
++ summon
++ tag
++ team
++ teammsg
++ teleport
++ tell
++ tellraw
++ test
++ tick
++ time
++ title
++ tm
++ tp
++ transfer
++ trigger
++ version
++ w
++ waypoint
++ weather
++ whitelist
++ worldborder
++ xp
+%bob t
+= 0 1 14 9d180dd8768d5853
++ tag
++ team
++ teammsg
++ teleport
++ tell
++ tellraw
++ test
++ tick
++ time
++ title
++ tm
++ tp
++ transfer
++ trigger
+%bob gamemode 
+= 0 0 0 cbf29ce484222325
+%bob tell 
+= 5 0 2 2df60c6ca7a79e84
++ alice
++ bob
+%bob msg al
+= 4 2 1 248a5860cb5c7c40
++ alice
+%bob scoreboard 
+= 0 0 0 cbf29ce484222325
+%bob trigger 
+= 0 0 0 cbf29ce484222325
+%bob kill 
+= 0 0 0 cbf29ce484222325
+%bob msg @
+= 0 0 0 cbf29ce484222325
+%bob msg @e[
+= 0 0 0 cbf29ce484222325
+%bob debug 
+= 0 0 0 cbf29ce484222325
+%bob ban 
+= 0 0 0 cbf29ce484222325
+%bob op 
+= 0 0 0 cbf29ce484222325
+%bob stop 
+= 0 0 0 cbf29ce484222325
+%bob help 
+= 0 0 0 cbf29ce484222325
+%bob random 
+= 7 0 3 ca3b4d5861a24787
++ reset
++ roll
++ value
+%bob random value 1..2 
+= 18 0 1 9aaf2436fd1030b6
++ circuit:q
+%bob random reset 
+= 0 0 0 cbf29ce484222325
+%bob me 
+= 0 0 0 cbf29ce484222325
+%op1 
+= 0 0 87 5c1fe1bd8335508e
++ advancement
++ attribute
++ ban
++ ban-ip
++ banlist
++ bossbar
++ clear
++ clone
++ damage
++ data
++ datapack
++ debug
++ defaultgamemode
++ deop
++ dialog
++ difficulty
++ effect
++ enchant
++ execute
++ experience
++ fill
++ fillbiome
++ forceload
++ function
++ gamemode
++ gamerule
++ give
++ help
++ item
++ jfr
++ kick
++ kill
++ list
++ locate
++ loot
++ me
++ msg
++ op
++ pardon
++ pardon-ip
++ particle
++ perf
++ place
++ playsound
++ random
++ recipe
++ reload
++ return
++ ride
++ rotate
++ save-all
++ save-off
++ save-on
++ say
++ schedule
++ scoreboard
++ seed
++ setblock
++ setidletimeout
++ setworldspawn
++ spawnpoint
++ spectate
++ spreadplayers
++ stop
++ stopsound
++ summon
++ tag
++ team
++ teammsg
++ teleport
++ tell
++ tellraw
++ test
++ tick
++ time
++ title
++ tm
++ tp
++ transfer
++ trigger
++ version
++ w
++ waypoint
++ weather
++ whitelist
++ worldborder
++ xp
+%op1 t
+= 0 1 14 9d180dd8768d5853
++ tag
++ team
++ teammsg
++ teleport
++ tell
++ tellraw
++ test
++ tick
++ time
++ title
++ tm
++ tp
++ transfer
++ trigger
+%op1 gamemode 
+= 0 0 0 cbf29ce484222325
+%op1 tell 
+= 5 0 3 38e157c126c345f5
++ alice
++ bob
++ op1
+%op1 msg al
+= 4 2 1 248a5860cb5c7c40
++ alice
+%op1 scoreboard 
+= 0 0 0 cbf29ce484222325
+%op1 trigger 
+= 0 0 0 cbf29ce484222325
+%op1 kill 
+= 0 0 0 cbf29ce484222325
+%op1 msg @
+= 0 0 0 cbf29ce484222325
+%op1 msg @e[
+= 0 0 0 cbf29ce484222325
+%op1 debug 
+= 0 0 0 cbf29ce484222325
+%op1 ban 
+= 0 0 0 cbf29ce484222325
+%op1 op 
+= 0 0 0 cbf29ce484222325
+%op1 stop 
+= 0 0 0 cbf29ce484222325
+%op1 help 
+= 0 0 0 cbf29ce484222325
+%op1 random 
+= 7 0 3 ca3b4d5861a24787
++ reset
++ roll
++ value
+%op1 random value 1..2 
+= 18 0 1 9aaf2436fd1030b6
++ circuit:q
+%op1 random reset 
+= 0 0 0 cbf29ce484222325
+%op1 me 
+= 0 0 0 cbf29ce484222325
+%op2 
+= 0 0 87 5c1fe1bd8335508e
++ advancement
++ attribute
++ ban
++ ban-ip
++ banlist
++ bossbar
++ clear
++ clone
++ damage
++ data
++ datapack
++ debug
++ defaultgamemode
++ deop
++ dialog
++ difficulty
++ effect
++ enchant
++ execute
++ experience
++ fill
++ fillbiome
++ forceload
++ function
++ gamemode
++ gamerule
++ give
++ help
++ item
++ jfr
++ kick
++ kill
++ list
++ locate
++ loot
++ me
++ msg
++ op
++ pardon
++ pardon-ip
++ particle
++ perf
++ place
++ playsound
++ random
++ recipe
++ reload
++ return
++ ride
++ rotate
++ save-all
++ save-off
++ save-on
++ say
++ schedule
++ scoreboard
++ seed
++ setblock
++ setidletimeout
++ setworldspawn
++ spawnpoint
++ spectate
++ spreadplayers
++ stop
++ stopsound
++ summon
++ tag
++ team
++ teammsg
++ teleport
++ tell
++ tellraw
++ test
++ tick
++ time
++ title
++ tm
++ tp
++ transfer
++ trigger
++ version
++ w
++ waypoint
++ weather
++ whitelist
++ worldborder
++ xp
+%op2 t
+= 0 1 14 9d180dd8768d5853
++ tag
++ team
++ teammsg
++ teleport
++ tell
++ tellraw
++ test
++ tick
++ time
++ title
++ tm
++ tp
++ transfer
++ trigger
+%op2 gamemode 
+= 9 0 4 d6aacf4fc802012d
++ adventure
++ creative
++ spectator
++ survival
+%op2 tell 
+= 5 0 10 6b8f2df606995b3f
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
++ bob
++ op1
++ op2
+%op2 msg al
+= 4 2 1 248a5860cb5c7c40
++ alice
+%op2 scoreboard 
+= 11 0 2 89642ec256117557
++ objectives
++ players
+%op2 trigger 
+= 0 0 0 cbf29ce484222325
+%op2 kill 
+= 5 0 10 6b8f2df606995b3f
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
++ bob
++ op1
++ op2
+%op2 msg @
+= 4 1 6 fd1ccb42cf2f85b1
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
+%op2 msg @e[
+= 7 0 21 7860abe8738a9723
++ advancements= [argument.entity.options.advancements.description]
++ distance= [argument.entity.options.distance.description]
++ dx= [argument.entity.options.dx.description]
++ dy= [argument.entity.options.dy.description]
++ dz= [argument.entity.options.dz.description]
++ gamemode= [argument.entity.options.gamemode.description]
++ level= [argument.entity.options.level.description]
++ limit= [argument.entity.options.limit.description]
++ name= [argument.entity.options.name.description]
++ nbt= [argument.entity.options.nbt.description]
++ predicate= [argument.entity.options.predicate.description]
++ scores= [argument.entity.options.scores.description]
++ sort= [argument.entity.options.sort.description]
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ type= [argument.entity.options.type.description]
++ x= [argument.entity.options.x.description]
++ x_rotation= [argument.entity.options.x_rotation.description]
++ y= [argument.entity.options.y.description]
++ y_rotation= [argument.entity.options.y_rotation.description]
++ z= [argument.entity.options.z.description]
+%op2 debug 
+= 0 0 0 cbf29ce484222325
+%op2 ban 
+= 0 0 0 cbf29ce484222325
+%op2 op 
+= 0 0 0 cbf29ce484222325
+%op2 stop 
+= 0 0 0 cbf29ce484222325
+%op2 help 
+= 0 0 0 cbf29ce484222325
+%op2 random 
+= 7 0 3 ca3b4d5861a24787
++ reset
++ roll
++ value
+%op2 random value 1..2 
+= 18 0 1 9aaf2436fd1030b6
++ circuit:q
+%op2 random reset 
+= 13 0 2 8171d13ad9f4f7ef
++ *
++ circuit:q
+%op2 me 
+= 0 0 0 cbf29ce484222325
+%op3 
+= 0 0 87 5c1fe1bd8335508e
++ advancement
++ attribute
++ ban
++ ban-ip
++ banlist
++ bossbar
++ clear
++ clone
++ damage
++ data
++ datapack
++ debug
++ defaultgamemode
++ deop
++ dialog
++ difficulty
++ effect
++ enchant
++ execute
++ experience
++ fill
++ fillbiome
++ forceload
++ function
++ gamemode
++ gamerule
++ give
++ help
++ item
++ jfr
++ kick
++ kill
++ list
++ locate
++ loot
++ me
++ msg
++ op
++ pardon
++ pardon-ip
++ particle
++ perf
++ place
++ playsound
++ random
++ recipe
++ reload
++ return
++ ride
++ rotate
++ save-all
++ save-off
++ save-on
++ say
++ schedule
++ scoreboard
++ seed
++ setblock
++ setidletimeout
++ setworldspawn
++ spawnpoint
++ spectate
++ spreadplayers
++ stop
++ stopsound
++ summon
++ tag
++ team
++ teammsg
++ teleport
++ tell
++ tellraw
++ test
++ tick
++ time
++ title
++ tm
++ tp
++ transfer
++ trigger
++ version
++ w
++ waypoint
++ weather
++ whitelist
++ worldborder
++ xp
+%op3 t
+= 0 1 14 9d180dd8768d5853
++ tag
++ team
++ teammsg
++ teleport
++ tell
++ tellraw
++ test
++ tick
++ time
++ title
++ tm
++ tp
++ transfer
++ trigger
+%op3 gamemode 
+= 9 0 4 d6aacf4fc802012d
++ adventure
++ creative
++ spectator
++ survival
+%op3 tell 
+= 5 0 11 cf062c448d68c11e
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
++ bob
++ op1
++ op2
++ op3
+%op3 msg al
+= 4 2 1 248a5860cb5c7c40
++ alice
+%op3 scoreboard 
+= 11 0 2 89642ec256117557
++ objectives
++ players
+%op3 trigger 
+= 0 0 0 cbf29ce484222325
+%op3 kill 
+= 5 0 11 cf062c448d68c11e
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
++ bob
++ op1
++ op2
++ op3
+%op3 msg @
+= 4 1 6 fd1ccb42cf2f85b1
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
+%op3 msg @e[
+= 7 0 21 7860abe8738a9723
++ advancements= [argument.entity.options.advancements.description]
++ distance= [argument.entity.options.distance.description]
++ dx= [argument.entity.options.dx.description]
++ dy= [argument.entity.options.dy.description]
++ dz= [argument.entity.options.dz.description]
++ gamemode= [argument.entity.options.gamemode.description]
++ level= [argument.entity.options.level.description]
++ limit= [argument.entity.options.limit.description]
++ name= [argument.entity.options.name.description]
++ nbt= [argument.entity.options.nbt.description]
++ predicate= [argument.entity.options.predicate.description]
++ scores= [argument.entity.options.scores.description]
++ sort= [argument.entity.options.sort.description]
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ type= [argument.entity.options.type.description]
++ x= [argument.entity.options.x.description]
++ x_rotation= [argument.entity.options.x_rotation.description]
++ y= [argument.entity.options.y.description]
++ y_rotation= [argument.entity.options.y_rotation.description]
++ z= [argument.entity.options.z.description]
+%op3 debug 
+= 6 0 3 368d94bb8ef63d52
++ function
++ start
++ stop
+%op3 ban 
+= 4 0 11 cf062c448d68c11e
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
++ bob
++ op1
++ op2
++ op3
+%op3 op 
+= 3 0 1 b72c5eb2d2c62a17
++ bob
+%op3 stop 
+= 0 0 0 cbf29ce484222325
+%op3 help 
+= 0 0 0 cbf29ce484222325
+%op3 random 
+= 7 0 3 ca3b4d5861a24787
++ reset
++ roll
++ value
+%op3 random value 1..2 
+= 18 0 1 9aaf2436fd1030b6
++ circuit:q
+%op3 random reset 
+= 13 0 2 8171d13ad9f4f7ef
++ *
++ circuit:q
+%op3 me 
+= 0 0 0 cbf29ce484222325
+! new world
+> data modify storage t:s v set value 1
+> team add tt
+> bossbar add t:b "x"
+> tag @s add aa
+> tag @s add bb
+> random value 1..5 circuit:q
+> scoreboard objectives add trg trigger
+> scoreboard players enable @s trg
+> schedule function t:two 100s
+> ban-ip 9.9.9.9
+> ban zed
+> forceload add 0 0
+> scoreboard objectives add dd dummy
+> scoreboard players set #fake dd 3
+> scoreboard players set bob dd 3
+> whitelist add bob
+> summon pig 3 -60 3 {Tags:["ptag"],NoAI:1b}
+> summon armor_stand 5 -60 3 {Tags:["aa","stag"]}
+? setblock ~ ~
+= 9 3 1 8be58c4027c98c86
++ ~ ~ ~
+? setblock 1
+= 9 1 2 11b98540d54ce8c7
++ 1 ~
++ 1 ~ ~
+? setblock 1 
+= 9 2 2 11b98540d54ce8c7
++ 1 ~
++ 1 ~ ~
+? setblock 1 2
+= 9 3 1 49b8bb8f77c66c2b
++ 1 2 ~
+? setblock 1 2 
+= 9 4 1 49b8bb8f77c66c2b
++ 1 2 ~
+? setblock 1.5
+= 0 0 0 cbf29ce484222325
+? setblock ^
+= 9 1 2 c512950ad2db9219
++ ^ ^
++ ^ ^ ^
+? setblock ^ 
+= 9 2 2 c512950ad2db9219
++ ^ ^
++ ^ ^ ^
+? setblock x
+= 0 0 0 cbf29ce484222325
+? tp @s ~
+= 0 0 0 cbf29ce484222325
+? tp @s ~ 
+= 0 0 0 cbf29ce484222325
+? tp @s 1 2
+= 0 0 0 cbf29ce484222325
+? tp @s ~ ~ 
+= 0 0 0 cbf29ce484222325
+? tp @s 
+= 0 0 0 cbf29ce484222325
+? tp 
+= 3 0 10 d4a03d7d44c21601
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
++ ~
++ ~ ~
++ ~ ~ ~
+? tp a
+= 3 1 1 248a5860cb5c7c40
++ alice
+? teleport @s ~ ~ ~ 
+= 0 0 0 cbf29ce484222325
+? teleport @s ~ ~ ~ facing 
+= 0 0 0 cbf29ce484222325
+? teleport @s ~ ~ ~ facing entity @s 
+= 0 0 0 cbf29ce484222325
+? teleport @s ~ ~ ~ 0 
+= 0 0 0 cbf29ce484222325
+? spreadplayers ~
+= 14 1 1 7398f7c54cd8ca90
++ ~ ~
+? spreadplayers ~ 
+= 14 2 1 7398f7c54cd8ca90
++ ~ ~
+? spreadplayers 0 0 
+= 0 0 0 cbf29ce484222325
+? execute rotated 
+= 16 0 1 9083f084426d49b2
++ as
+? execute rotated as 
+= 19 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? execute rotated 0
+= 0 0 0 cbf29ce484222325
+? execute positioned over 
+= 24 0 4 6c0106956c730fef
++ motion_blocking
++ motion_blocking_no_leaves
++ ocean_floor
++ world_surface
+? execute positioned over mot
+= 24 3 2 79803f1b544355dc
++ motion_blocking
++ motion_blocking_no_leaves
+? execute if function 
+= 20 0 14 a063d53b51aa1fac
++ #t:tag
++ t:dq
++ t:fail
++ t:mac
++ t:many
++ t:nest
++ t:note
++ t:re
++ t:roll
++ t:say
++ t:say2
++ t:taglist
++ t:tq
++ t:who
+? execute if function t:n
+= 20 3 2 b0d2b6075cb296bb
++ t:nest
++ t:note
+? execute if function n
+= 0 0 0 cbf29ce484222325
+? execute if function #
+= 20 1 1 42dbb33c766e1cfb
++ #t:tag
+? execute if loaded 
+= 18 0 3 c935dd82710aaaa2
++ ~
++ ~ ~
++ ~ ~ ~
+? execute if dimension 
+= 21 0 3 d53a2727ef3d3378
++ minecraft:overworld
++ minecraft:the_end
++ minecraft:the_nether
+? execute if items entity @s 
+= 27 0 165 cc65d24fd570bd7f
+? execute if items entity @s cont
+= 27 4 56 cdfa3619bab4bca5
++ container.*
++ container.0
++ container.1
++ container.10
++ container.11
++ container.12
++ container.13
++ container.14
++ container.15
++ container.16
++ container.17
++ container.18
++ container.19
++ container.2
++ container.20
++ container.21
++ container.22
++ container.23
++ container.24
++ container.25
++ container.26
++ container.27
++ container.28
++ container.29
++ container.3
++ container.30
++ container.31
++ container.32
++ container.33
++ container.34
++ container.35
++ container.36
++ container.37
++ container.38
++ container.39
++ container.4
++ container.40
++ container.41
++ container.42
++ container.43
++ container.44
++ container.45
++ container.46
++ container.47
++ container.48
++ container.49
++ container.5
++ container.50
++ container.51
++ container.52
++ container.53
++ container.6
++ container.7
++ container.8
++ container.9
++ contents
+? execute if items entity @s container.
+= 27 10 55 e5598dc9a57f2294
++ container.*
++ container.0
++ container.1
++ container.10
++ container.11
++ container.12
++ container.13
++ container.14
++ container.15
++ container.16
++ container.17
++ container.18
++ container.19
++ container.2
++ container.20
++ container.21
++ container.22
++ container.23
++ container.24
++ container.25
++ container.26
++ container.27
++ container.28
++ container.29
++ container.3
++ container.30
++ container.31
++ container.32
++ container.33
++ container.34
++ container.35
++ container.36
++ container.37
++ container.38
++ container.39
++ container.4
++ container.40
++ container.41
++ container.42
++ container.43
++ container.44
++ container.45
++ container.46
++ container.47
++ container.48
++ container.49
++ container.5
++ container.50
++ container.51
++ container.52
++ container.53
++ container.6
++ container.7
++ container.8
++ container.9
+? execute if items entity @s container.* 
+= 39 0 1000 fecc7ff416f2b446
+? execute if items entity @s container.* dia
+= 39 3 14 d7b30e284263364a
++ minecraft:deepslate_diamond_ore
++ minecraft:diamond
++ minecraft:diamond_axe
++ minecraft:diamond_block
++ minecraft:diamond_boots
++ minecraft:diamond_chestplate
++ minecraft:diamond_helmet
++ minecraft:diamond_hoe
++ minecraft:diamond_horse_armor
++ minecraft:diamond_leggings
++ minecraft:diamond_ore
++ minecraft:diamond_pickaxe
++ minecraft:diamond_shovel
++ minecraft:diamond_sword
+? execute if items entity @s container.* #
+= 40 0 179 5d06ed4d3c610f8c
+? execute if items entity @s container.* *
+= 40 0 1 dc21051a20a278d9
++ [
+? execute if items entity @s container.* stone[
+= 45 0 97 4377b2b647c7a52f
++ !
++ ]
++ minecraft:attribute_modifiers
++ minecraft:axolotl/variant
++ minecraft:banner_patterns
++ minecraft:base_color
++ minecraft:bees
++ minecraft:block_entity_data
++ minecraft:block_state
++ minecraft:blocks_attacks
++ minecraft:break_sound
++ minecraft:bucket_entity_data
++ minecraft:bundle_contents
++ minecraft:can_break
++ minecraft:can_place_on
++ minecraft:cat/collar
++ minecraft:cat/variant
++ minecraft:charged_projectiles
++ minecraft:chicken/variant
++ minecraft:consumable
++ minecraft:container
++ minecraft:container_loot
++ minecraft:count
++ minecraft:cow/variant
++ minecraft:custom_data
++ minecraft:custom_model_data
++ minecraft:custom_name
++ minecraft:damage
++ minecraft:damage_resistant
++ minecraft:death_protection
++ minecraft:debug_stick_state
++ minecraft:dyed_color
++ minecraft:enchantable
++ minecraft:enchantment_glint_override
++ minecraft:enchantments
++ minecraft:entity_data
++ minecraft:equippable
++ minecraft:firework_explosion
++ minecraft:fireworks
++ minecraft:food
++ minecraft:fox/variant
++ minecraft:frog/variant
++ minecraft:glider
++ minecraft:horse/variant
++ minecraft:instrument
++ minecraft:intangible_projectile
++ minecraft:item_model
++ minecraft:item_name
++ minecraft:jukebox_playable
++ minecraft:llama/variant
++ minecraft:lock
++ minecraft:lodestone_tracker
++ minecraft:lore
++ minecraft:map_color
++ minecraft:map_decorations
++ minecraft:map_id
++ minecraft:max_damage
++ minecraft:max_stack_size
++ minecraft:mooshroom/variant
++ minecraft:note_block_sound
++ minecraft:ominous_bottle_amplifier
++ minecraft:painting/variant
++ minecraft:parrot/variant
++ minecraft:pig/variant
++ minecraft:pot_decorations
++ minecraft:potion_contents
++ minecraft:potion_duration_scale
++ minecraft:profile
++ minecraft:provides_banner_patterns
++ minecraft:provides_trim_material
++ minecraft:rabbit/variant
++ minecraft:rarity
++ minecraft:recipes
++ minecraft:repair_cost
++ minecraft:repairable
++ minecraft:salmon/size
++ minecraft:sheep/color
++ minecraft:shulker/color
++ minecraft:stored_enchantments
++ minecraft:suspicious_stew_effects
++ minecraft:tool
++ minecraft:tooltip_display
++ minecraft:tooltip_style
++ minecraft:trim
++ minecraft:tropical_fish/base_color
++ minecraft:tropical_fish/pattern
++ minecraft:tropical_fish/pattern_color
++ minecraft:unbreakable
++ minecraft:use_cooldown
++ minecraft:use_remainder
++ minecraft:villager/variant
++ minecraft:weapon
++ minecraft:wolf/collar
++ minecraft:wolf/sound_variant
++ minecraft:wolf/variant
++ minecraft:writable_book_content
++ minecraft:written_book_content
+? execute if items entity @s container.* *[
+= 41 0 97 4377b2b647c7a52f
++ !
++ ]
++ minecraft:attribute_modifiers
++ minecraft:axolotl/variant
++ minecraft:banner_patterns
++ minecraft:base_color
++ minecraft:bees
++ minecraft:block_entity_data
++ minecraft:block_state
++ minecraft:blocks_attacks
++ minecraft:break_sound
++ minecraft:bucket_entity_data
++ minecraft:bundle_contents
++ minecraft:can_break
++ minecraft:can_place_on
++ minecraft:cat/collar
++ minecraft:cat/variant
++ minecraft:charged_projectiles
++ minecraft:chicken/variant
++ minecraft:consumable
++ minecraft:container
++ minecraft:container_loot
++ minecraft:count
++ minecraft:cow/variant
++ minecraft:custom_data
++ minecraft:custom_model_data
++ minecraft:custom_name
++ minecraft:damage
++ minecraft:damage_resistant
++ minecraft:death_protection
++ minecraft:debug_stick_state
++ minecraft:dyed_color
++ minecraft:enchantable
++ minecraft:enchantment_glint_override
++ minecraft:enchantments
++ minecraft:entity_data
++ minecraft:equippable
++ minecraft:firework_explosion
++ minecraft:fireworks
++ minecraft:food
++ minecraft:fox/variant
++ minecraft:frog/variant
++ minecraft:glider
++ minecraft:horse/variant
++ minecraft:instrument
++ minecraft:intangible_projectile
++ minecraft:item_model
++ minecraft:item_name
++ minecraft:jukebox_playable
++ minecraft:llama/variant
++ minecraft:lock
++ minecraft:lodestone_tracker
++ minecraft:lore
++ minecraft:map_color
++ minecraft:map_decorations
++ minecraft:map_id
++ minecraft:max_damage
++ minecraft:max_stack_size
++ minecraft:mooshroom/variant
++ minecraft:note_block_sound
++ minecraft:ominous_bottle_amplifier
++ minecraft:painting/variant
++ minecraft:parrot/variant
++ minecraft:pig/variant
++ minecraft:pot_decorations
++ minecraft:potion_contents
++ minecraft:potion_duration_scale
++ minecraft:profile
++ minecraft:provides_banner_patterns
++ minecraft:provides_trim_material
++ minecraft:rabbit/variant
++ minecraft:rarity
++ minecraft:recipes
++ minecraft:repair_cost
++ minecraft:repairable
++ minecraft:salmon/size
++ minecraft:sheep/color
++ minecraft:shulker/color
++ minecraft:stored_enchantments
++ minecraft:suspicious_stew_effects
++ minecraft:tool
++ minecraft:tooltip_display
++ minecraft:tooltip_style
++ minecraft:trim
++ minecraft:tropical_fish/base_color
++ minecraft:tropical_fish/pattern
++ minecraft:tropical_fish/pattern_color
++ minecraft:unbreakable
++ minecraft:use_cooldown
++ minecraft:use_remainder
++ minecraft:villager/variant
++ minecraft:weapon
++ minecraft:wolf/collar
++ minecraft:wolf/sound_variant
++ minecraft:wolf/variant
++ minecraft:writable_book_content
++ minecraft:written_book_content
+? execute if items entity @s container.* *[dam
+= 41 3 3 3f485b15de935cdb
++ minecraft:damage
++ minecraft:damage_resistant
++ minecraft:max_damage
+? execute if items entity @s container.* *[damage
+= 47 0 5 307c757a55eefe58
++ ,
++ =
++ ]
++ |
++ ~
+? execute if items entity @s container.* *[damage=
+= 0 0 0 cbf29ce484222325
+? execute if items entity @s container.* *[damage~
+= 0 0 0 cbf29ce484222325
+? execute if predicate 
+= 21 0 1 12971f8dc42c8902
++ t:pig
+? execute if data block 0 0 0 
+= 0 0 0 cbf29ce484222325
+? execute if data entity @s 
+= 0 0 0 cbf29ce484222325
+? execute if data entity @s Po
+= 0 0 0 cbf29ce484222325
+? execute store result entity @s Pos 
+= 35 0 6 982270da92b9e7f3
++ byte
++ double
++ float
++ int
++ long
++ short
+? execute store result score @s 
+= 30 0 4 86c94ddf3c022681
++ dd
++ trg
++ zR
++ zS
+? execute store result score @s zR 
+= 33 0 14 31d69c59b4fba300
++ align
++ anchored
++ as
++ at
++ facing
++ if
++ in
++ on
++ positioned
++ rotated
++ run
++ store
++ summon
++ unless
+? execute store result bossbar 
+= 29 0 1 8200fcd16fcf64f4
++ t:b
+? execute store result bossbar t:b 
+= 33 0 2 c712326e2137e3c8
++ max
++ value
+? execute store result block 0 0 0 a 
+= 35 0 6 982270da92b9e7f3
++ byte
++ double
++ float
++ int
++ long
++ short
+? execute in the_n
+= 11 5 1 b8eace5576661193
++ minecraft:the_nether
+? execute in minecraft:the
+= 11 13 2 289e4dc8bdf2919a
++ minecraft:the_end
++ minecraft:the_nether
+? execute in nether
+= 11 6 1 b8eace5576661193
++ minecraft:the_nether
+? item replace entity @s weapon
+= 23 6 2 97253024c308870b
++ weapon.mainhand
++ weapon.offhand
+? item replace entity @s weapon 
+= 30 0 2 d86339d7d8671eb5
++ from
++ with
+? item replace entity @s weapon with 
+= 35 0 1000 f2efd297963460f4
+? item replace entity @s weapon from 
+= 35 0 2 e10f83950f3b0215
++ block
++ entity
+? item replace entity @s weapon with stone[
+= 41 0 95 a071be8ef72262ae
++ !
++ minecraft:attribute_modifiers=
++ minecraft:axolotl/variant=
++ minecraft:banner_patterns=
++ minecraft:base_color=
++ minecraft:bees=
++ minecraft:block_entity_data=
++ minecraft:block_state=
++ minecraft:blocks_attacks=
++ minecraft:break_sound=
++ minecraft:bucket_entity_data=
++ minecraft:bundle_contents=
++ minecraft:can_break=
++ minecraft:can_place_on=
++ minecraft:cat/collar=
++ minecraft:cat/variant=
++ minecraft:charged_projectiles=
++ minecraft:chicken/variant=
++ minecraft:consumable=
++ minecraft:container=
++ minecraft:container_loot=
++ minecraft:cow/variant=
++ minecraft:custom_data=
++ minecraft:custom_model_data=
++ minecraft:custom_name=
++ minecraft:damage=
++ minecraft:damage_resistant=
++ minecraft:death_protection=
++ minecraft:debug_stick_state=
++ minecraft:dyed_color=
++ minecraft:enchantable=
++ minecraft:enchantment_glint_override=
++ minecraft:enchantments=
++ minecraft:entity_data=
++ minecraft:equippable=
++ minecraft:firework_explosion=
++ minecraft:fireworks=
++ minecraft:food=
++ minecraft:fox/variant=
++ minecraft:frog/variant=
++ minecraft:glider=
++ minecraft:horse/variant=
++ minecraft:instrument=
++ minecraft:intangible_projectile=
++ minecraft:item_model=
++ minecraft:item_name=
++ minecraft:jukebox_playable=
++ minecraft:llama/variant=
++ minecraft:lock=
++ minecraft:lodestone_tracker=
++ minecraft:lore=
++ minecraft:map_color=
++ minecraft:map_decorations=
++ minecraft:map_id=
++ minecraft:max_damage=
++ minecraft:max_stack_size=
++ minecraft:mooshroom/variant=
++ minecraft:note_block_sound=
++ minecraft:ominous_bottle_amplifier=
++ minecraft:painting/variant=
++ minecraft:parrot/variant=
++ minecraft:pig/variant=
++ minecraft:pot_decorations=
++ minecraft:potion_contents=
++ minecraft:potion_duration_scale=
++ minecraft:profile=
++ minecraft:provides_banner_patterns=
++ minecraft:provides_trim_material=
++ minecraft:rabbit/variant=
++ minecraft:rarity=
++ minecraft:recipes=
++ minecraft:repair_cost=
++ minecraft:repairable=
++ minecraft:salmon/size=
++ minecraft:sheep/color=
++ minecraft:shulker/color=
++ minecraft:stored_enchantments=
++ minecraft:suspicious_stew_effects=
++ minecraft:tool=
++ minecraft:tooltip_display=
++ minecraft:tooltip_style=
++ minecraft:trim=
++ minecraft:tropical_fish/base_color=
++ minecraft:tropical_fish/pattern=
++ minecraft:tropical_fish/pattern_color=
++ minecraft:unbreakable=
++ minecraft:use_cooldown=
++ minecraft:use_remainder=
++ minecraft:villager/variant=
++ minecraft:weapon=
++ minecraft:wolf/collar=
++ minecraft:wolf/sound_variant=
++ minecraft:wolf/variant=
++ minecraft:writable_book_content=
++ minecraft:written_book_content=
+? item replace entity @s weapon with stone[da
+= 41 2 9 4424e3d9f6d2832c
++ !
++ minecraft:block_entity_data=
++ minecraft:bucket_entity_data=
++ minecraft:custom_data=
++ minecraft:custom_model_data=
++ minecraft:damage=
++ minecraft:damage_resistant=
++ minecraft:entity_data=
++ minecraft:max_damage=
+? item replace entity @s weapon with stone[!
+= 42 0 94 9b3f2e231ab321ce
++ minecraft:attribute_modifiers
++ minecraft:axolotl/variant
++ minecraft:banner_patterns
++ minecraft:base_color
++ minecraft:bees
++ minecraft:block_entity_data
++ minecraft:block_state
++ minecraft:blocks_attacks
++ minecraft:break_sound
++ minecraft:bucket_entity_data
++ minecraft:bundle_contents
++ minecraft:can_break
++ minecraft:can_place_on
++ minecraft:cat/collar
++ minecraft:cat/variant
++ minecraft:charged_projectiles
++ minecraft:chicken/variant
++ minecraft:consumable
++ minecraft:container
++ minecraft:container_loot
++ minecraft:cow/variant
++ minecraft:custom_data
++ minecraft:custom_model_data
++ minecraft:custom_name
++ minecraft:damage
++ minecraft:damage_resistant
++ minecraft:death_protection
++ minecraft:debug_stick_state
++ minecraft:dyed_color
++ minecraft:enchantable
++ minecraft:enchantment_glint_override
++ minecraft:enchantments
++ minecraft:entity_data
++ minecraft:equippable
++ minecraft:firework_explosion
++ minecraft:fireworks
++ minecraft:food
++ minecraft:fox/variant
++ minecraft:frog/variant
++ minecraft:glider
++ minecraft:horse/variant
++ minecraft:instrument
++ minecraft:intangible_projectile
++ minecraft:item_model
++ minecraft:item_name
++ minecraft:jukebox_playable
++ minecraft:llama/variant
++ minecraft:lock
++ minecraft:lodestone_tracker
++ minecraft:lore
++ minecraft:map_color
++ minecraft:map_decorations
++ minecraft:map_id
++ minecraft:max_damage
++ minecraft:max_stack_size
++ minecraft:mooshroom/variant
++ minecraft:note_block_sound
++ minecraft:ominous_bottle_amplifier
++ minecraft:painting/variant
++ minecraft:parrot/variant
++ minecraft:pig/variant
++ minecraft:pot_decorations
++ minecraft:potion_contents
++ minecraft:potion_duration_scale
++ minecraft:profile
++ minecraft:provides_banner_patterns
++ minecraft:provides_trim_material
++ minecraft:rabbit/variant
++ minecraft:rarity
++ minecraft:recipes
++ minecraft:repair_cost
++ minecraft:repairable
++ minecraft:salmon/size
++ minecraft:sheep/color
++ minecraft:shulker/color
++ minecraft:stored_enchantments
++ minecraft:suspicious_stew_effects
++ minecraft:tool
++ minecraft:tooltip_display
++ minecraft:tooltip_style
++ minecraft:trim
++ minecraft:tropical_fish/base_color
++ minecraft:tropical_fish/pattern
++ minecraft:tropical_fish/pattern_color
++ minecraft:unbreakable
++ minecraft:use_cooldown
++ minecraft:use_remainder
++ minecraft:villager/variant
++ minecraft:weapon
++ minecraft:wolf/collar
++ minecraft:wolf/sound_variant
++ minecraft:wolf/variant
++ minecraft:writable_book_content
++ minecraft:written_book_content
+? item replace entity @s weapon with stone[minecraft:da
+= 41 12 3 586b7a42d1af50f7
++ !
++ minecraft:damage=
++ minecraft:damage_resistant=
+? item replace entity @s weapon with stone[damage=1
+= 49 0 2 9095da1aed91b7f4
++ ,
++ ]
+? item replace entity @s weapon with stone[damage=1,
+= 50 0 95 a071be8ef72262ae
++ !
++ minecraft:attribute_modifiers=
++ minecraft:axolotl/variant=
++ minecraft:banner_patterns=
++ minecraft:base_color=
++ minecraft:bees=
++ minecraft:block_entity_data=
++ minecraft:block_state=
++ minecraft:blocks_attacks=
++ minecraft:break_sound=
++ minecraft:bucket_entity_data=
++ minecraft:bundle_contents=
++ minecraft:can_break=
++ minecraft:can_place_on=
++ minecraft:cat/collar=
++ minecraft:cat/variant=
++ minecraft:charged_projectiles=
++ minecraft:chicken/variant=
++ minecraft:consumable=
++ minecraft:container=
++ minecraft:container_loot=
++ minecraft:cow/variant=
++ minecraft:custom_data=
++ minecraft:custom_model_data=
++ minecraft:custom_name=
++ minecraft:damage=
++ minecraft:damage_resistant=
++ minecraft:death_protection=
++ minecraft:debug_stick_state=
++ minecraft:dyed_color=
++ minecraft:enchantable=
++ minecraft:enchantment_glint_override=
++ minecraft:enchantments=
++ minecraft:entity_data=
++ minecraft:equippable=
++ minecraft:firework_explosion=
++ minecraft:fireworks=
++ minecraft:food=
++ minecraft:fox/variant=
++ minecraft:frog/variant=
++ minecraft:glider=
++ minecraft:horse/variant=
++ minecraft:instrument=
++ minecraft:intangible_projectile=
++ minecraft:item_model=
++ minecraft:item_name=
++ minecraft:jukebox_playable=
++ minecraft:llama/variant=
++ minecraft:lock=
++ minecraft:lodestone_tracker=
++ minecraft:lore=
++ minecraft:map_color=
++ minecraft:map_decorations=
++ minecraft:map_id=
++ minecraft:max_damage=
++ minecraft:max_stack_size=
++ minecraft:mooshroom/variant=
++ minecraft:note_block_sound=
++ minecraft:ominous_bottle_amplifier=
++ minecraft:painting/variant=
++ minecraft:parrot/variant=
++ minecraft:pig/variant=
++ minecraft:pot_decorations=
++ minecraft:potion_contents=
++ minecraft:potion_duration_scale=
++ minecraft:profile=
++ minecraft:provides_banner_patterns=
++ minecraft:provides_trim_material=
++ minecraft:rabbit/variant=
++ minecraft:rarity=
++ minecraft:recipes=
++ minecraft:repair_cost=
++ minecraft:repairable=
++ minecraft:salmon/size=
++ minecraft:sheep/color=
++ minecraft:shulker/color=
++ minecraft:stored_enchantments=
++ minecraft:suspicious_stew_effects=
++ minecraft:tool=
++ minecraft:tooltip_display=
++ minecraft:tooltip_style=
++ minecraft:trim=
++ minecraft:tropical_fish/base_color=
++ minecraft:tropical_fish/pattern=
++ minecraft:tropical_fish/pattern_color=
++ minecraft:unbreakable=
++ minecraft:use_cooldown=
++ minecraft:use_remainder=
++ minecraft:villager/variant=
++ minecraft:weapon=
++ minecraft:wolf/collar=
++ minecraft:wolf/sound_variant=
++ minecraft:wolf/variant=
++ minecraft:writable_book_content=
++ minecraft:written_book_content=
+? item replace entity @s weapon with stone[damage=1,d
+= 50 1 16 367c8fbb776f52b5
++ !
++ minecraft:block_entity_data=
++ minecraft:bucket_entity_data=
++ minecraft:custom_data=
++ minecraft:custom_model_data=
++ minecraft:damage=
++ minecraft:damage_resistant=
++ minecraft:death_protection=
++ minecraft:debug_stick_state=
++ minecraft:dyed_color=
++ minecraft:entity_data=
++ minecraft:map_decorations=
++ minecraft:max_damage=
++ minecraft:pot_decorations=
++ minecraft:potion_duration_scale=
++ minecraft:tooltip_display=
+? item replace entity @s weapon with stone[damage=1]
+= 0 0 0 cbf29ce484222325
+? item replace entity @s weapon with stone[damage=
+= 0 0 0 cbf29ce484222325
+? give @s minecraft:sto
+= 8 13 15 60a5ffab8be759d9
++ minecraft:stone
++ minecraft:stone_axe
++ minecraft:stone_brick_slab
++ minecraft:stone_brick_stairs
++ minecraft:stone_brick_wall
++ minecraft:stone_bricks
++ minecraft:stone_button
++ minecraft:stone_hoe
++ minecraft:stone_pickaxe
++ minecraft:stone_pressure_plate
++ minecraft:stone_shovel
++ minecraft:stone_slab
++ minecraft:stone_stairs
++ minecraft:stone_sword
++ minecraft:stonecutter
+? give @s mine
+= 8 4 1000 f2efd297963460f4
+? give @s minecraft:stone
+= 23 0 1 dc21051a20a278d9
++ [
+? give @s stone
+= 13 0 1 dc21051a20a278d9
++ [
+? give @s STO
+= 8 3 33 657b114408ca1669
++ minecraft:chiseled_stone_bricks
++ minecraft:cracked_stone_bricks
++ minecraft:end_stone
++ minecraft:end_stone_brick_slab
++ minecraft:end_stone_brick_stairs
++ minecraft:end_stone_brick_wall
++ minecraft:end_stone_bricks
++ minecraft:infested_chiseled_stone_bricks
++ minecraft:infested_cracked_stone_bricks
++ minecraft:infested_mossy_stone_bricks
++ minecraft:infested_stone
++ minecraft:infested_stone_bricks
++ minecraft:mossy_stone_brick_slab
++ minecraft:mossy_stone_brick_stairs
++ minecraft:mossy_stone_brick_wall
++ minecraft:mossy_stone_bricks
++ minecraft:smooth_stone
++ minecraft:smooth_stone_slab
++ minecraft:stone
++ minecraft:stone_axe
++ minecraft:stone_brick_slab
++ minecraft:stone_brick_stairs
++ minecraft:stone_brick_wall
++ minecraft:stone_bricks
++ minecraft:stone_button
++ minecraft:stone_hoe
++ minecraft:stone_pickaxe
++ minecraft:stone_pressure_plate
++ minecraft:stone_shovel
++ minecraft:stone_slab
++ minecraft:stone_stairs
++ minecraft:stone_sword
++ minecraft:stonecutter
+? give @s stone_
+= 8 6 28 33d624b40459771b
++ minecraft:chiseled_stone_bricks
++ minecraft:cracked_stone_bricks
++ minecraft:end_stone_brick_slab
++ minecraft:end_stone_brick_stairs
++ minecraft:end_stone_brick_wall
++ minecraft:end_stone_bricks
++ minecraft:infested_chiseled_stone_bricks
++ minecraft:infested_cracked_stone_bricks
++ minecraft:infested_mossy_stone_bricks
++ minecraft:infested_stone_bricks
++ minecraft:mossy_stone_brick_slab
++ minecraft:mossy_stone_brick_stairs
++ minecraft:mossy_stone_brick_wall
++ minecraft:mossy_stone_bricks
++ minecraft:smooth_stone_slab
++ minecraft:stone_axe
++ minecraft:stone_brick_slab
++ minecraft:stone_brick_stairs
++ minecraft:stone_brick_wall
++ minecraft:stone_bricks
++ minecraft:stone_button
++ minecraft:stone_hoe
++ minecraft:stone_pickaxe
++ minecraft:stone_pressure_plate
++ minecraft:stone_shovel
++ minecraft:stone_slab
++ minecraft:stone_stairs
++ minecraft:stone_sword
+? give @s e_s
+= 0 0 0 cbf29ce484222325
+? give @s stone 
+= 0 0 0 cbf29ce484222325
+? give @s x:
+= 0 0 0 cbf29ce484222325
+? give @s stone[damage=1] 
+= 0 0 0 cbf29ce484222325
+? setblock 0 0 0 oak_stairs
+= 25 0 1 dc21051a20a278d9
++ [
+? setblock 0 0 0 oak_st
+= 15 6 3 9d9701db111ab2e3
++ minecraft:dark_oak_stairs
++ minecraft:oak_stairs
++ minecraft:pale_oak_stairs
+? setblock 0 0 0 stone
+= 0 0 0 cbf29ce484222325
+? setblock 0 0 0 chest
+= 20 0 2 933ab752627f4275
++ [
++ {
+? setblock 0 0 0 stone[
+= 21 0 1 a8282f1a0332953b
++ ]
+? setblock 0 0 0 oak_stairs[f
+= 26 1 1 d625a5d0fad5ea65
++ facing=
+? setblock 0 0 0 oak_stairs[facing
+= 32 0 1 689a0f182c33151b
++ =
+? setblock 0 0 0 oak_stairs[facing=n
+= 33 1 4 78e63aec6d298bf1
++ east
++ north
++ south
++ west
+? setblock 0 0 0 oak_stairs[facing=north
+= 38 0 2 9095da1aed91b7f4
++ ,
++ ]
+? setblock 0 0 0 oak_stairs[facing=north,
+= 39 0 3 54385a5891d2cfd0
++ half=
++ shape=
++ waterlogged=
+? setblock 0 0 0 oak_stairs[facing=north,h
+= 39 1 1 bf45bdea4652a774
++ half=
+? setblock 0 0 0 oak_stairs[facing=north]
+= 0 0 0 cbf29ce484222325
+? setblock 0 0 0 chest[facing=north]
+= 34 0 1 c6f1a51983a2a379
++ {
+? setblock 0 0 0 #
+= 0 0 0 cbf29ce484222325
+? execute if block 0 0 0 #sta
+= 23 4 3 d7a6fffc742bd708
++ #minecraft:stairs
++ #minecraft:standing_signs
++ #minecraft:wooden_stairs
+? execute if block 0 0 0 #minecraft:stairs
+= 40 0 1 dc21051a20a278d9
++ [
+? execute if block 0 0 0 #minecraft:stairs[
+= 41 0 5 92b6ca5b33e6f17a
++ ]
++ facing=
++ half=
++ shape=
++ waterlogged=
+? execute if block 0 0 0 #minecraft:stairs[facing=
+= 48 0 6 1935027d9a191a3c
++ ,
++ ]
++ east
++ north
++ south
++ west
+? execute if block 0 0 0 oak_stairs
+= 33 0 1 dc21051a20a278d9
++ [
+? fill 0 0 0 1 1 1 stone replace 
+= 31 0 1000 63f9ffe83096f5bf
+? fill 0 0 0 1 1 1 stone replace st
+= 31 2 149 f30d5130e73da5ce
+? clone 0 0 0 1 1 1 0 0 0 
+= 24 0 4 5bb25a1376031fcc
++ filtered
++ masked
++ replace
++ strict
+? clone 0 0 0 1 1 1 0 0 0 filtered 
+= 33 0 1000 63f9ffe83096f5bf
+? clone 0 0 0 1 1 1 0 0 0 replace 
+= 32 0 3 4bcd084c5598d059
++ force
++ move
++ normal
+? clone from 
+= 11 0 3 d53a2727ef3d3378
++ minecraft:overworld
++ minecraft:the_end
++ minecraft:the_nether
+? clone from overworld 0 0 0 1 1 1 to 
+= 36 0 3 d53a2727ef3d3378
++ minecraft:overworld
++ minecraft:the_end
++ minecraft:the_nether
+? damage @s 1 mag
+= 12 3 2 5c447b7227e02420
++ minecraft:indirect_magic
++ minecraft:magic
+? damage @s 1 magic 
+= 18 0 2 e80fdc39ab6f3cd5
++ at
++ by
+? damage @s 1 magic at 
+= 21 0 3 c935dd82710aaaa2
++ ~
++ ~ ~
++ ~ ~ ~
+? damage @s 1 magic by @s 
+= 24 0 1 ad7cabde04eaa31a
++ from
+? effect give @s speed 
+= 21 0 1 adf5c31c643795b2
++ infinite
+? effect give @s speed 1 
+= 0 0 0 cbf29ce484222325
+? effect give @s speed 1 1 
+= 25 0 2 0c2f4452ad9c1410
++ false
++ true
+? effect give @s spe
+= 15 3 1 7c736a674a289e6e
++ minecraft:speed
+? enchant @s sharpness 
+= 0 0 0 cbf29ce484222325
+? data get block ~ ~ ~ 
+= 0 0 0 cbf29ce484222325
+? data get entity @s 
+= 0 0 0 cbf29ce484222325
+? data merge storage 
+= 19 0 1 eec69dd11c6d41eb
++ t:s
+? data modify storage t:s v 
+= 26 0 5 428b7563de3b4461
++ append
++ insert
++ merge
++ prepend
++ set
+? data modify storage t:s v set 
+= 30 0 3 752eefbcac0f2a4a
++ from
++ string
++ value
+? data modify storage t:s v set value 
+= 0 0 0 cbf29ce484222325
+? data modify storage t:s v set from 
+= 35 0 3 70d8ebf461f9b385
++ block
++ entity
++ storage
+? data modify storage t:s v set from storage 
+= 43 0 1 eec69dd11c6d41eb
++ t:s
+? data modify storage t:s v set string storage t:s v 
+= 0 0 0 cbf29ce484222325
+? data modify storage t:s v insert 
+= 0 0 0 cbf29ce484222325
+? data modify storage t:s v insert 0 
+= 35 0 3 752eefbcac0f2a4a
++ from
++ string
++ value
+? data remove storage 
+= 20 0 1 eec69dd11c6d41eb
++ t:s
+? data get storage t:s 
+= 0 0 0 cbf29ce484222325
+? gamerule doT
+= 9 3 2 7ec31fa4b6d463ea
++ doTileDrops
++ doTraderSpawning
+? gamerule tile
+= 0 0 0 cbf29ce484222325
+? gamerule doTileDrops 
+= 21 0 2 0c2f4452ad9c1410
++ false
++ true
+? gamerule doTileDrops t
+= 21 1 1 28b1e80775c1478a
++ true
+? gamerule randomTickSpeed 
+= 0 0 0 cbf29ce484222325
+? gamerule randomTickSpeed 5
+= 0 0 0 cbf29ce484222325
+? time set d
+= 9 1 1 acaf2057e40c9c02
++ day
+? time set 5
+= 10 0 3 bc2db07f5890b3b1
++ d
++ s
++ t
+? time set 5d
+= 0 0 0 cbf29ce484222325
+? time set 5 
+= 0 0 0 cbf29ce484222325
+? time add 
+= 0 0 0 cbf29ce484222325
+? time add x
+= 0 0 0 cbf29ce484222325
+? time query 
+= 11 0 3 7aee5bd0dfd5bc7a
++ day
++ daytime
++ gametime
+? weather clear 5
+= 15 0 3 bc2db07f5890b3b1
++ d
++ s
++ t
+? schedule function t:note 
+= 0 0 0 cbf29ce484222325
+? schedule function t:note 5
+= 26 0 3 bc2db07f5890b3b1
++ d
++ s
++ t
+? schedule function t:note 5t 
+= 28 0 2 c5e8d2842890b8c1
++ append
++ replace
+? schedule clear t
+= 0 0 0 cbf29ce484222325
+? xp add @s 
+= 0 0 0 cbf29ce484222325
+? xp add @s 5 l
+= 12 1 1 f3f0696648d952a9
++ levels
+? xp query @s 
+= 12 0 2 af7d18e1176e2be1
++ levels
++ points
+? tag @s add 
+= 0 0 0 cbf29ce484222325
+? tag @s remove a
+= 14 1 1 f4cfa683ea4b8d70
++ aa
+? tag @e remove 
+= 14 0 4 9331d22a96f9d78c
++ aa
++ bb
++ ptag
++ stag
+? tag @e[tag=aa] remove 
+= 22 0 3 8f902f278acd932f
++ aa
++ bb
++ stag
+? tag @s remove x
+= 0 0 0 cbf29ce484222325
+? team join tt 
+= 13 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? team join tt a
+= 13 1 1 248a5860cb5c7c40
++ alice
+? team leave 
+= 11 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? team list 
+= 10 0 1 8ebfd7ef6e3e7eba
++ tt
+? team modify tt nametagVisibility 
+= 33 0 4 b1c197ebaad7294b
++ always
++ hideForOtherTeams
++ hideForOwnTeam
++ never
+? team modify tt friendlyFire 
+= 28 0 2 0c2f4452ad9c1410
++ false
++ true
+? team modify tt prefix 
+= 0 0 0 cbf29ce484222325
+? team modify tt color r
+= 21 1 3 136d4ea09866ec86
++ dark_red
++ red
++ reset
+? team add 
+= 0 0 0 cbf29ce484222325
+? trigger trg 
+= 12 0 2 6152cfbc8c401df2
++ add
++ set
+? trigger t
+= 8 1 1 ef974ba6ce4da14f
++ trg
+? scoreboard players enable 
+= 26 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? scoreboard players enable @s 
+= 0 0 0 cbf29ce484222325
+? scoreboard players enable * 
+= 28 0 1 ef974ba6ce4da14f
++ trg
+? scoreboard players display 
+= 27 0 2 68c1d6d1f3445c6c
++ name
++ numberformat
+? scoreboard players display name 
+= 32 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? scoreboard players display numberformat @s trg 
+= 47 0 3 a4ee3012230cef63
++ blank
++ fixed
++ styled
+? scoreboard players reset 
+= 25 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? scoreboard players reset @
+= 25 1 6 fd1ccb42cf2f85b1
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
+? scoreboard players get @s 
+= 26 0 4 86c94ddf3c022681
++ dd
++ trg
++ zR
++ zS
+? scoreboard players operation @s trg = 
+= 38 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? scoreboard players operation @s trg = @s 
+= 41 0 4 86c94ddf3c022681
++ dd
++ trg
++ zR
++ zS
+? scoreboard players operation @s trg +
+= 36 1 1 738274c0bbd62e1a
++ +=
+? scoreboard objectives add x dum
+= 28 3 1 55873573fd62ea94
++ dummy
+? scoreboard objectives add x minecraft.cus
+= 28 13 76 851ece1b88560f68
++ minecraft.custom:minecraft.animals_bred
++ minecraft.custom:minecraft.aviate_one_cm
++ minecraft.custom:minecraft.bell_ring
++ minecraft.custom:minecraft.boat_one_cm
++ minecraft.custom:minecraft.clean_armor
++ minecraft.custom:minecraft.clean_banner
++ minecraft.custom:minecraft.clean_shulker_box
++ minecraft.custom:minecraft.climb_one_cm
++ minecraft.custom:minecraft.crouch_one_cm
++ minecraft.custom:minecraft.damage_absorbed
++ minecraft.custom:minecraft.damage_blocked_by_shield
++ minecraft.custom:minecraft.damage_dealt
++ minecraft.custom:minecraft.damage_dealt_absorbed
++ minecraft.custom:minecraft.damage_dealt_resisted
++ minecraft.custom:minecraft.damage_resisted
++ minecraft.custom:minecraft.damage_taken
++ minecraft.custom:minecraft.deaths
++ minecraft.custom:minecraft.drop
++ minecraft.custom:minecraft.eat_cake_slice
++ minecraft.custom:minecraft.enchant_item
++ minecraft.custom:minecraft.fall_one_cm
++ minecraft.custom:minecraft.fill_cauldron
++ minecraft.custom:minecraft.fish_caught
++ minecraft.custom:minecraft.fly_one_cm
++ minecraft.custom:minecraft.happy_ghast_one_cm
++ minecraft.custom:minecraft.horse_one_cm
++ minecraft.custom:minecraft.inspect_dispenser
++ minecraft.custom:minecraft.inspect_dropper
++ minecraft.custom:minecraft.inspect_hopper
++ minecraft.custom:minecraft.interact_with_anvil
++ minecraft.custom:minecraft.interact_with_beacon
++ minecraft.custom:minecraft.interact_with_blast_furnace
++ minecraft.custom:minecraft.interact_with_brewingstand
++ minecraft.custom:minecraft.interact_with_campfire
++ minecraft.custom:minecraft.interact_with_cartography_table
++ minecraft.custom:minecraft.interact_with_crafting_table
++ minecraft.custom:minecraft.interact_with_furnace
++ minecraft.custom:minecraft.interact_with_grindstone
++ minecraft.custom:minecraft.interact_with_lectern
++ minecraft.custom:minecraft.interact_with_loom
++ minecraft.custom:minecraft.interact_with_smithing_table
++ minecraft.custom:minecraft.interact_with_smoker
++ minecraft.custom:minecraft.interact_with_stonecutter
++ minecraft.custom:minecraft.jump
++ minecraft.custom:minecraft.leave_game
++ minecraft.custom:minecraft.minecart_one_cm
++ minecraft.custom:minecraft.mob_kills
++ minecraft.custom:minecraft.open_barrel
++ minecraft.custom:minecraft.open_chest
++ minecraft.custom:minecraft.open_enderchest
++ minecraft.custom:minecraft.open_shulker_box
++ minecraft.custom:minecraft.pig_one_cm
++ minecraft.custom:minecraft.play_noteblock
++ minecraft.custom:minecraft.play_record
++ minecraft.custom:minecraft.play_time
++ minecraft.custom:minecraft.player_kills
++ minecraft.custom:minecraft.pot_flower
++ minecraft.custom:minecraft.raid_trigger
++ minecraft.custom:minecraft.raid_win
++ minecraft.custom:minecraft.sleep_in_bed
++ minecraft.custom:minecraft.sneak_time
++ minecraft.custom:minecraft.sprint_one_cm
++ minecraft.custom:minecraft.strider_one_cm
++ minecraft.custom:minecraft.swim_one_cm
++ minecraft.custom:minecraft.talked_to_villager
++ minecraft.custom:minecraft.target_hit
++ minecraft.custom:minecraft.time_since_death
++ minecraft.custom:minecraft.time_since_rest
++ minecraft.custom:minecraft.total_world_time
++ minecraft.custom:minecraft.traded_with_villager
++ minecraft.custom:minecraft.trigger_trapped_chest
++ minecraft.custom:minecraft.tune_noteblock
++ minecraft.custom:minecraft.use_cauldron
++ minecraft.custom:minecraft.walk_on_water_one_cm
++ minecraft.custom:minecraft.walk_one_cm
++ minecraft.custom:minecraft.walk_under_water_one_cm
+? scoreboard objectives add x minecraft.custom:minecraft.ju
+= 28 29 1 8d5cfc38705d192d
++ minecraft.custom:minecraft.jump
+? scoreboard objectives add x teamkill
+= 28 8 16 b646fe38babba0fe
++ teamkill.aqua
++ teamkill.black
++ teamkill.blue
++ teamkill.dark_aqua
++ teamkill.dark_blue
++ teamkill.dark_gray
++ teamkill.dark_green
++ teamkill.dark_purple
++ teamkill.dark_red
++ teamkill.gold
++ teamkill.gray
++ teamkill.green
++ teamkill.light_purple
++ teamkill.red
++ teamkill.white
++ teamkill.yellow
+? scoreboard objectives add x teamkill.r
+= 28 10 1 be6aa6138ce12ee2
++ teamkill.red
+? scoreboard objectives add x dummy
+= 0 0 0 cbf29ce484222325
+? scoreboard objectives add x dummy 
+= 0 0 0 cbf29ce484222325
+? scoreboard objectives add x stone
+= 28 5 194 78a00c8f806a5ec6
+? scoreboard objectives remove 
+= 29 0 4 86c94ddf3c022681
++ dd
++ trg
++ zR
++ zS
+? scoreboard objectives remove z
+= 29 1 2 a7740e27e8f07f86
++ zR
++ zS
+? scoreboard objectives setdisplay side
+= 33 4 17 110c5bb149e8ba1b
++ sidebar
++ sidebar.team.aqua
++ sidebar.team.black
++ sidebar.team.blue
++ sidebar.team.dark_aqua
++ sidebar.team.dark_blue
++ sidebar.team.dark_gray
++ sidebar.team.dark_green
++ sidebar.team.dark_purple
++ sidebar.team.dark_red
++ sidebar.team.gold
++ sidebar.team.gray
++ sidebar.team.green
++ sidebar.team.light_purple
++ sidebar.team.red
++ sidebar.team.white
++ sidebar.team.yellow
+? scoreboard objectives setdisplay sidebar 
+= 41 0 4 86c94ddf3c022681
++ dd
++ trg
++ zR
++ zS
+? scoreboard objectives setdisplay sidebar.team.r
+= 33 14 1 9d5a0f4af2ebc40c
++ sidebar.team.red
+? scoreboard objectives modify trg numberformat 
+= 46 0 3 a4ee3012230cef63
++ blank
++ fixed
++ styled
+? scoreboard objectives modify trg numberformat styled 
+= 0 0 0 cbf29ce484222325
+? scoreboard objectives modify trg rendertype 
+= 44 0 2 b48eb2cf986bfb6c
++ hearts
++ integer
+? scoreboard objectives modify trg displayautoupdate 
+= 51 0 2 0c2f4452ad9c1410
++ false
++ true
+? title @s times 
+= 0 0 0 cbf29ce484222325
+? title @s title 
+= 0 0 0 cbf29ce484222325
+? bossbar add 
+= 0 0 0 cbf29ce484222325
+? bossbar set t:b players 
+= 24 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? bossbar set t:b style 
+= 22 0 5 57fcac8ef06d39d3
++ notched_10
++ notched_12
++ notched_20
++ notched_6
++ progress
+? bossbar set t:b visible 
+= 24 0 2 0c2f4452ad9c1410
++ false
++ true
+? bossbar set b
+= 0 0 0 cbf29ce484222325
+? bossbar set t:b value 
+= 0 0 0 cbf29ce484222325
+? advancement grant @s 
+= 21 0 5 11dce524ff04c838
++ everything
++ from
++ only
++ through
++ until
+? advancement grant @s only root
+= 26 4 7 63e664f9522cf79b
++ minecraft:adventure/root
++ minecraft:end/root
++ minecraft:husbandry/root
++ minecraft:nether/root
++ minecraft:recipes/building_blocks/muddy_mangrove_roots
++ minecraft:recipes/root
++ minecraft:story/root
+? advancement grant @s only story/r
+= 26 7 1 42f8e0039bd4a877
++ minecraft:story/root
+? advancement grant @s only minecraft:story/root c
+= 47 1 1 edf82ba9512a9527
++ crafting_table
+? advancement grant @s only minecraft:story/root x
+= 0 0 0 cbf29ce484222325
+? advancement grant @s only nope 
+= 0 0 0 cbf29ce484222325
+? advancement revoke @s from story/ro
+= 27 8 1 42f8e0039bd4a877
++ minecraft:story/root
+? recipe give @s stic
+= 15 4 5 b27b145abbeccabb
++ minecraft:carrot_on_a_stick
++ minecraft:stick
++ minecraft:stick_from_bamboo_item
++ minecraft:sticky_piston
++ minecraft:warped_fungus_on_a_stick
+? recipe take @s 
+= 15 0 1000 b8075bda67ba1883
+? locate structure vil
+= 17 3 5 d1e10867c346b008
++ minecraft:village_desert
++ minecraft:village_plains
++ minecraft:village_savanna
++ minecraft:village_snowy
++ minecraft:village_taiga
+? locate structure #
+= 17 1 20 cd1fffb8088388a9
++ #minecraft:cats_spawn_as_black
++ #minecraft:cats_spawn_in
++ #minecraft:dolphin_located
++ #minecraft:eye_of_ender_located
++ #minecraft:mineshaft
++ #minecraft:ocean_ruin
++ #minecraft:on_desert_village_maps
++ #minecraft:on_jungle_explorer_maps
++ #minecraft:on_ocean_explorer_maps
++ #minecraft:on_plains_village_maps
++ #minecraft:on_savanna_village_maps
++ #minecraft:on_snowy_village_maps
++ #minecraft:on_swamp_explorer_maps
++ #minecraft:on_taiga_village_maps
++ #minecraft:on_treasure_maps
++ #minecraft:on_trial_chambers_maps
++ #minecraft:on_woodland_explorer_maps
++ #minecraft:ruined_portal
++ #minecraft:shipwreck
++ #minecraft:village
+? locate structure 
+= 17 0 54 ef296b55c96c9b7c
++ #minecraft:cats_spawn_as_black
++ #minecraft:cats_spawn_in
++ #minecraft:dolphin_located
++ #minecraft:eye_of_ender_located
++ #minecraft:mineshaft
++ #minecraft:ocean_ruin
++ #minecraft:on_desert_village_maps
++ #minecraft:on_jungle_explorer_maps
++ #minecraft:on_ocean_explorer_maps
++ #minecraft:on_plains_village_maps
++ #minecraft:on_savanna_village_maps
++ #minecraft:on_snowy_village_maps
++ #minecraft:on_swamp_explorer_maps
++ #minecraft:on_taiga_village_maps
++ #minecraft:on_treasure_maps
++ #minecraft:on_trial_chambers_maps
++ #minecraft:on_woodland_explorer_maps
++ #minecraft:ruined_portal
++ #minecraft:shipwreck
++ #minecraft:village
++ minecraft:ancient_city
++ minecraft:bastion_remnant
++ minecraft:buried_treasure
++ minecraft:desert_pyramid
++ minecraft:end_city
++ minecraft:fortress
++ minecraft:igloo
++ minecraft:jungle_pyramid
++ minecraft:mansion
++ minecraft:mineshaft
++ minecraft:mineshaft_mesa
++ minecraft:monument
++ minecraft:nether_fossil
++ minecraft:ocean_ruin_cold
++ minecraft:ocean_ruin_warm
++ minecraft:pillager_outpost
++ minecraft:ruined_portal
++ minecraft:ruined_portal_desert
++ minecraft:ruined_portal_jungle
++ minecraft:ruined_portal_mountain
++ minecraft:ruined_portal_nether
++ minecraft:ruined_portal_ocean
++ minecraft:ruined_portal_swamp
++ minecraft:shipwreck
++ minecraft:shipwreck_beached
++ minecraft:stronghold
++ minecraft:swamp_hut
++ minecraft:trail_ruins
++ minecraft:trial_chambers
++ minecraft:village_desert
++ minecraft:village_plains
++ minecraft:village_savanna
++ minecraft:village_snowy
++ minecraft:village_taiga
+? locate poi 
+= 11 0 24 2e7866bdbc72ec0a
++ #minecraft:acquirable_job_site
++ #minecraft:bee_home
++ #minecraft:village
++ minecraft:armorer
++ minecraft:bee_nest
++ minecraft:beehive
++ minecraft:butcher
++ minecraft:cartographer
++ minecraft:cleric
++ minecraft:farmer
++ minecraft:fisherman
++ minecraft:fletcher
++ minecraft:home
++ minecraft:leatherworker
++ minecraft:librarian
++ minecraft:lightning_rod
++ minecraft:lodestone
++ minecraft:mason
++ minecraft:meeting
++ minecraft:nether_portal
++ minecraft:shepherd
++ minecraft:test_instance
++ minecraft:toolsmith
++ minecraft:weaponsmith
+? locate poi #
+= 11 1 3 b7295f76c7561415
++ #minecraft:acquirable_job_site
++ #minecraft:bee_home
++ #minecraft:village
+? locate biome #
+= 13 1 72 51aea9c9322331be
++ #minecraft:allows_surface_slime_spawns
++ #minecraft:allows_tropical_fish_spawns_at_any_height
++ #minecraft:has_closer_water_fog
++ #minecraft:has_structure/ancient_city
++ #minecraft:has_structure/bastion_remnant
++ #minecraft:has_structure/buried_treasure
++ #minecraft:has_structure/desert_pyramid
++ #minecraft:has_structure/end_city
++ #minecraft:has_structure/igloo
++ #minecraft:has_structure/jungle_temple
++ #minecraft:has_structure/mineshaft
++ #minecraft:has_structure/mineshaft_mesa
++ #minecraft:has_structure/nether_fortress
++ #minecraft:has_structure/nether_fossil
++ #minecraft:has_structure/ocean_monument
++ #minecraft:has_structure/ocean_ruin_cold
++ #minecraft:has_structure/ocean_ruin_warm
++ #minecraft:has_structure/pillager_outpost
++ #minecraft:has_structure/ruined_portal_desert
++ #minecraft:has_structure/ruined_portal_jungle
++ #minecraft:has_structure/ruined_portal_mountain
++ #minecraft:has_structure/ruined_portal_nether
++ #minecraft:has_structure/ruined_portal_ocean
++ #minecraft:has_structure/ruined_portal_standard
++ #minecraft:has_structure/ruined_portal_swamp
++ #minecraft:has_structure/shipwreck
++ #minecraft:has_structure/shipwreck_beached
++ #minecraft:has_structure/stronghold
++ #minecraft:has_structure/swamp_hut
++ #minecraft:has_structure/trail_ruins
++ #minecraft:has_structure/trial_chambers
++ #minecraft:has_structure/village_desert
++ #minecraft:has_structure/village_plains
++ #minecraft:has_structure/village_savanna
++ #minecraft:has_structure/village_snowy
++ #minecraft:has_structure/village_taiga
++ #minecraft:has_structure/woodland_mansion
++ #minecraft:increased_fire_burnout
++ #minecraft:is_badlands
++ #minecraft:is_beach
++ #minecraft:is_deep_ocean
++ #minecraft:is_end
++ #minecraft:is_forest
++ #minecraft:is_hill
++ #minecraft:is_jungle
++ #minecraft:is_mountain
++ #minecraft:is_nether
++ #minecraft:is_ocean
++ #minecraft:is_overworld
++ #minecraft:is_river
++ #minecraft:is_savanna
++ #minecraft:is_taiga
++ #minecraft:mineshaft_blocking
++ #minecraft:more_frequent_drowned_spawns
++ #minecraft:plays_underwater_music
++ #minecraft:polar_bears_spawn_on_alternate_blocks
++ #minecraft:produces_corals_from_bonemeal
++ #minecraft:reduce_water_ambient_spawns
++ #minecraft:required_ocean_monument_surrounding
++ #minecraft:snow_golem_melts
++ #minecraft:spawns_cold_variant_farm_animals
++ #minecraft:spawns_cold_variant_frogs
++ #minecraft:spawns_gold_rabbits
++ #minecraft:spawns_snow_foxes
++ #minecraft:spawns_warm_variant_farm_animals
++ #minecraft:spawns_warm_variant_frogs
++ #minecraft:spawns_white_rabbits
++ #minecraft:stronghold_biased_to
++ #minecraft:water_on_map_outlines
++ #minecraft:without_patrol_spawns
++ #minecraft:without_wandering_trader_spawns
++ #minecraft:without_zombie_sieges
+? locate biome des
+= 13 3 1 83ab8eff50b05ae0
++ minecraft:desert
+? execute if biome 0 0 0 des
+= 23 3 1 83ab8eff50b05ae0
++ minecraft:desert
+? fillbiome 0 0 0 1 1 1 plains 
+= 29 0 1 5d06f2984daddfdc
++ replace
+? fillbiome 0 0 0 1 1 1 plains replace #ov
+= 37 3 1 5fe128cc4d460aa3
++ #minecraft:is_overworld
+? loot give @s kill 
+= 18 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? loot give @s mine 0 0 0 
+= 24 0 1000 d29deaa3fb7dc290
+? loot give @s mine 0 0 0 main
+= 24 4 1 b396e45b83e49dae
++ mainhand
+? loot give @s fish minecraft:gameplay/fishing 0 0 0 
+= 51 0 1000 d29deaa3fb7dc290
+? loot give @s loot village_p
+= 18 9 1 f12d36a397b8ad78
++ minecraft:chests/village/village_plains_house
+? loot spawn 0 0 0 
+= 17 0 4 6298065059127ad2
++ fish
++ kill
++ loot
++ mine
+? loot insert 0 0 0 
+= 18 0 4 6298065059127ad2
++ fish
++ kill
++ loot
++ mine
+? loot replace entity @s 
+= 23 0 156 dda793878f7f36ad
+? place template 
+= 15 0 1000 7f9f38b7a93acba6
+? place template minecraft:igloo
+= 15 15 3 79ff00850a3a546d
++ minecraft:igloo/bottom
++ minecraft:igloo/middle
++ minecraft:igloo/top
+? place template minecraft:igloo/top 0 0 0 
+= 41 0 4 d9c5f02c6af624a2
++ 180
++ clockwise_90
++ counterclockwise_90
++ none
+? place template minecraft:igloo/top 0 0 0 none 
+= 46 0 3 995d89bfe72675af
++ front_back
++ left_right
++ none
+? place structure ig
+= 16 2 1 a889902eab16148f
++ minecraft:igloo
+? place jigsaw igl
+= 0 0 0 cbf29ce484222325
+? place jigsaw minecraft:igloo/x 
+= 0 0 0 cbf29ce484222325
+? place feature oa
+= 14 2 19 8048cb7efc730922
++ minecraft:dark_oak
++ minecraft:dark_oak_leaf_litter
++ minecraft:fallen_oak_tree
++ minecraft:fancy_oak
++ minecraft:fancy_oak_bees
++ minecraft:fancy_oak_bees_0002_leaf_litter
++ minecraft:fancy_oak_bees_002
++ minecraft:fancy_oak_bees_005
++ minecraft:fancy_oak_leaf_litter
++ minecraft:oak
++ minecraft:oak_bees_0002_leaf_litter
++ minecraft:oak_bees_002
++ minecraft:oak_bees_005
++ minecraft:oak_leaf_litter
++ minecraft:pale_oak
++ minecraft:pale_oak_bonemeal
++ minecraft:pale_oak_creaking
++ minecraft:swamp_oak
++ minecraft:trees_birch_and_oak_leaf_litter
+? summon pig 
+= 11 0 3 c935dd82710aaaa2
++ ~
++ ~ ~
++ ~ ~ ~
+? summon pig ~ ~ ~ 
+= 0 0 0 cbf29ce484222325
+? particle dus
+= 9 3 5 849bc0edef3bc584
++ minecraft:dust
++ minecraft:dust_color_transition
++ minecraft:dust_pillar
++ minecraft:dust_plume
++ minecraft:falling_dust
+? particle dust
+= 9 4 5 849bc0edef3bc584
++ minecraft:dust
++ minecraft:dust_color_transition
++ minecraft:dust_pillar
++ minecraft:dust_plume
++ minecraft:falling_dust
+? particle dust{
+= 0 0 0 cbf29ce484222325
+? particle block{
+= 0 0 0 cbf29ce484222325
+? particle flame 
+= 15 0 3 c935dd82710aaaa2
++ ~
++ ~ ~
++ ~ ~ ~
+? particle flame ~ ~ ~ 0 0 0 0 1 
+= 31 0 2 1d67aecd125e9743
++ force
++ normal
+? playsound anvil
+= 10 5 8 8426810e6168a5e9
++ minecraft:block.anvil.break
++ minecraft:block.anvil.destroy
++ minecraft:block.anvil.fall
++ minecraft:block.anvil.hit
++ minecraft:block.anvil.land
++ minecraft:block.anvil.place
++ minecraft:block.anvil.step
++ minecraft:block.anvil.use
+? playsound block.anvil
+= 10 11 8 8426810e6168a5e9
++ minecraft:block.anvil.break
++ minecraft:block.anvil.destroy
++ minecraft:block.anvil.fall
++ minecraft:block.anvil.hit
++ minecraft:block.anvil.land
++ minecraft:block.anvil.place
++ minecraft:block.anvil.step
++ minecraft:block.anvil.use
+? playsound minecraft:block.anvil.la
+= 10 24 1 94a5312da61f6c39
++ minecraft:block.anvil.land
+? playsound block.anvil.land 
+= 27 0 11 fa818818aa8520ab
++ ambient
++ block
++ hostile
++ master
++ music
++ neutral
++ player
++ record
++ ui
++ voice
++ weather
+? playsound block.anvil.land mas
+= 27 3 1 4fc25f63677b9b0c
++ master
+? playsound block.anvil.land master 
+= 34 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? playsound block.anvil.land master @s 
+= 37 0 3 c935dd82710aaaa2
++ ~
++ ~ ~
++ ~ ~ ~
+? stopsound @s master bell
+= 20 4 4 ca7415870bc5220b
++ minecraft:block.bell.resonate
++ minecraft:block.bell.use
++ minecraft:block.note_block.bell
++ minecraft:block.note_block.cow_bell
+? random value 1..2 circuit:
+= 18 8 1 9aaf2436fd1030b6
++ circuit:q
+? random value 1..2 q
+= 0 0 0 cbf29ce484222325
+? random value 
+= 0 0 0 cbf29ce484222325
+? random roll 1..2 
+= 17 0 1 9aaf2436fd1030b6
++ circuit:q
+? random reset 
+= 13 0 2 8171d13ad9f4f7ef
++ *
++ circuit:q
+? random reset * 
+= 0 0 0 cbf29ce484222325
+? ride @s mount 
+= 14 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? rotate @s 
+= 10 0 1 b46d3f844dc35768
++ facing
+? rotate @s facing 
+= 17 0 4 78086f12996f65ae
++ entity
++ ~
++ ~ ~
++ ~ ~ ~
+? rotate @s 0
+= 0 0 0 cbf29ce484222325
+? execute facing entity @s 
+= 25 0 2 a1e0836c16b15c73
++ eyes
++ feet
+? execute anchored e
+= 17 1 1 fb04c03d20596324
++ eyes
+? execute align x
+= 0 0 0 cbf29ce484222325
+? execute if score alice trg matches 
+= 0 0 0 cbf29ce484222325
+? execute if score alice trg = 
+= 29 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? execute if score 
+= 17 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? execute unless 
+= 15 0 11 b148462ecbdbefee
++ biome
++ block
++ blocks
++ data
++ dimension
++ entity
++ function
++ items
++ loaded
++ predicate
++ score
+? execute store 
+= 14 0 2 495030d1a882f2f9
++ result
++ success
+? execute as @s if entity @s run gamemode 
+= 40 0 4 d6aacf4fc802012d
++ adventure
++ creative
++ spectator
++ survival
+? execute as @s run execute as @s run tag 
+= 40 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? execute as nobody run gamemode 
+= 31 0 4 d6aacf4fc802012d
++ adventure
++ creative
++ spectator
++ survival
+? execute as  run
+= 0 0 0 cbf29ce484222325
+? execute  as
+= 0 0 0 cbf29ce484222325
+? gamemode  
+= 0 0 0 cbf29ce484222325
+? gamemode c alice
+= 0 0 0 cbf29ce484222325
+?  gamemode 
+= 0 0 0 cbf29ce484222325
+? //gamemode 
+= 0 0 0 cbf29ce484222325
+? gamemode CR
+= 9 2 1 7da6dee5ec1f353b
++ creative
+? gamemode survival a
+= 18 1 1 248a5860cb5c7c40
++ alice
+? gamemode survival "
+= 0 0 0 cbf29ce484222325
+? gamemode survival "al
+= 0 0 0 cbf29ce484222325
+? kill @e[type=minecraft:pi
+= 13 12 4 2112f040821ca7ba
++ minecraft:pig
++ minecraft:piglin
++ minecraft:piglin_brute
++ minecraft:pillager
+? kill @e[type=!pig,
+= 18 0 21 7860abe8738a9723
++ advancements= [argument.entity.options.advancements.description]
++ distance= [argument.entity.options.distance.description]
++ dx= [argument.entity.options.dx.description]
++ dy= [argument.entity.options.dy.description]
++ dz= [argument.entity.options.dz.description]
++ gamemode= [argument.entity.options.gamemode.description]
++ level= [argument.entity.options.level.description]
++ limit= [argument.entity.options.limit.description]
++ name= [argument.entity.options.name.description]
++ nbt= [argument.entity.options.nbt.description]
++ predicate= [argument.entity.options.predicate.description]
++ scores= [argument.entity.options.scores.description]
++ sort= [argument.entity.options.sort.description]
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ type= [argument.entity.options.type.description]
++ x= [argument.entity.options.x.description]
++ x_rotation= [argument.entity.options.x_rotation.description]
++ y= [argument.entity.options.y.description]
++ y_rotation= [argument.entity.options.y_rotation.description]
++ z= [argument.entity.options.z.description]
+? kill @e[type=!pig,type=
+= 23 0 190 77f22f306ea13bc5
+? kill @e[type=#ra
+= 16 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[type=#minecraft:ra
+= 26 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[type=pig
+= 16 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[type=pig 
+= 17 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[ 
+= 9 0 21 7860abe8738a9723
++ advancements= [argument.entity.options.advancements.description]
++ distance= [argument.entity.options.distance.description]
++ dx= [argument.entity.options.dx.description]
++ dy= [argument.entity.options.dy.description]
++ dz= [argument.entity.options.dz.description]
++ gamemode= [argument.entity.options.gamemode.description]
++ level= [argument.entity.options.level.description]
++ limit= [argument.entity.options.limit.description]
++ name= [argument.entity.options.name.description]
++ nbt= [argument.entity.options.nbt.description]
++ predicate= [argument.entity.options.predicate.description]
++ scores= [argument.entity.options.scores.description]
++ sort= [argument.entity.options.sort.description]
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ type= [argument.entity.options.type.description]
++ x= [argument.entity.options.x.description]
++ x_rotation= [argument.entity.options.x_rotation.description]
++ y= [argument.entity.options.y.description]
++ y_rotation= [argument.entity.options.y_rotation.description]
++ z= [argument.entity.options.z.description]
+? kill @e[type = 
+= 15 0 380 2a9341d80d98b7ad
+? kill @e[type=pig, 
+= 18 0 20 cd11566caa237427
++ advancements= [argument.entity.options.advancements.description]
++ distance= [argument.entity.options.distance.description]
++ dx= [argument.entity.options.dx.description]
++ dy= [argument.entity.options.dy.description]
++ dz= [argument.entity.options.dz.description]
++ gamemode= [argument.entity.options.gamemode.description]
++ level= [argument.entity.options.level.description]
++ limit= [argument.entity.options.limit.description]
++ name= [argument.entity.options.name.description]
++ nbt= [argument.entity.options.nbt.description]
++ predicate= [argument.entity.options.predicate.description]
++ scores= [argument.entity.options.scores.description]
++ sort= [argument.entity.options.sort.description]
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ x= [argument.entity.options.x.description]
++ x_rotation= [argument.entity.options.x_rotation.description]
++ y= [argument.entity.options.y.description]
++ y_rotation= [argument.entity.options.y_rotation.description]
++ z= [argument.entity.options.z.description]
+? kill @e[sort=n
+= 13 1 1 12dd0a99829d99ce
++ nearest
+? kill @e[sort=nearest
+= 20 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[sort=nearest]
+= 0 0 0 cbf29ce484222325
+? kill @e[gamemode=creative
+= 25 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[gamemode=creative,
+= 26 0 20 543921f76d91b6ff
++ advancements= [argument.entity.options.advancements.description]
++ distance= [argument.entity.options.distance.description]
++ dx= [argument.entity.options.dx.description]
++ dy= [argument.entity.options.dy.description]
++ dz= [argument.entity.options.dz.description]
++ level= [argument.entity.options.level.description]
++ limit= [argument.entity.options.limit.description]
++ name= [argument.entity.options.name.description]
++ nbt= [argument.entity.options.nbt.description]
++ predicate= [argument.entity.options.predicate.description]
++ scores= [argument.entity.options.scores.description]
++ sort= [argument.entity.options.sort.description]
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ type= [argument.entity.options.type.description]
++ x= [argument.entity.options.x.description]
++ x_rotation= [argument.entity.options.x_rotation.description]
++ y= [argument.entity.options.y.description]
++ y_rotation= [argument.entity.options.y_rotation.description]
++ z= [argument.entity.options.z.description]
+? kill @e[gamemode=!creative,
+= 27 0 21 7860abe8738a9723
++ advancements= [argument.entity.options.advancements.description]
++ distance= [argument.entity.options.distance.description]
++ dx= [argument.entity.options.dx.description]
++ dy= [argument.entity.options.dy.description]
++ dz= [argument.entity.options.dz.description]
++ gamemode= [argument.entity.options.gamemode.description]
++ level= [argument.entity.options.level.description]
++ limit= [argument.entity.options.limit.description]
++ name= [argument.entity.options.name.description]
++ nbt= [argument.entity.options.nbt.description]
++ predicate= [argument.entity.options.predicate.description]
++ scores= [argument.entity.options.scores.description]
++ sort= [argument.entity.options.sort.description]
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ type= [argument.entity.options.type.description]
++ x= [argument.entity.options.x.description]
++ x_rotation= [argument.entity.options.x_rotation.description]
++ y= [argument.entity.options.y.description]
++ y_rotation= [argument.entity.options.y_rotation.description]
++ z= [argument.entity.options.z.description]
+? kill @e[team=t
+= 14 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[team=!
+= 14 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[team=!t
+= 15 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[team=tt
+= 15 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[tag=a
+= 13 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[scores={trg
+= 0 0 0 cbf29ce484222325
+? kill @e[scores={trg=
+= 0 0 0 cbf29ce484222325
+? kill @e[advancements={
+= 0 0 0 cbf29ce484222325
+? kill @e[distance=1
+= 18 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[distance=1..
+= 20 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[x=1
+= 11 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[limit=
+= 0 0 0 cbf29ce484222325
+? kill @e[limit=1
+= 15 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[name="a
+= 0 0 0 cbf29ce484222325
+? kill @e[name="a"
+= 16 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[nbt={
+= 0 0 0 cbf29ce484222325
+? kill @e[nbt={}
+= 14 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[predicate=t
+= 19 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @x
+= 5 2 6 fd1ccb42cf2f85b1
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
+? kill @s[
+= 8 0 19 9625d7ffdbd1c2ed
++ advancements= [argument.entity.options.advancements.description]
++ distance= [argument.entity.options.distance.description]
++ dx= [argument.entity.options.dx.description]
++ dy= [argument.entity.options.dy.description]
++ dz= [argument.entity.options.dz.description]
++ gamemode= [argument.entity.options.gamemode.description]
++ level= [argument.entity.options.level.description]
++ name= [argument.entity.options.name.description]
++ nbt= [argument.entity.options.nbt.description]
++ predicate= [argument.entity.options.predicate.description]
++ scores= [argument.entity.options.scores.description]
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ type= [argument.entity.options.type.description]
++ x= [argument.entity.options.x.description]
++ x_rotation= [argument.entity.options.x_rotation.description]
++ y= [argument.entity.options.y.description]
++ y_rotation= [argument.entity.options.y_rotation.description]
++ z= [argument.entity.options.z.description]
+? kill @p[
+= 8 0 20 cd11566caa237427
++ advancements= [argument.entity.options.advancements.description]
++ distance= [argument.entity.options.distance.description]
++ dx= [argument.entity.options.dx.description]
++ dy= [argument.entity.options.dy.description]
++ dz= [argument.entity.options.dz.description]
++ gamemode= [argument.entity.options.gamemode.description]
++ level= [argument.entity.options.level.description]
++ limit= [argument.entity.options.limit.description]
++ name= [argument.entity.options.name.description]
++ nbt= [argument.entity.options.nbt.description]
++ predicate= [argument.entity.options.predicate.description]
++ scores= [argument.entity.options.scores.description]
++ sort= [argument.entity.options.sort.description]
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ x= [argument.entity.options.x.description]
++ x_rotation= [argument.entity.options.x_rotation.description]
++ y= [argument.entity.options.y.description]
++ y_rotation= [argument.entity.options.y_rotation.description]
++ z= [argument.entity.options.z.description]
+? kill @n[
+= 8 0 21 7860abe8738a9723
++ advancements= [argument.entity.options.advancements.description]
++ distance= [argument.entity.options.distance.description]
++ dx= [argument.entity.options.dx.description]
++ dy= [argument.entity.options.dy.description]
++ dz= [argument.entity.options.dz.description]
++ gamemode= [argument.entity.options.gamemode.description]
++ level= [argument.entity.options.level.description]
++ limit= [argument.entity.options.limit.description]
++ name= [argument.entity.options.name.description]
++ nbt= [argument.entity.options.nbt.description]
++ predicate= [argument.entity.options.predicate.description]
++ scores= [argument.entity.options.scores.description]
++ sort= [argument.entity.options.sort.description]
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ type= [argument.entity.options.type.description]
++ x= [argument.entity.options.x.description]
++ x_rotation= [argument.entity.options.x_rotation.description]
++ y= [argument.entity.options.y.description]
++ y_rotation= [argument.entity.options.y_rotation.description]
++ z= [argument.entity.options.z.description]
+? kill @r[
+= 8 0 20 cd11566caa237427
++ advancements= [argument.entity.options.advancements.description]
++ distance= [argument.entity.options.distance.description]
++ dx= [argument.entity.options.dx.description]
++ dy= [argument.entity.options.dy.description]
++ dz= [argument.entity.options.dz.description]
++ gamemode= [argument.entity.options.gamemode.description]
++ level= [argument.entity.options.level.description]
++ limit= [argument.entity.options.limit.description]
++ name= [argument.entity.options.name.description]
++ nbt= [argument.entity.options.nbt.description]
++ predicate= [argument.entity.options.predicate.description]
++ scores= [argument.entity.options.scores.description]
++ sort= [argument.entity.options.sort.description]
++ tag= [argument.entity.options.tag.description]
++ team= [argument.entity.options.team.description]
++ x= [argument.entity.options.x.description]
++ x_rotation= [argument.entity.options.x_rotation.description]
++ y= [argument.entity.options.y.description]
++ y_rotation= [argument.entity.options.y_rotation.description]
++ z= [argument.entity.options.z.description]
+? kill @a[s
+= 8 1 2 e2ed24951a6a1461
++ scores= [argument.entity.options.scores.description]
++ sort= [argument.entity.options.sort.description]
+? kill @e[nope=
+= 0 0 0 cbf29ce484222325
+? kill 0
+= 0 0 0 cbf29ce484222325
+? whitelist add 
+= 14 0 1 248a5860cb5c7c40
++ alice
+? whitelist remove 
+= 17 0 1 7612861944224577
++ Bob
+? op a
+= 0 0 0 cbf29ce484222325
+? op 
+= 0 0 0 cbf29ce484222325
+? deop o
+= 5 1 4 d41dddb5316304a1
++ op1
++ op2
++ op3
++ op4
+? pardon 
+= 7 0 1 08c8903170b01ff7
++ zed
+? pardon z
+= 7 1 1 08c8903170b01ff7
++ zed
+? pardon-ip 
+= 10 0 1 a94f9cbea83e8d66
++ 9.9.9.9
+? pardon-ip 9
+= 10 1 1 a94f9cbea83e8d66
++ 9.9.9.9
+? ban-ip 
+= 0 0 0 cbf29ce484222325
+? kick 
+= 5 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? banlist 
+= 8 0 2 fe7a1597f9c7eb4b
++ ips
++ players
+? difficulty h
+= 11 1 1 cf557be10aeba4df
++ hard
+? defaultgamemode s
+= 16 1 2 c19a2e46df35ba9c
++ spectator
++ survival
+? datapack disable 
+= 17 0 2 35ec1159c424cf9e
++ "file/tpack"
++ vanilla
+? help gam
+= 0 0 0 cbf29ce484222325
+? return 
+= 7 0 2 b41617435d70304c
++ fail
++ run
+? return run g
+= 11 1 3 eb0a7e3ea2b2c22e
++ gamemode
++ gamerule
++ give
+? tick step 
+= 10 0 3 ee2069db8d53870b
++ 1s
++ 1t
++ stop
+? tick step 5
+= 0 0 0 cbf29ce484222325
+? tick sprint 
+= 12 0 4 54a822ce7e2895a2
++ 1d
++ 3d
++ 60s
++ stop
+? setworldspawn ~ ~ ~ 
+= 0 0 0 cbf29ce484222325
+? spawnpoint @s 
+= 14 0 3 c935dd82710aaaa2
++ ~
++ ~ ~
++ ~ ~ ~
+? spawnpoint @s ~ ~ ~ 
+= 0 0 0 cbf29ce484222325
+? spectate @s 
+= 12 0 7 08adf33ba3800124
++ @a [argument.entity.selector.allPlayers]
++ @e [argument.entity.selector.allEntities]
++ @n [argument.entity.selector.nearestEntity]
++ @p [argument.entity.selector.nearestPlayer]
++ @r [argument.entity.selector.randomPlayer]
++ @s [argument.entity.selector.self]
++ alice
+? attribute @s armor 
+= 19 0 3 a4e11aae9ef05fe0
++ base
++ get
++ modifier
+? attribute @s armor base 
+= 24 0 3 b1b4a768c671933b
++ get
++ reset
++ set
+? attribute @s armor modifier 
+= 28 0 3 94af406dc8c886f2
++ add
++ remove
++ value
+? attribute @s armor modifier add 
+= 0 0 0 cbf29ce484222325
+? attribute @s armor modifier remove 
+= 0 0 0 cbf29ce484222325
+? attribute @s armor modifier value get 
+= 0 0 0 cbf29ce484222325
+? attribute @s minecraft:gen
+= 0 0 0 cbf29ce484222325
+? tellraw @s 
+= 0 0 0 cbf29ce484222325
+? tellraw @s {
+= 12 0 3 15bd25b3eab5e4d0
++ "
++ '
++ }
+? function t:note 
+= 16 0 1 f28280a2c94be6de
++ with
+? function t:note with 
+= 21 0 3 70d8ebf461f9b385
++ block
++ entity
++ storage
+? function t:note with storage 
+= 29 0 1 eec69dd11c6d41eb
++ t:s
+? function t:n
+= 9 3 2 b0d2b6075cb296bb
++ t:nest
++ t:note
+? function #t
+= 9 2 1 42dbb33c766e1cfb
++ #t:tag
+? function no
+= 0 0 0 cbf29ce484222325
+? version
+= 0 0 0 cbf29ce484222325
+? /gamemode 
+= 10 0 4 d6aacf4fc802012d
++ adventure
++ creative
++ spectator
++ survival
+? /give @s sto
+= 9 3 33 657b114408ca1669
++ minecraft:chiseled_stone_bricks
++ minecraft:cracked_stone_bricks
++ minecraft:end_stone
++ minecraft:end_stone_brick_slab
++ minecraft:end_stone_brick_stairs
++ minecraft:end_stone_brick_wall
++ minecraft:end_stone_bricks
++ minecraft:infested_chiseled_stone_bricks
++ minecraft:infested_cracked_stone_bricks
++ minecraft:infested_mossy_stone_bricks
++ minecraft:infested_stone
++ minecraft:infested_stone_bricks
++ minecraft:mossy_stone_brick_slab
++ minecraft:mossy_stone_brick_stairs
++ minecraft:mossy_stone_brick_wall
++ minecraft:mossy_stone_bricks
++ minecraft:smooth_stone
++ minecraft:smooth_stone_slab
++ minecraft:stone
++ minecraft:stone_axe
++ minecraft:stone_brick_slab
++ minecraft:stone_brick_stairs
++ minecraft:stone_brick_wall
++ minecraft:stone_bricks
++ minecraft:stone_button
++ minecraft:stone_hoe
++ minecraft:stone_pickaxe
++ minecraft:stone_pressure_plate
++ minecraft:stone_shovel
++ minecraft:stone_slab
++ minecraft:stone_stairs
++ minecraft:stone_sword
++ minecraft:stonecutter
+? /
+= 1 0 87 5c1fe1bd8335508e
++ advancement
++ attribute
++ ban
++ ban-ip
++ banlist
++ bossbar
++ clear
++ clone
++ damage
++ data
++ datapack
++ debug
++ defaultgamemode
++ deop
++ dialog
++ difficulty
++ effect
++ enchant
++ execute
++ experience
++ fill
++ fillbiome
++ forceload
++ function
++ gamemode
++ gamerule
++ give
++ help
++ item
++ jfr
++ kick
++ kill
++ list
++ locate
++ loot
++ me
++ msg
++ op
++ pardon
++ pardon-ip
++ particle
++ perf
++ place
++ playsound
++ random
++ recipe
++ reload
++ return
++ ride
++ rotate
++ save-all
++ save-off
++ save-on
++ say
++ schedule
++ scoreboard
++ seed
++ setblock
++ setidletimeout
++ setworldspawn
++ spawnpoint
++ spectate
++ spreadplayers
++ stop
++ stopsound
++ summon
++ tag
++ team
++ teammsg
++ teleport
++ tell
++ tellraw
++ test
++ tick
++ time
++ title
++ tm
++ tp
++ transfer
++ trigger
++ version
++ w
++ waypoint
++ weather
++ whitelist
++ worldborder
++ xp
+! new world
+? setblock 0 0 0 oak_log{
+= 0 0 0 cbf29ce484222325
+? summon pig ~ ~ ~ {
+= 0 0 0 cbf29ce484222325
+? summon pig ~ ~ ~ {NoAI
+= 0 0 0 cbf29ce484222325
+? summon pig ~ ~ ~ {NoAI:
+= 0 0 0 cbf29ce484222325
+? summon pig ~ ~ ~ {NoAI:1
+= 0 0 0 cbf29ce484222325
+? summon pig ~ ~ ~ {NoAI:1b,
+= 0 0 0 cbf29ce484222325
+? summon pig ~ ~ ~ {NoAI:1b}
+= 0 0 0 cbf29ce484222325
+? data modify storage t:s v set value [
+= 37 0 4 9288b91529b91127
++ ]
++ B
++ I
++ L
+? data modify storage t:s v set value [1
+= 38 0 19 8b29fd232c8d72e7
++ ,
++ .
++ ]
++ b
++ B
++ d
++ D
++ e
++ E
++ f
++ F
++ i
++ I
++ l
++ L
++ s
++ S
++ u
++ U
+? data modify storage t:s v set value "a
+= 38 0 3 2249e6b482d39d07
++ "
++ '
++ \
+? data modify storage t:s v set value {a:"x
+= 41 0 3 2249e6b482d39d07
++ "
++ '
++ \
+? data modify storage t:s v set value 1
+= 37 0 17 a6926033cdeb6d5e
++ .
++ b
++ B
++ d
++ D
++ e
++ E
++ f
++ F
++ i
++ I
++ l
++ L
++ s
++ S
++ u
++ U
+? data modify storage t:s v set value 1b
+= 0 0 0 cbf29ce484222325
+? data modify storage t:s v set value a
+= 37 0 1 09814a17f66374d0
++ (
+? tellraw @a "
+= 12 0 3 2249e6b482d39d07
++ "
++ '
++ \
+? tellraw @a [
+= 12 0 4 9288b91529b91127
++ ]
++ B
++ I
++ L
+? tellraw @a {"text":"a"
+= 22 0 2 a5c53a1b8a918d54
++ ,
++ }
+? tellraw @a {"text":"a"}
+= 0 0 0 cbf29ce484222325
+? kill @e
+= 7 0 1 dc21051a20a278d9
++ [
+? kill @e[type
+= 8 4 1 228f1ebea5272ed1
++ type= [argument.entity.options.type.description]
+? kill @e[ta
+= 8 2 1 dc49a19fd0227f81
++ tag= [argument.entity.options.tag.description]
+? kill @e[tag=!
+= 13 0 2 9095da1aed91b7f4
++ ,
++ ]
+? kill @e[type=pig]x
+= 0 0 0 cbf29ce484222325
+? say @
+= 0 0 0 cbf29ce484222325
+? msg alice @
+= 0 0 0 cbf29ce484222325
+? say hi @e[
+= 0 0 0 cbf29ce484222325
+? execute as @e 
+= 14 0 14 31d69c59b4fba300
++ align
++ anchored
++ as
++ at
++ facing
++ if
++ in
++ on
++ positioned
++ rotated
++ run
++ store
++ summon
++ unless
+? damage @e 1 
+= 9 3 1 dc21051a20a278d9
++ [
+? damage @e[limit=1] 1 mag
+= 21 3 2 5c447b7227e02420
++ minecraft:indirect_magic
++ minecraft:magic
+? data get entity @e 
+= 18 1 1 dc21051a20a278d9
++ [
+? teleport @s @s 
+= 0 0 0 cbf29ce484222325
+? teleport alice 
+= 0 0 0 cbf29ce484222325
+? teleport alice al
+= 15 2 1 248a5860cb5c7c40
++ alice
+? experience set @s 5 p
+= 20 1 1 6ad41619a7ce06d5
++ points
+? scoreboard players set alice trg 5
+= 0 0 0 cbf29ce484222325
+? scoreboard players get nobody 
+= 30 0 2 a7740e27e8f07f86
++ zR
++ zS
+? give alice 
+= 11 0 1000 f2efd297963460f4
+? give nobody sto
+= 12 3 33 657b114408ca1669
++ minecraft:chiseled_stone_bricks
++ minecraft:cracked_stone_bricks
++ minecraft:end_stone
++ minecraft:end_stone_brick_slab
++ minecraft:end_stone_brick_stairs
++ minecraft:end_stone_brick_wall
++ minecraft:end_stone_bricks
++ minecraft:infested_chiseled_stone_bricks
++ minecraft:infested_cracked_stone_bricks
++ minecraft:infested_mossy_stone_bricks
++ minecraft:infested_stone
++ minecraft:infested_stone_bricks
++ minecraft:mossy_stone_brick_slab
++ minecraft:mossy_stone_brick_stairs
++ minecraft:mossy_stone_brick_wall
++ minecraft:mossy_stone_bricks
++ minecraft:smooth_stone
++ minecraft:smooth_stone_slab
++ minecraft:stone
++ minecraft:stone_axe
++ minecraft:stone_brick_slab
++ minecraft:stone_brick_stairs
++ minecraft:stone_brick_wall
++ minecraft:stone_bricks
++ minecraft:stone_button
++ minecraft:stone_hoe
++ minecraft:stone_pickaxe
++ minecraft:stone_pressure_plate
++ minecraft:stone_shovel
++ minecraft:stone_slab
++ minecraft:stone_stairs
++ minecraft:stone_sword
++ minecraft:stonecutter
+? gamemode creative  
+= 0 0 0 cbf29ce484222325
+? me @
+= 0 0 0 cbf29ce484222325
+? loot give @s mine 0 0 0 stone 
+= 0 0 0 cbf29ce484222325
+? execute if data block 0 0 0 a 
+= 30 0 14 31d69c59b4fba300
++ align
++ anchored
++ as
++ at
++ facing
++ if
++ in
++ on
++ positioned
++ rotated
++ run
++ store
++ summon
++ unless
+? data modify entity @s Pos
+= 0 0 0 cbf29ce484222325
+? team join tt @s 
+= 0 0 0 cbf29ce484222325
+! new world

@@ -21,6 +21,7 @@
 #include <tuple>
 
 namespace circuit::runtime::detail {
+struct BlockProgramState;
 
 using contracts::BlockPos;
 using contracts::ChunkPos;
@@ -255,7 +256,9 @@ private:
     };
     void begin_tick(const ChangeFeed& changes);
     void commands(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes);
-    void scheduled(TickList list);
+    [[nodiscard]] BlockProgramState command_program();
+    std::uint64_t scheduled_functions();
+    void scheduled(TickList list, std::uint64_t index = 0);
     void update_levels(std::span<const gameplay::Ticket> before, bool arriving = false);
     void set_column_levels(ChunkPos, gameplay::ChunkLevels, bool temporary, gameplay::StructureBirth* = nullptr);
     void return_entities();
@@ -276,6 +279,8 @@ private:
 
     Tick now() const override;
     std::string_view biome_at(BlockPos pos) const override;
+    std::optional<gameplay::ColumnBiomes> column_biomes(ChunkPos pos) const override;
+    void replace_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) override;
     BlockState load_block(BlockPos pos) override;
     void write_block(BlockPos pos, BlockState state) override;
     std::int32_t game_rule(std::string_view name) override;
@@ -404,6 +409,12 @@ private:
         return gameplay::RandomSequence::create(sequence_seed, hash, header.sequence_settings);
     }
     gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override;
+    Sequences sequences() noexcept override {
+        return {&level(DimensionId::overworld).sequences, &header.sequence_settings, sequence_seed};
+    }
+    gameplay::FunctionSchedule* function_schedule() noexcept override {
+        return bundle().rules->id == contracts::portal_rules ? &header.schedule : nullptr;
+    }
     gameplay::LevelRandom& level_random() override { return active().random; }
     std::uint32_t& random_tick_state() override { return active().random_tick; }
 

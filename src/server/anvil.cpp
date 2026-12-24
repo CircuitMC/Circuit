@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "anvil_schedule.hpp"
+#include "anvil_tags.hpp"
 #include "anvil_experiment.hpp"
 #include "anvil_scores.hpp"
 #include "anvil_command_storage.hpp"
@@ -1425,6 +1427,17 @@ Tag end_actor_id(entity::Uuid id) {
                            static_cast<std::int32_t>(lo >> 32), static_cast<std::int32_t>(lo)});
 }
 
+// Whether an imported id becomes an entity that keeps its tags in the
+// common header.
+bool plain_tag_kind(std::string_view id) {
+    if (id.ends_with("minecart") || std::ranges::find(gameplay::boat_types, id) != gameplay::boat_types.end() ||
+        std::ranges::find(gameplay::chest_boat_types, id) != gameplay::chest_boat_types.end()) return true;
+    for (std::uint8_t kind = 0; kind < gameplay::entity_kind_count; ++kind)
+        if (const auto type = static_cast<gameplay::EntityKind>(kind); gameplay::entity_kind_name(type) == id)
+            return !gameplay::Entity{type}.own_tag_slot();
+    return false;
+}
+
 Tag end_actor_tag(const gameplay::Entity& e, const contracts::VersionBundle& bundle, std::string name,
                   float yaw, float pitch, bool invulnerable) {
     const auto vec = [](contracts::Vec3 v) {
@@ -2112,6 +2125,12 @@ private:
         const auto day = integer(*level, "DayTime").value_or(0);
         if (day < 0) return std::unexpected("level.dat: negative day time");
         result_.state.day_time = day;
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules)
+            if (const auto* events = level->find("ScheduledEvents")) {
+                auto pending = read_schedule(*events);
+                if (!pending) return std::unexpected("level.dat: Data.ScheduledEvents: " + pending.error());
+                result_.state.schedule = std::move(*pending);
+            }
         if (bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
             auto& timer = result_.state.traders;
             if (const auto* delay = level->find("WanderingTraderSpawnDelay")) {
@@ -3264,6 +3283,28 @@ private:
                         normalized->set("PortalCooldown", Tag::int_(0));
                     }
                 }
+            }
+            // Command tags on a kind whose codec has no place for them.
+            struct Labels {
+                std::vector<gameplay::Entity>& entities;
+                std::size_t before{entities.size()};
+                gameplay::EntityTags tags{};
+                ~Labels() {
+                    if (!tags.values().empty() && entities.size() > before) entities[before].labels = std::move(tags);
+                }
+            } labels{entities_};
+            if (raw.find("Tags") && bundle_.rules && bundle_.rules->id == contracts::portal_rules && plain_tag_kind(id)) {
+                auto tags = read_entity_tags(*raw.find("Tags"));
+                if (!tags) {
+                    unsupported("tags on " + id);
+                    continue;
+                }
+                labels.tags = std::move(*tags);
+                auto bare = Tag::compound();
+                const auto& source = normalized ? *normalized : raw;
+                for (std::size_t field = 0; field < source.keys().size(); ++field)
+                    if (source.keys()[field] != "Tags") bare.set(source.keys()[field], source.items()[field]);
+                normalized = std::move(bare);
             }
             const auto& e = normalized ? *normalized : raw;
             if (id == "minecraft:ender_dragon") {
@@ -5254,6 +5295,8 @@ private:
                 write_leash(data, *e, bundle_);
                 locator::write(data, e->locator.read());
                 if (e->gateway_wait) data.set("PortalCooldown", Tag::int_(e->gateway_wait));
+                // The other kinds write their own list.
+                if (!e->own_tag_slot()) write_entity_tags(data, e->labels);
                 list.push(std::move(data));
             };
             if (e->kind == gameplay::EntityKind::ender_dragon) {
@@ -5518,6 +5561,9 @@ private:
         data.set("LevelName", Tag::string(options_.level_name));
         data.set("Time", Tag::long_(static_cast<std::int64_t>(world_.time)));
         data.set("DayTime", Tag::long_(world_.day_time));
+        // The official servers write the list even when it is empty.
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules)
+            data.set("ScheduledEvents", write_schedule(world_.schedule));
         if (bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
             const auto& timer = world_.traders;
             data.set("WanderingTraderSpawnDelay",Tag::int_(timer.delay));

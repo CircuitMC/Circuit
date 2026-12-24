@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../server/exhibit_data.hpp"
+#include <circuit/protocol/nbt_text.hpp>
 #include <circuit/contracts/decorated_pot.hpp>
 #include <circuit/contracts/tripwire.hpp>
 #include <limits>
@@ -280,6 +281,7 @@ Bytes Wire::chunk_batch_finished(std::int32_t count) const {
     return w.take();
 }
 void Wire::begin_chunk(Writer& out) const { out.varint(id_->level_chunk); }
+void Wire::begin_biomes(Writer& out) const { out.varint(id_->chunk_biomes); }
 void Wire::begin_light(Writer& out, std::int32_t x, std::int32_t z) const {
     out.varint(id_->light_update).varint(x).varint(z);
 }
@@ -376,9 +378,34 @@ Bytes Wire::keep_alive(std::int64_t id) const {
     keep_alive(w, id);
     return w.take();
 }
+namespace {
+// The literal parts of a component until they reach 256 bytes.
+void literal_text(const nbt::Tag& text, std::string& out) {
+    if (out.size() >= 256) return;
+    if (text.type() == nbt::TagType::string) out += text.text();
+    else if (text.type() == nbt::TagType::list)
+        for (const auto& item : text.items()) literal_text(item, out);
+    else for (const auto key : {"", "text", "with", "extra"})
+        if (const auto* part = text.find(key)) literal_text(*part, out);
+}
+} // namespace
+
 Bytes Wire::system_chat(const nbt::Tag& text, bool overlay) const {
     Writer w;
-    nbt::write_network(w, text);
+    if (nbt::encodable(text)) nbt::write_network(w, text);
+    else {
+        // Official servers send the start of a message they cannot encode.
+        // They also spell out its translated parts, which have no text here.
+        std::string start;
+        literal_text(text, start);
+        auto list = nbt::Tag::list(nbt::TagType::compound);
+        list.push(nbt::colored_text(std::string(nbt::encodable_prefix(start, 256)), "yellow"));
+        auto notice = nbt::Tag::compound();
+        notice.set("translate", nbt::Tag::string("multiplayer.message_not_delivered"));
+        notice.set("with", std::move(list));
+        notice.set("color", nbt::Tag::string("red"));
+        nbt::write_network(w, notice);
+    }
     w.boolean(overlay);
     return packet(id_->system_chat, w);
 }

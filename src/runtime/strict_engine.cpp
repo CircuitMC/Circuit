@@ -168,6 +168,18 @@ public:
         require_complete();
         return world_.current.command_storage;
     }
+    std::vector<std::string> sequence_names() const override {
+        require_complete();
+        std::vector<std::string> names;
+        for (const auto& [name, state] : world_.level(contracts::DimensionId::overworld).sequences) names.push_back(name);
+        return names;
+    }
+    std::vector<std::string> scheduled_functions() const override {
+        require_complete();
+        std::set<std::string> names;
+        for (const auto& entry : world_.current.schedule.entries()) names.insert((entry.tag ? "#" : "") + entry.id);
+        return {names.begin(), names.end()};
+    }
     std::span<const StorageUpdate> storage_updates() const override {
         require_complete();
         return world_.storage_updates;

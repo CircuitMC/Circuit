@@ -233,15 +233,30 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
     }
 }
 
-gameplay::command_cell::Reply StrictWorld::run_command_block(BlockPos pos, const contracts::CommandMemory& memory, EntityId vehicle) {
-    BlockProgramState source{*this, block_interpreter, header.game_rules, header.day_time, header.weather,
-                             pending->weather, header.difficulty, header.default_game_mode, header.world_spawn, scoreboard, command_store,
-                             placement_budget, store_number, score_updates, storage_updates, placement_updates, boss_updates.size(), block_effects,
-                             pending->poses, pending->hands};
-    return source.run(pos, memory, vehicle);
+BlockProgramState StrictWorld::command_program() {
+    return {*this, block_interpreter, header.game_rules, header.day_time, header.weather,
+            pending->weather, header.difficulty, header.default_game_mode, header.world_spawn, scoreboard, command_store,
+            placement_budget, store_number, score_updates, storage_updates, placement_updates, boss_updates.size(), block_effects,
+            pending->poses, pending->hands};
 }
 
-void StrictWorld::scheduled(TickList list) {
+gameplay::command_cell::Reply StrictWorld::run_command_block(BlockPos pos, const contracts::CommandMemory& memory, EntityId vehicle) {
+    return command_program().run(pos, memory, vehicle);
+}
+
+// The due functions are the first roots of the overworld's block ticks.
+std::uint64_t StrictWorld::scheduled_functions() {
+    std::uint64_t index{};
+    const auto now = static_cast<std::int64_t>(header.time);
+    while (const auto entry = header.schedule.take_due(now)) {
+        enter(DimensionId::overworld);
+        root(Phase::block_ticks, index++);
+        command_program().run_function(shared_spawn(), *entry);
+    }
+    return index;
+}
+
+void StrictWorld::scheduled(TickList list, std::uint64_t index) {
     auto& lv = active();
     const auto due = lv.store.drain(list, header.time, bundle().limits.max_scheduled_ticks_per_list);
 
@@ -251,7 +266,6 @@ void StrictWorld::scheduled(TickList list) {
         lv.scheduled.erase({list, t.pos, t.block, t.registry_target});
         if (list == TickList::block && t.block != BlockType::other) lv.drained.emplace(t.pos, t.block);
     }
-    std::uint64_t index = 0;
     for (const auto& t : due) {
         if (list == TickList::block) lv.drained.erase({t.pos, t.block});
         root(list == TickList::block ? Phase::block_ticks : Phase::fluid_ticks, index++);
@@ -746,6 +760,8 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         skipped = gameplay::detail::finish_night(*this, active().players, header.weather, header.day_time);
     }
     darken = gameplay::sky_darken(header.weather, header.day_time);
+    // They see the new game time but the day time before its step.
+    const auto functions = scheduled_functions();
     if (game_rule("doDaylightCycle")) {
         if (header.day_time == INT64_MAX) throw std::overflow_error("strict: day time exhausted");
         ++header.day_time;
@@ -779,7 +795,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
     std::vector<gameplay::detail::PlayerTrip> arrivals;
     for (auto id : contracts::level_order) {
         enter(id);
-        scheduled(TickList::block);
+        scheduled(TickList::block, id == DimensionId::overworld ? functions : 0);
         scheduled(TickList::fluid);
         chunks();
         for (auto& [host, e] : returning) {

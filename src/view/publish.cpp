@@ -1135,7 +1135,8 @@ void Sessions::publish_messages(const runtime::BlockEffects& commands, net::Outb
             out.send(id, payload);
         };
         if (message.broadcast) {
-            for (const auto& [id, p] : players_) deliver(id);
+            for (const auto& [id, p] : players_)
+                if (!message.operators || permission(p) >= 1) deliver(id);
         } else {
             for (const auto key : message.audience)
                 if (const auto peer = online_.find({key.hi, key.lo}); peer != online_.end()) deliver(peer->second);
@@ -1154,7 +1155,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
     if (scores_) publish_hud(engine, out, advanced);
     if (advanced && bundle_.rules && bundle_.rules->id == portal_rules)
         if (const auto home = engine.globals().world_spawn) publish_world_spawn(*home, out);
-    if (advanced && config_.command_blocks) {
+    if (advanced) {
         const auto& commands = engine.block_effects();
         for (const auto& rule : commands.rules) {
             gameplay::set_game_rule(bundle_, game_rules_, rule);
@@ -1181,6 +1182,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         settled_admission_ = commands_.next_admission();
         weather(engine, out);
         dig_stages(engine, out);
+        read_wounds(engine);
         if (avatars()) update_avatars(engine, out);
         else {
             for (auto& [id, c] : clients_) {
@@ -1352,6 +1354,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
                 view_.finish_births(items, out);
                 frozen_vitals(out);
             }
+            late_replies(out);
             return;
         }
         ordered(engine, out, observe, after_slots, pistons, cages, shooter, volley, released);
@@ -1480,6 +1483,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (const auto duration = c.avatar->combat.advance()) out.send(id, wire_.combat_end(*duration));
         if (avatars()) avatar_finish(players_.at(id), out);
     }
+    late_replies(out);
     end_turn();
 }
 

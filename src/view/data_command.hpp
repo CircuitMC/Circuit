@@ -8,8 +8,10 @@ namespace circuit::server { class Wire; class BlockPalette; }
 namespace circuit::gameplay { struct PlayerInventory; struct BlockEntity; struct Entity; }
 
 namespace circuit::view {
+// The display name of an entity in a command reply, with its hover text.
+[[nodiscard]] std::optional<protocol::nbt::Tag> data_entity_name(const gameplay::Entity&, const protocol::ContentTables&);
 [[nodiscard]] std::optional<protocol::nbt::Tag> data_get_reply(const server::DataAnswer&,
-    const runtime::Engine&, const protocol::ContentTables&, protocol::nbt::Tag player_name);
+    const runtime::Engine&, const protocol::ContentTables&, protocol::nbt::Tag shown);
 // The result is a root containing the requested field. A known missing
 // field is distinct from a record the model cannot reconstruct. An empty
 // key requests the whole record and never returns just a partial root.
@@ -27,7 +29,7 @@ namespace circuit::view {
     const protocol::ContentTables&, const server::Wire&);
 
 [[nodiscard]] protocol::nbt::Tag storage_data_query(const protocol::nbt::Tag& value, std::string_view id,
-    std::string_view path, std::optional<std::string_view> multiplier);
+    std::string_view path, std::optional<std::string_view> multiplier, bool modern);
 // Compact SNBT for diagnostic arguments and numeric string sources.
 [[nodiscard]] std::optional<std::string> storage_text(const protocol::nbt::Tag&);
 [[nodiscard]] std::optional<protocol::nbt::Tag> player_data_source(const gameplay::PlayerInventory&,

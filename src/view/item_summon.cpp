@@ -64,8 +64,9 @@ struct Fields {
                 if (!take('"')) return false;
                 const auto end = text.find('"');
                 if (end == std::string_view::npos) return false;
-                const auto id = text.substr(0, end);
+                std::string id(text.substr(0, end));
                 text.remove_prefix(end + 1);
+                if (!id.contains(':')) id.insert(0, "minecraft:");
                 item = gameplay::items::by_name(id);
                 if (!item || !tables.item_id(id)) return false;
             } else if (name == "count" && !count) {
