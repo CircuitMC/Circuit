@@ -389,6 +389,9 @@ CIRCUIT_TEST("a player boards, turns and leaves a boat with a cow in it while th
         options.overworld_floor_y = -1;
         const auto baseline = engine_under_test()(h.bundle, 7, options, &initial);
         h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::none, h.out);
+        // The open tick shows nobody its bodies; a second world takes the same
+        // orders and ends its tick.
+        std::vector<Command> taken;
         const auto commit = [&](Ride kind) {
             h.sessions.process(h.network, h.out, *baseline);
             auto commands = h.queue.drain();
@@ -398,13 +401,18 @@ CIRCUIT_TEST("a player boards, turns and leaves a boat with a cow in it while th
             require(commands.size() == 1 && contracts::get<PlayerBoat>(commands.front().body).action == kind, "single boat command");
             const auto receipt = h.engine->apply_command_prefix(commands);
             require(receipt.events.front().kind == TraceKind::command_applied, "accepted");
+            taken.insert(taken.end(), commands.begin(), commands.end());
             const auto crossed = std::ranges::count(receipt.events, TraceKind::entity_changed_chunk, &TraceRecord::kind);
             require(crossed == (kind == Ride::leave ? 0 : 1), "only the cow comes over another column");
             h.sessions.commit_prefix(commands, receipt);
             h.sessions.publish(*baseline, h.out);
             h.out.flush();
         };
-        const auto cow = [&] { return h.engine->entity(level, rider.id)->position.z; };
+        const auto cow = [&] {
+            const auto twin = engine_under_test()(h.bundle, 7, options, &initial);
+            twin->advance(taken);
+            return twin->entity(level, rider.id)->position.z;
+        };
         if (first) {
             board(h, number);
             commit(Ride::board);
@@ -433,6 +441,7 @@ CIRCUIT_TEST("a rider sees the other level, the boat and the seat after a portal
         check_seat(h, number, true);
         h.confirm(2);
         const auto id = h.engine->player(player)->avatar->vehicle;
+        const auto uuid = h.engine->entity(level, id)->uuid;
         h.tick({place({0, 1, 2}, registry_block("end_portal"))});
         h.selected({});
         std::vector<net::Bytes> frames;
@@ -442,10 +451,12 @@ CIRCUIT_TEST("a rider sees the other level, the boat and the seat after a portal
                                     h.packet("set_passengers")});
             frames.insert(frames.end(), sent.begin(), sent.end());
         }
+        // The boat has a new id there and keeps its UUID.
         const auto rider = *h.engine->player(player)->avatar;
-        require(rider.dimension == DimensionId::the_end && rider.vehicle == id, "through the portal in the boat");
-        const auto hull = h.engine->entity(DimensionId::the_end, id);
-        require(hull && hull->position.x == 100.5 && rider.position.y == hull->position.y - .4125, "on the platform");
+        require(rider.dimension == DimensionId::the_end && rider.vehicle != id, "through the portal in the boat");
+        const auto hull = h.engine->entity(DimensionId::the_end, rider.vehicle);
+        require(hull && hull->uuid == uuid, "the same boat");
+        require(hull->position.x == 100.5 && rider.position.y == hull->position.y - .4125, "on the platform");
         // The boat follows once its column was sent.
         for (int turn = 0; turn < 20; ++turn) {
             if (turn == 1) h.confirm(3);

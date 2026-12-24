@@ -131,7 +131,6 @@ CIRCUIT_TEST("a pick beside a death of the same tick neither copies nor loses a 
         Picker h(version, 0);
         const auto label = std::string(end == End::fall ? "fall" : end == End::crystal ? "crystal" : "command") + (first ? " after the pick" : " before the pick");
         auto peer = h.network.connect(h.bundle.protocol);
-        const auto bob = peer->id();
         constexpr PlayerKey other{2, 6};
         h.network.admit({peer, {protocol::Uuid{other.hi, other.lo}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
         h.tick({SetDifficulty{2}, SetGameRule{"doImmediateRespawn", 0}});
@@ -140,7 +139,9 @@ CIRCUIT_TEST("a pick beside a death of the same tick neither copies nor loses a 
         std::vector<CommandBody> start;
         for (std::uint8_t i = 36; i < 45; ++i) start.push_back(SetPlayerSlot{player, i, {items::dirt, 5}});
         start.push_back(SetPlayerSlot{player, 9, {items::stone, 3}});
-        start.push_back(SummonEntity{"minecraft:end_crystal", {feet.x + 1, feet.y, feet.z}, {}});
+        SummonEntity gem{"minecraft:end_crystal", {feet.x + 1, feet.y, feet.z}, {}};
+        gem.crystal.emplace();
+        start.push_back(std::move(gem));
         h.tick(std::move(start));
         if (end == End::fall) {
             auto state = h.engine->dump();
@@ -150,21 +151,27 @@ CIRCUIT_TEST("a pick beside a death of the same tick neither copies nor loses a 
             h.engine = runtime::server_engine_factory()(h.bundle, 7, options, &state);
         }
         EntityId crystal{};
-        for (const auto& e : h.engine->dump().overworld().entities) if (e.kind == EntityKind::end_crystal) crystal = e.id;
+        const auto before = h.engine->dump(); // outlives the loop
+        for (const auto& e : before.overworld().entities) if (e.kind == EntityKind::end_crystal) crystal = e.id;
         require(crystal.value != 0, "a crystal");
         const auto click = [&] { h.input(h.play("pick_item_from_block").position({target.x, target.y, target.z}).boolean(false).take()); };
         const auto die = [&] {
             if (end == End::fall) h.input(h.play("move_player_status_only").u8(1).take());
-            else if (end == End::command) h.network.receive(bob, h.play("chat_command").string("damage Alice 1000", 32767).take());
+            else if (end == End::command) {
+                // What the planner makes of "damage Alice 1000".
+                StoredPlacement wound{{1, 1, 1}, {1, 1, 1}, 0, false, {}, {}};
+                wound.return_only = true;
+                wound.operation = WorldOperation{DamageAction{{{}, player.hi, player.lo, level}, 1000.f, "minecraft:generic"}};
+                h.queue.admit(std::move(wound)).value();
+            }
             else h.queue.admit(PlayerAttackAnimal{other, crystal, 30}).value();
         };
         if (first) {
             click();
-            if (end == End::crystal) h.sessions.process(h.network, h.out, *h.engine);
+            if (end != End::fall) h.sessions.process(h.network, h.out, *h.engine);
             die();
         } else {
             die();
-            if (end == End::command) h.sessions.process(h.network, h.out, *h.engine);
             click();
         }
         h.tick();
