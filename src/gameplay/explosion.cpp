@@ -11,6 +11,8 @@
 #include "wind_charge.hpp"
 #include "bell.hpp"
 #include "splash_contact.hpp"
+#include "stand.hpp"
+#include "animal_environment.hpp"
 #include "end_arena.hpp"
 #include "dragon_hit.hpp"
 #include <stdexcept>
@@ -264,6 +266,19 @@ double blast_eye(const Entity& e) {
 }
 
 // Entities within twice the power: hurt and pushed.
+// A bed or a respawn anchor is no entity: the wound names the block instead.
+void hurt_by_block(RuleContext& ctx, const Entity& e, Vec3 center, float damage) {
+    if (ctx.bundle().rules->id != contracts::portal_rules) return;
+    if (e.kind == EntityKind::armor_stand) {
+        (void)stand::blasted(ctx, e);
+        return;
+    }
+    const auto wound = animal::named_wound("minecraft:bad_respawn_point").value();
+    if (!animal::woundable(e) || !animal::vulnerable(ctx, e, wound, damage)) return;
+    ctx.record(TraceKind::command_wound, contracts::block_of(center), std::to_underlying(Harm::bad_respawn_point));
+    animal::wound(ctx, e.id, wound, damage);
+}
+
 void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, const Entity* detonator,
                    contracts::PlayerKey owner, EntityId initiator, float gust) {
     const bool creeper = detonator && detonator->kind == EntityKind::creeper;
@@ -309,15 +324,19 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
             continue;
         }
         // Primed TNT is pushed away from its feet, everything else from its eyes.
-        Vec3 direction{at.x - center.x, (e->kind == EntityKind::primed_tnt ? at.y : at.y + (detonator || wind ? blast_eye(*e) : eye_height(*e))) - center.y, at.z - center.z};
+        Vec3 direction{at.x - center.x, (e->kind == EntityKind::primed_tnt ? at.y : at.y + (ctx.bundle().rules->id == contracts::portal_rules ? blast_eye(*e) : eye_height(*e))) - center.y, at.z - center.z};
         const double length = std::sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
         if (length == 0.0) continue;
         direction = {direction.x / length, direction.y / length, direction.z / length};
         const double impact = (1.0 - distance) * static_cast<double>(exposure(ctx, center, entity_box(*e)));
+        // A shulker holds on to its block. Blast Protection steadies the
+        // others, unlike ordinary knockback resistance.
+        const bool held = e->kind == EntityKind::shulker;
         if (wind) {
+            if (held) continue;
             // Wind moves a body without inflicting radial damage, even
             // when the travelling charge already struck it directly.
-            const auto push = impact * (gust > 0 ? gust : detonator->kind == EntityKind::wind_charge ? 1.22f : 1.f);
+            const auto push = impact * (1. - blast_footing(ctx.data(), *e)) * (gust > 0 ? gust : detonator->kind == EntityKind::wind_charge ? 1.22f : 1.f);
             const Vec3 v{e->velocity.x + direction.x * push, e->velocity.y + direction.y * push,
                          e->velocity.z + direction.z * push};
             if (valid_velocity(v)) e->velocity = v;
@@ -330,6 +349,11 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
         }
         if ((e->kind == EntityKind::minecart || e->kind == EntityKind::boat) && ctx.bundle().rules->id == contracts::portal_rules) {
             cart::damage(ctx, id, damage, cart::Impact::explosion);
+            e = ctx.entity(id);
+            if (!e) continue;
+        }
+        if (respawn) {
+            hurt_by_block(ctx, *e, center, damage);
             e = ctx.entity(id);
             if (!e) continue;
         }
@@ -353,9 +377,7 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
                 continue;
             }
         }
-        // A shulker holds on to its block. Blast Protection steadies the
-        // others, unlike ordinary knockback resistance.
-        if (e->kind == EntityKind::shulker) continue;
+        if (held) continue;
         const double push = impact * (1. - blast_footing(ctx.data(), *e));
         const auto pushed = [push](double v, double axis) {
             return std::clamp(v + axis * push, -max_entity_speed, max_entity_speed);

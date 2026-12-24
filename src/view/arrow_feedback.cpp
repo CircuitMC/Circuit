@@ -22,7 +22,7 @@ using namespace contracts;
 
 void EntityView::animal_hit(Target target, const TraceRecord* direct, Tick tick, bool guarded,
                             std::int32_t type, const Shooter& shooter, net::Outbox& out, std::size_t& staged,
-                            std::optional<Vec3> melee_velocity, bool thrown) {
+                            std::optional<Vec3> melee_velocity, bool thrown, std::optional<Vec3> origin) {
     if (!portal_view_) return;
     const bool melee = direct && (direct->kind == TraceKind::player_attack || direct->kind == TraceKind::player_thorns);
     if (direct && !thrown && (direct->kind == TraceKind::player_arrow_source ||
@@ -78,7 +78,7 @@ void EntityView::animal_hit(Target target, const TraceRecord* direct, Tick tick,
             crystal ? crystal_number(peer) : melee || contact || blast ? cause :
             direct ? network_id(peer, {target.first, {direct->c}}).value_or(-1) : -1;
         const bool self = ball && direct->kind == TraceKind::fireball_source && !direct->a;
-        out.send(peer, wire_.damage_event(*id, type, self ? source : cause, source));
+        out.send(peer, wire_.damage_event(*id, type, self ? source : cause, source, origin));
         if (++staged == 4096) {
             out.flush();
             staged = 0;
@@ -267,7 +267,8 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
     const auto& registry = config_.data ? config_.data->registries : *server::synced_registries(bundle_.protocol);
     const auto type = server::registry_index(registry, "minecraft:damage_type", name);
     if (!type) throw std::logic_error("missing animal damage type");
-    view_.animal_hit({location.dimension, {wound.a}}, direct, key.tick, guarded, *type, shooter, out, staged, {}, thrown || snow);
+    view_.animal_hit({location.dimension, {wound.a}}, direct, key.tick, guarded, *type, shooter, out, staged, {}, thrown || snow,
+                     command_wound_ ? command_wound_->origin : std::nullopt);
     if (guarded) return;
 
     const auto coord = [](std::uint64_t word) { return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(word)); };

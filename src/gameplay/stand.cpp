@@ -129,9 +129,16 @@ Result<void> attack(RuleContext& ctx, const Entity& body, const PlayerInventory&
     return {};
 }
 
+bool blasted(RuleContext& ctx, const Entity& body) {
+    if (protected_stand(body, false)) return false;
+    destroy(ctx, body, false, false, false);
+    return true;
+}
+
 bool impact(RuleContext& ctx, const Entity& body, const Entity& source, bool radial, bool creative) {
     if (protected_stand(body, creative)) return false;
-    const bool blast = radial || source.kind == EntityKind::creeper || source.kind == EntityKind::firework_rocket;
+    const bool blast = radial || source.kind == EntityKind::creeper || source.kind == EntityKind::end_crystal ||
+                       source.kind == EntityKind::firework_rocket;
     if (!blast && source.kind != EntityKind::arrow && source.kind != EntityKind::trident &&
         !source.directional_projectile()) return false;
     destroy(ctx, body, false, !blast, !blast && creative);

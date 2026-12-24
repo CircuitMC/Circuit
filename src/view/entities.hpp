@@ -142,7 +142,8 @@ public:
     [[nodiscard]] float fish_height(net::ConnId, Target, contracts::FishSpecies) const;
     void animal_hit(Target, const contracts::TraceRecord* direct, contracts::Tick, bool guarded, std::int32_t type,
                     const Shooter&, net::Outbox&, std::size_t& staged,
-                    std::optional<contracts::Vec3> melee_velocity = {}, bool thrown = false);
+                    std::optional<contracts::Vec3> melee_velocity = {}, bool thrown = false,
+                    std::optional<contracts::Vec3> origin = {});
     void dye_sound(Target target, std::optional<net::ConnId> dyer, std::int64_t seed,
                    net::Outbox& out, std::size_t& staged) const;
     void love_started(Target target, net::Outbox& out, std::size_t& staged) const {

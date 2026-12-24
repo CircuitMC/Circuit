@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Primed TNT and the bodies around it. Every number was recorded on both
+// Explosions and the bodies around them. Every number was recorded on both
 // official servers: the damage (i * i + i) / 2 * 7 * r + 1 for the impact
 // i = (1 - d / r) * exposure at the distance d of the feet, twice the power
 // r, and a push of i away from the center towards the eyes.
@@ -113,6 +113,59 @@ struct Yard : dispenser::Rack {
     WorldDump ready, state;
 };
 
+struct Blow {
+    double loss{}, x{}, y{}; // health at the hit, and the push; all zero for a miss
+};
+struct Shots {
+    std::string_view kind;
+    std::array<std::array<Blow, 4>, 2> by; // release, then fireball, wither skull, wind charge, breeze wind charge
+};
+// Shot from 4.1 blocks away and 0.8 above the feet at (1.3, 0.02) per tick.
+constexpr Shots shots[]{
+    {"bee",
+     {{{{{6, 0.753197, -0.300531}, {5.7518, 0.353197, -0.300531}, {1, 0.913944, -0.437308}, {1, 1.02547, -0.532204}}},
+      {{{}, {}, {}, {}}}}}},
+    {"blaze",
+     {{{{{5.9483, 0.317403, 0.357689}, {5.9483, 0.317403, 0.357689}, {1, 0.857652, 0.515738}, {1, 0.948288, 0.617878}}},
+      {{{6.775, 0.247887, 0.476161}, {6.775, 0.247887, 0.476161}, {1, 0.745912, 0.664454}, {1, 0.790474, 0.750054}}}}}},
+    {"breeze",
+     {{{{{}, {}, {1, 0.933461, 0.436864}, {1, 1.03911, 0.523383}}},
+      {{{}, {}, {1, 0.836877, 0.608517}, {1, 0.893159, 0.686911}}}}}},
+    {"chicken",
+     {{{{{6.3146, 0.864772, -0.196491}, {6.3146, 0.464772, -0.196491}, {1, 1.0598, -0.278944}, {1, 1.16897, -0.325097}}},
+      {{{}, {}, {}, {}}}}}},
+    {"cow",
+     {{{{{6, 0.771316, 0.222028}, {5.3386, 0.371316, 0.222028}, {1, 0.952019, 0.330079}, {1, 1.09595, 0.416143}}},
+      {{{6.3146, 0.777079, 0.33531}, {6.3146, 0.377079, 0.33531}, {1, 0.935311, 0.476015}, {1, 1.02388, 0.554774}}}}}},
+    {"enderman",
+     {{{{{5.9483, 0.159479, 0.450835}, {5.9483, 0.159479, 0.450835}, {0, 0.229947, 0.650043}, {0, 0.275487, 0.778781}}},
+      {{{6.775, 0.108724, 0.525697}, {6.775, 0.108724, 0.525697}, {0, 0.151717, 0.733578}, {0, 0.171263, 0.828083}}}}}},
+    {"horse",
+     {{{{{6, 0.686312, 0.192821}, {5, 0.286312, 0.192821}, {1, 0.859737, 0.309616}, {1, 1.0484, 0.436672}}},
+      {{{6, 0.723066, 0.288608}, {5.3461, 0.323066, 0.288608}, {1, 0.880088, 0.428882}, {1, 1.00486, 0.540347}}}}}},
+    {"husk",
+     {{{{{5.904, 0.668113, 0.395982}, {5.8904, 0.268113, 0.395982}, {0.94, 0.786582, 0.570951}, {0.94, 0.863143, 0.684026}}},
+      {{{6.629, 0.597945, 0.498995}, {6.696, 0.197945, 0.498995}, {0.94, 0.67622, 0.696317}, {0.94, 0.711804, 0.786021}}}}}},
+    {"iron_golem",
+     {{{{{6, 0.195845, 0.283449}, {5, 0.195845, 0.283449}, {1, 0.314694, 0.455459}, {1, 0.444247, 0.642962}}},
+      {{{6, 0.199471, 0.383905}, {5.3386, 0.199471, 0.383905}, {1, 0.296545, 0.570735}, {1, 0.373865, 0.719547}}}}}},
+    {"skeleton",
+     {{{{{6, 0.668113, 0.395982}, {5.9483, 0.268113, 0.395982}, {1, 0.786582, 0.570951}, {1, 0.863143, 0.684026}}},
+      {{{6.775, 0.597945, 0.498995}, {6.775, 0.197945, 0.498995}, {1, 0.67622, 0.696317}, {1, 0.711804, 0.786021}}}}}},
+    {"snow_golem",
+     {{{{{6, 0.682352, 0.367893}, {5.7518, 0.282352, 0.367893}, {1, 0.810855, 0.535327}, {1, 0.90001, 0.651493}}},
+      {{{6.6354, 0.625968, 0.476271}, {6.6354, 0.225968, 0.476271}, {1, 0.716894, 0.667914}, {1, 0.761091, 0.76107}}}}}},
+    {"spider",
+     {{{{{6, 0.737985, -0.066817}, {5, 0.337985, -0.066817}, {1, 0.943091, -0.107365}, {1, 1.16667, -0.151565}}},
+      {{{6, 0.817812, -0.112274}, {5.3386, 0.417812, -0.112274}, {1, 1.02114, -0.166912}, {1, 1.1831, -0.210432}}}}}},
+    {"villager",
+     {{{{{6, 0.694848, 0.376498}, {5.9483, 0.294848, 0.376498}, {1, 0.82513, 0.542858}, {1, 0.909325, 0.650369}}},
+      {{{6.775, 0.623991, 0.487858}, {6.775, 0.223991, 0.487858}, {1, 0.712566, 0.680776}, {1, 0.752834, 0.768479}}}}}},
+    {"zombie",
+     {{{{{5.904, 0.668113, 0.395982}, {5.8904, 0.268113, 0.395982}, {0.94, 0.786582, 0.570951}, {0.94, 0.863143, 0.684026}}},
+      {{{6.629, 0.597945, 0.498995}, {6.696, 0.197945, 0.498995}, {0.94, 0.67622, 0.696317}, {0.94, 0.711804, 0.786021}}}}}},
+};
+
 double impact(double d, double exposure = 1.) { return (1. - std::hypot(d, lift) / 8.) * exposure; }
 double wound(double i) { return (i * i + i) / 2. * 56. + 1.; }
 
@@ -222,6 +275,133 @@ CIRCUIT_TEST("primed TNT hurts players by difficulty and pushes them in peace") 
         const Vec3 v{std::bit_cast<double>(push->a), std::bit_cast<double>(push->b), std::bit_cast<double>(push->c)};
         require(std::abs(std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z) - impact(7.)) < 1e-6 && v.z < 0. && v.y > 0.,
                 std::format("push {} {} {}", v.x, v.y, v.z));
+    }
+}
+
+CIRCUIT_TEST("fireballs, wither skulls and wind charges hit and push creatures as recorded") {
+    constexpr std::array<std::string_view, 4> types{"fireball", "wither_skull", "wind_charge", "breeze_wind_charge"};
+    for (std::size_t g = 0; g < games.size(); ++g) {
+        Yard yard(games[g]);
+        for (const auto& row : shots) for (std::size_t n = 0; n < types.size(); ++n) {
+            const auto name = std::format("{} at a {} on {}", types[n], row.kind, games[g]);
+            const auto& want = row.by[g][n];
+            auto before = yard.hatch(spawner_kind(std::format("minecraft:{}", row.kind)).value(), {6.6, 70.2, 8.5}).value();
+            before.level(home).entities.front().on_ground = false;
+            yard.open(before);
+            const auto& body = before.level(home).entities.front();
+            SummonEntity ball{std::format("minecraft:{}", types[n]), {2.5, 71., 8.5}, {1.3, .02, 0.}};
+            if (n == 0) ball.projectile.emplace().item = ItemStack{items::fire_charge, 1};
+            else ball.projectile.emplace();
+            auto& launch = ball.projectile->directional.emplace();
+            // Summoned wind charges speed up in the newer release only.
+            launch.acceleration = n < 2 || g ? .1 : 0.;
+            launch.power = n == 0;
+            auto state = yard.step({watching, ball});
+            Blow got{};
+            for (int i = 0; i < 6; ++i) {
+                const auto* now = entity_in(state, body.id);
+                if (!now || now->velocity != Vec3{} || health(*now) != health(body)) {
+                    got = {health(body) - (now ? health(*now) : 0.f), now ? now->velocity.x : 0., now ? now->velocity.y : 0.};
+                    break;
+                }
+                state = yard.step({watching});
+            }
+            const double loss = std::min<double>(want.loss, health(body));
+            if (std::abs(got.loss - loss) > 2e-3 || std::abs(got.x - want.x) > 2e-5 || std::abs(got.y - want.y) > 2e-5)
+                note_fault(std::format("{}: {} {} {}, recorded {} {} {}", name, got.loss, got.x, got.y, loss, want.x, want.y), "shot");
+        }
+    }
+}
+
+CIRCUIT_TEST("every explosion hurts and pushes creatures by its power") {
+    // The recordings of beds and anchors (201 bodies) and of the other sources
+    // (12 kinds, 16 distances) all follow this formula.
+    enum class Source { anchor, crystal, creeper, charged, cart, wind };
+    constexpr std::array kinds{EntityKind::villager, EntityKind::cow, EntityKind::chicken, EntityKind::pig, EntityKind::sheep,
+                               EntityKind::iron_golem, EntityKind::enderman, EntityKind::bat, EntityKind::cod,
+                               EntityKind::endermite, EntityKind::shulker, EntityKind::armor_stand};
+    constexpr Vec3 at{8.5, 64., 5.5};
+    for (auto game : games) {
+        Yard yard(game);
+        for (const auto source : {Source::anchor, Source::crystal, Source::creeper, Source::charged, Source::cart, Source::wind})
+            for (const auto kind : kinds) for (const double far : {1.2, 3.}) {
+                const auto name = std::format("source {} and {} at {} on {}", static_cast<int>(source), entity_kind_name(kind), far, game);
+                auto before = kind == EntityKind::armor_stand ? yard.ready : yard.hatch(kind, {8.5, 64., at.z + far}).value();
+                if (kind == EntityKind::armor_stand) {
+                    auto& stand = before.level(home).entities.emplace_back(kind);
+                    stand.position = {8.5, 64., at.z + far};
+                    stand.on_ground = true;
+                    stand.assign_spawn_id({before.next_entity_id++});
+                    stand.uuid = {23, stand.id.value};
+                }
+                const auto body = before.level(home).entities.front();
+                std::vector<CommandBody> act{watching, PlayerMode{user, 1}};
+                const double power = source == Source::anchor ? 5. : source == Source::creeper ? 3. : source == Source::cart ? 4. :
+                                     source == Source::wind ? 3. : 6.;
+                if (source == Source::anchor) {
+                    act.push_back(SetPlayerSlot{user, hotbar_first, {}});
+                    act.push_back(place({8, 64, 5}, registry_block("respawn_anchor", {{"charges", "1"}})));
+                    act.push_back(PlayerUse{user, hotbar_first, {8, 64, 5}, Direction::up, Direction::south, Direction::south, false, false, 3, 3});
+                } else if (source == Source::creeper || source == Source::charged) {
+                    auto& e = before.level(home).entities.emplace_back(EntityKind::creeper);
+                    e.assign_spawn_id({before.next_entity_id++});
+                    e.uuid = {24, e.id.value};
+                    e.position = at;
+                    e.on_ground = true;
+                    auto& c = e.creeper();
+                    c.no_ai = false;
+                    c.ignited = true;
+                    c.fuse = 1;
+                    c.powered = source == Source::charged;
+                } else {
+                    SummonEntity one{source == Source::crystal ? "minecraft:end_crystal" : source == Source::cart ? "minecraft:tnt_minecart" :
+                                     "minecraft:breeze_wind_charge", at, {}};
+                    if (source == Source::crystal) one.crystal.emplace();
+                    else if (source == Source::cart) one.cart.emplace().device = ExplosiveCart{1};
+                    else {
+                        one.position.y += .5;
+                        one.velocity = {0., -.8, 0.};
+                        one.projectile.emplace().directional.emplace();
+                    }
+                    yard.open(before);
+                    before = yard.step({watching, PlayerMode{user, 1}, one});
+                    if (source == Source::crystal) {
+                        const auto gem = std::ranges::find(before.level(home).entities, EntityKind::end_crystal, &Entity::kind);
+                        require(gem != before.level(home).entities.end(), "a crystal");
+                        act.push_back(PlayerAttackAnimal{user, gem->id, 30});
+                    }
+                }
+                std::optional<Vec3> center;
+                const auto boom = [&] {
+                    const auto& trace = yard.strict->trace();
+                    const auto it = std::ranges::find(trace, TraceKind::explosion, &TraceRecord::kind);
+                    if (it != trace.end()) center = Vec3{std::bit_cast<double>(it->a), std::bit_cast<double>(it->b), std::bit_cast<double>(it->c)};
+                };
+                boom();
+                auto after = before;
+                if (!center) {
+                    yard.open(before);
+                    after = yard.step(std::move(act));
+                    boom();
+                }
+                for (int i = 0; i < 6 && !center; ++i) after = yard.step({watching}), boom();
+                if (!center) { note_fault(name + ": no explosion", "source"); continue; }
+                const auto* now = entity_in(after, body.id);
+                if (kind == EntityKind::armor_stand) {
+                    if (source != Source::wind && now) note_fault(name + ": the stand remains", "source");
+                    continue;
+                }
+                if (!now) { note_fault(name + " is gone", "source"); continue; }
+                const double d = std::hypot(8.5 - center->x, 64. - center->y, at.z + far - center->z), i = 1. - d / (2. * power);
+                const auto v = now->velocity;
+                const double push = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z), lost = health(body) - health(*now);
+                const double loss = source == Source::wind ? 0. : std::min<double>(health(body), (i * i + i) / 2. * 14. * power + 1.);
+                const double moved = kind == EntityKind::shulker ? 0. : i;
+                // A body that ticks after the blast has slowed by a tick's drag.
+                if (kind != EntityKind::shulker && std::abs(lost - loss) > 2e-3) note_fault(std::format("{} loses {}, not {}", name, lost, loss), "source");
+                if (std::abs(push - moved) > 1e-5 && std::abs(push - moved * .98) > 1e-5)
+                    note_fault(std::format("{} is pushed by {}, not {}", name, push, moved), "source");
+            }
     }
 }
 } // namespace

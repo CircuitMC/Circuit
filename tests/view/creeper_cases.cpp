@@ -477,6 +477,26 @@ CIRCUIT_TEST("primed TNT is named by the wounds of a player and a creature befor
     }
 }
 
+CIRCUIT_TEST("the blast of an anchor wounds a creature from the center of its block") {
+    for (auto version : versions) {
+        Ignition h(version);
+        h.equip({});
+        h.tick({place({3, 0, 0}, registry_block("respawn_anchor", {{"charges", "1"}}))});
+        h.drain();
+        h.input(h.play("use_item_on").varint(0).position({3, 0, 0}).varint(1).f32(.5f).f32(.5f).f32(.5f)
+                  .boolean(false).boolean(false).varint(1).take());
+        h.tick();
+        for (const bool peer : {false, true}) {
+            const auto frames = h.seen(peer);
+            const auto wound = std::ranges::find(frames, h.wire.damage_event(peer ? h.witness : h.body, 1, -1, -1, Vec3{3.5, .5, .5}));
+            const auto blast = std::ranges::find_if(frames, [&](const auto& frame) {
+                return protocol::open_packet(frame)->id == h.packet("explode");
+            });
+            require(wound != frames.end() && blast != frames.end() && wound < blast, "the wound names the block, then the blast follows");
+        }
+    }
+}
+
 CIRCUIT_TEST("creeper blast separates a raw push from shielded and ordinary first velocities") {
     for (auto version : versions) for (const bool guarded : {false, true}) {
         Ignition h(version);
