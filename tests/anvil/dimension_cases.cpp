@@ -113,6 +113,37 @@ CIRCUIT_TEST("Anvil isolates three same-position region and entity records with 
     }
 }
 
+CIRCUIT_TEST("Anvil keeps a configured spawner in every dimension") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Directory dir;
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        auto state = dimensions();
+        constexpr BlockPos cage{-7, 70, 35};
+        for (const auto dim : {primary, nether, end}) {
+            auto& l = state.level(dim);
+            const auto block = registry::find_block(bundle.schema.content_release, "spawner").value();
+            l.blocks.emplace_back(cage, BlockState::registered(registry::block(block).default_state).raw());
+            auto& box = l.block_entities.emplace_back(cage, BlockEntity{}).second;
+            box.kind = BlockType::other;
+            box.order = l.next_block_entity_order++;
+            box.spawner = PassiveSpawner{{}, 31, 17, 200, 3, 5, 15, 2};
+            box.spawner->mob = dim == nether ? SpawnerMob::blaze : SpawnerMob::silverfish;
+        }
+        canonicalize(state);
+        const auto path = dir.root / "world";
+        const auto saved = anvil::export_world(state, bundle, path, output());
+        require(saved && saved->block_entities == 3, saved ? "three cages" : saved.error());
+        auto active = input;
+        active.read_mob_spawners = true;
+        const auto read = anvil::import_world(path, bundle, active);
+        require(read.has_value(), read ? "" : read.error());
+        for (const auto dim : {primary, nether, end})
+            require(read->state.level(dim).block_entities == state.level(dim).block_entities, "clock, target and place");
+        const auto raw = anvil::import_world(path, bundle, input);
+        require(raw && !raw->state.level(nether).block_entities.front().second.spawner, "opaque without activation");
+    }
+}
+
 CIRCUIT_TEST("Anvil fails closed for mismatched dimensions, inter-level identity collisions and pending transfers") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         Directory dir;

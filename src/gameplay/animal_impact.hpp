@@ -134,6 +134,9 @@ inline void record_mob_or_projectile(RuleContext& ctx, const Entity& target, con
 // remove the animal before the frame reaches an observer.
 inline void arrow_sound_origin(RuleContext& ctx, const Entity& body, contracts::Vec3 at, bool lethal, bool protected_hit,
                         std::uint32_t source = 0, const Entity* attacker = nullptr) {
+    namespace cue = contracts::animal_arrow_event;
+    // The damage command already recorded a type that has no flag here.
+    if (cue::environment(source) == cue::Environment::named) source &= 0xffffffU;
     if (attacker && attacker->kind == EntityKind::warden) {
         ctx.record(sonic_impact(*attacker) ? TraceKind::warden_sonic : TraceKind::warden_attack,
                    contracts::block_of(attacker->position), attacker->id.value, body.id.value, 0);

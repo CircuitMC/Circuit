@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "item_argument.hpp"
+#include "snbt.hpp"
 #include <circuit/protocol/nbt_list.hpp>
 #include "item_predicate.hpp"
 #include "item_metadata.hpp"
@@ -48,12 +49,11 @@ Tag packed_list(const Tag& list, Tag (*make)(std::vector<T>)) {
 // Unrecognized numeric forms must not become strings.
 class Input {
 public:
-    explicit Input(std::string_view line, bool storage = false) : text(line), storage(storage) {}
+    explicit Input(std::string_view line) : text(line) {}
     std::size_t pos{};
     bool modern{};
     bool nested_items{};
     bool fractional{};
-    MixedList* mixed{};
     void space() {
         while (pos < text.size() && text[pos] == ' ') ++pos;
     }
@@ -98,7 +98,7 @@ public:
             return {};
         }
         if (take('[')) {
-            if ((storage || custom) && text.size() - pos >= 2 && text[pos + 1] == ';') {
+            if (custom && text.size() - pos >= 2 && text[pos + 1] == ';') {
                 const char kind = text[pos];
                 pos += 2;
                 if (kind == 'B') return array<std::int8_t>(TagType::byte_, Tag::byte_array, depth);
@@ -112,22 +112,18 @@ public:
             if (take(']')) return out;
             do {
                 space();
-                const auto offset = pos;
                 auto item = value(custom, depth + 1, styled);
                 if (!item) return {};
-                if ((storage || styled) && modern) elements.push_back(std::move(*item));
+                if (styled && modern) elements.push_back(std::move(*item));
                 else {
-                    if (!out.items().empty() && out.element() != item->type()) {
-                        if (mixed) *mixed = {offset, item->type(), out.element()};
-                        return {};
-                    }
+                    if (!out.items().empty() && out.element() != item->type()) return {};
                     out.push(std::move(*item));
                 }
                 space();
             } while (take(','));
             if (!take(']')) return {};
-            if ((storage || styled) && modern) return storage_list(std::move(elements));
-            if (!storage && !modern && custom) {
+            if (styled && modern) return storage_list(std::move(elements));
+            if (!modern && custom) {
                 if (out.element() == TagType::byte_) return packed_list(out, Tag::byte_array);
                 if (out.element() == TagType::int_) return packed_list(out, Tag::int_array);
                 if (out.element() == TagType::long_) return packed_list(out, Tag::long_array);
@@ -147,7 +143,7 @@ public:
             digits.remove_prefix(1);
             if (digits.starts_with('-')) return {};
         }
-        if (storage || custom || fractional) {
+        if (custom || fractional) {
             if (suffix == 'f' || suffix == 'F') return real<float>(digits.substr(0, digits.size() - 1), Tag::float_);
             if (suffix == 'd' || suffix == 'D') return real<double>(digits.substr(0, digits.size() - 1), Tag::double_);
             if (digits.contains('.')) return real<double>(digits, Tag::double_);
@@ -168,7 +164,6 @@ public:
 
 private:
     std::string_view text;
-    bool storage;
     std::size_t left{1024};
     template<class T>
     static std::optional<Tag> real(std::string_view digits, Tag (*make)(T)) {
@@ -468,14 +463,10 @@ Tag storage_list(std::vector<Tag> elements) {
     return nbt::list_elements(std::move(elements));
 }
 
-std::optional<Tag> storage_literal(std::string_view input, bool modern, MixedList* error) {
-    Input parser(input, true);
-    parser.modern = modern;
-    parser.mixed = error;
-    auto value = parser.value(true);
-    parser.space();
-    if (parser.pos != input.size()) return {};
-    return value;
+std::optional<Tag> storage_literal(std::string_view input, bool modern) {
+    auto value = snbt::read(input, 0, modern);
+    if (!value || input.find_first_not_of(" \n\t\r", value->end) != input.npos) return {};
+    return std::move(value->tag);
 }
 
 std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(

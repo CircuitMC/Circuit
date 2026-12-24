@@ -298,7 +298,7 @@ void wildlife_metadata(Writer& w, const Wire::EquippedData& data, const Wire::Eq
         if (value != before) w.u8(key).varint(8).boolean(value);
     };
     const auto point = [&](std::uint8_t key, contracts::BlockPos p, contracts::BlockPos old) {
-        if (p != old) w.u8(key).varint(10).position({p.x, p.y, p.z});
+        if (p != old) w.u8(key).varint(10).position(protocol::folded({p.x, p.y, p.z}));
     };
     const auto owner = [&](std::uint8_t key, contracts::PlayerKey who, contracts::PlayerKey old) {
         if (who == old) return;
@@ -524,7 +524,7 @@ void equipped_metadata(Writer& w, const Wire::EquippedData& data, const Wire::Eq
         changed(18, data.crumbling, old.crumbling);
         if (data.heart != old.heart) {
             w.u8(19).varint(11).boolean(data.heart.has_value());
-            if (data.heart) w.position({data.heart->x, data.heart->y, data.heart->z});
+            if (data.heart) w.position(protocol::folded({data.heart->x, data.heart->y, data.heart->z}));
         }
         break;
     case phantom:

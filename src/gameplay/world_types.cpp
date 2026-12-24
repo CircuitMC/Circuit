@@ -379,8 +379,7 @@ bool LevelDump::valid_spawners(bool detached, bool borrowed) const {
     std::set<std::uint64_t> orders;
     for (const auto& [pos, be] : block_entities) {
         if (!be.spawner) continue;
-        if (dimension != contracts::DimensionId::overworld || !be.valid_spawner() ||
-            !contracts::within_border(pos) || (!detached && be.order >= next_block_entity_order) ||
+        if (!be.valid_spawner() || !contracts::within_border(pos) || (!detached && be.order >= next_block_entity_order) ||
             !cages.emplace(pos, false).second || !orders.insert(be.order).second) return false;
     }
     if (cages.empty()) return true;
@@ -1303,6 +1302,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
     if (a.day_time != b.day_time) return std::format("day time {} != {}", a.day_time, b.day_time);
     if (a.spawn_monsters != b.spawn_monsters) return "monster spawning";
     if (a.traders != b.traders) return "wandering trader schedule";
+    if (a.schedule != b.schedule) return "scheduled functions";
     if (a.insomnia_delay != b.insomnia_delay) return "insomnia countdown";
     if (a.patrol_delay != b.patrol_delay) return "patrol countdown";
     if (a.raids != b.raids) return "raids";
@@ -1540,6 +1540,16 @@ void add_village(Hasher& h, const VillageState& v) {
 
 std::uint64_t digest(const WorldDump& d) {
     Hasher h;
+    // Only tagged subjects contribute, so older worlds keep their hash.
+    const auto hash_labels = [&](const EntityTags& tags) {
+        if (tags.values().empty()) return;
+        h.add(0x434d445f54414753ULL);
+        h.add(tags.values().size());
+        for (const auto& tag : tags.values()) {
+            h.add(tag.size());
+            for (const unsigned char c : tag) h.add(static_cast<std::uint32_t>(c));
+        }
+    };
     const auto hash_locator = [&](const contracts::LocatorSettings& value) {
         if (!value.active()) return;
         h.add(0x4c4f4341544f5231ULL);
@@ -1583,6 +1593,14 @@ std::uint64_t digest(const WorldDump& d) {
         h.add(std::bit_cast<std::uint32_t>(d.world_spawn->angle));
     }
     if (d.spawn_monsters) h.add(0x6d6f6e7374657273ULL);
+    if (!d.schedule.empty()) {
+        h.add(0x5343484544554c45ULL);
+        h.add(d.schedule.entries().size());
+        for (const auto& entry : d.schedule.entries()) {
+            h.add(static_cast<std::uint64_t>(entry.due)); h.add(entry.tag); h.add(entry.id.size());
+            for (const unsigned char c : entry.id) h.add(static_cast<std::uint32_t>(c));
+        }
+    }
     if (d.traders != TraderSchedule{}) {
         const auto& t = d.traders;
         h.add(0x7472616465727301ULL);
@@ -1870,6 +1888,7 @@ std::uint64_t digest(const WorldDump& d) {
             h.add(fields.stack.components.hash());
             h.add(e.tick_count); h.add(static_cast<std::uint32_t>(fields.age)); h.add(e.last_tick); h.add(e.on_ground); h.add(fields.pickup_delay);
             hash_locator(e.locator.read());
+            hash_labels(e.labels);
             if (const auto& walk = e.footsteps; walk.active()) {
                 h.add(0x464f4f5453544550ULL);
                 h.add(static_cast<std::uint32_t>(walk.cell.x));
@@ -2825,6 +2844,7 @@ std::uint64_t digest(const WorldDump& d) {
             real(a.yaw); real(a.pitch); h.add(a.game_mode); h.add(a.held);
             h.add(a.on_ground); h.add(a.sprinting); h.add(contracts::double_bits(a.fall_distance));
             hash_locator(a.locator.read());
+            hash_labels(a.labels);
             if (const auto& walk = a.footsteps; walk.active()) {
                 h.add(0x464f4f5453544550ULL);
                 h.add(static_cast<std::uint32_t>(walk.cell.x));
@@ -4394,6 +4414,7 @@ void Entity::set_kind(EntityKind k) {
 
 const EntityTags& Entity::projectile_tags() const noexcept {
     static const EntityTags none;
+    if (!own_tag_slot()) return labels;
     if (undead_family() && matches_kind()) return undead().loadout.tags();
     if (directional_projectile() && matches_kind()) return fireball().tags;
     if (kind == EntityKind::trident && matches_kind()) return trident().tags;
@@ -5340,6 +5361,7 @@ bool recoverable_ammunition(const contracts::ItemStack& stack) {
 std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     if (const auto& s = e.locator.read(); !s.valid(false) || (s.active() && !e.waypoint_source()))
         return "invalid locator";
+    if (!e.labels.values().empty() && e.own_tag_slot()) return "command tags outside their slot";
     if (!e.footsteps.valid() || (e.footsteps.active() && !e.undead_family() && !equipped_kind(e.kind)))
         return "invalid footstep state";
     if (!e.valid_transit() || (e.gateway_cell && e.kind == EntityKind::item &&

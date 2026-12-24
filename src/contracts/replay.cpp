@@ -107,6 +107,12 @@ public:
         return true;
     }
     bool pos(BlockPos& p) { return get(p.x) && get(p.y) && get(p.z); }
+    bool operation(std::optional<WorldOperation>& value) {
+        std::size_t used{};
+        value = read_operation(in_.subspan(at_), used);
+        at_ += used;
+        return value.has_value();
+    }
     // Doubles (format 11 and later), or 1/4096 block units, converted exactly.
     // Player input can be rejected by the rules. Keep the offending bits
     // so replay rejects it at the same admission, even after a restart.
@@ -308,7 +314,7 @@ std::uint16_t tag_of(const CommandBody& body) {
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->program) return 169;
     if (const auto* edit = contracts::get_if<EditCommandBlock>(&body)) return edit->cart.value ? 194 : 170;
     if (const auto* place = contracts::get_if<StoredPlacement>(&body))
-        return place->effect ? 211 : !place->actors.empty() ? 210 : place->summon ? 209 : place->loot ? 199 : place->writes_block_data() ? 197 : place->program ? 171 : place->conditional() ? 124 : 122;
+        return place->operation ? 303 : place->effect ? 211 : !place->actors.empty() ? 210 : place->summon ? 209 : place->loot ? 199 : place->writes_block_data() ? 197 : place->program ? 171 : place->conditional() ? 124 : 122;
     if (contracts::holds_alternative<PlayerFishing>(body)) return 123;
     if (contracts::holds_alternative<PlayerMove>(body)) return 49;
     if (const auto* mode = contracts::get_if<PlayerMode>(&body)) return mode->forced ? 84 : mode->adventure ? 82 : 50;
@@ -1045,8 +1051,12 @@ void encode_placement(Writer& w, const StoredPlacement& body) {
         w.raw(std::as_bytes(std::span(name)));
     };
     w.pos(body.from);
-    if (!body.actors.empty() || body.summon || body.loot) {
-        if (!body.actors.empty()) {
+    if (!body.actors.empty() || body.summon || body.loot || body.operation) {
+        if (body.operation) {
+            std::vector<std::byte> bytes;
+            write_operation(bytes, *body.operation);
+            w.raw(bytes);
+        } else if (!body.actors.empty()) {
             w.put(static_cast<std::uint16_t>(body.actors.size()));
             for (const auto& actor : body.actors) {
                 w.put(actor.id.value);
@@ -1117,7 +1127,7 @@ void encode_placement(Writer& w, const StoredPlacement& body) {
     }
 }
 
-bool decode_placement(Reader& r, Command& command, bool conditional, bool program = false, bool blocks = false, bool loot = false, bool summon = false, bool actors = false, bool effect = false) {
+bool decode_placement(Reader& r, Command& command, bool conditional, bool program = false, bool blocks = false, bool loot = false, bool summon = false, bool actors = false, bool effect = false, bool operation = false) {
     const auto text = [&](std::string& value, std::size_t limit, bool empty = false) {
         std::uint16_t size{};
         return r.get(size) && (size || empty) && size <= limit && r.bytes(size, value);
@@ -1125,8 +1135,10 @@ bool decode_placement(Reader& r, Command& command, bool conditional, bool progra
     StoredPlacement body;
     std::uint8_t flags{}, count{};
     if (!r.pos(body.from)) return false;
-    if (loot || summon || actors) {
-        if (actors) {
+    if (loot || summon || actors || operation) {
+        if (operation) {
+            if (!r.operation(body.operation)) return false;
+        } else if (actors) {
             std::uint16_t n{};
             if (!r.get(n) || !n || n > StoredPlacement::max_targets) return false;
             body.actors.resize(n);
@@ -2679,6 +2691,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
     case 171: return decode_placement(r, c, false, true);
     case 197: return decode_placement(r, c, false, false, true);
     case 199: return decode_placement(r, c, false, false, false, true);
+    case 303: return decode_placement(r, c, false, false, false, false, false, false, false, true);
     case 211: return decode_placement(r, c, false, false, false, false, false, true, true);
     case 210: return decode_placement(r, c, false, false, false, false, false, true);
     case 209: return decode_placement(r, c, false, false, false, false, true);
@@ -2703,10 +2716,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
             if (!r.get(g.value)) return false;
             b.expected_generation = g;
         }
-        if (tag == 81 || tag == 125) {
-            if (c.dimension != DimensionId::overworld) return false;
-            if (!decode_spawner(r, b.spawner.emplace(), tag == 125)) return false;
-        }
+        if ((tag == 81 || tag == 125) && !decode_spawner(r, b.spawner.emplace(), tag == 125)) return false;
         if (tag == 255) {
             Excavation e;
             std::uint16_t size{};

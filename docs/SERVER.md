@@ -130,6 +130,38 @@ Commands start at the center of the block with no player as the executor. Use an
 
 Use `execute store result block 2 7 2 SuccessCount int 1 run summon minecart 7 8 2` to record a spawn. The result is one if the server adds the entity and zero if it rejects the spawn. Choose a loaded position for the new actor.
 
+### World, entity and server commands
+
+With `player-rules=v15` and local commands, players, functions and command blocks can also run these commands. Their results and messages follow recordings of official 1.21.4 and 1.21.8 servers.
+
+| Command | Limits of this implementation |
+| --- | --- |
+| `tag` | At most 1,024 tags for each entity, as on official servers. Tags survive unloading, travel and restarts. |
+| `random` | Named sequences keep their state in the world. |
+| `schedule` | At most 4,096 pending functions, with names of at most 256 bytes. |
+| `ride` | Players on boats, minecarts, pigs and other mounts, and creatures in minecarts. Other pairs, such as a pig on a pig, answer "Not supported for this target". |
+| `enchant` | Players and creatures with a main hand item. |
+| `damage` | Every damage type, for players and creatures. Armor stands, items and vehicles cannot be damaged. Players are not pushed. |
+| `clone` | Both areas must be loaded and fit the block budget of a command. Pending block ticks are not copied. |
+| `fillbiome` | At most 256 biomes in a filter. Flat worlds with the fixed plains habitat refuse it. |
+| `spreadplayers` | Loaded columns only, and other entities stay in their dimension. |
+| `setblock`, `fill` | Every state, mode and filter, with `strict` on 1.21.8. Contents such as chest items or sign text are refused, except the data of command blocks and comparators. |
+| `tp`, `rotate` | Players and other entities. Other entities need loaded chunks and stay in their dimension. |
+
+`debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players and not inside `execute` or functions. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. `debug function`, `place feature`, `place jigsaw`, `place structure`, `reload`, `datapack`, `test`, `worldborder` and `item modify` are not available. The server leaves them out of the command list.
+
+Target selectors accept all options of the target version. A predicate option supports entity property conditions on the type and combinations of them. Text components in `tellraw` and `title` can contain selectors, scores and NBT. In names of teams, objectives and boss bars they cannot, and `show_item` and `show_entity` hover events are not available in typed text.
+
+A player's function is planned as a whole when it is called. A line that depends on entities or results that an earlier line changes is refused, for example `kill @e[type=pig]` after `summon pig`. Functions that a command block calls directly and scheduled functions run line by line and have no such limit.
+
+A command block or command minecart accepts up to 32,767 characters, and at most 65,535 bytes of the encoding that world files use. A command of three-byte letters is limited to 21,845 of them. The editor reports a longer one and keeps the previous command. The official servers accept it and fail later, when they save it or show it in chat.
+
+The client receives the command list for its permission level and can request suggestions for arguments. After a successful change, the other operators see the reply in gray. `sendCommandFeedback=false` hides replies, and `commandBlockOutput=false` hides those of command blocks. Command blocks currently report changes to blocks, biomes, the clock, the weather, game rules, scheduled functions and the functions they call. A command block that calls a function counts a success only if the function ends with `return` and a value.
+
+A command that reads entities waits when an earlier command of the same tick is still to run. It then answers one tick later, and what the sender types next stays behind it. A command that still finds no settled world after 20 ticks reports an error.
+
+The files in `tests/fixtures/commands` hold conversations with the official servers. A line that starts with `-` or `%-` is a known difference, and the test fails once the answer agrees. The largest groups are mounts other than those listed for `/ride`, names of teams, objectives and boss bars that contain selectors or scores, items, minecarts and armor stands as damage targets, `/summon` with most entity data, places in unloaded chunks, containers other than chests and barrels, `execute summon`, `execute positioned over`, and `execute on` with `passengers`, `vehicle`, `controller` or `leasher`.
+
 ### Conditions in local commands and functions
 
 With local commands and v15 enabled, a player can test the contents of personal slots. For example, `/execute as @a if items entity @s hotbar.* minecraft:stick[count=4] run scoreboard players add @s wins 1` adds one win per player carrying a stack of exactly four sticks in their hotbar. Use `unless` to require no match. A single terminal test counts matching items across all selected players. A selector that finds no players cannot pass either condition. Use `execute as @a` to test each player separately and receive counts for successful branches.
@@ -326,7 +358,7 @@ By default, the server list also shows a shuffled sample of up to 12 players. On
 
 A join or departure refreshes the sample at the end of the batch. Otherwise the server refreshes it about every five seconds. If you turn off listings in the client, your previous entry can remain visible until the next refresh.
 
-The server limits what one connection can ask of it. Item data in creative actions may be up to 1 MiB per stack and nest up to a fixed depth, and very large or complex item data is accepted at a limited rate that all connections share. Beyond these limits the change is refused and the client's inventory is corrected. A broken shulker box keeps its contents at any size, unless they are nested too deeply for an item; then they drop beside the empty box. Items with large data reach the owner's inventory over several ticks. Other players see worn or dropped items with more than 64 KiB of data without that data. If too many actions are waiting for the next tick, for example during a long freeze, the server ignores further ones or closes the connection that sent them. A connection that reads too slowly, or that would need a packet larger than the protocol allows, is closed as well.
+The server limits what one connection can ask of it. Item data in creative actions may be up to 1 MiB per stack and nest up to a fixed depth, and very large or complex item data is accepted at a limited rate that all connections share. Beyond these limits the change is refused and the client's inventory is corrected. The same happens to an item with text that clients cannot read, where the official servers close the connection, and to one with an enchantment level outside 1 to 255. An enchantment that a client lists more than once counts once, with its last level. Click or hover events that name an item or dialog that cannot be checked are left out of the text, and a selector with options is kept as plain text. A banner keeps up to 256 pattern layers and 1 MiB of data, and a larger one cannot be placed. A block entity with more than 128 KiB of data for the client, or one beyond the first 1 MiB of its chunk, is shown without that data. A broken shulker box keeps its contents at any size, unless they are nested too deeply for an item; then they drop beside the empty box. Items with large data reach the owner's inventory over several ticks. Other players see worn or dropped items with more than 64 KiB of data without that data. If too many actions are waiting for the next tick, for example during a long freeze, the server ignores further ones or closes the connection that sent them. A connection that reads too slowly, or that would need a packet larger than the protocol allows, is closed as well.
 
 When the published count reaches the limit, the server sends a translated full-server message during login, before negotiating compression. This applies even when reconnecting with the same name. If multiple players finish joining together, the simulation checks capacity again before admitting each player.
 
@@ -498,7 +530,7 @@ Structure inventories can keep a named loot table and nonzero seed until first u
 
 Tables can reference other tables and use weighted entries, empty entries, ordered item tags, alternatives, groups and sequences. Supported modifiers include item counts and limits, durability, smelting, enchantments, potion types, stew effects, instruments and ominous bottle levels. Unsupported conditions or modifiers, including exploration maps that need a structure search, make the whole table unavailable. A saved named chest, trapped chest or barrel needs a nonzero `LootTableSeed`, the selected pack and no explicit item list. A successful player opening can earn a container loot criterion. Automated access resolves the contents without awarding player credit.
 
-Use `/setworldspawn [x y z] [angle]` with player rules v15 to move the shared overworld spawn. Omit the coordinates to use the command position. The angle defaults to zero and a relative angle uses the execution rotation. The command can point into unloaded terrain or outside the build layers. Choose a safe landing area within the session’s movement range. Executing it in another dimension returns zero and leaves the overworld unchanged.
+Use `/setworldspawn [x y z] [angle]` with player rules v15 to move the shared overworld spawn. Omit the coordinates to use the command position. The angle defaults to zero and a relative angle uses the execution rotation. The command can point into unloaded terrain or outside the build layers. The compass of a client keeps twelve bits of the height, so 5000 is shown as 904, like on the official server. Choose a safe landing area within the session’s movement range. Executing it in another dimension returns zero and leaves the overworld unchanged.
 
 A moved spawn updates the client compass and the center of the start tickets. A scheduled command runs after the ticket phase, so its ticket change takes effect at the next chunk phase. Saving preserves the original generator reference separately from the spawn override. Anvil export writes the chosen foot height to `SpawnY`.
 
@@ -553,7 +585,7 @@ Use `/rotate <player> <yaw> <pitch>` to send angles to a connected player. Angle
 
 Direct angles only send a packet. A `facing` turn also sets the direction for subsequent relative angles and local coordinates in the same input batch. Positions still use the last accepted movement. Eye height accounts for sneaking, flight and low ceilings. Small angle differences can affect local coordinates after a turn. Switching to spectator mode while crawling can also give a different eye height.
 
-The v15 Overworld accepts one configured species in a direct `setblock` command. For example, place a cow spawner with the following command.
+In v15 a direct `setblock` command accepts one configured species in any dimension. For example, place a cow spawner with the following command.
 
 ```text
 /setblock 14 -59 6 spawner{SpawnData:{entity:{id:"minecraft:cow"}},Delay:1s,MinSpawnDelay:200s,MaxSpawnDelay:200s,SpawnCount:4s,SpawnRange:4s,RequiredPlayerRange:16s,MaxNearbyEntities:6s}
@@ -569,7 +601,7 @@ Provide all eight fields without spaces, in any order. End each decimal number w
 
 Only the four farm animals are available inside `execute store` or `return run` placements. A configured cage runs near a player even if `doMobSpawning` is off. At zero delay, failed placement leaves it ready to retry. Reaching the nearby limit for the selected species or making at least one successful placement restarts the clock. A zombie and a drowned count separately.
 
-Farm animals need a lit grass site. The eight hostile and neutral choices require non-Peaceful difficulty and a stable light snapshot. They can appear in open air without a floor. Endermites and zombified piglins accept adjusted light through 11. The others use randomized darkness checks and require zero block light. Only drowned among these eight can occupy water. Fish can spawn on Peaceful. They need water below, at and above the target cell, from 13 blocks below sea level through sea level. Tropical fish in lush caves can also use other depths. Clearance for salmon reserves space for the largest size before selecting the variant.
+Farm animals need a lit grass site. The eight hostile and neutral choices require non-Peaceful difficulty and a stable light snapshot. They can appear in open air without a floor. Endermites and zombified piglins accept adjusted light through 11. So do silverfish, piglins, piglin brutes, zoglins and breezes. Hoglins, shulkers, phantoms and snow golems accept any light. The others use randomized darkness checks and require zero block light. In the Nether they accept block light through 7 instead. Only drowned among these eight can occupy water. Fish can spawn on Peaceful. They need water below, at and above the target cell, from 13 blocks below sea level through sea level. Sea level is 32 in the Nether and 0 in the End. Tropical fish in lush caves can also use other depths. Clearance for salmon reserves space for the largest size before selecting the variant.
 
 The local command handler accepts integer absolute and relative coordinates, plus local coordinates under v15, for `setblock` and `fill` (up to 32,768 positions), supported `summon` inputs, `xp` and `experience` additions and assignments, and player-rule `effect` and `kill` actions. Block arguments use the fixture block-state notation. Effects accept an online player's name or a player selector. For example, use `/effect give @a[level=5..] speed 30` and `/effect clear @p[name=Bob] speed`. With no effect name, `clear` removes all of each selected player's effects, including those queued earlier in the same tick. If the group does not fit in the command queue, the server queues none of it. For compatibility, the bare `@e` in an effect command still means online players. These test-world controls do not implement a complete operator console or general selector language.
 
@@ -741,7 +773,7 @@ A newly loaded chunk waits for the previous tick's lighting. If a neighboring co
 
 [Distance despawning](https://minecraft.wiki/w/Mob_spawning#Despawning) applies to these monsters regardless of how they entered the world. The nearest non-spectator player in the same dimension sets the distance. An ordinary monster disappears beyond 128 blocks. At more than 32 and up to 128 blocks it has a 1 in 800 chance to disappear on each turn after the idle counter exceeds 600. At exactly 32 blocks or without any non-spectator players, the counter advances but distance causes no removal. Both distances include height.
 
-Coming closer than 32 blocks or taking an accepted hit restarts the interval. The counter normally advances by one per turn. Internal light above 12 adds two. Chunks outside entity simulation pause the counter. `NoAI` suppresses the ordinary increment while leaving the light contribution and the 128-block limit in effect. Persistence prevents distance despawning. Peaceful difficulty still removes these monsters.
+Coming closer than 32 blocks or taking an accepted hit restarts the interval. The counter normally advances by one per turn. Internal light above 12 adds two. Bats, squid, glow squid, dolphins, axolotls, ghasts, slimes, magma cubes and hoglins ignore the light. Witches, raiders, vexes and blazes always add the two, and light adds nothing more to them. Bats, squid, glow squid, dolphins and axolotls disappear by the same rules. Cats without an owner and ocelots without trust do so too, but not in their first 2400 turns. Chunks outside entity simulation pause the counter. `NoAI` suppresses the ordinary increment while leaving the light contribution and the 128-block limit in effect. Persistence prevents distance despawning. Peaceful difficulty still removes these monsters.
 
 Other monster choices leave a gap in the spawn table. Circuit uses its saved random stream for candidate positions, lighting checks, age and equipment. Exact Java birth sequences, structure-specific overrides, riding groups and custom spawn tables are outside this scope. The setting is stored in the [native checkpoint](PERSISTENCE.md#checkpoint-format). When converting a world, apply the reported setting separately on the destination server.
 
@@ -830,6 +862,12 @@ omit-pristine-columns=true
 Omit `generator-settings`. This mode considers all sets in the supplied pack. It does not add vanilla structures from a jar. Use a spatial profile with a supported biome source. Leave the bonus chest off. The profile can include supported fluids, local aquifers, carvers, ore veins and feature placements. A vertical profile that resolves to flat layers needs the explicit flat configuration instead. Each dimension uses its own terrain and biome field. A projected piece uses the first free height above the original solid or fluid surface, before painting and carving. The check for an eligible biome samples the rotated starting piece at its ground anchor before expanding the other pieces.
 
 For a decorated profile, Circuit places surface jigsaw pieces after the first four feature steps and before the other entries in `surface_structures`. Later ores, plants and other features see the piece blocks. The generator preserves any later replacement when the column becomes active.
+
+#### Structures and features that cannot finish
+
+Most unsupported definitions are refused when the pack is loaded. Some limits depend on the site. Each structure start and each placed feature has a work limit of its own, and one that exceeds it is left out while the rest of the chunk is generated. The result depends only on the seed, the packs and the terrain, not on the order in which chunks are visited. The server prints a line for the first 16 parts it leaves out.
+
+A saved world may also hold a structure that its pack no longer produces in the same form, or an unfinished chunk with data that Circuit does not know. The chunks around it then load without the parts that cannot be continued.
 
 #### Underground structures
 
@@ -1182,7 +1220,7 @@ Anvil conversion also supports ownerless snowballs, eggs, experience bottles and
 
 When converting worlds to or from Anvil, use the same game release, the v15 rules and an entity namespace. Supported fireworks keep their remaining flight time and full stack. A player arrow can keep its original bow or crossbow, ammunition and last impact, including after a block releases it. Let arrows that have pierced targets and tridents already returning to their owner finish before exporting. Older arrows without a complete launch record cannot be converted. An arrow without an owner can omit the weapon. Spectral arrows retain their individual effect duration. An unowned arrow or trident keeps its pickup mode. Mode zero disables pickup. In mode 1 a player can recover the stack. In mode 2 only a creative player can collect it, and the player receives no item. Conversion keeps command tags in their original order on arrows, tridents and rockets. See [Saved projectiles](PERSISTENCE.md#saved-projectiles) for the exact limits.
 
-Under v15, dropped items can cross ordinary End portals in either direction. An item moves on its next eligible turn. A crash and log replay preserve a pending transfer. A normal stop cancels a pending transfer and keeps an active cooldown. Returning items use the saved world spawn. Players can also traverse ordinary Nether and End portals under v15. The first return from the End waits for the credits response. End gateways and natural End terrain remain unsupported.
+Under v15, dropped items can cross ordinary End portals in either direction. An item moves on its next eligible turn. A crash and log replay preserve a pending transfer. A normal stop cancels a pending transfer and keeps an active cooldown. Returning items use the saved world spawn. Players can also traverse ordinary Nether and End portals under v15. The first return from the End waits for the credits response. Mobs, boats, minecarts and projectiles travel through all three kinds of portal, and riders, seated players among them, and leads go along. See [Simulation](SIMULATION.md) for the exact rules and what stays behind. Natural End terrain remains unsupported.
 
 Under v15 a player can bind a bed in the overworld during the day or at night. Both halves select the pillow. A daytime interaction also gives the sleep warning. At night a sleeper occupies both halves of the bed until leaving, losing the bed, dying or disconnecting. The sleep count excludes spectators. Once enough players have completed 100 ticks of sleep, they wake together. The `playersSleepingPercentage` rule sets the threshold. A frozen daylight cycle preserves the current time. Weather clearing follows `doWeatherCycle`.
 
@@ -1293,7 +1331,7 @@ Use the matching egg on an adult or young farm animal to create a baby at its fe
 
 Clicking a zombie, husk, drowned or zombified piglin with the matching egg produces an unequipped infant at its feet. This also works on a baby. A direct child takes the egg's item name and skips its embedded placement fields. Other monsters and fish have no direct offspring action.
 
-Use any of the supported spawn eggs on a configured Overworld spawner to change its species. Both releases keep its current delay and other settings. Java 1.21.4 still requires a block change when replacing the configuration by command. A plain spawner with no supported configuration cannot be changed this way.
+Use any of the supported spawn eggs on a configured spawner to change its species. Both releases keep its current delay and other settings. Java 1.21.4 still requires a block change when replacing the configuration by command. A plain spawner with no supported configuration cannot be changed this way.
 
 Survival players spend one egg per successful use. Creative players keep the stack. Adventure players can still use matching eggs on farm animals. Eggs can carry inert custom data and a custom cooldown. The cooldown starts on direct liquid use.
 
@@ -1560,7 +1598,7 @@ A hopper or dropper can insert a playable item. A hopper below can take it once 
 
 Use `/data get block 11 -60 6 RecordItem` to inspect the inserted stack. During playback, `ticks_since_song_started` gives the elapsed time. To replace the record directly, use `/item replace block 11 -60 6 container.0 with music_disc_11`. Replacing it with an ordinary item stops playback. Use `with air` to clear the slot.
 
-The song must belong to the active registry. For example, Java 1.21.4 accepts `/give Bob paper[jukebox_playable={song:"minecraft:cat",show_in_tooltip:0b}]`. Java 1.21.8 uses `/give Bob paper[jukebox_playable="minecraft:cat"]`. Removing the component disables the item's default song. Inline songs and state-only writes that would hide or synthesize a record are unsupported.
+The song must belong to the active registry. For example, Java 1.21.4 accepts `/give Bob paper[jukebox_playable={song:"minecraft:cat",show_in_tooltip:0b}]`. Java 1.21.8 uses `/give Bob paper[jukebox_playable="minecraft:cat"]`. Removing the component disables the item's default song. Inline songs and state-only writes that would hide or synthesize a record are unsupported. A `fill` inside `execute store` that meets such a cell is refused before it changes any block.
 
 ### Dispensers and droppers
 
@@ -1746,7 +1784,7 @@ A happy ghast on 1.21.8 can carry four players with a harness. It can tow a boat
 
 On v15, hold a brush on suspicious sand or gravel. Ten effective strokes reveal the find through the first side brushed. Progress retreats after a pause. Breaking a block or removing its support can destroy the find. Desert wells and ocean ruins assign separate loot seeds to their finds.
 
-With local commands enabled, try `/setblock ~ ~ ~2 suspicious_sand{LootTable:"minecraft:archaeology/desert_pyramid",LootTableSeed:555L}` on a supported surface. The configured table must be available to the server. This also works with an explicit item such as `suspicious_gravel{item:{id:"minecraft:emerald",count:1}}`.
+With local commands enabled, try `/setblock ~ ~ ~2 suspicious_sand{LootTable:"minecraft:archaeology/desert_pyramid",LootTableSeed:555L}` on a supported surface. The configured table must be available to the server. This also works with an explicit item such as `suspicious_gravel{item:{id:"minecraft:emerald",count:1}}`. Java 1.21.4 refuses the command when it would change only the contents of the same block. Java 1.21.8 replaces them.
 
 ### Fish and water buckets
 
@@ -1776,7 +1814,7 @@ Select `--game-version java-1.21.4` for DataVersion 4189 or `--game-version java
 "$server" --export-anvil /path/to/new-java-world --world "$PWD/worlds/imported"
 ```
 
-With `--player-rules=v15` and a world namespace, `--import-anvil` can activate configured Overworld spawners. Choose `--activate-passive-spawners` for cows, white sheep, chickens and pigs, or `--activate-mob-spawners` for all eighteen supported species. If you supply both options, the broader choice applies. By default the imported block data stays opaque and the clock stays inactive.
+With `--player-rules=v15` and a world namespace, `--import-anvil` can activate configured spawners. This includes the Nether and the End when you import those dimensions. Choose `--activate-passive-spawners` for cows, white sheep, chickens and pigs, or `--activate-mob-spawners` for all eighteen supported species. If you supply both options, the broader choice applies. By default the imported block data stays opaque and the clock stays inactive.
 
 Activation requires a complete record with one unmodified species, one matching alternative of weight one and no extra components. Unsupported or incomplete records stop the import even with substitution enabled. The selected species and remaining delay survive export. Finish pending block actions first. Living entities in the same world must separately meet the Anvil export requirements.
 

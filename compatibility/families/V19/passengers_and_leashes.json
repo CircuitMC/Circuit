@@ -5,7 +5,13 @@
     "EF6",
     "MB2"
   ],
-  "impl": "missing",
-  "evidence": "none",
-  "note": "Passengers and riding moved from C3 to C6 with the non-living vehicles (players are the only riders before mobs); leashes follow in C8"
+  "impl": "partial",
+  "evidence": "compared",
+  "note": "Riders and leads through portals are compared. Passengers and riding moved from C3 to C6 with the non-living vehicles (players are the only riders before mobs); leashes follow in C8",
+  "cases": [
+    "observation/entity_portals"
+  ],
+  "deviations": [
+    "riding and leads within one dimension have no comparison case here"
+  ]
 }

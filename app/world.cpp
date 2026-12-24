@@ -300,7 +300,17 @@ void restore_import_clock(gameplay::WorldDump& state) {
 }
 
 void check_items(const server::Wire& wire, const storage::Recovery& recovery, const gameplay::GameData* game) {
-    const auto check = [&](const ComponentPatch& patch) {
+    // A counter that an item's own damage field cannot hold stays among the
+    // components (items::split_damage): a zero on an item that has none, or
+    // more than the item's limit. The codec reads the damage apart.
+    const auto damage = wire.components().type_id("damage");
+    const auto check = [&](ComponentPatch patch) {
+        if (std::ranges::contains(patch.added(), damage, &ComponentPatch::Added::type)) {
+            std::vector<ComponentPatch::Added> rest;
+            for (const auto& entry : patch.added()) if (entry.type != damage) rest.push_back(entry);
+            const auto removed = patch.removed();
+            patch = ComponentPatch::make(patch.protocol(), std::move(rest), {removed.begin(), removed.end()}, patch.typed());
+        }
         if (patch.empty()) return;
         const auto components = wire.components().check(patch, wire.component_context());
         if (!components) throw std::runtime_error("saved item components: " + components.error());
@@ -1294,9 +1304,9 @@ World::FrozenBatch World::frozen_batch() const {
         const auto* block = contracts::get_if<PlayerUse>(&body);
         const auto* bucket = contracts::get_if<PlayerUseItem>(&body);
         const bool ignite = contracts::holds_alternative<PlayerIgniteCreeper>(body);
-        // Summons share the normal entity publication boundary, with
+        // Summons and world operations share the normal entity publication boundary, with
         // or without stores. A frozen prefix cannot publish them early.
-        if (const auto* receipt = contracts::get_if<StoredPlacement>(&body); receipt && (receipt->summon || !receipt->actors.empty())) return false;
+        if (const auto* receipt = contracts::get_if<StoredPlacement>(&body); receipt && (receipt->summon || receipt->operation || !receipt->actors.empty())) return false;
         const bool placement = contracts::holds_alternative<StoredPlacement>(body);
         const bool reveal = contracts::holds_alternative<ResolveLoot>(body);
         const auto* statistic = contracts::get_if<PlayerStatistic>(&body);

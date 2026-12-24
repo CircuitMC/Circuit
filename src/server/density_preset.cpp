@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "density_preset.hpp"
+#include "generation_guard.hpp"
 #include "aquifer.hpp"
 #include "carvers.hpp"
 #include "biome_source.hpp"
@@ -484,7 +485,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
             phases = std::move(*plan);
             if (phases.relief) {
                 const auto palette = (*ground)->palette();
-                *ground = Terrain::with_features(bundle, *ground, {palette.begin(), palette.end()},
+                *ground = guarded_features(bundle, *ground, {palette.begin(), palette.end()},
                     [generate = std::move(generate), relief = std::move(phases.relief)](contracts::ChunkPos pos) {
                         return generate(pos, relief);
                     });
@@ -514,7 +515,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
                 auto underlying = place_ores([source = *ground](contracts::ChunkPos p) { return source->column(p); },
                                              bundle.world, seed, std::move(deposits), biomes, cave_air);
                 const auto palette = (*ground)->palette();
-                *ground = Terrain::with_features(bundle, *ground, {palette.begin(), palette.end()}, std::move(underlying));
+                *ground = guarded_features(bundle, *ground, {palette.begin(), palette.end()}, std::move(underlying));
                 first = 7;
             }
             if (trees.empty()) apply(first, 11);
