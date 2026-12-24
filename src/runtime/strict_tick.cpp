@@ -432,6 +432,7 @@ void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, 
         record(TraceKind::chunk_loaded, chunk_origin(pos), lv.store.record(pos)->generation, static_cast<unsigned>(status), 0);
         if (first && terrain) terrain->install_entities(*this, pos);
         if (first && structures) structures->install_residents(*this);
+        if (first && terrain && native_plains_habitat) gameplay::animal::first_animals(*this, pos, seed);
     } else if (before != status) {
         record(TraceKind::chunk_level_changed, chunk_origin(pos), static_cast<unsigned>(before), static_cast<unsigned>(status), 0);
     }

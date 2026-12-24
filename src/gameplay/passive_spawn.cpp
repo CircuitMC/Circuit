@@ -29,11 +29,11 @@ bool wildlife_group(EntityKind kind) {
     }
 }
 
-bool terrain(RuleContext& ctx, EntityKind kind, BlockPos site) {
+bool terrain(RuleContext& ctx, EntityKind kind, BlockPos site, bool born = false) {
     const auto floor = ctx.block(site.relative(contracts::Direction::down));
     const auto id = physics::registry_state_of(floor);
     const auto block = id ? registry::block_of(*id) : std::nullopt;
-    if (!block || ctx.light(site) < 9) return false;
+    if (!block || (!born && ctx.light(site) < 9)) return false;
     const auto soil = registry::game_name(*block);
     const auto tag = [&](std::string_view name, bool fallback) {
         if (const auto* data = ctx.data(); data && data->block_tag_protocol == ctx.bundle().protocol) {
@@ -174,7 +174,7 @@ std::size_t passive_limit(std::span<const Presence> players) {
     return spawning::population_limit(players, per_player);
 }
 
-bool grass_site(RuleContext& ctx, SpawnSite site, std::span<const physics::Aabb> occupied) {
+bool grass_site(RuleContext& ctx, SpawnSite site, std::span<const physics::Aabb> occupied, bool born) {
     if (site.age || !contracts::within_border(site.feet) || !ctx.world().contains_position_y(site.feet.y)) return false;
     const GroundView ground{ctx.world(),
         [&](ChunkPos chunk) { return ctx.chunk_generation(chunk).has_value(); },
@@ -190,10 +190,10 @@ bool grass_site(RuleContext& ctx, SpawnSite site, std::span<const physics::Aabb>
             return GroundCell::barrier;
         }};
     return check_ground_group(ground, std::array{site}, occupied).front() == SiteStatus::clear &&
-           ctx.light(block_of(site.feet)) >= 9;
+           (born || ctx.light(block_of(site.feet)) >= 9);
 }
 
-void place_passive(RuleContext& ctx, SpawnSite site, bool cage) {
+void place_passive(RuleContext& ctx, SpawnSite site, bool cage, bool baby) {
     Entity body{animal_kind(site.species).value()};
     body.position = site.feet;
     auto& p = body.animal();
@@ -203,6 +203,7 @@ void place_passive(RuleContext& ctx, SpawnSite site, bool cage) {
     if (!cage && site.species != Species::sheep && ctx.bundle().protocol == 772)
         p.variant = climate_variant(ctx.biome_at(contracts::block_of(site.feet)));
     p.activity.yaw = 360.F * ctx.random_float();
+    if (baby) p.timers.age = -24000;
     if (body.kind == EntityKind::chicken) p.timers.egg_lay_time = 6000 + ctx.random_int(6000);
     const auto id = ctx.spawn_entity(body);
     detail::record_spawn(ctx, id, *ctx.peek_entity(id));
@@ -324,6 +325,76 @@ void tick_cart_spawner(RuleContext& ctx, EntityId id) {
     cycle(ctx, pos, *data.cage, id);
     // A successful placement can reallocate entity storage.
     if (*data.cage != *load->cage) ctx.entity(id)->minecart().load = CartRecord(std::move(data));
+}
+
+// Recorded on both official servers in 1024 new columns of one seed: 44 and 47
+// of them had animals when they first loaded, whatever doMobSpawning said and
+// without a player. Groups of the biome's creatures follow each other with its
+// generation chance. Members stand on block corners inside the column, each
+// try up to four blocks from the last. One in twenty after the first is young.
+// The surface has the open sky above it, so the light is not asked for.
+void first_animals(RuleContext& ctx, ChunkPos column, std::uint64_t seed) {
+    if (ctx.dimension() != contracts::DimensionId::overworld || ctx.bundle().rules->id != contracts::portal_rules ||
+        !ctx.final_ids()) return;
+    const int west = column.x * 16, north = column.z * 16;
+    if (!contracts::within_border(BlockPos{west, 0, north}) || !contracts::within_border(BlockPos{west + 15, 0, north + 15})) return;
+    const auto surface = [&](int x, int z) -> std::optional<BlockPos> {
+        const auto top = ctx.column_top(x, z);
+        if (!top || !ctx.world().contains_y(*top) || !ctx.world().contains_y(*top + 2)) return {};
+        return BlockPos{x, *top + 1, z};
+    };
+    const auto middle = surface(west + 8, north + 8);
+    const auto* table = middle ? ctx.biome_population(ctx.biome_at(*middle)) : nullptr;
+    if (!table) return;
+    const auto& pool = table->pool(BiomePopulation::Category::creature);
+    if (!pool.total) return;
+    const auto key = Rng::derive({seed, static_cast<std::uint32_t>(column.x), static_cast<std::uint32_t>(column.z),
+                                  0x68657264ULL}).next();
+    ctx.with_random(LevelRandom(static_cast<std::int64_t>(key)), [&] {
+        spawning::Census census({}, per_player);
+        // The chance of a data pack can be as high as one.
+        for (int group = 0; group < 16 && ctx.random_float() < table->generation_chance; ++group) {
+            const auto* chosen = spawning::choose(ctx, pool);
+            if (!chosen) return;
+            const int size = chosen->minimum + ctx.random_int(std::max(1, chosen->maximum - chosen->minimum + 1));
+            int x = west + ctx.random_int(16), z = north + ctx.random_int(16);
+            const int home_x = x, home_z = z;
+            const auto species = chosen->kind ? animal_species(*chosen->kind) : std::nullopt;
+            const bool wild = chosen->kind && wildlife_group(*chosen->kind);
+            std::vector<Vec3> members;
+            for (int member = 0; member < std::min(size, 16); ++member) {
+                bool placed = false;
+                for (int attempt = 0; !placed && attempt < 4; ++attempt) {
+                    if (const auto cell = surface(x, z); cell && (species || wild)) {
+                        const auto* shape = entity_descriptor(*chosen->kind);
+                        const double width = shape->width;
+                        const Vec3 feet{std::clamp<double>(x, west + width, west + 16. - width), static_cast<double>(cell->y),
+                                        std::clamp<double>(z, north + width, north + 16. - width)};
+                        const auto box = physics::box_at(feet, shape->width, shape->height);
+                        const bool open = std::ranges::none_of(census.occupied, [&](const auto& o) { return box.intersects(o); });
+                        if (open && (wild ? terrain(ctx, *chosen->kind, block_of(feet), true) && spawning::spawn_space(ctx, box, false)
+                                          : grass_site(ctx, {*species, 0, feet}, census.occupied, true))) {
+                            members.push_back(feet);
+                            census.occupied.push_back(box);
+                            placed = true;
+                        }
+                    }
+                    const auto step = [&] { const int a = ctx.random_int(5); return a - ctx.random_int(5); };
+                    x += step();
+                    z += step();
+                    while (x < west || x > west + 15 || z < north || z > north + 15) {
+                        x = home_x + step();
+                        z = home_z + step();
+                    }
+                }
+            }
+            if (members.empty()) continue;
+            if (!ctx.can_spawn_linked(static_cast<unsigned>(members.size()))) return;
+            if (wild) wild_group(ctx, *chosen->kind, members, census);
+            else for (std::size_t i = 0; i < members.size(); ++i)
+                place_passive(ctx, {*species, 0, members[i]}, false, i && ctx.random_float() < .05f);
+        }
+    });
 }
 
 void natural_groups(RuleContext& ctx, BlockPos spawn, std::vector<ChunkPos> ticking) {
