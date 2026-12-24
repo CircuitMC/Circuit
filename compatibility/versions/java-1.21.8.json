@@ -95,6 +95,7 @@
     "checkpoint_format": 4,
     "anvil_data_version": 4440,
     "reference_traces": "tests/fixtures/harness",
+    "machine_traces": "tests/fixtures/machines",
     "open_traces": "tests/fixtures/open"
   },
   "sources": [

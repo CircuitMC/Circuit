@@ -60,6 +60,14 @@ xmake run circuit-fixture --record-fixture "$PWD/tests/fixtures/skeletons/hopper
 xmake run circuit-fixture --compatibility --game-version java-1.21.4
 ```
 
+By default a fixture runs on the rule set of its version bundle, on which the traces of `tests/fixtures/harness*` were compared. These options run it otherwise:
+
+| Option | Effect |
+|---|---|
+| `--live-rules` | the rule set of the live server; the traces of `tests/fixtures/machines*` need it |
+| `--experiment <name>` | switches a built-in experiment on (needs `--vanilla-jar`); for `machines-*minecart_improvements` and `machines-*redstone_experiments` |
+| `--restart-every <ticks>` | with `circuit-server`, stores the world as a checkpoint every so many ticks and goes on from what it reads back |
+
 `--vanilla-jar <jar>` (and `--data-pack <dir>`) runs the rules with the data packs, as scenarios of loot tables need.
 
 To drive an offline test server through a pipe, use [the local console](SERVER.md#local-console). A closed pipe detaches the console, so send `stop` when the test finishes.

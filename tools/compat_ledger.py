@@ -21,6 +21,9 @@ Circuit implements and what evidence supports each claim. Its inputs:
                                          at the pinned commit and from Circuit's
                                          packet and registry tables)
   tests/fixtures/harness*/               reference traces (cases trace/<name>)
+  tests/fixtures/machines*/              reference traces compared on the live
+                                         rules (cases machine/<name>, with
+                                         @<experiment> where one was on)
   src/server/                            packets whose layouts the code references
                                          (data_only: no server sends or reads them
                                          until the player view returns)
@@ -266,19 +269,45 @@ def open_outcomes(directory):
     return out
 
 
+EXPERIMENTS = ("minecart_improvements", "redstone_experiments")
+
+
+def machine_sources(schemas):
+    """The directories of the traces that run on the live rules, with the
+    prefix and suffix of their cases: machine/<name>, and
+    machine/<name>@<experiment> where a built-in experiment was on."""
+    base = schemas.get("machine_traces")
+    if not base:
+        return []
+    found = [(base, "")] + [(f"{base}-{e}", f"@{e}") for e in EXPERIMENTS]
+    return [(d, s) for d, s in found if os.path.isdir(os.path.join(ROOT, d))]
+
+
+def trace_location(schemas, case):
+    """Where one version keeps the trace of a case."""
+    prefix, name = case["id"].split("/", 1)
+    if prefix == "machine":
+        name, _, experiment = name.partition("@")
+        directory = schemas["machine_traces"] + (f"-{experiment}" if experiment else "")
+    else:
+        directory = schemas["reference_traces" if case["status"] == "passing" else "open_traces"]
+    return f"{directory}/{name}.ctrace"
+
+
 def trace_cases(bundles):
     """Every target-version trace is a case: passing ones from the harness
-    directories, failing or unsupported ones from the open directories.
-    Returns the cases and the blocks each passing trace places."""
+    and machine directories, failing or unsupported ones from the open
+    directories. Returns the cases and the blocks each passing trace places."""
     cases = {}
     blocks = defaultdict(set)
     for bundle in bundles:
         schemas = load(os.path.join(COMPAT, "versions", f"{bundle}.json"))["circuit_schemas"]
-        sources = [(os.path.join(ROOT, schemas["reference_traces"]), None)]
+        sources = [(os.path.join(ROOT, schemas["reference_traces"]), None, "trace/", "")]
         if schemas.get("open_traces"):
             open_dir = os.path.join(ROOT, schemas["open_traces"])
-            sources.append((open_dir, open_outcomes(open_dir)))
-        for d, outcomes in sources:
+            sources.append((open_dir, open_outcomes(open_dir), "trace/", ""))
+        sources += [(os.path.join(ROOT, d), None, "machine/", suffix) for d, suffix in machine_sources(schemas)]
+        for d, outcomes, prefix, suffix in sources:
             for name in sorted(os.listdir(d)):
                 if not name.endswith(".ctrace"):
                     continue
@@ -286,16 +315,17 @@ def trace_cases(bundles):
                 text = read_text(os.path.join(d, name))
                 header = dict(line.split(" ", 1) for line in text.splitlines()[:16] if " " in line)
                 status = "passing" if outcomes is None else outcomes[name]
-                case = cases.setdefault(f"trace/{stem}", {
-                    "id": f"trace/{stem}", "kind": "official_trace", "versions": [], "status": status,
+                key = f"{prefix}{stem}{suffix}"
+                case = cases.setdefault(key, {
+                    "id": key, "kind": "official_trace", "versions": [], "status": status,
                     "location": f"{os.path.relpath(d, ROOT)}/{name}", "description": header.get("title", stem),
                     "mechanisms": header.get("mechanisms", "").split()})
                 if case["status"] != status:
-                    raise Failure(f"trace/{stem}: {case['status']} on one version, {status} on another")
+                    raise Failure(f"{key}: {case['status']} on one version, {status} on another")
                 case["versions"].append(bundle)
                 if status == "passing":
                     for block in set(re.findall(r"minecraft:([a-z_]+)", text)):
-                        blocks[(bundle, block)].add(f"trace/{stem}")
+                        blocks[(bundle, block)].add(key)
     return cases, blocks
 
 

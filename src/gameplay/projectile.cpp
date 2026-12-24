@@ -507,8 +507,14 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
     }
     // A shot that a portal takes away keeps the speed it arrived with.
     if (!travel::leaving(ctx, live, start, to)) {
-        const double drag = in_water ? static_cast<double>(0.6f) : static_cast<double>(0.99f);
+        double drag = in_water ? static_cast<double>(0.6f) : static_cast<double>(0.99f);
         if (ctx.bundle().rules->id == contracts::portal_rules) {
+            // Water slows it before a column lifts it, air only after
+            // (inside_blocks_b).
+            if (in_water) {
+                live.velocity = {live.velocity.x * drag, live.velocity.y * drag, live.velocity.z * drag};
+                drag = 1.0;
+            }
             lift_in_columns(ctx, start, to, live.velocity, .5, .5, false);
             (void)slide_on_honey(ctx, live, start, to, live.velocity, .5, .5, false);
         }
