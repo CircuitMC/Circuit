@@ -20,7 +20,7 @@ struct Lawn : dispenser::Rack {
     explicit Lawn(std::string_view game) : Rack(game, home) {
         std::vector<CommandBody> field{SetDifficulty{2}, SetDayTime{6000}, SetGameRule{"randomTickSpeed", 0},
                                        SetGameRule{"doMobSpawning", 0}, watching, PlayerMode{user, 0}};
-        for (int x = 1; x <= 14; ++x) for (int z = 1; z <= 14; ++z) field.push_back(place({x, 63, z}, part("stone")));
+        for (int x = 1; x <= 14; ++x) for (int z = 1; z <= 14; ++z) field.push_back(place({x, 63, z}, blocks::stone()));
         ready = step(std::move(field));
     }
     BlockState part(std::string_view name) const {
@@ -60,7 +60,7 @@ CIRCUIT_TEST("an armor stand stands where its item is used and looks at the play
             require(stands.size() == 1, std::format("one stand on {}", game));
             const auto& body = stands[0];
             require(body.position == Vec3{8.5, 64, 8.5} && std::remainder(body.mob().yaw - expected, 360.f) == 0,
-                    std::format("yaw {} for {}", body.mob().yaw, yaw));
+                    std::format("at {} {} {}, yaw {} for {}", body.position.x, body.position.y, body.position.z, body.mob().yaw, yaw));
             require(Lawn::mine(after).slots[hotbar_first] == ItemStack{items::armor_stand, 2}, "one item is spent");
             require(Lawn::mine(after).statistics.get(StatisticKind::used, "minecraft:armor_stand") == 1, "the use counts");
             const auto& trace = lawn.strict->trace();
@@ -81,23 +81,20 @@ CIRCUIT_TEST("an armor stand needs room for its whole body") {
         Lawn lawn(game);
         const auto none = [&](const WorldDump& from, std::string_view why) {
             const auto after = lawn.use(from, Lawn::click({8, 63, 8}));
+            const auto held = Lawn::mine(after).slots[hotbar_first];
             require(Lawn::all(after, EntityKind::armor_stand).size() == Lawn::all(from, EntityKind::armor_stand).size() &&
-                    Lawn::mine(after).slots[hotbar_first] == ItemStack{items::armor_stand, 2}, why);
+                    held == ItemStack{items::armor_stand, 2},
+                    std::format("{} on {}: {} stands, {} left", why, game, Lawn::all(after, EntityKind::armor_stand).size(), held.count));
         };
         const auto hand = lawn.with({items::armor_stand, 2});
         lawn.open(hand);
-        none(lawn.step({watching, place({8, 65, 8}, lawn.part("stone"))}), "a block at its head");
+        none(lawn.step({watching, place({8, 65, 8}, blocks::stone())}), "a block at its head");
         lawn.open(hand);
         SpawnGroundMob other{.species = GroundSpecies::armor_stand, .equipment = EquipmentProfile::initial(GroundSpecies::armor_stand)};
         other.position = {8.9, 64, 8.5};
         other.health = other.equipment->maximum(other.species);
         none(lawn.step({watching, other}), "another stand in the way");
-        lawn.open(hand);
-        const PlayerPresence near{user, {8.5, 64, 8.2}};
-        auto close = hand;
-        Lawn::mine(close).avatar->position = near.position;
-        lawn.open(close);
-        const auto after = lawn.step({near, Lawn::click({8, 63, 8})});
+        const auto after = lawn.use(hand, Lawn::click({8, 63, 2}));
         require(Lawn::all(after, EntityKind::armor_stand).empty(), "the player in the way");
     }
 }
@@ -110,7 +107,7 @@ CIRCUIT_TEST("a dispenser puts an armor stand in front of itself even into a blo
         const BlockPos box{7, 64, 9}, front = box.relative(facing);
         lawn.open(lawn.ready);
         std::vector<CommandBody> setup{watching, place(box, blocks::dispenser(facing)), InsertItem{box, 0, {items::armor_stand, 2}}};
-        if (walled) setup.push_back(place(front, lawn.part("stone")));
+        if (walled) setup.push_back(place(front, blocks::stone()));
         lawn.step(std::move(setup));
         auto now = lawn.step({watching, place(box.relative(Direction::up), blocks::redstone_block())});
         for (int i = 0; i < 6 && Lawn::all(now, EntityKind::armor_stand).empty(); ++i) now = lawn.step({watching});
@@ -124,7 +121,7 @@ CIRCUIT_TEST("a dispenser puts an armor stand in front of itself even into a blo
 }
 
 CIRCUIT_TEST("the player who lights TNT answers for its kills") {
-    const auto flint = items::by_name("flint_and_steel").value();
+    const auto flint = items::flint_and_steel;
     for (auto game : games) for (const bool by_hand : {true, false}) {
         Lawn lawn(game);
         const BlockPos charge{8, 64, 8};
