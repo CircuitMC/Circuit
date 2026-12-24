@@ -2407,11 +2407,13 @@ bool direct_fireball_hit(RuleContext& ctx, const Entity& projectile, contracts::
 bool hit_blast_creature(RuleContext& ctx, const Entity& victim, const Entity& source, float amount,
                         contracts::PlayerKey owner, EntityId initiator) {
     if ((source.kind != EntityKind::creeper && source.kind != EntityKind::wither && source.kind != EntityKind::end_crystal &&
-         source.kind != EntityKind::fireball && source.kind != EntityKind::wither_skull && source.kind != EntityKind::minecart) ||
+         source.kind != EntityKind::fireball && source.kind != EntityKind::wither_skull && source.kind != EntityKind::minecart &&
+         source.kind != EntityKind::primed_tnt) ||
         source.id == victim.id || !animal::accepts_arrow(victim)) return false;
     return animal::hit_projectile(ctx, source, victim.id, source.position, amount, owner, nullptr,
                                   {source.kind == EntityKind::fireball || source.kind == EntityKind::wither_skull ||
-                                   source.kind == EntityKind::minecart || source.kind == EntityKind::wither,
+                                   source.kind == EntityKind::minecart || source.kind == EntityKind::wither ||
+                                   source.kind == EntityKind::primed_tnt,
                                    initiator});
 }
 

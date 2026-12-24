@@ -110,7 +110,8 @@ inline bool sonic_impact(const Entity& source) {
 inline void record_mob_or_projectile(RuleContext& ctx, const Entity& target, const Entity& source,
                                      contracts::Vec3 impact, contracts::PlayerKey owner, bool piercing,
                                      BlastImpact blast = {}) {
-    if (source.kind == EntityKind::minecart || (source.kind == EntityKind::wither && blast.radial)) {
+    if (source.kind == EntityKind::minecart || source.kind == EntityKind::primed_tnt ||
+        (source.kind == EntityKind::wither && blast.radial)) {
         record_blast_source(ctx, source, contracts::block_of(impact), owner, blast.initiator);
         return;
     }

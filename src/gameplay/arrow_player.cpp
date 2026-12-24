@@ -290,7 +290,7 @@ void hit_player_blast(RuleContext& ctx, PlayerInventory& inv, const Entity& sour
     const bool crystal = source.kind == EntityKind::end_crystal;
     const bool ball = source.kind == EntityKind::fireball || source.kind == EntityKind::wither_skull;
     const auto actor_id = ball ? fireball_actor(ctx, source.fireball().owner, source.position) : FireballActor{};
-    const bool cart = source.kind == EntityKind::minecart;
+    const bool tnt = source.kind == EntityKind::primed_tnt, cart = tnt || source.kind == EntityKind::minecart;
     const auto harm = ((crystal || (cart && !initiator.value)) && owner == contracts::PlayerKey{}) ||
                       (ball && !actor_id.living()) ?
                        Harm::explosion : Harm::player_explosion;
@@ -323,7 +323,7 @@ void hit_player_blast(RuleContext& ctx, PlayerInventory& inv, const Entity& sour
         }
         const auto hit = player::hit(ctx, inv, a, harm, amount, true, 0., {},
                                      ball ? entity_kind_name(source.kind) : crystal ? "minecraft:end_crystal" :
-                                     cart ? "minecraft:tnt_minecart" : "", actor);
+                                     tnt ? "minecraft:tnt" : cart ? "minecraft:tnt_minecart" : "", actor);
         if (!hit.applied || (!hit.fresh && !hit.lethal)) return;
         if (hit.fresh) flags |= contracts::hurt_event::fresh;
         if (hit.lethal) flags |= contracts::hurt_event::killed;
