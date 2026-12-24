@@ -397,6 +397,30 @@ CIRCUIT_TEST("a trident with Channeling names those its lightning struck") {
     }
 }
 
+CIRCUIT_TEST("an allay that throws its item to its player fires for that player") {
+    const Probes probes(V{
+        {"any", {"allay_drop_item_on_block", "{}"}},
+        {"stick", {"allay_drop_item_on_block", R"({"location":[{"condition":"minecraft:match_tool","predicate":{"items":"minecraft:stick"}}]})"}},
+    });
+    for (auto version : versions) {
+        auto seed = Trial::open(version, probes);
+        if (!seed) continue;
+        seed->run("summon allay 0.5 0 3 {Silent:1b}");
+        for (bool liked : {false, true}) {
+            auto state = seed->h->engine->dump();
+            for (auto& e : state.level(level).entities) {
+                if (e.kind != EntityKind::allay) continue;
+                auto& p = e.mob().edit_equipped().profile;
+                p.inventory = {ItemStack{items::by_name("minecraft:stick").value(), 1}};
+                if (liked) std::get<contracts::AllayData>(p.data).liked_player = player;
+            }
+            auto t = Trial::open(version, probes, &state);
+            t->ticks(80);
+            require(t->has("any") == liked && t->has("stick") == liked, "only for the one it likes");
+        }
+    }
+}
+
 CIRCUIT_TEST("shears take the armor off a horse before its saddle and fire their trigger") {
     const Probes probes(V{
         {"saddle", {"player_sheared_equipment", R"({"item":{"items":"minecraft:saddle"},"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"type":"minecraft:horse"}}]})"}},
