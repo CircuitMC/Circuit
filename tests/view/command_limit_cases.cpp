@@ -154,12 +154,26 @@ CIRCUIT_TEST("what a region holds in the Overworld it holds in the other dimensi
             if (!opened) return std::unexpected("opened: " + opened.error());
             return back->state.level(level).entities;
         };
+        for (const auto& [place, level] : {std::pair{"overworld", DimensionId::overworld}, {"the_nether", DimensionId::the_nether},
+                                           {"the_end", DimensionId::the_end}}) {
+            std::vector<CommandBody> input;
+            // A crowd of fish begins to school, which no region can hold.
+            int x = 0;
+            for (const std::string_view kind : {"cow", "pig", "sheep", "chicken", "endermite", "cod", "salmon", "tropical_fish", "pufferfish"})
+                for (const std::string_view data : {"{NoAI:1b}", "{}"})
+                    if (data == "{NoAI:1b}" || input.size() < 10)
+                        input.push_back(w.run(std::format("execute in minecraft:{} run summon {} {}.5 100 8.5 {}", place, kind, ++x, data)));
+            const auto given = input.size();
+            w.restore(clean);
+            w.step(std::move(input));
+            const auto there = round(level);
+            require(there.has_value(), there ? "" : std::format("{}: {}", place, there.error()));
+            require(there->size() == given, std::format("{} of {} entities return in {}", there->size(), given, place));
+        }
+        if (!everything) return;
         for (std::uint8_t i = 1; i < circuit::gameplay::entity_kind_count; ++i) {
             const auto kind = static_cast<EntityKind>(i);
             const std::string name(circuit::gameplay::entity_kind_name(kind));
-            Entity probe(kind);
-            if (!everything && !circuit::gameplay::animal_species(kind) && !probe.fish_family() && kind != EntityKind::endermite && kind != EntityKind::zombie &&
-                kind != EntityKind::minecart) continue;
             for (const std::string_view data : {"", " {}", " {NoAI:1b}"}) {
                 std::expected<std::vector<Entity>, std::string> home;
                 for (const auto& [place, level] : {std::pair{"overworld", DimensionId::overworld}, {"the_nether", DimensionId::the_nether},
@@ -198,8 +212,7 @@ CIRCUIT_TEST("a number of a summon that turns can still raise stays savable") {
         for (std::uint8_t i = 1; i < circuit::gameplay::entity_kind_count; ++i) {
             std::string_view name = circuit::gameplay::entity_kind_name(static_cast<EntityKind>(i));
             if (name.starts_with("minecraft:")) name.remove_prefix(10);
-            if (!everything && !std::ranges::contains(std::array<std::string_view, 14>{"cow", "chicken", "zombie", "villager", "zombie_villager", "piglin", "hoglin", "horse",
-                                                           "cod", "item", "tnt", "arrow", "wither", "goat"}, name)) continue;
+            if (!everything && !std::ranges::contains(std::array<std::string_view, 5>{"cow", "villager", "horse", "cod", "item"}, name)) continue;
             const auto form = host::saved_entity(std::format("minecraft:{}", name), Tag::compound(), w.bundle.protocol);
             if (!form) continue;
             std::vector<std::string> fields;
