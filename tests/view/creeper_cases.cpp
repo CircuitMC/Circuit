@@ -477,6 +477,60 @@ CIRCUIT_TEST("primed TNT is named by the wounds of a player and a creature befor
     }
 }
 
+CIRCUIT_TEST("a blast that takes no health away still reaches its viewers") {
+    using namespace gameplay;
+    // A wolf's armor absorbs a whole hit. A second TNT can exceed the first by
+    // less than the health can express.
+    for (auto version : versions) for (const bool dog : {true, false}) {
+        Ignition h(version, true);
+        SpawnGroundMob mob{.species = dog ? GroundSpecies::wolf : GroundSpecies::iron_golem, .position = {4.5, 0., 8.5}, .no_ai = true};
+        if (dog) {
+            mob.equipment = EquipmentProfile::initial(mob.species);
+            mob.equipment->at(GearSlot::body) = {items::wolf_armor, 1};
+            mob.health = mob.equipment->maximum(mob.species);
+        } else mob.health = 90.f;
+        SummonEntity first{"minecraft:tnt", {4.5, 0., 13.5000002}, {}}, second{"minecraft:tnt", {4.5, 0., 3.5}, {}};
+        first.fuse = second.fuse = 3;
+        std::vector<CommandBody> act{mob, first};
+        if (!dog) act.push_back(second);
+        h.drain();
+        h.tick(std::move(act));
+        for (int i = 0; i < 6; ++i) h.tick();
+        const auto expected = dog ? 1 : 2;
+        const auto frames = h.selected({h.packet("damage_event"), h.packet("explode")});
+        const auto blasts = std::ranges::count_if(frames, [&](const auto& f) { return protocol::open_packet(f)->id == h.packet("explode"); });
+        require(blasts == expected && std::ssize(frames) - blasts >= 1,
+                std::format("{} blasts and {} wounds of {}", blasts, frames.size() - blasts, dog ? "a wolf" : "a golem"));
+        const auto state = h.engine->dump();
+        require(std::ranges::contains(state.overworld().entities, dog ? EntityKind::wolf : EntityKind::iron_golem, &Entity::kind),
+                "the victim remains");
+    }
+}
+
+CIRCUIT_TEST("viewers see endermen leave a blast that hurts them") {
+    using namespace gameplay;
+    for (auto version : versions) {
+        Ignition h(version, true);
+        SummonEntity bomb{"minecraft:tnt", {8.5, 0., 8.5}, {}};
+        bomb.fuse = 3;
+        std::vector<CommandBody> act;
+        for (int x = 3; x < 15; x += 2) for (int z : {4, 13})
+            act.push_back(SpawnGroundMob{.species = GroundSpecies::enderman, .position = {x + .5, 0., z + .5}, .health = 40.f, .no_ai = true});
+        act.push_back(bomb);
+        h.tick(std::move(act));
+        const auto before = h.engine->dump().overworld().entities;
+        h.drain();
+        for (int i = 0; i < 4; ++i) h.tick();
+        const auto after = h.engine->dump().overworld().entities;
+        int moved = 0;
+        for (const auto& e : after) for (const auto& old : before)
+            moved += e.id == old.id && std::hypot(e.position.x - old.position.x, e.position.z - old.position.z) > 1.;
+        const auto frames = h.selected({h.packet("damage_event"), h.packet("explode")});
+        require(moved && frames.size() == 13 && protocol::open_packet(frames.back())->id == h.packet("explode"),
+                std::format("{} moved, {} packets", moved, frames.size()));
+    }
+}
+
 CIRCUIT_TEST("the blast of an anchor wounds a creature from the center of its block") {
     for (auto version : versions) {
         Ignition h(version);

@@ -430,6 +430,18 @@ bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
 }
 } // namespace
 
+// An enderman hurt by nobody in particular tries to leave, even while
+// protected from the wound itself. Resolve by id because applying the
+// hit may have appended the victim's drops.
+static void step_aside(RuleContext& ctx, EntityId id) {
+    auto* live = ctx.entity(id);
+    if (!live || !live->mob().health) return;
+    auto random = own_random(*live);
+    const bool escape = random.next_int(10) != 0;
+    keep_random(*live, random);
+    if (escape) (void)enderman::teleport(ctx, id);
+}
+
 bool hit_hostile_mob(RuleContext& ctx, const Entity& target, const Entity& projectile,
                  contracts::PlayerKey owner, contracts::Vec3 impact, float amount, BlastImpact blast) {
     if (target.kind == EntityKind::armor_stand)
@@ -448,7 +460,14 @@ bool hit_hostile_mob(RuleContext& ctx, const Entity& target, const Entity& proje
                       target.kind == EntityKind::silverfish ? TraceKind::silverfish_projectile_hurt :
                       target.kind == EntityKind::iron_golem ? TraceKind::iron_golem_projectile_hurt :
                       target.spider_family() ? TraceKind::spider_projectile_hurt : TraceKind::hostile_projectile_hurt;
-    return apply(ctx, target, amount, kind, 0, &projectile, owner, impact, blast);
+    const auto id = target.id;
+    const bool dodges = target.kind == EntityKind::enderman && target.mob().health && !target.mob().invulnerable &&
+        owner == contracts::PlayerKey{} && !blast.initiator.value &&
+        (projectile.kind == EntityKind::end_crystal || (blast.radial && projectile.kind != EntityKind::wither &&
+         (!projectile.directional_projectile() || !fireball_actor(ctx, projectile.fireball().owner, projectile.position).living())));
+    const bool hurt = apply(ctx, target, amount, kind, 0, &projectile, owner, impact, blast);
+    if (dodges) step_aside(ctx, id);
+    return hurt;
 }
 
 void expose_hostile_mob(RuleContext& ctx, EntityId id, TraceKind kind, float amount, std::uint32_t source) {
@@ -463,15 +482,7 @@ void expose_hostile_mob(RuleContext& ctx, EntityId id, TraceKind kind, float amo
     const bool tall = actor.kind == EntityKind::enderman;
     if (!(c.protected_hit() && amount <= c.activity.last_hit) && !apply(ctx, actor, amount, kind, source))
         throw std::overflow_error("cannot prepare a hostile mob wound");
-    if (!tall) return;
-    // A wet enderman keeps trying to leave the water even when the
-    // previous hit is protected, including a NoAI mob. Resolve by id
-    // because applying the hit may have appended the victim's drops.
-    auto* live = ctx.entity(id);
-    if (!live || !live->mob().health) return;
-    auto random = own_random(*live);
-    const bool escape = random.next_int(10) != 0;
-    keep_random(*live, random);
-    if (escape) (void)enderman::teleport(ctx, id);
+    // A wet one keeps trying to leave the water, a NoAI mob included.
+    if (tall) step_aside(ctx, id);
 }
 } // namespace circuit::gameplay::detail

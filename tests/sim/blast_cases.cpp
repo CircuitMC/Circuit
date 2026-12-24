@@ -359,6 +359,68 @@ CIRCUIT_TEST("fireballs, skulls, wind charges, spit and bullets fly through an a
     }
 }
 
+CIRCUIT_TEST("an enderman hurt by a blast without an author may teleport and keeps the push") {
+    // 3 of 8 recorded ones stood 7.8 to 10.2 blocks away in the tick of the wound.
+    for (auto game : games) for (const bool cart : {false, true}) {
+        Yard yard(game);
+        auto before = yard.hatch(EntityKind::enderman, {8.5, 64., 8.5}).value();
+        const auto pattern = before.level(home).entities.front();
+        auto& crowd = before.level(home).entities;
+        crowd.clear();
+        constexpr Vec3 at{8.5, 64., 8.5};
+        for (int i = 0; i < 48; ++i) {
+            auto e = pattern;
+            e.assign_spawn_id({before.next_entity_id++});
+            e.uuid = {25, e.id.value};
+            const double turn = i * .13;
+            e.position = {at.x + 5. * std::cos(turn), at.y, at.z + 5. * std::sin(turn)};
+            e.own_random = 0x5DEECE66DULL * (i + 1) & ((1ULL << 48) - 1);
+            crowd.push_back(std::move(e));
+        }
+        WorldDump after;
+        if (cart) {
+            SummonEntity one{"minecraft:tnt_minecart", at, {}};
+            one.cart.emplace().device = ExplosiveCart{1};
+            yard.open(before);
+            after = yard.step({watching, one});
+            for (int i = 0; i < 4 && std::ranges::contains(after.level(home).entities, EntityKind::minecart, &Entity::kind); ++i)
+                after = yard.step({watching});
+        } else after = yard.blast(before, at);
+        int moved = 0;
+        for (const auto& old : before.level(home).entities) {
+            const auto* now = entity_in(after, old.id);
+            require(now != nullptr, "all endermen remain");
+            moved += std::hypot(now->position.x - old.position.x, now->position.z - old.position.z) > 1.;
+            const auto v = now->velocity;
+            const double push = std::hypot(v.x, v.y, v.z), i = cart ? 1. - 5. / 8. : impact(5.);
+            if (!(health(*now) < health(old)) || (std::abs(push - i) > 1e-5 && std::abs(push - i * .98) > 1e-5))
+                note_fault(std::format("push {} for {}, health {}", push, i, health(*now)), "enderman");
+        }
+        if (!moved || moved == 48) note_fault(std::format("{} of 48 moved, cart {}, on {}", moved, cart, game), "enderman");
+    }
+}
+
+CIRCUIT_TEST("a blast breaks the shulker bullets in reach") {
+    // Recorded at 1 to 7 blocks and at 8.2.
+    for (auto game : games) {
+        Yard yard(game);
+        yard.open(yard.ready);
+        std::vector<CommandBody> fire{watching};
+        constexpr double gaps[]{2., 5., 7., 8.4};
+        for (const double gap : gaps) {
+            SummonEntity one{"minecraft:shulker_bullet", {1.5 + gap, 65., 8.5}, {}};
+            one.projectile.emplace().directional.emplace().acceleration = 0.;
+            fire.push_back(one);
+        }
+        const auto before = yard.step(std::move(fire));
+        const auto after = yard.blast(before, {1.5, 65., 8.5});
+        const auto left = std::ranges::count(after.level(home).entities, EntityKind::shulker_bullet, &Entity::kind);
+        require(std::ranges::count(before.level(home).entities, EntityKind::shulker_bullet, &Entity::kind) == 4 && left == 1 &&
+                std::ranges::count(yard.strict->trace(), TraceKind::bullet_broken, &TraceRecord::kind) == 3,
+                std::format("{} bullets left on {}", left, game));
+    }
+}
+
 CIRCUIT_TEST("every explosion hurts and pushes creatures by its power") {
     // The recordings of beds and anchors (201 bodies) and of the other sources
     // (12 kinds, 16 distances) all follow this formula.

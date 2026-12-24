@@ -12,6 +12,7 @@
 #include "bell.hpp"
 #include "splash_contact.hpp"
 #include "stand.hpp"
+#include "guided.hpp"
 #include "fishing.hpp"
 #include "animal_environment.hpp"
 #include "end_arena.hpp"
@@ -338,6 +339,7 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
         if (length == 0.0) continue;
         direction = {direction.x / length, direction.y / length, direction.z / length};
         const double impact = (1.0 - distance) * static_cast<double>(exposure(ctx, center, entity_box(*e)));
+        if (!wind && ctx.bundle().rules->id == contracts::portal_rules && guided::intercept(ctx, id)) continue;
         // A shulker holds on to its block. Blast Protection steadies the
         // others, unlike ordinary knockback resistance.
         const bool held = e->kind == EntityKind::shulker;
@@ -366,11 +368,13 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
             e = ctx.entity(id);
             if (!e) continue;
         }
-        if (detonator && hit_blast_creature(ctx, *e, *detonator, damage, owner, initiator)) {
-            // Death orbs and stacks can invalidate the current reference.
+        if (detonator) {
+            const bool hurt = hit_blast_creature(ctx, *e, *detonator, damage, owner, initiator);
+            // Death orbs, stacks and a teleport can invalidate the current
+            // reference. The push still points away from the old place.
             e = ctx.entity(id);
             if (!e) continue;
-            if (charged && drop_head(ctx, *e)) {
+            if (hurt && charged && drop_head(ctx, *e)) {
                 charged = false;
                 e = ctx.entity(id);
                 if (!e) continue;
