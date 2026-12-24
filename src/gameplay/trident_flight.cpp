@@ -263,7 +263,7 @@ void step(RuleContext& ctx, EntityId id, Entity& e) {
             spawn_lightning(ctx, hit->at, false);
             projectile_sound(ctx, TraceKind::trident_thunder_sound, id, hit->at, 1.f);
         }
-        pottery::shatter(ctx, hit->block);
+        pottery::shatter(ctx, hit->block, true);
         projectile_sound(ctx, TraceKind::trident_ground_sound, id, at, pitch);
         burn(ctx, at, ctx.entity(id)->trident().fire, true);
         moved(ctx, id, start, at);

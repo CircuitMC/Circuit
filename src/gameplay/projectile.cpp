@@ -470,7 +470,7 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
         if (active) vibration::Projectile{live.uuid, active->player_owner(), active->mob_owner()}.hit(ctx, hit->block);
         const Vec3 at = embedded_point(hit->at, live.velocity);
         bell::impact(ctx, hit->block, hit->at, hit->axis, live.velocity);
-        const bool pot = ctx.bundle().rules->id == contracts::portal_rules && is_decorated_pot(ctx.block(hit->block));
+        const bool pot = pottery::fragile(ctx, ctx.block(hit->block));
         live.velocity = {};
         live.arrow().in_ground = true;
         live.arrow().life = 0;
@@ -492,7 +492,7 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
             pottery::shatter(ctx, hit->block);
             auto* projectile = ctx.entity(id);
             if (projectile && projectile->arrow().shot) arrow_impact_sound(ctx, *projectile, at);
-        }
+        } else pottery::shatter(ctx, hit->block);
         moved(ctx, id, start, at);
         if (burning && is_tnt(ctx.block(hit->block))) prime_by_fire(ctx, hit->block);
         else if (burning) camp::ignite(ctx, hit->block, ctx.block(hit->block));
@@ -660,10 +660,7 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
         if (thrown && !hit->border) vibration::Projectile{e.uuid, thrown->owner, caster}.hit(ctx, hit->block);
         if (!hit->border) bell::impact(ctx, hit->block, hit->at, hit->axis, e.velocity);
         if (splash) break_splash(ctx, e, hit->at, {}, {}, &*hit);
-        else if (!pearl && !bottle && !hit->border && is_decorated_pot(ctx.block(hit->block)) &&
-                 ctx.bundle().rules->id == contracts::portal_rules) {
-            const bool report = thrown.has_value();
-            pottery::shatter(ctx, hit->block);
+        else if (const bool report = thrown.has_value(); !pearl && !bottle && !hit->border && pottery::shatter(ctx, hit->block)) {
             if (report) burst(ctx, id, *ctx.entity(id), hit->at, 0, hit->axis);
         } else if (thrown) burst(ctx, id, e, hit->at, 0, hit->axis);
         moved(ctx, id, start, hit->at);
