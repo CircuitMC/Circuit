@@ -187,11 +187,13 @@ Plan plan(RuleContext& ctx, const contracts::SetBlock& c, bool* changed = nullpt
                 const auto* be = ctx.peek_block_entity(c.pos);
                 if (be && (!be->jukebox_ticks || ctx.bundle().protocol != 769))
                     return std::unexpected(ErrorCode::unsupported);
-                return [&ctx, pos = c.pos, s = *state, changed] {
+                return [&ctx, pos = c.pos, s = *state, cleared = be != nullptr, changed] {
                     detail::music::clear(ctx, pos, false);
                     const auto placed = set_block(ctx, pos, s);
                     if (placed) detail::container_changed(ctx, pos);
-                    if (changed) *changed = placed;
+                    // In 769 taking the disc out already empties the
+                    // state, so a fill does not count the cell.
+                    if (changed) *changed = placed && !cleared;
                 };
             }
             if (!ctx.available_block_entity_order()) return std::unexpected(ErrorCode::counter_overflow);
@@ -2733,8 +2735,9 @@ contracts::Result<bool> detail::placement_cell(RuleContext& ctx, const contracts
     bool changed{};
     const auto effect = plan(ctx, input, &changed);
     if (!effect) {
-        // In 769 a configured cage cannot replace a same-state cage.
-        if (input.spawner && effect.error() == ErrorCode::not_usable) return false;
+        // In 769 a cage or a command block with data cannot replace the
+        // same state. A fill leaves such a cell alone and does not count it.
+        if ((input.spawner || input.program) && effect.error() == ErrorCode::not_usable) return false;
         return std::unexpected(effect.error());
     }
     if (preflight) return false;

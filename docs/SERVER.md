@@ -1560,7 +1560,7 @@ A hopper or dropper can insert a playable item. A hopper below can take it once 
 
 Use `/data get block 11 -60 6 RecordItem` to inspect the inserted stack. During playback, `ticks_since_song_started` gives the elapsed time. To replace the record directly, use `/item replace block 11 -60 6 container.0 with music_disc_11`. Replacing it with an ordinary item stops playback. Use `with air` to clear the slot.
 
-The song must belong to the active registry. For example, Java 1.21.4 accepts `/give Bob paper[jukebox_playable={song:"minecraft:cat",show_in_tooltip:0b}]`. Java 1.21.8 uses `/give Bob paper[jukebox_playable="minecraft:cat"]`. Removing the component disables the item's default song. Inline songs and state-only writes that would hide or synthesize a record are unsupported.
+The song must belong to the active registry. For example, Java 1.21.4 accepts `/give Bob paper[jukebox_playable={song:"minecraft:cat",show_in_tooltip:0b}]`. Java 1.21.8 uses `/give Bob paper[jukebox_playable="minecraft:cat"]`. Removing the component disables the item's default song. Inline songs and state-only writes that would hide or synthesize a record are unsupported. A `fill` inside `execute store` that meets such a cell is refused before it changes any block.
 
 ### Dispensers and droppers
 

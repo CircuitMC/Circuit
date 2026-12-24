@@ -273,4 +273,80 @@ CIRCUIT_TEST("a hook in a player waits while the player stands in a column that 
         require(!line(), "the line breaks over the distance");
     }
 }
+
+CIRCUIT_TEST("a stored fill leaves command blocks of the same state alone in 1.21.4") {
+    for (auto game : games) {
+        Host h(game, DimensionId::overworld);
+        const bool modern = h.bundle.protocol == 772;
+        const auto block = h.part("command_block");
+        const auto program = [&](std::string text) {
+            CommandMemory data;
+            data.command = std::move(text);
+            return CommandRecord(std::move(data));
+        };
+        SetBlock prior{{1, 64, 0}, block.raw(), {}, true};
+        prior.program = program("say y");
+        auto state = h.step({ScoreMutation{ScoreMutation::Create{"r", "cells"}}, prior});
+        const auto before = *block_entity_at(state, {1, 64, 0});
+        StoredPlacement fill{{0, 64, 0}, {3, 64, 0}, block.raw(), true, {}, {}};
+        fill.program = program("say x");
+        fill.stores = {{false, std::vector<ScoreKey>{{"n", "r"}}}};
+        // Recorded: 1.21.8 replaces the text and counts four cells, 1.21.4
+        // counts three. The second fill changes nothing in either.
+        for (const int count : {modern ? 4 : 3, 0}) {
+            state = h.step({fill});
+            const auto result = of_kind(h.strict->events(), TraceKind::placement_result);
+            require(!h.refused() && result.size() == 1, "one placement");
+            require(result.front().b == static_cast<std::uint64_t>(count),
+                    std::format("{} changed cells of {} in {}", result.front().b, count, game));
+            for (int x = 0; x < 4; ++x) {
+                const auto* cell = block_entity_at(state, {x, 64, 0});
+                require(cell && cell->program && cell->program->command == (x == 1 && !modern ? "say y" : "say x"), "text");
+            }
+            require(modern || *block_entity_at(state, {1, 64, 0}) == before, "the old block keeps its data");
+            h.save(state);
+        }
+    }
+}
+
+CIRCUIT_TEST("a stored fill of jukeboxes over a record is refused as a whole or clears the record") {
+    for (auto game : games) {
+        Host h(game, DimensionId::overworld);
+        auto songs = std::make_shared<GameData>();
+        songs->jukebox_song = [](const ItemStack& item) -> std::optional<GameData::JukeboxSong> {
+            if (item.item == items::music_disc_11) return GameData::JukeboxSong{0, 1, 11};
+            return {};
+        };
+        h.options.data = std::move(songs);
+        h.open(h.strict->dump());
+        const auto empty = h.part("jukebox");
+        auto state = h.step({ScoreMutation{ScoreMutation::Create{"r", "cells"}}, place({1, 64, 0}, empty),
+                             place({2, 64, 0}, empty), PlayerPresence{user, {1.5, 64, 2.5}}, PlayerMode{user, 0},
+                             SetPlayerSlot{user, 36, {items::music_disc_11, 1}},
+                             PlayerUse{user, 36, {1, 64, 0}, Direction::south, Direction::north, Direction::north,
+                                       false, true, 3, 3}});
+        require(jukebox_record(state_at(state, {1, 64, 0})) == true, "a loaded jukebox");
+        StoredPlacement fill{{0, 64, 0}, {3, 64, 0}, empty.raw(), true, {}, {}};
+        fill.stores = {{false, std::vector<ScoreKey>{{"n", "r"}}}};
+        const auto before = state;
+        state = h.step({fill});
+        const auto result = of_kind(h.strict->events(), TraceKind::placement_result);
+        require(result.size() == 1, std::format("{} results in {}", result.size(), game));
+        if (h.bundle.protocol == 769) {
+            // Recorded: two cells, and the record is gone without a drop.
+            require(!h.refused() && result.front().b == 2,
+                    std::format("{} blocks count, {} refusals", result.front().b, h.refused()));
+            require(jukebox_record(state_at(state, {1, 64, 0})) == false &&
+                    (!block_entity_at(state, {1, 64, 0}) || block_entity_at(state, {1, 64, 0})->slots.front().empty()), "an empty jukebox");
+            require(state.overworld().entities.empty(), "no drop");
+        } else {
+            // 1.21.8 hides the record behind the empty state. The model has
+            // no such jukebox, so neither setblock nor a fill makes one.
+            require(h.refused() == 1 && !result.front().b && state.overworld().blocks == before.overworld().blocks,
+                    "nothing is placed");
+            require(block_entity_at(state, {1, 64, 0})->slots == block_entity_at(before, {1, 64, 0})->slots, "the record stays");
+        }
+        h.save(state);
+    }
+}
 } // namespace
