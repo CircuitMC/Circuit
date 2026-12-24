@@ -297,8 +297,8 @@ bool valid_breeding_activity(const EntityHeader& e, const AnimalPayload& p, bool
         (p.injury.dead(e.kind) && brain.target != entity::Uuid{}))) return false;
     switch (brain.origin) {
     case BreedOrigin::controlled:
-        if (floating || !p.no_gravity || e.fall_distance || p.timers.age < 0 ||
-            (!p.fixed_motion() && e.velocity != contracts::Vec3{})) return false;
+        // Boats, carts and pistons still move it (own_kinds_stop_carts, push_slime_a).
+        if (floating || !p.no_gravity || p.timers.age < 0) return false;
         break;
     case BreedOrigin::mobile:
     case BreedOrigin::walking_born:
@@ -1541,7 +1541,8 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
     if (self.last_tick <= started || self.animal().timers.in_love) self.animal().timers.grazing = 0;
     if (!brain.walking() && self.last_tick <= started) brain.restart();
     ArrowTurn effects;
-    if (brain.origin == BreedOrigin::born || brain.walking() || self.animal().fixed_motion() ||
+    const bool pushed = self.animal().fixed_profile() && self.velocity != contracts::Vec3{};
+    if (brain.origin == BreedOrigin::born || brain.walking() || pushed || self.animal().fixed_motion() ||
         self.animal_traits().held_motion ||
         self.animal().timers.arrow_fire ||
         !self.animal_effects().empty() || in_void(ctx, self)) {
@@ -1559,7 +1560,7 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
         // but the clock expires before a wither pulse or a landing.
         if (auto& credit = self.animal().player_credit; credit && !wound.dead(self.kind)) --credit;
         advance_effects(self, effects);
-        if (self.animal().fixed_motion() || self.animal_traits().held_motion) move_fixed_victim(ctx, self);
+        if (pushed || self.animal().fixed_motion() || self.animal_traits().held_motion) move_fixed_victim(ctx, self);
         if (auto& timer = self.animal().snow_contact; timer) {
             if (*timer) --*timer;
             if (!*timer && (!self.animal().fixed_profile() || self.animal().fixed_wound() ||
