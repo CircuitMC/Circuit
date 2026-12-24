@@ -265,7 +265,14 @@ CIRCUIT_TEST("projectiles break pots, chorus flowers and dripstone only while th
                     place(pot.relative(Direction::down), BlockState::registered(registry::block(floor).default_state)),
                     place(pot, target)});
             SummonEntity shot{std::string("minecraft:") + pair.shot, {8.5, 66.5, 8.5}, {0, -1, 0}};
-            if (std::string_view(pair.shot) == "trident") shot.projectile.emplace().item = {items::trident, 1};
+            if (std::string_view(pair.shot) == "trident") {
+                shot.projectile.emplace().item = {items::trident, 1};
+                shot.projectile->flight.emplace();
+            }
+            if (std::string_view(pair.shot) == "small_fireball" || std::string_view(pair.shot) == "wind_charge") {
+                shot.projectile.emplace().directional.emplace();
+                if (std::string_view(pair.shot) == "small_fireball") shot.projectile->item = {items::fire_charge, 1};
+            }
             m.step({shot});
             require(of_kind(m.strict->events(), TraceKind::command_rejected).empty(), std::string("a valid ") + pair.shot);
             for (int i = 0; i < 12; ++i) m.step();

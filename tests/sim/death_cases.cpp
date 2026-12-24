@@ -3,6 +3,7 @@
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/contracts/wildlife.hpp>
 #include <circuit/runtime/strict.hpp>
@@ -88,13 +89,25 @@ CIRCUIT_TEST("creatures forgive a dead player unless the rule forbids it") {
     };
     for (const auto* game : {"java-1.21.4", "java-1.21.8"})
         for (const bool forgiving : {true, false})
-            for (const auto* kind : {"zombified_piglin", "enderman", "iron_golem", "wolf", "bee", "polar_bear"}) {
+            for (const auto kind : {EntityKind::zombified_piglin, EntityKind::enderman, EntityKind::iron_golem, EntityKind::wolf,
+                                    EntityKind::bee, EntityKind::polar_bear}) {
                 Grave g(game, 0);
-                g.step({SetGameRule{"forgiveDeadPlayers", forgiving}, SetGameRule{"keepInventory", 1}, place({12, 63, 12}, blocks::stone()),
-                        SummonEntity{std::string("minecraft:") + kind, {12.5, 64, 12.5}, {}}});
+                g.step({SetGameRule{"forgiveDeadPlayers", forgiving}, SetGameRule{"keepInventory", 1}, place({12, 63, 12}, blocks::stone())});
+                const Vec3 stand{12.5, 64, 12.5};
+                if (kind == EntityKind::zombified_piglin) g.step({SpawnZombie{.position = stand, .zombified_piglin = true}});
                 auto state = g.strict->dump();
-                require(!state.levels.at(0).entities.empty(), std::string("no ") + kind);
-                auto& e = state.levels.at(0).entities.at(0);
+                auto& bodies = state.level(DimensionId::overworld).entities;
+                if (kind != EntityKind::zombified_piglin) {
+                    auto& e = bodies.emplace_back(kind);
+                    e.position = stand;
+                    e.assign_spawn_id({state.next_entity_id++});
+                    e.uuid = {21, e.id.value};
+                    e.seeded = true;
+                    e.own_random = LevelRandom(4411).state();
+                    e.mob().persistent = true;
+                }
+                require(bodies.size() == 1 && bodies.front().kind == kind, "one creature");
+                auto& e = bodies.front();
                 if (e.kind == EntityKind::zombified_piglin) e.piglin() = {.angry_at = player, .anger_time = 400};
                 else if (e.kind == EntityKind::wolf || e.kind == EntityKind::bee || e.kind == EntityKind::polar_bear) {
                     auto& data = e.mob().edit_equipped().profile;
@@ -110,9 +123,10 @@ CIRCUIT_TEST("creatures forgive a dead player unless the rule forbids it") {
                 g.step({PlayerHurt{player, 1000, static_cast<std::uint8_t>(Harm::kill)}});
                 for (int n = 0; n < 5; ++n) state = g.step();
                 const auto& after = state.level(DimensionId::overworld).entities;
-                const auto it = std::ranges::find_if(after, [&](const Entity& x) { return entity_kind_name(x.kind) == std::string("minecraft:") + kind; });
-                require(it != after.end(), kind);
-                require((grudge(*it) == PlayerKey{}) == forgiving, std::string(kind) + (forgiving ? " forgives" : " remembers"));
+                const auto it = std::ranges::find_if(after, [&](const Entity& x) { return x.kind == kind; });
+                const std::string name(entity_kind_name(kind));
+                require(it != after.end(), name);
+                require((grudge(*it) == PlayerKey{}) == forgiving, name + (forgiving ? " forgives" : " remembers"));
             }
 }
 } // namespace

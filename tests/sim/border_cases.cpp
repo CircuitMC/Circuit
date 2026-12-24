@@ -156,7 +156,7 @@ CIRCUIT_TEST("a pit is too full with one body more than the rule allows") {
             std::vector<CommandBody> build{SetGameRule{"maxEntityCramming", t.rule}, place({4, 9, 4}, blocks::stone())};
             for (const auto side : {Direction::north, Direction::south, Direction::west, Direction::east})
                 for (int y = 10; y < 12; ++y) build.push_back(place(BlockPos{4, y, 4}.relative(side), blocks::stone()));
-            for (int i = 0; i < t.count; ++i) build.push_back(SummonEntity{"minecraft:pig", {4.5, 10, 4.5}, {}});
+            for (int i = 0; i < t.count; ++i) build.push_back(SpawnAnimal{AnimalSpecies::pig, {4.5, 10, 4.5}});
             yard.step(std::move(build));
             require(yard.actors().size() == static_cast<std::size_t>(t.count), std::to_string(yard.actors().size()) + " pigs of " + std::to_string(t.count));
             for (int n = 0; n < 40; ++n) yard.step();
