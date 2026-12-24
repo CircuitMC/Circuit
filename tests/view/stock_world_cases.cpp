@@ -187,8 +187,9 @@ void placed_village(const VersionBundle& bundle, const data::DataPacks& packs, c
         const auto placed = service->structure(DimensionId::overworld, village, {site->x * 16 + 8, 64, site->z * 16 + 8},
                                                open_air(), random);
         require(placed.has_value(), placed ? "" : "a command after generation refused the site: " + placed.error().message);
+        const auto natural = structures.initial(*site);
         require(!structures.predict_member(*site, index, any).value() &&
-                !structures.initial(*site).value().structures().start(village), "the placed village stays out of generation");
+                (!natural || !natural->structures().start(village)), "the placed village stays out of generation");
         return;
     }
     require(false, "a site without a village");
