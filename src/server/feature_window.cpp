@@ -380,16 +380,27 @@ public:
     }
     void objects(Chunk dest, Terrain::BlockEntities& out) const {
         const auto base = contracts::chunk_origin(dest, plan_.shape.min_y);
+        // Whether a guarded write counts depends on the cell it finds.
+        std::array<std::shared_ptr<const Edits>, 9> sources;
+        bool any = !out.empty(), guarded = false;
         for (int i = 0; i < 9; ++i) {
             const Chunk source{dest.x + i % 3 - 1, dest.z + i / 3 - 1};
             if (!in_world(source)) continue;
-            const auto edits = proposals(source);
-            if (out.empty() && edits->objects.empty()) continue;
+            sources[i] = proposals(source);
+            any |= !sources[i]->objects.empty();
+            guarded = guarded || std::ranges::any_of((*sources[i])[8 - i], &Change::guard);
+        }
+        if (!any) return;
+        Terrain::Cells cells;
+        if (guarded) cells = plan_.ground->column(dest);
+        for (int i = 0; i < 9; ++i) {
+            const auto& edits = sources[i];
+            if (!edits || (!guarded && out.empty() && edits->objects.empty())) continue;
             for (const auto& change : (*edits)[8 - i]) {
                 const auto n = change.cell;
+                if (guarded && !place(cells[n], change)) continue;
                 const Site site{base.x + n % 16, base.y + n / 256, base.z + (n / 16) % 16};
                 if (plan_.materials[change.state].leaves && change.detail != Change::structural) continue;
-                if (change.guard()) continue;
                 if (!change.object()) out.erase(site);
                 else out.insert_or_assign(site, *edits->objects.at(change.detail - 2));
             }

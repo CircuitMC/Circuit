@@ -645,6 +645,41 @@ CIRCUIT_TEST("monster rooms retain the floor pattern, spawned species and indepe
     }
 }
 
+CIRCUIT_TEST("an ore that replaces a chest or a spawner takes its contents with it") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        std::array<Source::BlockEntities, 3> kept;
+        for (int variant = 0; variant < 3; ++variant) {
+            Features f;
+            f.files[f.shape] = R"({"type":"minecraft:y_clamped_gradient","from_y":188,"to_y":189,"from_value":1,"to_value":-1})";
+            for (int x : {3, 4}) for (int y : {100, 101})
+                f.place(4, "hollow_" + std::to_string(x) + "_" + std::to_string(y),
+                    R"({"type":"minecraft:simple_block","config":{"to_place":{
+                       "type":"minecraft:simple_state_provider","state":{"Name":"minecraft:air"}}}})", at_feature(x, y));
+            f.place(4, "room", R"({"type":"minecraft:monster_room","config":{}})", at_feature(7, 100));
+            // No ore, one that leaves the room alone and one that takes the chests.
+            const std::string target = variant == 1 ? "stone" : "chest";
+            if (variant) f.place(6, "ore", R"({"type":"minecraft:ore","config":{"size":64,"discard_chance_on_air_exposure":0,
+                "targets":[{"target":{"predicate_type":"minecraft:block_match","block":"minecraft:)" + target +
+                R"("},"state":{"Name":"minecraft:gold_ore"}}]}})", R"([{"type":"minecraft:count","count":40},)" +
+                at_feature(7, 100).substr(1));
+            f.finish();
+            f.save();
+            const auto packs = data::DataPacks::load(b, {{}, {f.root}}, {}).value();
+            const auto t = server::read_spatial_preset(b, packs, "lab:hollow", 1271313, true, gameplay::ClimateTies::column,
+                                                       false, server::GeneratorRevision::official).value();
+            for (const Chunk c : {Chunk{0, 0}, Chunk{-3, 1}, Chunk{-3, 2}, Chunk{-2, 1}})
+                kept[variant].merge(t->initial_blocks(c, t->column(c)));
+        }
+        const auto spawners = [](const auto& boxes) {
+            return std::ranges::count_if(boxes, [](const auto& box) { return box.second.spawner.has_value(); });
+        };
+        require(kept[0].size() > 3 && kept[1] == kept[0], "an ore in stone changes no block entity");
+        require(kept[2].size() < kept[0].size() && spawners(kept[2]) == spawners(kept[0]), "replaced chests are gone");
+        for (const auto& [pos, box] : kept[2]) require(kept[0].at(pos) == box, "the others keep their contents");
+    }
+}
+
 void write_sample_fossil(Features& pack, const contracts::VersionBundle& bundle, bool ore, int height = 3) {
     using protocol::nbt::Tag;
     using protocol::nbt::TagType;
