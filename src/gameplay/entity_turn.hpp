@@ -2,6 +2,7 @@
 #pragma once
 #include "cramming.hpp"
 #include "footsteps.hpp"
+#include "grudge.hpp"
 #include <bit>
 #include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/rules.hpp>
@@ -42,6 +43,7 @@ inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         cram(ctx, id);
         if (!ctx.peek_entity(id)) return;
+        forgive(ctx, id);
         footsteps::mob_step(ctx, id);
         if (const auto* e = ctx.peek_entity(id); e && e->leash() && !e->returns && e->last_tick != ctx.now())
             leads::advance(ctx, id);

@@ -2787,7 +2787,9 @@ void player_death(RuleContext& ctx, contracts::PlayerKey key, PlayerAvatar& a) {
         if (a.sleeping_at) detail::leave_bed(ctx, key, a, detail::WakeReason::death);
         a.sleep_timer = 0;
     }
-    const bool keep = ctx.game_rule("keepInventory");
+    // A spectator keeps everything, as under the rule.
+    const bool keep = ctx.game_rule("keepInventory") ||
+                      (ctx.bundle().rules->id == contracts::portal_rules && a.game_mode == 3);
     bool absorbed = false;
     if (ctx.bundle().rules->id == contracts::portal_rules && a.game_mode != 3) {
         const auto xp = keep ? 0 : static_cast<int>(std::min<std::int64_t>(
