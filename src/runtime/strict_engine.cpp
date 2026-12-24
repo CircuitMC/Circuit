@@ -196,7 +196,7 @@ public:
         require_complete();
         const auto& state = world_.current;
         return {state.weather, state.day_time, gameplay::game_rule_value(bundle_, state.game_rules, "doDaylightCycle") != 0,
-                state.default_game_mode, state.world_spawn};
+                state.default_game_mode, state.world_spawn, state.border};
     }
     const gameplay::MapData* map(std::int32_t id) const override {
         require_complete();

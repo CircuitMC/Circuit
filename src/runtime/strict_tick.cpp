@@ -210,6 +210,8 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
             header.default_game_mode = mode->mode;
         } else if (const auto* home = contracts::get_if<contracts::SetWorldSpawn>(&body)) {
             header.world_spawn = *home;
+        } else if (const auto* change = contracts::get_if<contracts::WorldBorderChange>(&body)) {
+            change->apply(header.border);
         } else if (const auto* setting = contracts::get_if<contracts::SetCommandBlocks>(&body)) {
             header.command_blocks = setting->enabled;
             header.forced_modes = setting->force_modes;

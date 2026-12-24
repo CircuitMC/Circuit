@@ -209,6 +209,13 @@ public:
     virtual bool command_blocks() const { return false; }
     virtual bool force_game_mode() const { return false; }
     virtual contracts::ChunkPos world_spawn_column() const { return {}; }
+    // The world border where it lies in this level, at its present size.
+    virtual contracts::BorderEdges border() const { return {}; }
+    // The same as the world keeps it, unscaled.
+    virtual const contracts::WorldBorder& world_border() const {
+        static constexpr contracts::WorldBorder open{};
+        return open;
+    }
     virtual command_cell::Reply run_command_block(BlockPos, const contracts::CommandMemory&, EntityId = {}) { return {}; }
     // The overworld's day time, and the darkening of its sky (0-11) as its
     // last tick computed it (gameplay/sky.hpp).

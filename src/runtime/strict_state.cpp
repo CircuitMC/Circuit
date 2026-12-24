@@ -298,6 +298,8 @@ void StrictWorld::restore(const WorldDump& state) {
     header.forced_modes = state.forced_modes;
     if (state.world_spawn && (!extended_players || !state.world_spawn->valid())) invalid("overworld spawn");
     header.world_spawn = state.world_spawn;
+    if (state.border != contracts::WorldBorder{} && (!extended_players || !state.border.valid())) invalid("world border");
+    header.border = state.border;
     header.default_game_mode = state.default_game_mode;
     header.spawn_monsters = state.spawn_monsters;
     header.traders = state.traders;
