@@ -3,10 +3,13 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cstdlib>
 #include <limits>
 #include <numbers>
+#include <queue>
 #include <array>
 #include <stdexcept>
+#include <tuple>
 
 namespace circuit::gameplay {
 namespace {
@@ -80,6 +83,10 @@ bool valid(StructureSet& set) {
            !set.distance && !set.spread && !set.count;
 }
 
+// A site lies in the search square of its center, which spans this many
+// columns to each side.
+constexpr int ring_reach = 7;
+
 ChunkPos preferred(ChunkPos center, const StructureSet& set, LevelRandom local, const StructureLayout::BiomeAt& biome,
                    bool fixed) {
     if (set.preferred.empty()) return center;
@@ -104,20 +111,17 @@ ChunkPos preferred(ChunkPos center, const StructureSet& set, LevelRandom local, 
     return result;
 }
 
-std::vector<ChunkPos> concentric(const StructureSet& set, std::uint64_t seed, const StructureLayout::BiomeAt& biome,
-                                 bool fixed) {
+template <typename Add>
+void concentric(const StructureSet& set, std::uint64_t seed, const Add& add) {
     constexpr auto tau = 2. * std::numbers::pi;
     LevelRandom cursor(std::bit_cast<std::int64_t>(seed));
     auto angle = cursor.next_double() * tau;
     int ring = 0, placed = 0, spread = set.spread;
-    std::vector<ChunkPos> result;
-    result.reserve(set.count);
     const auto rounded = [](double x) { return static_cast<int>(std::floor(x + .5)); };
     for (int i = 0; i < set.count; ++i) {
         const auto radius = set.distance * (4. + ring * 6.) + (cursor.next_double() - .5) * set.distance * 2.5;
         const ChunkPos center{rounded(std::cos(angle) * radius), rounded(std::sin(angle) * radius)};
-        const auto chosen = preferred(center, set, LevelRandom(cursor.next_long()), biome, fixed);
-        if (in_world(chosen)) result.push_back(chosen);
+        add(center, LevelRandom(cursor.next_long()));
         angle += tau / spread;
         if (++placed == spread) {
             ++ring;
@@ -126,7 +130,6 @@ std::vector<ChunkPos> concentric(const StructureSet& set, std::uint64_t seed, co
             angle += cursor.next_double() * tau;
         }
     }
-    return result;
 }
 } // namespace
 
@@ -171,7 +174,7 @@ std::expected<StructureLayout::Handle, std::string> StructureLayout::compile(
     auto result = std::shared_ptr<StructureLayout>(new StructureLayout);
     result->seed_ = seed;
     result->dimension_ = dimension;
-    result->cache_.resize(sets.size());
+    result->cache_ = std::vector<Precomputed>(sets.size());
     std::map<std::string_view, std::size_t> names;
     std::size_t rings_left = 4096, entries_left = 8192, biomes_left = 131072;
     for (std::size_t i = 0; i < sets.size(); ++i) {
@@ -209,23 +212,81 @@ std::expected<StructureLayout::Handle, std::string> StructureLayout::compile(
     for (std::size_t i = 0; i < sets.size(); ++i) {
         if (sets[i].pattern != Pattern::concentric) continue;
         auto& cache = result->cache_[i];
-        cache.rings = concentric(sets[i], rings.seed.value_or(seed), source, rings.fixed_biome);
-        cache.sorted = cache.rings;
-        std::ranges::sort(cache.sorted);
+        concentric(sets[i], rings.seed.value_or(seed), [&](ChunkPos center, LevelRandom random) {
+            cache.sorted.push_back(&cache.rings.emplace_back(center, random));
+        });
+        std::ranges::sort(cache.sorted, {}, [](const Ring* ring) { return ring->center.x; });
     }
     result->sets_ = std::move(sets);
+    result->source_ = source;
+    result->fixed_ = rings.fixed_biome;
+    // A search that could leave the world is refused here, not while it runs.
+    for (std::size_t i = 0; i < result->cache_.size(); ++i)
+        for (const auto& ring : result->cache_[i].rings)
+            if (!in_world({ring.center.x - ring_reach, ring.center.z - ring_reach}) ||
+                !in_world({ring.center.x + ring_reach, ring.center.z + ring_reach})) (void)result->site(i, ring);
     return Handle(std::move(result));
 }
 
-std::span<const ChunkPos> StructureLayout::ring_positions(std::size_t set) const {
-    return cache_.at(set).rings;
+const std::optional<ChunkPos>& StructureLayout::site(std::size_t set, const Ring& ring) const {
+    std::call_once(ring.once, [&] {
+        const auto chosen = preferred(ring.center, sets_[set], ring.random, source_, fixed_);
+        if (in_world(chosen)) ring.site = chosen;
+    });
+    return ring.site;
+}
+
+std::vector<ChunkPos> StructureLayout::ring_positions(std::size_t set) const {
+    std::vector<ChunkPos> result;
+    for (const auto& ring : cache_.at(set).rings)
+        if (const auto& chosen = site(set, ring)) result.push_back(*chosen);
+    return result;
+}
+
+void StructureLayout::nearest_rings(std::size_t set, contracts::BlockPos at,
+                                    const std::function<bool(ChunkPos)>& visit) const {
+    struct Entry {
+        std::int64_t distance; // a lower bound until the site is known
+        std::size_t index;
+        const Ring* ring;
+        std::optional<ChunkPos> site;
+        bool operator>(const Entry& other) const {
+            return std::tie(distance, index) > std::tie(other.distance, other.index);
+        }
+    };
+    const auto away = [&](ChunkPos pos, std::int64_t slack) {
+        const auto point = sets_[set].locate(pos);
+        const auto x = std::max<std::int64_t>(std::abs(std::int64_t{point.x} - at.x) - slack, 0);
+        const auto z = std::max<std::int64_t>(std::abs(std::int64_t{point.z} - at.z) - slack, 0);
+        return x * x + z * z;
+    };
+    std::priority_queue<Entry, std::vector<Entry>, std::greater<>> queue;
+    std::size_t index = 0;
+    for (const auto& ring : cache_.at(set).rings)
+        queue.push({away(ring.center, ring_reach * 16), index++, &ring, {}});
+    while (!queue.empty()) {
+        auto next = queue.top();
+        queue.pop();
+        if (next.site) {
+            if (visit(*next.site)) return;
+        } else if (const auto& chosen = site(set, *next.ring)) {
+            next.site = chosen;
+            next.distance = away(*chosen, 0);
+            queue.push(next);
+        }
+    }
 }
 
 bool StructureLayout::matches(std::size_t index, ChunkPos pos) const {
     const auto& set = sets_[index];
     const auto& data = cache_[index];
     if (set.pattern == Pattern::concentric) {
-        if (!std::ranges::binary_search(data.sorted, pos)) return false;
+        const auto low = std::ranges::lower_bound(data.sorted, pos.x - ring_reach, {},
+                                                  [](const Ring* ring) { return ring->center.x; });
+        bool found = false;
+        for (auto it = low; !found && it != data.sorted.end() && (*it)->center.x <= pos.x + ring_reach; ++it)
+            found = std::abs((*it)->center.z - pos.z) <= ring_reach && site(index, **it) == pos;
+        if (!found) return false;
     } else if (set.candidate(seed_, pos) != pos) return false;
     if (!frequent(set, seed_, pos)) return false;
     if (data.exclude) {

@@ -56,9 +56,9 @@ CIRCUIT_TEST("zombie summon and execute in share validation and target only the 
         h.tick({SetDifficulty{2}});
         h.tick();
         h.selected({});
-        for (auto bad : {"summon zombie 1 1", "summon zombie 0 -200 0", "summon zombie 100000 1 0",
+        for (auto bad : {"summon zombie 1 1", "summon zombie 0 -140000 0", "summon zombie 100000 1 0",
                          "summon zombie 3 0 ~ {NoAI:2b}", "summon drowned 3 0 3 {} extra",
-                         "execute in missing run summon zombie 2 2 2", "execute in the_nether run summon zombie ~ -1 ~",
+                         "execute in missing run summon zombie 2 2 2", "execute in the_nether run summon zombie ~ -140000 ~",
                          "execute in the_nether run summon drowned 100000 64 0",
                          "execute in the_nether run summon cow 2 60 2", "execute in the_end run summon zombie 3 60 3",
                          "execute in the_nether run summon zombie 2 60 2 {equipment:{head:{id:air}}}"})

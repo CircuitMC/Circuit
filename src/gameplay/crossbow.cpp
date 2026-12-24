@@ -179,7 +179,7 @@ Plan fire(RuleContext& ctx, const PlayerCrossbow& action, const PlayerInventory&
         auto at = eye;
         // A mixed volley uses two independently rounded float offsets.
         at.y -= rocket ? .15f : .1f;
-        if (!ctx.world().contains_position_y(at.y)) return std::unexpected(ErrorCode::out_of_bounds);
+        if (!entity_level(ctx, at.y)) return std::unexpected(ErrorCode::out_of_bounds);
         Entity entity(EntityKind::arrow);
         if (rocket) {
             const auto stars = rocket_payload(ctx, ammo);

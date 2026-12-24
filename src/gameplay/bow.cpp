@@ -210,7 +210,7 @@ static contracts::Result<std::function<void()>> plan_throw(RuleContext& ctx, con
     at.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
     constexpr bool wind = Kind == contracts::ThrownItem::wind_charge;
     if constexpr (!wind) at.y -= 0.1f;
-    if (!contracts::within_border(at) || !ctx.world().contains_position_y(at.y)) return std::unexpected(ErrorCode::out_of_bounds);
+    if (!contracts::within_border(at) || !entity_level(ctx, at.y)) return std::unexpected(ErrorCode::out_of_bounds);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(at)))) return std::unexpected(ErrorCode::unloaded_chunk);
     if (!ctx.final_ids() || !ctx.can_spawn_linked(1)) return std::unexpected(ErrorCode::not_usable);
 
@@ -311,7 +311,7 @@ contracts::Result<std::function<void()>> plan_bow(RuleContext& ctx, const contra
     auto at = a.position;
     at.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
     at.y -= 0.1f;
-    if (!contracts::within_border(at) || !ctx.world().contains_position_y(at.y)) return std::unexpected(ErrorCode::out_of_bounds);
+    if (!contracts::within_border(at) || !entity_level(ctx, at.y)) return std::unexpected(ErrorCode::out_of_bounds);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(at)))) return std::unexpected(ErrorCode::unloaded_chunk);
     const auto& held = inv->slots[bow.slot];
     if (!held.components.empty() && held.components.protocol() != ctx.bundle().protocol)

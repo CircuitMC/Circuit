@@ -66,6 +66,7 @@ public:
            gameplay::StorageWriter store_number = nullptr, gameplay::StructurePrograms structures = {});
     ~Oracle();
     void interpreter(runtime::BlockInterpreter fn) { interpreter_ = std::move(fn); }
+    void generator(gameplay::WorldGenerator::Handle value) { generator_ = std::move(value); }
     Oracle(const Oracle&) = delete;
     Oracle& operator=(const Oracle&) = delete;
 
@@ -194,12 +195,13 @@ private:
     using Party = std::vector<gameplay::Entity>;
     std::vector<Party> end_arrivals_;
     void run_entities(contracts::DimensionId level);
-    void accept_end_arrivals();
+    void accept_end_arrivals(std::vector<gameplay::Presence>& waiting);
     std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals_;
     void change_level(contracts::DimensionId from, contracts::EntityId id, bool& spawn_held);
-    void settle_party(contracts::DimensionId level, Party& party, float turned);
+    // Where the avatars have not had their turn yet, the seated players wait.
+    void settle_party(contracts::DimensionId level, Party& party, float turned, std::vector<gameplay::Presence>* waiting = nullptr);
     void find_portal(contracts::DimensionId level, gameplay::detail::PortalSearch& search);
-    void accept_nether_arrivals();
+    void accept_nether_arrivals(std::vector<gameplay::Presence>& waiting);
     void run_block_entities(contracts::DimensionId level);
     Level& at(contracts::DimensionId level) { return levels_[static_cast<std::size_t>(level)]; }
 
@@ -233,11 +235,14 @@ private:
     contracts::BlockPos shared_spawn() const noexcept { return world_spawn_ ? world_spawn_->position : overworld_spawn_; }
     float shared_yaw() const noexcept { return world_spawn_ ? world_spawn_->angle : overworld_spawn_angle_; }
     runtime::BlockInterpreter interpreter_{};
+    gameplay::WorldGenerator::Handle generator_{};
     std::optional<std::uint8_t> default_game_mode_;
     bool spawn_monsters_{};
     gameplay::TraderSchedule traders_{};
     gameplay::FunctionSchedule schedule_{};
+    std::vector<contracts::RunCommand> running_{};
     std::uint16_t insomnia_delay_{};
+    gameplay::SiegeState siege_{};
     std::uint16_t patrol_delay_{};
     gameplay::RaidState raids_{};
     bool spawn_water_ambient_{};

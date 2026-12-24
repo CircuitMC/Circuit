@@ -148,6 +148,7 @@ public:
     std::vector<StorageUpdate> storage_updates;
     gameplay::StorageWriter store_number{};
     BlockInterpreter block_interpreter{};
+    gameplay::WorldGenerator::Handle world_generator{};
     const gameplay::StructurePrograms structure_programs;
     gameplay::PlacementBudget placement_budget{};
     std::vector<PlacementUpdate> placement_updates;
@@ -278,17 +279,20 @@ private:
     using Party = std::vector<std::unique_ptr<Entity>>;
     std::vector<Party> end_arrivals;
     void tick_entities();
-    void accept_end_arrivals();
+    void accept_end_arrivals(std::vector<Presence>& later);
     std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals;
-    void accept_nether_arrivals();
+    void accept_nether_arrivals(std::vector<Presence>& later);
     void publish_traveller(std::unique_ptr<Entity> item);
     [[nodiscard]] Party take_party(EntityId id);
-    void publish_party(Party party, float turned);
+    // The seated players of a party that arrives in a level whose avatars
+    // are still to take their turn go to `later`. They had theirs at home.
+    void publish_party(Party party, float turned, std::vector<Presence>* later = nullptr);
     void change_level(EntityId id, bool& return_ready);
     void tick_block_entities();
 
     Tick now() const override;
     std::string_view biome_at(BlockPos pos) const override;
+    const gameplay::WorldGenerator* generator() const noexcept override { return world_generator.get(); }
     std::optional<gameplay::ColumnBiomes> column_biomes(ChunkPos pos) const override;
     void replace_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) override;
     BlockState load_block(BlockPos pos) override;
@@ -423,6 +427,8 @@ private:
     gameplay::FunctionSchedule* function_schedule() noexcept override {
         return bundle().rules->id == contracts::portal_rules ? &header.schedule : nullptr;
     }
+    std::vector<contracts::RunCommand> running{};
+    std::vector<contracts::RunCommand>* running_commands() noexcept override { return block_interpreter ? &running : nullptr; }
     gameplay::LevelRandom& level_random() override { return active().random; }
     std::uint32_t& random_tick_state() override { return active().random_tick; }
 

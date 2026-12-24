@@ -199,7 +199,7 @@ CIRCUIT_TEST("ambiguous and unrepresentable cow attributes cannot consume admiss
                             R"(NoAI:1b,attributes:[{id:"minecraft:movement_speed",base:0d}])"}) {
             reject(std::string("summon cow 4 0 4 {NoGravity:1b,PersistenceRequired:1b,") + fields + "}");
         }
-        for (auto start : {"chicken 4 0 4", "sheep 4 0 4", "cow 4096 0 4", "cow 4 -65 4"})
+        for (auto start : {"chicken 4 0 4", "sheep 4 0 4", "cow 4096 0 4", "cow 4 -131137 4"})
             reject(std::string("summon ") + start + " {" + std::string(controlled) + "}");
         reject("summon cow 4 0 4 {NoGravity:1b,PersistenceRequired:1b,NoAI:0b}");
         reject(R"(summon cow 4 0 4 {NoAI:0b,NoGravity:1b,attributes:[{id:"minecraft:movement_speed",base:0d}]})");

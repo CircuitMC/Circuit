@@ -1068,7 +1068,8 @@ CIRCUIT_TEST("a player pearl keeps its flight level and renewal deadline indepen
             edit(raw);
             require(!decode_column(raw, home, 55), "invalid pearl column");
         };
-        malformed([&](auto& b) { b.at(off + 25) = std::byte{40}; });
+        // A column entered in this turn is renewed after forty turns (recorded, pearlA).
+        malformed([&](auto& b) { b.at(off + 25) = std::byte{41}; });
         malformed([&](auto& b) { b.at(off) = std::byte{4}; });
         malformed([&](auto& b) { std::fill_n(b.begin() + off - 9, 9, std::byte{}); });
         malformed([&](auto& b) { std::fill_n(b.begin() + off + 1, 16, std::byte{}); });

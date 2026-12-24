@@ -218,7 +218,7 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
         if (args[1] == "item" || args[1] == "minecraft:item") {
             if (!avatars()) return false;
             auto item = item_summon(bundle_, tables_, std::span(args).subspan(2), level);
-            if (!item || !engine.block(level, block_of(item->position))) return unknown();
+            if (!item || !engine.block(level, summon_arguments::column(bundle_.shape(level), item->position))) return unknown();
             const auto admission = commands_.admit(std::move(*item), level);
             if (admission && spoken) track_summon(*admission, p.id);
             return admission.has_value();
@@ -267,7 +267,7 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
                                   animal->variant != AnimalVariant::temperate;
             if (extended &&
                 (!current || !supports_extension({0, *animal, level}, bundle_.rules->id, bundle_.id))) return false;
-            if (!engine.block(level, block_of(animal->position))) return reject("commands.summon.failed");
+            if (!engine.block(level, summon_arguments::column(bundle_.shape(level), animal->position))) return reject("commands.summon.failed");
             const auto admission = commands_.admit(*animal, level);
             if (!admission) return reject("commands.summon.failed");
             if (current) track_summon(*admission, p.id);

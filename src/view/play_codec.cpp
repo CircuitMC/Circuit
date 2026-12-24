@@ -16,6 +16,7 @@
 #include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/item_ids.hpp>
 #include <circuit/protocol/content.hpp>
+#include <circuit/protocol/framing.hpp>
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -361,22 +362,29 @@ void literal_text(const nbt::Tag& text, std::string& out) {
 }
 } // namespace
 
+void write_shown(Writer& w, const nbt::Tag& text) {
+    if (nbt::encodable(text)) {
+        Writer whole;
+        nbt::write_network(whole, text);
+        // Leave room for the packet's other fields.
+        if (whole.size() + 64 <= protocol::FrameLimits{}.max_frame) return void(w.raw(whole.bytes()));
+    }
+    // Official servers send the start of a message they cannot encode.
+    // They also spell out its translated parts, which have no text here.
+    std::string start;
+    literal_text(text, start);
+    auto list = nbt::Tag::list(nbt::TagType::compound);
+    list.push(nbt::colored_text(std::string(nbt::encodable_prefix(start, 256)), "yellow"));
+    auto notice = nbt::Tag::compound();
+    notice.set("translate", nbt::Tag::string("multiplayer.message_not_delivered"));
+    notice.set("with", std::move(list));
+    notice.set("color", nbt::Tag::string("red"));
+    nbt::write_network(w, notice);
+}
+
 Bytes Wire::system_chat(const nbt::Tag& text, bool overlay) const {
     Writer w;
-    if (nbt::encodable(text)) nbt::write_network(w, text);
-    else {
-        // Official servers send the start of a message they cannot encode.
-        // They also spell out its translated parts, which have no text here.
-        std::string start;
-        literal_text(text, start);
-        auto list = nbt::Tag::list(nbt::TagType::compound);
-        list.push(nbt::colored_text(std::string(nbt::encodable_prefix(start, 256)), "yellow"));
-        auto notice = nbt::Tag::compound();
-        notice.set("translate", nbt::Tag::string("multiplayer.message_not_delivered"));
-        notice.set("with", std::move(list));
-        notice.set("color", nbt::Tag::string("red"));
-        nbt::write_network(w, notice);
-    }
+    write_shown(w, text);
     w.boolean(overlay);
     return packet(id_->system_chat, w);
 }
@@ -490,7 +498,7 @@ Bytes Wire::command_chat(CommandChat kind, const nbt::Tag& text, const nbt::Tag&
     if ((kind == CommandChat::outgoing || kind == CommandChat::team_incoming ||
          kind == CommandChat::team_outgoing) != bool(target)) throw std::invalid_argument("command chat recipient");
     Writer w;
-    nbt::write_network(w, text);
+    write_shown(w, text);
     // Each holder is one more than the entry in the synchronized chat registry.
     w.varint(bound_chat_type(kind));
     nbt::write_network(w, sender);

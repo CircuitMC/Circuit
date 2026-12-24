@@ -63,6 +63,16 @@ struct TagAnswer {
     std::vector<std::string> names;
 };
 
+// Where a command starts when that is not its block, vehicle or sender.
+// An executor without an entity id is a player.
+struct CallFrame {
+    contracts::Vec3 at;
+    contracts::DimensionId level{};
+    std::optional<std::pair<float, float>> rotation{};
+    bool eyes{};
+    std::optional<EntityTarget> executor{};
+};
+
 struct CommandSource {
     contracts::BlockPos origin;
     const contracts::VersionBundle& bundle;
@@ -98,6 +108,8 @@ struct CommandSource {
         // Only commands of this very tick stand in the way: the same text
         // can be answered after them.
         bool pending{};
+        // The text is a command, but nothing of it could be planned.
+        bool planning{};
     };
     ItemError* item_error{};
     const protocol::ComponentContext* components{};
@@ -153,6 +165,10 @@ struct CommandSource {
     std::function<bool(contracts::PlayerKey, gameplay::PlayerInventory&)> open_inventory{};
     std::optional<EntityTarget> vehicle{};
     float vehicle_yaw{};
+    // In the world only: the start of a line, and the functions whose calls
+    // the interpreter wants to run itself, one line after the other.
+    const CallFrame* start{};
+    std::function<bool(std::string_view)> split_call{};
     // Available only on an authorized v15 command path.
     bool settings{};
     std::optional<std::uint8_t> difficulty{};
@@ -180,6 +196,10 @@ struct CommandSource {
 };
 
 namespace text { struct Source; }
+
+// A command that stopped behind "execute summon". The entities exist only
+// after their births, so the rest of the command runs in a second step.
+struct Suspension;
 
 struct CommandReport {
     enum class Reply { function, placement, stored_placement, passed, failed, skipped, calendar, score, score_read, group, data } reply{};
@@ -245,6 +265,11 @@ struct CommandReport {
     std::vector<Statement> statements{};
     bool travels{}; // a player changes the dimension
     std::vector<std::uint64_t> births{};
+    // With one admission in `summons` for each source of the second step.
+    std::shared_ptr<const Suspension> suspended{};
+    std::vector<std::uint64_t> summons{};
+    std::vector<std::pair<std::string, CallFrame>> calls{};
+    std::optional<std::pair<bool, std::int32_t>> answer{}; // the line returned from its function
     struct FunctionResult {
         std::string name;
         bool success;
@@ -299,9 +324,16 @@ public:
     // call in source order. Actual effects are decided in the tick.
     [[nodiscard]] std::expected<CommandReport, std::string> execute(
         std::string_view command, const CommandSource& source, contracts::CommandQueue& queue) const;
+    // The second step, with the entity of each birth. A source without one
+    // is dropped.
+    [[nodiscard]] std::expected<CommandReport, std::string> resume(
+        const Suspension&, std::span<const std::optional<EntityTarget>> born, const CommandSource& source,
+        contracts::CommandQueue& queue) const;
 
 private:
     struct Index;
+    struct Start;
+    [[nodiscard]] std::expected<CommandReport, std::string> run(const Start&, const CommandSource&, contracts::CommandQueue&) const;
     std::shared_ptr<const Index> index_;
 };
 

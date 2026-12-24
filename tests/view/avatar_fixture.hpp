@@ -53,7 +53,7 @@ struct Host {
          view::ChunkProjection camera = view::ChunkProjection::current,
          std::shared_ptr<const view::CommandHelp> help = {},
          std::shared_ptr<const auth::ChatTrust> trust = {},
-         std::shared_ptr<server::access::Book> access = {})
+         std::shared_ptr<server::access::Book> access = {}, std::function<void(std::string_view)> fault = {})
         : bundle(**BundleRegistry::select_for_replay(version, rules)),
           sessions(bundle, [&] {
               view::Sessions::Config config{max_players, 2, 1, 64, 1000, start, mode};
@@ -67,6 +67,7 @@ struct Host {
               config.verified_only = bool(trust);
               config.secure_chat = bool(trust);
               config.chat_trust = std::move(trust);
+              config.presentation_fault = std::move(fault);
               if (access) {
                   config.access = std::move(access);
                   config.local_operators = true;

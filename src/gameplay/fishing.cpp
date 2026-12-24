@@ -60,7 +60,7 @@ Plan cast(RuleContext& ctx, const PlayerFishing& action, Vec3 feet, double eye, 
     line.yaw = arrow_angle(v.z, v.x);
     line.pitch = arrow_angle(std::hypot(v.x, v.z), v.y);
     keep_random(body, random);
-    if (!contracts::within_border(body.position) || !ctx.world().contains_position_y(body.position.y))
+    if (!contracts::within_border(body.position) || !entity_level(ctx, body.position.y))
         return std::unexpected(ErrorCode::out_of_bounds);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(body.position))))
         return std::unexpected(ErrorCode::unloaded_chunk);
@@ -146,7 +146,7 @@ Plan reel(RuleContext& ctx, const PlayerFishing& action, const PlayerAvatar& a, 
             caught.motion = {.1 * d.x, .1 * d.y + .08 * std::sqrt(std::sqrt(squared(d))), .1 * d.z};
             caught.xp = {feet.x, feet.y + .5, feet.z + .5};
             caught.experience = 1 + random.next_int(6);
-            if (!contracts::within_border(caught.xp) || !ctx.world().contains_position_y(caught.xp.y) ||
+            if (!contracts::within_border(caught.xp) || !entity_level(ctx, caught.xp.y) ||
                 !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(caught.xp))) ||
                 !ctx.final_ids() || !ctx.can_spawn_linked(2)) return std::unexpected(ErrorCode::not_usable);
         }

@@ -106,7 +106,7 @@ Result<std::function<void()>> launch(RuleContext& ctx, const PlayerUseItem& c, c
 void turn(RuleContext& ctx, EntityId id, Entity& e) {
     const auto p = e.position, v = e.velocity;
     const Vec3 next{p.x+v.x,p.y+v.y,p.z+v.z};
-    if (!within_border(next) || !ctx.world().contains_position_y(next.y)) {
+    if (!within_border(next) || !entity_level(ctx, next.y)) {
         ctx.record(TraceKind::entity_removed,block_of(p),id.value,std::uint64_t(RemovalReason::fell_out_of_world));
         ctx.remove_entity(id);
         return;

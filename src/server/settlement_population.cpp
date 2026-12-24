@@ -91,7 +91,8 @@ Entity create(const VersionBundle& bundle, const Resident& record, Vec3 feet, un
         village_resident(record.data,feet,yaw,random,bundle,
             villager_types[static_cast<unsigned>(gameplay::detail::village_type(biome))]) :
         settlement_resident(record.data,feet,yaw,random,bundle);
-    if (!actor || !actor->has_active_kind(portal_rules) || !actor->matches_kind() || !actor->seeded ||
+    // An animal that walks and breeds is admitted by its activity.
+    if (!actor || (!actor->has_active_kind(portal_rules) && !actor->has_breeding_activity()) || !actor->matches_kind() || !actor->seeded ||
         actor->id.value || actor->uuid != entity::Uuid{} || actor->position != feet || actor->tick_count ||
         actor->returns || actor->last_tick) bad("unsupported settlement resident " + key);
     if (!village) decorate_animal(*actor,bundle,biome,level);

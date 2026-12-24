@@ -17,11 +17,6 @@
 namespace circuit::gameplay::detail::trial_rules {
 namespace {
 
-std::optional<EntityKind> creature(std::string_view id) {
-    for (auto kind : spawner_kinds) if (entity_kind_name(kind) == id) return kind;
-    return {};
-}
-
 bool alive(const Entity& e) {
     if (e.returns) return false;
     if (e.undead_family()) return e.undead().health > 0;
@@ -49,24 +44,6 @@ std::vector<physics::Aabb> occupied(RuleContext& ctx, BlockPos pos) {
         result.push_back(player::body(p.position, ctx.player_pose(p.player)));
     }
     return result;
-}
-
-bool gear(RuleContext& ctx, Entity& actor, const Spawn& spawn) {
-    if (spawn.equipment.empty()) return true;
-    if (!actor.undead_family()) return false;
-    auto rolled = draw(ctx, contracts::block_of(actor.position), spawn.equipment);
-    if (!rolled) return false;
-    auto profile = actor.undead().loadout.get();
-    for (const auto& item : rolled->items) {
-        const auto* worn = equipment::wearable(item.item);
-        const auto slot = worn ? std::to_underlying(worn->slot) : 0;
-        if (slot >= static_cast<int>(profile.equipment.size())) return false;
-        profile.equipment[slot] = item;
-        profile.drop_chances[slot] = spawn.drop_chance;
-    }
-    if (!profile.compatible(ctx.bundle().protocol) || !actor.undead().loadout.set(std::move(profile))) return false;
-    rolled->commit(ctx);
-    return true;
 }
 
 bool initialize(RuleContext& ctx, Entity& e, const Spawn& spawn, const std::vector<physics::Aabb>& others) {
@@ -161,6 +138,24 @@ void inspect(RuleContext& ctx, BlockPos pos, Spawner& s, bool remove) {
 }
 } // namespace
 
+bool gear(RuleContext& ctx, Entity& actor, const Spawn& spawn) {
+    if (spawn.equipment.empty()) return true;
+    if (!actor.undead_family()) return false;
+    auto rolled = draw(ctx, contracts::block_of(actor.position), spawn.equipment);
+    if (!rolled) return false;
+    auto profile = actor.undead().loadout.get();
+    for (const auto& item : rolled->items) {
+        const auto* worn = equipment::wearable(item.item);
+        const auto slot = worn ? std::to_underlying(worn->slot) : 0;
+        if (slot >= static_cast<int>(profile.equipment.size())) return false;
+        profile.equipment[slot] = item;
+        profile.drop_chances[slot] = spawn.drop_chance;
+    }
+    if (!profile.compatible(ctx.bundle().protocol) || !actor.undead().loadout.set(std::move(profile))) return false;
+    rolled->commit(ctx);
+    return true;
+}
+
 bool nearby_player(RuleContext& ctx, BlockPos pos, const Presence& p, int radius) {
     if (!in_range(pos, p, radius)) return false;
     const auto* a = viewer(ctx, p);
@@ -194,7 +189,7 @@ void remove_pack(RuleContext& ctx, BlockPos pos, Spawner& s) { inspect(ctx, pos,
 bool release_mob(RuleContext& ctx, BlockPos pos, Spawner& s, const Config& cfg, bool ominous) {
     if (!s.selected || s.mobs.size() >= contracts::trial::max_players || !ctx.can_spawn_linked(1)) return false;
     const auto& spawn = *s.selected;
-    const auto kind = creature(spawn.id);
+    const auto kind = spawner_kind(spawn.id);
     if (!kind || (*kind == EntityKind::happy_ghast && ctx.bundle().protocol != 772)) return false;
     Entity e(*kind);
     if (spawn.position) e.position = *spawn.position;

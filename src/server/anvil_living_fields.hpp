@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/nbt.hpp>
 
@@ -87,7 +88,7 @@ inline std::optional<gameplay::Entity> frame(const Tag& source, gameplay::Entity
         contracts::DimensionId level) {
     using gameplay::Entity;
     const auto pos = coordinates(source.find("Pos")), motion = coordinates(source.find("Motion"));
-    if (!pos || !motion || !contracts::within_border(*pos) || !bundle.shape(level).contains_position_y(pos->y) ||
+    if (!pos || !motion || !contracts::within_border(*pos) || !gameplay::entity_level(bundle, bundle.shape(level), pos->y) ||
         contracts::chunk_of(contracts::block_of(*pos)) != slot) return {};
     Entity result{species};
     result.assign_spawn_id(id);

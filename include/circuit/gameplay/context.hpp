@@ -27,6 +27,7 @@ namespace circuit::gameplay {
 class StructureWindow;
 class Scoreboard;
 struct BiomeWeather;
+class WorldGenerator;
 using contracts::TraceKind;
 
 [[nodiscard]] inline bool arrow_shooter(const Entity& e) noexcept {
@@ -142,6 +143,9 @@ public:
     // Read the biome at a block without loading or generating a stored
     // column. The returned name is borrowed until the next mutation.
     [[nodiscard]] virtual std::string_view biome_at(BlockPos) const { return {}; }
+    // Places features, jigsaws and structures of the data packs in a live level
+    // (world_generator.hpp). Null in a world without that service.
+    [[nodiscard]] virtual const WorldGenerator* generator() const noexcept { return nullptr; }
     // Every biome cell of a loaded column, whether stored or generated.
     // Replacing them keeps the column's blocks, light and entities.
     [[nodiscard]] virtual std::optional<ColumnBiomes> column_biomes(ChunkPos) const { return {}; }
@@ -444,9 +448,22 @@ public:
     float random_float() { return draw([](LevelRandom& r) { return r.next_float(); }); }
     std::int32_t random_int(std::int32_t bound) { return draw([&](LevelRandom& r) { return r.next_int(bound); }); }
     bool random_boolean() { return draw([](LevelRandom& r) { return r.next_boolean(); }); }
+    // Runs f with a sequence of its own in place of the level's: what a new
+    // column is born with depends on its place, not on what ran before. Such
+    // draws are not draws of the level.
+    template <class F>
+    void with_random(LevelRandom source, F&& f) {
+        struct Lease {
+            LevelRandom*& slot;
+            LevelRandom* before;
+            ~Lease() { slot = before; }
+        } lease{borrowed_, borrowed_};
+        borrowed_ = &source;
+        std::forward<F>(f)();
+    }
     // A command can preview yields and resource limits without recording
     // a draw. Only its accepted effect advances the stream via random_draws.
-    [[nodiscard]] LevelRandom preview_level_random() { return level_random(); }
+    [[nodiscard]] LevelRandom preview_level_random() { return borrowed_ ? *borrowed_ : level_random(); }
     // Several draws recorded as one use (an explosion's rays, its shuffle).
     template <class F>
     std::invoke_result_t<F, LevelRandom&> random_draws(F&& f) {
@@ -481,6 +498,9 @@ public:
     [[nodiscard]] virtual Sequences sequences() noexcept { return {}; }
     // The functions waiting for a game time, or null without that state.
     [[nodiscard]] virtual FunctionSchedule* function_schedule() noexcept { return nullptr; }
+    // The players' commands that run line by line after this tick's inputs,
+    // or null without an interpreter. Empty again when the tick ends.
+    [[nodiscard]] virtual std::vector<contracts::RunCommand>* running_commands() noexcept { return nullptr; }
 
 protected:
     // A candidate in the current dimension, including temporarily
@@ -529,6 +549,7 @@ protected:
 private:
     template <class F>
     std::invoke_result_t<F, LevelRandom&> draw(F&& f) {
+        if (borrowed_) return f(*borrowed_);
         auto& random = level_random();
         const auto before = random.draws();
         const auto value = f(random);
@@ -543,6 +564,7 @@ private:
     };
 
     Cursor cursor_;
+    LevelRandom* borrowed_{};
     const contracts::VersionBundle* bundle_;
     const GameData* data_;
     const contracts::WorldShape* shape_;
