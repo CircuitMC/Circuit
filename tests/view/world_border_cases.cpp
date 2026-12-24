@@ -37,7 +37,7 @@ struct Fence : Host {
     void refused(std::string_view text, const Tag& reason) {
         const auto before = engine->globals().border;
         const auto seen = run(text);
-        require(!seen.empty() && seen.front() == wire.system_chat(red_line(reason)), text);
+        require(!seen.empty() && seen.front() == wire.system_chat(diagnostic(text, {reason}, true).message), text);
         require(engine->globals().border == before, "nothing changed");
     }
     Tag message(std::string key, std::initializer_list<std::string_view> arguments = {}) const {
@@ -94,7 +94,9 @@ CIRCUIT_TEST("malformed border commands point at their mistake") {
         const auto wrong = [&](std::string_view text, const Tag& reason, std::size_t cursor) {
             const auto whole = "worldborder " + std::string(text);
             const auto seen = h.run(text);
-            require(seen == std::vector{h.wire.system_chat(red_line(reason)), h.wire.system_chat(context(whole, cursor, modern, ""))}, text);
+            const auto lines = diagnostic(whole, {reason, cursor}, modern);
+            require(lines.context == context(whole, cursor, modern, ""), "the place of the mistake");
+            require(seen == std::vector{h.wire.system_chat(lines.message), h.wire.system_chat(*lines.context)}, text);
         };
         const auto bound = [](std::string key, auto kind, auto... n) {
             auto list = Tag::list(kind(0).type());
