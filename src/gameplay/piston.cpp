@@ -175,6 +175,7 @@ public:
         // A registry block's saved block entity goes with it.
         if (has_block_entity(s.type()) || (s.is(BlockType::other) && ctx_.peek_block_entity(p))) ctx_.remove_block_entity(p);
         write(p, blocks::air(), false);
+        if (!vibration::dampens(s)) vibration::block(ctx_, vibration::Event::block_destroy, p); // sensor_machines
     }
     // Places a moving piston that turns into `carried` after the move.
     void moving(BlockPos p, BlockState carried, Motion motion, bool sticky_type) {

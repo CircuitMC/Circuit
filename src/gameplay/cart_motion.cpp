@@ -266,7 +266,10 @@ void roll(RuleContext& ctx, Entity& e, Vec3& p, Vec3& v, contracts::FurnaceCart*
         const auto distance = length(d);
         const auto run = speed(d);
         if (run < 1.e-7) break;
-        v = scale(d, current / run);
+        // The direction first, then the speed over the length that direction
+        // came out with (cart_courses: exact on both servers' numbers).
+        const Vec3 toward{d.x / run, d.y / run, d.z / run};
+        v = scale(toward, current / speed(toward));
         const double factor = incline ? diagonal : 1.;
         const auto move = distance <= left * factor ? d : scale(d, left * factor / distance);
         Vec3 moved{};

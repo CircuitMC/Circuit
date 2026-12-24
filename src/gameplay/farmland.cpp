@@ -3,6 +3,7 @@
 #include "internal.hpp"
 #include "precipitation.hpp"
 #include "sensor.hpp"
+#include <circuit/gameplay/items.hpp>
 #include <algorithm>
 #include <array>
 #include <string_view>
@@ -30,6 +31,15 @@ bool is_farmland(BlockState s) {
     return block && registry::game_name(*block) == "farmland";
 }
 
+// Items of wool and carpet make no sound on any floor (sensor_blocks).
+static bool muffled(const Entity& e) {
+    if (e.kind != EntityKind::item) return false;
+    const auto* info = items::info(e.item().stack.item);
+    if (!info) return false;
+    const auto name = info->name;
+    return name.ends_with("_wool") || (name.ends_with("_carpet") && !name.ends_with("moss_carpet"));
+}
+
 void entity_fell(RuleContext& ctx, Entity& e, Vec3 position, Vec3 moved, bool on_ground) {
     if (!on_ground) {
         if (moved.y < 0.0) e.fall_distance -= moved.y;
@@ -51,7 +61,8 @@ void entity_fell(RuleContext& ctx, Entity& e, Vec3 position, Vec3 moved, bool on
         }
         if (ctx.world().contains_y(under.y) && is_farmland(ctx.block(under))) (void)ctx.random_float(); // the trampling check
         // Sensors hear it land, from where it is (items_against_shapes).
-        if (ctx.bundle().rules->id == contracts::portal_rules && ctx.world().contains_y(under.y) && !vibration::dampens(ctx.block(under)))
+        if (ctx.bundle().rules->id == contracts::portal_rules && ctx.world().contains_y(under.y) && !vibration::dampens(ctx.block(under)) &&
+            !muffled(e))
             vibration::offer(ctx, {vibration::Event::hit_ground, position, e.uuid});
     }
     e.fall_distance = 0.0;

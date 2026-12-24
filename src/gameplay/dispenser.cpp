@@ -870,8 +870,9 @@ void tick_dispenser(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (!chosen) {
         if (ctx.bundle().rules->id == contracts::portal_rules)
             ctx.record(TraceKind::level_event, pos, 1001, 0);
-        // Only one with nothing in it is heard (sensor_sources).
-        vibration::block(ctx, vibration::Event::block_activate, pos);
+        // A dispenser with nothing in it is heard, a dropper is not
+        // (sensor_sources, sensor_machines).
+        if (s.variant() != 1) vibration::block(ctx, vibration::Event::block_activate, pos);
         return;
     }
     const auto stack = be->slots[*chosen];
