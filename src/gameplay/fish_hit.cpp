@@ -37,7 +37,7 @@ bool wound(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
     if (projectile) {
         const auto v = impact_direction(*projectile, body, !guarded);
         auto& speed = body.velocity;
-        if (!guarded && !blast.radial && projectile->kind != EntityKind::creeper) {
+        if (!guarded && !blast.radial && projectile->kind != EntityKind::creeper && !stray_skull(ctx, *projectile, blast)) {
             const auto force = damage::knock({speed.x, speed.y, speed.z}, .4f, v.x, v.z, body.on_ground);
             speed = {force.x, force.y, force.z};
         }

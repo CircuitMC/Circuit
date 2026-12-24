@@ -2,10 +2,12 @@
 #include "avatar_fixture.hpp"
 #include "../../src/view/projectile_summon.hpp"
 #include "../support/engine_under_test.hpp"
+#include "../support/scenario.hpp"
 #include "../../src/view/creeper_summon.hpp"
 #include <circuit/contracts/creeper_event.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <algorithm>
+#include <set>
 
 namespace circuit::test::avatar {
 namespace {
@@ -429,6 +431,123 @@ CIRCUIT_TEST("creeper blast holds the source through damage and delivers the zer
             }), "an explosion does not play the direct attack animation");
         }
         require(h.engine->player(player)->avatar->living.health == 19, "one health point at the inclusive radius");
+    }
+}
+
+CIRCUIT_TEST("primed TNT is named by the wounds of a player and a creature before its blast") {
+    using namespace gameplay;
+    for (auto version : versions) {
+        Ignition h(version);
+        h.equip({items::flint_and_steel, 1});
+        const auto types = std::vector{h.packet("add_entity"), h.packet("damage_event"), h.packet("explode"),
+                                       h.packet("remove_entities")};
+        h.tick({SetBlock{{5, 0, 0}, registry_block("tnt").raw(), std::nullopt}});
+        h.drain();
+        h.tick({SetBlock{{6, 0, 0}, BlockState::of(BlockType::redstone_block).raw(), std::nullopt}});
+        std::vector<Bytes> own, other;
+        for (int turn = 0; turn < 90; ++turn) {
+            h.tick();
+            for (auto& frame : h.selected(types)) own.push_back(std::move(frame));
+            for (auto& frame : h.selected(h.observer, h.cursor, types)) other.push_back(std::move(frame));
+        }
+        for (const bool peer : {false, true}) {
+            const auto& frames = peer ? other : own;
+            int bomb{}, step{};
+            std::set<int> wounded;
+            for (const auto& frame : frames) {
+                auto open = protocol::open_packet(frame).value();
+                auto& r = open.fields;
+                if (open.id == types[0] && !bomb) bomb = r.varint().value();
+                else if (open.id == types[1]) {
+                    require(wounded.insert(r.varint().value()).second, "one wound each");
+                    const int type = r.varint().value(), author = r.varint().value(), body = r.varint().value();
+                    require(author == 0 && body == bomb + 1,
+                            std::format("no author, but the body of the TNT: type {}, {} and {} for {}", type, author, body, bomb));
+                    require(step == 0, "wounds come before the blast");
+                } else if (open.id == types[2]) {
+                    require(step == 0 && r.f64().value() > 4., "one blast at the TNT");
+                    step = 1;
+                }
+            }
+            require(bomb && step == 1 && wounded.size() == 3 && wounded.contains(h.actor) &&
+                    wounded.contains(peer ? h.witness : h.body), "both players and the creeper are wounded");
+            require(std::ranges::contains(frames, h.wire.remove_entities({bomb})), "the TNT is gone");
+        }
+        require(h.engine->player(player)->avatar->living.health < 20.f, "the player is hurt");
+    }
+}
+
+CIRCUIT_TEST("a blast that takes no health away still reaches its viewers") {
+    using namespace gameplay;
+    // A wolf's armor absorbs a whole hit. A second TNT can exceed the first by
+    // less than the health can express.
+    for (auto version : versions) for (const bool dog : {true, false}) {
+        Ignition h(version, true);
+        SpawnGroundMob mob{.species = dog ? GroundSpecies::wolf : GroundSpecies::iron_golem, .position = {4.5, 0., 8.5}, .no_ai = true};
+        if (dog) {
+            mob.equipment = EquipmentProfile::initial(mob.species);
+            mob.equipment->at(GearSlot::body) = {items::wolf_armor, 1};
+            mob.health = mob.equipment->maximum(mob.species);
+        } else mob.health = 90.f;
+        SummonEntity first{"minecraft:tnt", {4.5, 0., 13.5000002}, {}}, second{"minecraft:tnt", {4.5, 0., 3.5}, {}};
+        first.fuse = second.fuse = 3;
+        std::vector<CommandBody> act{mob, first};
+        if (!dog) act.push_back(second);
+        h.drain();
+        h.tick(std::move(act));
+        for (int i = 0; i < 6; ++i) h.tick();
+        const auto expected = dog ? 1 : 2;
+        const auto frames = h.selected({h.packet("damage_event"), h.packet("explode")});
+        const auto blasts = std::ranges::count_if(frames, [&](const auto& f) { return protocol::open_packet(f)->id == h.packet("explode"); });
+        require(blasts == expected && std::ssize(frames) - blasts >= 1,
+                std::format("{} blasts and {} wounds of {}", blasts, frames.size() - blasts, dog ? "a wolf" : "a golem"));
+        const auto state = h.engine->dump();
+        require(std::ranges::contains(state.overworld().entities, dog ? EntityKind::wolf : EntityKind::iron_golem, &Entity::kind),
+                "the victim remains");
+    }
+}
+
+CIRCUIT_TEST("viewers see endermen leave a blast that hurts them") {
+    using namespace gameplay;
+    for (auto version : versions) {
+        Ignition h(version, true);
+        SummonEntity bomb{"minecraft:tnt", {8.5, 0., 8.5}, {}};
+        bomb.fuse = 3;
+        std::vector<CommandBody> act;
+        for (int x = 3; x < 15; x += 2) for (int z : {4, 13})
+            act.push_back(SpawnGroundMob{.species = GroundSpecies::enderman, .position = {x + .5, 0., z + .5}, .health = 40.f, .no_ai = true});
+        act.push_back(bomb);
+        h.tick(std::move(act));
+        const auto before = h.engine->dump().overworld().entities;
+        h.drain();
+        for (int i = 0; i < 4; ++i) h.tick();
+        const auto after = h.engine->dump().overworld().entities;
+        int moved = 0;
+        for (const auto& e : after) for (const auto& old : before)
+            moved += e.id == old.id && std::hypot(e.position.x - old.position.x, e.position.z - old.position.z) > 1.;
+        const auto frames = h.selected({h.packet("damage_event"), h.packet("explode")});
+        require(moved && frames.size() == 13 && protocol::open_packet(frames.back())->id == h.packet("explode"),
+                std::format("{} moved, {} packets", moved, frames.size()));
+    }
+}
+
+CIRCUIT_TEST("the blast of an anchor wounds a creature from the center of its block") {
+    for (auto version : versions) {
+        Ignition h(version);
+        h.equip({});
+        h.tick({place({3, 0, 0}, registry_block("respawn_anchor", {{"charges", "1"}}))});
+        h.drain();
+        h.input(h.play("use_item_on").varint(0).position({3, 0, 0}).varint(1).f32(.5f).f32(.5f).f32(.5f)
+                  .boolean(false).boolean(false).varint(1).take());
+        h.tick();
+        for (const bool peer : {false, true}) {
+            const auto frames = h.seen(peer);
+            const auto wound = std::ranges::find(frames, h.wire.damage_event(peer ? h.witness : h.body, 1, -1, -1, Vec3{3.5, .5, .5}));
+            const auto blast = std::ranges::find_if(frames, [&](const auto& frame) {
+                return protocol::open_packet(frame)->id == h.packet("explode");
+            });
+            require(wound != frames.end() && blast != frames.end() && wound < blast, "the wound names the block, then the blast follows");
+        }
     }
 }
 

@@ -137,9 +137,11 @@ void run_primed_tnt(RuleContext& ctx, EntityId id, Entity& e) {
     }
     if (fuse <= 0) {
         // Gone first, then it explodes a sixteenth of its height above its feet.
+        auto bomb = *ctx.peek_entity(id);
         ctx.record(TraceKind::entity_removed, cell, id.value, static_cast<std::uint64_t>(RemovalReason::exploded));
         ctx.remove_entity(id);
-        explode(ctx, {p.x, p.y + static_cast<double>(0.98f * 0.0625f), p.z}, explosion_power);
+        bomb.position = {p.x, p.y + static_cast<double>(0.98f * 0.0625f), p.z};
+        explode(ctx, bomb, explosion_power);
         return;
     }
     if (const auto water = water_at(ctx, physics::box_at(p, size, size)); water.inside) {
