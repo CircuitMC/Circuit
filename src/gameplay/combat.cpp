@@ -241,7 +241,7 @@ struct Attack {
             const auto& stack = to.slots[shield];
             static const auto id = items::by_name("minecraft:shield").value();
             if (!stack.empty() && stack.item == id && (shield == offhand_slot || shield == hotbar_first + victim.held)) {
-                const bool blocked = facing(victim, source, modern);
+                const bool blocked = facing(victim, source, modern && ctx.bundle().rules->id == contracts::portal_rules);
                 if (blocked || modern) motion.knock(victim, 0.5 * scale, -dx, -dz);
                 if (blocked) {
                     const auto& held = from.slots[hotbar_first + actor.held];

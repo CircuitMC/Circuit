@@ -47,7 +47,8 @@ std::optional<std::uint8_t> guard_against(RuleContext& ctx, const PlayerInventor
     if (shield.empty() || shield.item != items::shield) return {};
     // A point in the player's own column has no side. 1.21.8 stops what
     // comes from there, 1.21.4 does not.
-    if (from.x == a.position.x && from.z == a.position.z) return ctx.bundle().protocol >= 772 ? slot : std::nullopt;
+    if (from.x == a.position.x && from.z == a.position.z) 
+        return ctx.bundle().rules->id == contracts::portal_rules && ctx.bundle().protocol >= 772 ? slot : std::nullopt;
     const auto yaw = a.yaw * std::numbers::pi / 180;
     const double forward = (from.z - a.position.z) * std::cos(yaw) - (from.x - a.position.x) * std::sin(yaw);
     return forward > 0 ? slot : std::nullopt;
