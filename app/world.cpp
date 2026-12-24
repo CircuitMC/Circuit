@@ -181,11 +181,12 @@ std::optional<gameplay::StructureSettings> read_structure_prefix(protocol::Reade
 constexpr std::int32_t revision_prefix = 300;
 
 template <class Prefix>
-bool read_revision(protocol::Reader& r, Prefix& prefix, server::GeneratorRevision& revision) {
+bool read_revision(protocol::Reader& r, Prefix& prefix, server::GeneratorRevision& revision,
+                   server::GeneratorRevision newest) {
     if (prefix != revision_prefix) return true;
     const auto saved = r.varint();
     if (!saved || *saved <= static_cast<std::int32_t>(server::GeneratorRevision::original) ||
-        *saved > static_cast<std::int32_t>(server::GeneratorRevision::latest))
+        *saved > static_cast<std::int32_t>(newest))
         return false;
     revision = static_cast<server::GeneratorRevision>(*saved);
     prefix = r.varint();
@@ -483,7 +484,7 @@ std::expected<gameplay::Terrain::Handle, std::string> World::recover_terrain(con
     protocol::Reader r(it->second);
     auto version = r.varint();
     auto revision = server::GeneratorRevision::original;
-    if (!read_revision(r, version, revision)) return std::unexpected("unknown generator revision");
+    if (!read_revision(r, version, revision, config_.newest_generator)) return std::unexpected("unknown generator revision");
     bool staged{};
     if (version == 26) {
         const auto settings = read_structure_prefix(r, &staged);
@@ -571,7 +572,7 @@ std::expected<gameplay::StructureProgram::Handle, std::string> World::recover_st
     protocol::Reader r(it->second);
     auto prefix = r.varint();
     auto revision = server::GeneratorRevision::original;
-    if (!read_revision(r, prefix, revision)) return std::unexpected("unknown generator revision");
+    if (!read_revision(r, prefix, revision, config_.newest_generator)) return std::unexpected("unknown generator revision");
     if (prefix != 26) return std::unexpected("missing compact structure source");
     const auto settings = read_structure_prefix(r);
     if (!settings || !settings->generate || settings->inherit_flat || settings->flat_sets.empty())
@@ -758,7 +759,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
     } else {
         creating_ = directory_ != nullptr;
         density_preset_.swap(config_.density_preset);
-        if (bundle_.rules->id == portal_rules) revision_ = server::GeneratorRevision::latest;
+        if (bundle_.rules->id == portal_rules) revision_ = config_.newest_generator;
         select_data(gameplay::ClimateTies::column, config_.generate_structures.value_or(false));
         if (config_.passive_spawning.value_or(false) && !density_preset_.empty() &&
             (!terrain_ || !terrain_->has_population()))
@@ -832,7 +833,7 @@ void World::restore(storage::Recovery& recovery, bool play) {
     if (const auto it = extras_.find(metadata); it != extras_.end()) {
         protocol::Reader r(it->second);
         auto v = r.varint();
-        if (!read_revision(r, v, revision_) ||
+        if (!read_revision(r, v, revision_, config_.newest_generator) ||
             (revision_ != server::GeneratorRevision::original && bundle_.rules->id != portal_rules))
             throw std::runtime_error("unknown generator revision");
         if (v == 26) {
@@ -1613,7 +1614,7 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
         throw std::invalid_argument("experimental-passive-spawning is only available for new native worlds");
     if (config.world.empty()) throw std::invalid_argument("import requires --world");
     const auto& bundle = config.bundle();
-    const auto revision = bundle.rules->id == portal_rules ? server::GeneratorRevision::latest : server::GeneratorRevision::original;
+    const auto revision = bundle.rules->id == portal_rules ? config.newest_generator : server::GeneratorRevision::original;
     check_selection(config, bundle, data);
     disjoint(source, config.world);
     check_directory(config.world, true);

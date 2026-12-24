@@ -38,6 +38,7 @@ public:
     [[nodiscard]] bool void_preset() const { return config_.void_preset.has_value(); }
     [[nodiscard]] bool stored_biomes() const noexcept { return stored_biomes_; }
     [[nodiscard]] gameplay::BiomeField::Handle biomes() const { return terrain_ ? terrain_->biomes() : nullptr; }
+    [[nodiscard]] server::GeneratorRevision generator_revision() const noexcept { return revision_; }
     [[nodiscard]] std::int64_t seed() const { return static_cast<std::int64_t>(config_.seed); }
     [[nodiscard]] std::int64_t hashed_seed() const;
     [[nodiscard]] float spawn_angle() const { return shared_home_ ? shared_home_->angle : spawn_angle_; }

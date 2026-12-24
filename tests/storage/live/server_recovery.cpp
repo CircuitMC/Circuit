@@ -2514,7 +2514,7 @@ CIRCUIT_TEST("a world keeps the generator revision it was created with, and one 
         const auto visit = [&](World& w, int column) {
             w.commands().admit(AddTicket{1000u + static_cast<unsigned>(column), {column, 0}, 0, TicketType::unknown, 33}).value();
             w.advance();
-            return crown(column, [&](BlockPos p) { return w.engine().block(level, p); });
+            return crown(column, [&](BlockPos p) { return w.engine().block(level, p).value(); });
         };
         storage::PosixFilesystem fs;
         const auto rewrite = [&](auto change) {
@@ -2549,6 +2549,63 @@ CIRCUIT_TEST("a world keeps the generator revision it was created with, and one 
             require(!std::ranges::equal(prefix, std::span(record).first(prefix.size())), "saving does not upgrade the world");
         });
     }
+}
+
+// A later correction of the built-in presets gets a revision of its own. The
+// columns that a save leaves out and the commands after it run on the saved one.
+void natural_revision(bool recent) {
+    using server::GeneratorRevision;
+    const auto* reports = official_reports(recent ? "CIRCUIT_BIOME_REPORTS_1_21_8" : "CIRCUIT_BIOME_REPORTS_1_21_4");
+    const auto* jar = official_jar(recent ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+    if (!reports || !jar) return;
+    constexpr auto later = static_cast<GeneratorRevision>(static_cast<std::int32_t>(GeneratorRevision::latest) + 1);
+    Temp temp;
+    auto c = app::parse_config(std::string("entity-namespace=") + ns +
+        "\nplayer-rules=v15\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\nomit-pristine-columns=true\n");
+    c.version = recent ? "java-1.21.8" : "java-1.21.4";
+    c.packs = {jar, {}, reports};
+    c.world = temp.path / "live";
+    c.density_preset = "minecraft:normal";
+    auto next = c;
+    next.newest_generator = later;
+    WorldDump expected;
+    {
+        World w(c, World::Open::play);
+        require(w.generator_revision() == GeneratorRevision::latest, "a new world takes the newest revision");
+        w.commands().admit(ticket(1000, {3, 0}, 0)).value();
+        w.advance();
+        w.save(1001);
+        // Generated after the save: only the journal knows it.
+        w.commands().admit(ticket(1001, {5, 0}, 0)).value();
+        w.advance();
+        expected = w.engine().dump();
+    }
+    {
+        World w(next, World::Open::play);
+        require(w.generator_revision() == GeneratorRevision::latest, "a later program keeps the revision of the world");
+        require(w.engine().dump() == expected, "omitted columns and replayed commands give the same blocks");
+        w.save(1002);
+    }
+    {
+        World w(c, World::Open::play);
+        require(w.generator_revision() == GeneratorRevision::latest && w.engine().dump() == expected,
+                "saving in the later program does not raise the revision");
+    }
+    next.world = temp.path / "new";
+    {
+        World w(next, World::Open::play);
+        require(w.generator_revision() == later, "a new world of the later program");
+        w.save(1000);
+    }
+    auto old = next;
+    old.newest_generator = GeneratorRevision::latest;
+    require(refuses_start([&] { World w(old, World::Open::play); }), "the earlier program does not know its generator");
+}
+CIRCUIT_TEST("a natural world of 1.21.4 keeps its generator revision in a program with a later one") {
+    natural_revision(false);
+}
+CIRCUIT_TEST("a natural world of 1.21.8 keeps its generator revision in a program with a later one") {
+    natural_revision(true);
 }
 
 CIRCUIT_TEST("spatial surface materials survive compact recovery and one edited region seam") {
