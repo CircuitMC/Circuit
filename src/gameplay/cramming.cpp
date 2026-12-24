@@ -25,9 +25,7 @@ bool crammed(RuleContext& ctx, const physics::Aabb& box, EntityId self, PlayerKe
     const auto low = block_of({box.min_x - reach, box.min_y - 2 * reach, box.min_z - reach});
     const auto high = block_of({box.max_x + reach, box.max_y, box.max_z + reach});
     const auto bodies = ctx.entities_in_cells(low, high);
-    const auto people = ctx.presences();
     const auto needed = static_cast<std::size_t>(limit);
-    if (bodies.size() + people.size() < needed) return false;
     const auto collides = [&](auto other) {
         return player != PlayerKey{} ? team_rules::collides(ctx, player, other) : team_rules::collides(ctx, id, other);
     };
@@ -38,6 +36,10 @@ bool crammed(RuleContext& ctx, const physics::Aabb& box, EntityId self, PlayerKe
         const auto* e = ctx.peek_entity(other);
         if (e && entity_box(*e).intersects(box) && takes_room(ctx, *e) && collides(e->uuid)) ++met;
     }
+    if (met >= needed) return ctx.random_int(4) == 0;
+    // Only players whose own box can reach this one.
+    const auto people = ctx.presences_between({box.min_x - .5, box.min_y - 2, box.min_z - .5}, {box.max_x + .5, box.max_y, box.max_z + .5});
+    if (met + people.size() < needed) return false;
     for (const auto& p : people) {
         if (met >= needed) break;
         if (p.player == player || p.spectator) continue;

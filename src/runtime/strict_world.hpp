@@ -392,6 +392,7 @@ private:
     std::int32_t add_map(MapData data) override;
     std::int32_t last_map_id() override { return header.last_map_id; }
     std::vector<Presence> presences() override;
+    std::vector<Presence> presences_between(contracts::Vec3 low, contracts::Vec3 high) override;
     std::uint64_t end_seed() const noexcept override { return seed; }
     gameplay::EndFight* end_fight(bool initialize = false) override {
         if (dimension() != contracts::DimensionId::the_end || bundle().rules->id != contracts::portal_rules)
