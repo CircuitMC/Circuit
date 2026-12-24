@@ -7,7 +7,10 @@
 #include "live_world.hpp"
 #include "../../src/server/block_interpreter.hpp"
 #include "../../src/server/editor_data.hpp"
+#include "../../src/server/density_preset.hpp"
 #include "../../src/server/server_data.hpp"
+#include "../../src/server/world_generator.hpp"
+#include "../support/spatial_jigsaw.hpp"
 #include <circuit/contracts/replay.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/editor_cell.hpp>
@@ -51,9 +54,9 @@ struct Bench {
     std::unique_ptr<rt::Engine> strict, oracle;
     Admissions admit;
 
-    explicit Bench(std::string_view id) : bundle(**BundleRegistry::select_for_replay(id, portal_rules)) {
+    explicit Bench(std::string_view id, WorldGenerator::Handle generator = {}) : bundle(**BundleRegistry::select_for_replay(id, portal_rules)) {
         options.templates = host::template_host(bundle, nullptr, {}, nullptr);
-        options.generator = pieces;
+        options.generator = generator ? std::move(generator) : pieces;
         WorldDump initial;
         initial.entity_namespace = circuit::entity::Uuid{27, 51};
         initial.next_entity_id = 1;
@@ -416,6 +419,106 @@ CIRCUIT_TEST("an operator edits, saves and loads through the window of a structu
         s.input(w.varint(0).varint(0).string("", 128).f32(1).varlong(0).u8(1).take());
         s.turn();
         require(!s.here(), "an unknown button ends the connection");
+    }
+}
+
+// Pieces of three blocks to a side in a line, as in the recording, in a world
+// of the same seed.
+CIRCUIT_TEST("the button of a jigsaw block builds the recorded pieces") {
+    for (const auto* version : live::releases) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto cube = [&](std::string_view name, std::initializer_list<std::tuple<BlockPos, std::string_view, ed::Jigsaw>> joints) {
+            ed::Template t;
+            t.size = {3, 3, 3};
+            t.palettes = {{registry_block("dirt").raw()}};
+            for (std::uint16_t y = 0; y < 3; ++y) for (std::uint16_t x = 0; x < 3; ++x) for (std::uint16_t z = 0; z < 3; ++z) {
+                ed::Template::Cell c{x, y, z, 0, 0};
+                for (const auto& [at, pose, fields] : joints)
+                    if (at == BlockPos{x, y, z}) {
+                        const std::vector<registry::Property> facing{{"orientation", std::string(pose)}};
+                        const auto raw = registry::state_of(*registry::find_block("1.21.8", "jigsaw"), facing);
+                        c.state = static_cast<std::uint16_t>(t.palettes[0].size());
+                        t.palettes[0].push_back(BlockState::registered(*raw).raw());
+                        auto tag = host::editor_data(ed::Record(fields), bundle.protocol);
+                        tag.set("id", circuit::protocol::nbt::Tag::string("minecraft:jigsaw"));
+                        circuit::protocol::Writer w;
+                        circuit::protocol::nbt::write_network(w, tag);
+                        t.data.emplace_back(w.take());
+                        c.data = static_cast<std::uint32_t>(t.data.size());
+                    }
+                t.cells.push_back(c);
+            }
+            return std::pair{std::format("data/t/structure/{}.nbt", name), host::write_template_file(bundle, t).value()};
+        };
+        const auto joint = [](std::string name, std::string target, std::string pool, std::string left) {
+            ed::Jigsaw j;
+            j.name = std::move(name); j.target = std::move(target); j.pool = std::move(pool); j.final_state = std::move(left);
+            j.rollable = false;
+            return j;
+        };
+        DensityPack pack;
+        circuit::test::jigsaw::spatial(pack, bundle);
+        // The service needs a level whose structures are stages of the terrain.
+        for (const auto* biome : {"data/minecraft/worldgen/biome/plains.json", "data/minecraft/worldgen/biome/desert.json"})
+            pack.replace(biome, "[[],[],[],[],[],[],[],[],[],[],[]]", R"([[],[],[],[],[],[],[],[],[],["t:far"],[]])");
+        pack.files["data/t/worldgen/placed_feature/far.json"] =
+            R"({"feature":"t:block","placement":[{"type":"minecraft:fixed_placement","positions":[[4000,200,4000]]}]})";
+        pack.files["data/t/worldgen/configured_feature/block.json"] = R"({"type":"minecraft:simple_block","config":{
+            "to_place":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:gold_block"}}}})";
+        pack.files.insert(cube("next", {{{0, 0, 1}, "west_up", joint("t:in", "minecraft:empty", "minecraft:empty", "minecraft:lapis_block")},
+                                        {{2, 0, 1}, "east_up", joint("t:out", "t:in", "t:next", "minecraft:oak_planks")}}));
+        {
+            const std::string name = "next";
+            // The service knows the pools that a structure of the level draws from.
+            auto structure = pack.files.at("data/lab/worldgen/structure/beam.json");
+            structure.replace(structure.find("lab:frame"), 9, "t:" + name);
+            pack.files["data/t/worldgen/structure/" + name + ".json"] = std::move(structure);
+            auto set = pack.files.at("data/lab/worldgen/structure_set/beam.json");
+            set.replace(set.find("lab:beam"), 8, "t:" + name);
+            pack.files["data/t/worldgen/structure_set/" + name + ".json"] = std::move(set);
+            pack.files[std::format("data/t/worldgen/template_pool/{}.json", name)] = std::format(
+                R"({{"fallback":"minecraft:empty","elements":[{{"weight":1,"element":{{"element_type":"minecraft:single_pool_element","location":"t:{}","projection":"rigid","processors":{{"processors":[]}}}}}}]}})", name);
+        }
+        pack.save();
+        const auto packs = circuit::data::DataPacks::load(bundle, {{}, {pack.root}}, [&](std::string_view registry, std::string_view key)
+                -> std::optional<bool> {
+            if (registry != "block") return {};
+            return key.empty() || registry::find_block(bundle.schema.content_release, key).has_value();
+        }).value();
+        constexpr std::uint64_t seed = 0;
+        Bench b(version, host::world_generator(bundle, packs,
+            host::read_spatial_preset(bundle, packs, "lab:hollow", seed, true, ClimateTies::column, true).value(), seed));
+        constexpr BlockPos root{20, 5, 20};
+        // Presses the button and lists what is not dirt or air in the box.
+        const auto build = [&](std::string_view pose, std::string_view target, std::string_view pool, int levels, bool keep) {
+            std::vector<CommandBody> clear;
+            for (int x = 17; x < 24; ++x) for (int y = 3; y < 10; ++y) for (int z = 0; z < 24; ++z)
+                if (!b.at({x, y, z}).is_air()) clear.push_back(place({x, y, z}, blocks::air()));
+            b.step(std::move(clear));
+            b.step({b.cell(root, std::format("jigsaw[orientation={}]", pose))});
+            b.step({EditEditor{.player = alice, .pos = root, .cell = ed::Record(joint("t:me", std::string(target), std::string(pool), "minecraft:glass"))},
+                    EditEditor{.player = alice, .pos = root, .action = ed::Action::generate, .levels = levels, .keep_jigsaws = keep}});
+            std::string marks;
+            int dirt{};
+            for (int z = 0; z < 24; ++z) for (int y = 3; y < 10; ++y) for (int x = 17; x < 24; ++x) {
+                const auto state = b.at({x, y, z});
+                if (state.is_air()) continue;
+                const auto raw = physics::registry_state_of(state).value();
+                const auto name = registry::game_name(registry::block_of(raw).value());
+                if (name == "dirt") ++dirt;
+                else marks += std::format("{},{},{} {} ", x, y, z, name);
+            }
+            return std::format("{} {}", dirt, marks);
+        };
+        const auto expect = [&](const std::string& got, std::string_view wanted) { require(got == wanted, std::format("{}: {}", version, got)); };
+        expect(build("east_up", "t:in", "t:next", 1, false), "50 21,4,15 oak_planks 21,4,17 lapis_block 21,4,18 oak_planks 21,4,20 lapis_block ");
+        expect(build("east_up", "t:in", "t:next", 2, false),
+               "75 21,4,12 oak_planks 21,4,14 lapis_block 21,4,15 oak_planks 21,4,17 lapis_block 21,4,18 oak_planks 21,4,20 lapis_block ");
+        expect(build("south_up", "t:in", "t:next", 2, false),
+               "75 20,4,13 oak_planks 20,4,15 lapis_block 20,4,16 oak_planks 20,4,18 lapis_block 20,4,19 oak_planks 20,4,21 lapis_block ");
+        for (const auto& [target, pool, levels] : std::array{std::tuple{"t:nope", "t:next", 2}, std::tuple{"t:in", "t:nope", 2},
+                                                            std::tuple{"t:in", "minecraft:empty", 2}, std::tuple{"t:in", "t:next", 0}})
+            expect(build("east_up", target, pool, levels, false), "0 20,5,20 jigsaw ");
     }
 }
 } // namespace
