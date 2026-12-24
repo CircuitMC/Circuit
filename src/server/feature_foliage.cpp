@@ -65,6 +65,7 @@ bool skip(Growth& g, Form kind, int x, int z, int y, int r, bool both) {
     case Form::cherry:
         if (y == -1 && (x == r || z == r) && g.rng.unit() < g.tree.cap.wide) return true;
         if (r <= 2) return corner && g.rng.unit() < g.tree.cap.gap;
+        if (g.view.plan.official) return corner || (x + z > 2 * r - 2 && g.rng.unit() < g.tree.cap.gap);
         if (corner || x + z > 2 * r - 2) return true;
         return x + z == 2 * r - 2 && g.rng.unit() < g.tree.cap.gap;
     case Form::spread: break;
@@ -76,6 +77,29 @@ void pendant(Growth& g, Site p) {
     const auto& c = g.tree.cap;
     if (!g.view.at(p).leaves || g.rng.unit() >= c.hanging || !g.leaf(up(p, -1))) return;
     if (g.rng.unit() < c.extension) g.leaf(up(p, -2));
+}
+
+// Hangs leaves below the rim of a cherry's lower rows (five trees recorded on
+// the official 1.21.8 server: every leaf and draw). The rim is walked once
+// around, each side up to its last corner. A leaf 7 or more steps from the
+// block below the crown is refused without a draw, and one that is there
+// already counts as placed.
+void fringe(Growth& g, Site center, Site below, int r) {
+    const auto& c = g.tree.cap;
+    const auto hang = [&](Site p, float chance) {
+        if (std::abs(p.x - below.x) + std::abs(p.y - below.y) + std::abs(p.z - below.z) >= 7) return false;
+        return g.rng.unit() < chance && (g.leaf(p) || (g.view.inside(p) && g.view.at(p).leaves));
+    };
+    const auto side = [&](Site corner, int dx, int dz) {
+        for (int i = 0; i < 2 * r; ++i) {
+            const auto p = shift(corner, i * dx, 0, i * dz);
+            if (g.view.at(p).leaves && hang(up(p, -1), c.hanging)) (void)hang(up(p, -2), c.extension);
+        }
+    };
+    side(shift(center, r, 0, r), 0, -1);
+    side(shift(center, -r, 0, r), 1, 0);
+    side(shift(center, -r, 0, -r), 0, 1);
+    side(shift(center, r, 0, -r), -1, 0);
 }
 
 } // namespace
@@ -93,9 +117,16 @@ void Growth::crown(Tip tip) {
                 view.consume();
                 const int dx = std::min(std::abs(x), std::abs(x - width));
                 const int dz = std::min(std::abs(z), std::abs(z - width));
-                if (!skip(*this, c.kind, dx, dz, y, r, tip.wide)) leaf(shift(center, x, 0, z));
+                // The widest row of a dark oak's crown loses its corners by
+                // positions counted from the north-west; the row below keeps
+                // them (dark and pale oaks recorded on 1.21.8 and 1.21.4).
+                const bool cut = view.plan.official && c.kind == Form::dark && tip.wide && y < 1 ?
+                    y == 0 && (x == -r || x >= r) && (z == -r || z >= r) :
+                    skip(*this, c.kind, dx, dz, y, r, tip.wide);
+                if (!cut) leaf(shift(center, x, 0, z));
             }
-        if (hanging) {
+        if (hanging && view.plan.official) fringe(*this, center, up(tip.p, -1), r);
+        else if (hanging) {
             for (int i = -r; i < r; ++i) {
                 pendant(*this, shift(center, i, 0, -r));
                 pendant(*this, shift(center, r, 0, i));

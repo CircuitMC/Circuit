@@ -8,9 +8,11 @@
 // mushrooms and fungi (tree_*; the official 1.21.8 server), as the data
 // packs' configured features make them (world_generator.hpp). Without the
 // generator nothing grows.
-// - A grown sapling draws nextFloat() for the rarer of its two trees. Four of
-//   a kind in a square grow their wide tree from its north-west corner, where
-//   the kind has one; dark and pale oaks have no other.
+// - Four of a kind in a square grow their wide tree from its north-west corner,
+//   where the kind has one. A kind with two wide trees draws nextFloat() for the
+//   rarer of them, whether or not it stands in a square; the others do not.
+// - Any other sapling draws nextFloat() for the rarer of its two trees, even
+//   when it has one or, as dark and pale oaks, none.
 // - Oaks, birches and cherries near a flower grow the feature that may bear a
 //   bee nest.
 // - The plants go before the tree is made and come back when it finds no room.
@@ -92,19 +94,20 @@ void grow_tree(RuleContext& ctx, BlockPos pos, BlockState s) {
     const auto n = name_of(s);
     const auto kind = std::ranges::find(kinds, n, &Trees::plant);
     if (kind == kinds.end() || !ctx.generator()) return;
-    const bool rarer = ctx.random_float() < kind->rarer;
-    if (!kind->wide.empty())
+    const auto wide = !kind->other_wide.empty() && ctx.random_float() < kind->rarer ? kind->other_wide : kind->wide;
+    if (!wide.empty())
         for (int dx = 0; dx >= -1; --dx)
             for (int dz = 0; dz >= -1; --dz) {
                 const BlockPos corner{pos.x + dx, pos.y, pos.z + dz};
                 const std::array<BlockPos, 4> square{corner, corner.relative(Direction::east), corner.relative(Direction::south),
                                                      corner.relative(Direction::south).relative(Direction::east)};
                 if (!std::ranges::all_of(square, [&](BlockPos p) { return name_of(at(ctx, p)) == n; })) continue;
-                if (const auto id = rarer ? kind->other_wide : kind->wide; !id.empty()) (void)make(ctx, id, corner, square);
+                (void)make(ctx, wide, corner, square);
                 return;
             }
+    const bool rarer = ctx.random_float() < kind->rarer;
     const bool flowers = !kind->flowered.empty() && flowers_near(ctx, pos);
-    const auto id = flowers ? (rarer ? kind->other_flowered : kind->flowered) : rarer ? kind->other : kind->tree;
+    const auto id = flowers ? (rarer ? kind->other_flowered : kind->flowered) : rarer && !kind->other.empty() ? kind->other : kind->tree;
     if (!id.empty()) (void)make(ctx, id, pos, std::array{pos});
 }
 
