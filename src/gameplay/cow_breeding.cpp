@@ -2015,7 +2015,8 @@ void expose(RuleContext& ctx, EntityId id, TraceKind type, float points, bool he
             m.player_credit = 0;
             m.activity = {.arrow_fire = m.activity.arrow_fire};
         }
-        detail::note_hostile_hit(m.activity, points);
+        // Its state keeps no hit above its full health.
+        detail::note_hostile_hit(m.activity, std::min(points, EndermitePayload{}.health));
     } else {
         auto& p = body.animal();
         p.injury.landed = false;
