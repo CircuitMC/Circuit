@@ -157,16 +157,19 @@ BlockState water_in(const RuleContext& ctx, BlockState s) {
     return s;
 }
 
+// The boats that meet an area, in the order of their ids.
+std::vector<EntityId> boats_meeting(RuleContext& ctx, const physics::Aabb& area) {
+    const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
+    auto ids = ctx.boats_in_cells({cell(area.min_x) - 1, cell(area.min_y) - 1, cell(area.min_z) - 1},
+                                  {cell(area.max_x) + 1, cell(area.max_y), cell(area.max_z) + 1});
+    std::erase_if(ids, [&](EntityId id) { return !detail::entity_box(*ctx.peek_entity(id)).intersects(area); });
+    return ids;
+}
+
 // A boat holds items and orbs inside it as a block does (boats_over_items,
 // boats_meet).
 bool inside_boat(RuleContext& ctx, const physics::Aabb& box) {
-    if (!live(ctx)) return false;
-    const auto inner = box.deflate(1.0e-7);
-    const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
-    const BlockPos low{cell(inner.min_x) - 1, cell(inner.min_y) - 1, cell(inner.min_z) - 1};
-    const BlockPos high{cell(inner.max_x) + 1, cell(inner.max_y), cell(inner.max_z) + 1};
-    return std::ranges::any_of(ctx.boats_in_cells(low, high),
-                               [&](EntityId id) { return detail::entity_box(*ctx.peek_entity(id)).intersects(inner); });
+    return live(ctx) && !boats_meeting(ctx, box.deflate(1.0e-7)).empty();
 }
 
 // ---- inside blocks ---------------------------------------------------------
@@ -626,7 +629,9 @@ static bool move_body(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 mov
             auto result = physics::flatten(solids);
             if (self) {
                 std::vector<physics::Aabb> entities;
-                for (const auto id : entities_intersecting(ctx,area.inflate(1.e-7,1.e-7,1.e-7)))
+                const auto near = area.inflate(1.e-7,1.e-7,1.e-7);
+                // Only vehicles meet anything but boats.
+                for (const auto id : self->is_vehicle() ? entities_intersecting(ctx, near) : boats_meeting(ctx, near))
                     if (const auto* other = ctx.peek_entity(id); other && (vehicle_collides(*self,*other) || orb_on_boat(ctx,*self,*other) || boats::stops(ctx,*self,*other)))
                         entities.push_back(entity_box(*other));
                 result.insert(result.begin(),entities.begin(),entities.end());
