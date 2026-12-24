@@ -4,6 +4,7 @@
 #include "../support/jigsaw_socket.hpp"
 #include "../support/spatial_jigsaw.hpp"
 #include <circuit/gameplay/physics.hpp>
+#include <circuit/gameplay/structure_program.hpp>
 #include <algorithm>
 #include <map>
 #include <vector>
@@ -282,7 +283,7 @@ void mixed(DensityPack& pack, const VersionBundle& bundle) {
              {"sandy", R"("minecraft:desert")"}, {"either", R"(["minecraft:plains","minecraft:desert"])"}}) {
         const auto file = "data/lab/worldgen/structure/" + key + ".json";
         pack.files[file] = frame;
-        pack.replace(file, R"("minecraft:plains")", biomes);
+        pack.replace(file.c_str(), R"("minecraft:plains")", biomes);
     }
     pack.files["data/lab/worldgen/structure_set/mixed.json"] = R"({"structures":[{"structure":"lab:green","weight":3},
         {"structure":"lab:either","weight":2},{"structure":"lab:sandy","weight":3}],

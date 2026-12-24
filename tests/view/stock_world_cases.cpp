@@ -187,8 +187,9 @@ void placed_village(const VersionBundle& bundle, const data::DataPacks& packs, c
         const auto placed = service->structure(DimensionId::overworld, village, {site->x * 16 + 8, 64, site->z * 16 + 8},
                                                open_air(), random);
         require(placed.has_value(), placed ? "" : "a command after generation refused the site: " + placed.error().message);
+        const auto natural = structures.initial(*site);
         require(!structures.predict_member(*site, index, any).value() &&
-                !structures.initial(*site).value().structures().start(village), "the placed village stays out of generation");
+                (!natural || !natural->structures().start(village)), "the placed village stays out of generation");
         return;
     }
     require(false, "a site without a village");
@@ -324,6 +325,23 @@ CIRCUIT_TEST("an external pack leaves the columns without its feature as they ar
 }
 CIRCUIT_TEST("the default preset of 1.21.4 places the recorded features") { recorded(true); }
 CIRCUIT_TEST("the default preset of 1.21.8 places the recorded features") { recorded(false); }
+// A world keeps the output of its revision: this one belongs to revision 1.
+CIRCUIT_TEST("the default preset of 1.21.8 keeps the city and the lost fossil of generator revision 1") {
+    const auto loaded = load_stock("minecraft:normal", false, server::GeneratorRevision::official);
+    if (!loaded) return;
+    shared_columns(*loaded->world->select(DimensionId::the_nether), 0);
+    const auto placed = city(loaded->bundle, loaded->packs, loaded->world);
+    std::uint64_t digest = 14695981039346656037u;
+    const auto mix = [&](std::uint32_t value) { digest = (digest ^ value) * 1099511628211u; };
+    int seam = 0;
+    for (const auto& [p, state, object] : placed.blocks) {
+        for (const int n : {p.x, p.y, p.z}) mix(static_cast<std::uint32_t>(n));
+        mix(gameplay::physics::registry_state_of(state).value());
+        seam += p.x == 31 && p.y == 177 && p.z >= -60 && p.z <= -51 && !state.is_air();
+    }
+    require(placed.blocks.size() == 56405 && seam == 1 && digest == 9946129430660013939u, "the city of revision 1: " +
+            std::to_string(placed.blocks.size()) + " blocks, " + std::to_string(seam) + " of the floor, " + std::to_string(digest));
+}
 CIRCUIT_TEST("the default preset of 1.21.8 places a city, keeps shared columns and finds what maps lead to") {
     const auto loaded = load_stock("minecraft:normal", false);
     if (!loaded) return;

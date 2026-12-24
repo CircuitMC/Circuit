@@ -959,7 +959,7 @@ CIRCUIT_TEST("extra shriekers stand on the floor of a sculk patch, anywhere in a
         std::string places;
         for (const auto& [p, box] : old->initial_blocks({}, old->column({})))
             places += std::to_string(p.x) + ' ' + std::to_string(p.y) + ' ' + std::to_string(p.z) + ';';
-        require(places == "?", "revision 1: " + places);
+        require(places == "7 189 9;8 189 8;9 189 6;9 189 7;", "revision 1: " + places);
     }
 }
 
