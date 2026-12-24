@@ -66,7 +66,8 @@ struct Inventory {
             if (e && cart::inventory(*e)) options.push_back(id);
         }
         if (options.empty()) return {};
-        const auto n = options.size() == 1 ? 0 : ctx.random_int(static_cast<int>(options.size()));
+        // Even a single one is drawn (carts_at_work).
+        const auto n = ctx.random_int(static_cast<int>(options.size()));
         return vehicle(ctx, *ctx.peek_entity(options[n]));
     }
 
