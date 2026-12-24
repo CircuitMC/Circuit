@@ -65,6 +65,7 @@ Planned fill_blocks(RuleContext& ctx, const FillBlocks& op, const PlacementBudge
                 if (!changes && !destroy && !box) continue;
                 // A block entity can refuse the new state, for example a
                 // jukebox whose disc the state would hide.
+                refuses |= op.strict && !ctx.available_block_entity_order();
                 refuses |= !destroy && !op.strict && !detail::placement_cell(ctx, SetBlock{pos, next.raw(), {}, true}, true);
                 cells->push_back({pos, next, destroy});
                 // In 1.21.4 taking the disc out already empties the state of

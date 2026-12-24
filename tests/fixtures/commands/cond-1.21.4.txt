@@ -1,5 +1,4 @@
 # cond, Java 1.21.4, official server, 2026-12-23
-# "-" lines are known to answer differently here (docs/SERVER.md).
 > tp @s 0.5 -60 0.5
 < {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
 > scoreboard objectives add S dummy
@@ -89,6 +88,6 @@
 > execute rotated as @s if block 2 -60 3 stone
 > execute positioned as @s if block 2 -60 3 stone
 > execute facing entity @s feet if block 2 -60 3 stone
-- execute positioned over motion_blocking if block 2 -60 3 stone
+> execute positioned over motion_blocking if block 2 -60 3 stone
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
-- execute on passengers if block 2 -60 3 stone
+> execute on passengers if block 2 -60 3 stone
