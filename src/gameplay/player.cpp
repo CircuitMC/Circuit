@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "footsteps.hpp"
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/player.hpp>
 #include "internal.hpp"
@@ -369,8 +370,7 @@ static std::optional<Vec3> landing(RuleContext& ctx, contracts::PlayerKey key, V
     if (!std::isfinite(diameter) || diameter <= 0) return {};
     const auto& shape = ctx.world();
     const auto pose = ctx.player_pose(key);
-    const auto version = ctx.bundle().schema.content_release;
-    const physics::ShapeAt shapes = [&](BlockPos b) { return physics::collision_boxes(read(ctx, b), version); };
+    const physics::ShapeAt shapes = [&](BlockPos b) { return physics::collision_boxes(read(ctx, b), b, ctx.bundle()); };
     for (int attempt = 0; attempt < 16; ++attempt) {
         auto to = ctx.random_draws([&](LevelRandom& r) {
             const auto offset = [&] { return (r.next_double() - .5) * diameter; };
@@ -620,7 +620,7 @@ void vertical_step(RuleContext& ctx, PlayerAvatar& p, Pose pose, const Contact& 
     double v = p.vertical_motion;
     if (v != 0) {
         const physics::ShapeAt shapes = [&](BlockPos b) {
-            return physics::collision_boxes(read(ctx, b), ctx.bundle().schema.content_release);
+            return physics::collision_boxes(read(ctx, b), b, ctx.bundle());
         };
         if (physics::collide(body(p.position, pose.id()), {0, v, 0}, shapes).y != v) v = 0;
     }
@@ -758,7 +758,7 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
     if (squared > furthest_move) return std::unexpected(ErrorCode::out_of_reach);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(to)))) return std::unexpected(ErrorCode::unloaded_chunk);
     if (blocked(p, to, delta, pose.id(), [&](BlockPos b) {
-            return physics::collision_boxes(read(ctx, b), ctx.bundle().schema.content_release);
+            return physics::collision_boxes(read(ctx, b), b, ctx.bundle());
         })) return std::unexpected(ErrorCode::occupied);
 
     if (p.on_ground && !on_ground && delta.y > 0) {

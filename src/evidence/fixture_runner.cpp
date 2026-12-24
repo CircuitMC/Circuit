@@ -267,7 +267,8 @@ std::expected<std::vector<contracts::CommandBody>, std::string> forceload(const 
 // Boolean game rules the rules read.
 bool boolean_rule_read(std::string_view name) {
     return name == "tntExplodes" || name == "doDaylightCycle" || name == "doWeatherCycle" || name == "lavaSourceConversion"
-        || name == "waterSourceConversion" || name == "doFireTick" || name == "allowFireTicksAwayFromPlayer";
+        || name == "waterSourceConversion" || name == "doFireTick" || name == "allowFireTicksAwayFromPlayer"
+        || name == "doVinesSpread";
 }
 
 // Scenarios whose drops come from loot tables need the data packs' data.
@@ -322,7 +323,7 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
         const auto expected = rule->type == contracts::GameRuleType::boolean ? std::string(rule->default_value ? "true" : "false")
                                                                              : std::to_string(rule->default_value);
         // randomTickSpeed, tntExplodes, the day and weather cycles, the
-        // source conversions and fire's rules affect the simulation.
+        // source conversions, vines' and fire's rules affect the simulation.
         // An explicit spawnChunkRadius also enables the origin ticket.
         if (name == "randomTickSpeed" || name == "spawnChunkRadius" || boolean_rule_read(name)) continue;
         if (value != expected)

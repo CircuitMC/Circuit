@@ -33,7 +33,7 @@ Sizes are relative: S is up to 3 sub-tasks, M 4 to 8, L 9 to 20, XL more or a ne
 | BL4 Tools, attached plants, placement, loot corrections | L | planned | — | CD2 | 18 | 19 |
 | BL5 Dispenser behaviors | M | planned | — | EF7, EF8, EF9, MB2 | 3 | 3 |
 | BL6 Block-entity data to clients | M | planned | — | CI4 | 4 | 4 |
-| BL7 C5 evidence, ledger derivation, C5 checkpoint | M | planned | — | EF1 | 15 | 15 |
+| BL7 C5 evidence, ledger derivation, C5 checkpoint | M | planned | — | EF1 | 16 | 16 |
 | CD1 Command framework and core commands | L | planned | — | — | 3 | 3 |
 | CD2 Predicates, item modifiers, full loot | L | planned | — | CD1 | 2 | 2 |
 | CD3 Function execution | L | planned | CD1 | CD2 | 3 | 3 |
@@ -83,7 +83,7 @@ Mechanics by milestone label, how many are open, and the packages the open ones 
 | C2 | 12 | 12 | 12 | EF7, PL3, PL7, BL3, BL7, WG1, WG3, WG4, WG5, WG6, WG7, MB5, VIEW1, CH1, LI1 |
 | C3 | 22 | 19 | 19 | EF1, EF2, EF3, EF4, EF5, EF6, EF7, EF8, PL4, PL5, PL7, BL1, BL3, BL5, BL7, MB4, TM1 |
 | C4 | 29 | 15 | 15 | EF5, EF8, EF9, PL2, BL1, BL2, BL3, BL4, BL5, WG4, CI1, TM1 |
-| C5 | 46 | 41 | 41 | EF5, EF8, EF9, PL6, PL7, BL2, BL3, BL4, BL5, BL6, BL7, CD2, WG2, WG3, WG4, WG9, MB2, MB4, CI1, CI3, MB5, PORT1 |
+| C5 | 47 | 42 | 42 | EF5, EF8, EF9, PL6, PL7, BL2, BL3, BL4, BL5, BL6, BL7, CD2, WG2, WG3, WG4, WG9, MB2, MB4, CI1, CI3, MB5, PORT1 |
 | C6 | 23 | 23 | 23 | EF3, EF4, EF5, EF6, PL1, PL2, PL3, PL4, PL5, PL7, BL7, MB2, MB3, CI1, MB5, PORT1 |
 | C7 | 13 | 13 | 13 | BL4, WG1, WG2, WG3, WG4, WG5, WG6, WG7, WG8, WG9 |
 | C8 | 21 | 18 | 21 | EF7, EF8, PL3, BL4, WG4, MB1, MB2, MB3, MB4, MB5 |
@@ -422,6 +422,7 @@ Evidence prerequisites: EF1 for 1.21.4.
 | `V07.random_tick_order` Random-tick chunk order and positions | C2 | partial | partial | — |
 | `V11.weathering` Copper weathering, waxing and scraping | C5 | partial | partial | BL4 |
 | `V12.gravity_blocks` Falling blocks: sand, gravel, concrete powder, anvils, dripstone, scaffolding | C3 | partial | partial | EF5, BL3 |
+| `V12.dragon_egg` Dragon egg: falling, teleporting when used or attacked | C5 | partial | partial | — |
 | `V13.wheat` Crop growth | C5 | partial | partial | BL4 |
 | `V13.other_crops` Other crops and plants: carrots, potatoes, beetroots, stems, sugar cane, cactus, bamboo, kelp, cocoa, berries, nether wart, chorus | C5 | partial | partial | EF9, BL4 |
 | `V13.trees` Saplings, trees and leaf decay | C5 | partial | partial | BL3, WG2 |

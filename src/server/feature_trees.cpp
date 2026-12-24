@@ -51,9 +51,12 @@ void materials(Tree& t, Materials& table) {
     }
 }
 
+} // namespace
+
 // Decorators walk a layer in the order of a hash table with chained
 // buckets, not in the order of placement. Fitted to the vines of swamp trees
-// in frozen official worlds whose trunk and leaves already matched.
+// in frozen official worlds whose trunk and leaves already matched. The plants
+// of a moss patch follow the same order (meal_moss, recorded).
 void scatter(std::vector<Site>& cells) {
     std::uint32_t buckets = 16;
     while (cells.size() * 4 > buckets * std::size_t{3}) buckets *= 2;
@@ -65,12 +68,10 @@ void scatter(std::vector<Site>& cells) {
     std::ranges::stable_sort(cells, {}, bucket);
 }
 
-} // namespace
-
 bool Growth::open(Site p) const {
     if (!view.inside(p)) return false;
     const auto& m = view.at(p);
-    return clear(m) || tree.stem.through.contains(m.name);
+    return free(m) || tree.stem.through.contains(m.name);
 }
 
 bool Growth::log(Site p, char axis) {
@@ -92,7 +93,7 @@ void Growth::earth(Site p) {
 }
 
 bool Growth::leaf(Site p) {
-    if (!view.inside(p) || !clear(view.at(p))) return false;
+    if (!view.inside(p) || !free(view.at(p))) return false;
     Slot v = tree.foliage(rng, p);
     if (view.at(p).water) {
         if (const auto it = tree.wet.find(v); it != tree.wet.end()) v = it->second;
@@ -165,6 +166,10 @@ Action Compiler::forest(std::string_view id, const Json& data, const Mask& eligi
     t->force = flag_or(data, "force_dirt");
     t->ignore = flag_or(data, "ignore_vines");
     materials(*t, plan.materials);
+    // Trees grow over small flowers as well (tree_flower_reach).
+    if (const auto* over = plan.official ? packs.tag("block", "minecraft:replaceable_by_trees") : nullptr)
+        for (const auto& name : *over)
+            if (const auto block = gameplay::registry::find_block(plan.release, name)) plan.yields.insert(gameplay::registry::game_name(*block));
     if (data.find("root_placer")) {
         const auto& r = field(data, "root_placer");
         t->lift = provider(field(r, "trunk_offset_y"), 0, 64);

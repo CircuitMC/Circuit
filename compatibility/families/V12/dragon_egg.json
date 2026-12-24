@@ -1,0 +1,16 @@
+{
+  "name": "Dragon egg: falling, teleporting when used or attacked",
+  "milestone": "C5",
+  "packages": [
+    "BL7"
+  ],
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "growth/dragon_egg"
+  ],
+  "note": "A dragon egg falls five ticks after an update, breaks into its item where it cannot land, and leaves for a free cell near it when a player uses it, as both official servers do draw for draw (circuit-reference-rules-v15)",
+  "deviations": [
+    "attacking the egg does not move it (no attack-block command yet)"
+  ]
+}

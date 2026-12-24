@@ -1,0 +1,2668 @@
+circuit-trace 2
+title Dragon eggs falling and leaving when used
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms falling_block
+area 0 0 0 47 15 47
+ticks 90
+changes ordered
+entities observed
+rng observed
+
+at 0 set 0 0 0 minecraft:stone
+at 0 set 0 0 1 minecraft:stone
+at 0 set 0 0 2 minecraft:stone
+at 0 set 0 0 3 minecraft:stone
+at 0 set 0 0 4 minecraft:stone
+at 0 set 0 0 5 minecraft:stone
+at 0 set 0 0 6 minecraft:stone
+at 0 set 0 0 7 minecraft:stone
+at 0 set 0 0 8 minecraft:stone
+at 0 set 0 0 9 minecraft:stone
+at 0 set 0 0 10 minecraft:stone
+at 0 set 0 0 11 minecraft:stone
+at 0 set 0 0 12 minecraft:stone
+at 0 set 0 0 13 minecraft:stone
+at 0 set 0 0 14 minecraft:stone
+at 0 set 0 0 15 minecraft:stone
+at 0 set 0 0 16 minecraft:stone
+at 0 set 0 0 17 minecraft:stone
+at 0 set 0 0 18 minecraft:stone
+at 0 set 0 0 19 minecraft:stone
+at 0 set 0 0 20 minecraft:stone
+at 0 set 0 0 21 minecraft:stone
+at 0 set 0 0 22 minecraft:stone
+at 0 set 0 0 23 minecraft:stone
+at 0 set 0 0 24 minecraft:stone
+at 0 set 0 0 25 minecraft:stone
+at 0 set 0 0 26 minecraft:stone
+at 0 set 0 0 27 minecraft:stone
+at 0 set 0 0 28 minecraft:stone
+at 0 set 0 0 29 minecraft:stone
+at 0 set 0 0 30 minecraft:stone
+at 0 set 0 0 31 minecraft:stone
+at 0 set 0 0 32 minecraft:stone
+at 0 set 0 0 33 minecraft:stone
+at 0 set 0 0 34 minecraft:stone
+at 0 set 0 0 35 minecraft:stone
+at 0 set 0 0 36 minecraft:stone
+at 0 set 0 0 37 minecraft:stone
+at 0 set 0 0 38 minecraft:stone
+at 0 set 0 0 39 minecraft:stone
+at 0 set 0 0 40 minecraft:stone
+at 0 set 0 0 41 minecraft:stone
+at 0 set 0 0 42 minecraft:stone
+at 0 set 0 0 43 minecraft:stone
+at 0 set 0 0 44 minecraft:stone
+at 0 set 0 0 45 minecraft:stone
+at 0 set 0 0 46 minecraft:stone
+at 0 set 0 0 47 minecraft:stone
+at 0 set 1 0 0 minecraft:stone
+at 0 set 1 0 1 minecraft:stone
+at 0 set 1 0 2 minecraft:stone
+at 0 set 1 0 3 minecraft:stone
+at 0 set 1 0 4 minecraft:stone
+at 0 set 1 0 5 minecraft:stone
+at 0 set 1 0 6 minecraft:stone
+at 0 set 1 0 7 minecraft:stone
+at 0 set 1 0 8 minecraft:stone
+at 0 set 1 0 9 minecraft:stone
+at 0 set 1 0 10 minecraft:stone
+at 0 set 1 0 11 minecraft:stone
+at 0 set 1 0 12 minecraft:stone
+at 0 set 1 0 13 minecraft:stone
+at 0 set 1 0 14 minecraft:stone
+at 0 set 1 0 15 minecraft:stone
+at 0 set 1 0 16 minecraft:stone
+at 0 set 1 0 17 minecraft:stone
+at 0 set 1 0 18 minecraft:stone
+at 0 set 1 0 19 minecraft:stone
+at 0 set 1 0 20 minecraft:stone
+at 0 set 1 0 21 minecraft:stone
+at 0 set 1 0 22 minecraft:stone
+at 0 set 1 0 23 minecraft:stone
+at 0 set 1 0 24 minecraft:stone
+at 0 set 1 0 25 minecraft:stone
+at 0 set 1 0 26 minecraft:stone
+at 0 set 1 0 27 minecraft:stone
+at 0 set 1 0 28 minecraft:stone
+at 0 set 1 0 29 minecraft:stone
+at 0 set 1 0 30 minecraft:stone
+at 0 set 1 0 31 minecraft:stone
+at 0 set 1 0 32 minecraft:stone
+at 0 set 1 0 33 minecraft:stone
+at 0 set 1 0 34 minecraft:stone
+at 0 set 1 0 35 minecraft:stone
+at 0 set 1 0 36 minecraft:stone
+at 0 set 1 0 37 minecraft:stone
+at 0 set 1 0 38 minecraft:stone
+at 0 set 1 0 39 minecraft:stone
+at 0 set 1 0 40 minecraft:stone
+at 0 set 1 0 41 minecraft:stone
+at 0 set 1 0 42 minecraft:stone
+at 0 set 1 0 43 minecraft:stone
+at 0 set 1 0 44 minecraft:stone
+at 0 set 1 0 45 minecraft:stone
+at 0 set 1 0 46 minecraft:stone
+at 0 set 1 0 47 minecraft:stone
+at 0 set 2 0 0 minecraft:stone
+at 0 set 2 0 1 minecraft:stone
+at 0 set 2 0 2 minecraft:stone
+at 0 set 2 0 3 minecraft:stone
+at 0 set 2 0 4 minecraft:stone
+at 0 set 2 0 5 minecraft:stone
+at 0 set 2 0 6 minecraft:stone
+at 0 set 2 0 7 minecraft:stone
+at 0 set 2 0 8 minecraft:stone
+at 0 set 2 0 9 minecraft:stone
+at 0 set 2 0 10 minecraft:stone
+at 0 set 2 0 11 minecraft:stone
+at 0 set 2 0 12 minecraft:stone
+at 0 set 2 0 13 minecraft:stone
+at 0 set 2 0 14 minecraft:stone
+at 0 set 2 0 15 minecraft:stone
+at 0 set 2 0 16 minecraft:stone
+at 0 set 2 0 17 minecraft:stone
+at 0 set 2 0 18 minecraft:stone
+at 0 set 2 0 19 minecraft:stone
+at 0 set 2 0 20 minecraft:stone
+at 0 set 2 0 21 minecraft:stone
+at 0 set 2 0 22 minecraft:stone
+at 0 set 2 0 23 minecraft:stone
+at 0 set 2 0 24 minecraft:stone
+at 0 set 2 0 25 minecraft:stone
+at 0 set 2 0 26 minecraft:stone
+at 0 set 2 0 27 minecraft:stone
+at 0 set 2 0 28 minecraft:stone
+at 0 set 2 0 29 minecraft:stone
+at 0 set 2 0 30 minecraft:stone
+at 0 set 2 0 31 minecraft:stone
+at 0 set 2 0 32 minecraft:stone
+at 0 set 2 0 33 minecraft:stone
+at 0 set 2 0 34 minecraft:stone
+at 0 set 2 0 35 minecraft:stone
+at 0 set 2 0 36 minecraft:stone
+at 0 set 2 0 37 minecraft:stone
+at 0 set 2 0 38 minecraft:stone
+at 0 set 2 0 39 minecraft:stone
+at 0 set 2 0 40 minecraft:stone
+at 0 set 2 0 41 minecraft:stone
+at 0 set 2 0 42 minecraft:stone
+at 0 set 2 0 43 minecraft:stone
+at 0 set 2 0 44 minecraft:stone
+at 0 set 2 0 45 minecraft:stone
+at 0 set 2 0 46 minecraft:stone
+at 0 set 2 0 47 minecraft:stone
+at 0 set 3 0 0 minecraft:stone
+at 0 set 3 0 1 minecraft:stone
+at 0 set 3 0 2 minecraft:stone
+at 0 set 3 0 3 minecraft:stone
+at 0 set 3 0 4 minecraft:stone
+at 0 set 3 0 5 minecraft:stone
+at 0 set 3 0 6 minecraft:stone
+at 0 set 3 0 7 minecraft:stone
+at 0 set 3 0 8 minecraft:stone
+at 0 set 3 0 9 minecraft:stone
+at 0 set 3 0 10 minecraft:stone
+at 0 set 3 0 11 minecraft:stone
+at 0 set 3 0 12 minecraft:stone
+at 0 set 3 0 13 minecraft:stone
+at 0 set 3 0 14 minecraft:stone
+at 0 set 3 0 15 minecraft:stone
+at 0 set 3 0 16 minecraft:stone
+at 0 set 3 0 17 minecraft:stone
+at 0 set 3 0 18 minecraft:stone
+at 0 set 3 0 19 minecraft:stone
+at 0 set 3 0 20 minecraft:stone
+at 0 set 3 0 21 minecraft:stone
+at 0 set 3 0 22 minecraft:stone
+at 0 set 3 0 23 minecraft:stone
+at 0 set 3 0 24 minecraft:stone
+at 0 set 3 0 25 minecraft:stone
+at 0 set 3 0 26 minecraft:stone
+at 0 set 3 0 27 minecraft:stone
+at 0 set 3 0 28 minecraft:stone
+at 0 set 3 0 29 minecraft:stone
+at 0 set 3 0 30 minecraft:stone
+at 0 set 3 0 31 minecraft:stone
+at 0 set 3 0 32 minecraft:stone
+at 0 set 3 0 33 minecraft:stone
+at 0 set 3 0 34 minecraft:stone
+at 0 set 3 0 35 minecraft:stone
+at 0 set 3 0 36 minecraft:stone
+at 0 set 3 0 37 minecraft:stone
+at 0 set 3 0 38 minecraft:stone
+at 0 set 3 0 39 minecraft:stone
+at 0 set 3 0 40 minecraft:stone
+at 0 set 3 0 41 minecraft:stone
+at 0 set 3 0 42 minecraft:stone
+at 0 set 3 0 43 minecraft:stone
+at 0 set 3 0 44 minecraft:stone
+at 0 set 3 0 45 minecraft:stone
+at 0 set 3 0 46 minecraft:stone
+at 0 set 3 0 47 minecraft:stone
+at 0 set 4 0 0 minecraft:stone
+at 0 set 4 0 1 minecraft:stone
+at 0 set 4 0 2 minecraft:stone
+at 0 set 4 0 3 minecraft:stone
+at 0 set 4 0 4 minecraft:stone
+at 0 set 4 0 5 minecraft:stone
+at 0 set 4 0 6 minecraft:stone
+at 0 set 4 0 7 minecraft:stone
+at 0 set 4 0 8 minecraft:stone
+at 0 set 4 0 9 minecraft:stone
+at 0 set 4 0 10 minecraft:stone
+at 0 set 4 0 11 minecraft:stone
+at 0 set 4 0 12 minecraft:stone
+at 0 set 4 0 13 minecraft:stone
+at 0 set 4 0 14 minecraft:stone
+at 0 set 4 0 15 minecraft:stone
+at 0 set 4 0 16 minecraft:stone
+at 0 set 4 0 17 minecraft:stone
+at 0 set 4 0 18 minecraft:stone
+at 0 set 4 0 19 minecraft:stone
+at 0 set 4 0 20 minecraft:stone
+at 0 set 4 0 21 minecraft:stone
+at 0 set 4 0 22 minecraft:stone
+at 0 set 4 0 23 minecraft:stone
+at 0 set 4 0 24 minecraft:stone
+at 0 set 4 0 25 minecraft:stone
+at 0 set 4 0 26 minecraft:stone
+at 0 set 4 0 27 minecraft:stone
+at 0 set 4 0 28 minecraft:stone
+at 0 set 4 0 29 minecraft:stone
+at 0 set 4 0 30 minecraft:stone
+at 0 set 4 0 31 minecraft:stone
+at 0 set 4 0 32 minecraft:stone
+at 0 set 4 0 33 minecraft:stone
+at 0 set 4 0 34 minecraft:stone
+at 0 set 4 0 35 minecraft:stone
+at 0 set 4 0 36 minecraft:stone
+at 0 set 4 0 37 minecraft:stone
+at 0 set 4 0 38 minecraft:stone
+at 0 set 4 0 39 minecraft:stone
+at 0 set 4 0 40 minecraft:stone
+at 0 set 4 0 41 minecraft:stone
+at 0 set 4 0 42 minecraft:stone
+at 0 set 4 0 43 minecraft:stone
+at 0 set 4 0 44 minecraft:stone
+at 0 set 4 0 45 minecraft:stone
+at 0 set 4 0 46 minecraft:stone
+at 0 set 4 0 47 minecraft:stone
+at 0 set 5 0 0 minecraft:stone
+at 0 set 5 0 1 minecraft:stone
+at 0 set 5 0 2 minecraft:stone
+at 0 set 5 0 3 minecraft:stone
+at 0 set 5 0 4 minecraft:stone
+at 0 set 5 0 5 minecraft:stone
+at 0 set 5 0 6 minecraft:stone
+at 0 set 5 0 7 minecraft:stone
+at 0 set 5 0 8 minecraft:stone
+at 0 set 5 0 9 minecraft:stone
+at 0 set 5 0 10 minecraft:stone
+at 0 set 5 0 11 minecraft:stone
+at 0 set 5 0 12 minecraft:stone
+at 0 set 5 0 13 minecraft:stone
+at 0 set 5 0 14 minecraft:stone
+at 0 set 5 0 15 minecraft:stone
+at 0 set 5 0 16 minecraft:stone
+at 0 set 5 0 17 minecraft:stone
+at 0 set 5 0 18 minecraft:stone
+at 0 set 5 0 19 minecraft:stone
+at 0 set 5 0 20 minecraft:stone
+at 0 set 5 0 21 minecraft:stone
+at 0 set 5 0 22 minecraft:stone
+at 0 set 5 0 23 minecraft:stone
+at 0 set 5 0 24 minecraft:stone
+at 0 set 5 0 25 minecraft:stone
+at 0 set 5 0 26 minecraft:stone
+at 0 set 5 0 27 minecraft:stone
+at 0 set 5 0 28 minecraft:stone
+at 0 set 5 0 29 minecraft:stone
+at 0 set 5 0 30 minecraft:stone
+at 0 set 5 0 31 minecraft:stone
+at 0 set 5 0 32 minecraft:stone
+at 0 set 5 0 33 minecraft:stone
+at 0 set 5 0 34 minecraft:stone
+at 0 set 5 0 35 minecraft:stone
+at 0 set 5 0 36 minecraft:stone
+at 0 set 5 0 37 minecraft:stone
+at 0 set 5 0 38 minecraft:stone
+at 0 set 5 0 39 minecraft:stone
+at 0 set 5 0 40 minecraft:stone
+at 0 set 5 0 41 minecraft:stone
+at 0 set 5 0 42 minecraft:stone
+at 0 set 5 0 43 minecraft:stone
+at 0 set 5 0 44 minecraft:stone
+at 0 set 5 0 45 minecraft:stone
+at 0 set 5 0 46 minecraft:stone
+at 0 set 5 0 47 minecraft:stone
+at 0 set 6 0 0 minecraft:stone
+at 0 set 6 0 1 minecraft:stone
+at 0 set 6 0 2 minecraft:stone
+at 0 set 6 0 3 minecraft:stone
+at 0 set 6 0 4 minecraft:stone
+at 0 set 6 0 5 minecraft:stone
+at 0 set 6 0 6 minecraft:stone
+at 0 set 6 0 7 minecraft:stone
+at 0 set 6 0 8 minecraft:stone
+at 0 set 6 0 9 minecraft:stone
+at 0 set 6 0 10 minecraft:stone
+at 0 set 6 0 11 minecraft:stone
+at 0 set 6 0 12 minecraft:stone
+at 0 set 6 0 13 minecraft:stone
+at 0 set 6 0 14 minecraft:stone
+at 0 set 6 0 15 minecraft:stone
+at 0 set 6 0 16 minecraft:stone
+at 0 set 6 0 17 minecraft:stone
+at 0 set 6 0 18 minecraft:stone
+at 0 set 6 0 19 minecraft:stone
+at 0 set 6 0 20 minecraft:stone
+at 0 set 6 0 21 minecraft:stone
+at 0 set 6 0 22 minecraft:stone
+at 0 set 6 0 23 minecraft:stone
+at 0 set 6 0 24 minecraft:stone
+at 0 set 6 0 25 minecraft:stone
+at 0 set 6 0 26 minecraft:stone
+at 0 set 6 0 27 minecraft:stone
+at 0 set 6 0 28 minecraft:stone
+at 0 set 6 0 29 minecraft:stone
+at 0 set 6 0 30 minecraft:stone
+at 0 set 6 0 31 minecraft:stone
+at 0 set 6 0 32 minecraft:stone
+at 0 set 6 0 33 minecraft:stone
+at 0 set 6 0 34 minecraft:stone
+at 0 set 6 0 35 minecraft:stone
+at 0 set 6 0 36 minecraft:stone
+at 0 set 6 0 37 minecraft:stone
+at 0 set 6 0 38 minecraft:stone
+at 0 set 6 0 39 minecraft:stone
+at 0 set 6 0 40 minecraft:stone
+at 0 set 6 0 41 minecraft:stone
+at 0 set 6 0 42 minecraft:stone
+at 0 set 6 0 43 minecraft:stone
+at 0 set 6 0 44 minecraft:stone
+at 0 set 6 0 45 minecraft:stone
+at 0 set 6 0 46 minecraft:stone
+at 0 set 6 0 47 minecraft:stone
+at 0 set 7 0 0 minecraft:stone
+at 0 set 7 0 1 minecraft:stone
+at 0 set 7 0 2 minecraft:stone
+at 0 set 7 0 3 minecraft:stone
+at 0 set 7 0 4 minecraft:stone
+at 0 set 7 0 5 minecraft:stone
+at 0 set 7 0 6 minecraft:stone
+at 0 set 7 0 7 minecraft:stone
+at 0 set 7 0 8 minecraft:stone
+at 0 set 7 0 9 minecraft:stone
+at 0 set 7 0 10 minecraft:stone
+at 0 set 7 0 11 minecraft:stone
+at 0 set 7 0 12 minecraft:stone
+at 0 set 7 0 13 minecraft:stone
+at 0 set 7 0 14 minecraft:stone
+at 0 set 7 0 15 minecraft:stone
+at 0 set 7 0 16 minecraft:stone
+at 0 set 7 0 17 minecraft:stone
+at 0 set 7 0 18 minecraft:stone
+at 0 set 7 0 19 minecraft:stone
+at 0 set 7 0 20 minecraft:stone
+at 0 set 7 0 21 minecraft:stone
+at 0 set 7 0 22 minecraft:stone
+at 0 set 7 0 23 minecraft:stone
+at 0 set 7 0 24 minecraft:stone
+at 0 set 7 0 25 minecraft:stone
+at 0 set 7 0 26 minecraft:stone
+at 0 set 7 0 27 minecraft:stone
+at 0 set 7 0 28 minecraft:stone
+at 0 set 7 0 29 minecraft:stone
+at 0 set 7 0 30 minecraft:stone
+at 0 set 7 0 31 minecraft:stone
+at 0 set 7 0 32 minecraft:stone
+at 0 set 7 0 33 minecraft:stone
+at 0 set 7 0 34 minecraft:stone
+at 0 set 7 0 35 minecraft:stone
+at 0 set 7 0 36 minecraft:stone
+at 0 set 7 0 37 minecraft:stone
+at 0 set 7 0 38 minecraft:stone
+at 0 set 7 0 39 minecraft:stone
+at 0 set 7 0 40 minecraft:stone
+at 0 set 7 0 41 minecraft:stone
+at 0 set 7 0 42 minecraft:stone
+at 0 set 7 0 43 minecraft:stone
+at 0 set 7 0 44 minecraft:stone
+at 0 set 7 0 45 minecraft:stone
+at 0 set 7 0 46 minecraft:stone
+at 0 set 7 0 47 minecraft:stone
+at 0 set 8 0 0 minecraft:stone
+at 0 set 8 0 1 minecraft:stone
+at 0 set 8 0 2 minecraft:stone
+at 0 set 8 0 3 minecraft:stone
+at 0 set 8 0 4 minecraft:stone
+at 0 set 8 0 5 minecraft:stone
+at 0 set 8 0 6 minecraft:stone
+at 0 set 8 0 7 minecraft:stone
+at 0 set 8 0 8 minecraft:stone
+at 0 set 8 0 9 minecraft:stone
+at 0 set 8 0 10 minecraft:stone
+at 0 set 8 0 11 minecraft:stone
+at 0 set 8 0 12 minecraft:stone
+at 0 set 8 0 13 minecraft:stone
+at 0 set 8 0 14 minecraft:stone
+at 0 set 8 0 15 minecraft:stone
+at 0 set 8 0 16 minecraft:stone
+at 0 set 8 0 17 minecraft:stone
+at 0 set 8 0 18 minecraft:stone
+at 0 set 8 0 19 minecraft:stone
+at 0 set 8 0 20 minecraft:stone
+at 0 set 8 0 21 minecraft:stone
+at 0 set 8 0 22 minecraft:stone
+at 0 set 8 0 23 minecraft:stone
+at 0 set 8 0 24 minecraft:stone
+at 0 set 8 0 25 minecraft:stone
+at 0 set 8 0 26 minecraft:stone
+at 0 set 8 0 27 minecraft:stone
+at 0 set 8 0 28 minecraft:stone
+at 0 set 8 0 29 minecraft:stone
+at 0 set 8 0 30 minecraft:stone
+at 0 set 8 0 31 minecraft:stone
+at 0 set 8 0 32 minecraft:stone
+at 0 set 8 0 33 minecraft:stone
+at 0 set 8 0 34 minecraft:stone
+at 0 set 8 0 35 minecraft:stone
+at 0 set 8 0 36 minecraft:stone
+at 0 set 8 0 37 minecraft:stone
+at 0 set 8 0 38 minecraft:stone
+at 0 set 8 0 39 minecraft:stone
+at 0 set 8 0 40 minecraft:stone
+at 0 set 8 0 41 minecraft:stone
+at 0 set 8 0 42 minecraft:stone
+at 0 set 8 0 43 minecraft:stone
+at 0 set 8 0 44 minecraft:stone
+at 0 set 8 0 45 minecraft:stone
+at 0 set 8 0 46 minecraft:stone
+at 0 set 8 0 47 minecraft:stone
+at 0 set 9 0 0 minecraft:stone
+at 0 set 9 0 1 minecraft:stone
+at 0 set 9 0 2 minecraft:stone
+at 0 set 9 0 3 minecraft:stone
+at 0 set 9 0 4 minecraft:stone
+at 0 set 9 0 5 minecraft:stone
+at 0 set 9 0 6 minecraft:stone
+at 0 set 9 0 7 minecraft:stone
+at 0 set 9 0 8 minecraft:stone
+at 0 set 9 0 9 minecraft:stone
+at 0 set 9 0 10 minecraft:stone
+at 0 set 9 0 11 minecraft:stone
+at 0 set 9 0 12 minecraft:stone
+at 0 set 9 0 13 minecraft:stone
+at 0 set 9 0 14 minecraft:stone
+at 0 set 9 0 15 minecraft:stone
+at 0 set 9 0 16 minecraft:stone
+at 0 set 9 0 17 minecraft:stone
+at 0 set 9 0 18 minecraft:stone
+at 0 set 9 0 19 minecraft:stone
+at 0 set 9 0 20 minecraft:stone
+at 0 set 9 0 21 minecraft:stone
+at 0 set 9 0 22 minecraft:stone
+at 0 set 9 0 23 minecraft:stone
+at 0 set 9 0 24 minecraft:stone
+at 0 set 9 0 25 minecraft:stone
+at 0 set 9 0 26 minecraft:stone
+at 0 set 9 0 27 minecraft:stone
+at 0 set 9 0 28 minecraft:stone
+at 0 set 9 0 29 minecraft:stone
+at 0 set 9 0 30 minecraft:stone
+at 0 set 9 0 31 minecraft:stone
+at 0 set 9 0 32 minecraft:stone
+at 0 set 9 0 33 minecraft:stone
+at 0 set 9 0 34 minecraft:stone
+at 0 set 9 0 35 minecraft:stone
+at 0 set 9 0 36 minecraft:stone
+at 0 set 9 0 37 minecraft:stone
+at 0 set 9 0 38 minecraft:stone
+at 0 set 9 0 39 minecraft:stone
+at 0 set 9 0 40 minecraft:stone
+at 0 set 9 0 41 minecraft:stone
+at 0 set 9 0 42 minecraft:stone
+at 0 set 9 0 43 minecraft:stone
+at 0 set 9 0 44 minecraft:stone
+at 0 set 9 0 45 minecraft:stone
+at 0 set 9 0 46 minecraft:stone
+at 0 set 9 0 47 minecraft:stone
+at 0 set 10 0 0 minecraft:stone
+at 0 set 10 0 1 minecraft:stone
+at 0 set 10 0 2 minecraft:stone
+at 0 set 10 0 3 minecraft:stone
+at 0 set 10 0 4 minecraft:stone
+at 0 set 10 0 5 minecraft:stone
+at 0 set 10 0 6 minecraft:stone
+at 0 set 10 0 7 minecraft:stone
+at 0 set 10 0 8 minecraft:stone
+at 0 set 10 0 9 minecraft:stone
+at 0 set 10 0 10 minecraft:stone
+at 0 set 10 0 11 minecraft:stone
+at 0 set 10 0 12 minecraft:stone
+at 0 set 10 0 13 minecraft:stone
+at 0 set 10 0 14 minecraft:stone
+at 0 set 10 0 15 minecraft:stone
+at 0 set 10 0 16 minecraft:stone
+at 0 set 10 0 17 minecraft:stone
+at 0 set 10 0 18 minecraft:stone
+at 0 set 10 0 19 minecraft:stone
+at 0 set 10 0 20 minecraft:stone
+at 0 set 10 0 21 minecraft:stone
+at 0 set 10 0 22 minecraft:stone
+at 0 set 10 0 23 minecraft:stone
+at 0 set 10 0 24 minecraft:stone
+at 0 set 10 0 25 minecraft:stone
+at 0 set 10 0 26 minecraft:stone
+at 0 set 10 0 27 minecraft:stone
+at 0 set 10 0 28 minecraft:stone
+at 0 set 10 0 29 minecraft:stone
+at 0 set 10 0 30 minecraft:stone
+at 0 set 10 0 31 minecraft:stone
+at 0 set 10 0 32 minecraft:stone
+at 0 set 10 0 33 minecraft:stone
+at 0 set 10 0 34 minecraft:stone
+at 0 set 10 0 35 minecraft:stone
+at 0 set 10 0 36 minecraft:stone
+at 0 set 10 0 37 minecraft:stone
+at 0 set 10 0 38 minecraft:stone
+at 0 set 10 0 39 minecraft:stone
+at 0 set 10 0 40 minecraft:stone
+at 0 set 10 0 41 minecraft:stone
+at 0 set 10 0 42 minecraft:stone
+at 0 set 10 0 43 minecraft:stone
+at 0 set 10 0 44 minecraft:stone
+at 0 set 10 0 45 minecraft:stone
+at 0 set 10 0 46 minecraft:stone
+at 0 set 10 0 47 minecraft:stone
+at 0 set 11 0 0 minecraft:stone
+at 0 set 11 0 1 minecraft:stone
+at 0 set 11 0 2 minecraft:stone
+at 0 set 11 0 3 minecraft:stone
+at 0 set 11 0 4 minecraft:stone
+at 0 set 11 0 5 minecraft:stone
+at 0 set 11 0 6 minecraft:stone
+at 0 set 11 0 7 minecraft:stone
+at 0 set 11 0 8 minecraft:stone
+at 0 set 11 0 9 minecraft:stone
+at 0 set 11 0 10 minecraft:stone
+at 0 set 11 0 11 minecraft:stone
+at 0 set 11 0 12 minecraft:stone
+at 0 set 11 0 13 minecraft:stone
+at 0 set 11 0 14 minecraft:stone
+at 0 set 11 0 15 minecraft:stone
+at 0 set 11 0 16 minecraft:stone
+at 0 set 11 0 17 minecraft:stone
+at 0 set 11 0 18 minecraft:stone
+at 0 set 11 0 19 minecraft:stone
+at 0 set 11 0 20 minecraft:stone
+at 0 set 11 0 21 minecraft:stone
+at 0 set 11 0 22 minecraft:stone
+at 0 set 11 0 23 minecraft:stone
+at 0 set 11 0 24 minecraft:stone
+at 0 set 11 0 25 minecraft:stone
+at 0 set 11 0 26 minecraft:stone
+at 0 set 11 0 27 minecraft:stone
+at 0 set 11 0 28 minecraft:stone
+at 0 set 11 0 29 minecraft:stone
+at 0 set 11 0 30 minecraft:stone
+at 0 set 11 0 31 minecraft:stone
+at 0 set 11 0 32 minecraft:stone
+at 0 set 11 0 33 minecraft:stone
+at 0 set 11 0 34 minecraft:stone
+at 0 set 11 0 35 minecraft:stone
+at 0 set 11 0 36 minecraft:stone
+at 0 set 11 0 37 minecraft:stone
+at 0 set 11 0 38 minecraft:stone
+at 0 set 11 0 39 minecraft:stone
+at 0 set 11 0 40 minecraft:stone
+at 0 set 11 0 41 minecraft:stone
+at 0 set 11 0 42 minecraft:stone
+at 0 set 11 0 43 minecraft:stone
+at 0 set 11 0 44 minecraft:stone
+at 0 set 11 0 45 minecraft:stone
+at 0 set 11 0 46 minecraft:stone
+at 0 set 11 0 47 minecraft:stone
+at 0 set 12 0 0 minecraft:stone
+at 0 set 12 0 1 minecraft:stone
+at 0 set 12 0 2 minecraft:stone
+at 0 set 12 0 3 minecraft:stone
+at 0 set 12 0 4 minecraft:stone
+at 0 set 12 0 5 minecraft:stone
+at 0 set 12 0 6 minecraft:stone
+at 0 set 12 0 7 minecraft:stone
+at 0 set 12 0 8 minecraft:stone
+at 0 set 12 0 9 minecraft:stone
+at 0 set 12 0 10 minecraft:stone
+at 0 set 12 0 11 minecraft:stone
+at 0 set 12 0 12 minecraft:stone
+at 0 set 12 0 13 minecraft:stone
+at 0 set 12 0 14 minecraft:stone
+at 0 set 12 0 15 minecraft:stone
+at 0 set 12 0 16 minecraft:stone
+at 0 set 12 0 17 minecraft:stone
+at 0 set 12 0 18 minecraft:stone
+at 0 set 12 0 19 minecraft:stone
+at 0 set 12 0 20 minecraft:stone
+at 0 set 12 0 21 minecraft:stone
+at 0 set 12 0 22 minecraft:stone
+at 0 set 12 0 23 minecraft:stone
+at 0 set 12 0 24 minecraft:stone
+at 0 set 12 0 25 minecraft:stone
+at 0 set 12 0 26 minecraft:stone
+at 0 set 12 0 27 minecraft:stone
+at 0 set 12 0 28 minecraft:stone
+at 0 set 12 0 29 minecraft:stone
+at 0 set 12 0 30 minecraft:stone
+at 0 set 12 0 31 minecraft:stone
+at 0 set 12 0 32 minecraft:stone
+at 0 set 12 0 33 minecraft:stone
+at 0 set 12 0 34 minecraft:stone
+at 0 set 12 0 35 minecraft:stone
+at 0 set 12 0 36 minecraft:stone
+at 0 set 12 0 37 minecraft:stone
+at 0 set 12 0 38 minecraft:stone
+at 0 set 12 0 39 minecraft:stone
+at 0 set 12 0 40 minecraft:stone
+at 0 set 12 0 41 minecraft:stone
+at 0 set 12 0 42 minecraft:stone
+at 0 set 12 0 43 minecraft:stone
+at 0 set 12 0 44 minecraft:stone
+at 0 set 12 0 45 minecraft:stone
+at 0 set 12 0 46 minecraft:stone
+at 0 set 12 0 47 minecraft:stone
+at 0 set 13 0 0 minecraft:stone
+at 0 set 13 0 1 minecraft:stone
+at 0 set 13 0 2 minecraft:stone
+at 0 set 13 0 3 minecraft:stone
+at 0 set 13 0 4 minecraft:stone
+at 0 set 13 0 5 minecraft:stone
+at 0 set 13 0 6 minecraft:stone
+at 0 set 13 0 7 minecraft:stone
+at 0 set 13 0 8 minecraft:stone
+at 0 set 13 0 9 minecraft:stone
+at 0 set 13 0 10 minecraft:stone
+at 0 set 13 0 11 minecraft:stone
+at 0 set 13 0 12 minecraft:stone
+at 0 set 13 0 13 minecraft:stone
+at 0 set 13 0 14 minecraft:stone
+at 0 set 13 0 15 minecraft:stone
+at 0 set 13 0 16 minecraft:stone
+at 0 set 13 0 17 minecraft:stone
+at 0 set 13 0 18 minecraft:stone
+at 0 set 13 0 19 minecraft:stone
+at 0 set 13 0 20 minecraft:stone
+at 0 set 13 0 21 minecraft:stone
+at 0 set 13 0 22 minecraft:stone
+at 0 set 13 0 23 minecraft:stone
+at 0 set 13 0 24 minecraft:stone
+at 0 set 13 0 25 minecraft:stone
+at 0 set 13 0 26 minecraft:stone
+at 0 set 13 0 27 minecraft:stone
+at 0 set 13 0 28 minecraft:stone
+at 0 set 13 0 29 minecraft:stone
+at 0 set 13 0 30 minecraft:stone
+at 0 set 13 0 31 minecraft:stone
+at 0 set 13 0 32 minecraft:stone
+at 0 set 13 0 33 minecraft:stone
+at 0 set 13 0 34 minecraft:stone
+at 0 set 13 0 35 minecraft:stone
+at 0 set 13 0 36 minecraft:stone
+at 0 set 13 0 37 minecraft:stone
+at 0 set 13 0 38 minecraft:stone
+at 0 set 13 0 39 minecraft:stone
+at 0 set 13 0 40 minecraft:stone
+at 0 set 13 0 41 minecraft:stone
+at 0 set 13 0 42 minecraft:stone
+at 0 set 13 0 43 minecraft:stone
+at 0 set 13 0 44 minecraft:stone
+at 0 set 13 0 45 minecraft:stone
+at 0 set 13 0 46 minecraft:stone
+at 0 set 13 0 47 minecraft:stone
+at 0 set 14 0 0 minecraft:stone
+at 0 set 14 0 1 minecraft:stone
+at 0 set 14 0 2 minecraft:stone
+at 0 set 14 0 3 minecraft:stone
+at 0 set 14 0 4 minecraft:stone
+at 0 set 14 0 5 minecraft:stone
+at 0 set 14 0 6 minecraft:stone
+at 0 set 14 0 7 minecraft:stone
+at 0 set 14 0 8 minecraft:stone
+at 0 set 14 0 9 minecraft:stone
+at 0 set 14 0 10 minecraft:stone
+at 0 set 14 0 11 minecraft:stone
+at 0 set 14 0 12 minecraft:stone
+at 0 set 14 0 13 minecraft:stone
+at 0 set 14 0 14 minecraft:stone
+at 0 set 14 0 15 minecraft:stone
+at 0 set 14 0 16 minecraft:stone
+at 0 set 14 0 17 minecraft:stone
+at 0 set 14 0 18 minecraft:stone
+at 0 set 14 0 19 minecraft:stone
+at 0 set 14 0 20 minecraft:stone
+at 0 set 14 0 21 minecraft:stone
+at 0 set 14 0 22 minecraft:stone
+at 0 set 14 0 23 minecraft:stone
+at 0 set 14 0 24 minecraft:stone
+at 0 set 14 0 25 minecraft:stone
+at 0 set 14 0 26 minecraft:stone
+at 0 set 14 0 27 minecraft:stone
+at 0 set 14 0 28 minecraft:stone
+at 0 set 14 0 29 minecraft:stone
+at 0 set 14 0 30 minecraft:stone
+at 0 set 14 0 31 minecraft:stone
+at 0 set 14 0 32 minecraft:stone
+at 0 set 14 0 33 minecraft:stone
+at 0 set 14 0 34 minecraft:stone
+at 0 set 14 0 35 minecraft:stone
+at 0 set 14 0 36 minecraft:stone
+at 0 set 14 0 37 minecraft:stone
+at 0 set 14 0 38 minecraft:stone
+at 0 set 14 0 39 minecraft:stone
+at 0 set 14 0 40 minecraft:stone
+at 0 set 14 0 41 minecraft:stone
+at 0 set 14 0 42 minecraft:stone
+at 0 set 14 0 43 minecraft:stone
+at 0 set 14 0 44 minecraft:stone
+at 0 set 14 0 45 minecraft:stone
+at 0 set 14 0 46 minecraft:stone
+at 0 set 14 0 47 minecraft:stone
+at 0 set 15 0 0 minecraft:stone
+at 0 set 15 0 1 minecraft:stone
+at 0 set 15 0 2 minecraft:stone
+at 0 set 15 0 3 minecraft:stone
+at 0 set 15 0 4 minecraft:stone
+at 0 set 15 0 5 minecraft:stone
+at 0 set 15 0 6 minecraft:stone
+at 0 set 15 0 7 minecraft:stone
+at 0 set 15 0 8 minecraft:stone
+at 0 set 15 0 9 minecraft:stone
+at 0 set 15 0 10 minecraft:stone
+at 0 set 15 0 11 minecraft:stone
+at 0 set 15 0 12 minecraft:stone
+at 0 set 15 0 13 minecraft:stone
+at 0 set 15 0 14 minecraft:stone
+at 0 set 15 0 15 minecraft:stone
+at 0 set 15 0 16 minecraft:stone
+at 0 set 15 0 17 minecraft:stone
+at 0 set 15 0 18 minecraft:stone
+at 0 set 15 0 19 minecraft:stone
+at 0 set 15 0 20 minecraft:stone
+at 0 set 15 0 21 minecraft:stone
+at 0 set 15 0 22 minecraft:stone
+at 0 set 15 0 23 minecraft:stone
+at 0 set 15 0 24 minecraft:stone
+at 0 set 15 0 25 minecraft:stone
+at 0 set 15 0 26 minecraft:stone
+at 0 set 15 0 27 minecraft:stone
+at 0 set 15 0 28 minecraft:stone
+at 0 set 15 0 29 minecraft:stone
+at 0 set 15 0 30 minecraft:stone
+at 0 set 15 0 31 minecraft:stone
+at 0 set 15 0 32 minecraft:stone
+at 0 set 15 0 33 minecraft:stone
+at 0 set 15 0 34 minecraft:stone
+at 0 set 15 0 35 minecraft:stone
+at 0 set 15 0 36 minecraft:stone
+at 0 set 15 0 37 minecraft:stone
+at 0 set 15 0 38 minecraft:stone
+at 0 set 15 0 39 minecraft:stone
+at 0 set 15 0 40 minecraft:stone
+at 0 set 15 0 41 minecraft:stone
+at 0 set 15 0 42 minecraft:stone
+at 0 set 15 0 43 minecraft:stone
+at 0 set 15 0 44 minecraft:stone
+at 0 set 15 0 45 minecraft:stone
+at 0 set 15 0 46 minecraft:stone
+at 0 set 15 0 47 minecraft:stone
+at 0 set 16 0 0 minecraft:stone
+at 0 set 16 0 1 minecraft:stone
+at 0 set 16 0 2 minecraft:stone
+at 0 set 16 0 3 minecraft:stone
+at 0 set 16 0 4 minecraft:stone
+at 0 set 16 0 5 minecraft:stone
+at 0 set 16 0 6 minecraft:stone
+at 0 set 16 0 7 minecraft:stone
+at 0 set 16 0 8 minecraft:stone
+at 0 set 16 0 9 minecraft:stone
+at 0 set 16 0 10 minecraft:stone
+at 0 set 16 0 11 minecraft:stone
+at 0 set 16 0 12 minecraft:stone
+at 0 set 16 0 13 minecraft:stone
+at 0 set 16 0 14 minecraft:stone
+at 0 set 16 0 15 minecraft:stone
+at 0 set 16 0 16 minecraft:stone
+at 0 set 16 0 17 minecraft:stone
+at 0 set 16 0 18 minecraft:stone
+at 0 set 16 0 19 minecraft:stone
+at 0 set 16 0 20 minecraft:stone
+at 0 set 16 0 21 minecraft:stone
+at 0 set 16 0 22 minecraft:stone
+at 0 set 16 0 23 minecraft:stone
+at 0 set 16 0 24 minecraft:stone
+at 0 set 16 0 25 minecraft:stone
+at 0 set 16 0 26 minecraft:stone
+at 0 set 16 0 27 minecraft:stone
+at 0 set 16 0 28 minecraft:stone
+at 0 set 16 0 29 minecraft:stone
+at 0 set 16 0 30 minecraft:stone
+at 0 set 16 0 31 minecraft:stone
+at 0 set 16 0 32 minecraft:stone
+at 0 set 16 0 33 minecraft:stone
+at 0 set 16 0 34 minecraft:stone
+at 0 set 16 0 35 minecraft:stone
+at 0 set 16 0 36 minecraft:stone
+at 0 set 16 0 37 minecraft:stone
+at 0 set 16 0 38 minecraft:stone
+at 0 set 16 0 39 minecraft:stone
+at 0 set 16 0 40 minecraft:stone
+at 0 set 16 0 41 minecraft:stone
+at 0 set 16 0 42 minecraft:stone
+at 0 set 16 0 43 minecraft:stone
+at 0 set 16 0 44 minecraft:stone
+at 0 set 16 0 45 minecraft:stone
+at 0 set 16 0 46 minecraft:stone
+at 0 set 16 0 47 minecraft:stone
+at 0 set 17 0 0 minecraft:stone
+at 0 set 17 0 1 minecraft:stone
+at 0 set 17 0 2 minecraft:stone
+at 0 set 17 0 3 minecraft:stone
+at 0 set 17 0 4 minecraft:stone
+at 0 set 17 0 5 minecraft:stone
+at 0 set 17 0 6 minecraft:stone
+at 0 set 17 0 7 minecraft:stone
+at 0 set 17 0 8 minecraft:stone
+at 0 set 17 0 9 minecraft:stone
+at 0 set 17 0 10 minecraft:stone
+at 0 set 17 0 11 minecraft:stone
+at 0 set 17 0 12 minecraft:stone
+at 0 set 17 0 13 minecraft:stone
+at 0 set 17 0 14 minecraft:stone
+at 0 set 17 0 15 minecraft:stone
+at 0 set 17 0 16 minecraft:stone
+at 0 set 17 0 17 minecraft:stone
+at 0 set 17 0 18 minecraft:stone
+at 0 set 17 0 19 minecraft:stone
+at 0 set 17 0 20 minecraft:stone
+at 0 set 17 0 21 minecraft:stone
+at 0 set 17 0 22 minecraft:stone
+at 0 set 17 0 23 minecraft:stone
+at 0 set 17 0 24 minecraft:stone
+at 0 set 17 0 25 minecraft:stone
+at 0 set 17 0 26 minecraft:stone
+at 0 set 17 0 27 minecraft:stone
+at 0 set 17 0 28 minecraft:stone
+at 0 set 17 0 29 minecraft:stone
+at 0 set 17 0 30 minecraft:stone
+at 0 set 17 0 31 minecraft:stone
+at 0 set 17 0 32 minecraft:stone
+at 0 set 17 0 33 minecraft:stone
+at 0 set 17 0 34 minecraft:stone
+at 0 set 17 0 35 minecraft:stone
+at 0 set 17 0 36 minecraft:stone
+at 0 set 17 0 37 minecraft:stone
+at 0 set 17 0 38 minecraft:stone
+at 0 set 17 0 39 minecraft:stone
+at 0 set 17 0 40 minecraft:stone
+at 0 set 17 0 41 minecraft:stone
+at 0 set 17 0 42 minecraft:stone
+at 0 set 17 0 43 minecraft:stone
+at 0 set 17 0 44 minecraft:stone
+at 0 set 17 0 45 minecraft:stone
+at 0 set 17 0 46 minecraft:stone
+at 0 set 17 0 47 minecraft:stone
+at 0 set 18 0 0 minecraft:stone
+at 0 set 18 0 1 minecraft:stone
+at 0 set 18 0 2 minecraft:stone
+at 0 set 18 0 3 minecraft:stone
+at 0 set 18 0 4 minecraft:stone
+at 0 set 18 0 5 minecraft:stone
+at 0 set 18 0 6 minecraft:stone
+at 0 set 18 0 7 minecraft:stone
+at 0 set 18 0 8 minecraft:stone
+at 0 set 18 0 9 minecraft:stone
+at 0 set 18 0 10 minecraft:stone
+at 0 set 18 0 11 minecraft:stone
+at 0 set 18 0 12 minecraft:stone
+at 0 set 18 0 13 minecraft:stone
+at 0 set 18 0 14 minecraft:stone
+at 0 set 18 0 15 minecraft:stone
+at 0 set 18 0 16 minecraft:stone
+at 0 set 18 0 17 minecraft:stone
+at 0 set 18 0 18 minecraft:stone
+at 0 set 18 0 19 minecraft:stone
+at 0 set 18 0 20 minecraft:stone
+at 0 set 18 0 21 minecraft:stone
+at 0 set 18 0 22 minecraft:stone
+at 0 set 18 0 23 minecraft:stone
+at 0 set 18 0 24 minecraft:stone
+at 0 set 18 0 25 minecraft:stone
+at 0 set 18 0 26 minecraft:stone
+at 0 set 18 0 27 minecraft:stone
+at 0 set 18 0 28 minecraft:stone
+at 0 set 18 0 29 minecraft:stone
+at 0 set 18 0 30 minecraft:stone
+at 0 set 18 0 31 minecraft:stone
+at 0 set 18 0 32 minecraft:stone
+at 0 set 18 0 33 minecraft:stone
+at 0 set 18 0 34 minecraft:stone
+at 0 set 18 0 35 minecraft:stone
+at 0 set 18 0 36 minecraft:stone
+at 0 set 18 0 37 minecraft:stone
+at 0 set 18 0 38 minecraft:stone
+at 0 set 18 0 39 minecraft:stone
+at 0 set 18 0 40 minecraft:stone
+at 0 set 18 0 41 minecraft:stone
+at 0 set 18 0 42 minecraft:stone
+at 0 set 18 0 43 minecraft:stone
+at 0 set 18 0 44 minecraft:stone
+at 0 set 18 0 45 minecraft:stone
+at 0 set 18 0 46 minecraft:stone
+at 0 set 18 0 47 minecraft:stone
+at 0 set 19 0 0 minecraft:stone
+at 0 set 19 0 1 minecraft:stone
+at 0 set 19 0 2 minecraft:stone
+at 0 set 19 0 3 minecraft:stone
+at 0 set 19 0 4 minecraft:stone
+at 0 set 19 0 5 minecraft:stone
+at 0 set 19 0 6 minecraft:stone
+at 0 set 19 0 7 minecraft:stone
+at 0 set 19 0 8 minecraft:stone
+at 0 set 19 0 9 minecraft:stone
+at 0 set 19 0 10 minecraft:stone
+at 0 set 19 0 11 minecraft:stone
+at 0 set 19 0 12 minecraft:stone
+at 0 set 19 0 13 minecraft:stone
+at 0 set 19 0 14 minecraft:stone
+at 0 set 19 0 15 minecraft:stone
+at 0 set 19 0 16 minecraft:stone
+at 0 set 19 0 17 minecraft:stone
+at 0 set 19 0 18 minecraft:stone
+at 0 set 19 0 19 minecraft:stone
+at 0 set 19 0 20 minecraft:stone
+at 0 set 19 0 21 minecraft:stone
+at 0 set 19 0 22 minecraft:stone
+at 0 set 19 0 23 minecraft:stone
+at 0 set 19 0 24 minecraft:stone
+at 0 set 19 0 25 minecraft:stone
+at 0 set 19 0 26 minecraft:stone
+at 0 set 19 0 27 minecraft:stone
+at 0 set 19 0 28 minecraft:stone
+at 0 set 19 0 29 minecraft:stone
+at 0 set 19 0 30 minecraft:stone
+at 0 set 19 0 31 minecraft:stone
+at 0 set 19 0 32 minecraft:stone
+at 0 set 19 0 33 minecraft:stone
+at 0 set 19 0 34 minecraft:stone
+at 0 set 19 0 35 minecraft:stone
+at 0 set 19 0 36 minecraft:stone
+at 0 set 19 0 37 minecraft:stone
+at 0 set 19 0 38 minecraft:stone
+at 0 set 19 0 39 minecraft:stone
+at 0 set 19 0 40 minecraft:stone
+at 0 set 19 0 41 minecraft:stone
+at 0 set 19 0 42 minecraft:stone
+at 0 set 19 0 43 minecraft:stone
+at 0 set 19 0 44 minecraft:stone
+at 0 set 19 0 45 minecraft:stone
+at 0 set 19 0 46 minecraft:stone
+at 0 set 19 0 47 minecraft:stone
+at 0 set 20 0 0 minecraft:stone
+at 0 set 20 0 1 minecraft:stone
+at 0 set 20 0 2 minecraft:stone
+at 0 set 20 0 3 minecraft:stone
+at 0 set 20 0 4 minecraft:stone
+at 0 set 20 0 5 minecraft:stone
+at 0 set 20 0 6 minecraft:stone
+at 0 set 20 0 7 minecraft:stone
+at 0 set 20 0 8 minecraft:stone
+at 0 set 20 0 9 minecraft:stone
+at 0 set 20 0 10 minecraft:stone
+at 0 set 20 0 11 minecraft:stone
+at 0 set 20 0 12 minecraft:stone
+at 0 set 20 0 13 minecraft:stone
+at 0 set 20 0 14 minecraft:stone
+at 0 set 20 0 15 minecraft:stone
+at 0 set 20 0 16 minecraft:stone
+at 0 set 20 0 17 minecraft:stone
+at 0 set 20 0 18 minecraft:stone
+at 0 set 20 0 19 minecraft:stone
+at 0 set 20 0 20 minecraft:stone
+at 0 set 20 0 21 minecraft:stone
+at 0 set 20 0 22 minecraft:stone
+at 0 set 20 0 23 minecraft:stone
+at 0 set 20 0 24 minecraft:stone
+at 0 set 20 0 25 minecraft:stone
+at 0 set 20 0 26 minecraft:stone
+at 0 set 20 0 27 minecraft:stone
+at 0 set 20 0 28 minecraft:stone
+at 0 set 20 0 29 minecraft:stone
+at 0 set 20 0 30 minecraft:stone
+at 0 set 20 0 31 minecraft:stone
+at 0 set 20 0 32 minecraft:stone
+at 0 set 20 0 33 minecraft:stone
+at 0 set 20 0 34 minecraft:stone
+at 0 set 20 0 35 minecraft:stone
+at 0 set 20 0 36 minecraft:stone
+at 0 set 20 0 37 minecraft:stone
+at 0 set 20 0 38 minecraft:stone
+at 0 set 20 0 39 minecraft:stone
+at 0 set 20 0 40 minecraft:stone
+at 0 set 20 0 41 minecraft:stone
+at 0 set 20 0 42 minecraft:stone
+at 0 set 20 0 43 minecraft:stone
+at 0 set 20 0 44 minecraft:stone
+at 0 set 20 0 45 minecraft:stone
+at 0 set 20 0 46 minecraft:stone
+at 0 set 20 0 47 minecraft:stone
+at 0 set 21 0 0 minecraft:stone
+at 0 set 21 0 1 minecraft:stone
+at 0 set 21 0 2 minecraft:stone
+at 0 set 21 0 3 minecraft:stone
+at 0 set 21 0 4 minecraft:stone
+at 0 set 21 0 5 minecraft:stone
+at 0 set 21 0 6 minecraft:stone
+at 0 set 21 0 7 minecraft:stone
+at 0 set 21 0 8 minecraft:stone
+at 0 set 21 0 9 minecraft:stone
+at 0 set 21 0 10 minecraft:stone
+at 0 set 21 0 11 minecraft:stone
+at 0 set 21 0 12 minecraft:stone
+at 0 set 21 0 13 minecraft:stone
+at 0 set 21 0 14 minecraft:stone
+at 0 set 21 0 15 minecraft:stone
+at 0 set 21 0 16 minecraft:stone
+at 0 set 21 0 17 minecraft:stone
+at 0 set 21 0 18 minecraft:stone
+at 0 set 21 0 19 minecraft:stone
+at 0 set 21 0 20 minecraft:stone
+at 0 set 21 0 21 minecraft:stone
+at 0 set 21 0 22 minecraft:stone
+at 0 set 21 0 23 minecraft:stone
+at 0 set 21 0 24 minecraft:stone
+at 0 set 21 0 25 minecraft:stone
+at 0 set 21 0 26 minecraft:stone
+at 0 set 21 0 27 minecraft:stone
+at 0 set 21 0 28 minecraft:stone
+at 0 set 21 0 29 minecraft:stone
+at 0 set 21 0 30 minecraft:stone
+at 0 set 21 0 31 minecraft:stone
+at 0 set 21 0 32 minecraft:stone
+at 0 set 21 0 33 minecraft:stone
+at 0 set 21 0 34 minecraft:stone
+at 0 set 21 0 35 minecraft:stone
+at 0 set 21 0 36 minecraft:stone
+at 0 set 21 0 37 minecraft:stone
+at 0 set 21 0 38 minecraft:stone
+at 0 set 21 0 39 minecraft:stone
+at 0 set 21 0 40 minecraft:stone
+at 0 set 21 0 41 minecraft:stone
+at 0 set 21 0 42 minecraft:stone
+at 0 set 21 0 43 minecraft:stone
+at 0 set 21 0 44 minecraft:stone
+at 0 set 21 0 45 minecraft:stone
+at 0 set 21 0 46 minecraft:stone
+at 0 set 21 0 47 minecraft:stone
+at 0 set 22 0 0 minecraft:stone
+at 0 set 22 0 1 minecraft:stone
+at 0 set 22 0 2 minecraft:stone
+at 0 set 22 0 3 minecraft:stone
+at 0 set 22 0 4 minecraft:stone
+at 0 set 22 0 5 minecraft:stone
+at 0 set 22 0 6 minecraft:stone
+at 0 set 22 0 7 minecraft:stone
+at 0 set 22 0 8 minecraft:stone
+at 0 set 22 0 9 minecraft:stone
+at 0 set 22 0 10 minecraft:stone
+at 0 set 22 0 11 minecraft:stone
+at 0 set 22 0 12 minecraft:stone
+at 0 set 22 0 13 minecraft:stone
+at 0 set 22 0 14 minecraft:stone
+at 0 set 22 0 15 minecraft:stone
+at 0 set 22 0 16 minecraft:stone
+at 0 set 22 0 17 minecraft:stone
+at 0 set 22 0 18 minecraft:stone
+at 0 set 22 0 19 minecraft:stone
+at 0 set 22 0 20 minecraft:stone
+at 0 set 22 0 21 minecraft:stone
+at 0 set 22 0 22 minecraft:stone
+at 0 set 22 0 23 minecraft:stone
+at 0 set 22 0 24 minecraft:stone
+at 0 set 22 0 25 minecraft:stone
+at 0 set 22 0 26 minecraft:stone
+at 0 set 22 0 27 minecraft:stone
+at 0 set 22 0 28 minecraft:stone
+at 0 set 22 0 29 minecraft:stone
+at 0 set 22 0 30 minecraft:stone
+at 0 set 22 0 31 minecraft:stone
+at 0 set 22 0 32 minecraft:stone
+at 0 set 22 0 33 minecraft:stone
+at 0 set 22 0 34 minecraft:stone
+at 0 set 22 0 35 minecraft:stone
+at 0 set 22 0 36 minecraft:stone
+at 0 set 22 0 37 minecraft:stone
+at 0 set 22 0 38 minecraft:stone
+at 0 set 22 0 39 minecraft:stone
+at 0 set 22 0 40 minecraft:stone
+at 0 set 22 0 41 minecraft:stone
+at 0 set 22 0 42 minecraft:stone
+at 0 set 22 0 43 minecraft:stone
+at 0 set 22 0 44 minecraft:stone
+at 0 set 22 0 45 minecraft:stone
+at 0 set 22 0 46 minecraft:stone
+at 0 set 22 0 47 minecraft:stone
+at 0 set 23 0 0 minecraft:stone
+at 0 set 23 0 1 minecraft:stone
+at 0 set 23 0 2 minecraft:stone
+at 0 set 23 0 3 minecraft:stone
+at 0 set 23 0 4 minecraft:stone
+at 0 set 23 0 5 minecraft:stone
+at 0 set 23 0 6 minecraft:stone
+at 0 set 23 0 7 minecraft:stone
+at 0 set 23 0 8 minecraft:stone
+at 0 set 23 0 9 minecraft:stone
+at 0 set 23 0 10 minecraft:stone
+at 0 set 23 0 11 minecraft:stone
+at 0 set 23 0 12 minecraft:stone
+at 0 set 23 0 13 minecraft:stone
+at 0 set 23 0 14 minecraft:stone
+at 0 set 23 0 15 minecraft:stone
+at 0 set 23 0 16 minecraft:stone
+at 0 set 23 0 17 minecraft:stone
+at 0 set 23 0 18 minecraft:stone
+at 0 set 23 0 19 minecraft:stone
+at 0 set 23 0 20 minecraft:stone
+at 0 set 23 0 21 minecraft:stone
+at 0 set 23 0 22 minecraft:stone
+at 0 set 23 0 23 minecraft:stone
+at 0 set 23 0 24 minecraft:stone
+at 0 set 23 0 25 minecraft:stone
+at 0 set 23 0 26 minecraft:stone
+at 0 set 23 0 27 minecraft:stone
+at 0 set 23 0 28 minecraft:stone
+at 0 set 23 0 29 minecraft:stone
+at 0 set 23 0 30 minecraft:stone
+at 0 set 23 0 31 minecraft:stone
+at 0 set 23 0 32 minecraft:stone
+at 0 set 23 0 33 minecraft:stone
+at 0 set 23 0 34 minecraft:stone
+at 0 set 23 0 35 minecraft:stone
+at 0 set 23 0 36 minecraft:stone
+at 0 set 23 0 37 minecraft:stone
+at 0 set 23 0 38 minecraft:stone
+at 0 set 23 0 39 minecraft:stone
+at 0 set 23 0 40 minecraft:stone
+at 0 set 23 0 41 minecraft:stone
+at 0 set 23 0 42 minecraft:stone
+at 0 set 23 0 43 minecraft:stone
+at 0 set 23 0 44 minecraft:stone
+at 0 set 23 0 45 minecraft:stone
+at 0 set 23 0 46 minecraft:stone
+at 0 set 23 0 47 minecraft:stone
+at 0 set 24 0 0 minecraft:stone
+at 0 set 24 0 1 minecraft:stone
+at 0 set 24 0 2 minecraft:stone
+at 0 set 24 0 3 minecraft:stone
+at 0 set 24 0 4 minecraft:stone
+at 0 set 24 0 5 minecraft:stone
+at 0 set 24 0 6 minecraft:stone
+at 0 set 24 0 7 minecraft:stone
+at 0 set 24 0 8 minecraft:stone
+at 0 set 24 0 9 minecraft:stone
+at 0 set 24 0 10 minecraft:stone
+at 0 set 24 0 11 minecraft:stone
+at 0 set 24 0 12 minecraft:stone
+at 0 set 24 0 13 minecraft:stone
+at 0 set 24 0 14 minecraft:stone
+at 0 set 24 0 15 minecraft:stone
+at 0 set 24 0 16 minecraft:stone
+at 0 set 24 0 17 minecraft:stone
+at 0 set 24 0 18 minecraft:stone
+at 0 set 24 0 19 minecraft:stone
+at 0 set 24 0 20 minecraft:stone
+at 0 set 24 0 21 minecraft:stone
+at 0 set 24 0 22 minecraft:stone
+at 0 set 24 0 23 minecraft:stone
+at 0 set 24 0 24 minecraft:stone
+at 0 set 24 0 25 minecraft:stone
+at 0 set 24 0 26 minecraft:stone
+at 0 set 24 0 27 minecraft:stone
+at 0 set 24 0 28 minecraft:stone
+at 0 set 24 0 29 minecraft:stone
+at 0 set 24 0 30 minecraft:stone
+at 0 set 24 0 31 minecraft:stone
+at 0 set 24 0 32 minecraft:stone
+at 0 set 24 0 33 minecraft:stone
+at 0 set 24 0 34 minecraft:stone
+at 0 set 24 0 35 minecraft:stone
+at 0 set 24 0 36 minecraft:stone
+at 0 set 24 0 37 minecraft:stone
+at 0 set 24 0 38 minecraft:stone
+at 0 set 24 0 39 minecraft:stone
+at 0 set 24 0 40 minecraft:stone
+at 0 set 24 0 41 minecraft:stone
+at 0 set 24 0 42 minecraft:stone
+at 0 set 24 0 43 minecraft:stone
+at 0 set 24 0 44 minecraft:stone
+at 0 set 24 0 45 minecraft:stone
+at 0 set 24 0 46 minecraft:stone
+at 0 set 24 0 47 minecraft:stone
+at 0 set 25 0 0 minecraft:stone
+at 0 set 25 0 1 minecraft:stone
+at 0 set 25 0 2 minecraft:stone
+at 0 set 25 0 3 minecraft:stone
+at 0 set 25 0 4 minecraft:stone
+at 0 set 25 0 5 minecraft:stone
+at 0 set 25 0 6 minecraft:stone
+at 0 set 25 0 7 minecraft:stone
+at 0 set 25 0 8 minecraft:stone
+at 0 set 25 0 9 minecraft:stone
+at 0 set 25 0 10 minecraft:stone
+at 0 set 25 0 11 minecraft:stone
+at 0 set 25 0 12 minecraft:stone
+at 0 set 25 0 13 minecraft:stone
+at 0 set 25 0 14 minecraft:stone
+at 0 set 25 0 15 minecraft:stone
+at 0 set 25 0 16 minecraft:stone
+at 0 set 25 0 17 minecraft:stone
+at 0 set 25 0 18 minecraft:stone
+at 0 set 25 0 19 minecraft:stone
+at 0 set 25 0 20 minecraft:stone
+at 0 set 25 0 21 minecraft:stone
+at 0 set 25 0 22 minecraft:stone
+at 0 set 25 0 23 minecraft:stone
+at 0 set 25 0 24 minecraft:stone
+at 0 set 25 0 25 minecraft:stone
+at 0 set 25 0 26 minecraft:stone
+at 0 set 25 0 27 minecraft:stone
+at 0 set 25 0 28 minecraft:stone
+at 0 set 25 0 29 minecraft:stone
+at 0 set 25 0 30 minecraft:stone
+at 0 set 25 0 31 minecraft:stone
+at 0 set 25 0 32 minecraft:stone
+at 0 set 25 0 33 minecraft:stone
+at 0 set 25 0 34 minecraft:stone
+at 0 set 25 0 35 minecraft:stone
+at 0 set 25 0 36 minecraft:stone
+at 0 set 25 0 37 minecraft:stone
+at 0 set 25 0 38 minecraft:stone
+at 0 set 25 0 39 minecraft:stone
+at 0 set 25 0 40 minecraft:stone
+at 0 set 25 0 41 minecraft:stone
+at 0 set 25 0 42 minecraft:stone
+at 0 set 25 0 43 minecraft:stone
+at 0 set 25 0 44 minecraft:stone
+at 0 set 25 0 45 minecraft:stone
+at 0 set 25 0 46 minecraft:stone
+at 0 set 25 0 47 minecraft:stone
+at 0 set 26 0 0 minecraft:stone
+at 0 set 26 0 1 minecraft:stone
+at 0 set 26 0 2 minecraft:stone
+at 0 set 26 0 3 minecraft:stone
+at 0 set 26 0 4 minecraft:stone
+at 0 set 26 0 5 minecraft:stone
+at 0 set 26 0 6 minecraft:stone
+at 0 set 26 0 7 minecraft:stone
+at 0 set 26 0 8 minecraft:stone
+at 0 set 26 0 9 minecraft:stone
+at 0 set 26 0 10 minecraft:stone
+at 0 set 26 0 11 minecraft:stone
+at 0 set 26 0 12 minecraft:stone
+at 0 set 26 0 13 minecraft:stone
+at 0 set 26 0 14 minecraft:stone
+at 0 set 26 0 15 minecraft:stone
+at 0 set 26 0 16 minecraft:stone
+at 0 set 26 0 17 minecraft:stone
+at 0 set 26 0 18 minecraft:stone
+at 0 set 26 0 19 minecraft:stone
+at 0 set 26 0 20 minecraft:stone
+at 0 set 26 0 21 minecraft:stone
+at 0 set 26 0 22 minecraft:stone
+at 0 set 26 0 23 minecraft:stone
+at 0 set 26 0 24 minecraft:stone
+at 0 set 26 0 25 minecraft:stone
+at 0 set 26 0 26 minecraft:stone
+at 0 set 26 0 27 minecraft:stone
+at 0 set 26 0 28 minecraft:stone
+at 0 set 26 0 29 minecraft:stone
+at 0 set 26 0 30 minecraft:stone
+at 0 set 26 0 31 minecraft:stone
+at 0 set 26 0 32 minecraft:stone
+at 0 set 26 0 33 minecraft:stone
+at 0 set 26 0 34 minecraft:stone
+at 0 set 26 0 35 minecraft:stone
+at 0 set 26 0 36 minecraft:stone
+at 0 set 26 0 37 minecraft:stone
+at 0 set 26 0 38 minecraft:stone
+at 0 set 26 0 39 minecraft:stone
+at 0 set 26 0 40 minecraft:stone
+at 0 set 26 0 41 minecraft:stone
+at 0 set 26 0 42 minecraft:stone
+at 0 set 26 0 43 minecraft:stone
+at 0 set 26 0 44 minecraft:stone
+at 0 set 26 0 45 minecraft:stone
+at 0 set 26 0 46 minecraft:stone
+at 0 set 26 0 47 minecraft:stone
+at 0 set 27 0 0 minecraft:stone
+at 0 set 27 0 1 minecraft:stone
+at 0 set 27 0 2 minecraft:stone
+at 0 set 27 0 3 minecraft:stone
+at 0 set 27 0 4 minecraft:stone
+at 0 set 27 0 5 minecraft:stone
+at 0 set 27 0 6 minecraft:stone
+at 0 set 27 0 7 minecraft:stone
+at 0 set 27 0 8 minecraft:stone
+at 0 set 27 0 9 minecraft:stone
+at 0 set 27 0 10 minecraft:stone
+at 0 set 27 0 11 minecraft:stone
+at 0 set 27 0 12 minecraft:stone
+at 0 set 27 0 13 minecraft:stone
+at 0 set 27 0 14 minecraft:stone
+at 0 set 27 0 15 minecraft:stone
+at 0 set 27 0 16 minecraft:stone
+at 0 set 27 0 17 minecraft:stone
+at 0 set 27 0 18 minecraft:stone
+at 0 set 27 0 19 minecraft:stone
+at 0 set 27 0 20 minecraft:stone
+at 0 set 27 0 21 minecraft:stone
+at 0 set 27 0 22 minecraft:stone
+at 0 set 27 0 23 minecraft:stone
+at 0 set 27 0 24 minecraft:stone
+at 0 set 27 0 25 minecraft:stone
+at 0 set 27 0 26 minecraft:stone
+at 0 set 27 0 27 minecraft:stone
+at 0 set 27 0 28 minecraft:stone
+at 0 set 27 0 29 minecraft:stone
+at 0 set 27 0 30 minecraft:stone
+at 0 set 27 0 31 minecraft:stone
+at 0 set 27 0 32 minecraft:stone
+at 0 set 27 0 33 minecraft:stone
+at 0 set 27 0 34 minecraft:stone
+at 0 set 27 0 35 minecraft:stone
+at 0 set 27 0 36 minecraft:stone
+at 0 set 27 0 37 minecraft:stone
+at 0 set 27 0 38 minecraft:stone
+at 0 set 27 0 39 minecraft:stone
+at 0 set 27 0 40 minecraft:stone
+at 0 set 27 0 41 minecraft:stone
+at 0 set 27 0 42 minecraft:stone
+at 0 set 27 0 43 minecraft:stone
+at 0 set 27 0 44 minecraft:stone
+at 0 set 27 0 45 minecraft:stone
+at 0 set 27 0 46 minecraft:stone
+at 0 set 27 0 47 minecraft:stone
+at 0 set 28 0 0 minecraft:stone
+at 0 set 28 0 1 minecraft:stone
+at 0 set 28 0 2 minecraft:stone
+at 0 set 28 0 3 minecraft:stone
+at 0 set 28 0 4 minecraft:stone
+at 0 set 28 0 5 minecraft:stone
+at 0 set 28 0 6 minecraft:stone
+at 0 set 28 0 7 minecraft:stone
+at 0 set 28 0 8 minecraft:stone
+at 0 set 28 0 9 minecraft:stone
+at 0 set 28 0 10 minecraft:stone
+at 0 set 28 0 11 minecraft:stone
+at 0 set 28 0 12 minecraft:stone
+at 0 set 28 0 13 minecraft:stone
+at 0 set 28 0 14 minecraft:stone
+at 0 set 28 0 15 minecraft:stone
+at 0 set 28 0 16 minecraft:stone
+at 0 set 28 0 17 minecraft:stone
+at 0 set 28 0 18 minecraft:stone
+at 0 set 28 0 19 minecraft:stone
+at 0 set 28 0 20 minecraft:stone
+at 0 set 28 0 21 minecraft:stone
+at 0 set 28 0 22 minecraft:stone
+at 0 set 28 0 23 minecraft:stone
+at 0 set 28 0 24 minecraft:stone
+at 0 set 28 0 25 minecraft:stone
+at 0 set 28 0 26 minecraft:stone
+at 0 set 28 0 27 minecraft:stone
+at 0 set 28 0 28 minecraft:stone
+at 0 set 28 0 29 minecraft:stone
+at 0 set 28 0 30 minecraft:stone
+at 0 set 28 0 31 minecraft:stone
+at 0 set 28 0 32 minecraft:stone
+at 0 set 28 0 33 minecraft:stone
+at 0 set 28 0 34 minecraft:stone
+at 0 set 28 0 35 minecraft:stone
+at 0 set 28 0 36 minecraft:stone
+at 0 set 28 0 37 minecraft:stone
+at 0 set 28 0 38 minecraft:stone
+at 0 set 28 0 39 minecraft:stone
+at 0 set 28 0 40 minecraft:stone
+at 0 set 28 0 41 minecraft:stone
+at 0 set 28 0 42 minecraft:stone
+at 0 set 28 0 43 minecraft:stone
+at 0 set 28 0 44 minecraft:stone
+at 0 set 28 0 45 minecraft:stone
+at 0 set 28 0 46 minecraft:stone
+at 0 set 28 0 47 minecraft:stone
+at 0 set 29 0 0 minecraft:stone
+at 0 set 29 0 1 minecraft:stone
+at 0 set 29 0 2 minecraft:stone
+at 0 set 29 0 3 minecraft:stone
+at 0 set 29 0 4 minecraft:stone
+at 0 set 29 0 5 minecraft:stone
+at 0 set 29 0 6 minecraft:stone
+at 0 set 29 0 7 minecraft:stone
+at 0 set 29 0 8 minecraft:stone
+at 0 set 29 0 9 minecraft:stone
+at 0 set 29 0 10 minecraft:stone
+at 0 set 29 0 11 minecraft:stone
+at 0 set 29 0 12 minecraft:stone
+at 0 set 29 0 13 minecraft:stone
+at 0 set 29 0 14 minecraft:stone
+at 0 set 29 0 15 minecraft:stone
+at 0 set 29 0 16 minecraft:stone
+at 0 set 29 0 17 minecraft:stone
+at 0 set 29 0 18 minecraft:stone
+at 0 set 29 0 19 minecraft:stone
+at 0 set 29 0 20 minecraft:stone
+at 0 set 29 0 21 minecraft:stone
+at 0 set 29 0 22 minecraft:stone
+at 0 set 29 0 23 minecraft:stone
+at 0 set 29 0 24 minecraft:stone
+at 0 set 29 0 25 minecraft:stone
+at 0 set 29 0 26 minecraft:stone
+at 0 set 29 0 27 minecraft:stone
+at 0 set 29 0 28 minecraft:stone
+at 0 set 29 0 29 minecraft:stone
+at 0 set 29 0 30 minecraft:stone
+at 0 set 29 0 31 minecraft:stone
+at 0 set 29 0 32 minecraft:stone
+at 0 set 29 0 33 minecraft:stone
+at 0 set 29 0 34 minecraft:stone
+at 0 set 29 0 35 minecraft:stone
+at 0 set 29 0 36 minecraft:stone
+at 0 set 29 0 37 minecraft:stone
+at 0 set 29 0 38 minecraft:stone
+at 0 set 29 0 39 minecraft:stone
+at 0 set 29 0 40 minecraft:stone
+at 0 set 29 0 41 minecraft:stone
+at 0 set 29 0 42 minecraft:stone
+at 0 set 29 0 43 minecraft:stone
+at 0 set 29 0 44 minecraft:stone
+at 0 set 29 0 45 minecraft:stone
+at 0 set 29 0 46 minecraft:stone
+at 0 set 29 0 47 minecraft:stone
+at 0 set 30 0 0 minecraft:stone
+at 0 set 30 0 1 minecraft:stone
+at 0 set 30 0 2 minecraft:stone
+at 0 set 30 0 3 minecraft:stone
+at 0 set 30 0 4 minecraft:stone
+at 0 set 30 0 5 minecraft:stone
+at 0 set 30 0 6 minecraft:stone
+at 0 set 30 0 7 minecraft:stone
+at 0 set 30 0 8 minecraft:stone
+at 0 set 30 0 9 minecraft:stone
+at 0 set 30 0 10 minecraft:stone
+at 0 set 30 0 11 minecraft:stone
+at 0 set 30 0 12 minecraft:stone
+at 0 set 30 0 13 minecraft:stone
+at 0 set 30 0 14 minecraft:stone
+at 0 set 30 0 15 minecraft:stone
+at 0 set 30 0 16 minecraft:stone
+at 0 set 30 0 17 minecraft:stone
+at 0 set 30 0 18 minecraft:stone
+at 0 set 30 0 19 minecraft:stone
+at 0 set 30 0 20 minecraft:stone
+at 0 set 30 0 21 minecraft:stone
+at 0 set 30 0 22 minecraft:stone
+at 0 set 30 0 23 minecraft:stone
+at 0 set 30 0 24 minecraft:stone
+at 0 set 30 0 25 minecraft:stone
+at 0 set 30 0 26 minecraft:stone
+at 0 set 30 0 27 minecraft:stone
+at 0 set 30 0 28 minecraft:stone
+at 0 set 30 0 29 minecraft:stone
+at 0 set 30 0 30 minecraft:stone
+at 0 set 30 0 31 minecraft:stone
+at 0 set 30 0 32 minecraft:stone
+at 0 set 30 0 33 minecraft:stone
+at 0 set 30 0 34 minecraft:stone
+at 0 set 30 0 35 minecraft:stone
+at 0 set 30 0 36 minecraft:stone
+at 0 set 30 0 37 minecraft:stone
+at 0 set 30 0 38 minecraft:stone
+at 0 set 30 0 39 minecraft:stone
+at 0 set 30 0 40 minecraft:stone
+at 0 set 30 0 41 minecraft:stone
+at 0 set 30 0 42 minecraft:stone
+at 0 set 30 0 43 minecraft:stone
+at 0 set 30 0 44 minecraft:stone
+at 0 set 30 0 45 minecraft:stone
+at 0 set 30 0 46 minecraft:stone
+at 0 set 30 0 47 minecraft:stone
+at 0 set 31 0 0 minecraft:stone
+at 0 set 31 0 1 minecraft:stone
+at 0 set 31 0 2 minecraft:stone
+at 0 set 31 0 3 minecraft:stone
+at 0 set 31 0 4 minecraft:stone
+at 0 set 31 0 5 minecraft:stone
+at 0 set 31 0 6 minecraft:stone
+at 0 set 31 0 7 minecraft:stone
+at 0 set 31 0 8 minecraft:stone
+at 0 set 31 0 9 minecraft:stone
+at 0 set 31 0 10 minecraft:stone
+at 0 set 31 0 11 minecraft:stone
+at 0 set 31 0 12 minecraft:stone
+at 0 set 31 0 13 minecraft:stone
+at 0 set 31 0 14 minecraft:stone
+at 0 set 31 0 15 minecraft:stone
+at 0 set 31 0 16 minecraft:stone
+at 0 set 31 0 17 minecraft:stone
+at 0 set 31 0 18 minecraft:stone
+at 0 set 31 0 19 minecraft:stone
+at 0 set 31 0 20 minecraft:stone
+at 0 set 31 0 21 minecraft:stone
+at 0 set 31 0 22 minecraft:stone
+at 0 set 31 0 23 minecraft:stone
+at 0 set 31 0 24 minecraft:stone
+at 0 set 31 0 25 minecraft:stone
+at 0 set 31 0 26 minecraft:stone
+at 0 set 31 0 27 minecraft:stone
+at 0 set 31 0 28 minecraft:stone
+at 0 set 31 0 29 minecraft:stone
+at 0 set 31 0 30 minecraft:stone
+at 0 set 31 0 31 minecraft:stone
+at 0 set 31 0 32 minecraft:stone
+at 0 set 31 0 33 minecraft:stone
+at 0 set 31 0 34 minecraft:stone
+at 0 set 31 0 35 minecraft:stone
+at 0 set 31 0 36 minecraft:stone
+at 0 set 31 0 37 minecraft:stone
+at 0 set 31 0 38 minecraft:stone
+at 0 set 31 0 39 minecraft:stone
+at 0 set 31 0 40 minecraft:stone
+at 0 set 31 0 41 minecraft:stone
+at 0 set 31 0 42 minecraft:stone
+at 0 set 31 0 43 minecraft:stone
+at 0 set 31 0 44 minecraft:stone
+at 0 set 31 0 45 minecraft:stone
+at 0 set 31 0 46 minecraft:stone
+at 0 set 31 0 47 minecraft:stone
+at 0 set 32 0 0 minecraft:stone
+at 0 set 32 0 1 minecraft:stone
+at 0 set 32 0 2 minecraft:stone
+at 0 set 32 0 3 minecraft:stone
+at 0 set 32 0 4 minecraft:stone
+at 0 set 32 0 5 minecraft:stone
+at 0 set 32 0 6 minecraft:stone
+at 0 set 32 0 7 minecraft:stone
+at 0 set 32 0 8 minecraft:stone
+at 0 set 32 0 9 minecraft:stone
+at 0 set 32 0 10 minecraft:stone
+at 0 set 32 0 11 minecraft:stone
+at 0 set 32 0 12 minecraft:stone
+at 0 set 32 0 13 minecraft:stone
+at 0 set 32 0 14 minecraft:stone
+at 0 set 32 0 15 minecraft:stone
+at 0 set 32 0 16 minecraft:stone
+at 0 set 32 0 17 minecraft:stone
+at 0 set 32 0 18 minecraft:stone
+at 0 set 32 0 19 minecraft:stone
+at 0 set 32 0 20 minecraft:stone
+at 0 set 32 0 21 minecraft:stone
+at 0 set 32 0 22 minecraft:stone
+at 0 set 32 0 23 minecraft:stone
+at 0 set 32 0 24 minecraft:stone
+at 0 set 32 0 25 minecraft:stone
+at 0 set 32 0 26 minecraft:stone
+at 0 set 32 0 27 minecraft:stone
+at 0 set 32 0 28 minecraft:stone
+at 0 set 32 0 29 minecraft:stone
+at 0 set 32 0 30 minecraft:stone
+at 0 set 32 0 31 minecraft:stone
+at 0 set 32 0 32 minecraft:stone
+at 0 set 32 0 33 minecraft:stone
+at 0 set 32 0 34 minecraft:stone
+at 0 set 32 0 35 minecraft:stone
+at 0 set 32 0 36 minecraft:stone
+at 0 set 32 0 37 minecraft:stone
+at 0 set 32 0 38 minecraft:stone
+at 0 set 32 0 39 minecraft:stone
+at 0 set 32 0 40 minecraft:stone
+at 0 set 32 0 41 minecraft:stone
+at 0 set 32 0 42 minecraft:stone
+at 0 set 32 0 43 minecraft:stone
+at 0 set 32 0 44 minecraft:stone
+at 0 set 32 0 45 minecraft:stone
+at 0 set 32 0 46 minecraft:stone
+at 0 set 32 0 47 minecraft:stone
+at 0 set 33 0 0 minecraft:stone
+at 0 set 33 0 1 minecraft:stone
+at 0 set 33 0 2 minecraft:stone
+at 0 set 33 0 3 minecraft:stone
+at 0 set 33 0 4 minecraft:stone
+at 0 set 33 0 5 minecraft:stone
+at 0 set 33 0 6 minecraft:stone
+at 0 set 33 0 7 minecraft:stone
+at 0 set 33 0 8 minecraft:stone
+at 0 set 33 0 9 minecraft:stone
+at 0 set 33 0 10 minecraft:stone
+at 0 set 33 0 11 minecraft:stone
+at 0 set 33 0 12 minecraft:stone
+at 0 set 33 0 13 minecraft:stone
+at 0 set 33 0 14 minecraft:stone
+at 0 set 33 0 15 minecraft:stone
+at 0 set 33 0 16 minecraft:stone
+at 0 set 33 0 17 minecraft:stone
+at 0 set 33 0 18 minecraft:stone
+at 0 set 33 0 19 minecraft:stone
+at 0 set 33 0 20 minecraft:stone
+at 0 set 33 0 21 minecraft:stone
+at 0 set 33 0 22 minecraft:stone
+at 0 set 33 0 23 minecraft:stone
+at 0 set 33 0 24 minecraft:stone
+at 0 set 33 0 25 minecraft:stone
+at 0 set 33 0 26 minecraft:stone
+at 0 set 33 0 27 minecraft:stone
+at 0 set 33 0 28 minecraft:stone
+at 0 set 33 0 29 minecraft:stone
+at 0 set 33 0 30 minecraft:stone
+at 0 set 33 0 31 minecraft:stone
+at 0 set 33 0 32 minecraft:stone
+at 0 set 33 0 33 minecraft:stone
+at 0 set 33 0 34 minecraft:stone
+at 0 set 33 0 35 minecraft:stone
+at 0 set 33 0 36 minecraft:stone
+at 0 set 33 0 37 minecraft:stone
+at 0 set 33 0 38 minecraft:stone
+at 0 set 33 0 39 minecraft:stone
+at 0 set 33 0 40 minecraft:stone
+at 0 set 33 0 41 minecraft:stone
+at 0 set 33 0 42 minecraft:stone
+at 0 set 33 0 43 minecraft:stone
+at 0 set 33 0 44 minecraft:stone
+at 0 set 33 0 45 minecraft:stone
+at 0 set 33 0 46 minecraft:stone
+at 0 set 33 0 47 minecraft:stone
+at 0 set 34 0 0 minecraft:stone
+at 0 set 34 0 1 minecraft:stone
+at 0 set 34 0 2 minecraft:stone
+at 0 set 34 0 3 minecraft:stone
+at 0 set 34 0 4 minecraft:stone
+at 0 set 34 0 5 minecraft:stone
+at 0 set 34 0 6 minecraft:stone
+at 0 set 34 0 7 minecraft:stone
+at 0 set 34 0 8 minecraft:stone
+at 0 set 34 0 9 minecraft:stone
+at 0 set 34 0 10 minecraft:stone
+at 0 set 34 0 11 minecraft:stone
+at 0 set 34 0 12 minecraft:stone
+at 0 set 34 0 13 minecraft:stone
+at 0 set 34 0 14 minecraft:stone
+at 0 set 34 0 15 minecraft:stone
+at 0 set 34 0 16 minecraft:stone
+at 0 set 34 0 17 minecraft:stone
+at 0 set 34 0 18 minecraft:stone
+at 0 set 34 0 19 minecraft:stone
+at 0 set 34 0 20 minecraft:stone
+at 0 set 34 0 21 minecraft:stone
+at 0 set 34 0 22 minecraft:stone
+at 0 set 34 0 23 minecraft:stone
+at 0 set 34 0 24 minecraft:stone
+at 0 set 34 0 25 minecraft:stone
+at 0 set 34 0 26 minecraft:stone
+at 0 set 34 0 27 minecraft:stone
+at 0 set 34 0 28 minecraft:stone
+at 0 set 34 0 29 minecraft:stone
+at 0 set 34 0 30 minecraft:stone
+at 0 set 34 0 31 minecraft:stone
+at 0 set 34 0 32 minecraft:stone
+at 0 set 34 0 33 minecraft:stone
+at 0 set 34 0 34 minecraft:stone
+at 0 set 34 0 35 minecraft:stone
+at 0 set 34 0 36 minecraft:stone
+at 0 set 34 0 37 minecraft:stone
+at 0 set 34 0 38 minecraft:stone
+at 0 set 34 0 39 minecraft:stone
+at 0 set 34 0 40 minecraft:stone
+at 0 set 34 0 41 minecraft:stone
+at 0 set 34 0 42 minecraft:stone
+at 0 set 34 0 43 minecraft:stone
+at 0 set 34 0 44 minecraft:stone
+at 0 set 34 0 45 minecraft:stone
+at 0 set 34 0 46 minecraft:stone
+at 0 set 34 0 47 minecraft:stone
+at 0 set 35 0 0 minecraft:stone
+at 0 set 35 0 1 minecraft:stone
+at 0 set 35 0 2 minecraft:stone
+at 0 set 35 0 3 minecraft:stone
+at 0 set 35 0 4 minecraft:stone
+at 0 set 35 0 5 minecraft:stone
+at 0 set 35 0 6 minecraft:stone
+at 0 set 35 0 7 minecraft:stone
+at 0 set 35 0 8 minecraft:stone
+at 0 set 35 0 9 minecraft:stone
+at 0 set 35 0 10 minecraft:stone
+at 0 set 35 0 11 minecraft:stone
+at 0 set 35 0 12 minecraft:stone
+at 0 set 35 0 13 minecraft:stone
+at 0 set 35 0 14 minecraft:stone
+at 0 set 35 0 15 minecraft:stone
+at 0 set 35 0 16 minecraft:stone
+at 0 set 35 0 17 minecraft:stone
+at 0 set 35 0 18 minecraft:stone
+at 0 set 35 0 19 minecraft:stone
+at 0 set 35 0 20 minecraft:stone
+at 0 set 35 0 21 minecraft:stone
+at 0 set 35 0 22 minecraft:stone
+at 0 set 35 0 23 minecraft:stone
+at 0 set 35 0 24 minecraft:stone
+at 0 set 35 0 25 minecraft:stone
+at 0 set 35 0 26 minecraft:stone
+at 0 set 35 0 27 minecraft:stone
+at 0 set 35 0 28 minecraft:stone
+at 0 set 35 0 29 minecraft:stone
+at 0 set 35 0 30 minecraft:stone
+at 0 set 35 0 31 minecraft:stone
+at 0 set 35 0 32 minecraft:stone
+at 0 set 35 0 33 minecraft:stone
+at 0 set 35 0 34 minecraft:stone
+at 0 set 35 0 35 minecraft:stone
+at 0 set 35 0 36 minecraft:stone
+at 0 set 35 0 37 minecraft:stone
+at 0 set 35 0 38 minecraft:stone
+at 0 set 35 0 39 minecraft:stone
+at 0 set 35 0 40 minecraft:stone
+at 0 set 35 0 41 minecraft:stone
+at 0 set 35 0 42 minecraft:stone
+at 0 set 35 0 43 minecraft:stone
+at 0 set 35 0 44 minecraft:stone
+at 0 set 35 0 45 minecraft:stone
+at 0 set 35 0 46 minecraft:stone
+at 0 set 35 0 47 minecraft:stone
+at 0 set 36 0 0 minecraft:stone
+at 0 set 36 0 1 minecraft:stone
+at 0 set 36 0 2 minecraft:stone
+at 0 set 36 0 3 minecraft:stone
+at 0 set 36 0 4 minecraft:stone
+at 0 set 36 0 5 minecraft:stone
+at 0 set 36 0 6 minecraft:stone
+at 0 set 36 0 7 minecraft:stone
+at 0 set 36 0 8 minecraft:stone
+at 0 set 36 0 9 minecraft:stone
+at 0 set 36 0 10 minecraft:stone
+at 0 set 36 0 11 minecraft:stone
+at 0 set 36 0 12 minecraft:stone
+at 0 set 36 0 13 minecraft:stone
+at 0 set 36 0 14 minecraft:stone
+at 0 set 36 0 15 minecraft:stone
+at 0 set 36 0 16 minecraft:stone
+at 0 set 36 0 17 minecraft:stone
+at 0 set 36 0 18 minecraft:stone
+at 0 set 36 0 19 minecraft:stone
+at 0 set 36 0 20 minecraft:stone
+at 0 set 36 0 21 minecraft:stone
+at 0 set 36 0 22 minecraft:stone
+at 0 set 36 0 23 minecraft:stone
+at 0 set 36 0 24 minecraft:stone
+at 0 set 36 0 25 minecraft:stone
+at 0 set 36 0 26 minecraft:stone
+at 0 set 36 0 27 minecraft:stone
+at 0 set 36 0 28 minecraft:stone
+at 0 set 36 0 29 minecraft:stone
+at 0 set 36 0 30 minecraft:stone
+at 0 set 36 0 31 minecraft:stone
+at 0 set 36 0 32 minecraft:stone
+at 0 set 36 0 33 minecraft:stone
+at 0 set 36 0 34 minecraft:stone
+at 0 set 36 0 35 minecraft:stone
+at 0 set 36 0 36 minecraft:stone
+at 0 set 36 0 37 minecraft:stone
+at 0 set 36 0 38 minecraft:stone
+at 0 set 36 0 39 minecraft:stone
+at 0 set 36 0 40 minecraft:stone
+at 0 set 36 0 41 minecraft:stone
+at 0 set 36 0 42 minecraft:stone
+at 0 set 36 0 43 minecraft:stone
+at 0 set 36 0 44 minecraft:stone
+at 0 set 36 0 45 minecraft:stone
+at 0 set 36 0 46 minecraft:stone
+at 0 set 36 0 47 minecraft:stone
+at 0 set 37 0 0 minecraft:stone
+at 0 set 37 0 1 minecraft:stone
+at 0 set 37 0 2 minecraft:stone
+at 0 set 37 0 3 minecraft:stone
+at 0 set 37 0 4 minecraft:stone
+at 0 set 37 0 5 minecraft:stone
+at 0 set 37 0 6 minecraft:stone
+at 0 set 37 0 7 minecraft:stone
+at 0 set 37 0 8 minecraft:stone
+at 0 set 37 0 9 minecraft:stone
+at 0 set 37 0 10 minecraft:stone
+at 0 set 37 0 11 minecraft:stone
+at 0 set 37 0 12 minecraft:stone
+at 0 set 37 0 13 minecraft:stone
+at 0 set 37 0 14 minecraft:stone
+at 0 set 37 0 15 minecraft:stone
+at 0 set 37 0 16 minecraft:stone
+at 0 set 37 0 17 minecraft:stone
+at 0 set 37 0 18 minecraft:stone
+at 0 set 37 0 19 minecraft:stone
+at 0 set 37 0 20 minecraft:stone
+at 0 set 37 0 21 minecraft:stone
+at 0 set 37 0 22 minecraft:stone
+at 0 set 37 0 23 minecraft:stone
+at 0 set 37 0 24 minecraft:stone
+at 0 set 37 0 25 minecraft:stone
+at 0 set 37 0 26 minecraft:stone
+at 0 set 37 0 27 minecraft:stone
+at 0 set 37 0 28 minecraft:stone
+at 0 set 37 0 29 minecraft:stone
+at 0 set 37 0 30 minecraft:stone
+at 0 set 37 0 31 minecraft:stone
+at 0 set 37 0 32 minecraft:stone
+at 0 set 37 0 33 minecraft:stone
+at 0 set 37 0 34 minecraft:stone
+at 0 set 37 0 35 minecraft:stone
+at 0 set 37 0 36 minecraft:stone
+at 0 set 37 0 37 minecraft:stone
+at 0 set 37 0 38 minecraft:stone
+at 0 set 37 0 39 minecraft:stone
+at 0 set 37 0 40 minecraft:stone
+at 0 set 37 0 41 minecraft:stone
+at 0 set 37 0 42 minecraft:stone
+at 0 set 37 0 43 minecraft:stone
+at 0 set 37 0 44 minecraft:stone
+at 0 set 37 0 45 minecraft:stone
+at 0 set 37 0 46 minecraft:stone
+at 0 set 37 0 47 minecraft:stone
+at 0 set 38 0 0 minecraft:stone
+at 0 set 38 0 1 minecraft:stone
+at 0 set 38 0 2 minecraft:stone
+at 0 set 38 0 3 minecraft:stone
+at 0 set 38 0 4 minecraft:stone
+at 0 set 38 0 5 minecraft:stone
+at 0 set 38 0 6 minecraft:stone
+at 0 set 38 0 7 minecraft:stone
+at 0 set 38 0 8 minecraft:stone
+at 0 set 38 0 9 minecraft:stone
+at 0 set 38 0 10 minecraft:stone
+at 0 set 38 0 11 minecraft:stone
+at 0 set 38 0 12 minecraft:stone
+at 0 set 38 0 13 minecraft:stone
+at 0 set 38 0 14 minecraft:stone
+at 0 set 38 0 15 minecraft:stone
+at 0 set 38 0 16 minecraft:stone
+at 0 set 38 0 17 minecraft:stone
+at 0 set 38 0 18 minecraft:stone
+at 0 set 38 0 19 minecraft:stone
+at 0 set 38 0 20 minecraft:stone
+at 0 set 38 0 21 minecraft:stone
+at 0 set 38 0 22 minecraft:stone
+at 0 set 38 0 23 minecraft:stone
+at 0 set 38 0 24 minecraft:stone
+at 0 set 38 0 25 minecraft:stone
+at 0 set 38 0 26 minecraft:stone
+at 0 set 38 0 27 minecraft:stone
+at 0 set 38 0 28 minecraft:stone
+at 0 set 38 0 29 minecraft:stone
+at 0 set 38 0 30 minecraft:stone
+at 0 set 38 0 31 minecraft:stone
+at 0 set 38 0 32 minecraft:stone
+at 0 set 38 0 33 minecraft:stone
+at 0 set 38 0 34 minecraft:stone
+at 0 set 38 0 35 minecraft:stone
+at 0 set 38 0 36 minecraft:stone
+at 0 set 38 0 37 minecraft:stone
+at 0 set 38 0 38 minecraft:stone
+at 0 set 38 0 39 minecraft:stone
+at 0 set 38 0 40 minecraft:stone
+at 0 set 38 0 41 minecraft:stone
+at 0 set 38 0 42 minecraft:stone
+at 0 set 38 0 43 minecraft:stone
+at 0 set 38 0 44 minecraft:stone
+at 0 set 38 0 45 minecraft:stone
+at 0 set 38 0 46 minecraft:stone
+at 0 set 38 0 47 minecraft:stone
+at 0 set 39 0 0 minecraft:stone
+at 0 set 39 0 1 minecraft:stone
+at 0 set 39 0 2 minecraft:stone
+at 0 set 39 0 3 minecraft:stone
+at 0 set 39 0 4 minecraft:stone
+at 0 set 39 0 5 minecraft:stone
+at 0 set 39 0 6 minecraft:stone
+at 0 set 39 0 7 minecraft:stone
+at 0 set 39 0 8 minecraft:stone
+at 0 set 39 0 9 minecraft:stone
+at 0 set 39 0 10 minecraft:stone
+at 0 set 39 0 11 minecraft:stone
+at 0 set 39 0 12 minecraft:stone
+at 0 set 39 0 13 minecraft:stone
+at 0 set 39 0 14 minecraft:stone
+at 0 set 39 0 15 minecraft:stone
+at 0 set 39 0 16 minecraft:stone
+at 0 set 39 0 17 minecraft:stone
+at 0 set 39 0 18 minecraft:stone
+at 0 set 39 0 19 minecraft:stone
+at 0 set 39 0 20 minecraft:stone
+at 0 set 39 0 21 minecraft:stone
+at 0 set 39 0 22 minecraft:stone
+at 0 set 39 0 23 minecraft:stone
+at 0 set 39 0 24 minecraft:stone
+at 0 set 39 0 25 minecraft:stone
+at 0 set 39 0 26 minecraft:stone
+at 0 set 39 0 27 minecraft:stone
+at 0 set 39 0 28 minecraft:stone
+at 0 set 39 0 29 minecraft:stone
+at 0 set 39 0 30 minecraft:stone
+at 0 set 39 0 31 minecraft:stone
+at 0 set 39 0 32 minecraft:stone
+at 0 set 39 0 33 minecraft:stone
+at 0 set 39 0 34 minecraft:stone
+at 0 set 39 0 35 minecraft:stone
+at 0 set 39 0 36 minecraft:stone
+at 0 set 39 0 37 minecraft:stone
+at 0 set 39 0 38 minecraft:stone
+at 0 set 39 0 39 minecraft:stone
+at 0 set 39 0 40 minecraft:stone
+at 0 set 39 0 41 minecraft:stone
+at 0 set 39 0 42 minecraft:stone
+at 0 set 39 0 43 minecraft:stone
+at 0 set 39 0 44 minecraft:stone
+at 0 set 39 0 45 minecraft:stone
+at 0 set 39 0 46 minecraft:stone
+at 0 set 39 0 47 minecraft:stone
+at 0 set 40 0 0 minecraft:stone
+at 0 set 40 0 1 minecraft:stone
+at 0 set 40 0 2 minecraft:stone
+at 0 set 40 0 3 minecraft:stone
+at 0 set 40 0 4 minecraft:stone
+at 0 set 40 0 5 minecraft:stone
+at 0 set 40 0 6 minecraft:stone
+at 0 set 40 0 7 minecraft:stone
+at 0 set 40 0 8 minecraft:stone
+at 0 set 40 0 9 minecraft:stone
+at 0 set 40 0 10 minecraft:stone
+at 0 set 40 0 11 minecraft:stone
+at 0 set 40 0 12 minecraft:stone
+at 0 set 40 0 13 minecraft:stone
+at 0 set 40 0 14 minecraft:stone
+at 0 set 40 0 15 minecraft:stone
+at 0 set 40 0 16 minecraft:stone
+at 0 set 40 0 17 minecraft:stone
+at 0 set 40 0 18 minecraft:stone
+at 0 set 40 0 19 minecraft:stone
+at 0 set 40 0 20 minecraft:stone
+at 0 set 40 0 21 minecraft:stone
+at 0 set 40 0 22 minecraft:stone
+at 0 set 40 0 23 minecraft:stone
+at 0 set 40 0 24 minecraft:stone
+at 0 set 40 0 25 minecraft:stone
+at 0 set 40 0 26 minecraft:stone
+at 0 set 40 0 27 minecraft:stone
+at 0 set 40 0 28 minecraft:stone
+at 0 set 40 0 29 minecraft:stone
+at 0 set 40 0 30 minecraft:stone
+at 0 set 40 0 31 minecraft:stone
+at 0 set 40 0 32 minecraft:stone
+at 0 set 40 0 33 minecraft:stone
+at 0 set 40 0 34 minecraft:stone
+at 0 set 40 0 35 minecraft:stone
+at 0 set 40 0 36 minecraft:stone
+at 0 set 40 0 37 minecraft:stone
+at 0 set 40 0 38 minecraft:stone
+at 0 set 40 0 39 minecraft:stone
+at 0 set 40 0 40 minecraft:stone
+at 0 set 40 0 41 minecraft:stone
+at 0 set 40 0 42 minecraft:stone
+at 0 set 40 0 43 minecraft:stone
+at 0 set 40 0 44 minecraft:stone
+at 0 set 40 0 45 minecraft:stone
+at 0 set 40 0 46 minecraft:stone
+at 0 set 40 0 47 minecraft:stone
+at 0 set 41 0 0 minecraft:stone
+at 0 set 41 0 1 minecraft:stone
+at 0 set 41 0 2 minecraft:stone
+at 0 set 41 0 3 minecraft:stone
+at 0 set 41 0 4 minecraft:stone
+at 0 set 41 0 5 minecraft:stone
+at 0 set 41 0 6 minecraft:stone
+at 0 set 41 0 7 minecraft:stone
+at 0 set 41 0 8 minecraft:stone
+at 0 set 41 0 9 minecraft:stone
+at 0 set 41 0 10 minecraft:stone
+at 0 set 41 0 11 minecraft:stone
+at 0 set 41 0 12 minecraft:stone
+at 0 set 41 0 13 minecraft:stone
+at 0 set 41 0 14 minecraft:stone
+at 0 set 41 0 15 minecraft:stone
+at 0 set 41 0 16 minecraft:stone
+at 0 set 41 0 17 minecraft:stone
+at 0 set 41 0 18 minecraft:stone
+at 0 set 41 0 19 minecraft:stone
+at 0 set 41 0 20 minecraft:stone
+at 0 set 41 0 21 minecraft:stone
+at 0 set 41 0 22 minecraft:stone
+at 0 set 41 0 23 minecraft:stone
+at 0 set 41 0 24 minecraft:stone
+at 0 set 41 0 25 minecraft:stone
+at 0 set 41 0 26 minecraft:stone
+at 0 set 41 0 27 minecraft:stone
+at 0 set 41 0 28 minecraft:stone
+at 0 set 41 0 29 minecraft:stone
+at 0 set 41 0 30 minecraft:stone
+at 0 set 41 0 31 minecraft:stone
+at 0 set 41 0 32 minecraft:stone
+at 0 set 41 0 33 minecraft:stone
+at 0 set 41 0 34 minecraft:stone
+at 0 set 41 0 35 minecraft:stone
+at 0 set 41 0 36 minecraft:stone
+at 0 set 41 0 37 minecraft:stone
+at 0 set 41 0 38 minecraft:stone
+at 0 set 41 0 39 minecraft:stone
+at 0 set 41 0 40 minecraft:stone
+at 0 set 41 0 41 minecraft:stone
+at 0 set 41 0 42 minecraft:stone
+at 0 set 41 0 43 minecraft:stone
+at 0 set 41 0 44 minecraft:stone
+at 0 set 41 0 45 minecraft:stone
+at 0 set 41 0 46 minecraft:stone
+at 0 set 41 0 47 minecraft:stone
+at 0 set 42 0 0 minecraft:stone
+at 0 set 42 0 1 minecraft:stone
+at 0 set 42 0 2 minecraft:stone
+at 0 set 42 0 3 minecraft:stone
+at 0 set 42 0 4 minecraft:stone
+at 0 set 42 0 5 minecraft:stone
+at 0 set 42 0 6 minecraft:stone
+at 0 set 42 0 7 minecraft:stone
+at 0 set 42 0 8 minecraft:stone
+at 0 set 42 0 9 minecraft:stone
+at 0 set 42 0 10 minecraft:stone
+at 0 set 42 0 11 minecraft:stone
+at 0 set 42 0 12 minecraft:stone
+at 0 set 42 0 13 minecraft:stone
+at 0 set 42 0 14 minecraft:stone
+at 0 set 42 0 15 minecraft:stone
+at 0 set 42 0 16 minecraft:stone
+at 0 set 42 0 17 minecraft:stone
+at 0 set 42 0 18 minecraft:stone
+at 0 set 42 0 19 minecraft:stone
+at 0 set 42 0 20 minecraft:stone
+at 0 set 42 0 21 minecraft:stone
+at 0 set 42 0 22 minecraft:stone
+at 0 set 42 0 23 minecraft:stone
+at 0 set 42 0 24 minecraft:stone
+at 0 set 42 0 25 minecraft:stone
+at 0 set 42 0 26 minecraft:stone
+at 0 set 42 0 27 minecraft:stone
+at 0 set 42 0 28 minecraft:stone
+at 0 set 42 0 29 minecraft:stone
+at 0 set 42 0 30 minecraft:stone
+at 0 set 42 0 31 minecraft:stone
+at 0 set 42 0 32 minecraft:stone
+at 0 set 42 0 33 minecraft:stone
+at 0 set 42 0 34 minecraft:stone
+at 0 set 42 0 35 minecraft:stone
+at 0 set 42 0 36 minecraft:stone
+at 0 set 42 0 37 minecraft:stone
+at 0 set 42 0 38 minecraft:stone
+at 0 set 42 0 39 minecraft:stone
+at 0 set 42 0 40 minecraft:stone
+at 0 set 42 0 41 minecraft:stone
+at 0 set 42 0 42 minecraft:stone
+at 0 set 42 0 43 minecraft:stone
+at 0 set 42 0 44 minecraft:stone
+at 0 set 42 0 45 minecraft:stone
+at 0 set 42 0 46 minecraft:stone
+at 0 set 42 0 47 minecraft:stone
+at 0 set 43 0 0 minecraft:stone
+at 0 set 43 0 1 minecraft:stone
+at 0 set 43 0 2 minecraft:stone
+at 0 set 43 0 3 minecraft:stone
+at 0 set 43 0 4 minecraft:stone
+at 0 set 43 0 5 minecraft:stone
+at 0 set 43 0 6 minecraft:stone
+at 0 set 43 0 7 minecraft:stone
+at 0 set 43 0 8 minecraft:stone
+at 0 set 43 0 9 minecraft:stone
+at 0 set 43 0 10 minecraft:stone
+at 0 set 43 0 11 minecraft:stone
+at 0 set 43 0 12 minecraft:stone
+at 0 set 43 0 13 minecraft:stone
+at 0 set 43 0 14 minecraft:stone
+at 0 set 43 0 15 minecraft:stone
+at 0 set 43 0 16 minecraft:stone
+at 0 set 43 0 17 minecraft:stone
+at 0 set 43 0 18 minecraft:stone
+at 0 set 43 0 19 minecraft:stone
+at 0 set 43 0 20 minecraft:stone
+at 0 set 43 0 21 minecraft:stone
+at 0 set 43 0 22 minecraft:stone
+at 0 set 43 0 23 minecraft:stone
+at 0 set 43 0 24 minecraft:stone
+at 0 set 43 0 25 minecraft:stone
+at 0 set 43 0 26 minecraft:stone
+at 0 set 43 0 27 minecraft:stone
+at 0 set 43 0 28 minecraft:stone
+at 0 set 43 0 29 minecraft:stone
+at 0 set 43 0 30 minecraft:stone
+at 0 set 43 0 31 minecraft:stone
+at 0 set 43 0 32 minecraft:stone
+at 0 set 43 0 33 minecraft:stone
+at 0 set 43 0 34 minecraft:stone
+at 0 set 43 0 35 minecraft:stone
+at 0 set 43 0 36 minecraft:stone
+at 0 set 43 0 37 minecraft:stone
+at 0 set 43 0 38 minecraft:stone
+at 0 set 43 0 39 minecraft:stone
+at 0 set 43 0 40 minecraft:stone
+at 0 set 43 0 41 minecraft:stone
+at 0 set 43 0 42 minecraft:stone
+at 0 set 43 0 43 minecraft:stone
+at 0 set 43 0 44 minecraft:stone
+at 0 set 43 0 45 minecraft:stone
+at 0 set 43 0 46 minecraft:stone
+at 0 set 43 0 47 minecraft:stone
+at 0 set 44 0 0 minecraft:stone
+at 0 set 44 0 1 minecraft:stone
+at 0 set 44 0 2 minecraft:stone
+at 0 set 44 0 3 minecraft:stone
+at 0 set 44 0 4 minecraft:stone
+at 0 set 44 0 5 minecraft:stone
+at 0 set 44 0 6 minecraft:stone
+at 0 set 44 0 7 minecraft:stone
+at 0 set 44 0 8 minecraft:stone
+at 0 set 44 0 9 minecraft:stone
+at 0 set 44 0 10 minecraft:stone
+at 0 set 44 0 11 minecraft:stone
+at 0 set 44 0 12 minecraft:stone
+at 0 set 44 0 13 minecraft:stone
+at 0 set 44 0 14 minecraft:stone
+at 0 set 44 0 15 minecraft:stone
+at 0 set 44 0 16 minecraft:stone
+at 0 set 44 0 17 minecraft:stone
+at 0 set 44 0 18 minecraft:stone
+at 0 set 44 0 19 minecraft:stone
+at 0 set 44 0 20 minecraft:stone
+at 0 set 44 0 21 minecraft:stone
+at 0 set 44 0 22 minecraft:stone
+at 0 set 44 0 23 minecraft:stone
+at 0 set 44 0 24 minecraft:stone
+at 0 set 44 0 25 minecraft:stone
+at 0 set 44 0 26 minecraft:stone
+at 0 set 44 0 27 minecraft:stone
+at 0 set 44 0 28 minecraft:stone
+at 0 set 44 0 29 minecraft:stone
+at 0 set 44 0 30 minecraft:stone
+at 0 set 44 0 31 minecraft:stone
+at 0 set 44 0 32 minecraft:stone
+at 0 set 44 0 33 minecraft:stone
+at 0 set 44 0 34 minecraft:stone
+at 0 set 44 0 35 minecraft:stone
+at 0 set 44 0 36 minecraft:stone
+at 0 set 44 0 37 minecraft:stone
+at 0 set 44 0 38 minecraft:stone
+at 0 set 44 0 39 minecraft:stone
+at 0 set 44 0 40 minecraft:stone
+at 0 set 44 0 41 minecraft:stone
+at 0 set 44 0 42 minecraft:stone
+at 0 set 44 0 43 minecraft:stone
+at 0 set 44 0 44 minecraft:stone
+at 0 set 44 0 45 minecraft:stone
+at 0 set 44 0 46 minecraft:stone
+at 0 set 44 0 47 minecraft:stone
+at 0 set 45 0 0 minecraft:stone
+at 0 set 45 0 1 minecraft:stone
+at 0 set 45 0 2 minecraft:stone
+at 0 set 45 0 3 minecraft:stone
+at 0 set 45 0 4 minecraft:stone
+at 0 set 45 0 5 minecraft:stone
+at 0 set 45 0 6 minecraft:stone
+at 0 set 45 0 7 minecraft:stone
+at 0 set 45 0 8 minecraft:stone
+at 0 set 45 0 9 minecraft:stone
+at 0 set 45 0 10 minecraft:stone
+at 0 set 45 0 11 minecraft:stone
+at 0 set 45 0 12 minecraft:stone
+at 0 set 45 0 13 minecraft:stone
+at 0 set 45 0 14 minecraft:stone
+at 0 set 45 0 15 minecraft:stone
+at 0 set 45 0 16 minecraft:stone
+at 0 set 45 0 17 minecraft:stone
+at 0 set 45 0 18 minecraft:stone
+at 0 set 45 0 19 minecraft:stone
+at 0 set 45 0 20 minecraft:stone
+at 0 set 45 0 21 minecraft:stone
+at 0 set 45 0 22 minecraft:stone
+at 0 set 45 0 23 minecraft:stone
+at 0 set 45 0 24 minecraft:stone
+at 0 set 45 0 25 minecraft:stone
+at 0 set 45 0 26 minecraft:stone
+at 0 set 45 0 27 minecraft:stone
+at 0 set 45 0 28 minecraft:stone
+at 0 set 45 0 29 minecraft:stone
+at 0 set 45 0 30 minecraft:stone
+at 0 set 45 0 31 minecraft:stone
+at 0 set 45 0 32 minecraft:stone
+at 0 set 45 0 33 minecraft:stone
+at 0 set 45 0 34 minecraft:stone
+at 0 set 45 0 35 minecraft:stone
+at 0 set 45 0 36 minecraft:stone
+at 0 set 45 0 37 minecraft:stone
+at 0 set 45 0 38 minecraft:stone
+at 0 set 45 0 39 minecraft:stone
+at 0 set 45 0 40 minecraft:stone
+at 0 set 45 0 41 minecraft:stone
+at 0 set 45 0 42 minecraft:stone
+at 0 set 45 0 43 minecraft:stone
+at 0 set 45 0 44 minecraft:stone
+at 0 set 45 0 45 minecraft:stone
+at 0 set 45 0 46 minecraft:stone
+at 0 set 45 0 47 minecraft:stone
+at 0 set 46 0 0 minecraft:stone
+at 0 set 46 0 1 minecraft:stone
+at 0 set 46 0 2 minecraft:stone
+at 0 set 46 0 3 minecraft:stone
+at 0 set 46 0 4 minecraft:stone
+at 0 set 46 0 5 minecraft:stone
+at 0 set 46 0 6 minecraft:stone
+at 0 set 46 0 7 minecraft:stone
+at 0 set 46 0 8 minecraft:stone
+at 0 set 46 0 9 minecraft:stone
+at 0 set 46 0 10 minecraft:stone
+at 0 set 46 0 11 minecraft:stone
+at 0 set 46 0 12 minecraft:stone
+at 0 set 46 0 13 minecraft:stone
+at 0 set 46 0 14 minecraft:stone
+at 0 set 46 0 15 minecraft:stone
+at 0 set 46 0 16 minecraft:stone
+at 0 set 46 0 17 minecraft:stone
+at 0 set 46 0 18 minecraft:stone
+at 0 set 46 0 19 minecraft:stone
+at 0 set 46 0 20 minecraft:stone
+at 0 set 46 0 21 minecraft:stone
+at 0 set 46 0 22 minecraft:stone
+at 0 set 46 0 23 minecraft:stone
+at 0 set 46 0 24 minecraft:stone
+at 0 set 46 0 25 minecraft:stone
+at 0 set 46 0 26 minecraft:stone
+at 0 set 46 0 27 minecraft:stone
+at 0 set 46 0 28 minecraft:stone
+at 0 set 46 0 29 minecraft:stone
+at 0 set 46 0 30 minecraft:stone
+at 0 set 46 0 31 minecraft:stone
+at 0 set 46 0 32 minecraft:stone
+at 0 set 46 0 33 minecraft:stone
+at 0 set 46 0 34 minecraft:stone
+at 0 set 46 0 35 minecraft:stone
+at 0 set 46 0 36 minecraft:stone
+at 0 set 46 0 37 minecraft:stone
+at 0 set 46 0 38 minecraft:stone
+at 0 set 46 0 39 minecraft:stone
+at 0 set 46 0 40 minecraft:stone
+at 0 set 46 0 41 minecraft:stone
+at 0 set 46 0 42 minecraft:stone
+at 0 set 46 0 43 minecraft:stone
+at 0 set 46 0 44 minecraft:stone
+at 0 set 46 0 45 minecraft:stone
+at 0 set 46 0 46 minecraft:stone
+at 0 set 46 0 47 minecraft:stone
+at 0 set 47 0 0 minecraft:stone
+at 0 set 47 0 1 minecraft:stone
+at 0 set 47 0 2 minecraft:stone
+at 0 set 47 0 3 minecraft:stone
+at 0 set 47 0 4 minecraft:stone
+at 0 set 47 0 5 minecraft:stone
+at 0 set 47 0 6 minecraft:stone
+at 0 set 47 0 7 minecraft:stone
+at 0 set 47 0 8 minecraft:stone
+at 0 set 47 0 9 minecraft:stone
+at 0 set 47 0 10 minecraft:stone
+at 0 set 47 0 11 minecraft:stone
+at 0 set 47 0 12 minecraft:stone
+at 0 set 47 0 13 minecraft:stone
+at 0 set 47 0 14 minecraft:stone
+at 0 set 47 0 15 minecraft:stone
+at 0 set 47 0 16 minecraft:stone
+at 0 set 47 0 17 minecraft:stone
+at 0 set 47 0 18 minecraft:stone
+at 0 set 47 0 19 minecraft:stone
+at 0 set 47 0 20 minecraft:stone
+at 0 set 47 0 21 minecraft:stone
+at 0 set 47 0 22 minecraft:stone
+at 0 set 47 0 23 minecraft:stone
+at 0 set 47 0 24 minecraft:stone
+at 0 set 47 0 25 minecraft:stone
+at 0 set 47 0 26 minecraft:stone
+at 0 set 47 0 27 minecraft:stone
+at 0 set 47 0 28 minecraft:stone
+at 0 set 47 0 29 minecraft:stone
+at 0 set 47 0 30 minecraft:stone
+at 0 set 47 0 31 minecraft:stone
+at 0 set 47 0 32 minecraft:stone
+at 0 set 47 0 33 minecraft:stone
+at 0 set 47 0 34 minecraft:stone
+at 0 set 47 0 35 minecraft:stone
+at 0 set 47 0 36 minecraft:stone
+at 0 set 47 0 37 minecraft:stone
+at 0 set 47 0 38 minecraft:stone
+at 0 set 47 0 39 minecraft:stone
+at 0 set 47 0 40 minecraft:stone
+at 0 set 47 0 41 minecraft:stone
+at 0 set 47 0 42 minecraft:stone
+at 0 set 47 0 43 minecraft:stone
+at 0 set 47 0 44 minecraft:stone
+at 0 set 47 0 45 minecraft:stone
+at 0 set 47 0 46 minecraft:stone
+at 0 set 47 0 47 minecraft:stone
+at 0 set 4 8 4 minecraft:dragon_egg
+at 0 set 24 1 24 minecraft:dragon_egg
+at 0 set 40 1 40 minecraft:torch
+at 0 set 40 6 40 minecraft:dragon_egg
+at 0 set 8 5 8 minecraft:stone
+at 0 set 8 6 8 minecraft:dragon_egg
+
+change 4 block_ticks 4 8 4 minecraft:dragon_egg minecraft:air
+entity-added 4 block_ticks e1 minecraft:falling_block 4.5 8.0 4.5 0 0 0 block=minecraft:dragon_egg
+change 4 block_ticks 40 6 40 minecraft:dragon_egg minecraft:air
+entity-added 4 block_ticks e2 minecraft:falling_block 40.5 6.0 40.5 0 0 0 block=minecraft:dragon_egg
+entity-order 4 entities e1 e2
+entity 4 e1 4.5 7.96 4.5 0 -0.0392 0 time=1 on-ground=false
+entity 4 e2 40.5 5.96 40.5 0 -0.0392 0 time=1 on-ground=false
+
+at 5 set 8 5 8 minecraft:air
+change 5 commands 8 5 8 minecraft:stone minecraft:air
+entity-order 5 entities e1 e2
+entity 5 e1 4.5 7.8808 4.5 0 -0.07761599999999999 0 time=2 on-ground=false
+entity 5 e2 40.5 5.8808 40.5 0 -0.07761599999999999 0 time=2 on-ground=false
+
+entity-order 6 entities e1 e2
+entity 6 e1 4.5 7.763184 4.5 0 -0.11526368 0 time=3 on-ground=false
+entity 6 e2 40.5 5.763184 40.5 0 -0.11526368 0 time=3 on-ground=false
+
+entity-order 7 entities e1 e2
+entity 7 e1 4.5 7.60792032 4.5 0 -0.15215840639999997 0 time=4 on-ground=false
+entity 7 e2 40.5 5.60792032 40.5 0 -0.15215840639999997 0 time=4 on-ground=false
+
+entity-order 8 entities e1 e2
+entity 8 e1 4.5 7.4157619136 4.5 0 -0.18831523827199997 0 time=5 on-ground=false
+entity 8 e2 40.5 5.4157619136 40.5 0 -0.18831523827199997 0 time=5 on-ground=false
+
+change 9 block_ticks 8 6 8 minecraft:dragon_egg minecraft:air
+entity-added 9 block_ticks e3 minecraft:falling_block 8.5 6.0 8.5 0 0 0 block=minecraft:dragon_egg
+entity-order 9 entities e1 e2 e3
+entity 9 e1 4.5 7.187446675328 4.5 0 -0.22374893350655997 0 time=6 on-ground=false
+entity 9 e2 40.5 5.187446675328 40.5 0 -0.22374893350655997 0 time=6 on-ground=false
+entity 9 e3 8.5 5.96 8.5 0 -0.0392 0 time=1 on-ground=false
+
+entity-order 10 entities e1 e2 e3
+entity 10 e1 4.5 6.9236977418214405 4.5 0 -0.25847395483642877 0 time=7 on-ground=false
+entity 10 e2 40.5 4.9236977418214405 40.5 0 -0.25847395483642877 0 time=7 on-ground=false
+entity 10 e3 8.5 5.8808 8.5 0 -0.07761599999999999 0 time=2 on-ground=false
+
+entity-order 11 entities e1 e2 e3
+entity 11 e1 4.5 6.6252237869850115 4.5 0 -0.2925044757397002 0 time=8 on-ground=false
+entity 11 e2 40.5 4.6252237869850115 40.5 0 -0.2925044757397002 0 time=8 on-ground=false
+entity 11 e3 8.5 5.763184 8.5 0 -0.11526368 0 time=3 on-ground=false
+
+at 12 use 24 1 24
+change 12 commands 24 1 24 minecraft:dragon_egg minecraft:air
+draws 12 commands level 6
+entity-order 12 entities e1 e2 e3
+entity 12 e1 4.5 6.292719311245311 4.5 0 -0.32585438622490615 0 time=9 on-ground=false
+entity 12 e2 40.5 4.292719311245311 40.5 0 -0.32585438622490615 0 time=9 on-ground=false
+entity 12 e3 8.5 5.60792032 8.5 0 -0.15215840639999997 0 time=4 on-ground=false
+
+entity-order 13 entities e1 e2 e3
+entity 13 e1 4.5 5.926864925020405 4.5 0 -0.358537298500408 0 time=10 on-ground=false
+entity 13 e2 40.5 3.9268649250204053 40.5 0 -0.358537298500408 0 time=10 on-ground=false
+entity 13 e3 8.5 5.4157619136 8.5 0 -0.18831523827199997 0 time=5 on-ground=false
+
+entity-order 14 entities e1 e2 e3
+entity 14 e1 4.5 5.528327626519998 4.5 0 -0.3905665525303998 0 time=11 on-ground=false
+entity 14 e2 40.5 3.528327626519997 40.5 0 -0.3905665525303998 0 time=11 on-ground=false
+entity 14 e3 8.5 5.187446675328 8.5 0 -0.22374893350655997 0 time=6 on-ground=false
+
+entity-order 15 entities e1 e2 e3
+entity 15 e1 4.5 5.097761073989598 4.5 0 -0.42195522147979175 0 time=12 on-ground=false
+entity 15 e2 40.5 3.0977610739895973 40.5 0 -0.42195522147979175 0 time=12 on-ground=false
+entity 15 e3 8.5 4.9236977418214405 8.5 0 -0.25847395483642877 0 time=7 on-ground=false
+
+entity-order 16 entities e1 e2 e3
+entity 16 e1 4.5 4.635805852509806 4.5 0 -0.4527161170501959 0 time=13 on-ground=false
+entity 16 e2 40.5 2.6358058525098054 40.5 0 -0.4527161170501959 0 time=13 on-ground=false
+entity 16 e3 8.5 4.6252237869850115 8.5 0 -0.2925044757397002 0 time=8 on-ground=false
+
+entity-order 17 entities e1 e2 e3
+entity 17 e1 4.5 4.14308973545961 4.5 0 -0.48286179470919194 0 time=14 on-ground=false
+entity 17 e2 40.5 2.1430897354596095 40.5 0 -0.48286179470919194 0 time=14 on-ground=false
+entity 17 e3 8.5 4.292719311245311 8.5 0 -0.32585438622490615 0 time=9 on-ground=false
+
+entity-order 18 entities e1 e2 e3
+entity 18 e1 4.5 3.6202279407504183 4.5 0 -0.512404558815008 0 time=15 on-ground=false
+entity 18 e2 40.5 1.6202279407504174 40.5 0 -0.512404558815008 0 time=15 on-ground=false
+entity 18 e3 8.5 3.9268649250204053 8.5 0 -0.358537298500408 0 time=10 on-ground=false
+
+entity-order 19 entities e1 e2 e3
+entity 19 e1 4.5 3.06782338193541 4.5 0 -0.5413564676387079 0 time=16 on-ground=false
+entity 19 e2 40.5 1.0678233819354093 40.5 0 -0.5413564676387079 0 time=16 on-ground=false
+entity 19 e3 8.5 3.528327626519997 8.5 0 -0.3905665525303998 0 time=11 on-ground=false
+
+at 20 set 24 1 24 minecraft:dragon_egg
+change 20 commands 24 1 24 minecraft:air minecraft:dragon_egg
+entity-removed 20 entities e2 discarded
+entity-added 20 entities e4 minecraft:item 40.5 1.0 40.5 0.010087401023526787 0.2 0.019509055559440353 item=minecraft:dragon_egg count=1
+draws 20 entities level 4
+entity-order 20 entities e1 e2 e3
+entity 20 e1 4.5 2.4864669142967024 4.5 0 -0.5697293382859338 0 time=17 on-ground=false
+entity 20 e3 8.5 3.0977610739895973 8.5 0 -0.42195522147979175 0 time=12 on-ground=false
+entity 20 e4 40.5 1.0 40.5 0.010087401023526787 0.2 0.019509055559440353 item=minecraft:dragon_egg count=1 age=0 pickup-delay=10 on-ground=false
+
+at 21 use 24 1 24
+change 21 commands 38 7 23 minecraft:air minecraft:dragon_egg
+change 21 commands 24 1 24 minecraft:dragon_egg minecraft:air
+draws 21 commands level 12
+entity-order 21 entities e1 e3 e4
+entity 21 e1 4.5 1.8767375760107687 4.5 0 -0.5975347515202151 0 time=18 on-ground=false
+entity 21 e3 8.5 2.6358058525098054 8.5 0 -0.4527161170501959 0 time=13 on-ground=false
+entity 21 e4 40.510087401023526 1.16 40.51950905555944 0.009885653195458158 0.1568 0.01911887482035725 item=minecraft:dragon_egg count=1 age=1 pickup-delay=9 on-ground=false
+
+at 22 set 24 1 24 minecraft:dragon_egg
+change 22 commands 24 1 24 minecraft:air minecraft:dragon_egg
+entity-order 22 entities e1 e3 e4
+entity 22 e1 4.5 1.2392028244905537 4.5 0 -0.6247840564898108 0 time=19 on-ground=false
+entity 22 e3 8.5 2.1430897354596095 8.5 0 -0.48286179470919194 0 time=14 on-ground=false
+entity 22 e4 40.51997305421899 1.2768 40.538627930379796 0.009687940320102865 0.11446399999999998 0.018736497688613702 item=minecraft:dragon_egg count=1 age=2 pickup-delay=8 on-ground=false
+
+at 23 use 24 1 24
+change 23 commands 24 1 24 minecraft:dragon_egg minecraft:air
+change 23 entities 4 1 4 minecraft:air minecraft:dragon_egg
+entity-removed 23 entities e1 discarded
+draws 23 commands level 6
+entity-order 23 entities e1 e3 e4
+entity 23 e3 8.5 1.6202279407504174 8.5 0 -0.512404558815008 0 time=15 on-ground=false
+entity 23 e4 40.52966099453909 1.351264 40.55736442806841 0.009494181698483605 0.07297471999999998 0.01836176809221176 item=minecraft:dragon_egg count=1 age=3 pickup-delay=7 on-ground=false
+
+entity-order 24 entities e3 e4
+entity 24 e3 8.5 1.0678233819354093 8.5 0 -0.5413564676387079 0 time=16 on-ground=false
+entity 24 e4 40.53915517623758 1.38423872 40.57572619616062 0.009304298245601078 0.032315225599999976 0.017994533080590458 item=minecraft:dragon_egg count=1 age=4 pickup-delay=6 on-ground=false
+
+change 25 block_ticks 38 7 23 minecraft:dragon_egg minecraft:air
+entity-added 25 block_ticks e5 minecraft:falling_block 38.5 7.0 23.5 0 0 0 block=minecraft:dragon_egg
+change 25 entities 8 1 8 minecraft:air minecraft:dragon_egg
+entity-removed 25 entities e3 discarded
+entity-order 25 entities e3 e4 e5
+entity 25 e4 40.54845947448318 1.3765539456 40.59372072924121 0.009118212458154463 -0.007531078912000024 0.01763464276219713 item=minecraft:dragon_egg count=1 age=5 pickup-delay=5 on-ground=false
+entity 25 e5 38.5 6.96 23.5 0 -0.0392 0 time=1 on-ground=false
+
+entity-order 26 entities e4 e5
+entity 26 e4 40.557577686941336 1.329022866688 40.61135537200341 0.008935848382907475 -0.04658045733376002 0.017281950243307306 item=minecraft:dragon_egg count=1 age=6 pickup-delay=4 on-ground=false
+entity 26 e5 38.5 6.8808 23.5 0 -0.07761599999999999 0 time=2 on-ground=false
+
+entity-order 27 entities e4 e5
+entity 27 e4 40.56651353532424 1.2424424093542399 40.62863732224672 0.008757131585687108 -0.08484884818708481 0.016936311568068203 item=minecraft:dragon_egg count=1 age=7 pickup-delay=3 on-ground=false
+entity 27 e5 38.5 6.763184 23.5 0 -0.11526368 0 time=3 on-ground=false
+
+entity-order 28 entities e4 e5
+entity 28 e4 40.57527066690993 1.117593561167155 40.645573633814784 0.008581989121002396 -0.12235187122334311 0.016597585659741346 item=minecraft:dragon_egg count=1 age=8 pickup-delay=2 on-ground=false
+entity 28 e5 38.5 6.60792032 23.5 0 -0.15215840639999997 0 time=4 on-ground=false
+
+entity-order 29 entities e4 e5
+entity 29 e4 40.583852656030935 1.0 40.66217121947452 0.005046210110583611 0 0.009759381349306763 item=minecraft:dragon_egg count=1 age=9 pickup-delay=1 on-ground=true
+entity 29 e5 38.5 6.4157619136 23.5 0 -0.18831523827199997 0 time=5 on-ground=false
+
+entity-order 30 entities e4 e5
+entity 30 e4 40.58889886614152 1.0 40.67193060082383 0.0029671718433945038 0 0.0057385168104431995 item=minecraft:dragon_egg count=1 age=10 pickup-delay=0 on-ground=true
+entity 30 e5 38.5 6.187446675328 23.5 0 -0.22374893350655997 0 time=6 on-ground=false
+
+entity-order 31 entities e4 e5
+entity 31 e4 40.591866037984914 1.0 40.677669117634274 0.0017446972193583341 0 0.0033742482238465193 item=minecraft:dragon_egg count=1 age=11 pickup-delay=0 on-ground=true
+entity 31 e5 38.5 5.9236977418214405 23.5 0 -0.25847395483642877 0 time=7 on-ground=false
+
+entity-order 32 entities e4 e5
+entity 32 e4 40.59361073520427 1.0 40.68104336585812 0.001025882068142822 0 0.0019840581551336532 item=minecraft:dragon_egg count=1 age=12 pickup-delay=0 on-ground=true
+entity 32 e5 38.5 5.6252237869850115 23.5 0 -0.2925044757397002 0 time=8 on-ground=false
+
+entity-order 33 entities e4 e5
+entity 33 e4 40.59361073520427 1.0 40.68104336585812 0.001025882068142822 -0.04 0.0019840581551336532 item=minecraft:dragon_egg count=1 age=13 pickup-delay=0 on-ground=true
+entity 33 e5 38.5 5.292719311245311 23.5 0 -0.32585438622490615 0 time=9 on-ground=false
+
+entity-order 34 entities e4 e5
+entity 34 e4 40.59361073520427 1.0 40.68104336585812 0.001025882068142822 -0.08 0.0019840581551336532 item=minecraft:dragon_egg count=1 age=14 pickup-delay=0 on-ground=true
+entity 34 e5 38.5 4.926864925020405 23.5 0 -0.358537298500408 0 time=10 on-ground=false
+
+entity-order 35 entities e4 e5
+entity 35 e4 40.594636617272414 1.0 40.683027424013254 6.032187167261369E-4 0 0.001166626312531597 item=minecraft:dragon_egg count=1 age=15 pickup-delay=0 on-ground=true
+entity 35 e5 38.5 4.528327626519998 23.5 0 -0.3905665525303998 0 time=11 on-ground=false
+
+entity-order 36 entities e4 e5
+entity 36 e4 40.594636617272414 1.0 40.683027424013254 6.032187167261369E-4 -0.04 0.001166626312531597 item=minecraft:dragon_egg count=1 age=16 pickup-delay=0 on-ground=true
+entity 36 e5 38.5 4.097761073989598 23.5 0 -0.42195522147979175 0 time=12 on-ground=false
+
+entity-order 37 entities e4 e5
+entity 37 e4 40.594636617272414 1.0 40.683027424013254 6.032187167261369E-4 -0.08 0.001166626312531597 item=minecraft:dragon_egg count=1 age=17 pickup-delay=0 on-ground=true
+entity 37 e5 38.5 3.6358058525098063 23.5 0 -0.4527161170501959 0 time=13 on-ground=false
+
+entity-order 38 entities e4 e5
+entity 38 e4 40.594636617272414 1.0 40.683027424013254 6.032187167261369E-4 -0.12 0.001166626312531597 item=minecraft:dragon_egg count=1 age=18 pickup-delay=0 on-ground=true
+entity 38 e5 38.5 3.1430897354596103 23.5 0 -0.48286179470919194 0 time=14 on-ground=false
+
+entity-order 39 entities e4 e5
+entity 39 e4 40.59523983598914 1.0 40.684194050325786 3.546926411019687E-4 0 6.859763407486352E-4 item=minecraft:dragon_egg count=1 age=19 pickup-delay=0 on-ground=true
+entity 39 e5 38.5 2.6202279407504183 23.5 0 -0.512404558815008 0 time=15 on-ground=false
+
+entity-order 40 entities e4 e5
+entity 40 e4 40.59523983598914 1.0 40.684194050325786 3.546926411019687E-4 -0.04 6.859763407486352E-4 item=minecraft:dragon_egg count=1 age=20 pickup-delay=0 on-ground=true
+entity 40 e5 38.5 2.06782338193541 23.5 0 -0.5413564676387079 0 time=16 on-ground=false
+
+entity-order 41 entities e4 e5
+entity 41 e4 40.59523983598914 1.0 40.684194050325786 3.546926411019687E-4 -0.08 6.859763407486352E-4 item=minecraft:dragon_egg count=1 age=21 pickup-delay=0 on-ground=true
+entity 41 e5 38.5 1.4864669142967022 23.5 0 -0.5697293382859338 0 time=17 on-ground=false
+
+change 42 entities 38 1 23 minecraft:air minecraft:dragon_egg
+entity-removed 42 entities e5 discarded
+entity-order 42 entities e4 e5
+entity 42 e4 40.59523983598914 1.0 40.684194050325786 3.546926411019687E-4 -0.12 6.859763407486352E-4 item=minecraft:dragon_egg count=1 age=22 pickup-delay=0 on-ground=true
+
+entity-order 43 entities e4
+entity 43 e4 40.595594528630244 1.0 40.684880026666534 2.0855929394015583E-4 0 4.033541289204746E-4 item=minecraft:dragon_egg count=1 age=23 pickup-delay=0 on-ground=true
+
+entity-order 44 entities e4
+entity 44 e4 40.595594528630244 1.0 40.684880026666534 2.0855929394015583E-4 -0.04 4.033541289204746E-4 item=minecraft:dragon_egg count=1 age=24 pickup-delay=0 on-ground=true
+
+entity-order 45 entities e4
+entity 45 e4 40.595594528630244 1.0 40.684880026666534 2.0855929394015583E-4 -0.08 4.033541289204746E-4 item=minecraft:dragon_egg count=1 age=25 pickup-delay=0 on-ground=true
+
+entity-order 46 entities e4
+entity 46 e4 40.595594528630244 1.0 40.684880026666534 2.0855929394015583E-4 -0.12 4.033541289204746E-4 item=minecraft:dragon_egg count=1 age=26 pickup-delay=0 on-ground=true
+
+entity-order 47 entities e4
+entity 47 e4 40.59580308792418 1.0 40.685283380795454 1.2263287716846543E-4 0 2.3717225165468438E-4 item=minecraft:dragon_egg count=1 age=27 pickup-delay=0 on-ground=true
+
+entity-order 48 entities e4
+entity 48 e4 40.59580308792418 1.0 40.685283380795454 1.2263287716846543E-4 -0.04 2.3717225165468438E-4 item=minecraft:dragon_egg count=1 age=28 pickup-delay=0 on-ground=true
+
+entity-order 49 entities e4
+entity 49 e4 40.59580308792418 1.0 40.685283380795454 1.2263287716846543E-4 -0.08 2.3717225165468438E-4 item=minecraft:dragon_egg count=1 age=29 pickup-delay=0 on-ground=true
+
+entity-order 50 entities e4
+entity 50 e4 40.59580308792418 1.0 40.685283380795454 1.2263287716846543E-4 -0.12 2.3717225165468438E-4 item=minecraft:dragon_egg count=1 age=30 pickup-delay=0 on-ground=true
+
+entity-order 51 entities e4
+entity 51 e4 40.59580308792418 1.0 40.685283380795454 7.210813902607084E-5 0 1.3945729799642967E-4 item=minecraft:dragon_egg count=1 age=31 pickup-delay=0 on-ground=true
+
+entity-order 52 entities e4
+entity 52 e4 40.59580308792418 1.0 40.685283380795454 7.210813902607084E-5 -0.04 1.3945729799642967E-4 item=minecraft:dragon_egg count=1 age=32 pickup-delay=0 on-ground=true
+
+entity-order 53 entities e4
+entity 53 e4 40.59580308792418 1.0 40.685283380795454 7.210813902607084E-5 -0.08 1.3945729799642967E-4 item=minecraft:dragon_egg count=1 age=33 pickup-delay=0 on-ground=true
+
+entity-order 54 entities e4
+entity 54 e4 40.59580308792418 1.0 40.685283380795454 7.210813902607084E-5 -0.12 1.3945729799642967E-4 item=minecraft:dragon_egg count=1 age=34 pickup-delay=0 on-ground=true
+
+entity-order 55 entities e4
+entity 55 e4 40.59580308792418 1.0 40.685283380795454 4.239959001092583E-5 0 8.200089946770494E-5 item=minecraft:dragon_egg count=1 age=35 pickup-delay=0 on-ground=true
+
+entity-order 56 entities e4
+entity 56 e4 40.59580308792418 1.0 40.685283380795454 4.239959001092583E-5 -0.04 8.200089946770494E-5 item=minecraft:dragon_egg count=1 age=36 pickup-delay=0 on-ground=true
+
+entity-order 57 entities e4
+entity 57 e4 40.59580308792418 1.0 40.685283380795454 4.239959001092583E-5 -0.08 8.200089946770494E-5 item=minecraft:dragon_egg count=1 age=37 pickup-delay=0 on-ground=true
+
+entity-order 58 entities e4
+entity 58 e4 40.59580308792418 1.0 40.685283380795454 4.239959001092583E-5 -0.12 8.200089946770494E-5 item=minecraft:dragon_egg count=1 age=38 pickup-delay=0 on-ground=true
+
+entity-order 59 entities e4
+entity 59 e4 40.59580308792418 1.0 40.685283380795454 2.493096143341919E-5 0 4.821653373554391E-5 item=minecraft:dragon_egg count=1 age=39 pickup-delay=0 on-ground=true
+
+entity-order 60 entities e4
+entity 60 e4 40.59580308792418 1.0 40.685283380795454 2.493096143341919E-5 -0.04 4.821653373554391E-5 item=minecraft:dragon_egg count=1 age=40 pickup-delay=0 on-ground=true
+
+entity-order 61 entities e4
+entity 61 e4 40.59580308792418 1.0 40.685283380795454 2.493096143341919E-5 -0.08 4.821653373554391E-5 item=minecraft:dragon_egg count=1 age=41 pickup-delay=0 on-ground=true
+
+entity-order 62 entities e4
+entity 62 e4 40.59580308792418 1.0 40.685283380795454 2.493096143341919E-5 -0.12 4.821653373554391E-5 item=minecraft:dragon_egg count=1 age=42 pickup-delay=0 on-ground=true
+
+entity-order 63 entities e4
+entity 63 e4 40.59580308792418 1.0 40.685283380795454 1.4659406796963575E-5 0 2.8351324687437747E-5 item=minecraft:dragon_egg count=1 age=43 pickup-delay=0 on-ground=true
+
+entity-order 64 entities e4
+entity 64 e4 40.59580308792418 1.0 40.685283380795454 1.4659406796963575E-5 -0.04 2.8351324687437747E-5 item=minecraft:dragon_egg count=1 age=44 pickup-delay=0 on-ground=true
+
+entity-order 65 entities e4
+entity 65 e4 40.59580308792418 1.0 40.685283380795454 1.4659406796963575E-5 -0.08 2.8351324687437747E-5 item=minecraft:dragon_egg count=1 age=45 pickup-delay=0 on-ground=true
+
+entity-order 66 entities e4
+entity 66 e4 40.59580308792418 1.0 40.685283380795454 1.4659406796963575E-5 -0.12 2.8351324687437747E-5 item=minecraft:dragon_egg count=1 age=46 pickup-delay=0 on-ground=true
+
+entity-order 67 entities e4
+entity 67 e4 40.59580308792418 1.0 40.685283380795454 8.619732063393166E-6 0 1.6670580592565068E-5 item=minecraft:dragon_egg count=1 age=47 pickup-delay=0 on-ground=true
+
+entity-order 68 entities e4
+entity 68 e4 40.59580308792418 1.0 40.685283380795454 8.619732063393166E-6 -0.04 1.6670580592565068E-5 item=minecraft:dragon_egg count=1 age=48 pickup-delay=0 on-ground=true
+
+entity-order 69 entities e4
+entity 69 e4 40.59580308792418 1.0 40.685283380795454 8.619732063393166E-6 -0.08 1.6670580592565068E-5 item=minecraft:dragon_egg count=1 age=49 pickup-delay=0 on-ground=true
+
+entity-order 70 entities e4
+entity 70 e4 40.59580308792418 1.0 40.685283380795454 8.619732063393166E-6 -0.12 1.6670580592565068E-5 item=minecraft:dragon_egg count=1 age=50 pickup-delay=0 on-ground=true
+
+entity-order 71 entities e4
+entity 71 e4 40.59580308792418 1.0 40.685283380795454 5.068402962941041E-6 0 9.802302374123141E-6 item=minecraft:dragon_egg count=1 age=51 pickup-delay=0 on-ground=true
+
+entity-order 72 entities e4
+entity 72 e4 40.59580308792418 1.0 40.685283380795454 5.068402962941041E-6 -0.04 9.802302374123141E-6 item=minecraft:dragon_egg count=1 age=52 pickup-delay=0 on-ground=true
+
+entity-order 73 entities e4
+entity 73 e4 40.59580308792418 1.0 40.685283380795454 5.068402962941041E-6 -0.08 9.802302374123141E-6 item=minecraft:dragon_egg count=1 age=53 pickup-delay=0 on-ground=true
+
+entity-order 74 entities e4
+entity 74 e4 40.59580308792418 1.0 40.685283380795454 5.068402962941041E-6 -0.12 9.802302374123141E-6 item=minecraft:dragon_egg count=1 age=54 pickup-delay=0 on-ground=true
+
+entity-order 75 entities e4
+entity 75 e4 40.59580308792418 1.0 40.685283380795454 2.9802212418928872E-6 0 5.763754375573056E-6 item=minecraft:dragon_egg count=1 age=55 pickup-delay=0 on-ground=true
+
+entity-order 76 entities e4
+entity 76 e4 40.59580308792418 1.0 40.685283380795454 2.9802212418928872E-6 -0.04 5.763754375573056E-6 item=minecraft:dragon_egg count=1 age=56 pickup-delay=0 on-ground=true
+
+entity-order 77 entities e4
+entity 77 e4 40.59580308792418 1.0 40.685283380795454 2.9802212418928872E-6 -0.08 5.763754375573056E-6 item=minecraft:dragon_egg count=1 age=57 pickup-delay=0 on-ground=true
+
+entity-order 78 entities e4
+entity 78 e4 40.59580308792418 1.0 40.685283380795454 2.9802212418928872E-6 -0.12 5.763754375573056E-6 item=minecraft:dragon_egg count=1 age=58 pickup-delay=0 on-ground=true
+
+entity-order 79 entities e4
+entity 79 e4 40.59580308792418 1.0 40.685283380795454 1.752370266446966E-6 0 3.3890879136351167E-6 item=minecraft:dragon_egg count=1 age=59 pickup-delay=0 on-ground=true
+
+entity-order 80 entities e4
+entity 80 e4 40.59580308792418 1.0 40.685283380795454 1.752370266446966E-6 -0.04 3.3890879136351167E-6 item=minecraft:dragon_egg count=1 age=60 pickup-delay=0 on-ground=true
+
+entity-order 81 entities e4
+entity 81 e4 40.59580308792418 1.0 40.685283380795454 1.752370266446966E-6 -0.08 3.3890879136351167E-6 item=minecraft:dragon_egg count=1 age=61 pickup-delay=0 on-ground=true
+
+entity-order 82 entities e4
+entity 82 e4 40.59580308792418 1.0 40.685283380795454 1.752370266446966E-6 -0.12 3.3890879136351167E-6 item=minecraft:dragon_egg count=1 age=62 pickup-delay=0 on-ground=true
+
+entity-order 83 entities e4
+entity 83 e4 40.59580308792418 1.0 40.685283380795454 1.030393820284628E-6 0 1.9927838936067866E-6 item=minecraft:dragon_egg count=1 age=63 pickup-delay=0 on-ground=true
+
+entity-order 84 entities e4
+entity 84 e4 40.59580308792418 1.0 40.685283380795454 1.030393820284628E-6 -0.04 1.9927838936067866E-6 item=minecraft:dragon_egg count=1 age=64 pickup-delay=0 on-ground=true
+
+entity-order 85 entities e4
+entity 85 e4 40.59580308792418 1.0 40.685283380795454 1.030393820284628E-6 -0.08 1.9927838936067866E-6 item=minecraft:dragon_egg count=1 age=65 pickup-delay=0 on-ground=true
+
+entity-order 86 entities e4
+entity 86 e4 40.59580308792418 1.0 40.685283380795454 1.030393820284628E-6 -0.12 1.9927838936067866E-6 item=minecraft:dragon_egg count=1 age=66 pickup-delay=0 on-ground=true
+
+entity-order 87 entities e4
+entity 87 e4 40.59580308792418 1.0 40.685283380795454 6.058716272522889E-7 0 1.1717570472697333E-6 item=minecraft:dragon_egg count=1 age=67 pickup-delay=0 on-ground=true
+
+entity-order 88 entities e4
+entity 88 e4 40.59580308792418 1.0 40.685283380795454 6.058716272522889E-7 -0.04 1.1717570472697333E-6 item=minecraft:dragon_egg count=1 age=68 pickup-delay=0 on-ground=true
+
+entity-order 89 entities e4
+entity 89 e4 40.59580308792418 1.0 40.685283380795454 6.058716272522889E-7 -0.08 1.1717570472697333E-6 item=minecraft:dragon_egg count=1 age=69 pickup-delay=0 on-ground=true
+
+entity-order 90 entities e4
+entity 90 e4 40.59580308792418 1.0 40.685283380795454 6.058716272522889E-7 -0.12 1.1717570472697333E-6 item=minecraft:dragon_egg count=1 age=70 pickup-delay=0 on-ground=true

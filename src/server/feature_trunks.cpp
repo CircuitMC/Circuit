@@ -58,7 +58,8 @@ void giant(Growth& g) {
     g.tip(up(g.base, g.height), 0, true);
     if (g.tree.stem.kind != Stem::jungle) return;
     int y = g.height - 3 - g.rng.below(4);
-    while (y > g.height / 2) {
+    // The lowest branch may start at half the height (tree_random_jungle).
+    while (g.view.plan.official ? y >= g.height / 2 : y > g.height / 2) {
         const float angle = circle * g.rng.unit();
         Site end{};
         for (int i = 0; i < 5; ++i) {
@@ -113,7 +114,9 @@ void dark(Growth& g) {
             if (g.rng.below(3)) continue;
             const int n = 2 + g.rng.below(3);
             for (int i = 0; i < n; ++i) g.log(shift(g.base, x, g.height - 2 - i, z));
-            g.tip(shift(center, x, g.height - 1, z));
+            // A branch bears its crown over itself, not beside the leaning
+            // trunk (tree_square_order and tree_square_pick).
+            g.tip(shift(g.view.plan.official ? g.base : center, x, g.height - 1, z));
         }
 }
 
@@ -144,7 +147,10 @@ void upward(Growth& g) {
         i = std::max(0, i - b.length(g.rng) - 1);
         int count = b.count(g.rng);
         auto last = p;
-        for (; count > 0 && y + i < g.height; ++i, --count) {
+        // A branch climbs as many steps as the trunk is high, also past the
+        // trunk's top (place_mangrove_blocked).
+        const int base = g.view.plan.official ? 0 : y;
+        for (; count > 0 && base + i < g.height; ++i, --count) {
             if (!i) continue;
             p = p.relative(dir);
             const auto at = up(p, i);

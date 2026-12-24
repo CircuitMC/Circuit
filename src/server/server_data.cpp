@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "biome_flowers.hpp"
 #include "server_data.hpp"
 #include <circuit/contracts/villager.hpp>
 #include "banner_data.hpp"
@@ -1781,6 +1782,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             for (const auto& name : *keeps)
                 if (const auto id = ctx.id_of("enchantment", name)) game->keeps_ice.push_back(*id);
         }
+        game->flowers = biome_flowers(bundle, *packs);
         out.game = std::move(game);
         out.packs = std::move(*packs);
         out.components = std::move(predicates);

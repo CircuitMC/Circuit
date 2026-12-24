@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "growth.hpp"
 #include <algorithm>
 #include <optional>
 #include <string>
@@ -84,9 +85,19 @@ constexpr std::array<Vine, 3> vines{{{"weeping_vines", "weeping_vines_plant", Di
 bool vine_room(BlockState s, const Vine& v) { return v.head == "kelp" ? water_source(s) : s.is_air(); }
 } // namespace
 
+bool use_bone_meal(RuleContext& ctx, BlockPos pos, Direction face) {
+    return apply_bone_meal(ctx, pos) || (face_sturdy(ctx.block(pos), face) && growth::water_bone_meal(ctx, pos.relative(face)));
+}
+
+bool dispense_bone_meal(RuleContext& ctx, BlockPos front) {
+    return apply_bone_meal(ctx, front) || growth::water_bone_meal(ctx, front);
+}
+
 bool apply_bone_meal(RuleContext& ctx, BlockPos pos) {
     auto s = ctx.block(pos);
     if (s.is_unloaded()) return false;
+    if (growth::live(ctx))
+        if (const auto acted = growth::bone_meal(ctx, pos, s)) return *acted;
     const auto n = s.is(BlockType::wheat) ? std::string_view("wheat") : name_of(s);
     // Crops and stems.
     if (n == "wheat" || n == "carrots" || n == "potatoes" || n == "melon_stem" || n == "pumpkin_stem" || n == "beetroots") {

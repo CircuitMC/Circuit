@@ -22,6 +22,7 @@
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/physics.hpp>
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -168,7 +169,6 @@ bool crosses(Vec3 a, Vec3 b, const physics::Aabb& box) {
 // Whether a block's collision shape stands between `from` and `to`: the
 // cells the segment passes through, each with its block's whole shape.
 bool obstructed(RuleContext& ctx, Vec3 from, Vec3 to) {
-    const auto& release = ctx.bundle().schema.content_release;
     const Vec3 d{to.x - from.x, to.y - from.y, to.z - from.z};
     std::array<std::int32_t, 3> cell{static_cast<std::int32_t>(std::floor(from.x)), static_cast<std::int32_t>(std::floor(from.y)),
                                      static_cast<std::int32_t>(std::floor(from.z))};
@@ -192,7 +192,7 @@ bool obstructed(RuleContext& ctx, Vec3 from, Vec3 to) {
         if (ctx.world().contains_y(p.y)) {
             const auto s = ctx.block(p);
             if (!s.is_unloaded() && !s.is_air())
-                for (const auto& b : physics::collision_boxes(s, release)) {
+                for (const auto& b : physics::collision_boxes(s, p, ctx.bundle())) {
                     const physics::Aabb box{p.x + b.min_x, p.y + b.min_y, p.z + b.min_z, p.x + b.max_x, p.y + b.max_y, p.z + b.max_z};
                     if (crosses(from, to, box)) return true;
                 }

@@ -3,6 +3,7 @@
 #include "command_echo.hpp"
 #include "../server/access.hpp"
 #include "../server/access_command.hpp"
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <numbers>
 #include "player_level.hpp"
 #include "respawn.hpp"
@@ -679,7 +680,7 @@ void Sessions::report_move(Player& p, const server::intent::Move& move, const ru
             if (!within_border(at) || !bundle_.shape(p.dimension).contains_y(at.y)) return {};
             const auto state = engine.block(p.dimension, at);
             if (!state) return {};
-            return gameplay::physics::collision_boxes(*state, bundle_.schema.content_release);
+            return gameplay::physics::collision_boxes(*state, at, bundle_);
         };
         if (gameplay::player::refuses(from, c.motion->position, pose.id(), shapes)) c.withheld.push_back(move);
     } else if (!c.withheld.empty()) c.withheld.push_back(move);

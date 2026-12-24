@@ -3,6 +3,7 @@
 #include "boat.hpp"
 #include "internal.hpp"
 #include "player_section.hpp"
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <set>
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/contracts/game_mode.hpp>
@@ -252,7 +253,7 @@ bool avatar_input(const CommandBody& b) {
 void AvatarPoses::sample(RuleContext& ctx, PlayerKey key, Vec3 feet, bool spectator) {
     const auto pose = spectator ? 0 : player::forced_pose(feet, [&](BlockPos cell) -> std::span<const registry::Box> {
         if (!within_border(cell) || !ctx.world().contains_y(cell.y)) return {};
-        return physics::collision_boxes(ctx.block(cell), ctx.bundle().schema.content_release);
+        return physics::collision_boxes(ctx.block(cell), cell, ctx.bundle());
     });
     const auto* inv = ctx.peek_player(key);
     const bool shell = inv && player::wears_turtle_shell(*inv);

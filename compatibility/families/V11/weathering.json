@@ -10,10 +10,11 @@
   "note": "Copper blocks, cut copper, its stairs and slabs, chiseled copper, grates, bulbs, doors and trapdoors weather in random ticks by their chance and the copper around them, as the official 1.21.8 server does draw for draw",
   "cases": [
     "trace/melt_weather",
-    "trace/eggs_blossoms"
+    "trace/eggs_blossoms",
+    "growth/copper"
   ],
   "deviations": [
-    "waxing with honeycomb and scraping with axes are not modeled",
-    "1.21.4's weathering is not compared (its random ticks run only near players, and the harness has none)"
+    "1.21.4's weathering is not compared (its random ticks run only near players, and the harness has none)",
+    "players' waxing and scraping run under circuit-reference-rules-v15 but are not compared with the official servers here"
   ]
 }

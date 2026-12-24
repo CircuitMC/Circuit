@@ -4,6 +4,7 @@
 #include <circuit/gameplay/rules.hpp>
 #include "catalyst.hpp"
 #include "command_tick.hpp"
+#include "growth.hpp"
 #include "internal.hpp"
 #include "scaffolding.hpp"
 #include "sensor.hpp"
@@ -36,7 +37,8 @@ BlockJob block_job(BlockState s, bool current) {
     if (is_cauldron(s)) return BlockJob::cauldron;
     if (is_growing_plant(s) &&
         registry::game_name(*registry::block_of(s.registry_state())).ends_with("eyeblossom")) return BlockJob::eyeblossom;
-    if (falls(s) || (current && brushable(s))) return BlockJob::falling;
+    if (falls(s) || (current && (brushable(s) || growth::dragon_egg(s)))) return BlockJob::falling;
+    if (current && growth::ticks(s)) return BlockJob::growth;
     return BlockJob::none;
 }
 

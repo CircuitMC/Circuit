@@ -518,15 +518,15 @@ void StrictWorld::random_ticks() {
     auto& lv = active();
     // Selection depends on simulation levels and presences, never on
     // section contents. Even a stone column consumes precipitation draws.
-    if (!lv.random_order) {
+    if (lv.random_order.stale()) {
         std::vector<ChunkPos> selected;
         for (const auto& [pos, levels] : lv.loaded)
             if (gameplay::random_ticks_run(bundle().rules->random_ticks, levels.simulation, pos, lv.players))
                 selected.push_back(pos);
-        lv.random_order = gameplay::random_tick_order(std::move(selected));
+        (void)lv.random_order.of(std::move(selected), bundle().rules->id == contracts::portal_rules);
     }
     std::uint64_t index = 0;
-    for (const auto pos : *lv.random_order) {
+    for (const auto pos : lv.random_order.chunks()) {
 #ifdef CIRCUIT_BENCH_RESOURCES
         if (auto* r = bench::Resources::active) r->request({dimension(), pos}, r->random_columns);
 #endif

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "feature_trees.hpp"
 #include <circuit/gameplay/block_registry.hpp>
+#include <array>
+#include <cstdlib>
 #include <set>
 
 namespace circuit::server::features::trees {
@@ -21,11 +23,41 @@ struct Mangrove {
         }
     }
 
+    // Plans the roots of one side (recorded on the official 1.21.8 server:
+    // every root, carpet and draw). Within width - 3 steps of the trunk's foot,
+    // up and down included, a root goes out or down; from there to `width` it
+    // may fork. The root beside the foot comes last. A cell that two forks
+    // reach is planned twice, and draws twice for its carpet.
+    template <class Valid>
+    bool side(Growth& g, contracts::Direction dir, const Valid& valid, std::vector<Site>& points) const {
+        const auto first = points.size();
+        const auto descend = [&](auto&& self, Site p, int n) -> bool {
+            g.view.consume();
+            if (n >= length || points.size() - first > static_cast<std::size_t>(length)) return false;
+            const int steps = std::abs(p.x - g.base.x) + std::abs(p.y - g.base.y) + std::abs(p.z - g.base.z);
+            const auto down = up(p, -1), out = p.relative(dir);
+            std::array<Site, 2> next{down, up(out, -1)};
+            int count = 1;
+            if (steps > width - 3 && steps <= width) count += g.rng.unit() < skew;
+            else if (steps <= width && g.rng.unit() >= skew && g.rng.below(2)) next[0] = out;
+            for (int i = 0; i < count; ++i) {
+                if (!valid(next[static_cast<std::size_t>(i)])) continue;
+                points.push_back(next[static_cast<std::size_t>(i)]);
+                if (!self(self, next[static_cast<std::size_t>(i)], n + 1)) return false;
+            }
+            return true;
+        };
+        const auto start = g.base.relative(dir);
+        if (!valid(start) || !descend(descend, start, 0)) return false;
+        points.push_back(start);
+        return true;
+    }
+
     bool grow(Growth& g, Site source) const {
         const auto valid = [&](Site p) {
             if (!g.view.inside(p)) return false;
             const auto& m = g.view.at(p);
-            return clear(m) || through.contains(m.name) || mud.contains(m.name);
+            return g.free(m) || through.contains(m.name) || mud.contains(m.name);
         };
         std::vector<Site> points;
         std::set<Site> seen;
@@ -35,9 +67,14 @@ struct Mangrove {
         for (Site p = source; p.y < g.base.y; p = up(p))
             if (!valid(p)) return false;
         add(up(g.base, -1));
+        const bool official = g.view.plan.official;
         // Plan all four supports before committing any block. A root
         // reaching the length limit in open air rejects the whole tree.
         for (const auto dir : sides) {
+            if (official) {
+                if (!side(g, dir, valid, points)) return false;
+                continue;
+            }
             int used{};
             const auto descend = [&](auto&& self, Site p, int distance, int n) -> bool {
                 g.view.consume();
@@ -69,6 +106,10 @@ struct Mangrove {
             g.roots.push_back(p);
             if (buried || !carpet.sample || g.rng.unit() >= cover) continue;
             auto above = up(p);
+            if (official) {
+                if (g.view.at(above).air) set(above, carpet);
+                continue;
+            }
             if (g.view.at(above).air && !seen.contains(above) && above != g.base)
                 set(above, carpet);
         }

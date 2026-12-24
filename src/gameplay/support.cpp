@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "growth.hpp"
 #include <array>
 #include <string>
 #include <string_view>
@@ -434,7 +435,8 @@ void support_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Directio
     }
     // Pale hanging moss is the tip when no moss hangs under it.
     if (need_of(s) == Need::hanging_moss) {
-        if (d == Direction::up) check_support_later(ctx, pos, s);
+        // vine_hosts_more: moss that hangs on nothing goes after any update.
+        if (d == Direction::up || growth::live(ctx)) check_support_later(ctx, pos, s);
         if (d == Direction::down) {
             const auto tip = same_block(ctx.block(pos.relative(d)), s) ? "false" : "true";
             if (value_of(s, "tip") != tip) {
@@ -463,6 +465,10 @@ void support_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Directio
         }
         return;
     }
+    if (growth::live(ctx) && growth::bamboo_stalk(s)) {
+        if (!supported_at(ctx, pos, s)) schedule(ctx, TickList::block, pos, BlockType::other, 1, 0);
+        return;
+    }
     // Sugar cane and cacti look again a tick after any update.
     if (checks_later(s)) {
         check_support_later(ctx, pos, s);
@@ -477,6 +483,9 @@ void support_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Directio
     case Need::wall: case Need::ladder: case Need::wall_sign: side = contracts::opposite(facing_of(s)); break;
     case Need::standing_sign: side = Direction::down; break;
     case Need::bed: side = toward_other_half(s); break;
+    case Need::spore_blossom: case Need::hanging_roots:
+        if (growth::live(ctx)) side = Direction::up; // vine_hosts
+        break;
     default: break;
     }
     if (side && *side != d) return;
@@ -484,7 +493,7 @@ void support_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Directio
     // above is not its upper half.
     const bool lost_top = (need_of(s) == Need::tall_plant || need_of(s) == Need::small_dripleaf) && d == Direction::up
                        && value_of(s, "half") == "lower" && !other_half_of(s, ctx.block(pos.relative(Direction::up)), true);
-    if (lost_top || !supported_at(ctx, pos, s)) destroy_block(ctx, pos);
+    if (lost_top || !supported_at(ctx, pos, s) || detail::growth::too_dark(ctx, pos, s)) destroy_block(ctx, pos);
 }
 
 bool tall_plant(BlockState s) { return need_of(s) == Need::tall_plant; }
@@ -549,7 +558,7 @@ bool block_supported(BlockState s, const std::function<BlockState(contracts::Dir
         release);
 }
 bool block_ticks_scheduled(BlockState s) {
-    return brushable(s) || detail::lightning_rod(s) || detail::falls(s) || detail::checks_later(s) || detail::is_big_dripleaf(s) || detail::is_farmland(s) || detail::is_fire(s)
+    return brushable(s) || detail::growth::ticks(s) || detail::growth::dragon_egg(s) || detail::lightning_rod(s) || detail::falls(s) || detail::checks_later(s) || detail::is_big_dripleaf(s) || detail::is_farmland(s) || detail::is_fire(s)
         || detail::nests::pending(s) || detail::is_dried_ghast(s) || detail::is_frosted_ice(s) || detail::is_leaves(s) || detail::is_bubble_column(s) || detail::is_bubble_base(s);
 }
 bool block_supported_near(BlockState s, const std::function<BlockState(contracts::BlockPos offset)>& near, std::string_view release,
