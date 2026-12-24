@@ -292,7 +292,7 @@ CIRCUIT_TEST("projectiles break pots, chorus flowers and dripstone only while th
 CIRCUIT_TEST("a projectile leaves a note block alone whatever its note") {
     for (auto version : versions) for (int note = 0; note < 25; ++note) {
         Pots m(version);
-        const auto target = blocks::note_block(static_cast<std::uint8_t>(circuit::gameplay::Instrument::bit), static_cast<std::uint8_t>(note));
+        const auto target = blocks::note_block(static_cast<std::uint8_t>(registry::Instrument::bit), static_cast<std::uint8_t>(note));
         const auto below = registry::find_block(m.bundle.schema.content_release, "emerald_block").value();
         m.step({place(pot.relative(Direction::down), BlockState::registered(registry::block(below).default_state)), place(pot, target)});
         const SummonEntity arrow{"minecraft:arrow", {8.5, 66.5, 8.5}, {0, -1, 0}};
