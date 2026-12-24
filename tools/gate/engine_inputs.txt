@@ -294,3 +294,69 @@ fixture xp_ores loot 1.21.8 1.21.4
 # First mismatches in the open directories. These are never passes.
 open chunk_level_rings 1.21.8 1.21.4
 open spawn_chunk_radius 1.21.8 1.21.4
+# Recordings that start from a state: the set of rules, the name and how often each run restores.
+machine c_minecart_ground minecart_improvements 6 1.21.8 1.21.4
+machine c_minecart_meeting minecart_improvements 8 1.21.8 1.21.4
+machine c_minecart_meeting_more minecart_improvements 6 1.21.8 1.21.4
+machine c_minecart_water minecart_improvements 6 1.21.8 1.21.4
+machine arms_draw_back plain 5 1.21.8
+machine bedrock_swap plain 4 1.21.8 1.21.4
+machine boat_kinds plain 2 1.21.8 1.21.4
+machine boats_meet plain 6 1.21.8 1.21.4
+machine boats_over_items plain 6 1.21.8 1.21.4
+machine bodies_between plain 5 1.21.8 1.21.4
+machine c_detector_rails plain 10 1.21.8 1.21.4
+machine c_dust_shape plain 2 1.21.8 1.21.4
+machine c_dust_steps plain 2 1.21.8 1.21.4
+machine c_minecart_ground plain 6 1.21.8 1.21.4
+machine c_minecart_meeting plain 8 1.21.8 1.21.4
+machine c_minecart_meeting_more plain 6 1.21.8 1.21.4
+machine c_minecart_rails plain 11 1.21.8 1.21.4
+machine c_minecart_tracks plain 8 1.21.8 1.21.4
+machine c_minecart_water plain 6 1.21.8 1.21.4
+machine c_quasi_connectivity plain 2 1.21.8 1.21.4
+machine c_rail_power plain 8 1.21.8 1.21.4
+machine carried_machines plain 5 1.21.8 1.21.4
+machine carry_honey_a plain 4 1.21.8 1.21.4
+machine carry_honey_b plain 4 1.21.8 1.21.4
+machine cart_courses plain 14 1.21.8 1.21.4
+machine carts_and_stands plain 6 1.21.8 1.21.4
+machine carts_at_work plain 14 1.21.8 1.21.4
+machine carts_meet plain 6 1.21.8 1.21.4
+machine comparator_blocks plain 3 1.21.8 1.21.4
+machine comparator_containers plain 6 1.21.8 1.21.4
+machine dust_machines plain 6 1.21.8 1.21.4
+machine dust_nets plain 5 1.21.8 1.21.4
+machine egg_falls plain 8 1.21.4
+machine falling_into_blocks plain 6 1.21.8 1.21.4
+machine floor_edges_a plain 6 1.21.8 1.21.4
+machine floor_reach plain 2 1.21.8 1.21.4
+machine front_draws plain 9 1.21.8 1.21.4
+machine full_carts_meet plain 8 1.21.8 1.21.4
+machine hanging_moves plain 5 1.21.8 1.21.4
+machine headless_pistons plain 4 1.21.8 1.21.4
+machine hollow_blocks_move plain 5 1.21.8 1.21.4
+machine honey_slides plain 6 1.21.8 1.21.4
+machine items_against_shapes plain 6 1.21.8 1.21.4
+machine items_into_shapes plain 6 1.21.8 1.21.4
+machine items_on_shapes plain 6 1.21.8 1.21.4
+machine lift_kinds_a plain 5 1.21.8 1.21.4
+machine lift_kinds_b plain 5 1.21.8 1.21.4
+machine long_sorter plain 232 1.21.8 1.21.4
+machine low_floors plain 4 1.21.8 1.21.4
+machine offset_shapes plain 4 1.21.8 1.21.4
+machine own_kinds_in_carts plain 5 1.21.8
+machine own_kinds_stop_carts plain 5 1.21.8
+machine push_head_a plain 4 1.21.8 1.21.4
+machine push_head_b plain 4 1.21.8 1.21.4
+machine push_over_edges plain 6 1.21.8 1.21.4
+machine push_slime_a plain 5 1.21.8 1.21.4
+machine push_slime_b plain 5 1.21.8 1.21.4
+machine sensor_breaks plain 5 1.21.8 1.21.4
+machine sensor_hears plain 6 1.21.8 1.21.4
+machine tnt_carts plain 11 1.21.4
+machine wire_draws plain 20 1.21.8 1.21.4
+machine wire_watchers plain 6 1.21.8 1.21.4
+machine c_dust_shape redstone_experiments 2 1.21.8 1.21.4
+machine c_dust_steps redstone_experiments 2 1.21.8 1.21.4
+machine c_quasi_connectivity redstone_experiments 2 1.21.8 1.21.4

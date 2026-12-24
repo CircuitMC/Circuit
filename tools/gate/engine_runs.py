@@ -13,6 +13,8 @@ def expected_rows(catalogue, engine):
 
     for version in VERSIONS:
         yield row("evidence", version, "placement", 7)
+        # The newest rules start from a state.
+        yield row("evidence", version, "placement", 7, restores=1)
         for seed in range(1, 65):
             yield row("simulation", version, "random_machine", seed)
     for line in catalogue.splitlines():
@@ -46,13 +48,18 @@ def expected_rows(catalogue, engine):
             yield row("evidence", "1.21.8", path, result=outcome)
             if dependency == "loot":
                 yield row("content", "1.21.8", path, packs="official")
+        elif kind == "machine":
+            rules, restores, *params = params
         elif kind != "open":
             raise ValueError(f"unknown engine input: {line}")
         if not params or not set(params) <= set(VERSIONS):
             raise ValueError(f"missing or unknown version: {line}")
         for version in params:
             suffix = "" if version == "1.21.8" else "-" + version
-            if kind == "open":
+            if kind == "machine":
+                directory = "machines" + suffix + ("" if rules == "plain" else "-" + rules)
+                yield row("content", version, f"{directory}/{name}.ctrace", restores=int(restores), packs="official", starts=0)
+            elif kind == "open":
                 yield row("evidence", version, f"open{suffix}/{name}.ctrace", result="KNOWN_MISMATCH")
             else:
                 path = f"harness{suffix}/{name}.ctrace"
