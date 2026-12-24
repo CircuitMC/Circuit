@@ -4,7 +4,7 @@
     "java-1.21.4",
     "java-1.21.8"
   ],
-  "location": "tests/fixtures/growth/{1.21.4,1.21.8}/ (attached_support, attached_grounds, bamboo_support), checked by tests/content/growth_trace_cases.cpp with the official jars on the engine and the oracle under circuit-reference-rules-v15; external: circuit-harness 0.38.0",
+  "location": "tests/fixtures/growth/{1.21.4,1.21.8}/ (attached_support, attached_grounds, bamboo_support, sensor_breaks), checked by tests/content/growth_trace_cases.cpp with the official jars on the engine and the oracle under circuit-reference-rules-v15; external: circuit-harness 0.38.0",
   "status": "passing",
-  "description": "Attached blocks, plants and bamboo breaking when their support goes, with their drops, and the grounds they stay on"
+  "description": "Attached blocks, plants and bamboo breaking when their support goes, with their drops, the grounds they stay on, and what sculk sensors hear of them"
 }

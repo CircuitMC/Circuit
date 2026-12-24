@@ -1,0 +1,244 @@
+circuit-trace 2
+title Sculk sensors beside blocks that lose their ground
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms support loot
+area 0 0 0 79 8 7
+ticks 75
+changes ordered
+entities observed
+rng observed
+
+at 0 set 2 0 3 minecraft:stone
+at 0 set 3 0 3 minecraft:stone
+at 0 set 4 0 3 minecraft:stone
+at 0 set 5 0 3 minecraft:stone
+at 0 set 6 0 3 minecraft:stone
+at 0 set 7 0 3 minecraft:stone
+at 0 set 8 0 3 minecraft:stone
+at 0 set 9 0 3 minecraft:stone
+at 0 set 10 0 3 minecraft:stone
+at 0 set 11 0 3 minecraft:stone
+at 0 set 12 0 3 minecraft:stone
+at 0 set 13 0 3 minecraft:stone
+at 0 set 2 1 3 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+at 0 set 7 1 3 minecraft:dirt
+at 0 set 29 0 3 minecraft:stone
+at 0 set 30 0 3 minecraft:stone
+at 0 set 31 0 3 minecraft:stone
+at 0 set 32 0 3 minecraft:stone
+at 0 set 33 0 3 minecraft:stone
+at 0 set 34 0 3 minecraft:stone
+at 0 set 35 0 3 minecraft:stone
+at 0 set 36 0 3 minecraft:stone
+at 0 set 37 0 3 minecraft:stone
+at 0 set 38 0 3 minecraft:stone
+at 0 set 39 0 3 minecraft:stone
+at 0 set 40 0 3 minecraft:stone
+at 0 set 29 1 3 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=true]
+at 0 set 33 1 3 minecraft:dirt
+at 0 set 56 0 3 minecraft:stone
+at 0 set 57 0 3 minecraft:stone
+at 0 set 58 0 3 minecraft:stone
+at 0 set 59 0 3 minecraft:stone
+at 0 set 60 0 3 minecraft:stone
+at 0 set 61 0 3 minecraft:stone
+at 0 set 62 0 3 minecraft:stone
+at 0 set 63 0 3 minecraft:stone
+at 0 set 64 0 3 minecraft:stone
+at 0 set 65 0 3 minecraft:stone
+at 0 set 66 0 3 minecraft:stone
+at 0 set 67 0 3 minecraft:stone
+at 0 set 56 1 3 minecraft:calibrated_sculk_sensor[facing=north,power=0,sculk_sensor_phase=inactive,waterlogged=false]
+at 0 set 63 1 3 minecraft:stone
+
+at 1 set 7 2 3 minecraft:short_grass
+change 1 commands 7 2 3 minecraft:air minecraft:short_grass
+at 1 set 33 2 3 minecraft:short_grass
+change 1 commands 33 2 3 minecraft:air minecraft:short_grass
+at 1 set 63 2 3 minecraft:white_carpet
+change 1 commands 63 2 3 minecraft:air minecraft:white_carpet
+
+at 20 set 7 1 3 minecraft:air
+change 20 commands 7 1 3 minecraft:dirt minecraft:air
+change 20 commands 7 2 3 minecraft:short_grass minecraft:air
+
+at 21 set 33 1 3 minecraft:air
+change 21 commands 33 1 3 minecraft:dirt minecraft:air
+change 21 commands 33 2 3 minecraft:short_grass minecraft:air
+
+at 22 set 63 1 3 minecraft:air
+change 22 commands 63 1 3 minecraft:stone minecraft:air
+entity-added 22 commands e1 minecraft:item 63.61548389368833 2.245268207835743 3.568708712675054 0.010087401023526787 0.2 0.019509055559440353 item=minecraft:white_carpet count=1
+change 22 commands 63 2 3 minecraft:white_carpet minecraft:air
+draws 22 commands level 10
+entity-order 22 entities e1
+entity 22 e1 63.625571294711854 2.4052682078357432 3.5882177682344945 0.009885653195458158 0.1568 0.01911887482035725 item=minecraft:white_carpet count=1 age=1 pickup-delay=9 on-ground=false
+
+entity-order 23 entities e1
+entity 23 e1 63.635456947907315 2.5220682078357433 3.6073366430548517 0.009687940320102865 0.11446399999999998 0.018736497688613702 item=minecraft:white_carpet count=1 age=2 pickup-delay=8 on-ground=false
+
+change 24 block_entities 2 1 3 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false] minecraft:sculk_sensor[power=6,sculk_sensor_phase=active,waterlogged=false]
+change 24 block_entities 29 1 3 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=true] minecraft:sculk_sensor[power=8,sculk_sensor_phase=active,waterlogged=true]
+draws 24 block_entities level 1
+entity-order 24 entities e1
+entity 24 e1 63.64514488822742 2.596532207835743 3.626073140743465 0.009494181698483605 0.07297471999999998 0.01836176809221176 item=minecraft:white_carpet count=1 age=3 pickup-delay=7 on-ground=false
+
+entity-order 25 entities e1
+entity 25 e1 63.654639069925906 2.629506927835743 3.644434908835677 0.009304298245601078 0.032315225599999976 0.017994533080590458 item=minecraft:white_carpet count=1 age=4 pickup-delay=6 on-ground=false
+
+entity-order 26 entities e1
+entity 26 e1 63.66394336817151 2.621822153435743 3.6624294419162675 0.009118212458154463 -0.007531078912000024 0.01763464276219713 item=minecraft:white_carpet count=1 age=5 pickup-delay=5 on-ground=false
+
+entity-order 27 entities e1
+entity 27 e1 63.673061580629664 2.5742910745237433 3.6800640846784645 0.008935848382907475 -0.04658045733376002 0.017281950243307306 item=minecraft:white_carpet count=1 age=6 pickup-delay=4 on-ground=false
+
+entity-order 28 entities e1
+entity 28 e1 63.68199742901257 2.4877106171899834 3.6973460349217717 0.008757131585687108 -0.08484884818708481 0.016936311568068203 item=minecraft:white_carpet count=1 age=7 pickup-delay=3 on-ground=false
+
+entity-order 29 entities e1
+entity 29 e1 63.69075456059826 2.362861769002899 3.71428234648984 0.008581989121002396 -0.12235187122334311 0.016597585659741346 item=minecraft:white_carpet count=1 age=8 pickup-delay=2 on-ground=false
+
+entity-order 30 entities e1
+entity 30 e1 63.69933654971926 2.200509897779556 3.7308799321495814 0.0084103495022708 -0.15910483379887624 0.016265634263120343 item=minecraft:white_carpet count=1 age=9 pickup-delay=1 on-ground=false
+
+entity-order 31 entities e1
+entity 31 e1 63.70774689922153 2.0014050639806795 3.747145566412702 0.008242142672640071 -0.1951227371228987 0.015940321888100288 item=minecraft:white_carpet count=1 age=10 pickup-delay=0 on-ground=false
+
+entity-order 32 entities e1
+entity 32 e1 63.715989041894176 1.7662823268577807 3.763085888300802 0.008077299976393665 -0.23042028238044074 0.015621515754375793 item=minecraft:white_carpet count=1 age=11 pickup-delay=0 on-ground=false
+
+entity-order 33 entities e1
+entity 33 e1 63.72406634187057 1.49586204447734 3.778707404055178 0.007915754130928062 -0.26501187673283194 0.015309085737245045 item=minecraft:white_carpet count=1 age=12 pickup-delay=0 on-ground=false
+
+entity-order 34 entities e1
+entity 34 e1 63.731982096001495 1.1908501677445082 3.794016489792423 0.007757439199290529 -0.29891163919817526 0.015002904314497781 item=minecraft:white_carpet count=1 age=13 pickup-delay=0 on-ground=false
+
+entity-order 35 entities e1
+entity 35 e1 63.73973953520078 1.0 3.809019394106921 0.004561374707863204 0 0.008821708624013535 item=minecraft:white_carpet count=1 age=14 pickup-delay=0 on-ground=true
+
+entity-order 36 entities e1
+entity 36 e1 63.744300909908645 1.0 3.8178411027309345 0.00268208859792765 0 0.005187165192528249 item=minecraft:white_carpet count=1 age=15 pickup-delay=0 on-ground=true
+
+entity-order 37 entities e1
+entity 37 e1 63.746982998506574 1.0 3.823028267923463 0.0015770682541674768 0 0.003050053439912316 item=minecraft:white_carpet count=1 age=16 pickup-delay=0 on-ground=true
+
+entity-order 38 entities e1
+entity 38 e1 63.74856006676074 1.0 3.8260783213633753 9.273162266990647E-4 0 0.0017934316030114147 item=minecraft:white_carpet count=1 age=17 pickup-delay=0 on-ground=true
+
+entity-order 39 entities e1
+entity 39 e1 63.74856006676074 1.0 3.8260783213633753 9.273162266990647E-4 -0.04 0.0017934316030114147 item=minecraft:white_carpet count=1 age=18 pickup-delay=0 on-ground=true
+
+entity-order 40 entities e1
+entity 40 e1 63.74948738298744 1.0 3.8278717529663866 5.452619961292254E-4 0 0.0010545378886123906 item=minecraft:white_carpet count=1 age=19 pickup-delay=0 on-ground=true
+
+entity-order 41 entities e1
+entity 41 e1 63.74948738298744 1.0 3.8278717529663866 5.452619961292254E-4 -0.04 0.0010545378886123906 item=minecraft:white_carpet count=1 age=20 pickup-delay=0 on-ground=true
+
+entity-order 42 entities e1
+entity 42 e1 63.74948738298744 1.0 3.8278717529663866 5.452619961292254E-4 -0.08 0.0010545378886123906 item=minecraft:white_carpet count=1 age=21 pickup-delay=0 on-ground=true
+
+entity-order 43 entities e1
+entity 43 e1 63.74948738298744 1.0 3.8278717529663866 5.452619961292254E-4 -0.12 0.0010545378886123906 item=minecraft:white_carpet count=1 age=22 pickup-delay=0 on-ground=true
+
+entity-order 44 entities e1
+entity 44 e1 63.75003264498357 1.0 3.828926290854999 3.20614085964131E-4 0 6.200683408565991E-4 item=minecraft:white_carpet count=1 age=23 pickup-delay=0 on-ground=true
+
+entity-order 45 entities e1
+entity 45 e1 63.75003264498357 1.0 3.828926290854999 3.20614085964131E-4 -0.04 6.200683408565991E-4 item=minecraft:white_carpet count=1 age=24 pickup-delay=0 on-ground=true
+
+entity-order 46 entities e1
+entity 46 e1 63.75003264498357 1.0 3.828926290854999 3.20614085964131E-4 -0.08 6.200683408565991E-4 item=minecraft:white_carpet count=1 age=25 pickup-delay=0 on-ground=true
+
+entity-order 47 entities e1
+entity 47 e1 63.75003264498357 1.0 3.828926290854999 3.20614085964131E-4 -0.12 6.200683408565991E-4 item=minecraft:white_carpet count=1 age=26 pickup-delay=0 on-ground=true
+
+entity-order 48 entities e1
+entity 48 e1 63.750353259069534 1.0 3.8295463591958554 1.8852110150411702E-4 0 3.6460022108696186E-4 item=minecraft:white_carpet count=1 age=27 pickup-delay=0 on-ground=true
+
+entity-order 49 entities e1
+entity 49 e1 63.750353259069534 1.0 3.8295463591958554 1.8852110150411702E-4 -0.04 3.6460022108696186E-4 item=minecraft:white_carpet count=1 age=28 pickup-delay=0 on-ground=true
+
+entity-order 50 entities e1
+entity 50 e1 63.750353259069534 1.0 3.8295463591958554 1.8852110150411702E-4 -0.08 3.6460022108696186E-4 item=minecraft:white_carpet count=1 age=29 pickup-delay=0 on-ground=true
+
+entity-order 51 entities e1
+entity 51 e1 63.750353259069534 1.0 3.8295463591958554 1.8852110150411702E-4 -0.12 3.6460022108696186E-4 item=minecraft:white_carpet count=1 age=30 pickup-delay=0 on-ground=true
+
+entity-order 52 entities e1
+entity 52 e1 63.75054178017104 1.0 3.8299109594169423 1.1085041883126023E-4 0 2.143849515571453E-4 item=minecraft:white_carpet count=1 age=31 pickup-delay=0 on-ground=true
+
+entity-order 53 entities e1
+entity 53 e1 63.75054178017104 1.0 3.8299109594169423 1.1085041883126023E-4 -0.04 2.143849515571453E-4 item=minecraft:white_carpet count=1 age=32 pickup-delay=0 on-ground=true
+
+change 54 block_ticks 2 1 3 minecraft:sculk_sensor[power=6,sculk_sensor_phase=active,waterlogged=false] minecraft:sculk_sensor[power=0,sculk_sensor_phase=cooldown,waterlogged=false]
+change 54 block_ticks 29 1 3 minecraft:sculk_sensor[power=8,sculk_sensor_phase=active,waterlogged=true] minecraft:sculk_sensor[power=0,sculk_sensor_phase=cooldown,waterlogged=true]
+entity-order 54 entities e1
+entity 54 e1 63.75054178017104 1.0 3.8299109594169423 1.1085041883126023E-4 -0.08 2.143849515571453E-4 item=minecraft:white_carpet count=1 age=33 pickup-delay=0 on-ground=true
+
+entity-order 55 entities e1
+entity 55 e1 63.75054178017104 1.0 3.8299109594169423 1.1085041883126023E-4 -0.12 2.143849515571453E-4 item=minecraft:white_carpet count=1 age=34 pickup-delay=0 on-ground=true
+
+entity-order 56 entities e1
+entity 56 e1 63.75054178017104 1.0 3.8299109594169423 6.518005282712325E-5 0 1.2605836419171362E-4 item=minecraft:white_carpet count=1 age=35 pickup-delay=0 on-ground=true
+
+entity-order 57 entities e1
+entity 57 e1 63.75054178017104 1.0 3.8299109594169423 6.518005282712325E-5 -0.04 1.2605836419171362E-4 item=minecraft:white_carpet count=1 age=36 pickup-delay=0 on-ground=true
+
+entity-order 58 entities e1
+entity 58 e1 63.75054178017104 1.0 3.8299109594169423 6.518005282712325E-5 -0.08 1.2605836419171362E-4 item=minecraft:white_carpet count=1 age=37 pickup-delay=0 on-ground=true
+
+entity-order 59 entities e1
+entity 59 e1 63.75054178017104 1.0 3.8299109594169423 6.518005282712325E-5 -0.12 1.2605836419171362E-4 item=minecraft:white_carpet count=1 age=38 pickup-delay=0 on-ground=true
+
+entity-order 60 entities e1
+entity 60 e1 63.75054178017104 1.0 3.8299109594169423 3.8325874916302096E-5 0 7.412232559828231E-5 item=minecraft:white_carpet count=1 age=39 pickup-delay=0 on-ground=true
+
+entity-order 61 entities e1
+entity 61 e1 63.75054178017104 1.0 3.8299109594169423 3.8325874916302096E-5 -0.04 7.412232559828231E-5 item=minecraft:white_carpet count=1 age=40 pickup-delay=0 on-ground=true
+
+entity-order 62 entities e1
+entity 62 e1 63.75054178017104 1.0 3.8299109594169423 3.8325874916302096E-5 -0.08 7.412232559828231E-5 item=minecraft:white_carpet count=1 age=41 pickup-delay=0 on-ground=true
+
+entity-order 63 entities e1
+entity 63 e1 63.75054178017104 1.0 3.8299109594169423 3.8325874916302096E-5 -0.12 7.412232559828231E-5 item=minecraft:white_carpet count=1 age=42 pickup-delay=0 on-ground=true
+
+change 64 block_ticks 2 1 3 minecraft:sculk_sensor[power=0,sculk_sensor_phase=cooldown,waterlogged=false] minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+change 64 block_ticks 29 1 3 minecraft:sculk_sensor[power=0,sculk_sensor_phase=cooldown,waterlogged=true] minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=true]
+draws 64 block_ticks level 1
+entity-order 64 entities e1
+entity 64 e1 63.75054178017104 1.0 3.8299109594169423 2.2535616716910593E-5 0 4.358393183448061E-5 item=minecraft:white_carpet count=1 age=43 pickup-delay=0 on-ground=true
+
+entity-order 65 entities e1
+entity 65 e1 63.75054178017104 1.0 3.8299109594169423 2.2535616716910593E-5 -0.04 4.358393183448061E-5 item=minecraft:white_carpet count=1 age=44 pickup-delay=0 on-ground=true
+
+entity-order 66 entities e1
+entity 66 e1 63.75054178017104 1.0 3.8299109594169423 2.2535616716910593E-5 -0.08 4.358393183448061E-5 item=minecraft:white_carpet count=1 age=45 pickup-delay=0 on-ground=true
+
+entity-order 67 entities e1
+entity 67 e1 63.75054178017104 1.0 3.8299109594169423 2.2535616716910593E-5 -0.12 4.358393183448061E-5 item=minecraft:white_carpet count=1 age=46 pickup-delay=0 on-ground=true
+
+entity-order 68 entities e1
+entity 68 e1 63.75054178017104 1.0 3.8299109594169423 1.3250943962025039E-5 0 2.5627354495696934E-5 item=minecraft:white_carpet count=1 age=47 pickup-delay=0 on-ground=true
+
+entity-order 69 entities e1
+entity 69 e1 63.75054178017104 1.0 3.8299109594169423 1.3250943962025039E-5 -0.04 2.5627354495696934E-5 item=minecraft:white_carpet count=1 age=48 pickup-delay=0 on-ground=true
+
+entity-order 70 entities e1
+entity 70 e1 63.75054178017104 1.0 3.8299109594169423 1.3250943962025039E-5 -0.08 2.5627354495696934E-5 item=minecraft:white_carpet count=1 age=49 pickup-delay=0 on-ground=true
+
+entity-order 71 entities e1
+entity 71 e1 63.75054178017104 1.0 3.8299109594169423 1.3250943962025039E-5 -0.12 2.5627354495696934E-5 item=minecraft:white_carpet count=1 age=50 pickup-delay=0 on-ground=true
+
+entity-order 72 entities e1
+entity 72 e1 63.75054178017104 1.0 3.8299109594169423 7.791555833169988E-6 0 1.5068885958759083E-5 item=minecraft:white_carpet count=1 age=51 pickup-delay=0 on-ground=true
+
+entity-order 73 entities e1
+entity 73 e1 63.75054178017104 1.0 3.8299109594169423 7.791555833169988E-6 -0.04 1.5068885958759083E-5 item=minecraft:white_carpet count=1 age=52 pickup-delay=0 on-ground=true
+
+entity-order 74 entities e1
+entity 74 e1 63.75054178017104 1.0 3.8299109594169423 7.791555833169988E-6 -0.08 1.5068885958759083E-5 item=minecraft:white_carpet count=1 age=53 pickup-delay=0 on-ground=true
+
+entity-order 75 entities e1
+entity 75 e1 63.75054178017104 1.0 3.8299109594169423 7.791555833169988E-6 -0.12 1.5068885958759083E-5 item=minecraft:white_carpet count=1 age=54 pickup-delay=0 on-ground=true

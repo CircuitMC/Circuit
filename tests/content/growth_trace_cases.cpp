@@ -297,17 +297,18 @@ CIRCUIT_TEST("plants grow to the limits of the world without a fault") {
         std::pair{"crimson_nylium", "crimson_fungus"}, std::pair{"warped_nylium", "warped_fungus"}, std::pair{"end_stone", "chorus_flower[age=0]"},
         std::pair{"grass_block[snowy=false]", "short_grass"}, std::pair{"sand", "short_dry_grass"}, std::pair{"moss_block", "moss_carpet"},
         std::pair{"stone", "vine[east=false,north=false,south=false,up=true,west=false]"}};
-    // The last block of the farthest columns that tick: a ticket reaches two
-    // columns further, which must still lie inside the border. The tick of a
+    // The last block of the farthest columns a scene can have: the runner's
+    // tickets lie one column around it and reach two further, which must still
+    // be inside the border. The tick of a
     // plant there meets loaded columns that do not tick, not the border itself.
-    constexpr int edge = (contracts::world_border / 16 - 2) * 16 - 1;
+    constexpr int edge = (contracts::world_border / 16 - 3) * 16 - 1;
     struct Place { const char* name; int x, y, z; };
     for (const auto& at : {Place{"under the build height", 0, 315, 0}, Place{"at the build height", 0, 318, 0}, Place{"at the bottom", 0, -64, 0},
                            Place{"at the eastern edge", edge - 3, 80, 0}, Place{"at the south-western edge", -edge - 1, 80, edge - 3}}) {
         const int top = std::min(at.y + 6, 319);
         const bool south = at.z > 0;
         Scene s(std::string("plants ") + at.name, south ? contracts::BlockPos{at.x, at.y, at.z - 124} : contracts::BlockPos{at.x, at.y, 0},
-                south ? contracts::BlockPos{at.x + 3, top, at.z + 3} : contracts::BlockPos{at.x + 3, top, 127}, 60, 300);
+                south ? contracts::BlockPos{at.x + 3, top, at.z + 3} : contracts::BlockPos{at.x + 3, top, 127}, 24, 100);
         for (std::size_t i = 0; i < plants.size(); ++i) {
             const int z0 = south ? at.z - static_cast<int>(i) * 8 : static_cast<int>(i) * 8;
             const std::string ground = plants[i].first;
@@ -316,12 +317,42 @@ CIRCUIT_TEST("plants grow to the limits of the world without a fault") {
                     if (dx == 0 && dz == 0 && i == (south ? plants.size() - 1 : 0)) continue; // the mark's cell
                     s.set({at.x + dx, at.y, z0 + dz}, ground);
                     s.set({at.x + dx, at.y + 1, z0 + dz}, plants[i].second);
-                    s.meal(static_cast<contracts::Tick>(1 + (dx + 4 * dz) % 20), {at.x + dx, at.y + 1, z0 + dz});
-                    s.meal(static_cast<contracts::Tick>(21 + (dx + 4 * dz) % 20), {at.x + dx, at.y + 1, z0 + dz});
-                    s.meal(static_cast<contracts::Tick>(41 + dz % 10), {at.x + dx, at.y, z0 + dz});
+                    s.meal(static_cast<contracts::Tick>(1 + (dx + 4 * dz) % 8), {at.x + dx, at.y + 1, z0 + dz});
+                    s.meal(static_cast<contracts::Tick>(9 + (dx + 4 * dz) % 8), {at.x + dx, at.y + 1, z0 + dz});
+                    s.meal(static_cast<contracts::Tick>(17 + dz), {at.x + dx, at.y, z0 + dz});
                 }
         }
-        s.run(*data, "minecraft:warm_ocean");
+        // What stands there at the end: trees where there is room, and none
+        // in the last layer of the world.
+        std::map<std::string, std::size_t, std::less<>> grown;
+        s.run(*data, "minecraft:warm_ocean", [&](const runtime::Engine& e) {
+            grown.clear();
+            for (int x = s.f.area_min.x; x <= s.f.area_max.x; ++x)
+                for (int y = at.y + 1; y <= std::min(at.y + 12, 319); ++y)
+                    for (int z = s.f.area_min.z; z <= s.f.area_max.z; ++z)
+                        if (const auto b = e.block(contracts::DimensionId::overworld, {x, y, z}); b && !b->is_air() && !b->is_unloaded())
+                            if (const auto state = gameplay::physics::registry_state_of(*b))
+                                ++grown[std::string(gameplay::registry::game_name(*gameplay::registry::block_of(*state)))];
+        });
+        std::string all;
+        for (const auto& [name, count] : grown) all += std::format(" {} {}", name, count);
+        const auto some = [&](std::string_view name) { require(grown.contains(name), std::format("{} {}; there is{}", name, at.name, all)); };
+        const auto none = [&](std::string_view name) { require(!grown.contains(name), std::format("no {} {}; there is{}", name, at.name, all)); };
+        constexpr std::array wood{"oak_log", "spruce_log", "jungle_log", "cherry_log", "dark_oak_log", "mangrove_log", "mushroom_stem"};
+        // The fungi put a stem even at the build height, which nobody recorded.
+        some("crimson_stem");
+        some("warped_stem");
+        // Close together, not every kind finds its room.
+        const auto kinds = std::ranges::count_if(wood, [&](std::string_view name) { return grown.contains(name); });
+        if (at.y < 300) require(kinds >= 4, std::format("{} kinds of trees {}; there is{}", kinds, at.name, all));
+        else if (at.y >= 318) for (const auto* name : wood) none(name);
+        if (at.y < 318) {
+            some("chorus_plant");
+            some("tall_grass");
+        } else {
+            none("chorus_plant");
+            none("tall_grass");
+        }
     }
 }
 } // namespace

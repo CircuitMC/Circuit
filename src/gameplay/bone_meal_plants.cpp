@@ -25,11 +25,10 @@
 // - a pale moss carpet with air above grows a wall over each side it covers
 //   that has a face to hold it above too, without a draw; the sides below them
 //   turn tall (meal_carpet);
-// - a sea pickle in water on a live coral block visits the 13 cells within two
-//   steps at its height, by x then z, with two draws in each: nextInt(2),
-//   which changed nothing in the recording, and nextInt(6), on 0 of which a
-//   water source on live coral takes 1 + nextInt(4) pickles; then the pickle
-//   used becomes four (pickle_spread);
+// - a sea pickle in water on a live coral block visits the 13 columns within two
+//   steps, by x then z, one below its height and then at it, with a nextInt(6)
+//   in each, on 0 of which a water source on live coral takes 1 + nextInt(4)
+//   pickles; then the pickle used becomes four (pickle_spread, pickles_steps);
 // - short dry grass grows tall; tall dry grass, bushes and firefly bushes with
 //   a free side (air over ground that bears them) shuffle north, east, south
 //   and west, and the first free one takes short dry grass or a bush
@@ -146,12 +145,13 @@ bool spread_pickles(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (value_of(s, "waterlogged") != "true" || !live_coral_below(ctx, pos)) return false;
     for (int dx = -2; dx <= 2; ++dx)
         for (int dz = std::abs(dx) - 2; dz <= 2 - std::abs(dx); ++dz) {
-            (void)ctx.random_int(2);
-            if (ctx.random_int(6) != 0) continue;
-            const BlockPos to{pos.x + dx, pos.y, pos.z + dz};
-            if (!water_source(ctx.block(to)) || !live_coral_below(ctx, to)) continue;
-            const auto count = ctx.random_int(4) + 1;
-            set_block(ctx, to, named(ctx, "sea_pickle", {{"pickles", std::to_string(count)}, {"waterlogged", "true"}}));
+            for (const int y : {pos.y - 1, pos.y}) {
+                if (ctx.random_int(6) != 0) continue;
+                const BlockPos to{pos.x + dx, y, pos.z + dz};
+                if (!water_source(at(ctx, to)) || !live_coral_below(ctx, to)) continue;
+                const auto count = ctx.random_int(4) + 1;
+                set_block(ctx, to, named(ctx, "sea_pickle", {{"pickles", std::to_string(count)}, {"waterlogged", "true"}}));
+            }
         }
     set_block_quiet(ctx, pos, with(s, "pickles", "4"));
     return true;

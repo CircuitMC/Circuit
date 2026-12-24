@@ -110,6 +110,9 @@ void drop(RuleContext& ctx, const Entity& e) {
 
 std::optional<BlockState> growth::wet_concrete(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (gravity_of(s) != Gravity::concrete_powder) return std::nullopt;
+    // The cell it goes into counts too, whatever water it holds
+    // (concrete_columns).
+    if (holds_water_fluid(growth::at(ctx, pos))) return concrete_of(ctx, s);
     for (const auto d : contracts::all_directions)
         if (d != Direction::down && holds_water_fluid(growth::at(ctx, pos.relative(d)))) return concrete_of(ctx, s);
     return std::nullopt;
@@ -260,10 +263,12 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
         }
     }
     entity_fell(ctx, e, p, moved, e.on_ground);
+    if (growth::live(ctx)) growth::ride_bubbles(ctx, start, p, size, v.y); // falling_bubbles
     if (!e.on_ground && moved.y < 0.0) e.fall_distance = before - dropped;
     const auto cell = contracts::block_of(p);
     const auto here = ctx.block(cell);
-    const bool in_water = gravity_of(e.falling().carried) == Gravity::concrete_powder && here.is(BlockType::water);
+    const bool in_water = gravity_of(e.falling().carried) == Gravity::concrete_powder &&
+        (here.is(BlockType::water) || (growth::live(ctx) && holds_water_fluid(here))); // concrete_columns
     auto carried = e.falling().carried;
     const auto fall_time = e.falling().fall_time;
     e.velocity = v;

@@ -54,6 +54,8 @@ BlockState at(RuleContext& ctx, BlockPos pos) { return ctx.world().contains_y(po
 bool holds_side(RuleContext& ctx, BlockPos pos, Direction side) {
     const auto s = at(ctx, pos);
     const auto face = contracts::opposite(side);
+    // Honey fills less than its cell (vine_hosts).
+    if (s.is(BlockType::honey_block)) return false;
     if (face_sturdy(s, face)) return true;
     // Lichen that lies on nothing, as only a command puts it down, counts as
     // a whole block (vine_hosts).
@@ -97,7 +99,8 @@ bool too_dark(RuleContext& ctx, BlockPos pos, BlockState s) {
     const auto n = name_of(s);
     const bool crop = s.is(BlockType::wheat) || n == "carrots" || n == "potatoes" || n == "beetroots" || n == "torchflower_crop"
                    || (n == "pitcher_crop" && value_of(s, "half") == "lower");
-    return crop && ctx.light(pos) < 8;
+    // A column has no light in the tick that loads it.
+    return crop && ctx.spawn_light_ready(contracts::chunk_of(pos)) && ctx.light(pos) < 8;
 }
 
 bool ticks(BlockState s) { return living_coral(s) || bamboo_stalk(s) || (s.is(BlockType::other) && chorus(name_of(s))); }

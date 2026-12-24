@@ -483,7 +483,7 @@ void support_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Directio
     case Need::wall: case Need::ladder: case Need::wall_sign: side = contracts::opposite(facing_of(s)); break;
     case Need::standing_sign: side = Direction::down; break;
     case Need::bed: side = toward_other_half(s); break;
-    case Need::spore_blossom:
+    case Need::spore_blossom: case Need::hanging_roots:
         if (growth::live(ctx)) side = Direction::up; // vine_hosts
         break;
     default: break;

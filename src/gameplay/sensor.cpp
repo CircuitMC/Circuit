@@ -36,11 +36,9 @@ BlockState changed(BlockState block, std::string_view stage, unsigned power) {
 
 void click(RuleContext& ctx, BlockPos pos, BlockState state, bool active) {
     if (read(state).wet) return;
-    // Sample the observed pitch range on a replayable cosmetic stream.
-    // A listener never advances the level's drop or growth sequence.
-    LevelRandom audio(static_cast<std::int64_t>(Rng::derive_seed({ctx.now(), static_cast<std::uint32_t>(pos.x),
-        static_cast<std::uint32_t>(pos.y), static_cast<std::uint32_t>(pos.z), state.raw()})));
-    const auto pitch = .8f + .2f * audio.next_float();
+    // Either click takes its pitch from the level random (sensor_breaks and
+    // vine_hosts_more, both official servers).
+    const auto pitch = .8f + .2f * ctx.random_float();
     ctx.record(TraceKind::sensor_click, pos, state.raw(), std::bit_cast<std::uint32_t>(pitch), active);
 }
 

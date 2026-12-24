@@ -82,6 +82,10 @@ bool attached(BlockState s);
 // Sea grass and kelp, which leave water when they go; a stalk of bamboo, which
 // looks at its ground in a block tick.
 bool sea_plant(BlockState s);
+bool tall_sea_grass(BlockState s);
+// What the bubble columns an item or falling block met on its move do to its vertical speed
+// (item_bubbles.cpp).
+void ride_bubbles(RuleContext& ctx, Vec3 from, Vec3 to, double size, double& rise);
 // Whether sea grass can stand on `below`.
 bool sea_ground(BlockState below);
 // ---- ground_meal.cpp ----
