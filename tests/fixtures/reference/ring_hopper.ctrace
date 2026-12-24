@@ -717,8 +717,9 @@ entity 99 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0
 entity 99 e3 363.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 
 at 100 command forceload remove 320 0
-entity-removed 100 other e2 unloaded_to_chunk
 entity-removed 100 other e3 unloaded_to_chunk
 entity 100 e1 331.5 1 2.5 0 -0.04 0 item=minecraft:stone count=1 age=60 pickup-delay=0 on-ground=true
+entity 100 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 
 entity-removed 101 other e1 unloaded_to_chunk
+entity-removed 101 other e2 unloaded_to_chunk
