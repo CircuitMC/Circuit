@@ -56,6 +56,8 @@ public:
         : engine_(std::move(engine)), make_(std::move(make)), bundle_(bundle), options_(options), seed_(seed), codec_(codec) {}
     ~SavedTicks() override {
         if (!(disturbed() && codec_ && ticks_ && ticks_ % disturbed() && alive_ && event_.empty())) return;
+        // A case with subjects opens many engines: search it by name only.
+        if (!subject_.empty() && !std::getenv("CIRCUIT_DISTURBANCE")) return;
         // The case may already be busy with its next subject.
         const auto later = test::fault_subject(subject_);
         disturb();
