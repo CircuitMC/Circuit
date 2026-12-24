@@ -258,12 +258,18 @@ CIRCUIT_TEST("projectiles break pots, chorus flowers and dripstone only while th
                                  Pair{"pointed_dripstone", "arrow", false}, Pair{"glass", "arrow", false}}) {
             Pots m(version);
             const auto type = registry::find_block(m.bundle.schema.content_release, pair.block).value();
-            const auto target = BlockState::registered(registry::block(type).default_state);
+            // A block with rules of its own is placed in that form.
+            const auto usual = [](std::uint32_t block) {
+                const auto state = registry::block(block).default_state;
+                return circuit::gameplay::physics::modeled_state_of(state).value_or(BlockState::registered(state));
+            };
+            const auto target = usual(type);
             const std::string_view name = pair.block;
             const auto floor = registry::find_block(m.bundle.schema.content_release, name == "chorus_flower" ? "end_stone" : "stone").value();
             m.step({SetGameRule{"projectilesCanBreakBlocks", allowed},
-                    place(pot.relative(Direction::down), BlockState::registered(registry::block(floor).default_state)),
+                    place(pot.relative(Direction::down), usual(floor)),
                     place(pot, target)});
+            require(m.strict->block(m.level, pot) == target, std::string("placed ") + pair.block);
             SummonEntity shot{std::string("minecraft:") + pair.shot, {8.5, 66.5, 8.5}, {0, -1, 0}};
             if (std::string_view(pair.shot) == "trident") {
                 shot.projectile.emplace().item = {items::trident, 1};

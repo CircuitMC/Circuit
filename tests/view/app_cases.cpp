@@ -296,7 +296,7 @@ CIRCUIT_TEST("server world rejects unrelated directories and overlapping Anvil p
 CIRCUIT_TEST("a hardcore world stays hardcore through saves, exports and imports") {
     Temp temp;
     require(app::parse_config("player-rules=v15\nhardcore=true").hardcore == true && !app::parse_config("").hardcore, "a property for new worlds");
-    require(fails([] { (void)app::parse_config("hardcore=true"); }), "v15 only");
+    require(fails([] { (void)app::parse_config("player-rules=true\nentity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\nhardcore=true").bundle(); }), "v15 only");
     app::Config c;
     c.player_rules = c.use_v15 = true;
     c.world = temp.path / "world";

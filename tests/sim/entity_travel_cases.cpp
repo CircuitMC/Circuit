@@ -643,7 +643,9 @@ CIRCUIT_TEST("items and players leave the Nether next to the world border") {
 CIRCUIT_TEST("the way back from the End leads next to a world spawn at the world border") {
     constexpr circuit::contracts::PlayerKey alice{3, 9};
     const auto there = [](auto) { return destination; };
-    for (auto game : games) for (int side : {29'999'990, -29'999'990}) for (bool along_x : {true, false}) {
+    // The outermost blocks of the widest border. A spawn beyond it gives way
+    // to the middle of the border (recorded on both official servers).
+    for (auto game : games) for (int side : {29'999'983, -29'999'984}) for (bool along_x : {true, false}) {
         Transit trial(game);
         trial.config.overworld_spawn = along_x ? BlockPos{side, 64, 7} : BlockPos{7, 64, side};
         put(trial, surface, {});
