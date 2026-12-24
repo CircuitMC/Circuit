@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Linked worktrees for parallel lanes.
 #
-# Slot k (1 to 8) is the directory or symlink <main>-wt-<k> next to the main checkout, on branch
+# Slot k (1 to 12) is the directory or symlink <main>-wt-<k> next to the main checkout, on branch
 # lane/<lane>. Each slot has its own build directory, a port range and a work directory, and
 # reads the git-ignored governing documents of the main checkout through $CIRCUIT_MAIN; they
 # are never copied into a worktree.
@@ -31,7 +31,7 @@
 set -euo pipefail
 
 ENV_FILE=.circuit-worktree.env
-MAX_SLOTS=8
+MAX_SLOTS=12
 PORT_ORIGIN=25600
 PORT_SPAN=20
 HOOKS=(pre-push reference-transaction)
