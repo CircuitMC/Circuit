@@ -4967,6 +4967,172 @@ private:
         return {};
     }
 
+    // Why the format or its codecs cannot hold an entity.
+    std::expected<void, std::string> check_entity(const gameplay::Entity& entity, const std::set<CastKey>& casters) const {
+        if (!entity.supports_locator(bundle_)) return std::unexpected("unsupported entity locator");
+        if (entity.leash() && (!world_.entity_namespace || !bundle_.rules ||
+                               bundle_.rules->id != contracts::portal_rules ||
+                               !entity.leash_body() || !entity.leash()->valid() ||
+                               entity.uuid == entity.leash()->holder ||
+                               (entity.leash()->home && (bundle_.protocol != 772 || entity.kind == gameplay::EntityKind::boat))))
+            return std::unexpected("invalid or unsupported leash");
+        if (entity.gateway_cell) return std::unexpected("Anvil cannot preserve pending gateway contact");
+        if (entity.gateway_wait && (!entity.valid_transit() || !world_.entity_namespace ||
+                                     !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
+            return std::unexpected("invalid or unsupported gateway cooldown");
+        if (entity.directional_projectile() || entity.kind == gameplay::EntityKind::area_effect_cloud ||
+            entity.kind == gameplay::EntityKind::eye_of_ender || entity.kind == gameplay::EntityKind::ominous_item_spawner || entity.kind == gameplay::EntityKind::evoker_fangs ||
+            entity.hanging() || entity.exhibition()) {
+            if (!world_.entity_namespace || entity.last_tick > world_.time ||
+                !projectiles::supported(entity, bundle_, state_.dimension))
+                return std::unexpected("Anvil cannot preserve this fireball, cloud, evoker fangs, wall object, display, marker, interaction or ominous item spawner");
+            return {};
+        }
+        if (entity.kind == gameplay::EntityKind::trident) {
+            if (!world_.entity_namespace || entity.last_tick > world_.time ||
+                !projectiles::supported(entity, bundle_, state_.dimension))
+                return std::unexpected("Anvil cannot preserve this thrown trident");
+            return {};
+        }
+        if (entity.kind == gameplay::EntityKind::ender_dragon) {
+            const auto& dragon = entity.dragon();
+            if (!world_.entity_namespace || entity.last_tick > world_.time ||
+                !end_actor_supported(entity, bundle_, state_.dimension) ||
+                (bundle_.protocol == 769 && (dragon.last_mob != circuit::entity::Uuid{} ||
+                                            dragon.last_player != circuit::entity::Uuid{})) ||
+                (bundle_.protocol == 772 && dragon.zero_drops))
+                return std::unexpected("Anvil cannot preserve this Ender dragon");
+            return {};
+        }
+        if (entity.kind == gameplay::EntityKind::end_crystal) {
+            if (!world_.entity_namespace || entity.last_tick > world_.time ||
+                !end_actor_supported(entity, bundle_, state_.dimension))
+                return std::unexpected("Anvil cannot preserve this End crystal");
+            return {};
+        }
+        if (entity.kind == gameplay::EntityKind::firework_rocket) {
+            if (!world_.entity_namespace || entity.last_tick > world_.time ||
+                !projectiles::supported(entity, bundle_, state_.dimension))
+                return std::unexpected("Anvil cannot preserve this firework rocket");
+            return {};
+        }
+        if (gameplay::equipped_kind(entity.kind)) {
+            auto fields = Tag::compound();
+            if (!world_.entity_namespace || !equipped::write(fields, unseated(entity), bundle_, state_.dimension,
+                                                             living_stacks(content_)) ||
+                (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name())))
+                return std::unexpected("Anvil cannot preserve equipped actor");
+            return {};
+        }
+        if (entity.village_family()) {
+            auto fields = Tag::compound();
+            if (!world_.entity_namespace || !village::write(fields, entity, bundle_, state_.dimension,
+                                                             living_stacks(content_)) ||
+                (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name())))
+                return std::unexpected("Anvil cannot preserve village resident or offers");
+            return {};
+        }
+        if (entity.undead_family()) {
+            auto fields = Tag::compound();
+            if (!world_.entity_namespace || !undead::write(fields, entity, bundle_, state_.dimension,
+                                                           living_stacks(content_)) ||
+                (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name())))
+                return std::unexpected("Anvil cannot preserve undead creature");
+            return {};
+        }
+        if (hostile_living::supported_kind(entity)) {
+            if (!world_.entity_namespace) return std::unexpected("Anvil monsters need a persistent entity namespace");
+            if (const auto problem = hostile_living::fault(entity, bundle_, state_.dimension))
+                return std::unexpected(std::format("Anvil cannot preserve {} ({})",
+                                                   gameplay::entity_kind_name(entity.kind), *problem));
+            if (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name()))
+                return std::unexpected("Anvil cannot preserve this monster name");
+            return {};
+        }
+        if (entity.fish_family()) {
+            if (!world_.entity_namespace) return std::unexpected("Anvil fish need a persistent entity namespace");
+            if (const auto problem = fish::fault(entity, bundle_, state_.dimension))
+                return std::unexpected(std::format("Anvil cannot preserve fish ({})", *problem));
+            if (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name()))
+                return std::unexpected("Anvil cannot preserve this fish name");
+            return {};
+        }
+        if ((gameplay::animal_species(entity.kind) || entity.kind == gameplay::EntityKind::endermite) &&
+            bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
+            if (!world_.entity_namespace || !livestock::supported(entity, bundle_, state_.dimension))
+                return std::unexpected("Anvil cannot preserve this animal");
+            if (!entity.supports_animal_name(bundle_) ||
+                (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name())))
+                return std::unexpected("Anvil cannot preserve this animal name");
+            return {};
+        }
+        if (entity.kind == gameplay::EntityKind::endermite)
+            return std::unexpected("Anvil cannot preserve an endermite");
+        if (projectiles::extended_throw(entity)) {
+            if (entity.matches_kind()) {
+                const auto source = entity.throwable_caster();
+                if (source != entity::Uuid{} && !casters.contains({source, entity.kind}))
+                    return std::unexpected(entity.kind == gameplay::EntityKind::snowball ?
+                        "Anvil cannot identify the caster of a snowball" :
+                        "Anvil cannot identify the caster of a splash potion");
+            }
+            if (!world_.entity_namespace || entity.last_tick > world_.time ||
+                !projectiles::supported(entity, bundle_, state_.dimension)) {
+                if (entity.kind == gameplay::EntityKind::snowball)
+                    return std::unexpected("Anvil cannot preserve player snowball state");
+                return std::unexpected("Anvil cannot preserve this throwable");
+            }
+            return {};
+        }
+        if (entity.kind == gameplay::EntityKind::arrow && entity.matches_kind() && entity.arrow().shot) {
+            if (!world_.entity_namespace || entity.last_tick > world_.time ||
+                !projectiles::supported(entity, bundle_, state_.dimension))
+                return std::unexpected("Anvil cannot preserve player arrow state");
+            return {};
+        }
+        // Plain tags of items, vehicles and the like are written with the entity.
+        if (gameplay::has_separate_tag_slot(entity.kind) && !entity.projectile_tags().values().empty())
+            return std::unexpected("Anvil cannot preserve tags on a legacy projectile");
+        if (entity.kind == gameplay::EntityKind::boat && (entity.boat().extended() || entity.vehicle_ride().read().active())) {
+            if (!world_.entity_namespace || !entity.supports_cart(bundle_) || !entity.has_active_kind(contracts::portal_rules) ||
+                (entity.boat().load && !entity.boat().load->name.empty() && !saved_animal_name(content_, entity.boat().load->name)))
+                return std::unexpected("Anvil cannot preserve this boat load");
+            return {};
+        }
+        if (entity.kind == gameplay::EntityKind::minecart &&
+            (entity.minecart().load || entity.minecart().ride.read().active())) {
+            if (!world_.entity_namespace || !entity.supports_cart(bundle_) ||
+                !entity.has_active_kind(contracts::portal_rules) ||
+                (entity.minecart().load && !entity.minecart().load->name.empty() && !saved_animal_name(content_, entity.minecart().load->name)))
+                return std::unexpected("Anvil cannot preserve this minecart load");
+            return {};
+        }
+        // Among the remaining kinds only items have versioned extensions.
+        const auto rules = entity.kind == gameplay::EntityKind::item && bundle_.rules
+            ? bundle_.rules->id : std::string_view{};
+        if (!entity.has_active_kind(rules)) return std::unexpected("cannot export an invalid or inactive entity kind");
+        // Only the signed nonnegative cooldown has a native Anvil
+        // field. A pending crossing also needs a source and direction.
+        if (entity.has_item_portal_state() &&
+            (rules != contracts::portal_rules || !world_.entity_namespace || entity.item().portal.waiting() ||
+             gameplay::entity_payload_fault(entity)))
+            return std::unexpected("Anvil cannot preserve item portal state");
+        if (entity.item_owner() && (!world_.entity_namespace || rules != contracts::portal_rules ||
+                                    gameplay::entity_payload_fault(entity)))
+            return std::unexpected("Anvil cannot preserve item Owner");
+        if (entity.item_thrower() && (!world_.entity_namespace || rules != contracts::portal_rules ||
+                                      gameplay::entity_payload_fault(entity)))
+            return std::unexpected("Anvil cannot preserve item Thrower");
+        if (entity.command_summoned_item()) return std::unexpected("Anvil cannot preserve a command item origin");
+        if (entity.gravity_free_item() && (!world_.entity_namespace || !entity.supports_item_origin(bundle_) ||
+                                           !gameplay::valid_velocity(entity.velocity) || gameplay::entity_payload_fault(entity)))
+            return std::unexpected("cannot export an invalid item gravity state");
+        if (!contracts::within_border(entity.position)) return std::unexpected("cannot export an entity outside the world");
+        if (entity.kind == gameplay::EntityKind::item && (!entity.matches_kind() || !entity.item().rotation.finite()))
+            return std::unexpected("invalid item rotation");
+        return {};
+    }
+
     std::expected<void, std::string> validate_level() const {
         if (world_.has_saved_pearls()) return std::unexpected("Anvil cannot preserve offline player pearls");
         const auto& selection = options_.structures;
@@ -5017,167 +5183,11 @@ private:
         }
         const auto casters = throwers(state_.entities);
         for (const auto& entity : state_.entities) {
-            if (!entity.supports_locator(bundle_)) return std::unexpected("unsupported entity locator");
-            if (entity.leash() && (!world_.entity_namespace || !bundle_.rules ||
-                                   bundle_.rules->id != contracts::portal_rules ||
-                                   !entity.leash_body() || !entity.leash()->valid() ||
-                                   entity.uuid == entity.leash()->holder ||
-                                   (entity.leash()->home && (bundle_.protocol != 772 || entity.kind == gameplay::EntityKind::boat))))
-                return std::unexpected("invalid or unsupported leash");
-            if (entity.gateway_cell) return std::unexpected("Anvil cannot preserve pending gateway contact");
-            if (entity.gateway_wait && (!entity.valid_transit() || !world_.entity_namespace ||
-                                         !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
-                return std::unexpected("invalid or unsupported gateway cooldown");
-            if (entity.directional_projectile() || entity.kind == gameplay::EntityKind::area_effect_cloud ||
-                entity.kind == gameplay::EntityKind::eye_of_ender || entity.kind == gameplay::EntityKind::ominous_item_spawner || entity.kind == gameplay::EntityKind::evoker_fangs ||
-                entity.hanging() || entity.exhibition()) {
-                if (!world_.entity_namespace || entity.last_tick > world_.time ||
-                    !projectiles::supported(entity, bundle_, state_.dimension))
-                    return std::unexpected("Anvil cannot preserve this fireball, cloud, evoker fangs, wall object, display, marker, interaction or ominous item spawner");
-                continue;
-            }
-            if (entity.kind == gameplay::EntityKind::trident) {
-                if (!world_.entity_namespace || entity.last_tick > world_.time ||
-                    !projectiles::supported(entity, bundle_, state_.dimension))
-                    return std::unexpected("Anvil cannot preserve this thrown trident");
-                continue;
-            }
-            if (entity.kind == gameplay::EntityKind::ender_dragon) {
-                const auto& dragon = entity.dragon();
-                if (!world_.entity_namespace || entity.last_tick > world_.time ||
-                    !end_actor_supported(entity, bundle_, state_.dimension) ||
-                    (bundle_.protocol == 769 && (dragon.last_mob != circuit::entity::Uuid{} ||
-                                                dragon.last_player != circuit::entity::Uuid{})) ||
-                    (bundle_.protocol == 772 && dragon.zero_drops))
-                    return std::unexpected("Anvil cannot preserve this Ender dragon");
-                continue;
-            }
-            if (entity.kind == gameplay::EntityKind::end_crystal) {
-                if (!world_.entity_namespace || entity.last_tick > world_.time ||
-                    !end_actor_supported(entity, bundle_, state_.dimension))
-                    return std::unexpected("Anvil cannot preserve this End crystal");
-                continue;
-            }
-            if (entity.kind == gameplay::EntityKind::firework_rocket) {
-                if (!world_.entity_namespace || entity.last_tick > world_.time ||
-                    !projectiles::supported(entity, bundle_, state_.dimension))
-                    return std::unexpected("Anvil cannot preserve this firework rocket");
-                continue;
-            }
-            if (gameplay::equipped_kind(entity.kind)) {
-                auto fields = Tag::compound();
-                if (!world_.entity_namespace || !equipped::write(fields, unseated(entity), bundle_, state_.dimension,
-                                                                 living_stacks(content_)) ||
-                    (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name())))
-                    return std::unexpected("Anvil cannot preserve equipped actor");
-                continue;
-            }
-            if (entity.village_family()) {
-                auto fields = Tag::compound();
-                if (!world_.entity_namespace || !village::write(fields, entity, bundle_, state_.dimension,
-                                                                 living_stacks(content_)) ||
-                    (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name())))
-                    return std::unexpected("Anvil cannot preserve village resident or offers");
-                continue;
-            }
-            if (entity.undead_family()) {
-                auto fields = Tag::compound();
-                if (!world_.entity_namespace || !undead::write(fields, entity, bundle_, state_.dimension,
-                                                               living_stacks(content_)) ||
-                    (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name())))
-                    return std::unexpected("Anvil cannot preserve undead creature");
-                continue;
-            }
-            if (hostile_living::supported_kind(entity)) {
-                if (!world_.entity_namespace) return std::unexpected("Anvil monsters need a persistent entity namespace");
-                if (const auto problem = hostile_living::fault(entity, bundle_, state_.dimension))
-                    return std::unexpected(std::format("Anvil cannot preserve {} ({})",
-                                                       gameplay::entity_kind_name(entity.kind), *problem));
-                if (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name()))
-                    return std::unexpected("Anvil cannot preserve this monster name");
-                continue;
-            }
-            if (entity.fish_family()) {
-                if (!world_.entity_namespace) return std::unexpected("Anvil fish need a persistent entity namespace");
-                if (const auto problem = fish::fault(entity, bundle_, state_.dimension))
-                    return std::unexpected(std::format("Anvil cannot preserve fish ({})", *problem));
-                if (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name()))
-                    return std::unexpected("Anvil cannot preserve this fish name");
-                continue;
-            }
-            if ((gameplay::animal_species(entity.kind) || entity.kind == gameplay::EntityKind::endermite) &&
-                bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
-                if (!world_.entity_namespace || !livestock::supported(entity, bundle_, state_.dimension))
-                    return std::unexpected("Anvil cannot preserve this animal");
-                if (!entity.supports_animal_name(bundle_) ||
-                    (!entity.animal_name().empty() && !saved_animal_name(content_, entity.animal_name())))
-                    return std::unexpected("Anvil cannot preserve this animal name");
-                continue;
-            }
-            if (entity.kind == gameplay::EntityKind::endermite)
-                return std::unexpected("Anvil cannot preserve an endermite");
-            if (projectiles::extended_throw(entity)) {
-                if (entity.matches_kind()) {
-                    const auto source = entity.throwable_caster();
-                    if (source != entity::Uuid{} && !casters.contains({source, entity.kind}))
-                        return std::unexpected(entity.kind == gameplay::EntityKind::snowball ?
-                            "Anvil cannot identify the caster of a snowball" :
-                            "Anvil cannot identify the caster of a splash potion");
-                }
-                if (!world_.entity_namespace || entity.last_tick > world_.time ||
-                    !projectiles::supported(entity, bundle_, state_.dimension)) {
-                    if (entity.kind == gameplay::EntityKind::snowball)
-                        return std::unexpected("Anvil cannot preserve player snowball state");
-                    return std::unexpected("Anvil cannot preserve this throwable");
-                }
-                continue;
-            }
-            if (entity.kind == gameplay::EntityKind::arrow && entity.matches_kind() && entity.arrow().shot) {
-                if (!world_.entity_namespace || entity.last_tick > world_.time ||
-                    !projectiles::supported(entity, bundle_, state_.dimension))
-                    return std::unexpected("Anvil cannot preserve player arrow state");
-                continue;
-            }
-            // Plain tags of items, vehicles and the like are written with the entity.
-            if (gameplay::has_separate_tag_slot(entity.kind) && !entity.projectile_tags().values().empty())
-                return std::unexpected("Anvil cannot preserve tags on a legacy projectile");
-            if (entity.kind == gameplay::EntityKind::boat && (entity.boat().extended() || entity.vehicle_ride().read().active())) {
-                if (!world_.entity_namespace || !entity.supports_cart(bundle_) || !entity.has_active_kind(contracts::portal_rules) ||
-                    (entity.boat().load && !entity.boat().load->name.empty() && !saved_animal_name(content_, entity.boat().load->name)))
-                    return std::unexpected("Anvil cannot preserve this boat load");
-                continue;
-            }
-            if (entity.kind == gameplay::EntityKind::minecart &&
-                (entity.minecart().load || entity.minecart().ride.read().active())) {
-                if (!world_.entity_namespace || !entity.supports_cart(bundle_) ||
-                    !entity.has_active_kind(contracts::portal_rules) ||
-                    (entity.minecart().load && !entity.minecart().load->name.empty() && !saved_animal_name(content_, entity.minecart().load->name)))
-                    return std::unexpected("Anvil cannot preserve this minecart load");
-                continue;
-            }
-            // Among the remaining kinds only items have versioned extensions.
-            const auto rules = entity.kind == gameplay::EntityKind::item && bundle_.rules
-                ? bundle_.rules->id : std::string_view{};
-            if (!entity.has_active_kind(rules)) return std::unexpected("cannot export an invalid or inactive entity kind");
-            // Only the signed nonnegative cooldown has a native Anvil
-            // field. A pending crossing also needs a source and direction.
-            if (entity.has_item_portal_state() &&
-                (rules != contracts::portal_rules || !world_.entity_namespace || entity.item().portal.waiting() ||
-                 gameplay::entity_payload_fault(entity)))
-                return std::unexpected("Anvil cannot preserve item portal state");
-            if (entity.item_owner() && (!world_.entity_namespace || rules != contracts::portal_rules ||
-                                        gameplay::entity_payload_fault(entity)))
-                return std::unexpected("Anvil cannot preserve item Owner");
-            if (entity.item_thrower() && (!world_.entity_namespace || rules != contracts::portal_rules ||
-                                          gameplay::entity_payload_fault(entity)))
-                return std::unexpected("Anvil cannot preserve item Thrower");
-            if (entity.command_summoned_item()) return std::unexpected("Anvil cannot preserve a command item origin");
-            if (entity.gravity_free_item() && (!world_.entity_namespace || !entity.supports_item_origin(bundle_) ||
-                                               !gameplay::valid_velocity(entity.velocity) || gameplay::entity_payload_fault(entity)))
-                return std::unexpected("cannot export an invalid item gravity state");
-            if (!contracts::within_border(entity.position)) return std::unexpected("cannot export an entity outside the world");
-            if (entity.kind == gameplay::EntityKind::item && (!entity.matches_kind() || !entity.item().rotation.finite()))
-                return std::unexpected("invalid item rotation");
+            if (auto ok = check_entity(entity, casters); !ok)
+                return std::unexpected(std::format("{} ({} at {:.1f} {:.1f} {:.1f}{})", ok.error(), gameplay::entity_kind_name(entity.kind),
+                    entity.position.x, entity.position.y, entity.position.z,
+                    state_.dimension == contracts::DimensionId::overworld ? "" :
+                    std::format(" in {}", contracts::dimension_name(state_.dimension))));
         }
         for (const auto& [pos, be] : state_.block_entities)
             if (!be.valid_cooldown(bundle_.rules && contracts::has_player_rules(bundle_.rules->id)) ||
@@ -6681,12 +6691,29 @@ static std::optional<WorldDump> mend_items(const WorldDump& state, const contrac
             }
             if (changed) edit().levels[l].block_entities[i].second = std::move(copy);
         }
+        std::vector<ChunkPos> columns;
+        for (const auto& chunk : level.chunks) columns.push_back(chunk.pos);
+        std::ranges::sort(columns);
         for (std::size_t i = 0; i < level.entities.size(); ++i) {
             const auto& e = level.entities[i];
             auto copy = e;
+            // It comes back into a chunk that has just loaded again: the file
+            // holds it there. Loading restarts what a block holds back.
+            const auto home = contracts::chunk_of(contracts::block_of(e.position));
+            const bool live = e.contact.present() || (e.returns && std::ranges::binary_search(columns, home));
+            if (live) {
+                copy.contact = {};
+                if (std::ranges::binary_search(columns, home)) copy.returns = 0;
+            }
             if (item_walk::entity(copy, mender(std::format("{} {} {} at {:.2f} {:.2f} {:.2f}", dimension,
-                    gameplay::entity_kind_name(e.kind), e.uuid.text(), e.position.x, e.position.y, e.position.z))))
+                    gameplay::entity_kind_name(e.kind), e.uuid.text(), e.position.x, e.position.y, e.position.z))) || live)
                 edit().levels[l].entities[i] = std::move(copy);
+        }
+        // The official servers do not save a bolt either.
+        const auto bolt = [](const auto& e) { return e.kind == gameplay::EntityKind::lightning_bolt; };
+        if (const auto n = std::ranges::count_if(level.entities, bolt)) {
+            std::erase_if(edit().levels[l].entities, bolt);
+            notes.push_back(std::format("Anvil does not hold lightning; {} bolts in {} are left out", n, dimension));
         }
     }
     if (options.players)
