@@ -92,6 +92,26 @@ CIRCUIT_TEST("an unloaded column changed before its dirty mark is refused by the
     require(refused([&] { store.touch({0, 0}); }), "the image is taken before the first change");
 }
 
+CIRCUIT_TEST("the audit also looks at the columns near players, whose age changes in every tick") {
+    const auto& bundle = **BundleRegistry::select_for_simulation("java-1.21.8");
+    const auto before = furnished(bundle, true);
+    const auto run = [&](bool edit, bool mark) {
+        ColumnStore store(bundle.shape(surface), before.level(surface));
+        store.track(before.time, true);
+        Published out;
+        store.begin_tick();
+        require(store.inhabit({0, 0}), "the column grows older");
+        if (mark) store.touch({0, 0});
+        if (edit) store.payload({0, 0})->entities.front()->position.y += 1;
+        store.publish(before.time, out);
+        require(out.dirty.columns == std::vector<ChunkKey>{{surface, {0, 0}}}, "an older column is written");
+        return out.feed.entities.size();
+    };
+    require(run(false, false) == 0 && run(false, true) == 0, "age alone needs no mark");
+    require(run(true, true) == 1, "a marked edit of an aged column is published");
+    require(refused([&] { (void)run(true, false); }), "the audit refuses an unmarked edit of an aged column");
+}
+
 CIRCUIT_TEST("a missed dirty mark inside the strict world does not pass for a quiet tick") {
     const auto& bundle = **BundleRegistry::select_for_simulation("java-1.21.8");
     const auto before = furnished(bundle, false);

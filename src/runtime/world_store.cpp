@@ -901,13 +901,6 @@ void ColumnStore::publish(Tick now, Published& out) {
     starts_.clear();
     pending_changed_ = pending_before_ && *pending_before_ != pending_structures_;
     pending_before_.reset();
-    if (audit_) {
-        const std::unordered_set<ChunkPos> aged(inhabited_.begin(), inhabited_.end());
-        for (const auto& [pos, column] : columns_)
-            if (!modified_.contains(pos) && !aged.contains(pos)) require_marked(pos, now);
-        for (const auto& [pos, entities] : awaiting_)
-            if (!modified_.contains(pos)) require_marked(pos, now);
-    }
     auto& feed = out.feed;
     const auto block_entities = feed.block_entities.size(),
                entities = feed.entities.size(), chunks = feed.chunks.size(), dirty = out.dirty.columns.size();
@@ -919,6 +912,14 @@ void ColumnStore::publish(Tick now, Published& out) {
         ++out.work.columns;
     }
     inhabited_.clear();
+    if (audit_) {
+        // The images already have the new ages, so every untouched column
+        // must equal its image, also the ones near players.
+        for (const auto& [pos, column] : columns_)
+            if (!modified_.contains(pos)) require_marked(pos, now);
+        for (const auto& [pos, entities] : awaiting_)
+            if (!modified_.contains(pos)) require_marked(pos, now);
+    }
     for (const auto pos : modified_) compare(pos, now, out);
     modified_.clear();
     report_edits(feed);
