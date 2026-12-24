@@ -463,7 +463,9 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
             line.set("text", Tag::string(""));
             // Escapes can make the JSON text of 1.21.4 longer than its parts.
             auto output = modern ? std::move(line) : Tag::string(component_json(line));
-            if (protocol::nbt::encodable(output)) return Reply{successes, command_text(output)};
+            if (protocol::nbt::encodable(output))
+                if (auto text = command_text(output); text.bytes().size() <= CommandMemory::max_component)
+                    return Reply{successes, std::move(text)};
         }
         return reply(source, memory, successes, successes ? "Command completed" : "Command failed");
     };

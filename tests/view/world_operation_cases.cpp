@@ -218,6 +218,58 @@ void remember(Server& server, std::string_view list, std::size_t count) {
     for (std::size_t i = 0; i < count; ++i) (void)server.command(std::format("data modify storage t:t {} append from storage t:t s", list));
 }
 
+CIRCUIT_TEST("texts too long for a packet never end the tick") {
+    on_both([](Server& server, bool) {
+        remember(server, "m", 3);
+        for (const auto* form : {"title @a title ", "title @a subtitle ", "title @a actionbar ", "tellraw @a "}) {
+            const auto command = std::string(form) + R"({"nbt":"m[]","storage":"t:t"})";
+            require(in_block(server, command) == 1, command);
+            (void)server.command(command);
+        }
+        // The text fits a command, but not the 65,535 bytes of a string.
+        std::string wide = "\"";
+        for (int i = 0; i < 22000; ++i) wide += "\u6f22";
+        wide += "\"";
+        for (const auto* form : {"title @a title ", "tellraw @a ", "bossbar add t:wide ", "bossbar set t:wide name ", "team add wide ",
+                                 "team modify wide prefix ", "scoreboard objectives add wide dummy ",
+                                 "scoreboard objectives modify wide displayname ", "say ", "msg @a "}) {
+            (void)server.command(form + wide);
+            (void)in_block(server, form + wide);
+        }
+        require(!server.command("time query daytime").empty(), "the player is still connected");
+    });
+}
+
+CIRCUIT_TEST("a command block keeps no output that a checkpoint refuses") {
+    // A function tag whose reply names more than 262,144 bytes of functions.
+    struct Pack {
+        std::filesystem::path root = std::filesystem::temp_directory_path() / std::format("circuit-names-{}", ::getpid());
+        ~Pack() { std::filesystem::remove_all(root); }
+    } pack;
+    const auto functions = pack.root / "data/long/function", tags = pack.root / "data/long/tags/function";
+    std::filesystem::create_directories(functions);
+    std::filesystem::create_directories(tags);
+    std::string all;
+    for (int i = 0; i < 1200; ++i) {
+        const auto name = std::format("{:04}{}", i, std::string(230, 'x'));
+        std::ofstream(functions / (name + ".mcfunction")) << "# nothing\n";
+        all += std::string(i ? "," : "") + "\"long:" + name + "\"";
+    }
+    std::ofstream(tags / "all.json") << "{\"values\":[" << all << "]}";
+    for (const bool modern : {false, true}) {
+        const auto* jar = official_jar(modern ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+        if (!jar) continue;
+        const auto* game = modern ? "java-1.21.8" : "java-1.21.4";
+        std::ofstream(pack.root / "pack.mcmeta") << std::format(R"({{"pack":{{"pack_format":{},"description":"long names"}}}})", modern ? 81 : 61);
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        Server server(game, std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {pack.root.string()}}).value()));
+        (void)in_block(server, "function #long:all");
+        const auto state = server.engine->dump();
+        for (const auto& [pos, box] : state.overworld().block_entities)
+            if (box.program) require(!(*box.program).output.empty(), "a shorter text replaces it");
+    }
+}
+
 CIRCUIT_TEST("strict placement creates the block entity of every block that has one") {
     constexpr std::array names{
         "chest", "trapped_chest", "hopper", "oak_sign", "oak_wall_sign", "oak_hanging_sign", "campfire", "soul_campfire", "jukebox", "furnace",
@@ -264,5 +316,51 @@ CIRCUIT_TEST("strict placement creates the block entity of every block that has 
     }
 }
 
+CIRCUIT_TEST("nested operations of a stored value have a depth limit") {
+    on_both([](Server& server, bool modern) {
+        if (!modern) return;
+        const auto nested = [&](std::string_view name, int depth) {
+            std::string text;
+            for (int i = 0; i < depth; ++i) text += name;
+            return joined(server.command("data modify storage t:t x set value " + text + "1" + std::string(std::min(depth, 2000), ')')));
+        };
+        require(nested("a(", 3).contains("snbt.parser.no_such_operation"), "shallow");
+        require(nested("bool(", 500).contains("commands.data.storage.modified"), "deep");
+        require(nested("bool(", 600).contains("arguments.nbtpath.too_deep"), "too deep");
+        require(nested("a(", 15000).contains("arguments.nbtpath.too_deep"), "far too deep");
+        require(nested("[a(", 9000).contains("arguments.nbtpath.too_deep"), "mixed");
+    });
+}
+
+CIRCUIT_TEST("the dynamic parts of one text share a budget") {
+    const auto& tables = *protocol::ContentTables::for_protocol(769);
+    // Each value names ten values of the next level.
+    const auto level = [](std::size_t n) {
+        return std::format(R"({{"nbt":"v","storage":"t:{}","interpret":true,"separator":""}})", n);
+    };
+    const auto text = server::text::read(auth::Json::parse(level(0)).value(), tables);
+    require(text.has_value(), "a readable text");
+    std::size_t reads{};
+    const auto source = [&](std::size_t levels) {
+        server::text::Source out;
+        out.values = [&, levels](std::string_view, std::string_view where, std::string_view) -> std::optional<std::vector<protocol::nbt::Tag>> {
+            require(++reads < 20000, "endless reading");
+            const auto n = std::stoul(std::string(where.substr(2))) + 1;
+            return std::vector(10, protocol::nbt::Tag::string(n < levels ? level(n) : "x"));
+        };
+        return out;
+    };
+    require(server::text::resolve(*text, source(2), tables).has_value(), "a hundred parts");
+    reads = 0;
+    require(!server::text::resolve(*text, source(12), tables) && reads < 1000, "a million million parts");
+    // The receivers of a personal text share it as well.
+    const auto shared = source(2);
+    int seen{};
+    for (int i = 0; i < 1000; ++i) {
+        const auto own = shared;
+        seen += server::text::resolve(*text, own, tables).has_value();
+    }
+    require(seen > 20 && seen < 200, std::format("{} receivers", seen));
+}
 } // namespace
 } // namespace circuit::test::exchange
