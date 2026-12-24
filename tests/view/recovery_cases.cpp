@@ -38,11 +38,20 @@ struct Tampered final : view::recovery::Reads {
         if (image && cells) cells(*image);
         return image;
     }
+    const MapData* map(std::int32_t id) const override {
+        const auto* image = Reads::map(id);
+        if (!image || !chart) return image;
+        charted = *image;
+        chart(charted);
+        return &charted;
+    }
     std::vector<TraceRecord> records;
     std::function<void(Entity&)> change;
     std::function<void(PlayerInventory&)> carried;
     std::function<void(BlockEntity&)> tile;
     std::function<void(runtime::ColumnSnapshot&)> cells;
+    std::function<void(MapData&)> chart;
+    mutable MapData charted;
     bool failing{};
 };
 
@@ -93,7 +102,7 @@ struct Mirror {
 };
 
 // One turn whose records are changed before the sessions read them.
-template <class Edit> void turn(Scene& h, Edit edit, std::vector<CommandBody> extra = {}) {
+template <class Edit> void turn(Host& h, Edit edit, std::vector<CommandBody> extra = {}) {
     h.sessions.process(h.network, h.out, *h.engine);
     for (auto& body : extra) h.queue.admit(std::move(body)).value();
     h.sessions.prepare_tick(*h.engine);
@@ -594,6 +603,155 @@ CIRCUIT_TEST("a recipe that no packet can hold is missing in the book of the cli
         });
         if (strict) require(error.contains("string exceeds"), "a test fails hard: " + error);
         else require(error.empty() && reports.size() == 1 && reports.front().contains("The recipe book does not show it"),
+                     std::format("one report, {} of them: {}", reports.size(), error));
+    }
+}
+
+CIRCUIT_TEST("the names on a map that exceed a packet are left out") {
+    for (auto version : releases) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        Host h(version, portal_rules, nullptr, 0, true, data);
+        h.join();
+        h.tick();
+        h.tick({SetPlayerSlot{player, hotbar_first, {items::map, 1}}});
+        h.input(h.play("use_item").varint(0).varint(1).f32(0).f32(0).take());
+        h.tick();
+        require(h.engine->map(0), "a map in the world");
+        h.selected({});
+        // A string tag of the network form: its type, length and characters.
+        const auto name = [](std::size_t size) {
+            std::vector<std::byte> bytes(size + 3, std::byte{'x'});
+            bytes[0] = std::byte{8}, bytes[1] = std::byte(size >> 8), bytes[2] = std::byte(size & 255);
+            return contracts::Blob(std::move(bytes));
+        };
+        for (std::size_t large : {std::size_t{20}, std::size_t{60000}}) {
+            turn(h, [&](Tampered& world) {
+                world.chart = [&](MapData& map) {
+                    for (int i = 0; i < 200; ++i)
+                        map.banners.push_back({{map.x_center - 50 + i % 100, 0, map.z_center + i / 100}, 0, name(i % 2 ? 5 : large)});
+                };
+            });
+            const auto sent = h.selected({h.packet("map_item_data")});
+            require(sent.size() == 1, std::format("{} updates of the map on {}", sent.size(), version));
+            require(sent.front().size() < 200000, std::format("{} bytes on {}", sent.front().size(), version));
+            auto opened = protocol::open_packet(sent.front()).value();
+            auto& r = opened.fields;
+            (void)r.varint().value(), (void)r.u8().value(), (void)r.boolean().value();
+            require(r.boolean().value(), "markers");
+            int named = 0;
+            const auto count = r.varint().value();
+            for (int i = 0; i < count; ++i) {
+                (void)r.varint().value(), (void)r.u8().value(), (void)r.u8().value(), (void)r.u8().value();
+                if (!r.boolean().value()) continue;
+                ++named;
+                require(protocol::nbt::read_network(r).has_value(), "a name");
+            }
+            require(count >= 200 && named == (large == 20 ? 200 : 100), std::format("{} names of {} on {}", named, count, version));
+        }
+    }
+}
+
+CIRCUIT_TEST("a trade that no packet can hold is offered without its data or not at all") {
+    for (auto version : releases) for (bool unknown : {false, true}) for (bool strict : {true, false}) {
+        std::vector<std::string> reports;
+        const auto sink = [&](std::string_view text) { reports.emplace_back(text); };
+        Scene h(version, 0, strict ? std::function<void(std::string_view)>{} : sink);
+        Mirror client(h);
+        const auto foreign = ComponentPatch::make(h.bundle.protocol == 769 ? 772 : 769, {{5, {std::byte{8}, std::byte{0}, std::byte{0}}}}, {}, {});
+        h.run("fill -3 -1 -3 6 -1 6 stone");
+        h.run("summon minecraft:villager 1.5 0 1.5 {VillagerData:{profession:\"minecraft:farmer\",level:1,type:\"minecraft:plains\"},NoAI:1b}");
+        h.tick();
+        client.read();
+        require(client.bodies.size() == 1, "a visible villager");
+        h.drain();
+        int changed{};
+        const auto bad = [&](Tampered& world) {
+            world.change = [&](Entity& e) {
+                if (e.kind != EntityKind::villager) return;
+                for (auto& offer : e.edit_resident().profile.offers) {
+                    ++changed;
+                    if (unknown) offer.sell.item = 65000;
+                    else offer.sell.components = foreign;
+                }
+            };
+        };
+        h.input(h.play("interact").varint(client.bodies.begin()->first).varint(0).varint(0).boolean(false).take());
+        const auto error = thrown([&] { for (int i = 0; i < 25; ++i) turn(h, bad); });
+        require(changed, "changed offers");
+        if (strict) {
+            require(!error.empty(), "a test fails hard");
+            continue;
+        }
+        const auto what = std::format("{} on {}: {} {} {}", unknown, version, reports.size(), error, reports.empty() ? "" : reports.back());
+        require(error.empty() && !h.network.delivered(h.id).kicked, "the server runs on, " + what);
+        require(h.selected({h.packet("merchant_offers")}).size() == !unknown, "the offers, " + what);
+        // Each item is reported on its own. One without a number takes all trades along.
+        require(std::ranges::any_of(reports, [&](const auto& text) {
+            return text.contains(unknown ? "the offers of a trader" : "It is shown without its data");
+        }), "reports, " + what);
+        const auto known = reports.size();
+        for (int i = 0; i < 25; ++i) turn(h, bad);
+        require(reports.size() == known, "reported once, " + what);
+    }
+}
+
+CIRCUIT_TEST("a chunk whose biomes cannot be read is shown without them") {
+    for (auto version : releases) {
+        std::vector<std::string> reports;
+        const auto broken = [](Tampered& world) {
+            world.cells = [](runtime::ColumnSnapshot& column) {
+                if (column.key.pos == ChunkPos{1, 1})
+                    column.biomes = gameplay::ColumnBiomes::create(column.key.dimension, {"minecraft:nowhere"}, {}).value();
+            };
+        };
+        const auto shown = [&](Scene& h, auto edit) {
+            h.network.leave(h.id);
+            h.join();
+            h.read = 0;
+            for (int i = 0; i < 40; ++i) turn(h, edit);
+            return h.selected({h.packet("level_chunk_with_light")}).size();
+        };
+        Scene strict(version);
+        const auto error = thrown([&] { (void)shown(strict, broken); });
+        require(error == "view: missing saved biome", "a test fails hard: " + error);
+        Scene h(version, 1, [&](std::string_view text) { reports.emplace_back(text); });
+        const auto whole = shown(h, [](Tampered&) {});
+        require(whole > 4 && reports.empty(), "a valid view");
+        require(shown(h, broken) == whole && !h.network.delivered(h.id).kicked, "every chunk arrives");
+        require(reports.size() == 1 && reports.front().contains("the biomes of a chunk"), std::format("{} reports", reports.size()));
+    }
+}
+
+CIRCUIT_TEST("progress that no journal can hold is reported and does not stop the server") {
+    for (auto version : releases) for (bool strict : {true, false}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        auto book = std::make_shared<server::RecipeBook>(*data->recipe_book);
+        require(book->journal, "progress is saved");
+        book->recipes.at(book->by_id.at("minecraft:oak_planks")).id = "minecraft:" + std::string(70000, 'x');
+        data->recipe_book = std::move(book);
+        std::vector<std::string> reports;
+        const auto sink = [&](std::string_view text) { reports.emplace_back(text); };
+        const auto error = thrown([&] {
+            Host h(version, portal_rules, nullptr, 0, true, data, false, 2, false, runtime::server_engine_factory(),
+                   std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, {},
+                   strict ? std::function<void(std::string_view)>{} : sink);
+            h.join();
+            h.tick();
+            h.tick({SetPlayerSlot{player, 9, {items::oak_log, 3}}});
+            for (int i = 0; i < 5; ++i) h.tick();
+            const auto saved = h.engine->player(player)->knowledge;
+            h.tick({SetPlayerSlot{player, 10, {items::cobblestone, 3}}});
+            for (int i = 0; i < 5; ++i) h.tick();
+            require(!h.network.delivered(h.id).kicked && h.engine->player(player)->knowledge == saved, "the last saved progress stays");
+        });
+        if (strict) require(error.contains("player journal exceeds"), "a test fails hard: " + error);
+        else require(error.empty() && reports.size() == 1 && reports.front().contains("The new progress is not saved"),
                      std::format("one report, {} of them: {}", reports.size(), error));
     }
 }

@@ -688,6 +688,7 @@ private:
     // keeps them in `postponed`.
     std::vector<std::size_t> send_contents(net::ConnId, Client&, std::int32_t window, std::int32_t state,
                                            std::vector<server::WireStack>, server::WireStack carried, net::Outbox&);
+    static void limit_names(std::vector<gameplay::MapMarker>&);
     // Sends a merchant's trades. False when they have to wait for a later turn.
     [[nodiscard]] bool send_offers(net::ConnId, Client&, std::int32_t window, const contracts::VillageProfile&,
                                    int standing, unsigned hero, bool regular, net::Outbox&);

@@ -218,6 +218,7 @@ void Sessions::maps(const runtime::Engine& engine, net::Outbox& out) {
         for (auto& e : live) if (positions.contains(e.first)) chart.entries.push_back(std::move(e));
         std::vector<Marker> markers;
         for (const auto& e : chart.entries) markers.push_back(e.second);
+        limit_names(markers);
         const std::vector<Marker> hidden;
         for (const auto& [id, carried] : audience.peers) {
             const auto& visible = players_.at(id).dimension == map->dimension ? markers : hidden;

@@ -124,6 +124,16 @@ std::vector<std::size_t> Sessions::send_contents(ConnId id, Client& client, std:
     return later;
 }
 
+// The names of a map share one packet, which repeats while a marker moves.
+// When they are too large, the client sees the longer ones as unnamed.
+void Sessions::limit_names(std::vector<gameplay::MapMarker>& markers) {
+    constexpr std::size_t map_names = 64 * small_components;
+    std::size_t total = 0;
+    for (const auto& m : markers) total += m.label.bytes().size();
+    if (total <= map_names) return;
+    for (auto& m : markers) if (m.label.bytes().size() > small_components) m.label = {};
+}
+
 bool Sessions::send_offers(ConnId id, Client& client, std::int32_t window, const VillageProfile& profile, int standing,
                            unsigned hero, bool regular, net::Outbox& out) {
     if (!profile.valid()) return true; // nothing a client could show
