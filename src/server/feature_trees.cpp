@@ -51,6 +51,20 @@ void materials(Tree& t, Materials& table) {
     }
 }
 
+// Decorators walk a layer in the order of a hash table with chained
+// buckets, not in the order of placement. Fitted to the vines of swamp trees
+// in frozen official worlds whose trunk and leaves already matched.
+void scatter(std::vector<Site>& cells) {
+    std::uint32_t buckets = 16;
+    while (cells.size() * 4 > buckets * std::size_t{3}) buckets *= 2;
+    const auto bucket = [mask = buckets - 1](Site p) {
+        const auto h = (static_cast<std::uint32_t>(p.y) + static_cast<std::uint32_t>(p.z) * 31) * 31 +
+                       static_cast<std::uint32_t>(p.x);
+        return (h ^ (h >> 16)) & mask;
+    };
+    std::ranges::stable_sort(cells, {}, bucket);
+}
+
 } // namespace
 
 bool Growth::open(Site p) const {
@@ -123,8 +137,10 @@ bool Tree::plant(Window& view, Site p, Stream& random) const {
     for (auto tip : growth.tips) growth.crown(tip);
     if (growth.logs.empty() && growth.leaves.empty()) return false;
     if (!decorators.empty()) {
-        const auto ordered = [](auto& list) { std::stable_sort(list.begin(), list.end(),
-            [](Site a, Site b) { return a.y < b.y; }); };
+        const auto ordered = [stock = view.plan.stock](auto& list) {
+            if (stock) scatter(list);
+            std::stable_sort(list.begin(), list.end(), [](Site a, Site b) { return a.y < b.y; });
+        };
         ordered(growth.logs);
         ordered(growth.leaves);
         ordered(growth.roots);
