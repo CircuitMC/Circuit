@@ -1,6 +1,5 @@
 level.dat: text style (boss bar kept as the plain text "Bar")
 level.dat: world border (BorderCenterX 10.5, BorderCenterZ 20.5, BorderSize 4995.795166666667, BorderSizeLerpTarget 4000, BorderSizeLerpTime 5974771, BorderSafeZone 7, BorderDamagePerBlock 0.5, BorderWarningBlocks 9, BorderWarningTime 11)
-level.dat: data pack file/ev
 minecraft:overworld block 3 -60 4, "u": sealed block entity minecraft:barrel with CustomName
 minecraft:overworld block 5 -60 4, "x": block entity minecraft:beacon with lock
 minecraft:overworld block 5 -60 13: block entity minecraft:mob_spawner (chunk 0 0: unsupported, incomplete or invalid configured spawner)

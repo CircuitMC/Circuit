@@ -227,8 +227,10 @@ CIRCUIT_TEST("settings without a counterpart are named") {
                                    {"Disabled", Tag::list(TagType::end)}})}});
     const auto read = w.read();
     for (const auto* text : {"level.dat: hardcore mode", "level.dat: locked difficulty", "level.dat: world border (BorderSize 500)",
-                             "level.dat: game rule randomTickSpeed (", "level.dat: data pack file/arena"})
+                             "level.dat: game rule randomTickSpeed ("})
         named(read.report, text);
+    require(std::ranges::any_of(read.report.notes, [](const auto& note) { return note.contains("data pack file/arena"); }),
+            "a remark on the selected pack");
     require(read.state.game_rules.contains("keepInventory"), "the valid rule");
     auto strict = options();
     strict.unsupported = anvil::Unsupported::reject;

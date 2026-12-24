@@ -1091,7 +1091,7 @@ The selected game version determines the block palette, item table, component co
 | A file under `data` that cannot be read | The world starts without its contents |
 | Styles and actions in scoreboard and boss bar texts | The plain text |
 
-A mob whose record holds one unknown field is kept without that field. World border settings, `hardcore`, `DifficultyLocked` and selected data packs in `level.dat` are named, and are not applied. A source that a running game still holds, size limits, an unreadable `level.dat` without a usable `level.dat_old`, a level from another release and a generator that needs an explicit selection still stop every import.
+A mob whose record holds one unknown field is kept without that field. World border settings, `hardcore` and `DifficultyLocked` in `level.dat` are named, and are not applied. A data pack that the world selects is a remark in the output: select it in the server configuration too. A source that a running game still holds, size limits, an unreadable `level.dat` without a usable `level.dat_old`, a level from another release and a generator that needs an explicit selection still stop every import.
 
 **Other dimensions.** Import checks the Nether (`DIM-1`) and the End (`DIM1`) separately. Any nonempty region file in `region`, `entities` or `poi` counts as evidence of that dimension, even in the absence of terrain. The check uses the file name and size and does not decode the contents. A saved forced chunk also counts. Default import refuses these dimensions. Explicit substitution omits them and reports each affected dimension once. Missing directories and zero-byte region files alone have no effect. Failure to inspect a directory or a matching region file stops either import policy.
 

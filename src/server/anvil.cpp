@@ -2537,7 +2537,9 @@ private:
         const auto* packs = child(level, "DataPacks", TagType::compound);
         if (const auto* enabled = packs ? child(*packs, "Enabled", TagType::list) : nullptr)
             for (const auto& pack : enabled->items())
-                if (pack.type() == TagType::string && pack.text() != "vanilla") unsupported("data pack " + pack.text());
+                // The pack itself is a choice of the server, which may well have it.
+                if (pack.type() == TagType::string && pack.text() != "vanilla")
+                    note("the world selects the data pack " + pack.text() + "; select it in the server configuration too");
     }
 
     std::expected<void, std::string> read_level(const fs::path& source) {
@@ -3864,9 +3866,10 @@ private:
                 // filtering content or assigning fresh logical ids.
                 const auto origin = std::format("chunk ({},{}) entry {}", c.pos.x, c.pos.z, i);
                 std::string why;
-                if (!uuid) why = "missing or malformed UUID";
-                else if (*uuid == entity::Uuid{}) why = "zero UUID";
-                else if (const auto [it, inserted] = origins_.emplace(*uuid, origin); !inserted) why = "the UUID of " + it->second;
+                if (!uuid) why = origin + ": missing or malformed UUID";
+                else if (*uuid == entity::Uuid{}) why = origin + ": zero UUID";
+                else if (const auto [it, inserted] = origins_.emplace(*uuid, origin); !inserted)
+                    why = std::format("duplicate UUID in {} and {}", it->second, origin);
                 if (!why.empty()) {
                     if (attachment) return std::unexpected(why);
                     const auto fresh = entity::birth_identity(*options_.entity_namespace, contracts::EntityId{++renamed_},

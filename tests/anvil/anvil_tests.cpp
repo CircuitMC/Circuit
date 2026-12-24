@@ -2900,9 +2900,14 @@ int main() {
         const auto substituted = anvil::import_world(dir, bundle(), {.unsupported = anvil::Unsupported::substitute});
         require(substituted.has_value(), "substitution succeeds");
         const auto at = [&](std::int32_t i) { return state_at(substituted->state, {i & 15, i >> 8, (i >> 4) & 15}); };
-        require(at(1) == blocks::stone() && at(2) == blocks::obsidian() && at(3) == blocks::glass() && at(4) == blocks::air() &&
-                    at(5) == blocks::lever(true, Direction::east, blocks::LeverFace::floor) && at(7) == blocks::stone(),
-                "stand-ins by shape; supported blocks kept");
+        // As the official servers read them: the block, with the default for a wrong property.
+        const auto plain = [](const char* name) {
+            const auto type = circuit::gameplay::registry::find_block(bundle().schema.content_release, name).value();
+            return BlockState::registered(circuit::gameplay::registry::block(type).default_state);
+        };
+        require(at(1) == plain("dirt") && at(2) == plain("bedrock") && at(3) == plain("glass_pane") && at(4) == blocks::air() &&
+                    at(5) == blocks::lever(true, Direction::east, blocks::LeverFace::floor) && at(7) == plain("dirt"),
+                "known blocks kept; an unknown one leaves air");
         require(substituted->report.unsupported.at("block minecraft:dirt") == 2, "counts per kind");
         require(substituted->report.spawn == BlockPos{1, -61, 2} && substituted->report.seed == 42 && substituted->state.time == 100,
                 "level data");
@@ -3057,8 +3062,10 @@ int main() {
                 items::raw_damage(worn) == 251, "the effective tool wear is capped independently of the saved value");
         require(stone.item == items::stone && stone.count == 1 && stone.damage == 0 &&
                 items::raw_damage(stone) == 1, "stone retains a damage component without effective wear");
-        require(c0->slots[10].empty() && c0->slots[13].empty() && c0->slots[14].empty(),
-                "substitution drops the unsupported enchantment and negative or mistyped damage");
+        for (const auto slot : {10, 13, 14})
+            require(!c0->slots[slot].empty() && c0->slots[slot].components.empty() && items::raw_damage(c0->slots[slot]).value_or(0) == 0,
+                    std::format("slot {} ({} items) is kept without the unsupported enchantment and the negative or mistyped damage{}",
+                                slot, c0->slots[slot].count, losses_of(r->report)));
         require(c0->slots[11].components.added().size() == 1 && c0->slots[12].components.added().size() == 2,
                 "trims, banner patterns and base colors are kept");
         // Damage, components, names and the sign's data export and come back.
@@ -3122,21 +3129,21 @@ int main() {
                     "day time and game rules imported; normal when the file names no difficulty");
         }
         expect_error(hand_made_world(root / "rule-bounds", {{{0, 0}, good}}, with_rules({{"spawnChunkRadius", "33"}}, 0)),
-                     "game rule spawnChunkRadius has the invalid value 33", "a rule out of bounds");
+                     "game rule spawnChunkRadius (the invalid value 33", "a rule out of bounds");
         expect_error(hand_made_world(root / "rule-bool", {{{0, 0}, good}}, with_rules({{"keepInventory", "1"}}, 0)),
-                     "game rule keepInventory has the invalid value 1", "a boolean rule");
+                     "game rule keepInventory (the invalid value 1", "a boolean rule");
         expect_error(hand_made_world(root / "day", {{{0, 0}, good}}, with_rules({}, -1)), "negative day time", "a negative day time");
         {
             auto level = level_dat();
             auto data = *level.find("Data");
             data.set("Difficulty", Tag::byte(4));
             level.set("Data", std::move(data));
-            expect_error(hand_made_world(root / "difficulty", {{{0, 0}, good}}, level), "invalid difficulty", "a difficulty above hard");
+            expect_error(hand_made_world(root / "difficulty", {{{0, 0}, good}}, level), "level.dat: difficulty (4", "a difficulty above hard");
         }
         {
             auto bad = good;
             bad.set("xPos", Tag::int_(5));
-            expect_error(hand_made_world(root / "moved", {{{0, 0}, bad}}), "does not match", "misplaced chunk");
+            expect_error(hand_made_world(root / "moved", {{{0, 0}, bad}}), "chunk stored in the place of another (saved as chunk 5 0)", "misplaced chunk");
         }
         {
             auto bad = chunk({0, 0}, {block("minecraft:air"), block("minecraft:stone")});
@@ -3181,7 +3188,7 @@ int main() {
             expect_error(dir, "compression type 9", "unknown compression");
             bytes.resize(8192 + 100);
             write(dir / "region" / "r.0.0.mca", bytes);
-            expect_error(dir, "outside the file", "truncated region");
+            expect_error(dir, "damaged chunk", "truncated region");
         }
         // Chunks the game never re-saved keep their old version: unsupported.
         {
@@ -3361,13 +3368,20 @@ int main() {
                 const auto opaque = anvil::import_world(copy, version, {.entity_namespace = ns}).value();
                 require(opaque.state.overworld().block_entities.front().second == raw, "canonical mob block entity");
             }
+            // The default refuses such a cage. Substitution names it and leaves
+            // an empty spawner, never a cage with other contents.
             const auto reject = [&](Tag be, bool present = true, bool hosted = true) {
                 const auto source = create(std::move(be), present, hosted);
                 for (const auto& mode : {active, expanded, together}) {
                     auto substitute = mode;
                     substitute.unsupported = anvil::Unsupported::substitute;
-                    require(!anvil::import_world(source, version, mode) &&
-                            !anvil::import_world(source, version, substitute), "no lossy activation");
+                    const auto read = anvil::import_world(source, version, substitute);
+                    require(read.has_value(), read ? "" : read.error());
+                    require(std::ranges::none_of(read->state.overworld().block_entities,
+                                                 [](const auto& entry) { return entry.second.spawner.has_value(); }),
+                            "no lossy activation");
+                    require(present ? !anvil::import_world(source, version, mode) && !read->report.losses.empty()
+                                    : read->report.losses.empty(), "a record that is lost is named");
                 }
             };
             const auto cow = profile("minecraft:cow");
