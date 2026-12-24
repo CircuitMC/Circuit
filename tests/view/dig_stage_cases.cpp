@@ -21,6 +21,8 @@ struct Dig : Host {
         network.admit({peer, {protocol::Uuid{2, 6}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
         network.receive(viewer, play("accept_teleportation").varint(1).take());
         tick();
+        // On the ground: a floating player digs five times slower.
+        move(0.5);
         tick({place(target, blocks::stone()), place(second, blocks::stone())});
         seen();
     }

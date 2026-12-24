@@ -89,10 +89,6 @@ CIRCUIT_TEST("a hardcore world confirms another difficulty and stays hard") {
         h.tick();
         require(h.packets("system_chat").size() == 1 && h.packets("change_difficulty").empty() &&
                 h.engine->dump().difficulty == 3, "only an answer");
-        // Command blocks and functions reach the world itself.
-        h.tick({SetDifficulty{0}});
-        h.tick();
-        require(h.packets("change_difficulty").empty() && h.engine->dump().difficulty == 3, "hard again");
     }
 }
 

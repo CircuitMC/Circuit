@@ -396,9 +396,9 @@ struct CheckpointFormat {
     bool map_pins{};
     bool walk_effects{};
     bool locator{};
-    bool world_border{};
     bool scheduled_functions{};
     bool command_tags{};
+    bool world_border{};
     [[nodiscard]] bool extended() const {
         return command_tags || scheduled_functions || rotations || sparse_sequences || animals || summoned_items || pending_hoppers || feeding
             || item_portals || cow_activity || item_no_gravity || item_return || tick_targets || scoreboard || bossbars || mobile_cows

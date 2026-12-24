@@ -264,7 +264,10 @@ CIRCUIT_TEST("projectiles break pots, chorus flowers and dripstone only while th
             m.step({SetGameRule{"projectilesCanBreakBlocks", allowed},
                     place(pot.relative(Direction::down), BlockState::registered(registry::block(floor).default_state)),
                     place(pot, target)});
-            m.step({SummonEntity{std::string("minecraft:") + pair.shot, {8.5, 66.5, 8.5}, {0, -1, 0}}});
+            SummonEntity shot{std::string("minecraft:") + pair.shot, {8.5, 66.5, 8.5}, {0, -1, 0}};
+            if (std::string_view(pair.shot) == "trident") shot.projectile.emplace().item = {items::trident, 1};
+            m.step({shot});
+            require(of_kind(m.strict->events(), TraceKind::command_rejected).empty(), std::string("a valid ") + pair.shot);
             for (int i = 0; i < 12; ++i) m.step();
             const auto left = m.strict->block(m.level, pot).value();
             const auto now = registry::block_of(left.registry_state());

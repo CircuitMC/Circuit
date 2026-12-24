@@ -154,6 +154,19 @@ CIRCUIT_TEST("a wound after a blocked one lands in full") {
         require(server.engine->dump().players.at(0).avatar->living.health == 16, "four points on both official servers");
     }
 }
+CIRCUIT_TEST("a command block leaves a hardcore world hard") {
+    for (const bool modern : {false, true}) {
+        const auto data = content(modern);
+        if (!data) continue;
+        Server server(modern ? "java-1.21.8" : "java-1.21.4", data, {}, true);
+        (void)server.command("setblock 0 -60 9 command_block{auto:1b,Command:\"difficulty peaceful\"}");
+        server.tick(3);
+        const auto state = server.engine->dump();
+        const auto box = std::ranges::find(state.overworld().block_entities, BlockPos{0, -60, 9}, [](const auto& b) { return b.first; });
+        require(box != state.overworld().block_entities.end() && box->second.program, "a command block");
+        require((*box->second.program).success == 1 && state.difficulty == 3, "it reports the change, and the world stays hard");
+    }
+}
 CIRCUIT_TEST("a player named by damage gets the rewards of a kill") { both("credit"); }
 CIRCUIT_TEST("schedule plans, replaces and clears functions like the official servers") { both("schedule"); }
 CIRCUIT_TEST("scheduled functions run at the official ticks") { both("sched2"); }

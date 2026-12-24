@@ -134,7 +134,7 @@ CIRCUIT_TEST("only a player who cannot fly is wounded beyond the buffer, by dist
             WorldBorder border = yard.strict->globals().border;
             border.damage = t.amount;
             const auto x = static_cast<std::int32_t>(std::floor(t.x));
-            yard.step({WorldBorderChange{0, border}, place({x, 63, 0}, blocks::stone()),
+            yard.step({WorldBorderChange{0, border}, SetGameRule{"naturalRegeneration", 0}, place({x, 63, 0}, blocks::stone()),
                        PlayerPresence{player, {t.x, 64, .5}}, PlayerMode{player, t.mode, t.mode == 2}});
             int wounds = 0;
             for (int n = 0; n < 9; ++n) {
@@ -158,7 +158,7 @@ CIRCUIT_TEST("a pit is too full with one body more than the rule allows") {
                 for (int y = 10; y < 12; ++y) build.push_back(place(BlockPos{4, y, 4}.relative(side), blocks::stone()));
             for (int i = 0; i < t.count; ++i) build.push_back(SummonEntity{"minecraft:pig", {4.5, 10, 4.5}, {}});
             yard.step(std::move(build));
-            require(yard.actors().size() == static_cast<std::size_t>(t.count), "pigs");
+            require(yard.actors().size() == static_cast<std::size_t>(t.count), std::to_string(yard.actors().size()) + " pigs of " + std::to_string(t.count));
             for (int n = 0; n < 40; ++n) yard.step();
             const bool wounded = std::ranges::any_of(yard.actors(), [](const Entity& e) { return e.kind != EntityKind::pig || e.animal_health() < 10; }) ||
                                  yard.actors().size() != static_cast<std::size_t>(t.count);

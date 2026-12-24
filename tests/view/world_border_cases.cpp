@@ -18,7 +18,7 @@ struct Fence : Host {
         join();
         tick();
         const auto first = selected(kinds);
-        require(!first.empty() && first.front() == wire.initialize_border(), "the default border on login");
+        require(std::ranges::count(first, wire.initialize_border()) == 1, "the default border on login");
         tick();
         selected({});
     }

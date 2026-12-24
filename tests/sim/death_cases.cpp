@@ -93,6 +93,7 @@ CIRCUIT_TEST("creatures forgive a dead player unless the rule forbids it") {
                 g.step({SetGameRule{"forgiveDeadPlayers", forgiving}, SetGameRule{"keepInventory", 1}, place({12, 63, 12}, blocks::stone()),
                         SummonEntity{std::string("minecraft:") + kind, {12.5, 64, 12.5}, {}}});
                 auto state = g.strict->dump();
+                require(!state.levels.at(0).entities.empty(), std::string("no ") + kind);
                 auto& e = state.levels.at(0).entities.at(0);
                 if (e.kind == EntityKind::zombified_piglin) e.piglin() = {.angry_at = player, .anger_time = 400};
                 else if (e.kind == EntityKind::wolf || e.kind == EntityKind::bee || e.kind == EntityKind::polar_bear) {

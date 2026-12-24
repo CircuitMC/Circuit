@@ -30,6 +30,18 @@ std::uint8_t raised_shield(const Sessions::Player& p, const AvatarView& a) {
 }
 } // namespace
 
+// Shields are an input of each tick and follow the packets of the players.
+// A command among those packets already meets the shields that are up.
+void Sessions::raise_guards(const runtime::Engine& engine) {
+    if (!avatars() || bundle_.rules->id != portal_rules || ticking_.frozen || guards_raised_ == engine.time()) return;
+    guards_raised_ = engine.time();
+    for (const auto& [id, p] : players_) {
+        const auto& avatar = clients_.at(id).avatar;
+        if (!avatar || !avatar->previous || avatar->previous->living.dead) continue;
+        if (const auto slot = raised_shield(p, *avatar); slot != 255) (void)commands_.admit(PlayerShield{p.key(), slot}, p.dimension);
+    }
+}
+
 bool Sessions::request_respawn(Player& p, const runtime::Engine& engine) {
     auto& a = *clients_.at(p.id).avatar;
     const auto& point = a.previous->respawn;
