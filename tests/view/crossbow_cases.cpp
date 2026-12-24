@@ -49,8 +49,9 @@ struct Range : Host {
     int sequence{};
     std::vector<PlayerCrossbow> actions;
 
-    Range(const char* version, std::shared_ptr<const server::ServerData> data, std::uint8_t mode = 0)
-        : Host(version, portal_rules, nullptr, mode, false, data, false, 2, false, engine_under_test()),
+    Range(const char* version, std::shared_ptr<const server::ServerData> data, std::uint8_t mode = 0,
+          bool commands = false)
+        : Host(version, portal_rules, nullptr, mode, commands, data, false, 2, false, engine_under_test()),
           resources(std::move(data)) {
         join();
         const auto peer = network.connect(bundle.protocol);
@@ -133,7 +134,7 @@ CIRCUIT_TEST("a crossbow shoots arrows and rockets beyond the build limits") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto data = crossbow_data(version);
         if (!data) continue;
-        Range h(version, data);
+        Range h(version, data, 0, true);
         int moves{};
         for (const double y : {318.6, 320., 330., -66.}) for (const bool rocket : {false, true}) {
             h.command(std::format("tp @s 1.5 {} 1.5 0 -20", y));
@@ -155,6 +156,11 @@ CIRCUIT_TEST("a crossbow shoots arrows and rockets beyond the build limits") {
             h.step();
             require(count() == before + 1 && std::ranges::count(h.engine->events(), TraceKind::command_rejected, &TraceRecord::kind) == 0,
                     std::format("{} at {} on {}", rocket ? "rocket" : "arrow", y, version));
+            // The newest shot left from the height the player stands at.
+            const auto state = h.engine->dump();
+            const auto& all = state.overworld().entities;
+            const auto shot = std::ranges::max_element(all, {}, [&](const Entity& e) { return e.kind == kind ? e.id.value : 0; });
+            require(std::abs(shot->position.y - y - 1.5) < 3, std::format("a shot at {} from {}", shot->position.y, y));
         }
     }
 }

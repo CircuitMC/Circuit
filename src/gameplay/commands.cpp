@@ -425,7 +425,6 @@ Plan plan(RuleContext& ctx, const contracts::SpawnItem& c) {
         return std::unexpected(ErrorCode::invalid_argument);
     // The position is checked before it is narrowed to a block.
     if (auto ok = check_point(ctx, c.position); !ok) return std::unexpected(ok.error());
-    const auto cell = contracts::block_of(c.position);
     if (!valid_stack(c.stack)) return std::unexpected(ErrorCode::invalid_argument);
     if (!valid_velocity(c.velocity)) return std::unexpected(ErrorCode::invalid_argument);
     if (c.pickup_delay > item_pickup_never || !valid_item_age(c.age)) return std::unexpected(ErrorCode::invalid_argument);
