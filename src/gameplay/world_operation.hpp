@@ -40,7 +40,7 @@ struct Source {
 };
 
 [[nodiscard]] Planned plan(RuleContext&, const contracts::WorldOperation&, Scoreboard&, const Source&,
-                           const PlacementBudget&);
+                           PlacementBudget&);
 
 // Whether a corner of a region is loaded and inside the world.
 [[nodiscard]] OperationFault corner(RuleContext&, contracts::BlockPos);
@@ -64,6 +64,6 @@ std::optional<BlockState> exchange(RuleContext&, contracts::BlockPos, BlockState
 [[nodiscard]] Planned clone(RuleContext&, const contracts::CloneAction&, const PlacementBudget&);
 [[nodiscard]] Planned fill_blocks(RuleContext&, const contracts::FillBlocks&, const PlacementBudget&);
 [[nodiscard]] Planned fill_biome(RuleContext&, const contracts::FillBiome&);
-[[nodiscard]] Planned spread_players(RuleContext&, const contracts::SpreadPlayers&, Scoreboard&);
+[[nodiscard]] Planned spread_players(RuleContext&, const contracts::SpreadPlayers&, Scoreboard&, std::size_t& allowance);
 
 } // namespace circuit::gameplay::operation

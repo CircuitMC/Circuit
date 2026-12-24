@@ -8,6 +8,9 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <numeric>
+#include <optional>
+#include <unordered_map>
 
 namespace circuit::gameplay::operation {
 using namespace contracts;
@@ -27,21 +30,94 @@ struct Square {
     }
 };
 
-double nearest(const std::vector<Spot>& spots, std::size_t i) {
-    auto best = std::numeric_limits<double>::infinity();
-    for (std::size_t j = 0; j < spots.size(); ++j)
-        if (i != j) best = std::min(best, std::hypot(spots[i].x - spots[j].x, spots[i].z - spots[j].z));
-    return best;
+// Pair tests and block reads that one tick may still spend on searches.
+struct Work {
+    std::size_t& left;
+    [[nodiscard]] bool take(std::size_t n) {
+        if (n > left) return left = 0, false;
+        left -= n;
+        return true;
+    }
+};
+
+// The distance from every point to its closest neighbor, along x only as far
+// as a closer one can be.
+std::vector<double> nearest(const std::vector<Spot>& spots, Work& work) {
+    std::vector<std::size_t> order(spots.size());
+    std::iota(order.begin(), order.end(), std::size_t{});
+    std::ranges::sort(order, {}, [&](std::size_t i) { return std::pair{spots[i].x, i}; });
+    std::vector<double> out(spots.size(), std::numeric_limits<double>::infinity());
+    for (std::size_t at = 0; at < order.size(); ++at) {
+        const auto& own = spots[order[at]];
+        auto& best = out[order[at]];
+        const auto closer = [&](std::size_t other) {
+            const auto& s = spots[order[other]];
+            if (std::abs(s.x - own.x) > best) return false;
+            best = std::min(best, std::hypot(own.x - s.x, own.z - s.z));
+            return true;
+        };
+        std::size_t tests = 1;
+        for (auto i = at; i-- > 0 && closer(i);) ++tests;
+        for (auto i = at + 1; i < order.size() && closer(i); ++i) ++tests;
+        (void)work.take(tests); // It runs once more than there is work for at most.
+    }
+    return out;
 }
 
+// The points by squares as wide as the distance to keep, so that only the
+// neighbors of a point are tested against it.
+class Grid {
+public:
+    Grid(const std::vector<Spot>& spots, double size) : size_(size) {
+        for (std::size_t i = 0; i < spots.size(); ++i) cells_[cell(spots[i])].push_back(i);
+    }
+    // In ascending order, the point itself included.
+    void around(Spot s, std::vector<std::size_t>& out) const {
+        out.clear();
+        const auto [x, z] = cell(s);
+        for (auto dx = -1; dx <= 1; ++dx) for (auto dz = -1; dz <= 1; ++dz)
+            if (const auto it = cells_.find({x + dx, z + dz}); it != cells_.end())
+                out.insert(out.end(), it->second.begin(), it->second.end());
+        std::ranges::sort(out);
+    }
+    void move(std::size_t i, Spot from, Spot to) {
+        const auto old = cell(from), next = cell(to);
+        if (old == next) return;
+        std::erase(cells_.at(old), i);
+        cells_[next].push_back(i);
+    }
+
+private:
+    using Cell = std::pair<std::int64_t, std::int64_t>;
+    struct Hash {
+        std::size_t operator()(const Cell& c) const noexcept {
+            return static_cast<std::size_t>(static_cast<std::uint64_t>(c.first) * 0x9E3779B97F4A7C15u ^
+                                            static_cast<std::uint64_t>(c.second) * 0xC2B2AE3D27D4EB4Fu);
+        }
+    };
+    [[nodiscard]] Cell cell(Spot s) const {
+        return {static_cast<std::int64_t>(std::floor(s.x / size_)), static_cast<std::int64_t>(std::floor(s.z / size_))};
+    }
+    double size_;
+    std::unordered_map<Cell, std::vector<std::size_t>, Hash> cells_;
+};
+
 // Every point closer than `distance` to another moves away from it by half
-// of what is missing. Returns whether any did.
-bool push_apart(std::vector<Spot>& spots, double distance, const Square& area, LevelRandom& random) {
+// of what is missing. Returns whether any did, or nothing without work left.
+std::optional<bool> push_apart(std::vector<Spot>& spots, double distance, const Square& area, LevelRandom& random, Work& work) {
+    // Sorting a point into the grid costs about as much as eight tests.
+    if (!work.take(spots.size() * (distance > 0 ? 8 : 1))) return {};
+    if (!(distance > 0)) return false;
+    // Rounding must not hide a neighbor in the next but one square.
+    Grid grid(spots, std::max(distance, 1e-3) * (1 + 1e-9));
+    std::vector<std::size_t> close_by;
     bool moved{};
     for (std::size_t i = 0; i < spots.size(); ++i) {
         double dx{}, dz{};
         bool close{};
-        for (std::size_t j = 0; j < spots.size(); ++j) {
+        grid.around(spots[i], close_by);
+        if (!work.take(close_by.size())) return {};
+        for (const auto j : close_by) {
             if (i == j) continue;
             auto ax = spots[i].x - spots[j].x, az = spots[i].z - spots[j].z;
             auto d = std::hypot(ax, az);
@@ -57,7 +133,9 @@ bool push_apart(std::vector<Spot>& spots, double distance, const Square& area, L
         }
         if (!close) continue;
         moved = true;
+        const auto from = spots[i];
         spots[i] = area.clamp({spots[i].x + dx, spots[i].z + dz});
+        grid.move(i, from, spots[i]);
     }
     return moved;
 }
@@ -65,11 +143,12 @@ bool push_apart(std::vector<Spot>& spots, double distance, const Square& area, L
 enum class Ground : std::uint8_t { safe, unsafe, unloaded };
 
 // The highest floor at or below `ceiling` with two empty blocks above it.
-Ground landing(RuleContext& ctx, const Spot& spot, std::int32_t ceiling, std::int32_t& y) {
+Ground landing(RuleContext& ctx, const Spot& spot, std::int32_t ceiling, std::int32_t& y, std::size_t& reads) {
     const auto x = static_cast<std::int32_t>(std::floor(spot.x)), z = static_cast<std::int32_t>(std::floor(spot.z));
     if (!within_border(BlockPos{x, 0, z}) || !ctx.chunk_generation(chunk_of(BlockPos{x, 0, z}))) return Ground::unloaded;
     const auto& shape = ctx.world();
     const auto at = [&](std::int32_t h) {
+        ++reads;
         return shape.contains_y(h) ? ctx.block({x, h, z}) : blocks::air();
     };
     const auto top = std::min(ceiling, shape.min_y + shape.height);
@@ -92,7 +171,7 @@ Ground landing(RuleContext& ctx, const Spot& spot, std::int32_t ceiling, std::in
 }
 } // namespace
 
-Planned spread_players(RuleContext& ctx, const SpreadPlayers& op, Scoreboard& scores) {
+Planned spread_players(RuleContext& ctx, const SpreadPlayers& op, Scoreboard& scores, std::size_t& allowance) {
     const auto level = ctx.dimension();
     const auto& shape = ctx.world();
     if (op.below && *op.below < shape.min_y)
@@ -121,24 +200,30 @@ Planned spread_players(RuleContext& ctx, const SpreadPlayers& op, Scoreboard& sc
     std::vector<Spot> spots(groups);
     for (auto& spot : spots) spot = area.draw(*random);
     std::vector<std::int32_t> heights(groups);
-    // The work grows with the square of the group count, so many groups get
-    // fewer rounds.
-    const auto rounds = std::clamp<std::size_t>((std::size_t{1} << 26) / (groups * groups), 16, 10000);
-    bool settled{};
-    for (std::size_t round = 0; round < rounds && !settled; ++round) {
-        settled = !push_apart(spots, op.distance, area, *random);
-        if (!settled) continue;
-        for (std::size_t i = 0; i < groups; ++i) {
-            const auto ground = landing(ctx, spots[i], ceiling, heights[i]);
+    // The same number of rounds as the official servers, unless the tick runs
+    // out of work: then the search has failed, or could not even start.
+    Work work{allowance};
+    bool settled{}, searched{}, spent{};
+    for (std::size_t round = 0; round < 10000 && !settled && !spent; ++round) {
+        const auto moved = push_apart(spots, op.distance, area, *random, work);
+        if (!moved) break;
+        searched = true;
+        if (*moved) continue;
+        settled = true;
+        for (std::size_t i = 0; i < groups && !spent; ++i) {
+            std::size_t reads{};
+            const auto ground = landing(ctx, spots[i], ceiling, heights[i], reads);
+            spent = !work.take(reads);
             if (ground == Ground::unloaded) return refused(OperationFault::unloaded);
             if (ground == Ground::safe) continue;
             spots[i] = area.draw(*random);
             settled = false;
         }
+        settled = settled && !spent;
     }
+    if (!searched) return std::unexpected(PlacementStatus::capacity);
     double least = std::numeric_limits<double>::infinity(), sum{};
-    for (std::size_t i = 0; i < groups; ++i) {
-        const auto d = nearest(spots, i);
+    for (const auto d : nearest(spots, work)) {
         least = std::min(least, d);
         sum += d;
     }
