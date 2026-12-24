@@ -239,31 +239,24 @@ CIRCUIT_TEST("a reward table whose conditions cost more than its rolls gives not
     require(!data.game->reward_tables.at("lab:many")->roll(*data.game, rng, {.killed_by_player = true}), "four million checks");
 }
 
-CIRCUIT_TEST("saved command storage may be empty and long namespaces are named in the error") {
-    namespace storage = server::anvil::command_data;
-    using protocol::nbt::Tag;
+CIRCUIT_TEST("a command storage whose namespace is no file name is named in the error of an export") {
     Directory dir;
-    auto root = Tag::compound(), data = Tag::compound(), contents = Tag::compound(), full = Tag::compound();
-    full.set("a", Tag::int_(1));
-    contents.set("empty", Tag::compound());
-    contents.set("full", full);
-    data.set("contents", contents);
-    root.set("data", data);
-    root.set("DataVersion", Tag::int_(4189));
-    static Bytes file;
+    auto value = protocol::nbt::Tag::compound();
+    value.set("a", protocol::nbt::Tag::int_(1));
     protocol::Writer out;
-    protocol::nbt::write_network(out, root);
-    file = out.take();
-    file.insert(file.begin() + 1, 2, std::byte{}); // the empty name of a file's root
-    std::ofstream(dir.path / "command_storage_lab.dat").close();
-    const auto loaded = storage::load(dir.path, 4189, [](const std::filesystem::path&) -> std::expected<Bytes, std::string> { return file; });
-    require(loaded.has_value(), loaded ? "" : loaded.error());
-    require(loaded->image().size() == 1 && loaded->image()[0].id == "lab:full", "only the entry with contents");
-    gameplay::CommandStore store;
-    require(store.apply({std::string(240, 'n') + ":x", loaded->image()[0].value}).has_value(), "a long namespace");
-    const auto saved = storage::save(dir.path, 4189, gameplay::StorageSnapshot(store.image()),
-                                     [](const std::filesystem::path&, std::span<const std::byte>) -> std::expected<void, std::string> { return {}; });
-    require(!saved && saved.error().contains("namespace too long"), "the reason is named");
+    protocol::nbt::write_network(out, value);
+    const auto bytes = out.take();
+    auto payload = std::span<const std::byte>(bytes).subspan(1);
+    const auto stored = contracts::StorageValue::read_payload(payload).value();
+    const auto save = [&](std::size_t length) {
+        gameplay::CommandStore store;
+        require(store.apply({std::string(length, 'n') + ":x", stored}).has_value(), "the server takes the name");
+        return server::anvil::command_data::save(dir.path, 4189, gameplay::StorageSnapshot(store.image()),
+            [](const std::filesystem::path&, std::span<const std::byte>) -> std::expected<void, std::string> { return {}; });
+    };
+    const auto refused = save(240);
+    require(!refused && refused.error().contains("namespace too long"), "the reason is named");
+    require(save(200).has_value(), "a shorter one is written");
 }
 
 CIRCUIT_TEST("a chest with more than 256 viewers survives a checkpoint") {

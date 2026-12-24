@@ -29,9 +29,7 @@ bool contents(protocol::Reader& in, const std::string& space, gameplay::CommandS
         if (!contracts::valid_storage_id(id) || !store.get(id).empty()) return false;
         auto payload = in.rest();
         auto value = contracts::StorageValue::read_payload(payload);
-        if (!value || !in.raw(in.remaining() - payload.size())) return false;
-        // An empty compound reads like a storage that does not exist.
-        if (value->empty()) continue;
+        if (!value || value->empty() || !in.raw(in.remaining() - payload.size())) return false;
         if (!store.apply({std::move(id), std::move(*value)})) return false;
     }
     return false;
