@@ -516,7 +516,7 @@ public:
           codec_(protocol::ComponentCodec::for_protocol(bundle.protocol)), ctx_(components ? *components : server::component_context(bundle.protocol)) {
         if (!bundle.save_conversion || !tables_ || !mapping_ || !codec_)
             throw std::invalid_argument(std::format("Anvil conversion is unavailable for {}", bundle.id));
-        palette_.emplace(*tables_, *mapping_);
+        palette_ = BlockPalette::shared(*tables_, *mapping_);
     }
     // A component map of the save format ("minecraft:name": value, and
     // "!minecraft:name": {} for a removed default), with `extra` values
@@ -734,7 +734,7 @@ private:
     const evidence::ContentMapping* mapping_;
     const protocol::ComponentCodec* codec_;
     protocol::ComponentContext ctx_;
-    std::optional<BlockPalette> palette_;
+    std::shared_ptr<const BlockPalette> palette_;
     std::unordered_map<std::string, std::optional<BlockState>> blocks_;
 };
 
@@ -1585,6 +1585,27 @@ public:
              std::optional<ExperimentIdentity> experiment = {}, const WorldgenSource* external = nullptr)
         : bundle_(bundle), options_(options), content_(bundle, options.components), external_(external) {
         result_.report.experiment = std::move(experiment);
+    }
+
+    // One entity in its saved form, outside any world.
+    std::expected<gameplay::Entity, std::string> actor(Tag saved, contracts::DimensionId level, std::uint64_t now) {
+        const auto pos = numbers(saved, "Pos", 3);
+        if (!pos) return std::unexpected("malformed entity position");
+        const auto column = contracts::chunk_of(contracts::block_of({(*pos)[0], (*pos)[1], (*pos)[2]}));
+        dimension_ = level;
+        time_ = now;
+        imported_.insert(column);
+        result_.state.next_entity_id = 1;
+        StoredChunk input{column, Tag::compound()};
+        auto list = Tag::list(TagType::compound);
+        list.push(std::move(saved));
+        input.root.set("DataVersion", Tag::int_(bundle_.data_version));
+        input.root.set("Entities", std::move(list));
+        if (auto ok = read_entities(input); !ok) return std::unexpected(ok.error());
+        if (!report().unsupported.empty()) return std::unexpected("unsupported " + report().unsupported.begin()->first);
+        if (entities_.size() != 1 || !passenger_links_.empty() || !raiding_witches_.empty())
+            return std::unexpected("unsupported entity");
+        return std::move(entities_.front());
     }
 
     std::expected<ImportResult, std::string> run(const fs::path& source) {
@@ -3916,6 +3937,15 @@ public:
         }
     }
 
+    // A vehicle with its passengers, or one entity alone, in the saved form.
+    std::expected<Tag, std::string> actor(const std::vector<const gameplay::Entity*>& group) {
+        const auto region = entity_chunk_tag(contracts::chunk_of(contracts::block_of(group.front()->position)), group);
+        const auto* list = child(region, "Entities", TagType::list);
+        if (!refused_.empty()) return std::unexpected("unsupported " + refused_.begin()->first);
+        if (!list || list->items().size() != 1) return std::unexpected("unsupported entity");
+        return list->items().front();
+    }
+
     std::expected<ExportReport, std::string> run(const fs::path& target) {
         if (world_.default_game_mode && (*world_.default_game_mode > 3 || !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
             return std::unexpected("Anvil default game mode requires v15 and a value from 0 to 3");
@@ -5717,6 +5747,34 @@ Tag default_block_entity(std::uint32_t state, std::string_view release) {
         t.set("data", std::move(data));
     }
     return t;
+}
+
+std::expected<gameplay::Entity, std::string> read_entity(const contracts::VersionBundle& bundle,
+                                                         const std::optional<protocol::ComponentContext>& components,
+                                                         contracts::DimensionId level, Tag saved, std::uint64_t now) {
+    ImportOptions options;
+    options.components = components;
+    options.entity_namespace = entity::Uuid{1, 1};
+    try {
+        return Importer(bundle, options).actor(std::move(saved), level, now);
+    } catch (const std::exception& e) {
+        return std::unexpected(std::string(e.what()));
+    }
+}
+
+std::expected<Tag, std::string> write_entity(const contracts::VersionBundle& bundle,
+                                             const std::optional<protocol::ComponentContext>& components,
+                                             contracts::DimensionId level, const std::vector<const gameplay::Entity*>& group) {
+    WorldDump world;
+    world.entity_namespace = entity::Uuid{1, 1};
+    ExportOptions options;
+    options.components = components;
+    options.expected_entity_namespace = world.entity_namespace;
+    try {
+        return Exporter(world, bundle, options, {}, nullptr, level).actor(group);
+    } catch (const std::exception& e) {
+        return std::unexpected(std::string(e.what()));
+    }
 }
 
 std::expected<ImportResult, std::string> import_world(const fs::path& source, const contracts::VersionBundle& bundle,
