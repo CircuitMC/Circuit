@@ -1,0 +1,189 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "`item modify` on players, blocks and entities: answers, stored results, slots and context",
+  "families": [
+    "V30"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false
+  },
+  "players": [
+    "alice",
+    "bob"
+  ],
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "tp alice 0 -60 0",
+    "tp bob 2 -60 0",
+    "forceload add 100 0",
+    "summon armor_stand 100 -60 0 {Tags:[\"st\"],CustomName:${text:Stand},NoGravity:1b}"
+  ],
+  "pack": {
+    "item_modifier:t/five.json": {
+      "function": "minecraft:set_count",
+      "count": 5
+    },
+    "item_modifier:t/zero.json": {
+      "function": "minecraft:set_count",
+      "count": 0
+    },
+    "item_modifier:t/none.json": [],
+    "item_modifier:t/huge.json": {
+      "function": "minecraft:set_count",
+      "count": 999
+    },
+    "item_modifier:t/same.json": {
+      "function": "minecraft:set_custom_data",
+      "tag": "{}"
+    },
+    "item_modifier:t/item.json": {
+      "function": "minecraft:set_item",
+      "item": "minecraft:diamond"
+    },
+    "item_modifier:t/who.json": [
+      {
+        "function": "minecraft:copy_name",
+        "source": "this"
+      },
+      {
+        "function": "minecraft:copy_custom_data",
+        "source": "this",
+        "ops": [
+          {
+            "source": "Pos",
+            "target": "pos",
+            "op": "replace"
+          }
+        ]
+      }
+    ],
+    "item_modifier:t/where.json": [
+      {
+        "function": "minecraft:set_custom_data",
+        "tag": "{near:1b}",
+        "conditions": [
+          {
+            "condition": "minecraft:location_check",
+            "predicate": {
+              "position": {
+                "x": {
+                  "min": 90
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "function": "minecraft:set_custom_data",
+        "tag": "{thisplayer:1b}",
+        "conditions": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "type": "minecraft:player"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "defaults": {
+    "setup": [
+      "?clear alice",
+      "?clear bob",
+      "item replace entity alice weapon.mainhand with stick 2",
+      "item replace entity bob weapon.mainhand with stick 2"
+    ]
+  },
+  "ask": [],
+  "cases": [
+    {"name": "single entity", "ask": ["item modify entity alice weapon.mainhand t:five", "data get entity alice Inventory"]},
+    {"name": "no change", "setup": ["?clear alice", "item replace entity alice weapon.mainhand with stick 5"], "ask": ["item modify entity alice weapon.mainhand t:five", "data get entity alice Inventory"]},
+    {"name": "two entities", "ask": ["item modify entity @a weapon.mainhand t:five", "data get entity alice Inventory", "data get entity bob Inventory"]},
+    {"name": "empty slot, set_count", "ask": ["item modify entity alice hotbar.4 t:five", "data get entity alice Inventory"]},
+    {"name": "empty slot, set_item", "ask": ["item modify entity alice hotbar.4 t:item", "data get entity alice Inventory"]},
+    {"name": "empty slot, copy data", "ask": ["execute as alice at @s run item modify entity alice hotbar.4 t:who", "data get entity alice Inventory"]},
+    {"name": "count zero", "ask": ["item modify entity alice weapon.mainhand t:zero", "data get entity alice Inventory"]},
+    {"name": "count 999", "ask": ["item modify entity alice weapon.mainhand t:huge", "data get entity alice Inventory"]},
+    {"name": "empty modifier", "ask": ["item modify entity alice weapon.mainhand t:none", "data get entity alice Inventory"]},
+    {"name": "no visible change", "ask": ["item modify entity alice weapon.mainhand t:same", "data get entity alice Inventory"]},
+    {"name": "unknown modifier", "ask": ["item modify entity alice weapon.mainhand t:nope", "data get entity alice Inventory"]},
+    {"name": "inline", "ask": ["item modify entity alice weapon.mainhand {function:\"set_count\",count:3}", "data get entity alice Inventory"]},
+    {"name": "inline list", "ask": ["item modify entity alice weapon.mainhand [{function:\"set_count\",count:3},{function:\"set_lore\",lore:[\"x\"],mode:\"append\"}]", "data get entity alice Inventory"]},
+    {"name": "inline broken", "ask": ["item modify entity alice weapon.mainhand {function:\"nope\"}", "data get entity alice Inventory"]},
+    {"name": "inline syntax", "ask": ["item modify entity alice weapon.mainhand {function:", "data get entity alice Inventory"]},
+    {"name": "slot unknown", "ask": ["item modify entity alice nope t:five", "data get entity alice Inventory"]},
+    {"name": "slot range", "ask": ["item modify entity alice hotbar.* t:five", "data get entity alice Inventory"]},
+    {"name": "slot not on entity", "ask": ["item modify entity alice horse.3 t:five", "data get entity alice Inventory"]},
+    {"name": "no target", "setup": ["?kill @e[type=pig]", "?clear alice", "item replace entity alice weapon.mainhand with stick 2"], "ask": ["item modify entity @e[type=pig] weapon.mainhand t:five", "data get entity alice Inventory"]},
+    {"name": "slot weapon.offhand", "setup": ["?clear alice"], "ask": ["item replace entity alice weapon.offhand with stick", "item modify entity alice weapon.offhand {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot armor.head", "setup": ["?clear alice"], "ask": ["item replace entity alice armor.head with stick", "item modify entity alice armor.head {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot armor.body", "setup": ["?clear alice"], "ask": ["item replace entity alice armor.body with stick", "item modify entity alice armor.body {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot enderchest.3", "setup": ["?clear alice"], "ask": ["item replace entity alice enderchest.3 with stick", "item modify entity alice enderchest.3 {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot inventory.3", "setup": ["?clear alice"], "ask": ["item replace entity alice inventory.3 with stick", "item modify entity alice inventory.3 {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot container.40", "setup": ["?clear alice"], "ask": ["item replace entity alice container.40 with stick", "item modify entity alice container.40 {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot container.41", "setup": ["?clear alice"], "ask": ["item replace entity alice container.41 with stick", "item modify entity alice container.41 {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot player.cursor", "setup": ["?clear alice"], "ask": ["item replace entity alice player.cursor with stick", "item modify entity alice player.cursor {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot player.crafting.0", "setup": ["?clear alice"], "ask": ["item replace entity alice player.crafting.0 with stick", "item modify entity alice player.crafting.0 {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot player.crafting.4", "setup": ["?clear alice"], "ask": ["item replace entity alice player.crafting.4 with stick", "item modify entity alice player.crafting.4 {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot container.0", "setup": ["?clear alice"], "ask": ["item replace entity alice container.0 with stick", "item modify entity alice container.0 {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot hotbar.0", "setup": ["?clear alice"], "ask": ["item replace entity alice hotbar.0 with stick", "item modify entity alice hotbar.0 {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot weapon", "setup": ["?clear alice"], "ask": ["item replace entity alice weapon with stick", "item modify entity alice weapon {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot contents", "setup": ["?clear alice"], "ask": ["item replace entity alice contents with stick", "item modify entity alice contents {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot saddle", "setup": ["?clear alice"], "ask": ["item replace entity alice saddle with stick", "item modify entity alice saddle {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "slot mob.inventory.0", "setup": ["?clear alice"], "ask": ["item replace entity alice mob.inventory.0 with stick", "item modify entity alice mob.inventory.0 {function:\"set_item\",item:\"minecraft:diamond\"}", "data get entity alice Inventory"]},
+    {"name": "block chest", "setup": ["?setblock 3 -60 3 air", "setblock 3 -60 3 chest{Items:[{Slot:0b,id:\"dirt\",count:1}]}"], "ask": ["item modify block 3 -60 3 container.0 t:five", "data get block 3 -60 3"]},
+    {"name": "block chest empty slot", "setup": ["?setblock 3 -60 3 air", "setblock 3 -60 3 chest{Items:[{Slot:0b,id:\"dirt\",count:1}]}"], "ask": ["item modify block 3 -60 3 container.5 t:five", "data get block 3 -60 3"]},
+    {"name": "block chest slot 27", "setup": ["?setblock 3 -60 3 air", "setblock 3 -60 3 chest{Items:[{Slot:0b,id:\"dirt\",count:1}]}"], "ask": ["item modify block 3 -60 3 container.27 t:five"]},
+    {"name": "block weapon slot", "setup": ["?setblock 3 -60 3 air", "setblock 3 -60 3 chest{Items:[{Slot:0b,id:\"dirt\",count:1}]}"], "ask": ["item modify block 3 -60 3 weapon.mainhand t:five"]},
+    {"name": "block not container", "setup": [], "ask": ["item modify block 3 -61 3 container.0 t:five"]},
+    {"name": "block unloaded", "setup": [], "ask": ["item modify block 30000 -61 3 container.0 t:five"]},
+    {"name": "block furnace", "setup": ["?setblock 4 -60 3 air", "setblock 4 -60 3 furnace{Items:[{Slot:1b,id:\"coal\",count:1}]}"], "ask": ["item modify block 4 -60 3 container.1 t:item", "data get block 4 -60 3"]},
+    {"name": "chiseled bookshelf", "setup": ["?setblock 5 -60 3 air", "setblock 5 -60 3 chiseled_bookshelf{Items:[{Slot:1b,id:\"book\",count:1}]}"], "ask": ["item modify block 5 -60 3 container.1 t:item", "data get block 5 -60 3"]},
+    {"name": "comparator beside the chest", "setup": ["?setblock 6 -60 3 air", "setblock 6 -60 3 chest{Items:[{Slot:0b,id:\"dirt\",count:1}]}", "?setblock 7 -60 3 air", "setblock 7 -60 3 comparator[facing=west]"], "ask": ["item modify block 6 -60 3 container.0 t:huge"]},
+    {"name": "comparator beside the chest, five ticks later", "setup": [], "advance": 5, "ask": ["data get block 7 -60 3"]},
+    {"name": "this_entity is", "ask": ["execute as @e[tag=st] at @s run item modify entity alice weapon.mainhand t:who", "data get entity alice Inventory"]},
+    {"name": "origin is", "ask": ["execute as @e[tag=st] at @s run item modify entity alice weapon.mainhand t:where", "data get entity alice Inventory"]},
+    {"name": "origin self", "ask": ["execute as alice at @s run item modify entity alice weapon.mainhand t:where", "data get entity alice Inventory"]},
+    {"name": "from the console, who", "setup": ["?clear alice", "give alice stick"], "ask": ["item modify entity alice hotbar.0 t:who", "data get entity alice Inventory"]},
+    {"name": "from the console, where", "setup": ["?clear alice", "give alice stick"], "ask": ["item modify entity alice hotbar.0 t:where", "data get entity alice Inventory"]},
+    {"name": "store one", "ask": ["execute store result score res r store success score suc r run item modify entity alice weapon.mainhand t:five", "scoreboard players get res r", "scoreboard players get suc r"]},
+    {"name": "store two", "ask": ["execute store result score res r store success score suc r run item modify entity @a weapon.mainhand t:five", "scoreboard players get res r", "scoreboard players get suc r"]},
+    {"name": "store same", "ask": ["execute store result score res r store success score suc r run item modify entity alice weapon.mainhand t:none", "scoreboard players get res r", "scoreboard players get suc r"]},
+    {"name": "store fail", "ask": ["execute store result score res r store success score suc r run item modify entity alice horse.3 t:five", "scoreboard players get res r", "scoreboard players get suc r"]},
+    {"name": "store block", "setup": ["?setblock 3 -60 3 air", "setblock 3 -60 3 chest{Items:[{Slot:0b,id:\"dirt\",count:1}]}"], "ask": ["execute store result score res r store success score suc r run item modify block 3 -60 3 container.0 t:five", "scoreboard players get res r", "scoreboard players get suc r"]},
+    {"name": "holder pig weapon.mainhand", "setup": ["?kill @e[tag=holder]", "?kill @e[tag=holder]", "summon pig 10 -60 10 {NoAI:1b,Tags:[\"holder\"]}"], "ask": ["item modify entity @e[tag=holder] weapon.mainhand t:item", "execute if items entity @e[tag=holder] weapon.mainhand diamond", "execute if items entity @e[tag=holder] weapon.mainhand *"]},
+    {"name": "holder pig container.0", "setup": ["?kill @e[tag=holder]", "?kill @e[tag=holder]", "summon pig 10 -60 10 {NoAI:1b,Tags:[\"holder\"]}"], "ask": ["item modify entity @e[tag=holder] container.0 t:item", "execute if items entity @e[tag=holder] container.0 diamond", "execute if items entity @e[tag=holder] container.0 *"]},
+    {"name": "holder horse armor.body", "setup": ["?kill @e[tag=holder]", "?kill @e[tag=holder]", "summon horse 10 -60 10 {NoAI:1b,Tame:1b,Tags:[\"holder\"]}"], "ask": ["item modify entity @e[tag=holder] armor.body t:item", "execute if items entity @e[tag=holder] armor.body diamond", "execute if items entity @e[tag=holder] armor.body *"]},
+    {"name": "holder horse horse.saddle", "setup": ["?kill @e[tag=holder]", "?kill @e[tag=holder]", "summon horse 10 -60 10 {NoAI:1b,Tame:1b,Tags:[\"holder\"]}"], "ask": ["item modify entity @e[tag=holder] horse.saddle t:item", "execute if items entity @e[tag=holder] horse.saddle diamond", "execute if items entity @e[tag=holder] horse.saddle *"]},
+    {"name": "holder horse saddle", "setup": ["?kill @e[tag=holder]", "?kill @e[tag=holder]", "summon horse 10 -60 10 {NoAI:1b,Tame:1b,Tags:[\"holder\"]}"], "ask": ["item modify entity @e[tag=holder] saddle t:item", "execute if items entity @e[tag=holder] saddle diamond", "execute if items entity @e[tag=holder] saddle *"]},
+    {"name": "holder horse horse.0", "setup": ["?kill @e[tag=holder]", "?kill @e[tag=holder]", "summon horse 10 -60 10 {NoAI:1b,Tame:1b,Tags:[\"holder\"]}"], "ask": ["item modify entity @e[tag=holder] horse.0 t:item", "execute if items entity @e[tag=holder] horse.0 diamond", "execute if items entity @e[tag=holder] horse.0 *"]},
+    {"name": "holder item_frame container.0", "setup": ["?kill @e[tag=holder]", "?kill @e[tag=holder]", "summon item_frame 10 -60 10 {Facing:1b,Item:{id:\"stick\",count:1},Tags:[\"holder\"]}"], "ask": ["item modify entity @e[tag=holder] container.0 t:item", "execute if items entity @e[tag=holder] container.0 diamond", "execute if items entity @e[tag=holder] container.0 *"]},
+    {"name": "holder item_frame contents", "setup": ["?kill @e[tag=holder]", "?kill @e[tag=holder]", "summon item_frame 10 -60 10 {Facing:1b,Item:{id:\"stick\",count:1},Tags:[\"holder\"]}"], "ask": ["item modify entity @e[tag=holder] contents t:item", "execute if items entity @e[tag=holder] contents diamond", "execute if items entity @e[tag=holder] contents *"]},
+    {"name": "holder villager villager.0", "setup": ["?kill @e[tag=holder]", "?kill @e[tag=holder]", "summon villager 10 -60 10 {NoAI:1b,Inventory:[{id:\"bread\",count:2}],Tags:[\"holder\"]}"], "ask": ["item modify entity @e[tag=holder] villager.0 t:item", "execute if items entity @e[tag=holder] villager.0 diamond", "execute if items entity @e[tag=holder] villager.0 *"]},
+    {"name": "holder item container.0", "setup": ["?kill @e[tag=holder]", "?kill @e[tag=holder]", "summon item 10 -60 10 {Item:{id:\"stick\",count:1},PickupDelay:32767,Tags:[\"holder\"]}"], "ask": ["item modify entity @e[tag=holder] container.0 t:item", "execute if items entity @e[tag=holder] container.0 diamond", "execute if items entity @e[tag=holder] container.0 *"]},
+    {"name": "holder item contents", "setup": ["?kill @e[tag=holder]", "?kill @e[tag=holder]", "summon item 10 -60 10 {Item:{id:\"stick\",count:1},PickupDelay:32767,Tags:[\"holder\"]}"], "ask": ["item modify entity @e[tag=holder] contents t:item", "execute if items entity @e[tag=holder] contents diamond", "execute if items entity @e[tag=holder] contents *"]},
+    {"name": "holder chest_minecart container.0", "setup": ["?kill @e[tag=holder]", "?kill @e[tag=holder]", "summon chest_minecart 10 -60 10 {Items:[{Slot:0b,id:\"dirt\",count:1}],Tags:[\"holder\"]}"], "ask": ["item modify entity @e[tag=holder] container.0 t:item", "execute if items entity @e[tag=holder] container.0 diamond", "execute if items entity @e[tag=holder] container.0 *"]},
+    {"name": "holder allay weapon.mainhand", "setup": ["?kill @e[tag=holder]", "?kill @e[tag=holder]", "summon allay 10 -60 10 {NoAI:1b,Inventory:[{id:\"bread\",count:2}],Tags:[\"holder\"]}"], "ask": ["item modify entity @e[tag=holder] weapon.mainhand t:item", "execute if items entity @e[tag=holder] weapon.mainhand diamond", "execute if items entity @e[tag=holder] weapon.mainhand *"]}
+  ]
+}
