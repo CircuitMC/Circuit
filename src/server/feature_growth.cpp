@@ -7,6 +7,7 @@
 namespace circuit::server::features {
 namespace {
 using gameplay::GrownBlock;
+using density_json::Kind;
 constexpr std::array around{Site{1, 0, 0}, Site{-1, 0, 0}, Site{0, 1, 0}, Site{0, -1, 0}, Site{0, 0, 1}, Site{0, 0, -1}};
 using Key = std::array<int, 3>;
 Key key(Site p) { return {p.x, p.y, p.z}; }
@@ -48,8 +49,9 @@ std::map<Key, int> distances(Window& view, const std::vector<Key>& grown, const 
 }
 } // namespace
 
-gameplay::Growth compile_growth(const contracts::VersionBundle& bundle, const data::DataPacks& packs,
-                                const std::string& id) {
+namespace {
+gameplay::Growth compile(const contracts::VersionBundle& bundle, const data::DataPacks& packs,
+                         const std::function<Json(const Compiler&)>& feature) {
     auto plan = std::make_shared<Program>();
     plan->release = bundle.schema.content_release;
     plan->shape = bundle.world;
@@ -57,7 +59,7 @@ gameplay::Growth compile_growth(const contracts::VersionBundle& bundle, const da
     const Compiler compiler{bundle, packs, *plan};
     Mask everywhere;
     everywhere.set();
-    auto action = compiler.configured(compiler.resource("worldgen/configured_feature", id), everywhere, 0);
+    auto action = compiler.configured(feature(compiler), everywhere, 0);
     const auto* tag = packs.tag("block", "minecraft:logs");
     if (!tag) density_json::unsupported("block tag minecraft:logs");
     auto names = std::make_shared<std::vector<std::string>>(tag->begin(), tag->end());
@@ -101,6 +103,59 @@ gameplay::Growth compile_growth(const contracts::VersionBundle& bundle, const da
         }
         return result;
     };
+}
+} // namespace
+
+gameplay::Growth compile_growth(const contracts::VersionBundle& bundle, const data::DataPacks& packs, const std::string& id) {
+    return compile(bundle, packs, [&](const Compiler& c) { return c.resource("worldgen/configured_feature", id); });
+}
+
+std::map<std::string, std::vector<std::shared_ptr<const gameplay::Growth>>, std::less<>> biome_flowers(
+    const contracts::VersionBundle& bundle, const data::DataPacks& packs) {
+    std::map<std::string, std::vector<std::shared_ptr<const gameplay::Growth>>, std::less<>> result;
+    std::map<std::string, std::shared_ptr<const gameplay::Growth>, std::less<>> known; // by placed feature; empty for no flower
+    const auto* biomes = packs.resources("worldgen/biome");
+    if (!biomes) return result;
+    // One plant of the placed feature, when it is of the type `flower`.
+    const auto plant = [&](const std::string& placed) -> std::shared_ptr<const gameplay::Growth> {
+        const auto read = [&](const Compiler& c) {
+            const auto resolve = [&](std::string_view type, const Json& node) {
+                return node.kind() == Kind::string ? c.resource(type, node.as_string()) : node;
+            };
+            const auto patch = resolve("worldgen/configured_feature",
+                                       density_json::field(c.resource("worldgen/placed_feature", placed), "feature"));
+            if (density_json::text(patch, "type") != "minecraft:flower") return Json{};
+            const auto one = resolve("worldgen/placed_feature", density_json::field(density_json::field(patch, "config"), "feature"));
+            return resolve("worldgen/configured_feature", density_json::field(one, "feature"));
+        };
+        Program probe;
+        probe.release = bundle.schema.content_release;
+        const auto found = read(Compiler{bundle, packs, probe});
+        if (found.kind() != Kind::object) return {};
+        return std::make_shared<const gameplay::Growth>(compile(bundle, packs, [&](const Compiler&) { return found; }));
+    };
+    for (const auto& [biome, text] : *biomes) {
+        const auto json = Json::parse(text);
+        const auto* steps = json ? json->find("features") : nullptr;
+        if (!steps) continue;
+        for (const auto& step : steps->items())
+            for (const auto& entry : step.items()) {
+                if (entry.kind() != Kind::string) continue;
+                const auto& id = entry.as_string();
+                auto it = known.find(id);
+                if (it == known.end()) {
+                    std::shared_ptr<const gameplay::Growth> made;
+                    try {
+                        made = plant(id);
+                    } catch (const std::invalid_argument&) {
+                        // A form Circuit cannot place: the biome does without it.
+                    }
+                    it = known.emplace(id, std::move(made)).first;
+                }
+                if (it->second) result[biome].push_back(it->second);
+            }
+    }
+    return result;
 }
 
 } // namespace circuit::server::features

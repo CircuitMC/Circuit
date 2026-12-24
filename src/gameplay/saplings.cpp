@@ -9,14 +9,12 @@
 // - a planted one and a sapling, with light 9 or more in the cell above, draw
 //   nextInt(7) in a random tick and on 0 go to their second stage; bone meal
 //   does so at nextFloat() < 0.45, whatever the light, and is used either way.
-// From the second stage they grow a tree, which no rule set does yet: they
-// stay as they are.
+// From the second stage they grow their tree (trees.cpp).
 namespace circuit::gameplay::detail::growth {
 namespace {
-bool ripens(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (value_of(s, "stage") != "0") return false;
-    set_block_quiet(ctx, pos, with(s, "stage", "1"));
-    return true;
+void ripens(RuleContext& ctx, BlockPos pos, BlockState s) {
+    if (value_of(s, "stage") == "0") set_block_quiet(ctx, pos, with(s, "stage", "1"));
+    else grow_tree(ctx, pos, s);
 }
 } // namespace
 
@@ -31,11 +29,11 @@ void sapling_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
         if (const int age = std::stoi(value_of(s, "age")); age < 4) set_block_quiet(ctx, pos, with(s, "age", std::to_string(age + 1)));
         return;
     }
-    if (ctx.light(pos.relative(Direction::up)) >= 9 && ctx.random_int(7) == 0) (void)ripens(ctx, pos, s);
+    if (ctx.light(pos.relative(Direction::up)) >= 9 && ctx.random_int(7) == 0) ripens(ctx, pos, s);
 }
 
 bool sapling_bone_meal(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (static_cast<double>(ctx.random_float()) < 0.45) (void)ripens(ctx, pos, s);
+    if (static_cast<double>(ctx.random_float()) < 0.45) ripens(ctx, pos, s);
     return true;
 }
 

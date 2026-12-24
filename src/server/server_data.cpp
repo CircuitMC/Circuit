@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "feature_program.hpp"
 #include "server_data.hpp"
 #include <circuit/contracts/villager.hpp>
 #include "banner_data.hpp"
@@ -1761,6 +1762,13 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             for (const auto& name : *keeps)
                 if (const auto id = ctx.id_of("enchantment", name)) game->keeps_ice.push_back(*id);
         }
+        for (const auto id : features::grown)
+            try {
+                game->growths.emplace(id, features::compile_growth(bundle, *packs, "minecraft:" + std::string(id)));
+            } catch (const std::invalid_argument&) {
+                // Absent from the packs, or a form Circuit cannot place: that plant does not grow.
+            }
+        game->flowers = features::biome_flowers(bundle, *packs);
         out.game = std::move(game);
         out.packs = std::move(*packs);
         out.components = std::move(predicates);

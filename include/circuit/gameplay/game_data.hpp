@@ -14,6 +14,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <circuit/gameplay/growth.hpp>
 #include <map>
 #include <memory>
 #include <optional>
@@ -342,6 +343,13 @@ struct GameData {
     std::function<std::optional<std::int32_t>(const contracts::ComponentPatch&, std::string_view)> int_component;
     std::function<std::optional<contracts::ComponentPatch>(const contracts::ComponentPatch&, std::string_view, std::optional<std::int32_t>)>
         with_int_component;
+    // The configured features that saplings, fungi and bone meal grow, by
+    // their ids without the namespace; empty without data packs. A feature
+    // the packs lack, or that Circuit cannot place, is not here.
+    std::map<std::string, Growth, std::less<>> growths;
+    // The flower features of each biome that has any, by its id, in the order
+    // of the biome's features; bone meal on grass makes one at a time.
+    std::map<std::string, std::vector<std::shared_ptr<const Growth>>, std::less<>> flowers;
     // For special recipes: a banner's pattern layers (0 without), a stack's
     // dyed color (nullopt without), components with the dyed color set, and
     // components with one named component as another stack's (removed when

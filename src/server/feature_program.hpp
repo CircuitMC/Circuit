@@ -211,10 +211,20 @@ struct Compiler {
 // is known. Resolve every reference before installing the pass.
 [[nodiscard]] Program prepare_features(const contracts::VersionBundle&, const Terrain::Handle& ground,
                                        const BiomeMap&, std::uint64_t seed);
+// What grows in a live world from saplings, fungi, azaleas and bone meal.
+inline constexpr std::array<std::string_view, 29> grown{
+    "oak", "fancy_oak", "oak_bees_005", "fancy_oak_bees_005", "spruce", "mega_spruce", "mega_pine", "birch", "birch_bees_005",
+    "jungle_tree_no_vine", "mega_jungle_tree", "acacia", "cherry", "cherry_bees_005", "dark_oak", "pale_oak_bonemeal", "mangrove",
+    "tall_mangrove", "azalea_tree", "huge_brown_mushroom", "huge_red_mushroom", "crimson_fungus_planted", "warped_fungus_planted",
+    "moss_patch_bonemeal", "pale_moss_patch_bonemeal", "crimson_forest_vegetation_bonemeal", "warped_forest_vegetation_bonemeal",
+    "nether_sprouts_bonemeal", "twisting_vines_bonemeal"};
 // A configured feature for live growth, such as a sapling's tree. Throws
 // std::invalid_argument when the packs lack it or Circuit cannot place it.
 [[nodiscard]] gameplay::Growth compile_growth(const contracts::VersionBundle&, const data::DataPacks&,
                                               const std::string& id);
+// One plant of each feature of the type `flower` that a biome's list holds.
+[[nodiscard]] std::map<std::string, std::vector<std::shared_ptr<const gameplay::Growth>>, std::less<>> biome_flowers(
+    const contracts::VersionBundle&, const data::DataPacks&);
 [[nodiscard]] Terrain::Handle apply_features(const contracts::VersionBundle&, Terrain::Handle, Program);
 // `cached` is `source`, the undecorated terrain, with a column cache.
 struct Undecorated { Terrain::Handle source, cached; };

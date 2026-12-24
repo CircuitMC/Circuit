@@ -198,6 +198,9 @@ std::optional<bool> bone_meal(RuleContext& ctx, BlockPos pos, BlockState s) {
         return true;
     }
     if (sapling(s)) return sapling_bone_meal(ctx, pos, s);
+    if (const auto ground = ground_bone_meal(ctx, pos, s)) return *ground;
+    if (fungus(s)) return fungus_bone_meal(ctx, pos, s);
+    if (n == "azalea" || n == "flowering_azalea") return azalea_bone_meal(ctx, pos, s);
     if (n == "pale_hanging_moss") {
         auto tip = pos;
         while (name_of(at(ctx, tip.relative(Direction::down))) == n) tip = tip.relative(Direction::down);

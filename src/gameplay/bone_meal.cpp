@@ -85,6 +85,14 @@ constexpr std::array<Vine, 3> vines{{{"weeping_vines", "weeping_vines_plant", Di
 bool vine_room(BlockState s, const Vine& v) { return v.head == "kelp" ? water_source(s) : s.is_air(); }
 } // namespace
 
+bool use_bone_meal(RuleContext& ctx, BlockPos pos, Direction face) {
+    return apply_bone_meal(ctx, pos) || (face_sturdy(ctx.block(pos), face) && growth::water_bone_meal(ctx, pos.relative(face)));
+}
+
+bool dispense_bone_meal(RuleContext& ctx, BlockPos front) {
+    return apply_bone_meal(ctx, front) || growth::water_bone_meal(ctx, front);
+}
+
 bool apply_bone_meal(RuleContext& ctx, BlockPos pos) {
     auto s = ctx.block(pos);
     if (s.is_unloaded()) return false;

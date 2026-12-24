@@ -861,6 +861,11 @@ bool is_bamboo(BlockState s);
 void grow_bamboo_stalk(RuleContext& ctx, BlockPos pos, BlockState s, int height);
 // Bone meal used on the block at `pos`; whether it acted (bone_meal.cpp).
 bool apply_bone_meal(RuleContext& ctx, BlockPos pos);
+// A player's click with bone meal on `face`: the block, or else the water
+// beside a sturdy face.
+bool use_bone_meal(RuleContext& ctx, BlockPos pos, Direction face);
+// A dispenser's bone meal on the block or the water in front of it.
+bool dispense_bone_meal(RuleContext& ctx, BlockPos front);
 // Bamboo's update from above (true when it changed).
 bool bamboo_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);
 void plant_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
