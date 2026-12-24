@@ -11,7 +11,7 @@ using namespace command_feedback;
 protocol::nbt::Tag Sessions::advancement_name(const server::BookAdvancement& entry) const {
     if (!entry.display) return Tag::string(entry.id);
     const auto& display = *entry.display;
-    auto label = server::item_metadata::display_text(display.title);
+    auto label = server::item_metadata::display_text(display.title, bundle_.protocol);
     if (label.type() != TagType::compound) {
         auto text = Tag::compound();
         text.set("text", std::move(label));
@@ -25,7 +25,7 @@ protocol::nbt::Tag Sessions::advancement_name(const server::BookAdvancement& ent
     if (const auto* extra = tooltip.find("extra"))
         for (const auto& part : extra->items()) lines.push_back(protocol::nbt::list_element(part));
     lines.push_back(Tag::string("\n"));
-    lines.push_back(server::item_metadata::display_text(display.description));
+    lines.push_back(server::item_metadata::display_text(display.description, bundle_.protocol));
     tooltip.set("extra", protocol::nbt::list_elements(std::move(lines)));
     auto hover = Tag::compound();
     hover.set("action", Tag::string("show_text"));

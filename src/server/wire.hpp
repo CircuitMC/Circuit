@@ -877,6 +877,7 @@ private:
     std::shared_ptr<const Ids> id_;
     const protocol::ComponentCodec* components_;
     protocol::ComponentContext components_ctx_;
+    protocol::ComponentContext admission_ctx_; // for components from a client
 };
 
 // Escapes text for a JSON string literal.

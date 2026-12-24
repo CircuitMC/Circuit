@@ -62,7 +62,7 @@ Modifier fixed(const protocol::ComponentCodec& codec, const protocol::ComponentC
     require(field != "max_damage" && field != "max_stack_size" && field != "damage");
     protocol::Bytes bytes;
     if (field == "item_name" || field == "custom_name") {
-        const auto text = item_metadata::display_text(value);
+        const auto text = item_metadata::display_text(value, codec.protocol());
         auto data = item_metadata::text_value(codec, target.type, text, ctx, structured);
         require(data.has_value());
         bytes = std::move(*data);
