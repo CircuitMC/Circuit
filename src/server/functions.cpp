@@ -31,6 +31,7 @@
 #include "../view/player_label.hpp"
 #include "entity_target.hpp"
 #include "registries.hpp"
+#include "cart_data.hpp"
 #include "trial_data.hpp"
 #include "excavation_data.hpp"
 #include "hive_data.hpp"
@@ -141,13 +142,14 @@ struct Box {
     Brushable treasure{};
     apiary::Record hive{};
     HeartRecord heart{};
+    cage::Record plan{};
 
     bool enqueue(CommandQueue& queue, bool placement, DimensionId level) const {
         const auto first = queue.next_admission();
         for (auto y = low.y; y <= high.y; ++y) {
             for (auto z = low.z; z <= high.z; ++z) {
                 for (auto x = low.x; x <= high.x; ++x) {
-                    if (!queue.admit(SetBlock{{x, y, z}, state, {}, placement, spawner, program, device, treasure, hive, heart}, level)) {
+                    if (!queue.admit(SetBlock{{x, y, z}, state, {}, placement, spawner, program, device, treasure, hive, heart, plan}, level)) {
                         for (auto id = first; id < queue.next_admission(); ++id) queue.cancel(id);
                         return false;
                     }
@@ -168,6 +170,7 @@ struct Placement {
     Brushable treasure{};
     apiary::Record hive{};
     HeartRecord heart{};
+    cage::Record plan{};
 
     std::optional<Box> resolve(BlockPos origin, const WorldShape& shape) const {
         auto a = origin, b = origin;
@@ -180,7 +183,7 @@ struct Placement {
         const BlockPos high{std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)};
         const auto volume = std::int64_t{high.x - low.x + 1} * (high.z - low.z + 1) * (high.y - low.y + 1);
         if (volume > static_cast<std::int64_t>(max_writes)) return {};
-        return Box{low, high, state, static_cast<std::size_t>(volume), spawner, program, device, treasure, hive, heart};
+        return Box{low, high, state, static_cast<std::size_t>(volume), spawner, program, device, treasure, hive, heart, plan};
     }
 };
 
@@ -229,6 +232,28 @@ std::optional<PassiveSpawner> parse_spawner(std::string_view input) {
         if (input.empty()) return {};
     }
     if (!entity || std::ranges::find(seen, false) != seen.end() || !result.valid()) return {};
+    return result;
+}
+
+// A spawner with several candidates, light rules or data of its creatures.
+std::optional<PassiveSpawner> parse_spawner(const protocol::nbt::Tag& data, cage::Record& plan) {
+    using protocol::nbt::TagType;
+    if (data.type() != TagType::compound) return {};
+    PassiveSpawner result;
+    for (const auto& key : data.keys()) {
+        if (key == "SpawnData" || key == "SpawnPotentials") continue;
+        const auto field = std::ranges::find(cart_data::timing, key, [](const auto& pair) { return pair.first; });
+        const auto* value = data.find(key);
+        if (field == std::end(cart_data::timing) || value->type() < TagType::byte_ || value->type() > TagType::long_ ||
+            !std::in_range<std::int16_t>(value->integer())) return {};
+        result.*(field->second) = static_cast<std::int16_t>(value->integer());
+    }
+    if (!read_spawner_plan(data, result, plan) || !plan) return {};
+    gameplay::BlockEntity cell{};
+    cell.kind = gameplay::BlockType::other;
+    cell.spawner = result;
+    cell.plan = plan;
+    if (!cell.valid_spawner()) return {};
     return result;
 }
 
@@ -310,6 +335,10 @@ std::optional<Placement> parse_placement(std::span<const std::string_view> args,
         } else {
             if (result.fill || (id != "spawner" && id != "minecraft:spawner")) return {};
             result.spawner = parse_spawner(token.substr(brace));
+            if (!result.spawner && !capture) {
+                const auto data = storage_literal(token.substr(brace), bundle.protocol == 772);
+                if (data) result.spawner = parse_spawner(*data, result.plan);
+            }
             if (!result.spawner || (capture && result.spawner->extended())) return {};
         }
         token = id;
