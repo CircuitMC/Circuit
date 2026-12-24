@@ -1275,7 +1275,7 @@ void run_entity(RuleContext& ctx, EntityId id) {
         if (record->has_cow_activity()) throw std::invalid_argument("cow activity is not active");
         if (record->returns) return;
         if (record->last_tick > now || !contracts::within_border(record->position) ||
-            !restorable_height(record->position.y, ctx.world()) || entity_payload_fault(*record))
+            !valid_animal_height(*record, ctx.bundle(), ctx.world()) || entity_payload_fault(*record))
             throw std::invalid_argument("invalid stationary animal");
         entity_descriptor(record->kind)->tick(ctx, id, *ctx.entity(id));
         if (ctx.vehicle_of(id).value) detail::boats::follow(ctx, id);

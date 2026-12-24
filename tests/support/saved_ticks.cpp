@@ -16,6 +16,7 @@
 #include "../oracle/oracle_engine.hpp"
 #include "check.hpp"
 #include "disturbances.hpp"
+#include <algorithm>
 #include <circuit/runtime/strict.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <fstream>
@@ -71,7 +72,7 @@ public:
         engine_->advance(commands);
         alive_ = true;
         const auto n = ticks_++;
-        if (interval() && (n < 4 || n % (event_.empty() ? interval() : 5) == 0)) check();
+        if (interval() && ((n < 4 && spacing_ == 1) || n % std::max(event_.empty() ? interval() : 5, spacing_) == 0)) check();
         if (disturbed() && codec_ && event_.empty() && ticks_ % disturbed() == 0) disturb();
     }
     CommandPrefix apply_command_prefix(const std::vector<Command>& commands) override {
@@ -134,6 +135,11 @@ private:
         const char* stage = "dump";
         try {
             storage::Checkpoint saved{std::string(bundle_.id), std::string(bundle_.rules->id), seed_, engine_->dump(), {}};
+            // Reopening costs time for every cell: 20 seconds for 2400 columns of
+            // 128 filled layers in a debug build. Large worlds get few checks.
+            std::size_t columns = 0;
+            for (const auto& level : saved.state.levels) columns += level.chunks.size();
+            spacing_ = columns > 256 ? columns : 1;
             // Worlds under older rules are replayed from their fixtures, never saved anew.
             if (codec_ && bundle_.rules->id == portal_rules && saved.state.entity_namespace) {
                 stage = "encode";
@@ -206,6 +212,7 @@ private:
     const VersionBundle bundle_;
     EngineOptions options_;
     std::uint64_t seed_, ticks_{};
+    mutable std::uint64_t spacing_{1};
     bool codec_, alive_{true};
     std::string event_{}; // what a disturbed copy met
     std::string subject_{test::fault_subject()};

@@ -538,7 +538,7 @@ void move_calf(RuleContext& ctx, Entity& body) {
     body.velocity.y = (body.velocity.y - (body.animal().no_gravity ? 0. : 0.08)) * 0.98F;
     if (body.kind == EntityKind::chicken && !body.on_ground && body.velocity.y < 0) body.velocity.y *= 0.6;
     // Without a known column at its new place it stays where it was.
-    if (contracts::within_border(body.position) && restorable_height(body.position.y, ctx.world()) &&
+    if (contracts::within_border(body.position) && valid_animal_height(body, ctx.bundle(), ctx.world()) &&
         ctx.chunk_generation(contracts::chunk_of(contracts::block_of(body.position)))) return;
     body.position = start;
     body.velocity = {};
@@ -1530,7 +1530,7 @@ std::expected<void, CowError>
 advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contracts::Tick started) {
     const auto* previous = ctx.peek_entity(id);
     if (!previous || !eligible_record(*previous, previous->kind) || previous->last_tick >= ctx.now() || started >= ctx.now() ||
-        !restorable_height(previous->position.y, ctx.world())) return std::unexpected(CowError::invalid);
+        !valid_animal_height(*previous, ctx.bundle(), ctx.world())) return std::unexpected(CowError::invalid);
     auto self = *previous;
     const auto start = self.position;
     auto& brain = self.animal().activity;

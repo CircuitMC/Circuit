@@ -40,4 +40,16 @@ inline constexpr std::int32_t legacy_walking_min_y = -64;
     return y >= shape.min_y - 131072.0 && y < static_cast<double>(shape.min_y) + shape.height + 4096.0;
 }
 
+// The rules before v15 had no command that moves an animal. There only one
+// that moves by itself leaves the build limits: thrown above the ceiling, or
+// falling below the floor.
+[[nodiscard]] inline bool valid_animal_height(const Entity& e, const contracts::VersionBundle& bundle,
+                                              contracts::WorldShape shape) noexcept {
+    if (bundle.rules && bundle.rules->id == contracts::portal_rules) return restorable_height(e.position.y, shape);
+    if (shape.contains_position_y(e.position.y)) return true;
+    if (!restorable_height(e.position.y, shape) || !e.has_breeding_activity() ||
+        (e.animal().activity.origin != animal::BreedOrigin::born && !e.animal().activity.walking())) return false;
+    return e.position.y >= shape.min_y || (!e.animal().no_gravity && !e.on_ground);
+}
+
 } // namespace circuit::gameplay
