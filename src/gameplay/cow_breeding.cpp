@@ -512,8 +512,9 @@ void move_fixed_victim(RuleContext& ctx, Entity& body) {
     v.y *= 0.98F;
 }
 
-bool move_calf(RuleContext& ctx, Entity& body) {
-    if (body.animal().activity.origin != CowOrigin::born) return true;
+void move_calf(RuleContext& ctx, Entity& body) {
+    if (body.animal().activity.origin != CowOrigin::born) return;
+    const auto start = body.position;
     const float drag = body.on_ground ? 0.91F * detail::slipperiness(ctx.block(
         contracts::block_of(body.position).relative(contracts::Direction::down))) : 0.91F;
     auto trim = [](double& v) { if (std::abs(v) < 0.003) v = 0; };
@@ -534,9 +535,11 @@ bool move_calf(RuleContext& ctx, Entity& body) {
     body.velocity.z *= drag;
     body.velocity.y = (body.velocity.y - (body.animal().no_gravity ? 0. : 0.08)) * 0.98F;
     if (body.kind == EntityKind::chicken && !body.on_ground && body.velocity.y < 0) body.velocity.y *= 0.6;
-    return valid_velocity(body.velocity) && contracts::within_border(body.position) &&
-           valid_animal_height(body, ctx.world()) &&
-           ctx.chunk_generation(contracts::chunk_of(contracts::block_of(body.position))).has_value();
+    // Without a known column at its new place it stays where it was.
+    if (contracts::within_border(body.position) && valid_animal_height(body, ctx.world()) &&
+        ctx.chunk_generation(contracts::chunk_of(contracts::block_of(body.position)))) return;
+    body.position = start;
+    body.velocity = {};
 }
 
 void spawn_family(RuleContext& ctx, const Birth& birth, EntityId parent) {
@@ -1562,7 +1565,7 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
             self.animal().timers.grazing = 0;
             self.animal().food_follow = {};
             if (brain.walking()) coast_adult(ctx, self);
-            else if (!move_calf(ctx, self)) return std::unexpected(CowError::unavailable);
+            else move_calf(ctx, self);
             CowUpdate next{self.animal(), self.own_random};
             return commit_turn(ctx, self, start, next, effects);
         }
@@ -1608,7 +1611,7 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
     const auto peers = herd.empty() ? std::span(local).first(count) : std::span(herd);
     auto next = plan_breed_turn(self, peers, slot, ctx.game_rule("doMobLoot") != 0, ctx.data());
     if (!next) return std::unexpected(next.error());
-    if (!move_calf(ctx, self)) return std::unexpected(CowError::unavailable);
+    move_calf(ctx, self);
     if (self.animal().timers.age == -1) self.position = detail::mature_position(ctx, self.position, *animal_species(self.kind));
     graze(ctx, self, start, *next, brain.next != BreedDecision::skip);
     return commit_turn(ctx, self, start, *next, effects);

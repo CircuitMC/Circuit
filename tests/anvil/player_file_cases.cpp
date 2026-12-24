@@ -276,7 +276,7 @@ CIRCUIT_TEST("single riders keep one private pig, horse or camel across Anvil an
         require(circuit::storage::decode_checkpoint(circuit::storage::encode_checkpoint(cp)) == cp,
                 "cold root retains mount and rider");
         auto next = std::uint64_t{91};
-        const auto group = boats::resume_root(owner, next);
+        const auto group = boats::resume_root(owner, owner.avatar->dimension, next);
         require(group.size() == 1 && next == 92 && owner.avatar->vehicle.value == 91 &&
                 mount::passengers(group.front())[0] == key, "resume under fresh id");
     }

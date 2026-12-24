@@ -34,6 +34,8 @@ void removed(RuleContext&, EntityId);
 void detach(RuleContext&, contracts::PlayerKey, bool dismount = false);
 void constrain(PlayerAvatar&, float boat_yaw);
 void follow(RuleContext&, EntityId passenger);
+// Reseats everyone after something other than its own turn moved an actor.
+void moved(RuleContext&, EntityId);
 void passengers(RuleContext&, EntityId, bool underwater, bool land);
 void rail_seat(RuleContext&, EntityId, bool eject);
 [[nodiscard]] contracts::Vec3 rail_passenger(const Entity&, EntityKind);
