@@ -49,9 +49,15 @@ inline BlockState block(std::string_view name) {
 inline SummonEntity thrown(std::string_view type, Vec3 from, Vec3 speed) {
     SummonEntity out{std::string(type), from, speed};
     const auto name = type.substr(type.find(':') + 1);
-    if (name == "trident" || name == "egg") out.projectile.emplace().item = {items::by_name(type).value(), 1};
-    else if (name.ends_with("fireball") || name == "wither_skull" || name == "wind_charge") {
-        auto& launch = out.projectile.emplace().directional.emplace();
+    const auto item = [](std::string_view id) { return ItemStack{items::by_name(id).value(), 1}; };
+    if (name == "egg") out.projectile.emplace().item = item(type);
+    else if (name == "trident") {
+        out.projectile.emplace().item = item(type);
+        out.projectile->flight.emplace();
+    } else if (name.ends_with("fireball") || name == "wither_skull" || name == "wind_charge") {
+        if (name.ends_with("fireball")) out.projectile.emplace().item = item("minecraft:fire_charge");
+        else out.projectile.emplace();
+        auto& launch = out.projectile->directional.emplace();
         launch.acceleration = name == "wind_charge" ? 0. : .1;
         launch.power = name == "fireball" ? 1 : 0;
     } else if (name == "end_crystal") out.crystal.emplace();

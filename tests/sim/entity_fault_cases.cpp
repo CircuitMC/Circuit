@@ -329,6 +329,46 @@ CIRCUIT_TEST("a piston does not move an area effect cloud") {
     }
 }
 
+// Observed on both releases with stone and slime, and with TNT two blocks
+// away: neither position changes.
+CIRCUIT_TEST("pistons leave lightning and ominous item spawners in place, and blasts lightning and wind charges") {
+    for (auto game : games) for (const std::string_view load : {"stone", "slime_block"}) for (const bool bolt : {true, false}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 52; x < 62; ++x) for (int z = 6; z < 11; ++z) floor.push_back(place({x, 63, z}, part(f, "obsidian")));
+        floor.push_back(place({54, 64, 8}, blocks::piston(Direction::east)));
+        floor.push_back(place({55, 64, 8}, part(f, load)));
+        f.step(std::move(floor));
+        constexpr Vec3 at{56.3, 64., 8.5};
+        SummonEntity body{bolt ? "minecraft:lightning_bolt" : "minecraft:ominous_item_spawner", at, {}};
+        if (!bolt) {
+            auto& egg = body.ominous_item.emplace();
+            egg.item = {items::stone, 1};
+            egg.after = 200;
+        }
+        f.step({place({54, 64, 7}, blocks::redstone_block()), std::move(body)});
+        for (int i = 0; i < 4; ++i) {
+            const auto state = f.saved_step();
+            for (const auto& e : state.level(level).entities)
+                if (e.kind == EntityKind::lightning_bolt || e.kind == EntityKind::ominous_item_spawner)
+                    require(e.position == at && e.velocity == Vec3{}, "pistons move neither");
+        }
+    }
+    for (auto game : games) for (const std::string_view type : {"minecraft:lightning_bolt", "minecraft:wind_charge"}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 52; x < 62; ++x) for (int z = 6; z < 11; ++z) floor.push_back(place({x, 63, z}, part(f, "obsidian")));
+        f.step(std::move(floor));
+        constexpr Vec3 at{56.5, 64., 8.5};
+        SummonEntity body{std::string(type), at, {}};
+        if (type.ends_with("charge")) body.projectile.emplace().directional.emplace().acceleration = 0.;
+        f.step({std::move(body), SummonEntity{"minecraft:tnt", {58.5, 64., 8.5}, {}, 2}});
+        const auto state = f.saved_step();
+        const auto& all = state.level(level).entities;
+        require(all.size() == 1 && all.front().position == at && all.front().velocity == Vec3{}, std::string(type) + " stays");
+    }
+}
+
 CIRCUIT_TEST("many blasts in one tick keep a speed that a saved world accepts") {
     for (auto game : games) {
         Field f(game);

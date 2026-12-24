@@ -359,9 +359,10 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
                 continue;
             }
         }
-        // A cloud stays where it is. Both official releases store the impulse
-        // without ever applying it, so there is nothing to keep.
-        if (e->kind == EntityKind::area_effect_cloud) continue;
+        // A cloud and a lightning bolt stay where they are. Both official
+        // releases store the impulse without ever applying it, so there is
+        // nothing to keep. A wind charge does not even take the impulse.
+        if (e->kind == EntityKind::area_effect_cloud || e->kind == EntityKind::lightning_bolt || e->wind_charge()) continue;
         const auto pushed = [impact](double v, double axis) {
             return std::clamp(v + axis * impact, -max_entity_speed, max_entity_speed);
         };

@@ -28,7 +28,8 @@ struct Ground : dispenser::Rack {
     // Grass for animals, with lamps in it or dark, and a pool for fish.
     WorldDump prepare(bool lit) {
         std::vector<CommandBody> field{SetDifficulty{2}, SetDayTime{18000}, SetGameRule{"randomTickSpeed", 0},
-                                       SetGameRule{"doMobSpawning", 0}, near, PlayerMode{user, 1}};
+                                       SetGameRule{"doMobSpawning", 0}, near, PlayerMode{user, 0},
+                                       PlayerEffect{user, 11, 4, -1}};
         for (int x = 1; x <= 14; ++x) for (int z = 1; z <= 14; ++z) {
             const bool lamp = lit && x % 4 == 0 && z % 4 == 1;
             field.push_back(place({x, 63, z}, part(lamp ? "glowstone" : "grass_block")));
