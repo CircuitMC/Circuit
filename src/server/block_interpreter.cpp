@@ -572,7 +572,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     std::optional<view::StorageDraft> draft;
     const auto edits = [&]() -> view::StorageDraft& {
         if (!draft) {
-            if (!documents.restore(source.storage.image())) throw std::logic_error("invalid live storage");
+            documents.follow(source.storage);
             draft.emplace(documents, modern, 0);
         }
         return *draft;

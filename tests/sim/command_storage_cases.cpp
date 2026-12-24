@@ -144,4 +144,22 @@ CIRCUIT_TEST("command storage enforces total size and entry budgets atomically a
     require(store.apply({"z:x", small}) == std::unexpected(StorageError::capacity) && store.apply({"x:1", payload(2)}) &&
             store.apply({"x:0", {}}) && store.get("x:0").empty() && store.apply({"z:x", small}), "reuse released capacity");
 }
+
+CIRCUIT_TEST("a draft over a store answers and limits like a copy of it") {
+    CommandStore live;
+    for (std::size_t i = 0; i < CommandStore::max_entries - 1; ++i) live.apply({"x:" + std::to_string(i), payload(1)}).value();
+    const auto untouched = live.image();
+    auto draft = CommandStore::over(live);
+    auto copy = live;
+    const std::vector<CommandStorage> writes{{"x:7", payload(1)}, {"x:7", payload(9)}, {"a:first", {}}, {"z:last", payload(3)},
+                                             {"z:more", payload(3)}, {"x:7", {}}, {"x:7", {}}, {"a:first", payload(4)},
+                                             {"z:last", {}}, {"x:7", payload(1)}, {"z:more", payload(3)}};
+    for (const auto& write : writes) {
+        require(draft.apply(write) == copy.apply(write) && draft.get(write.id) == copy.get(write.id), write.id);
+        require(draft.image() == copy.image(), "after " + write.id);
+        auto second = draft;
+        require(second.apply({"x:9", payload(2)}) && draft.image() == copy.image(), "a copy of a draft is its own");
+    }
+    require(live.image() == untouched && draft.owns("x:7") && !draft.owns("x:8"), "the store itself is not written");
+}
 } // namespace
