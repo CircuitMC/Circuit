@@ -233,7 +233,7 @@ public:
     // feature in a piece on the border would otherwise take their pieces for
     // open ground and overwrite them.
     void show_earlier(Window& w, unsigned stage) const {
-        for (const auto [x,z] : {std::pair{-1,-1},{0,-1},{1,-1},{-1,0}}) {
+        for (const auto& [x,z] : {std::pair{-1,-1},{0,-1},{1,-1},{-1,0}}) {
             const contracts::ChunkPos pos{w.source.x + x,w.source.z + z};
             if (!w.inside({pos.x * 16,w.plan.shape.min_y,pos.z * 16})) continue;
             auto slices = plan_(pos);
