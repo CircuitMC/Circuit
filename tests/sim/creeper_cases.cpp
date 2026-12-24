@@ -206,7 +206,8 @@ CIRCUIT_TEST("a cold skeleton horse returns as a linked pair in either entity or
         f.step({ticket(12, {3, 0}, 0)});
         const auto resumed = f.step();
         require(boats::valid_links(resumed), "mounted IDs remap in either order");
-        const auto& current = resumed.overworld().entities.at(passenger_first ? 0 : 1);
+        // The rider is saved inside the horse and comes back after it.
+        const auto& current = resumed.overworld().entities.at(1);
         require(current.uuid == archer.uuid && current.id != archer.id && !current.tick_count &&
                 !current.skeleton().spawn_guard && !current.skeleton().activity.last_hit &&
                 current.skeleton().player_credit == (modern ? 87 : 0) &&

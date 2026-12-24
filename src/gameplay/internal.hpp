@@ -700,6 +700,8 @@ contracts::Result<std::function<void()>> plan_end_crystal(RuleContext&, const co
 // Only for forces, in chunk section order and then by entry order.
 // Excludes stationary animals. Use entities_intersecting for read-only queries.
 std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids);
+// The same order with the animals.
+std::vector<EntityId> by_section(RuleContext& ctx, std::vector<EntityId> ids);
 
 // What the water an entity's box touches does to it: whether it is in water,
 // how deep its bottom is, and the push of the currents (0.014 a time).

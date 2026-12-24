@@ -37,6 +37,11 @@ void close_turn(RuleContext& ctx, EntityId id, contracts::Vec3 start);
 
 // Creatures it carries, in seat order.
 [[nodiscard]] std::vector<EntityId> riders(const Entity& e);
+// The seat of rider `from` holds the same body under its new id.
+void rename_rider(Entity& e, EntityId from, EntityId to);
+// The body that arrives is a new one with the saved state of the old: it
+// has its own id and starts counting its ticks again.
+void renew(Entity& e, EntityId id, const contracts::VersionBundle& bundle);
 [[nodiscard]] std::vector<contracts::PlayerKey> seated_players(const Entity& e);
 
 [[nodiscard]] float yaw(const Entity& e) noexcept;

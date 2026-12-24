@@ -279,6 +279,8 @@ private:
     using Party = std::vector<std::unique_ptr<Entity>>;
     std::vector<Party> end_arrivals;
     void tick_entities();
+    // One entry of the opening list, then the riders of that body.
+    void take_turn(const std::vector<EntityId>& order, std::size_t slot, bool& return_ready);
     void accept_end_arrivals(std::vector<Presence>& later);
     std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals;
     void accept_nether_arrivals(std::vector<Presence>& later);
@@ -447,6 +449,7 @@ private:
     const std::int64_t sequence_seed;
     const std::shared_ptr<const gameplay::GameData> packs;
     std::optional<entity::IdentityIndex> identities;
+    std::uint32_t section_turns{}; // changes of a section in this tick
     WorldDump header; // Scalar fields, game rules and immutable global images.
     gameplay::Scoreboard scoreboard;
     gameplay::BossBars bossbars;

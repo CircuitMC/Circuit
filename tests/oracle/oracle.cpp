@@ -408,6 +408,11 @@ public:
         auto& e = lv().entities.at(id);
         position.y = gameplay::entity_height(world(), position.y, e.rocket_ascent());
         gameplay::detail::order_mob(lv().presences, lv().section_occupants(), e, position);
+        const auto section = [](contracts::Vec3 p) {
+            return std::tuple{std::floor(p.x / 16), std::floor(p.y / 16), std::floor(p.z / 16)};
+        };
+        if (o_.bundle_.rules->id == contracts::portal_rules && section(e.position) != section(position))
+            e.place = {o_.next_entity_id_ - 1, o_.time_, o_.section_changes_++};
         e.position = position;
     }
     void remove_entity(EntityId id) override {
@@ -1107,6 +1112,7 @@ void Oracle::start() {
         }
     }
     ++time_;
+    section_changes_ = 0;
     appearances_.clear();
     protections_.clear();
     cart_paths_.clear();
@@ -1812,6 +1818,7 @@ void Oracle::apply_levels(DimensionId level, bool regular) {
         if (e.returns != 0 && e.returns <= time_ && lv.level(chunk) != ChunkLevel::unloaded) back.emplace_back(chunk, id);
     }
     std::ranges::sort(back);
+    if (bundle_.rules->id == contracts::portal_rules) back = saved_order(lv, back);
     const auto first = next_entity_id_;
     for (const auto& [chunk, old] : back) {
         ctx_->use_level(level);
@@ -1821,6 +1828,7 @@ void Oracle::apply_levels(DimensionId level, bool regular) {
         if (next_entity_id_ == UINT64_MAX) throw std::overflow_error("oracle: entity ids exhausted");
         e.id = EntityId{next_entity_id_++};
         e.returns = 0;
+        e.place = {};
         if (vehicle.value) {
             auto& hull = lv.entities.at(vehicle);
             if (hull.jockey() == old) {
@@ -1864,6 +1872,48 @@ void Oracle::apply_levels(DimensionId level, bool regular) {
         gameplay::detail::order_mob(lv.presences, lv.section_occupants(), e, e.position, true);
         appearances_.at({level, e.id}).undead().set_arrival(e.undead().arrival());
     }
+}
+
+// The entities of a column in the order in which it was saved: by section,
+// where those below zero follow the others, and by the time each came into
+// its section. What rides is saved within its vehicle.
+std::vector<std::pair<ChunkPos, EntityId>> Oracle::saved_order(const Level& lv, const std::vector<std::pair<ChunkPos, EntityId>>& back) {
+    const auto before = [&](EntityId a, EntityId b) {
+        const auto& x = lv.entities.at(a);
+        const auto& y = lv.entities.at(b);
+        const auto height = [](const Entity& e) { return static_cast<int>(std::floor(e.position.y / 16)); };
+        const int p = height(x), q = height(y);
+        if (p != q) return (p < 0) != (q < 0) ? p >= 0 : p < q;
+        // The last id that existed when it came, itself included.
+        const auto came = [](const Entity& e) { return e.place.moved() ? e.place.last : e.id.value; };
+        if (came(x) != came(y)) return came(x) < came(y);
+        if (x.place.tick != y.place.tick) return x.place.tick < y.place.tick;
+        return x.place.turn < y.place.turn;
+    };
+    std::map<ChunkPos, std::vector<EntityId>> columns;
+    std::set<EntityId> seated;
+    for (const auto& [chunk, id] : back) {
+        columns[chunk].push_back(id);
+        for (const auto rider : gameplay::detail::travel::riders(lv.entities.at(id))) seated.insert(rider);
+    }
+    std::vector<std::pair<ChunkPos, EntityId>> out;
+    for (auto& [chunk, ids] : columns) {
+        std::ranges::stable_sort(ids, before);
+        std::vector<EntityId> open;
+        for (const auto root : ids) {
+            if (seated.contains(root)) continue;
+            open.assign(1, root);
+            while (!open.empty()) {
+                const auto id = open.back();
+                open.pop_back();
+                out.emplace_back(chunk, id);
+                auto riders = gameplay::detail::travel::riders(lv.entities.at(id));
+                open.insert(open.end(), riders.rbegin(), riders.rend());
+            }
+        }
+    }
+    if (out.size() != back.size()) throw std::logic_error("oracle: riders without their vehicle");
+    return out;
 }
 
 void Oracle::run_tick_list(DimensionId level, TickList list, std::uint64_t root) {
@@ -1978,6 +2028,11 @@ void Oracle::run_entities(DimensionId level) {
     }
     std::uint64_t slot{};
     bool return_ready = false;
+    if (bundle_.rules->id == contracts::portal_rules) {
+        for (const auto id : ids)
+            if (!ctx_->vehicle_of(id).value) run_with_riders(level, ids, id, return_ready);
+        return;
+    }
     for (const auto id : ids) {
         const gameplay::detail::EntityTurn turn{slot++, started_};
         ctx_->begin_root(Phase::entities, id.value);
@@ -1990,6 +2045,41 @@ void Oracle::run_entities(DimensionId level) {
         }
         change_level(level, id, return_ready);
     }
+}
+
+// A body, then everything that sits on it once its own turn is over, each
+// followed by its own riders. A rider that already had its turn because it
+// sat down only now has another one.
+void Oracle::run_with_riders(DimensionId level, const std::vector<EntityId>& ids, EntityId id, bool& spawn_held) {
+    namespace travel = gameplay::detail::travel;
+    const auto slot = std::ranges::find(ids, id) - ids.begin();
+    auto& entities = at(level).entities;
+    ctx_->begin_root(Phase::entities, id.value);
+    if (const auto it = entities.find(id); it != entities.end() &&
+        (gameplay::detail::transferring_item(*ctx_, it->second) || travel::departs(*ctx_, id, false)))
+        return change_level(level, id, spawn_held);
+    gameplay::detail::run_entity_turn(*ctx_, id, {static_cast<std::uint64_t>(slot), started_});
+    if (travel::departs(*ctx_, id, true)) return change_level(level, id, spawn_held);
+    const auto body = entities.find(id);
+    if (body == entities.end()) return;
+    for (const auto rider : travel::riders(body->second)) {
+        if (std::ranges::find(ids, rider) == ids.end() || ctx_->vehicle_of(rider) != id) continue;
+        auto& seated = entities.at(rider);
+        if (seated.last_tick == time_) seated.last_tick = time_ - 1;
+        run_with_riders(level, ids, rider, spawn_held);
+    }
+}
+
+// New ids for a party that leaves its level: a vehicle gets its own after
+// all that sits on it.
+void Oracle::renew_party(Party& party, std::size_t index) {
+    for (const auto rider : gameplay::detail::travel::riders(party[index])) {
+        const auto seat = static_cast<std::size_t>(std::ranges::find(party, rider, &Entity::id) - party.begin());
+        renew_party(party, seat);
+        gameplay::detail::travel::rename_rider(party[index], rider, party[seat].id);
+    }
+    if (next_entity_id_ == UINT64_MAX) throw std::overflow_error("oracle: entity ids exhausted");
+    gameplay::detail::travel::renew(party[index], EntityId{next_entity_id_++}, bundle_);
 }
 
 void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
@@ -2007,7 +2097,8 @@ void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
     if (lead.kind != EntityKind::item) gameplay::detail::leads::depart(*ctx_, id);
     std::vector<EntityId> members{id};
     if (lead.kind != EntityKind::item)
-        for (const auto rider : travel::riders(lead)) members.push_back(rider);
+        for (std::size_t i = 0; i < members.size(); ++i)
+            for (const auto rider : travel::riders(source.entities.at(members[i]))) members.push_back(rider);
     if (lead.kind != EntityKind::item)
         for (const auto key : travel::seated_players(lead)) {
             travel::rise(*ctx_, key);
@@ -2021,6 +2112,7 @@ void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
                      static_cast<std::uint64_t>(RemovalReason::changed_dimension), 0);
         party.push_back(std::move(node.mapped()));
     }
+    if (bundle_.rules->id == contracts::portal_rules) renew_party(party, 0);
     if (outbound && !via_nether) {
         end_arrivals_.push_back(std::move(party));
         return;

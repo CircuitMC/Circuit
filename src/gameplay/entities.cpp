@@ -891,6 +891,10 @@ std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<En
     // Force responses are outside the stationary timer model. Keep the
     // full geometry in read-only queries, including the adult bounds.
     std::erase_if(ids, [&](EntityId id) { return animal_species(ctx.peek_entity(id)->kind).has_value(); });
+    return by_section(ctx, std::move(ids));
+}
+
+std::vector<EntityId> by_section(RuleContext& ctx, std::vector<EntityId> ids) {
     // Sections by chunk x (ascending), then chunk z and section y as the
     // target versions key them: in 22 and 20 bits, so that negative ones
     // come after positive ones (tnt_items, tnt_entity_order).

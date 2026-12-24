@@ -195,6 +195,10 @@ private:
     using Party = std::vector<gameplay::Entity>;
     std::vector<Party> end_arrivals_;
     void run_entities(contracts::DimensionId level);
+    static std::vector<std::pair<contracts::ChunkPos, contracts::EntityId>> saved_order(
+        const Level& lv, const std::vector<std::pair<contracts::ChunkPos, contracts::EntityId>>& back);
+    void run_with_riders(contracts::DimensionId level, const std::vector<contracts::EntityId>& ids, contracts::EntityId id, bool& spawn_held);
+    void renew_party(Party& party, std::size_t index);
     void accept_end_arrivals(std::vector<gameplay::Presence>& waiting);
     std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals_;
     void change_level(contracts::DimensionId from, contracts::EntityId id, bool& spawn_held);
@@ -272,6 +276,7 @@ private:
     std::int32_t last_map_id_{-1};
     std::map<std::int32_t, gameplay::MapData> maps_;
     std::uint64_t next_entity_id_{1};
+    std::uint32_t section_changes_{}; // in the running tick
     std::map<std::pair<contracts::DimensionId, contracts::EntityId>, gameplay::Entity> appearances_;
     std::map<contracts::OrderKey, gameplay::food::Protection> protections_;
     gameplay::CartPaths cart_paths_;
