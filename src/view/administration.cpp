@@ -5,6 +5,7 @@
 #include "../server/access_command.hpp"
 #include "../server/command_target.hpp"
 #include <chrono>
+#include <algorithm>
 #include <format>
 #include <set>
 
@@ -81,6 +82,17 @@ bool Sessions::can_control(net::ConnId sender, std::string_view root) const {
 }
 
 void Sessions::control_reply(net::ConnId recipient, const protocol::nbt::Tag& line, net::Outbox& out) const {
+bool Sessions::spawn_protected(const Player& player, contracts::BlockPos at, const runtime::Engine& engine) const {
+    if (!config_.spawn_protection || player.dimension != contracts::DimensionId::overworld || !config_.access ||
+        config_.allow_local_commands) return false;
+    const auto& operators = config_.access->entries().operators;
+    if (operators.empty() || (operators.contains(player.profile.uuid) && (player.verified || config_.local_operators))) return false;
+    const auto& moved = engine.globals().world_spawn;
+    const auto center = moved ? moved->position : contracts::block_of(config_.spawn({}));
+    const auto away = [](std::int64_t a, std::int64_t b) { return a > b ? a - b : b - a; };
+    return std::max(away(at.x, center.x), away(at.z, center.z)) <= config_.spawn_protection;
+}
+
     if (players_.contains(recipient)) out.send(recipient, wire_.system_chat(line));
 }
 

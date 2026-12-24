@@ -318,12 +318,19 @@ EntityView::EntityView(const VersionBundle& bundle, std::int32_t first_entity, s
 bool EntityView::in_range(const Camera& camera, const Entity& e) const {
     const auto dx = e.position.x - camera.position.x, dz = e.position.z - camera.position.z;
     double limit = camera.tracking_distance;
+    // The server's percentage scales the range of the kind, never the view.
+    const double seen = camera.view_distance >= 2 && (range_percent_ != 100) ? 16. * camera.view_distance : HUGE_VAL;
+    const auto within = [&](double view) {
+        const auto reach = std::min({limit * range_percent_ / 100., seen, view});
+        return dx * dx + dz * dz <= reach * reach;
+    };
+    double view = HUGE_VAL;
     if (e.exhibition()) {
         if (!portal_view_ || e.kind == EntityKind::marker) return false;
-        if (camera.view_distance >= 2) limit = std::min(limit,16.*camera.view_distance);
+        if (camera.view_distance >= 2) view = 16. * camera.view_distance;
         if (e.kind == EntityKind::interaction) limit = std::min(limit,64.);
         else limit = std::min(limit,160.);
-        return dx*dx+dz*dz <= limit*limit;
+        return within(view);
     }
     const bool rocket = e.kind == EntityKind::firework_rocket;
     const bool hook = e.kind == EntityKind::fishing_bobber;
@@ -338,15 +345,15 @@ bool EntityView::in_range(const Camera& camera, const Entity& e) const {
     const bool cloud = e.kind == EntityKind::area_effect_cloud || e.kind == EntityKind::ominous_item_spawner ||
                        e.kind == EntityKind::evoker_fangs || e.kind == EntityKind::eye_of_ender || e.hanging();
     if ((hostile || bolt || fish || cloud || e.directional_projectile()) && !portal_view_) return false;
-    if ((bolt || cloud || e.directional_projectile()) && camera.view_distance >= 2) limit = std::min(limit, 16.0 * camera.view_distance);
+    if ((bolt || cloud || e.directional_projectile()) && camera.view_distance >= 2) view = 16. * camera.view_distance;
     if (short_range || hostile || fish || (item_tracking_limits_ && e.kind == EntityKind::item)) {
         // Tracking uses the horizontal distance, including the boundary.
         // A sent column can extend beyond the effective view distance.
         const auto radius = e.kind == EntityKind::iron_golem ? 160. : hostile ? 128. : 96.;
         limit = std::min(limit, short_range || fish ? 64.0 : radius);
-        if (camera.view_distance >= 2) limit = std::min(limit, 16.0 * camera.view_distance);
+        if (camera.view_distance >= 2) view = 16. * camera.view_distance;
     }
-    return dx * dx + dz * dz <= limit * limit;
+    return within(view);
 }
 
 std::int32_t EntityView::allocate_shared() {

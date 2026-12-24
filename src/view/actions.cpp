@@ -554,7 +554,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const auto at = block(dig->pos);
         if (dig->status == 1) client.digging.reset();
         if (dig->status != 0 && dig->status != 2) return;
-        if (!allowed(at)) {
+        if (!allowed(at) || spawn_protected(p, at, engine)) {
             correct(engine, out, id, at);
             return;
         }
@@ -630,7 +630,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const bool valid = use->face >= 0 && use->face < 6;
         const auto face = valid ? static_cast<Direction>(use->face) : Direction::up;
         const auto beside = at.relative(face);
-        if (!valid || !allowed(at) || (use->hand != 0 && use->hand != 1)) {
+        if (!valid || !allowed(at) || (use->hand != 0 && use->hand != 1) || spawn_protected(p, at, engine)) {
             correct(engine, out, id, at);
             if (valid) correct(engine, out, id, beside);
             return;

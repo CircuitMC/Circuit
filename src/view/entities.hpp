@@ -25,6 +25,9 @@ public:
                gameplay::BiomeField::Handle biomes = {}, bool stored_biomes = false,
                const gameplay::GameData* data = nullptr);
 
+    // Percentage of each kind's range. Set before the first observer joins.
+    void broadcast_range(std::int32_t percent) { range_percent_ = percent; }
+
     // The configured cap is a horizontal radius in blocks. Items in
     // current player worlds also respect the effective view radius.
     // The containing column must also have been sent to this connection.
@@ -393,6 +396,7 @@ private:
     std::optional<server::BlockPalette> falling_blocks_;
     std::uint32_t first_, shared_last_{};
     bool item_tracking_limits_, portal_view_;
+    std::int32_t range_percent_{100};
     const gameplay::GameData* data_;
     struct CrystalBlast {
         contracts::TraceRecord origin;

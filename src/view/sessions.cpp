@@ -94,11 +94,14 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
         (config_.force_game_mode && (!bundle.rules || bundle.rules->id != portal_rules ||
                                      config_.chunk_projection != ChunkProjection::current)) ||
         !valid_player_mode(config_.initial_game_mode, bundle.rules && bundle.rules->id == portal_rules) ||
-        config_.max_players < 1 || config_.view_distance < 2 ||
+        config_.max_players < 0 || config_.view_distance < 2 ||
         config_.view_distance > bundle.limits.max_ticket_radius ||
         config_.simulation_distance > bundle.limits.max_simulation_distance ||
         std::max(config_.view_distance, config_.simulation_distance) + 2 > bundle.limits.max_load_radius)
         throw std::invalid_argument("invalid session configuration");
+    if (config_.broadcast_range < 10 || config_.broadcast_range > 1000 || config_.spawn_protection < 0)
+        throw std::invalid_argument("invalid session range");
+    view_.broadcast_range(config_.broadcast_range);
     if (bundle.rules && bundle.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
         scores_.emplace(bundle.protocol, gameplay::Scoreboard::Image{});
     if (config_.presentation_fault) {

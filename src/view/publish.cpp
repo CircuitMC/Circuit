@@ -826,7 +826,9 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
         const auto& viewer = players_.at(id);
         const auto outside = [&](const Player& p, const Client& peer) {
             const auto dx = p.position.x - viewer.position.x, dz = p.position.z - viewer.position.z;
-            const double limit = config_.tracking_distance;
+            double limit = config_.tracking_distance;
+            if (config_.broadcast_range != 100)
+                limit = std::min(limit * config_.broadcast_range / 100., 16. * viewer.view_distance);
             return p.dimension != viewer.dimension ||
                    (peer.avatar && peer.avatar->previous && peer.avatar->previous->awaiting_credits) ||
                    (client.avatar && client.avatar->previous && client.avatar->previous->awaiting_credits) ||
