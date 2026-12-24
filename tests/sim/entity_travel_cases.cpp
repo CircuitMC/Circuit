@@ -55,10 +55,11 @@ void put(Transit& world, DimensionId where, std::vector<Entity> list) {
     world.open(state);
 }
 
-// Null when it is not there; `at` is for an entity that has to be.
+// Null when it is not there; `at` is for an entity that has to be. The first
+// half of the UUID names it, since a trip gives a new id.
 const Entity* find(const WorldDump& state, DimensionId where, std::uint64_t id = 50) {
     const auto& list = state.level(where).entities;
-    const auto it = std::ranges::find(list, circuit::contracts::EntityId{id}, &Entity::id);
+    const auto it = std::ranges::find(list, circuit::entity::Uuid{id, 7}, &Entity::uuid);
     return it == list.end() ? nullptr : &*it;
 }
 
@@ -350,7 +351,8 @@ CIRCUIT_TEST("a boat takes both its riders along and they have no cooldown of th
         const auto state = trial.advance({});
         const auto* hull = find(state, to);
         require(hull && find(state, to, 51) && find(state, to, 52) && state.level(from).entities.empty(), "one group");
-        require(hull->boat().ride.read().seats[0].creature == a.id && hull->boat().ride.read().seats[1].creature == b.id,
+        require(hull->boat().ride.read().seats[0].creature == at(state, to, 51).id &&
+                hull->boat().ride.read().seats[1].creature == at(state, to, 52).id,
                 "still seated");
         for (auto id : {51, 52}) {
             const auto* rider = find(state, to, id);
@@ -555,7 +557,7 @@ CIRCUIT_TEST("a cow returns to a world spawn on the highest block") {
         for (int i = 0; i < 3 && !find(state, surface); ++i) trial.open(state = trial.advance({}));
         require(at(state, surface).position.y >= 319.5, "above the highest block");
         for (int i = 0; i < 3; ++i) trial.open(state = trial.advance({}));
-        require(find(state, surface) && (!seated || at(state, surface, 49).vehicle_ride().read().seats[0].creature == cow.id), "and stays there");
+        require(find(state, surface) && (!seated || at(state, surface, 49).vehicle_ride().read().seats[0].creature == at(state, surface).id), "and stays there");
     }
 }
 
@@ -999,7 +1001,7 @@ CIRCUIT_TEST("a seated player goes through every portal with the vehicle") {
             trial.open(state);
             for (int turn = 0; turn < 3; ++turn) state = trial.advance({});
             require(std::ranges::find(state.players, alice, &circuit::gameplay::PlayerInventory::player)->avatar->vehicle ==
-                        circuit::contracts::EntityId{50}, "seated in the turns after");
+                        at(state, to).id, "seated in the turns after");
         }
 }
 } // namespace

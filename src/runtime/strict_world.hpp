@@ -288,12 +288,14 @@ private:
     using Party = std::vector<std::unique_ptr<Entity>>;
     std::vector<Party> end_arrivals;
     void tick_entities();
+    // One entry of the opening list, then the riders of that body.
+    void take_turn(const std::vector<EntityId>& order, std::size_t slot, bool& return_ready);
     void accept_end_arrivals(std::vector<Presence>& later);
     std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals;
     void accept_nether_arrivals(std::vector<Presence>& later);
     void publish_traveller(std::unique_ptr<Entity> item);
-    [[nodiscard]] Party take_party(EntityId id);
-    void transfer_entity(EntityId id, contracts::DimensionId to, contracts::Vec3 at) override;
+    [[nodiscard]] Party take_party(EntityId id, Renamed* renamed = nullptr);
+    Renamed transfer_entity(EntityId id, contracts::DimensionId to, contracts::Vec3 at) override;
     // The seated players of a party that arrives in a level whose avatars
     // are still to take their turn go to `later`. They had theirs at home.
     void publish_party(Party party, float turned, std::vector<Presence>* later = nullptr);
@@ -470,6 +472,7 @@ private:
     const std::int64_t sequence_seed;
     const std::shared_ptr<const gameplay::GameData> packs;
     std::optional<entity::IdentityIndex> identities;
+    std::uint32_t section_turns{}; // changes of a section in this tick
     WorldDump header; // Scalar fields, game rules and immutable global images.
     gameplay::Scoreboard scoreboard;
     gameplay::BossBars bossbars;

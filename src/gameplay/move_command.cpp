@@ -2,6 +2,7 @@
 #include "boat.hpp"
 #include "entity_travel.hpp"
 #include "world_operation.hpp"
+#include <map>
 
 // `teleport` and `rotate` for entities that are not players.
 namespace circuit::gameplay::operation {
@@ -78,13 +79,16 @@ Planned move(RuleContext& ctx, const MoveActors& op) {
     }
     Plan plan{true, static_cast<std::int32_t>(op.targets.size()), {}, op.targets.size()};
     plan.apply = [&ctx, op, level] {
+        // Entities that change their dimension get new ids.
+        std::map<EntityId, EntityId> renamed;
         for (std::size_t i = 0; i < op.targets.size(); ++i) {
             const auto id = op.targets[i].id;
             const CommandActorLevel inside(ctx, level);
             if (op.level && !ctx.entity(id)) {
                 // Its vehicle has taken it along. It stays seated and turns.
                 const CommandActorLevel arrival(ctx, *op.level);
-                if (auto* rider = ctx.entity(id); rider && !op.looks.empty()) (void)turn(*rider, op.looks[i].yaw, op.looks[i].pitch);
+                const auto now = renamed.find(id);
+                if (auto* rider = ctx.entity(now == renamed.end() ? id : now->second); rider && !op.looks.empty()) (void)turn(*rider, op.looks[i].yaw, op.looks[i].pitch);
                 continue;
             }
             if (!op.looks.empty()) (void)turn(*ctx.entity(id), op.looks[i].yaw, op.looks[i].pitch);
@@ -92,9 +96,9 @@ Planned move(RuleContext& ctx, const MoveActors& op) {
             if (op.level) {
                 if (ctx.vehicle_of(id).value) detail::boats::leave_seat(ctx, id);
                 forget_gate(*ctx.entity(id));
-                ctx.transfer_entity(id, *op.level, *op.to);
+                for (const auto& [old, fresh] : ctx.transfer_entity(id, *op.level, *op.to)) renamed[old] = fresh;
                 const CommandActorLevel arrival(ctx, *op.level);
-                place(*ctx.entity(id), *op.to);
+                place(*ctx.entity(renamed.at(id)), *op.to);
                 continue;
             }
             relocate(ctx, id, *op.to);

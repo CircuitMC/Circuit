@@ -373,7 +373,9 @@ public:
     // Moves an entity of the current level, with everything that rides it,
     // into another one. Precondition: it rides nothing itself, and the
     // destination chunk is loaded there.
-    virtual void transfer_entity(EntityId, contracts::DimensionId, Vec3) { throw std::logic_error("transfer unavailable"); }
+    // Gives the old and the new id of each entity that went along.
+    using Renamed = std::vector<std::pair<EntityId, EntityId>>;
+    virtual Renamed transfer_entity(EntityId, contracts::DimensionId, Vec3) { throw std::logic_error("transfer unavailable"); }
     virtual void remove_entity(EntityId id) = 0;
 
     // Reserve the column reached by a flying pearl in this level.

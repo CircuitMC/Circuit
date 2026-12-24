@@ -592,24 +592,41 @@ void StrictWorld::tick_entities() {
     }
     std::ranges::sort(order);
     bool return_ready = false;
+    const bool carried = bundle().rules->id == contracts::portal_rules;
     for (std::size_t slot = 0; slot < order.size(); ++slot) {
-        const auto id = order[slot];
-        root(Phase::entities, id.value);
-        const auto* e = lv.find(id);
-        if (e && (gameplay::detail::transferring_item(*this, *e) || gameplay::detail::travel::departs(*this, id, false))) {
-            change_level(id, return_ready);
-            continue;
-        }
-        gameplay::detail::run_entity_turn(*this, id, {slot, header.started});
-        if (gameplay::detail::travel::departs(*this, id, true)) change_level(id, return_ready);
+        // A rider has no turn of its own while it sits.
+        if (carried && lv.riders.contains(order[slot])) continue;
+        take_turn(order, slot, return_ready);
     }
 }
 
-StrictWorld::Party StrictWorld::take_party(EntityId id) {
+void StrictWorld::take_turn(const std::vector<EntityId>& order, std::size_t slot, bool& return_ready) {
+    auto& lv = active();
+    const auto id = order[slot];
+    root(Phase::entities, id.value);
+    const auto* e = lv.find(id);
+    if (e && (gameplay::detail::transferring_item(*this, *e) || gameplay::detail::travel::departs(*this, id, false)))
+        return change_level(id, return_ready);
+    gameplay::detail::run_entity_turn(*this, id, {slot, header.started});
+    if (gameplay::detail::travel::departs(*this, id, true)) return change_level(id, return_ready);
+    if (bundle().rules->id != contracts::portal_rules || !(e = lv.find(id))) return;
+    // Those it carries now follow at once. One that sat down after its own
+    // turn of this tick gets a second one.
+    for (const auto rider : gameplay::detail::travel::riders(*e)) {
+        const auto at = std::ranges::lower_bound(order, rider);
+        if (at == order.end() || *at != rider || vehicle_of(rider) != id) continue;
+        if (auto* body = entity(rider); body && body->last_tick == header.time) --body->last_tick;
+        take_turn(order, static_cast<std::size_t>(at - order.begin()), return_ready);
+    }
+}
+
+StrictWorld::Party StrictWorld::take_party(EntityId id, Renamed* renamed) {
     auto& lv = active();
     std::vector<EntityId> members{id};
-    if (const auto* lead = lv.find(id); lead->kind != gameplay::EntityKind::item)
-        std::ranges::copy(gameplay::detail::travel::riders(*lead), std::back_inserter(members));
+    if (lv.find(id)->kind != gameplay::EntityKind::item)
+        for (std::size_t i = 0; i < members.size(); ++i)
+            if (const auto* body = lv.find(members[i]))
+                std::ranges::copy(gameplay::detail::travel::riders(*body), std::back_inserter(members));
     if (const auto& lead = *lv.find(id); lead.kind != gameplay::EntityKind::item)
         for (const auto key : gameplay::detail::travel::seated_players(lead)) {
             gameplay::detail::travel::rise(*this, key);
@@ -635,6 +652,21 @@ StrictWorld::Party StrictWorld::take_party(EntityId id) {
         if (gameplay::indexed_actor(*party.back())) lv.shooters.erase(party.back()->uuid);
         lv.update_activity(from);
     }
+    if (bundle().rules->id == contracts::portal_rules) {
+        // The ids are given to the riders first, then to what they ride.
+        const auto rename = [&](auto& self, Entity& body) -> void {
+            for (const auto rider : gameplay::detail::travel::riders(body)) {
+                auto& seated = **std::ranges::find(party, rider, [](const auto& m) { return m->id; });
+                self(self, seated);
+                gameplay::detail::travel::rename_rider(body, rider, seated.id);
+            }
+            if (header.next_entity_id == UINT64_MAX) throw std::overflow_error("strict: entity ids exhausted");
+            gameplay::detail::travel::renew(body, {header.next_entity_id++}, bundle());
+        };
+        rename(rename, *party.front());
+    }
+    if (renamed)
+        for (std::size_t i = 0; i < party.size(); ++i) renamed->emplace_back(members[i], party[i]->id);
     return party;
 }
 
@@ -669,15 +701,17 @@ void StrictWorld::publish_party(Party party, float turned, std::vector<Presence>
         }
 }
 
-void StrictWorld::transfer_entity(EntityId id, DimensionId to, contracts::Vec3 at) {
+gameplay::Context::Renamed StrictWorld::transfer_entity(EntityId id, DimensionId to, contracts::Vec3 at) {
     const auto source = dimension();
     gameplay::detail::leads::depart(*this, id);
-    auto party = take_party(id);
+    Renamed renamed;
+    auto party = take_party(id, &renamed);
     party.front()->position = at;
     enter(to);
     active().last_active = header.time;
     publish_party(std::move(party), 0);
     enter(source);
+    return renamed;
 }
 
 void StrictWorld::change_level(EntityId id, bool& return_ready) {
@@ -792,6 +826,7 @@ void StrictWorld::begin_tick(const ChangeFeed& changes) {
     if (header.time == UINT64_MAX) throw std::overflow_error("strict: time exhausted");
     ++header.time;
     std::swap(previous, current);
+    section_turns = 0;
     if (!changes.blocks.empty() || !changes.chunks.empty()) {
         for (auto id : contracts::level_order)
             if (auto& cache = lights[static_cast<std::size_t>(id)])

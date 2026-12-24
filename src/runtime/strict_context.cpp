@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../gameplay/boat.hpp"
 #include "../gameplay/wall_mount.hpp"
-#include "../gameplay/player_section.hpp"
+#include "../gameplay/section_place.hpp"
 #include "strict_world.hpp"
 #include "../gameplay/village_site.hpp"
 #include "../gameplay/monster_spawn.hpp"
@@ -413,6 +413,8 @@ void StrictWorld::relocate_entity(EntityId id, contracts::Vec3 position) {
     lv.store.touch(to);
     position.y = gameplay::entity_height(world(), position.y, e->rocket_ascent());
     gameplay::detail::order_mob(lv.players, lv.section_occupants(), *e, position);
+    if (bundle().rules->id == contracts::portal_rules)
+        gameplay::detail::change_section(*e, position, header.next_entity_id, header.time, section_turns);
     e->position = position;
 }
 

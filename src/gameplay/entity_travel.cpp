@@ -7,6 +7,7 @@
 #include "mount.hpp"
 #include "portal_item.hpp"
 #include <circuit/gameplay/end_gateway.hpp>
+#include <circuit/gameplay/entity_clock.hpp>
 #include <algorithm>
 #include <cmath>
 
@@ -142,6 +143,21 @@ std::vector<EntityId> riders(const Entity& e) {
             if (seat.creature.value) out.push_back(seat.creature);
     } else if (const auto rider = e.jockey(); rider.value) out.push_back(rider);
     return out;
+}
+
+void rename_rider(Entity& e, EntityId from, EntityId to) {
+    if (!e.is_vehicle()) {
+        e.mob().edit_equipped().jockey = to;
+        return;
+    }
+    for (auto& seat : e.vehicle_ride().edit().seats)
+        if (seat.creature == from) seat.creature = to;
+}
+
+void renew(Entity& e, EntityId id, const contracts::VersionBundle& bundle) {
+    e.id = id;
+    e.place = {};
+    restart_entity_clock(e, bundle);
 }
 
 std::vector<contracts::PlayerKey> seated_players(const Entity& e) {
@@ -290,6 +306,7 @@ Presence settle(RuleContext& ctx, const Entity& lead, contracts::PlayerKey key, 
     if (ctx.dimension() == DimensionId::the_nether) inv.profile.entered_nether = a.position;
     else inv.profile.entered_nether.reset();
     a.dimension = ctx.dimension();
+    a.vehicle = lead.id;
     a.position = boats::player_seat(lead);
     a.yaw += turned;
     a.clear_motion();

@@ -43,12 +43,12 @@ CIRCUIT_TEST("End entry survives removal of the portal and creates a platform ac
         const auto remove = trial.admit({place(gate, blocks::air())});
         const auto exit = trial.advance(remove);
         const auto& e = only(exit, destination);
-        require(exit.overworld().entities.empty() && e.id == source.id && e.uuid == source.uuid &&
-                e.item().stack == source.item().stack && entered.next_entity_id == exit.next_entity_id,
-                "change the owner without a new birth");
+        require(exit.overworld().entities.empty() && e.id.value == entered.next_entity_id && e.uuid == source.uuid &&
+                e.item().stack == source.item().stack && entered.next_entity_id + 1 == exit.next_entity_id,
+                "the same item under a new id");
         require(trial.strict->entity_occupied(e.uuid) && trial.oracle->entity_occupied(e.uuid), "one reserved identity");
         require(e.item().portal == ItemPortalState{false, 299} && e.item().age == 86 && e.item().pickup_delay == 15 &&
-                e.last_tick == exit.time && e.tick_count == 2, "one motion and countdown per eligible turn");
+                e.last_tick == exit.time && e.tick_count == 1, "one motion and countdown per eligible turn");
         require(e.item().rotation.yaw == 90.f && e.position.x == 100.5 && e.position.z == 0.5 &&
                 std::abs(e.position.y - 49.9208) < 1.e-12, "motion continues from the landing point");
         require(exit.level(destination).blocks.size() == 25, "five by five landing in an empty End");
@@ -149,11 +149,11 @@ CIRCUIT_TEST("End returns activate a cold spawn only once and do not advance the
         const auto remove = trial.admit({place(gate, blocks::air())}, to_end);
         const auto landed = trial.advance(remove);
         const auto& after = only(landed, surface);
-        require(landed.level(destination).entities.empty() && after.id == before.id && after.uuid == before.uuid &&
+        require(landed.level(destination).entities.empty() && after.id.value == pending.next_entity_id && after.uuid == before.uuid &&
                 after.position == Vec3{9.5, -60., 8.5} && after.velocity == before.velocity &&
                 after.item().rotation == before.item().rotation && after.item().age == 85 &&
                 after.item().pickup_delay == 16 && after.item().portal == ItemPortalState{false, 300} &&
-                after.tick_count == before.tick_count, "the earlier level cannot tick an arrival in this turn");
+                !after.tick_count, "the earlier level cannot tick an arrival in this turn");
         require(std::ranges::is_sorted(trial.strict->trace(), {}, &TraceRecord::key),
                 "a transfer belongs to the originating entity turn even when it activates other columns");
         trial.open(pending);
@@ -187,7 +187,7 @@ CIRCUIT_TEST("End returns use the updated spawn surface and share one destinatio
         for (std::size_t i = 0; i < 2; ++i) {
             const auto& a = pending.level(destination).entities[i];
             const auto& b = landed.overworld().entities[i];
-            require(b.uuid == a.uuid && b.id == a.id && b.item().stack == a.item().stack &&
+            require(b.uuid == a.uuid && b.id.value == pending.next_entity_id + i && b.item().stack == a.item().stack &&
                     b.position == Vec3{0.5, 34., 0.5} && b.velocity == a.velocity &&
                     b.item().portal == ItemPortalState{false, 300}, "activation sees the change already made this tick");
         }
@@ -302,7 +302,7 @@ SpawnItem suspended(Vec3 pos, Vec3 velocity = {}) {
     return {pos, velocity, {items::coal, 2}, 17, 84, true, true};
 }
 
-CIRCUIT_TEST("a Nether gate preserves item identity and rekindles the cooldown in either dimension") {
+CIRCUIT_TEST("a Nether gate keeps the UUID of an item and rekindles the cooldown in either dimension") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool outbound : {false, true}) {
         Transit trial(game);
         ignite(trial, lower, wide, 11);
@@ -316,7 +316,7 @@ CIRCUIT_TEST("a Nether gate preserves item identity and rekindles the cooldown i
         trial.open(pending);
         const auto arrived = trial.advance({});
         const auto& next = only(arrived, to);
-        require(arrived.level(from).entities.empty() && next.id == e.id && next.uuid == e.uuid &&
+        require(arrived.level(from).entities.empty() && next.id.value == pending.next_entity_id && next.uuid == e.uuid &&
                 next.item().rotation.yaw == 123.f && next.item().rotation.pitch == 14.f &&
                 trial.strict->entity_occupied(e.uuid) && trial.oracle->entity_occupied(e.uuid), "move the existing item");
         require(next.item().age == (outbound ? 86 : 85) && next.item().pickup_delay == (outbound ? 15 : 16) &&

@@ -2,6 +2,8 @@
 #include <circuit/gameplay/entity_clock.hpp>
 #include "world_store.hpp"
 #include "../gameplay/nether_travel.hpp"
+#include "../gameplay/entity_travel.hpp"
+#include "../gameplay/section_place.hpp"
 #include "../gameplay/storm.hpp"
 #include <bit>
 #include <format>
@@ -668,13 +670,38 @@ void ColumnStore::return_entities(const contracts::VersionBundle& bundle, Tick n
             if (e->returns && e->returns <= now) due.emplace_back(pos, e.get());
     }
     if (due.size() > UINT64_MAX - next_id) throw std::overflow_error("entity IDs exhausted");
-    std::ranges::sort(due, {}, [](const auto& entry) { return std::pair{entry.first, entry.second->id}; });
+    if (bundle.rules->id != contracts::portal_rules)
+        std::ranges::sort(due, {}, [](const auto& entry) { return std::pair{entry.first, entry.second->id}; });
+    else if (!due.empty()) {
+        // As the column lists them. A rider is saved inside its vehicle and
+        // comes back right after it.
+        std::ranges::sort(due, {}, [](const auto& entry) {
+            return std::pair{entry.first, gameplay::detail::saved_rank(*entry.second)};
+        });
+        std::map<contracts::EntityId, std::pair<ChunkPos, gameplay::Entity*>> riders;
+        for (const auto& entry : due)
+            for (const auto id : gameplay::detail::travel::riders(*entry.second)) riders.try_emplace(id);
+        for (const auto& entry : due)
+            if (const auto it = riders.find(entry.second->id); it != riders.end()) it->second = entry;
+        std::vector<std::pair<ChunkPos, gameplay::Entity*>> list;
+        list.reserve(due.size());
+        const auto add = [&](auto& self, const auto& entry) -> void {
+            list.push_back(entry);
+            for (const auto id : gameplay::detail::travel::riders(*entry.second))
+                if (const auto& rider = riders.at(id); rider.second) self(self, rider);
+        };
+        for (const auto& entry : due)
+            if (!riders.contains(entry.second->id)) add(add, entry);
+        if (list.size() != due.size()) throw std::logic_error("strict: riders without their vehicle");
+        due = std::move(list);
+    }
     for (auto& entry : due) {
         touch(entry.first);
         auto& entity = *entry.second;
         const auto old = entity.id;
         entity.id = {next_id++};
         entity.returns = 0;
+        entity.place = {};
         gameplay::restart_entity_clock(entity, bundle);
         if (entity.undead_family()) entity.undead().activity.idle_ticks = 0;
         else if (entity.kind == gameplay::EntityKind::endermite) entity.endermite().activity.idle_ticks = 0;

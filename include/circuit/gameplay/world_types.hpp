@@ -371,6 +371,18 @@ struct CreatureContact {
     }
 };
 
+// A section lists its entities in the order in which they came into it, and a
+// column that loads again brings them back in that order. An entity that has
+// not changed its section since it joined the level is placed by its id.
+struct SectionPlace {
+    std::uint64_t last{}; // the last entity id given before it changed the section
+    Tick tick{};          // when it did; 0: never
+    std::uint32_t turn{}; // among the changes of that tick
+    bool operator==(const SectionPlace&) const = default;
+    [[nodiscard]] bool moved() const noexcept { return tick != 0; }
+    [[nodiscard]] bool valid() const noexcept { return moved() ? last != 0 : !last && !turn; }
+};
+
 // Shared by all records, including saved and returning entities.
 struct EntityHeader {
     EntityId id;
@@ -411,6 +423,7 @@ struct EntityHeader {
     std::optional<BlockPos> gateway_cell{};
     std::uint16_t gateway_wait{};
     PortalContactKind contact_kind{};
+    SectionPlace place{};
     [[nodiscard]] bool in_transit() const noexcept { return gateway_cell.has_value() || gateway_wait; }
     [[nodiscard]] bool valid_transit() const noexcept {
         if (contact_kind > PortalContactKind::gateway || (contact_kind != PortalContactKind::unrecorded && !gateway_cell)) return false;
