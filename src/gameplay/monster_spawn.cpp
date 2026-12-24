@@ -202,11 +202,12 @@ std::optional<BlockPos> surface(RuleContext& ctx, std::span<const ChunkPos> tick
     return p;
 }
 
-// Recorded on both official servers in 240 nights each: when the clock passes
-// 18000 a village with a player in it is besieged with a chance of 1 in 10,
-// and not again before daylight. Twenty attempts follow, one every third
-// tick, up to 8 blocks from one spot 32 blocks away from the player. An
-// attempt outside the village or on a place without monsters is lost.
+// Recorded on both official servers in 120 nights each (siegeB): when the clock
+// passed 18000 with a player in a village, 7 and 11 sieges began, which fits
+// the published chance of 1 in 10. Another one needs daylight first (siegeA).
+// Twenty attempts follow, one every third tick, up to 8 blocks from one spot
+// 32 blocks away from the player. An attempt outside the village or on a
+// place without monsters is lost.
 void besiege(RuleContext& ctx, SiegeState& s, std::span<const Presence> players, std::span<const ChunkPos> ticking,
              std::uint64_t seed, int darken) {
     if (ctx.dimension() != contracts::DimensionId::overworld) return;
