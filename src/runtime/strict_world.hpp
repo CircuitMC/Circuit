@@ -124,6 +124,7 @@ public:
     [[nodiscard]] WorldDump create_bonus_chest(std::int64_t creation_seed);
     [[nodiscard]] CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands, const ChangeFeed& changes);
     [[nodiscard]] bool open() const noexcept { return pending.has_value(); }
+    [[nodiscard]] const FaultUnit* fault_unit() const noexcept { return failed ? &running_unit : nullptr; }
     [[nodiscard]] bool entity_occupied(entity::Uuid uuid) const { return identities && identities->entity_occupied(uuid); }
     void advance(const std::vector<contracts::Command>& commands, const ChangeFeed& changes);
     [[nodiscard]] StrictLevel& level(DimensionId id) const { return *levels.at(static_cast<std::size_t>(id)); }
@@ -247,6 +248,16 @@ private:
     [[nodiscard]] WorldDump headers() const;
     void publish();
     void root(Phase phase, std::uint64_t index);
+    // Names the work of the current root for a report. Each loop over units
+    // ends with end_units(), so that later work is not taken for its last one.
+    template <class Work>
+    void start_unit(Work work) {
+        running_unit.level = dimension();
+        running_unit.tick = header.time;
+        running_unit.work = std::move(work);
+        circuit_unit_started(running_unit);
+    }
+    void end_units() noexcept { running_unit.work = std::monostate{}; }
     struct CommandState {
         explicit CommandState(gameplay::Rng rng) : weather(rng) {}
         gameplay::Rng weather;
@@ -411,6 +422,7 @@ private:
     std::vector<BlockPos> lightning_rods(ChunkPos low, ChunkPos high) const override;
     std::vector<BlockPos> village_sites(ChunkPos low, ChunkPos high) const override;
     void attach_protection(gameplay::food::Protection) override;
+    void player_turn(PlayerKey key) override { start_unit(unit::Player{key}); }
     void observe_criterion(gameplay::Criterion fact) override { criteria.push_back(std::move(fact)); }
     void attach_equipment(contracts::DispensedEquipment) override;
     void attach_loot(contracts::ItemStack) override;
@@ -463,6 +475,7 @@ private:
     std::uint64_t root_index{};
     std::uint32_t sequence{};
     std::optional<CommandState> pending;
+    FaultUnit running_unit;
     bool failed{};
 };
 

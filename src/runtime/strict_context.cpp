@@ -66,6 +66,8 @@ void StrictWorld::root(Phase next, std::uint64_t index) {
     phase_level = dimension();
     root_index = index;
     sequence = 0;
+    if (next == Phase::chunks) start_unit(unit::LevelStage{index});
+    else end_units();
     updater().reset();
 }
 
