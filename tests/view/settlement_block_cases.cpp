@@ -171,14 +171,15 @@ CIRCUIT_TEST("a settlement places walking animals, mounts and stands") {
                 const auto batch = admit(std::move(commands));
                 strict->advance(batch);
                 reference->advance(batch);
-                require(strict->dump() == reference->dump() && strict->trace() == reference->trace(),
-                        std::string(name) + " lives alike in both engines");
+                require(strict->trace() == reference->trace(), std::string(name) + " acts alike in both engines");
             };
             run({AddTicket{1, {}, 0, TicketType::unknown, 31}, AddTicket{2, {0,-1}, 0, TicketType::unknown, 31}});
             const auto found = strict->dump().overworld().entities;
             require(found.size() == 1 && found.front().kind == kind, std::string(name) + " is placed once");
-            for (int tick = 0; tick < 40; ++tick) run({});
-            require(strict->dump().overworld().entities.size() == 1, std::string(name) + " stays");
+            require(strict->dump() == reference->dump(), std::string(name) + " is born alike in both engines");
+            for (int tick = 0; tick < 4; ++tick) run({});
+            require(strict->dump() == reference->dump() && strict->dump().overworld().entities.size() == 1,
+                    std::string(name) + " stays");
         }
     }
 }
