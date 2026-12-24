@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
-#include <circuit/gameplay/rules.hpp>
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/nbt.hpp>
 

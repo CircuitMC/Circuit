@@ -47,6 +47,8 @@ struct Source {
 // Puts an entity of the current level at another place of it. It leaves its
 // seat, takes its own passengers along and forgets a portal it touched.
 void relocate(RuleContext&, contracts::EntityId, contracts::Vec3 to);
+// Where `relocate` leaves the body. Its column must be loaded.
+[[nodiscard]] contracts::Vec3 rest_point(const Entity&, contracts::Vec3 to);
 // Exchanges one block and its contents. Nothing spills and no neighbor is
 // told; the caller sends the updates. Without contents a new block gets empty
 // ones. Returns the previous state of a change.

@@ -3418,8 +3418,9 @@ bool Entity::valid_animal_traits(const AnimalTraits& traits) const noexcept {
         body.activity.yaw_bits() != std::bit_cast<std::uint32_t>(traits.steering_yaw())) return false;
     switch (body.activity.origin) {
     case born: return true;
-    case mobile: case walking_born: return kind == EntityKind::cow;
-    case walking_flock: case flock_born: return kind != EntityKind::cow;
+    // A passage out of the overworld turns these into the egg origins.
+    case mobile: case walking_born: case egg_cow: return kind == EntityKind::cow;
+    case walking_flock: case flock_born: case egg_flock: return kind != EntityKind::cow;
     default: return false;
     }
 }

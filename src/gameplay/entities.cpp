@@ -18,6 +18,7 @@
 #include "area_cloud.hpp"
 #include "fireball.hpp"
 #include "creeper.hpp"
+#include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
 #include "fish_turn.hpp"
 #include "item_travel.hpp"
@@ -1283,9 +1284,8 @@ void run_entity(RuleContext& ctx, EntityId id) {
         if (record->has_cow_activity()) throw std::invalid_argument("cow activity is not active");
         if (record->returns) return;
         if (record->last_tick > now || !contracts::within_border(record->position) ||
-            !entity_level(ctx, record->position.y) || entity_payload_fault(*record))
+            !valid_animal_height(*record, ctx.bundle(), ctx.world()) || entity_payload_fault(*record))
             throw std::invalid_argument("invalid stationary animal");
-        if (record->position.y < static_cast<double>(ctx.world().min_y - 64)) return fall_out(ctx, *record);
         entity_descriptor(record->kind)->tick(ctx, id, *ctx.entity(id));
         if (ctx.vehicle_of(id).value) detail::boats::follow(ctx, id);
         return;

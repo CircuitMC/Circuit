@@ -130,6 +130,35 @@ CIRCUIT_TEST("a mob enters the Nether on its second turn and comes out in the mi
     }
 }
 
+// The saved-tick check of the engines reopens the world on both sides.
+CIRCUIT_TEST("an animal that was loaded with its pose goes to the Nether and back") {
+    for (auto game : games) for (auto kind : {EntityKind::cow, EntityKind::pig, EntityKind::sheep, EntityKind::chicken}) {
+        Transit trial(game);
+        ignite(trial, lower, across, 11);
+        ignite(trial, surface, near, 12);
+        Entity e{kind};
+        e.id = {50};
+        e.uuid = {50, 7};
+        e.position = inside;
+        e.seeded = true;
+        auto& body = e.animal();
+        body.no_gravity = body.timers.no_ai = false;
+        if (kind == EntityKind::chicken) body.timers.egg_lay_time = 6400;
+        body.activity.origin = kind == EntityKind::cow ? animal::BreedOrigin::mobile : animal::BreedOrigin::walking_flock;
+        body.activity.yaw = 91.5f;
+        require(e.set_animal_traits({.mobile = true, .persistent = false, .yaw = 91.5f}), "a loaded pose");
+        put(trial, surface, {e});
+        WorldDump state;
+        for (int i = 0; i < 4 && !find(state, lower); ++i) state = trial.advance({});
+        require(at(state, lower).animal_traits().mobile, "the pose goes along");
+        auto& back = state.level(lower).entities.front();
+        back.gateway_wait = 0;
+        trial.open(state);
+        for (int i = 0; i < 4 && !find(state, surface); ++i) state = trial.advance({});
+        require(at(state, surface).animal_traits().mobile, "and comes back");
+    }
+}
+
 // The recorded kinds a saved world can hold as summoned there. The others in
 // the file need a thrower, a missing NoGravity flag or an animal's own AI.
 std::optional<Entity> summoned(std::string_view name) {

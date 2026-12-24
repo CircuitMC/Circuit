@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "anvil_animals.hpp"
-#include <circuit/gameplay/rules.hpp>
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/items.hpp>
 #include "anvil_effects.hpp"
+#include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/animal_motion.hpp>
 #include <algorithm>
 #include <array>

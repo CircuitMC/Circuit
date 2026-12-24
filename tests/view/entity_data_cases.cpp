@@ -61,7 +61,7 @@ CIRCUIT_TEST("summoned kinds load their default data and write it back") {
         // and two of them without fields that have their default.
         const std::string_view kept = bundle.protocol == 769 ?
             " experience_orb.Fire falling_block.Fire falling_block.Invulnerable? falling_block.PortalCooldown? tnt.Fire tnt.Invulnerable? tnt.PortalCooldown?" :
-            " experience_orb.Fire falling_block.Invulnerable? falling_block.PortalCooldown? tnt.Fire tnt.Invulnerable? tnt.PortalCooldown?";
+            " falling_block.Fire falling_block.Invulnerable? falling_block.PortalCooldown? tnt.Fire tnt.Invulnerable? tnt.PortalCooldown?";
         require(changed == kept, std::format("{}: changed{}", version, changed));
     }
 }

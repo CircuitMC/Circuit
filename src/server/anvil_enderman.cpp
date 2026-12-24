@@ -6,7 +6,7 @@
 #include "anvil_tags.hpp"
 #include "enderman_data.hpp"
 #include "cat_data.hpp"
-#include <circuit/gameplay/rules.hpp>
+#include <circuit/gameplay/entity_height.hpp>
 #include <algorithm>
 #include <cmath>
 
