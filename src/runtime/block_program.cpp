@@ -24,6 +24,20 @@ void BlockProgramState::run_function(BlockPos spawn, const gameplay::FunctionSch
     (void)interpreter(source, memory);
 }
 
+void BlockProgramState::run_command(const RunCommand& command) {
+    if (!interpreter) throw std::logic_error("a running command requires the command interpreter");
+    const auto* user = ctx.peek_player(command.player);
+    if (!user || !user->avatar) return;
+    const auto at = user->avatar->position;
+    const gameplay::CommandActorLevel scope(ctx, user->avatar->dimension);
+    CommandMemory memory;
+    memory.command = command.text;
+    memory.track = false;
+    BlockSource source{ctx, block_of(at), rules, board, store, day, effects, [this](const Command& cmd) { return apply(cmd); },
+                       {}, false, command.player};
+    (void)interpreter(source, memory);
+}
+
 BlockSource::Result BlockProgramState::apply(const Command& command) {
     const auto& body = command.body;
     if (!supports_extension(command, portal_rules, ctx.bundle().id)) return {};

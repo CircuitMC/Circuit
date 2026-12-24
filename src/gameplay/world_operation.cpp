@@ -29,6 +29,7 @@ struct Dispatch {
     Planned operator()(const RandomAction& a) const { return random(ctx, a); }
     Planned operator()(const ScheduleFunction& a) const { return schedule(ctx, a, source); }
     Planned operator()(const ClearSchedule& a) const { return clear_schedule(ctx, a); }
+    Planned operator()(const RunCommand& a) const { return run_command(ctx, a); }
     Planned operator()(const RideAction& a) const { return ride(ctx, a); }
     Planned operator()(const EnchantAction& a) const { return enchant(ctx, a); }
     Planned operator()(const CloneAction& a) const { return clone(ctx, a, budget); }
@@ -138,6 +139,15 @@ Planned schedule(RuleContext& ctx, const ScheduleFunction& op, const Source& sou
     Plan plan{true, static_cast<std::int32_t>(entry.due % std::numeric_limits<std::int32_t>::max())};
     plan.reply.numbers = {static_cast<double>(entry.due)};
     plan.apply = [pending, entry, append = op.append] { (void)pending->add(entry, append); };
+    return plan;
+}
+
+Planned run_command(RuleContext& ctx, const RunCommand& op) {
+    auto* list = ctx.running_commands();
+    if (!list) return std::unexpected(PlacementStatus::unavailable);
+    if (list->size() >= max_running_commands) return refused(OperationFault::full);
+    Plan plan{true, 1};
+    plan.apply = [list, op] { list->push_back(op); };
     return plan;
 }
 

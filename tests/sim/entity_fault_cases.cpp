@@ -561,4 +561,33 @@ CIRCUIT_TEST("a command block that teleports a returning player leaves an empty 
         ferry.check(state, where);
     }
 }
+
+// Players' calls that run line by line wait for the inputs of their tick.
+CIRCUIT_TEST("a running command starts after the tick's inputs, for a present player, up to the limit") {
+    for (auto game : games) {
+        std::vector<std::string> ran;
+        Ferry ferry(game, [&ran](rt::BlockSource& source, const CommandMemory& memory) {
+            require(source.player == player && !source.server, "the player is the source");
+            ran.push_back(memory.command);
+            const auto done = source.apply({0, SetDayTime{source.day_time + 1}, source.world.dimension()});
+            return command_cell::Reply{done.success, {}};
+        });
+        const auto call = [](PlayerKey who) {
+            StoredPlacement body{{1, 64, 1}, {1, 64, 1}, 0, false, {}, {}};
+            body.return_only = true;
+            body.operation = RunCommand{"function a:b", who};
+            return body;
+        };
+        std::vector<CommandBody> batch(max_running_commands + 1, call(player));
+        batch.push_back(SetDayTime{1000});
+        const auto state = ferry.f.saved_step(std::move(batch));
+        // Both engines share the interpreter.
+        require(ran.size() == 2 * max_running_commands, std::format("{} calls ran", ran.size()));
+        require(state.day_time >= 1000 + static_cast<std::int64_t>(max_running_commands), "after the clock was set");
+        ran.clear();
+        ferry.f.saved_step({call({90, 91})});
+        ferry.f.saved_step();
+        require(ran.empty(), "nobody runs a command for an absent player, and none is left over");
+    }
+}
 } // namespace
