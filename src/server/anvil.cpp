@@ -3710,8 +3710,7 @@ private:
                 }
             } else if (tnt) {
                 // Primed TNT that looks like another block, or explodes with
-                // another power, is not modeled; its owner only blames
-                // damage on someone.
+                // another power, is not modeled.
                 const auto* shown = child(e, "block_state", TagType::compound);
                 if (shown && text(*shown, "Name") != "minecraft:tnt") {
                     unsupported("primed TNT shown as " + text(*shown, "Name").value_or("?"));
@@ -3724,6 +3723,7 @@ private:
                 out.set_kind(gameplay::EntityKind::primed_tnt);
                 // A short in the format, 80 when absent.
                 out.tnt().fuse = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "fuse").value_or(80), -32768, 32767));
+                if (bundle_.rules && bundle_.rules->id == contracts::portal_rules) out.tnt().lit_by = source_uuid(e, "owner").value_or(entity::Uuid{});
             } else if (falling) {
                 const auto carried = content_.block(notation_of(*state));
                 if (!carried || carried->is_air()) {
@@ -5669,6 +5669,7 @@ private:
             if (tnt) {
                 // As the target versions save TNT primed by redstone.
                 t.set("fuse", Tag::short_(static_cast<std::int16_t>(std::clamp(e->tnt().fuse, -32768, 32767))));
+                if (const auto by = e->tnt().lit_by; by != entity::Uuid{}) t.set("owner", uuid_tag(by.high, by.low));
                 if (const auto block = gameplay::registry::find_block(bundle_.schema.content_release, "tnt"))
                     t.set("block_state", state_tag(content_.info(BlockState::registered(gameplay::registry::block(*block).default_state))));
                 t.set("explosion_power", Tag::float_(4.0f));

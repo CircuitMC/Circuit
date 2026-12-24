@@ -984,7 +984,9 @@ Marker 299 selects the zombie siege of the night: the spot, the attempts to come
 
 Marker 301 selects the pause between the shots of pillagers and illusioners: one byte of ticks (up to 40) for each of them, at the place where a piglin always has it. A world saved before the marker opens without a pause.
 
-All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 301, 299, 298, 297, 295, 294.
+Marker 314 selects who lit primed TNT: the UUID of a player or creature after its fuse, zero for nobody. A world saved before the marker opens with TNT that nobody lit. Anvil keeps the same UUID as `owner`.
+
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 314, 301, 299, 298, 297, 295, 294.
 
 Replay tag 303 records one world operation: an id byte from the list in `include/circuit/contracts/world_operation.hpp`, its arguments and the destinations of `execute store`. It holds inputs only. A clone or a biome fill records its corners and filters, never the copied blocks, and random draws come from the engine's sequences. Readers refuse an unknown id and any rule set before v15.
 

@@ -122,4 +122,63 @@ CIRCUIT_TEST("a dispenser puts an armor stand in front of itself even into a blo
         require(station != boxes.end() && station->second.slots.at(0) == ItemStack{items::armor_stand, 1}, "one item is spent");
     }
 }
+
+CIRCUIT_TEST("the player who lights TNT answers for its kills") {
+    const auto flint = items::by_name("flint_and_steel").value();
+    for (auto game : games) for (const bool by_hand : {true, false}) {
+        Lawn lawn(game);
+        const BlockPos charge{8, 64, 8};
+        lawn.open(lawn.with({flint, 1}));
+        const auto placed = lawn.step({watching, place(charge, lawn.part("tnt"))});
+        auto now = by_hand ? lawn.use(placed, Lawn::click(charge)) :
+                             lawn.step({watching, place(charge.relative(Direction::east), blocks::redstone_block())});
+        const auto lit = Lawn::all(now, EntityKind::primed_tnt);
+        require(lit.size() == 1 && lit[0].tnt().lit_by == (by_hand ? Uuid{user.hi, user.lo} : Uuid{}), "who lit it");
+        // A restart in the middle keeps it.
+        lawn.open(now);
+        now = lawn.step({watching, SpawnAnimal{.species = AnimalSpecies::pig, .position = {8.5, 64, 10.5}}});
+        require(Lawn::all(now, EntityKind::pig).size() == 1, "a pig beside it");
+        bool named = false;
+        for (int i = 0; i < 85 && !Lawn::all(now, EntityKind::primed_tnt).empty(); ++i) {
+            now = lawn.step({watching});
+            named |= std::ranges::contains(lawn.strict->trace(), TraceKind::player_cart_blast_source, &TraceRecord::kind);
+        }
+        const auto& score = Lawn::mine(now).statistics;
+        require(score.get(StatisticKind::killed, "minecraft:pig") == by_hand &&
+                score.get(StatisticKind::custom, "minecraft:mob_kills") == by_hand,
+                std::format("credit on {}: {}", game, score.get(StatisticKind::killed, "minecraft:pig")));
+        require(named == by_hand, "the wound names the player");
+    }
+}
+
+CIRCUIT_TEST("a burning arrow lights TNT in the name of its shooter") {
+    for (auto game : games) for (const bool mob : {false, true}) {
+        Lawn lawn(game);
+        const BlockPos charge{8, 64, 8};
+        lawn.open(lawn.ready);
+        std::vector<CommandBody> setup{watching, place(charge, lawn.part("tnt"))};
+        if (mob) setup.push_back(SpawnGroundMob{.species = GroundSpecies::armor_stand, .position = {3.5, 64, 12.5}, .health = 20,
+                                                .equipment = EquipmentProfile::initial(GroundSpecies::armor_stand)});
+        auto now = lawn.step(std::move(setup));
+        // Any living identity will do for the shooter of a mob's arrow.
+        const Uuid by = mob ? Lawn::all(now, EntityKind::armor_stand).at(0).uuid : Uuid{user.hi, user.lo};
+        auto& arrow = now.level(home).entities.emplace_back(EntityKind::arrow);
+        arrow.assign_spawn_id({now.next_entity_id++});
+        arrow.uuid = {23, arrow.id.value};
+        arrow.last_tick = now.time;
+        arrow.position = {8.5, 64.5, 6.5};
+        arrow.velocity = {0, 0, 1.5};
+        arrow.arrow().fire = 100;
+        auto& shot = arrow.arrow().shot.emplace();
+        shot.weapon = {items::bow, 1};
+        shot.has_origin = true;
+        shot.pickup_disabled = mob;
+        if (mob) shot.set_mob_owner(by);
+        else shot.owner = user;
+        lawn.open(now);
+        for (int i = 0; i < 6 && Lawn::all(now, EntityKind::primed_tnt).empty(); ++i) now = lawn.step({watching});
+        const auto lit = Lawn::all(now, EntityKind::primed_tnt);
+        require(lit.size() == 1 && lit[0].tnt().lit_by == by, std::format("lit by its shooter on {}", game));
+    }
+}
 } // namespace

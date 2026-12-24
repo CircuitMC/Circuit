@@ -665,10 +665,11 @@ void check_tnt(RuleContext& ctx, BlockPos pos);
 // TNT an explosion reached (its block already gone): primed TNT with a fuse
 // of 10 to 29 ticks.
 void prime_by_explosion(RuleContext& ctx, BlockPos pos);
-// TNT a burning projectile hit: primed as by redstone.
-void prime_by_fire(RuleContext& ctx, BlockPos pos);
-// TNT a player primes with flint and steel or a fire charge: whether it was primed.
-bool prime_used(RuleContext& ctx, BlockPos pos);
+// TNT a burning projectile of `by` hit: primed as by redstone.
+void prime_by_fire(RuleContext& ctx, BlockPos pos, entity::Uuid by = {});
+// TNT that `by` primes with flint and steel or a fire charge (nobody for a
+// dispenser): whether it was primed.
+bool prime_used(RuleContext& ctx, BlockPos pos, entity::Uuid by = {});
 // TNT fire burned (its block already replaced): primed as by redstone.
 void prime_burned(RuleContext& ctx, BlockPos pos);
 // TNT a dispenser primes in the cell `pos`, as by redstone; false when the

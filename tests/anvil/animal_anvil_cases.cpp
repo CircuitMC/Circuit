@@ -57,6 +57,26 @@ void replace(const fs::path& source, Tag record, Tag actors) {
     fs::copy_file(scratch.root / "region/r.0.0.mca", source / "entities/r.0.0.mca", fs::copy_options::overwrite_existing);
 }
 
+CIRCUIT_TEST("primed TNT keeps its owner in Anvil") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (const circuit::entity::Uuid by : {circuit::entity::Uuid{41, 58}, {}}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        auto state = farm(EntityKind::endermite);
+        auto& bomb = state.level(DimensionId::overworld).entities.front();
+        bomb.set_kind(EntityKind::primed_tnt);
+        bomb.tnt() = {37, by};
+        fixture::Directory dir;
+        const auto path = dir.root / "world";
+        const auto result = anvil::export_world(state, bundle, path, output);
+        require(result && result->entities == 1, result ? "one entity" : result.error());
+        const auto root = saved(path);
+        require((root.find("Entities")->items().at(0).find("owner") != nullptr) == (by != circuit::entity::Uuid{}), "an owner only if known");
+        const auto read = anvil::import_world(path, bundle, {.entity_namespace = realm});
+        require(read && read->report.unsupported.empty() && read->state.overworld().entities.size() == 1,
+                read ? "imported" : read.error());
+        require(read->state.overworld().entities[0].tnt() == TntPayload{37, by}, "fuse and owner");
+    }
+}
+
 CIRCUIT_TEST("a nested skeleton rider keeps its own identity, gear, seat, tags and damage history") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);

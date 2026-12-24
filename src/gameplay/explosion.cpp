@@ -689,7 +689,15 @@ void detonate_creeper(RuleContext& ctx, const Entity& source) {
 void explode(RuleContext& ctx, const Entity& bomb, float power) {
     // The rules before v15 have neither wounds nor players in its reach.
     const bool wounds = ctx.bundle().rules->id == contracts::portal_rules;
-    detonate(ctx, bomb.position, power, false, false, wounds ? &bomb : nullptr);
+    // Whoever lit it answers for the wounds while the world still holds them.
+    contracts::PlayerKey owner{};
+    EntityId initiator{};
+    if (const auto by = bomb.tnt().lit_by; wounds && by != entity::Uuid{}) {
+        const contracts::PlayerKey player{by.high, by.low};
+        if (ctx.presence_of(player)) owner = player;
+        else if (const auto* mob = ctx.find_actor(by)) initiator = mob->id;
+    }
+    detonate(ctx, bomb.position, power, false, false, wounds ? &bomb : nullptr, owner, false, false, initiator);
 }
 
 void explode_respawn_block(RuleContext& ctx, BlockPos source, bool flooded) {

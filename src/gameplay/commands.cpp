@@ -1689,7 +1689,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     }
     if (!c.sneaking && (!off_hand || live) && fire_item && detail::is_tnt(clicked))
         return [&ctx, c, spend_fire_item, charge = *fire_item] {
-            if (detail::prime_used(ctx, c.pos)) spend_fire_item(charge);
+            if (detail::prime_used(ctx, c.pos, {c.player.hi, c.player.lo})) spend_fire_item(charge);
         };
     if (!off_hand && !(c.sneaking && holding)) {
         // A composter gives its bone meal when ready; below that it takes a
