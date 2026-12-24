@@ -86,6 +86,6 @@ bool Plan::valid() const noexcept {
     const auto candidate = [](const Candidate& c) {
         return !c.creature.id.empty() && trial::valid(c.creature) && (!c.light || c.light->valid());
     };
-    return candidate(current) && trial::choices(potentials, candidate);
+    return (drawn() ? candidate(current) : current == Candidate{} && !potentials.empty()) && trial::choices(potentials, candidate);
 }
 } // namespace circuit::contracts::cage
