@@ -115,8 +115,11 @@ private:
             world.record(TraceKind::block_changed, c.pos, c.before.raw(), next.raw());
         }
         for (const auto& c : changes) {
-            if (c.before.level() != c.power)
-                shape_updates(world, c.pos, c.before, c.before.with_level(c.power));
+            if (c.before.level() == c.power) continue;
+            // Observers see it; other dust keeps the shape it has, also an
+            // unfinished one (c_dust_shape, c_dust_steps, wire_watchers).
+            for (const auto d : {Direction::west, Direction::east, Direction::north, Direction::south, Direction::down, Direction::up})
+                if (const auto n = c.pos.relative(d); !world.block(n).is(BlockType::redstone_wire)) notify_shape(world, n, c.pos);
         }
         for (const auto& c : changes) {
             if (c.before.level() == c.power) continue;

@@ -259,8 +259,10 @@ void destroy(RuleContext& ctx, BlockPos pos, void (*drop)(RuleContext&, BlockPos
 void destroy_block(RuleContext& ctx, BlockPos pos) {
     const auto gone = ctx.block(pos);
     destroy(ctx, pos, [](RuleContext& level, BlockPos at, BlockState s) { drop_items(level, at, s); });
-    // A torch that loses its support is heard (sensor_sources).
-    if (!gone.is_air() && !gone.is_unloaded() && !vibration::dampens(gone))
+    // Most blocks that lose their support are heard; dust, repeaters,
+    // comparators and rails are not (sensor_breaks).
+    if (!gone.is_air() && !gone.is_unloaded() && !vibration::dampens(gone) && !gone.is(BlockType::redstone_wire) &&
+        !gone.is(BlockType::repeater) && !gone.is(BlockType::comparator) && !gone.is(BlockType::rail))
         vibration::block(ctx, vibration::Event::block_destroy, pos);
 }
 
