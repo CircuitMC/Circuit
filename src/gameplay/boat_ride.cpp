@@ -570,7 +570,7 @@ bool hold_root(TicketSet& tickets, ChunkPos column, DimensionId level, Tick now,
            tickets.add({free, column, 0, TicketType::post_teleport, 33, 1}, level, now, limits).has_value();
 }
 
-std::vector<Entity> resume_root(PlayerInventory& player, std::uint64_t& next) {
+std::vector<Entity> resume_root(PlayerInventory& player, DimensionId host, std::uint64_t& next) {
     auto group = std::exchange(player.saved_boat, {});
     if (group.empty()) return group;
     if (group.size() > UINT64_MAX - next) throw std::overflow_error("boat return exhausted");
@@ -581,7 +581,7 @@ std::vector<Entity> resume_root(PlayerInventory& player, std::uint64_t& next) {
         e.tick_count = 0;
     }
     const bool mount = mounts::rideable(hull.kind);
-    const bool attached = avatar.position == (mount ? mounts::seat(hull) : rider_feet(hull)) && !avatar.living.dead &&
+    const bool attached = avatar.dimension == host && avatar.position == (mount ? mounts::seat(hull) : rider_feet(hull)) && !avatar.living.dead &&
         avatar.game_mode != 3 && !avatar.vehicle.value && !avatar.sleeping_at && !avatar.awaiting_credits;
     if (attached) avatar.vehicle = hull.id;
     if (mount) {
@@ -595,6 +595,23 @@ std::vector<Entity> resume_root(PlayerInventory& player, std::uint64_t& next) {
     }
     if (!seats[0].occupied()) std::swap(seats[0], seats[1]);
     return group;
+}
+
+void recheck_root(RuleContext& ctx, Entity& hull) {
+    const auto left = [&](PlayerKey key) {
+        if (key == PlayerKey{}) return false;
+        const auto* owner = ctx.peek_player(key);
+        return !owner || !owner->avatar || owner->avatar->vehicle != hull.id;
+    };
+    if (mounts::rideable(hull.kind)) {
+        if (left(mounts::passengers(hull)[0])) mounts::set_driver(hull, {});
+    } else if (hull.is_vehicle() && std::ranges::any_of(hull.vehicle_ride().read().seats,
+                                                        [&](const auto& seat) { return left(seat.player); })) {
+        auto& seats = hull.vehicle_ride().edit().seats;
+        for (auto& seat : seats)
+            if (left(seat.player)) seat = {};
+        if (!seats[0].occupied()) std::swap(seats[0], seats[1]);
+    }
 }
 
 bool valid_parked(const PlayerInventory& owner) {

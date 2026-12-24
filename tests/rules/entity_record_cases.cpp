@@ -3904,7 +3904,7 @@ CIRCUIT_TEST("a camel keeps two seats, a single controller and one parked owner"
         boats::park(s, second, std::move(parked), [&](EntityId id) { s.remove_entity(id); });
         require(boats::valid_parked(s.guest), "private root image remains linked");
         std::uint64_t next = 72;
-        const auto returned = boats::resume_root(s.guest, next);
+        const auto returned = boats::resume_root(s.guest, s.guest.avatar->dimension, next);
         require(returned.size() == 1 && returned[0].id.value == 72 && returned.front().uuid == e.uuid &&
                 s.guest.avatar->vehicle == returned[0].id && next == 73 && s.guest.saved_boat.empty(),
                 "one return under a fresh local id");

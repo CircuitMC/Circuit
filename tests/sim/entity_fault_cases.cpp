@@ -491,4 +491,74 @@ CIRCUIT_TEST("a piston moves a boat together with its passengers") {
                 "pushed with the passenger aboard");
     }
 }
+
+struct Ferry {
+    Field f;
+    EntityId hull;
+    Vec3 berth;
+
+    explicit Ferry(std::string_view game, rt::BlockInterpreter program = {}) : f(game) {
+        f.options.block_interpreter = std::move(program);
+        std::vector<CommandBody> floor;
+        for (int x = 52; x < 63; ++x) for (int z = 4; z < 13; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+        floor.push_back(PlayerPresence{player, {56.5, 64., 10.5}});
+        floor.push_back(PlayerMode{player, 1});
+        auto state = f.step(std::move(floor));
+        hull = put(state, EntityKind::boat).id;
+        f.open(state);
+        f.step({PlayerBoat{player, hull, PlayerBoat::Action::board}});
+        state = f.step();
+        berth = find(state, hull)->position;
+        require(state.players.front().avatar->vehicle == hull, "aboard");
+    }
+    WorldDump leave(std::vector<CommandBody> more = {}) {
+        more.insert(more.begin(), PlayerPresence{player, f.strict->player(player)->avatar->position, false, false});
+        const auto state = f.step(std::move(more));
+        require(!state.players.front().saved_boat.empty() && state.level(level).entities.empty(), "the boat leaves with its only player");
+        return state;
+    }
+    void check(const WorldDump& state, DimensionId where) {
+        const auto& avatar = *state.players.front().avatar;
+        require(avatar.dimension == where && !avatar.vehicle.value, "the player went on without the boat");
+        const auto& there = state.level(level).entities;
+        require(there.size() == 1 && there.front().kind == EntityKind::boat && there.front().position == berth &&
+                !there.front().vehicle_ride().read().seats[0].occupied(), "the empty boat is where it was saved");
+        for (const auto& l : state.levels) require(l.dimension == level || l.entities.empty(), "and nowhere else");
+    }
+};
+
+CIRCUIT_TEST("a boat returns to the level it was saved in when the same batch takes its player away") {
+    for (auto game : games) for (auto where : {DimensionId::the_nether, DimensionId::the_end, DimensionId::overworld}) {
+        Ferry ferry(game);
+        ferry.leave();
+        ferry.f.step();
+        const PlayerTransport away{player, PlayerTransport::Mode::teleport, {100.5, 80., 0.5}};
+        const auto state = ferry.f.run(ferry.f.admit({PlayerResume{player}, away}, [&](std::size_t i) { return i ? where : level; }));
+        ferry.f.save(state);
+        ferry.check(state, where);
+        ferry.f.saved_step();
+    }
+}
+
+CIRCUIT_TEST("a command block that teleports a returning player leaves an empty boat") {
+    for (auto game : games) for (auto where : {DimensionId::the_nether, DimensionId::overworld}) {
+        Ferry ferry(game, [where](rt::BlockSource& source, const CommandMemory&) {
+            const auto done = source.apply({0, PlayerTransport{player, PlayerTransport::Mode::teleport, {100.5, 80., 0.5}}, where});
+            return command_cell::Reply{done.value, {}};
+        });
+        auto& f = ferry.f;
+        f.open(f.strict->dump());
+        const BlockPos cell{152, 64, 12};
+        const EditCommandBlock edit{player, cell, CommandBlockMode::automatic, "tp @a 100 80 0", true, false, true};
+        SetBlock put_cell{cell, part(f, "repeating_command_block").raw(), std::nullopt};
+        put_cell.command_placement = true;
+        ferry.leave();
+        // The boat's own column holds still, so that nothing tidies its seats.
+        f.step({SetCommandBlocks{true}, RemoveTicket{11}, ticket(12, {9, 0}, 1)});
+        f.step({put_cell});
+        const auto state = f.run(f.admit({PlayerResume{player}, edit}, [&](std::size_t) { return level; }));
+        f.save(state);
+        ferry.check(state, where);
+    }
+}
 } // namespace

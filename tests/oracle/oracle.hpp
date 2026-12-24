@@ -245,7 +245,8 @@ private:
         gameplay::Ignitions ignitions;
         gameplay::AttackHands hands;
         std::uint64_t roots{};
-        std::set<contracts::PlayerKey> pearl_returns;
+        // The level of the login, which a later teleport does not change.
+        std::map<contracts::PlayerKey, contracts::DimensionId> pearl_returns;
         // The hook can outlive the socket until the level resumes.
         std::set<entity::Uuid> cut_lines;
     };
