@@ -715,6 +715,17 @@ std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(
             out.repair_with_xp.push_back(std::move(read));
         }
     }
+    if (const auto* list = effects ? effects->find("minecraft:mob_experience") : nullptr) {
+        if (list->kind() != auth::Json::Kind::array) return std::unexpected(std::format("enchantment {}: mob experience is not a list", name));
+        for (const auto& e : list->items()) {
+            const auto* effect = e.find("effect");
+            auto operation = effect ? value_operation(*effect) : std::nullopt;
+            if (!operation) return std::unexpected(std::format("enchantment {}: a mob experience effect Circuit cannot read", name));
+            auto r = requirement(e, false, true);
+            if (!r) return std::unexpected(r.error());
+            out.mob_experience.push_back({std::move(*operation), std::move(*r)});
+        }
+    }
     // The curses' valueless effects: an object, its members unread (as the
     // official servers read {"note": 1}; client/ench_curses_pack).
     for (const auto& [component, flag] : {std::pair{"minecraft:prevent_armor_change", &en::Effects::prevent_armor_change},

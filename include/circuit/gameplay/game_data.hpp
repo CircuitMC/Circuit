@@ -35,6 +35,7 @@ enum class EntityKind : std::uint8_t;
 struct Entity;
 struct FishPayload;
 class RewardTable;
+class ItemModifier;
 
 struct BlockTool {
     registry::Tool tool{};
@@ -67,6 +68,9 @@ struct GameData {
     // Empty when no compatible chests/spawn_bonus_chest table was selected.
     std::vector<BonusPool> bonus_chest;
     std::map<std::string, std::shared_ptr<const RewardTable>, std::less<>> reward_tables;
+    // The packs' item_modifier files; an id whose functions Circuit cannot
+    // run is absent.
+    std::map<std::string, std::shared_ptr<const ItemModifier>, std::less<>> item_modifiers{};
     // Named trial profiles are resolved against the selected pack stack.
     // Inline profiles in block records take no registry slot.
     std::map<std::string, contracts::trial::Config, std::less<>> trial_profiles;

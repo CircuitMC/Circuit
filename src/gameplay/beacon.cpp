@@ -76,6 +76,20 @@ std::uint8_t pyramid_levels(RuleContext& ctx, BlockPos pos) {
     return levels;
 }
 
+// A cycle that finds more levels than the last counts for the players whose
+// box reaches into the ten blocks around the beacon's corner, five up and
+// nine down (phase3-20261223/packs/advancement_triggers2 "beacon radius";
+// recorded for a beacon at 0: feet at -10.75 count, at -10.85 they do not).
+void constructed(RuleContext& ctx, BlockPos pos, std::uint8_t levels) {
+    constexpr double half = 0.3, tall = 1.8, reach = 10.0;
+    for (const auto& who : ctx.presences()) {
+        const auto& at = who.position;
+        if (at.x + half <= pos.x - reach || at.x - half >= pos.x + reach || at.z + half <= pos.z - reach ||
+            at.z - half >= pos.z + reach || at.y + tall <= pos.y - 9.0 || at.y >= pos.y + 5.0) continue;
+        ctx.credit(who.player, {.trigger = "minecraft:construct_beacon", .value = levels});
+    }
+}
+
 void play(RuleContext& ctx, BlockPos pos, SoundEvent sound) { ctx.record(TraceKind::sound_played, pos, static_cast<std::uint64_t>(sound)); }
 } // namespace
 
@@ -103,6 +117,7 @@ void tick_beacon(RuleContext& ctx, BlockPos pos) {
         if (be->primary != 0) ctx.record(TraceKind::beacon_effects, pos, be->levels, be->primary, be->secondary);
         play(ctx, pos, SoundEvent::beacon_ambient);
     }
+    if (be->levels > before) constructed(ctx, pos, be->levels);
     if (before == 0 && be->levels > 0) play(ctx, pos, SoundEvent::beacon_activate);
     else if (before > 0 && be->levels == 0) play(ctx, pos, SoundEvent::beacon_deactivate);
 }

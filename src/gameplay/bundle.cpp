@@ -157,3 +157,23 @@ contracts::Result<std::function<void()>> drop(RuleContext& ctx, const contracts:
 }
 
 } // namespace circuit::gameplay::detail::bundle
+
+namespace circuit::gameplay::bundles {
+
+std::vector<contracts::ItemStack> filled(const GameData& data, std::span<const contracts::ItemStack> stacks) {
+    std::vector<contracts::ItemStack> contents;
+    for (auto entry : stacks) {
+        const auto n = entry.empty() ? 0 : detail::bundle::fitting(data, contents, entry);
+        if (!n) continue;
+        const auto same = std::ranges::find_if(contents, [&](const auto& s) { return s.same_kind(entry); });
+        entry.count = static_cast<std::uint8_t>(n);
+        if (same != contents.end() && items::max_stack(entry) > 1) {
+            entry.count = static_cast<std::uint8_t>(same->count + n);
+            contents.erase(same);
+        }
+        contents.insert(contents.begin(), entry);
+    }
+    return contents;
+}
+
+} // namespace circuit::gameplay::bundles

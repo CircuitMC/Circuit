@@ -38,9 +38,11 @@ Modifier Compiler::modifier(const Json& node, int depth) {
         };
     } else if (kind == "enchanted_count_increase") {
         fields(node, {"function", "conditions", "count", "enchantment", "limit"});
-        require(key(field(node, "enchantment")) == "minecraft:looting");
+        const bool looting = key(field(node, "enchantment")) == "minecraft:looting";
         const int limit = node.find("limit") ? integer(field(node, "limit"), 0, 1'000'000) : 0;
-        body = [limit, n = number(field(node, "count"), depth + 1)](Draw& d, Draft& s) {
+        body = [limit, looting, n = number(field(node, "count"), depth + 1)](Draw& d, Draft& s) {
+            if (d.context.attacker.type.empty() && !d.context.looting) return;
+            require(looting);
             if (!d.context.looting) return;
             const int extra = static_cast<int>(std::floor(d.context.looting * n(d, false) + .5f));
             s.count += extra;
@@ -49,17 +51,20 @@ Modifier Compiler::modifier(const Json& node, int depth) {
         };
     } else if (kind == "set_damage") {
         fields(node, {"function", "conditions", "damage", "add"});
-        body = [add = flag(node, "add"), amount = number(field(node, "damage"), depth + 1)](Draw& d, Draft& s) {
+        body = [parts = kit(), add = flag(node, "add"), amount = number(field(node, "damage"), depth + 1)](Draw& d, Draft& s) {
             const auto max = gameplay::items::max_damage(s.item);
-            if (max <= 0) return;
+            if (max <= 0 || !gameplay::items::has_damage(s.item) || component_of(*parts, s.item, "unbreakable")) return;
             require(max <= std::numeric_limits<std::uint16_t>::max());
             const float left = add ? 1.f - static_cast<float>(s.item.damage) / max : 0.f;
             const float remaining = std::clamp(left + amount(d, false), 0.f, 1.f);
-            s.item.damage = static_cast<std::uint16_t>(std::floor((1.f - remaining) * max));
+            require(gameplay::items::set_damage(s.item, static_cast<std::int32_t>(std::floor((1.f - remaining) * max))));
         };
     } else if (kind == "set_item") {
         fields(node, {"function", "conditions", "item"});
-        body = [id = item(key(field(node, "item")))](Draw&, Draft& s) { s.item.item = id; };
+        body = [parts = kit(), id = item(key(field(node, "item")))](Draw&, Draft& s) {
+            s.item.item = id;
+            settle_components(*parts, s.item);
+        };
     } else if (kind == "furnace_smelt") {
         fields(node, {"function", "conditions"});
         body = [](Draw& d, Draft& s) {
@@ -82,13 +87,9 @@ Modifier Compiler::modifier(const Json& node, int depth) {
         };
     } else if (kind == "reference") {
         fields(node, {"function", "conditions", "name"});
-        const auto* files = packs.resources("item_modifier");
-        require(files != nullptr);
-        const auto it = files->find(key(field(node, "name")));
-        require(it != files->end() && it->second.size() <= 65536);
-        const auto value = Json::parse(it->second);
-        require(value.has_value());
-        body = modifier(*value, depth + 1);
+        // A reference to nothing changes nothing.
+        if (const auto value = resource("item_modifier", key(field(node, "name")))) body = modifier(*value, depth + 1);
+        else body = [](Draw&, Draft&) {};
     } else if (kind == "sequence") {
         fields(node, {"function", "conditions", "functions"});
         body = [list = modifiers(node, depth + 1)](Draw& d, Draft& s) { apply(d, s, list); };
@@ -101,4 +102,51 @@ Modifier Compiler::modifier(const Json& node, int depth) {
     };
 }
 
+std::optional<Json> Compiler::resource(std::string_view kind, const std::string& name) const {
+    const auto* files = packs.resources(kind);
+    if (!files) return {};
+    const auto it = files->find(name);
+    if (it == files->end()) return {};
+    require(it->second.size() <= 65536);
+    auto value = Json::parse(it->second);
+    if (!value) return {};
+    return std::move(*value);
+}
+
+namespace {
+struct Program final : gameplay::ItemModifier {
+    Modifier body;
+    [[nodiscard]] std::optional<ItemStack> apply(const GameData& data, RewardRandom& random, const RewardContext& context,
+                                                 const ItemStack& stack) const override {
+        try {
+            Draw d{data, random, context};
+            Draft s{stack, stack.count};
+            body(d, s);
+            if (s.count <= 0) s.item = {};
+            else s.item.count = static_cast<std::uint8_t>(std::min<int>(s.count, gameplay::items::max_stack(s.item)));
+            random = d.random;
+            return s.item;
+        } catch (const Unavailable&) {
+            return {};
+        }
+    }
+};
+} // namespace
+
 } // namespace circuit::server::rewards
+
+namespace circuit::server {
+std::shared_ptr<const gameplay::ItemModifier> compile_item_modifier(
+    const auth::Json& node, const gameplay::GameData& game, const data::DataPacks& packs,
+    const protocol::ContentTables& tables, const protocol::ComponentCodec& codec, const protocol::ComponentContext& context) {
+    rewards::Compiler compiler{packs, tables, codec, context, game};
+    compiler.remaining = 32768;
+    try {
+        auto program = std::make_shared<rewards::Program>();
+        program->body = compiler.modifier(node, 0);
+        return program;
+    } catch (const rewards::Unavailable&) {
+        return {};
+    }
+}
+} // namespace circuit::server

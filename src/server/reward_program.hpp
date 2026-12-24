@@ -72,6 +72,8 @@ struct Draft {
 using Number = std::function<float(Draw&, bool)>;
 using Condition = std::function<bool(Draw&)>;
 using Modifier = std::function<void(Draw&, Draft&)>;
+using LevelValue = std::function<float(int level)>;
+using StackTest = std::function<bool(Draw&, const ItemStack&, int count)>;
 using Conditions = std::vector<Condition>;
 using Modifiers = std::vector<Modifier>;
 inline bool pass(Draw& d, const Conditions& tests) {
@@ -122,6 +124,23 @@ struct Table final : RewardTable {
     void generate(Draw&, std::vector<Draft>&, int depth, const Chain*) const;
 };
 
+// Every entry whose conditions hold, without a weighted choice.
+void expand_all(Draw&, const Entry&, std::vector<Draft>&);
+
+// Closures outlive the compiler: they share a copy of its context.
+struct Kit {
+    const protocol::ComponentCodec& codec;
+    protocol::ComponentContext context;
+};
+[[nodiscard]] bool modern(const Kit&);
+// A set component or the item's default; no value for neither.
+[[nodiscard]] std::optional<protocol::Bytes> component_of(const Kit&, const ItemStack&, std::string_view key);
+// Sets a component, or removes it. A value equal to the default leaves the
+// patch, as in both official servers.
+void set_component(const Kit&, ItemStack&, std::string_view key, std::optional<protocol::Bytes>);
+// Drops what repeats the defaults of the stack's (new) item.
+void settle_components(const Kit&, ItemStack&);
+
 struct Compiler {
     const data::DataPacks& packs;
     const protocol::ContentTables& tables;
@@ -139,14 +158,40 @@ struct Compiler {
     std::shared_ptr<const Table> table(const Json&, int depth);
     Entry entry(const Json&, int depth);
     Number number(const Json&, int depth);
+    LevelValue level_value(const Json&, int depth);
     Condition condition(const Json&, int depth);
     Conditions conditions(const Json&, int depth);
     Modifiers modifiers(const Json&, int depth);
     Modifier modifier(const Json&, int depth);
     Modifier enchantment(const Json&, std::string_view kind, int depth);
     Modifier component(const Json&, std::string_view kind, int depth);
+    // Functions which edit the data of a stack (reward_items.cpp), and
+    // those which copy it from the context (reward_copies.cpp).
+    Modifier edit(const Json&, std::string_view kind, int depth);
+    Modifier copy(const Json&, std::string_view kind, int depth);
+    // A file of the packs, or nothing when it is missing or no JSON.
+    [[nodiscard]] std::optional<Json> resource(std::string_view kind, const std::string& name) const;
+    StackTest stack_test(const Json&, int depth);
+    // A component as a table of components in JSON gives it.
+    protocol::Bytes component_value(std::string_view name, const Json&);
+    // A test of one component: its value, or a predicate on parts of it.
+    std::function<bool(const ItemStack&)> component_test(std::string_view name, const Json&, bool partial, int depth);
+    std::shared_ptr<const Kit> kit();
     std::uint16_t item(std::string_view name) const;
     std::vector<std::string> ids(std::string_view registry, const Json& spec) const;
+
+    std::shared_ptr<const Kit> shared{};
 };
+
+// The entity in a role, or nothing when the roll has none.
+[[nodiscard]] const gameplay::RewardEntity* entity_in(const RewardContext&, gameplay::RewardSource);
+[[nodiscard]] gameplay::RewardSource entity_role(std::string_view name);
+[[nodiscard]] protocol::nbt::Tag read_tag(std::span<const std::byte>);
+// Text of a pack that needs no entity to resolve.
+[[nodiscard]] protocol::nbt::Tag plain_text(const Json&);
+[[nodiscard]] protocol::nbt::Tag literal(const Json&);
+// Data as an item keeps it: 1.21.4 turns a list of one integer type into an
+// array.
+[[nodiscard]] protocol::nbt::Tag stored_data(const protocol::nbt::Tag&, bool modern);
 
 } // namespace circuit::server::rewards

@@ -324,6 +324,9 @@ public:
             if (key == "player") return context(value, &read(event.player));
             if (key == "start_position") return location(value, read(event.start));
             if (key == "location") return context(value, nullptr);
+            // A trigger that measures a distance of its own compares the number.
+            if (const auto own = event.numbers.find("distance"); key == "distance" && own != event.numbers.end())
+                return range(value, own->second);
             if (key == "distance") return coordinates(value, read(read(event.player).location).position, &read(event.start).position);
             if (key == "effects") return effects(value, event.effects);
             if (key == "killing_blow") return damage_type(value, read(event.damage));

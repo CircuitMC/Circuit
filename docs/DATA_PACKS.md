@@ -94,10 +94,12 @@ Precedence follows the target version:
 - a later pack's file replaces an earlier one with the same path;
 - tag files merge, unless a later one sets `"replace": true`.
 
-Tags are flattened: references to other tags resolve recursively. Any of the following fails the load, as it fails a reload in the target version:
+Tags are flattened: references to other tags resolve recursively. A tag of blocks, items, entity types, fluids, game events, points of interest or functions (and of cat variants on 1.21.4) is left out as a whole, with a note, when it contains:
 - a cycle;
 - a missing referenced tag;
 - an unknown required entry.
+
+Every tag that requires a missing one is left out too. A malformed file of these registries is skipped. This is what the official servers do at start and on a reload. The same faults in a tag of a registry that packs define, such as enchantments or structures, fail the load, as they stop an official server from starting.
 
 Optional entries (`{"id": ..., "required": false}`) that do not exist are skipped.
 
@@ -161,6 +163,13 @@ The server uses this converter for a selected experiment. A report alone cannot 
   Random numbers come from the table's random sequence (`random_sequence`), as on the official servers: one Xoroshiro128++ generator per sequence id, started from the world seed and the MD5 of the id when first used (minecraft.wiki "Random sequence"), and drawn in the order the table lists its parts. The sequences are world state: checkpoints keep them, and an Anvil import or export reads and writes `data/random_sequences.dat`.
 
   A table with any other part is not used, and its block drops nothing; the report counts them by reason. With the official packs, 887 of the 952 block tables of 1.21.8 are used, and 879 of 944 in 1.21.4. The others copy components (`copy_components`, as shulker boxes and banners do) or block states (`copy_state`), or name dynamic contents. A compiled table whose roll chooses between weighted entries drops nothing either; no block table of either version has one. Other modeled blocks keep their fixed drops.
+- **Other loot and item modifiers:** the tables that commands, containers, fishing, archaeology and similar rules roll accept the 40 functions of 1.21.4 and 1.21.8, the 19 conditions and the six number providers. A roll fails as a whole, without giving anything, when it needs something Circuit cannot supply. These cases remain:
+  - command storage, block entity data and entity data, which `storage` numbers, `copy_custom_data` and `copy_components` read, because no rule hands them to a roll yet;
+  - scores, outside the tables that `/loot` and advancement rewards roll;
+  - text with a selector, score, NBT reference, click event or hover event in `set_name` and `set_lore`;
+  - a component predicate other than `damage`, `enchantments`, `stored_enchantments`, `potion_contents`, `custom_data`, `jukebox_playable` and `trim`.
+
+  Mobs with built-in drops do not read their loot table yet, so a pack that replaces such a table changes nothing.
 - **Recipes:** every recipe is checked against the target version's format (minecraft.wiki "Recipe") and item registry:
   - crafting (shaped, shapeless, transmute and the special types);
   - smelting, blasting, smoking and campfire cooking;

@@ -9,6 +9,8 @@ using protocol::nbt::Tag;
 using protocol::nbt::TagType;
 using Patch = contracts::ComponentPatch;
 
+} // namespace
+
 Tag literal(const Json& v) {
     switch (v.kind()) {
     case Json::Kind::string: return Tag::string(v.as_string());
@@ -37,6 +39,7 @@ Tag literal(const Json& v) {
     }
 }
 
+namespace {
 struct Part {
     const protocol::ComponentCodec* codec;
     std::uint16_t type;
@@ -53,27 +56,6 @@ Part part(const protocol::ComponentCodec& codec, std::string_view name) {
     return {&codec, *id};
 }
 
-// `structured` marks a name written as a text component. In a component
-// table 1.21.4 writes the same text as a string of JSON.
-Modifier fixed(const protocol::ComponentCodec& codec, const protocol::ComponentContext& ctx,
-               std::string_view name, const Json& value, bool structured = false) {
-    const auto target = part(codec, name);
-    const auto field = codec.type_name(target.type);
-    require(field != "max_damage" && field != "max_stack_size" && field != "damage");
-    protocol::Bytes bytes;
-    if (field == "item_name" || field == "custom_name") {
-        const auto text = item_metadata::display_text(value);
-        auto data = item_metadata::text_value(codec, target.type, text, ctx, structured);
-        require(data.has_value());
-        bytes = std::move(*data);
-    } else {
-        auto raw = literal(value);
-        auto encoded = codec.from_save(target.type, raw, ctx);
-        require(encoded.has_value());
-        bytes = std::move(*encoded);
-    }
-    return [target, bytes = std::move(bytes)](Draw&, Draft& s) { target.set(s, bytes); };
-}
 } // namespace
 
 Modifier Compiler::component(const Json& node, std::string_view kind, int depth) {
@@ -81,12 +63,17 @@ Modifier Compiler::component(const Json& node, std::string_view kind, int depth)
         // All three bundled treasure pools select the same unclaimed
         // or previously referenced target. The next modifier names it.
         fields(node, {"function", "conditions", "destination", "decoration", "zoom", "search_radius", "skip_existing_chunks"});
-        require(key(field(node, "decoration")) == "minecraft:red_x" && integer(field(node, "zoom"), 1, 1) == 1 &&
-                !flag(node, "skip_existing_chunks", true));
-        if (node.find("destination")) require(key(field(node, "destination")) == "minecraft:on_treasure_maps");
-        if (node.find("search_radius")) require(integer(field(node, "search_radius"), 50, 50) == 50);
-        return [](Draw& d, Draft& s) {
+        const auto is = [&](const char* name, const Json* value, auto test) {
+            return !value ? std::string_view(name) != "zoom" && std::string_view(name) != "decoration" : test(*value);
+        };
+        const bool treasure = !flag(node, "skip_existing_chunks", true) &&
+            is("decoration", node.find("decoration"), [](const Json& v) { return key(v) == "minecraft:red_x"; }) &&
+            is("destination", node.find("destination"), [](const Json& v) { return key(v) == "minecraft:on_treasure_maps"; }) &&
+            is("zoom", node.find("zoom"), [](const Json& v) { return v.as_number() == 1; }) &&
+            is("search_radius", node.find("search_radius"), [](const Json& v) { return v.as_number() == 50; });
+        return [treasure](Draw& d, Draft& s) {
             if (s.item.item != gameplay::items::map || !d.context.treasure_map) return;
+            require(treasure);
             if (auto components = d.context.treasure_map())
                 s.item = {gameplay::items::filled_map, 1, 0, std::move(*components)};
         };
@@ -140,21 +127,19 @@ Modifier Compiler::component(const Json& node, std::string_view kind, int depth)
         };
     }
     if (kind == "set_name") {
-        fields(node, {"function", "conditions", "target", "name"});
-        const auto* name = node.string("target");
-        require(!node.find("target") || (name && (*name == "custom_name" || *name == "item_name")));
-        return fixed(codec, context, name ? *name : "custom_name", field(node, "name"), true);
+        fields(node, {"function", "conditions", "target", "name", "entity"});
+        const auto* target = node.string("target");
+        require(!node.find("target") || (target && (*target == "custom_name" || *target == "item_name")));
+        const auto* name = node.find("name");
+        if (!name) return [](Draw&, Draft&) {};
+        const std::string field = target ? *target : "custom_name";
+        auto value = item_metadata::text_value(codec, *codec.type_id(field), plain_text(*name), context, true);
+        require(value.has_value());
+        return [parts = kit(), field, value = std::move(*value)](Draw&, Draft& s) {
+            set_component(*parts, s.item, field, value);
+        };
     }
-    if (kind == "set_components") {
-        fields(node, {"function", "conditions", "components"});
-        const auto& components = field(node, "components");
-        require(components.kind() == Json::Kind::object);
-        Modifiers edits;
-        for (const auto& [name, value] : components.members())
-            edits.push_back(fixed(codec, context, key(name), value));
-        return [edits = std::move(edits)](Draw& d, Draft& s) { apply(d, s, edits); };
-    }
-    throw Unavailable{};
+    return edit(node, kind, depth);
 }
 
 } // namespace circuit::server::rewards

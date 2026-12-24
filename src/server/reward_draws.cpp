@@ -44,6 +44,38 @@ struct Choices {
 };
 } // namespace
 
+void expand_all(Draw& d, const Entry& e, std::vector<Draft>& out) {
+    const auto visit = [&](const auto& self, const Entry& node) -> bool {
+        d.spend();
+        if (!pass(d, node.tests)) return false;
+        using enum Entry::Kind;
+        switch (node.kind) {
+        case alternatives:
+            return std::ranges::any_of(node.children, [&](const Entry& child) { return self(self, child); });
+        case group:
+            for (const auto& child : node.children) self(self, child);
+            return true;
+        case sequence:
+            return std::ranges::all_of(node.children, [&](const Entry& child) { return self(self, child); });
+        default: break;
+        }
+        static const Modifiers none;
+        const Chain chain{node.methods, none, none, nullptr};
+        if (node.nested) {
+            node.nested->generate(d, out, 1, &chain);
+            return true;
+        }
+        require(out.size() + node.items.size() <= 4096);
+        for (auto id : node.items) {
+            d.spend();
+            out.push_back({ItemStack{id, 1}});
+            chain.finish(d, out.back());
+        }
+        return true;
+    };
+    visit(visit, e);
+}
+
 void Table::generate(Draw& d, std::vector<Draft>& out, int depth, const Chain* outer) const {
     require(depth < 48);
     for (const auto& pool : pools) {

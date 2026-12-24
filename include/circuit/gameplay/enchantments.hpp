@@ -157,6 +157,13 @@ struct RepairEffect {
     ValueOperation operation;
     std::optional<ItemRequirement> requirement;
 };
+// A value effect on what an entity gives or takes, when the entity it
+// is about (the requirement's `this`) meets the requirement
+// (minecraft:mob_experience: the experience of a mob its holder killed).
+struct EntityValueEffect {
+    ValueOperation operation;
+    std::optional<DamageRequirement> requirement;
+};
 // What an enchantment does that Circuit models: in the slots of its `slots`
 // groups (whatever the item; client/ench_attributes: efficiency on a stick
 // held counts, swift sneak on a chestplate does not), its attribute
@@ -194,6 +201,7 @@ struct Effects {
     std::vector<PostAttackEffect> post_attack;
     std::vector<ItemDamageEffect> item_damage;
     std::vector<RepairEffect> repair_with_xp;
+    std::vector<EntityValueEffect> mob_experience{};
     // Radius of the conditional water replacement disk around the feet.
     std::optional<LevelValue> ice_radius{};
     std::optional<SoulSpeed> soul{};
@@ -203,8 +211,17 @@ struct Effects {
     bool empty() const noexcept {
         return attributes.empty() && protection.empty() && immunity.empty() && damage.empty() && knockback.empty()
                && smash_per_block.empty() && armor_effectiveness.empty() && post_attack.empty()
-               && item_damage.empty() && repair_with_xp.empty() && !prevent_armor_change && !prevent_equipment_drop && !ice_radius && !soul && !burst;
+               && item_damage.empty() && repair_with_xp.empty() && mob_experience.empty() && !prevent_armor_change && !prevent_equipment_drop && !ice_radius && !soul && !burst;
     }
 };
+
+// The experience a killed mob leaves after one enchantment's effects, in
+// their order.
+struct ExperienceContext {
+    std::string_view victim;
+    std::int32_t level{};
+    const std::function<float()>* draw{};
+};
+[[nodiscard]] float mob_experience(const Effects& effects, float points, const ExperienceContext& context);
 
 } // namespace circuit::gameplay::enchantments

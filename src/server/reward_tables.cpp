@@ -131,10 +131,11 @@ void compile_reward_tables(gameplay::GameData& game, const data::DataPacks& pack
                            const protocol::ContentTables& tables, const protocol::ComponentCodec& codec,
                            const protocol::ComponentContext& context) {
     game.reward_tables.clear();
-    const auto* resources = packs.resources("loot_table");
-    if (!resources) return;
+    static const std::remove_cvref_t<decltype(*packs.resources(""))> empty;
+    const auto* found = packs.resources("loot_table");
+    const auto& resources = found ? *found : empty;
     rewards::Compiler compiler{packs, tables, codec, context, game};
-    for (const auto& [name, text] : *resources) {
+    for (const auto& [name, text] : resources) {
         // Blocks have their own tool and explosion context. Direct references
         // from other tables still have to resolve before publication.
         if (name.starts_with("minecraft:blocks/")) continue;
@@ -146,6 +147,14 @@ void compile_reward_tables(gameplay::GameData& game, const data::DataPacks& pack
             // Never change the probabilities by dropping just one entry.
         }
     }
+    game.item_modifiers.clear();
+    if (const auto* modifiers = packs.resources("item_modifier"))
+        for (const auto& [name, text] : *modifiers) {
+            const auto node = auth::Json::parse(text);
+            if (!node) continue;
+            if (auto program = compile_item_modifier(*node, game, packs, tables, codec, context))
+                game.item_modifiers.emplace(name, std::move(program));
+        }
 }
 
 } // namespace circuit::server
