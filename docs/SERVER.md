@@ -641,6 +641,10 @@ Supply a gzip-compressed NBT structure for the world's data version with one pal
 
 Each side may span up to 48 blocks. The template decoder accepts at most 32,768 block entries, 2 MiB compressed and 4 MiB expanded. At startup Circuit examines up to 64 templates in resource name order and retains at most 131,072 writes across the index. An individual placement must fit `commandModificationBlockLimit`. A single function chain may queue up to 32,768 block writes in total.
 
+### Presentation faults
+
+A report that starts with `Presentation mismatch` on the error output means that Circuit simulated a turn but could not turn its records into packets. The server keeps running. It leaves out the effects of the affected action and sends nearby players the current blocks, entities and inventory again. The world and its saves are not affected. An item, block, chunk, trade, recipe or map that no packet can hold is shown without its data, or left out if nothing else is possible. Each kind is reported once until the server restarts, together with the records that led to it. Please include the whole report in an issue. Errors of the simulation, the storage and the world state still stop the server.
+
 ## Configuration
 
 Pass a UTF-8 text file with `--config <path>`. Use one `key=value` per line. Blank lines and lines starting with `#` are ignored. Command-line values override the file. Additional `--data-pack` entries follow any packs in the file.
@@ -989,7 +993,9 @@ Each column receives its part of every touching crown, including the leaves of t
 
 ### Custom terrain profiles
 
-With v15, Circuit also recognizes the built-in preset IDs `minecraft:normal`, `minecraft:large_biomes` and `minecraft:amplified`. Use the matching `vanilla-server-jar` and `biome-reports` without an external pack or built-in experiment. Leave `generator-settings` unset and keep structures disabled. Selection checks the full generator, including its referenced carvers, biome sources and features. Unsupported settings stop creation or conversion. Recognizing the ID alone does not establish that a stock world can be regenerated.
+With v15, Circuit also recognizes the built-in preset IDs `minecraft:normal`, `minecraft:large_biomes` and `minecraft:amplified`. Use the matching `vanilla-server-jar` and `biome-reports`, and leave `generator-settings` unset. The unmodified data packs of 1.21.4 and 1.21.8 load with all their carvers, features and structures, so `generate-structures=true` works. External packs can lie above the built-in one. They replace its files, and a part of the resulting generator that Circuit does not support stops creation. An external pack cannot be combined with a built-in experiment, and conversion from Anvil accepts only the original archive.
+
+The generated world is close to the official one and not yet equal to it. Biomes agree. On the recorded areas, most remaining differences lie in the basalt deltas of the Nether, in foliage, and in small ore and cave features. The interiors of strongholds, fortresses, monuments, mansions, temples and mineshafts follow Circuit's own layouts. `tools/worldgen` holds the tools for this comparison. Two official runs of one seed also disagree where the decorations of neighbouring columns overlap.
 
 A data pack can define a vertical or seeded spatial profile for the overworld. Set `data-pack` to the directory or ZIP and use its world preset ID as `level-type`. For example, a pack defining `data/lab/worldgen/world_preset/hollow.json` can use
 

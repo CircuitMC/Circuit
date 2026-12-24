@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "aquifer.hpp"
 #include "density_json.hpp"
+#include "tile_cache.hpp"
 #include <circuit/gameplay/random_sequence.hpp>
 #include <algorithm>
 #include <array>
@@ -62,6 +63,8 @@ struct Aquifer::Field {
     const PositionalRandom positions;
     const int sea;
     const Cell fluid;
+    // By quart column. Neighbouring requests ask for the same heights.
+    TileCache<int, 256> ground;
     const SpatialDensity initial, barrier, wetness, spread, heat, erosion, depth;
 
     Field(const Reservoir& source, int level, bool lava)
@@ -92,7 +95,9 @@ struct Aquifer::Field {
 
         int preliminary(int x, int z) {
             auto [it, fresh] = heights.try_emplace(std::pair{x & ~3, z & ~3});
-            if (fresh) it->second = field.initial.preliminary_height(x, z, scratch).value_or(dry);
+            if (fresh) it->second = field.ground.get({x >> 2, z >> 2}, [&] {
+                return field.initial.preliminary_height(x, z, scratch).value_or(dry);
+            });
             return it->second;
         }
 

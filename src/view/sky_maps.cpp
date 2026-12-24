@@ -137,7 +137,7 @@ void Sessions::maps(const runtime::Engine& engine, net::Outbox& out) {
             else i = c.maps.erase(i);
         }
     }
-    for (const auto& [n, audience] : holders) {
+    for (const auto& [n, audience] : holders) try {
         const auto* map = engine.map(n);
         if (!map) continue;
         std::vector<std::pair<MapKey, Marker>> live;
@@ -231,6 +231,8 @@ void Sessions::maps(const runtime::Engine& engine, net::Outbox& out) {
             if (moved) sent.markers = visible;
             if (delta.columns) sent.colors = map->colors;
         }
+    } catch (const std::exception& e) {
+        if (!tolerate(e, "a map", "It is not updated.")) throw;
     }
     std::erase_if(chart_marks_, [&](const auto& e) {
         return !holders.contains(e.first) && std::ranges::none_of(clients_, [&](const auto& entry) {

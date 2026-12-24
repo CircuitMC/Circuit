@@ -85,9 +85,15 @@ std::expected<StructureSearch::Result, std::string> StructureSearch::run(
             }
             return false;
         };
-        for (const auto i : rings)
-            for (const auto pos : layout.ring_positions(i))
-                if (auto ok = visit(sets[i], pos); !ok) return std::unexpected(ok.error());
+        for (const auto i : rings) {
+            std::optional<std::string> failure;
+            layout.nearest_rings(i, origin, [&](Pos pos) {
+                const auto ok = visit(sets[i], pos);
+                if (!ok) failure = ok.error();
+                return !ok || *ok;
+            });
+            if (failure) return std::unexpected(std::move(*failure));
+        }
 
         // The first successful ring of spread regions wins. A closer
         // start on the opposite side of the region edge can be outside

@@ -48,7 +48,8 @@ struct Decoration {
     gameplay::Terrain::WeatherTable weather;
     gameplay::Terrain::PopulationTable populations;
     bool spatial_climate{};
-    bool builtin{};
+    bool builtin{}; // some noise settings are the original ones
+    bool official{}; // see GeneratorRevision
 };
 
 void check_biome(const contracts::VersionBundle& bundle, const data::DataPacks& packs, std::string_view name,
@@ -198,8 +199,8 @@ Json read_dimensions(const contracts::VersionBundle& bundle, const data::DataPac
     if (!world_preset_name(preset) || (!builtin_world_preset(preset) && !packs.builtin_experiment().empty()))
         unsupported("world preset name or experiment");
     if (builtin_world_preset(preset)) {
-        if (!bundle.rules || bundle.rules->id != contracts::portal_rules || !original_world_packs(bundle, packs))
-            unsupported("built-in world preset requires v15, its original vanilla pack and matching biome reports");
+        if (!bundle.rules || bundle.rules->id != contracts::portal_rules || !layered_world_packs(bundle, packs))
+            unsupported("built-in world preset requires v15, the matching vanilla pack and its biome reports");
     }
     const auto definition = resource(packs, "worldgen/world_preset", preset, 1);
     const auto& dimensions = field(definition, "dimensions");
@@ -318,10 +319,12 @@ std::expected<gameplay::FlatLayers, std::string> read_density_preset(
 namespace {
 std::expected<gameplay::Terrain::Handle, std::string> read_profile(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, const Json& dimensions,
-    contracts::DimensionId level, std::uint64_t seed, bool allow_biomes, gameplay::ClimateTies ties, bool structures) {
+    contracts::DimensionId level, std::uint64_t seed, bool allow_biomes, gameplay::ClimateTies ties, bool structures,
+    GeneratorRevision revision) {
     try {
         Json source;
         Decoration decoration;
+        decoration.official = revision >= GeneratorRevision::official;
         decoration.spatial_climate = allow_biomes && bundle.rules && bundle.rules->id == contracts::portal_rules;
         const auto settings = read_settings(bundle, packs, dimensions, level, allow_biomes ? &source : nullptr, &decoration);
         // The Nether and End can use a shorter noise column than their
@@ -355,6 +358,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
                 for (const auto& name : biomes.field->palette()) check_biome(bundle, packs, name, &decoration);
             }
         }
+        biomes.official = decoration.official;
         std::vector<gameplay::TreeLayer> trees;
         for (const auto& placement : feature_order(decoration.trees)) {
             auto feature = read_tree_placement(packs, placement.id);
@@ -415,7 +419,8 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
                                         biomes.field, aquifer, materials);
         const auto cave_air = carvers.cave_air;
         std::vector<OreDeposit> deposits;
-        if (ores) {
+        if (ores && decoration.official) decoration.extra[6] = std::move(decoration.ores);
+        else if (ores) {
             auto candidate = materials;
             try {
                 deposits = read_ores(bundle, packs, decoration.ores, candidate);
@@ -480,7 +485,8 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
                 if (decoration.pending(first, end)) reach += 4;
                 first = end;
             }
-            auto plan = structure_stages(bundle, seed, packs, level, *ground, noise_shape, std::move(floor), reach);
+            auto plan = structure_stages(bundle, seed, packs, level, *ground, noise_shape, std::move(floor), reach,
+                                         revision, biomes);
             if (!plan) return std::unexpected(plan.error());
             phases = std::move(*plan);
             if (phases.relief) {
@@ -497,7 +503,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
         const auto apply = [&](unsigned first, unsigned last) {
             const auto run = [&](unsigned a, unsigned b) {
                 if (decoration.pending(a, b))
-                    *ground = features::decorate(bundle, packs, *ground, bare, biomes, decoration.extra, a, b, seed);
+                    *ground = features::decorate(bundle, packs, *ground, bare, biomes, decoration.extra, a, b, seed, noise_shape);
             };
             for (unsigned step = first; step < last; ++step) if (phases.before[step]) {
                 run(first, step);
@@ -540,8 +546,9 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
 
 std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, std::string_view preset, std::uint64_t seed,
-    bool allow_biomes, gameplay::ClimateTies ties, bool structures) {
+    bool allow_biomes, gameplay::ClimateTies ties, bool structures, GeneratorRevision revision) {
     try {
+        if (builtin_world_preset(preset)) revision = std::max(revision, GeneratorRevision::official);
         if (structures && (!allow_biomes || !bundle.rules || bundle.rules->id != contracts::portal_rules))
             unsupported("a structure stage needs v15 spatial biomes");
         const auto dimensions = read_dimensions(bundle, packs, preset);
@@ -549,13 +556,14 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
             (!allow_biomes || !bundle.rules || bundle.rules->id != contracts::portal_rules))
             unsupported("multiple dimensions require spatial biomes and dimension rules");
         using contracts::DimensionId;
-        auto root = read_profile(bundle, packs, dimensions, DimensionId::overworld, seed, allow_biomes, ties, structures);
+        auto root = read_profile(bundle, packs, dimensions, DimensionId::overworld, seed, allow_biomes, ties, structures,
+                                 revision);
         if (!root) return root;
         for (const auto level : {DimensionId::the_nether, DimensionId::the_end}) {
             if (!dimensions.find(contracts::dimension_name(level))) continue;
             auto projected = bundle;
             projected.world = bundle.shape(level);
-            auto other = read_profile(projected, packs, dimensions, level, seed, true, ties, structures);
+            auto other = read_profile(projected, packs, dimensions, level, seed, true, ties, structures, revision);
             if (!other) return std::unexpected(other.error());
             root = gameplay::Terrain::with_dimension(bundle, std::move(*root), level, std::move(*other));
             if (!root) return root;

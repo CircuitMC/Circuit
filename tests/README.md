@@ -85,6 +85,11 @@ checks that need it, still passes, and is counted in the summary line as
 skipped for a missing jar. With `CIRCUIT_REQUIRE_JARS=1` it fails instead, so a
 gate cannot pass without having run those checks.
 
+The built-in world presets also need the reports of the official data
+generators, named by `CIRCUIT_BIOME_REPORTS_1_21_8` and
+`CIRCUIT_BIOME_REPORTS_1_21_4` and read through
+`circuit::test::official_reports()`, which follows the same rules.
+
 ## Long cases
 
 The following programs split large inputs across cases so that shards

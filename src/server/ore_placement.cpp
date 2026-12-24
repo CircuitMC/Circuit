@@ -50,7 +50,7 @@ struct Sphere {
 // Every sphere is drawn before testing any block. Enumerate block centres
 // in the union once, including the portions outside the requested column.
 template<class Visit>
-void cluster(RandomSequence& sequence, int x, int y, int z, int size, Visit visit) {
+void cluster(RandomSequence& sequence, int x, int y, int z, int size, Visit visit, const OreGround& ground = {}) {
     constexpr float pi = std::numbers::pi_v<float>;
     const float angle = sequence.next_float() * pi;
     const float scale = static_cast<float>(size) * .125f;
@@ -58,6 +58,11 @@ void cluster(RandomSequence& sequence, int x, int y, int z, int size, Visit visi
     const double dz = std::cos(static_cast<double>(angle)) * scale;
     const int start = y - 2 + static_cast<int>(draw(sequence, 3));
     const int finish = y - 2 + static_cast<int>(draw(sequence, 3));
+    if (ground) {
+        // The box around every sphere the vein could draw.
+        const int radius = static_cast<int>(std::ceil((static_cast<float>(size) / 16.f * 2.f + 1.f) / 2.f));
+        if (!ground(static_cast<int>(std::ceil(scale)) + radius, y - 2 - radius)) return;
+    }
     std::array<Sphere, 64> spheres;
     for (int i = 0; i < size; ++i) {
         const float t = static_cast<float>(i) / static_cast<float>(size);
@@ -275,10 +280,10 @@ struct Underground {
 } // namespace
 
 void deposit_shape(gameplay::RandomSequence& source, contracts::BlockPos p, int size, bool scattered,
-                   const std::function<void(int, int, int)>& visit) {
+                   const std::function<void(int, int, int)>& visit, const OreGround& ground) {
     if (size < 0 || size > 64) throw std::invalid_argument("invalid ore size");
     if (scattered) scatter(source, p.x, p.y, p.z, size, visit);
-    else cluster(source, p.x, p.y, p.z, size, visit);
+    else cluster(source, p.x, p.y, p.z, size, visit, ground);
 }
 
 gameplay::Terrain::Sample place_ores(gameplay::Terrain::Sample substrate, contracts::WorldShape shape,

@@ -105,7 +105,7 @@ Action stage(const Compiler& compiler, const Json& modifier, const Mask& eligibl
     if (type == "minecraft:count_on_every_layer" && size == 2)
         return layers(provider(field(modifier, "count"), 0, 256), std::move(next));
     if (type == "minecraft:height_range" && size == 2) {
-        auto y = altitude(field(modifier, "height"), compiler.plan.shape);
+        auto y = altitude(field(modifier, "height"), compiler.plan.generated);
         return [y = std::move(y), next = std::move(next)](Window& view, Site p, Stream& random) {
             p.y = y(random);
             return next(view, p, random);

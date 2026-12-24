@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "../src/net/resource_pack.hpp"
+#include "../src/server/generator_revision.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/structure_settings.hpp>
@@ -67,6 +68,9 @@ struct Config {
     std::optional<bool> generate_structures{};
     std::vector<std::string> structure_sets{};
     bool scalar_structure_set{};
+    // The newest generator revision that this program knows, for new worlds
+    // and as the limit for saved ones. No property sets it.
+    server::GeneratorRevision newest_generator{server::GeneratorRevision::latest};
 
     void set(std::string_view key, const std::string& value);
     [[nodiscard]] bool preset_source(std::string_view name) const;

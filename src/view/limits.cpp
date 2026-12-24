@@ -138,12 +138,24 @@ bool Sessions::send_offers(ConnId id, Client& client, std::int32_t window, const
     // larger stacks without components. The rules still compare them in full.
     const bool excess = total > client_components;
     if (!may_show(client, excess ? bare : total)) return false;
-    out.send(id, wire_.merchant_offers(window, profile, standing, [&](const ItemStack& item) {
-        auto shown = stack(item);
-        drop_contradiction(shown);
-        if (excess && weight(shown) > small_components) shown.components = {};
-        return shown;
-    }, hero, regular));
+    const auto encode = [&](bool plain) {
+        out.send(id, wire_.merchant_offers(window, profile, standing, [&](const ItemStack& item) {
+            auto shown = stack(item);
+            drop_contradiction(shown);
+            if (plain || (excess && weight(shown) > small_components)) shown.components = {};
+            return shown;
+        }, hero, regular));
+    };
+    try {
+        encode(false);
+    } catch (const std::exception& e) {
+        if (!tolerate(e, "the offers of a trader")) throw;
+        try {
+            encode(true);
+        } catch (const std::exception& again) {
+            if (!tolerate(again, "the offers of a trader", "They are not shown.")) throw;
+        }
+    }
     return true;
 }
 
