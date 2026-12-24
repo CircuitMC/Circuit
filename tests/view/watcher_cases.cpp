@@ -645,3 +645,57 @@ CIRCUIT_TEST("flat biomes survive pending delivery, dimension changes, back pres
                 loaded.packet(a, 1) == expected, "a new generation produces a fresh desert frame");
     }
 }
+
+// Recorded on both official servers (hud, chunk batches).
+CIRCUIT_TEST("paced chunk watchers follow the reported rate and the limit on unanswered batches") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        engine->advance(admit({ticket(1, {}, 9)}));
+        server::Wire wire(bundle.protocol);
+        // The chunks of one publication; 0 without a batch.
+        const auto round = [&](view::ChunkWatchers& view) {
+            Recording out;
+            view.publish(*engine, out);
+            if (!out.sent.contains(a)) return 0;
+            const auto count = static_cast<int>(out.sent.at(a).size());
+            for (int n = 1; n <= 64; ++n)
+                if (out.packet(a, static_cast<std::size_t>(count - 1)) == wire.chunk_batch_finished(n)) return n;
+            return 0;
+        };
+        const auto start = [&] {
+            auto view = std::make_unique<view::ChunkWatchers>(bundle);
+            view->pace();
+            view->join(std::make_shared<MemoryPeer>(a, bundle.protocol), origin, 8);
+            require(round(*view) == 9, "nine chunks first");
+            return view;
+        };
+        {
+            const auto view = start();
+            for (int i = 0; i < 5; ++i) require(round(*view) == 0, "one batch until the first report");
+            view->received(a, 25);
+            int batches{};
+            for (int i = 0; i < 4; ++i) batches += round(*view) == 25;
+            require(batches == 4, "then without waiting for the next report");
+        }
+        for (const auto& [rate, chunks] : {std::pair{64.f, 64}, std::pair{1000.f, 64},
+                                           std::pair{std::numeric_limits<float>::infinity(), 64}, std::pair{1.f, 1}, std::pair{.5f, 1},
+                                           std::pair{0.f, 1}, std::pair{-3.f, 1}, std::pair{std::numeric_limits<float>::quiet_NaN(), 1}}) {
+            const auto view = start();
+            for (int i = 0; i < 3; ++i) {
+                view->received(a, rate);
+                require(round(*view) == chunks, "capped at 64 and never below one per report");
+            }
+        }
+        {
+            const auto view = start();
+            view->received(a, 9);
+            int batches{};
+            for (int i = 0; i < 20; ++i) batches += round(*view) > 0;
+            require(batches == 10, "ten unanswered batches");
+            for (int i = 0; i < 30; ++i) view->received(a, 9);
+            require(round(*view) == 9, "more reports than batches do no harm");
+        }
+    }
+}

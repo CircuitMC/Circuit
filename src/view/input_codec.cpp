@@ -122,6 +122,28 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         TRY(slot, r.i16());
         return done(intent::HeldSlot{*slot});
     }
+    if (id == i.sb_chunk_batch_received) {
+        TRY(chunks, r.f32());
+        if (r.remaining()) return std::unexpected(CodecError::malformed);
+        return done(intent::ChunkRate{*chunks});
+    }
+    if (id == i.sb_change_game_mode) {
+        TRY(mode, r.varint());
+        if (*mode < 0 || *mode > 3 || r.remaining()) return std::unexpected(CodecError::malformed);
+        return done(intent::ModeRequest{static_cast<std::uint8_t>(*mode)});
+    }
+    if (id == i.sb_pick_block) {
+        TRY(pos, r.position());
+        TRY(data, r.boolean());
+        if (r.remaining()) return std::unexpected(CodecError::malformed);
+        return done(intent::Pick{*pos, 0, *data});
+    }
+    if (id == i.sb_pick_entity) {
+        TRY(target, r.varint());
+        TRY(data, r.boolean());
+        if (r.remaining()) return std::unexpected(CodecError::malformed);
+        return done(intent::Pick{{}, *target, *data});
+    }
     if (id == i.sb_set_creative_slot) {
         TRY(slot, r.i16());
         TRY(count, r.varint());

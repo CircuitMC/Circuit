@@ -264,6 +264,21 @@ struct PlaceRecipe {
     std::int32_t display{};
     bool all{};
 };
+// The mode menu of protocol 772 asks for a mode without a command.
+struct ModeRequest {
+    std::uint8_t mode{};
+};
+// How many chunks per tick the client asks for after a batch.
+struct ChunkRate {
+    float chunks{};
+};
+// The middle mouse button: ask for the item of a block or of an entity.
+// `data` asks for the block's own data too, which only creative grants.
+struct Pick {
+    std::optional<protocol::WirePosition> block{};
+    std::int32_t entity{};
+    bool data{};
+};
 } // namespace intent
 using Intent = std::variant<intent::Move, intent::ConfirmTeleport, intent::Dig, intent::UseOn, intent::Use,
                             intent::HeldSlot, intent::CreativeSlot, intent::Command, intent::Chat, intent::Sneak,
@@ -272,7 +287,7 @@ using Intent = std::variant<intent::Move, intent::ConfirmTeleport, intent::Dig, 
                             intent::AdvancementTab, intent::RecipeSeen, intent::RecipeBookSettings, intent::PlaceRecipe, intent::EditBook,
                             intent::SetBeacon, intent::ClientInformation, intent::Attack, intent::TeleportToEntity, intent::Swing,
                             intent::Interact, intent::Glide, intent::SignUpdate, intent::CommandBlock,
-                            intent::MoveVehicle, intent::PaddleBoat, intent::VehicleInventory, intent::MountJump>;
+                            intent::MoveVehicle, intent::PaddleBoat, intent::VehicleInventory, intent::MountJump, intent::Pick, intent::ChunkRate, intent::ModeRequest>;
 
 class Wire {
 public:
@@ -378,6 +393,9 @@ public:
         };
         std::optional<DeathLocation> last_death{};
         bool secure_chat{};
+        // Login only. Later changes of the rules behind the last three
+        // arrive as events.
+        bool hardcore{}, reduced_debug_info{}, respawn_screen{true}, limited_crafting{};
     };
     Bytes join_game(const JoinGame& j) const;
     // Respawning in the current world or switching worlds.
@@ -396,6 +414,9 @@ public:
     // A hurt's animation for the one hurt (hurt_animation): the angle to
     // what hurt them, less their yaw (client/combat).
     Bytes hurt_animation(std::int32_t entity_id, float angle) const;
+    // How far a player has dug into a block, for everyone else. Nothing
+    // caps the stage, and -1 removes it.
+    Bytes block_destruction(std::int32_t digger, WirePosition at, std::int32_t stage) const;
     // Particles at a place (level_particles): `count` of them spread by
     // `offset` at `speed`, or with a count of 0 one moving along `offset`.
     enum class Particle : std::uint8_t { damage_indicator, sweep_attack, splash, bubble, fishing, note, dust_plume };

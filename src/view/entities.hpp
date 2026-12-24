@@ -42,6 +42,8 @@ public:
     void move(net::ConnId id, Camera camera);
     void send_center(net::ConnId id, net::Outbox& out) { chunks_.send_center(id, out); }
     void resend_chunks(net::ConnId id) { chunks_.resend(id); }
+    void pace_chunks() { chunks_.pace(); }
+    void received_chunks(net::ConnId id, float rate) { chunks_.received(id, rate); }
     void leave(net::ConnId id);
 
     // Includes chunk publication. Call after every tick, also when paused

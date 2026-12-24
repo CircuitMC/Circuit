@@ -70,7 +70,6 @@ constexpr std::uint8_t spectator = 3;
 constexpr std::int32_t gliding = 1, crawling = 3, spinning = 4, crouching = 5;
 double eye_height(std::int32_t pose) { return pose == gliding || pose == crawling || pose == spinning ? 0.4 : pose == crouching ? 1.27 : 1.62; }
 double horizontal(Vec3 v) { return v.x * v.x + v.z * v.z; }
-constexpr double furthest_move = 100; // squared
 Vec3 between(Vec3 a, Vec3 b) { return {b.x - a.x, b.y - a.y, b.z - a.z}; }
 bool newer(const RuleContext& ctx) { return ctx.bundle().protocol >= 772; }
 void exhaust(PlayerAvatar& p, float amount) {
@@ -742,9 +741,18 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose p
 }
 } // namespace
 
-bool refuses(const PlayerAvatar& p, Vec3 to, std::int32_t pose, const physics::ShapeAt& shapes) {
+// Both official servers accept a glide of 300 squared blocks per tick and
+// any other move of 100. Two game rules lift the check, one for glides alone.
+double furthest_move(const contracts::VersionBundle& bundle, const PlayerAvatar& p, const RuleValue& rule) {
+    if (bundle.rules->id != contracts::portal_rules) return 100;
+    if (rule("disablePlayerMovementCheck") || (p.glide && rule("disableElytraMovementCheck")))
+        return std::numeric_limits<double>::infinity();
+    return p.glide ? 300 : 100;
+}
+
+bool refuses(const PlayerAvatar& p, Vec3 to, std::int32_t pose, const physics::ShapeAt& shapes, double furthest) {
     const auto delta = between(p.position, to);
-    return delta.x * delta.x + delta.y * delta.y + delta.z * delta.z > furthest_move || blocked(p, to, delta, pose, shapes);
+    return delta.x * delta.x + delta.y * delta.y + delta.z * delta.z > furthest || blocked(p, to, delta, pose, shapes);
 }
 
 Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 to, float yaw, float pitch,
@@ -755,7 +763,8 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
     if (!std::isfinite(yaw) || !std::isfinite(pitch)) return std::unexpected(ErrorCode::invalid_argument);
     const auto delta = between(p.position, to);
     const auto squared = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
-    if (squared > furthest_move) return std::unexpected(ErrorCode::out_of_reach);
+    if (squared > furthest_move(ctx.bundle(), p, [&](std::string_view name) { return ctx.game_rule(name) != 0; }))
+        return std::unexpected(ErrorCode::out_of_reach);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(to)))) return std::unexpected(ErrorCode::unloaded_chunk);
     if (blocked(p, to, delta, pose.id(), [&](BlockPos b) {
             return physics::collision_boxes(read(ctx, b), ctx.bundle().schema.content_release);
