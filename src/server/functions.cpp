@@ -5041,7 +5041,9 @@ struct Plan {
                     return std::unexpected("Unsupported summon result.");
                 return defer_operation(std::move(receipt), frame, top, fork);
             }
-            if (!source.engine.block(frame.level, built.block)) return std::unexpected("Unloaded destination.");
+            auto column = built.block;
+            column.y = source.bundle.shape(frame.level).min_y;
+            if (!source.engine.block(frame.level, column)) return std::unexpected("Unloaded destination.");
             if (source.spoken && (top || fork)) report.births.push_back(queue.next_admission() + report.admissions);
             changes.emplace_back(Spawn{frame.level, std::move(built.body)});
             ++report.admissions;

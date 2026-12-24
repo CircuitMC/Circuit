@@ -128,6 +128,37 @@ struct Range : Host {
     }
 };
 
+CIRCUIT_TEST("a crossbow shoots arrows and rockets beyond the build limits") {
+    // Observed on both official servers.
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = crossbow_data(version);
+        if (!data) continue;
+        Range h(version, data);
+        int moves{};
+        for (const double y : {318.6, 320., 330., -66.}) for (const bool rocket : {false, true}) {
+            h.command(std::format("tp @s 1.5 {} 1.5 0 -20", y));
+            h.tick();
+            h.confirm(++moves + 1);
+            h.tick();
+            const auto kind = rocket ? EntityKind::firework_rocket : EntityKind::arrow;
+            const auto count = [&] {
+                const auto state = h.engine->dump();
+                return std::ranges::count(state.overworld().entities, kind, &Entity::kind);
+            };
+            h.equip(h.weapon("crossbow[!charged_projectiles]"), {rocket ? items::firework_rocket : items::arrow, 1});
+            const auto before = count();
+            h.pull();
+            for (int i = 0; i <= 27; ++i) h.step();
+            h.release();
+            h.step();
+            h.pull();
+            h.step();
+            require(count() == before + 1 && std::ranges::count(h.engine->events(), TraceKind::command_rejected, &TraceRecord::kind) == 0,
+                    std::format("{} at {} on {}", rocket ? "rocket" : "arrow", y, version));
+        }
+    }
+}
+
 CIRCUIT_TEST("crossbow loading cues, hand release and discharge reach both clients in order") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto data = crossbow_data(version);

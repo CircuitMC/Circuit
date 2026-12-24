@@ -129,7 +129,7 @@ struct Scene : Host {
         confirm(++moves + 1);
         tick();
     }
-    int moves{};
+    int moves{}, sequence{};
 };
 
 // The turns of a frozen server: only the players act. The engine that the

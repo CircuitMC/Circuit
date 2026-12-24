@@ -20,10 +20,11 @@ bool surface(RuleContext& ctx, Vec3& point, double bottom) {
     if (!ctx.chunk_generation(chunk_of(at))) return false;
     const auto shape = ctx.world();
     for (; at.y >= std::floor(bottom) - 1.; --at.y) {
-        if (!shape.contains_y(at.y) || !shape.contains_y(at.y - 1)) continue;
+        if (!shape.contains_y(at.y - 1)) continue;
         const auto below = ctx.block(at.relative(Direction::down));
         if (below.is_unloaded() || !face_sturdy(below, Direction::up)) continue;
-        const auto state = ctx.block(at);
+        // The highest block still carries a fang.
+        const auto state = shape.contains_y(at.y) ? ctx.block(at) : blocks::air();
         if (state.is_unloaded()) return false;
         double top{};
         for (const auto& box : physics::collision_boxes(state, ctx.bundle().schema.content_release))

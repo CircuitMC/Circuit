@@ -34,8 +34,7 @@ std::optional<Vec3> locate(RuleContext& ctx, PlayerKey key) {
 }
 
 bool open(RuleContext& ctx, BlockPos p) {
-    return within_border(p) && ctx.world().contains_y(p.y) && ctx.chunk_generation(chunk_of(p)) &&
-           ctx.block(p).is_air();
+    return within_border(p) && ctx.chunk_generation(chunk_of(p)) && (!ctx.world().contains_y(p.y) || ctx.block(p).is_air());
 }
 
 int axis(Direction d) { return static_cast<unsigned>(d) / 2; }
