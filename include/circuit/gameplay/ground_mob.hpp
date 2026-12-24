@@ -251,7 +251,7 @@ inline constexpr std::array ground_mobs{
     GroundMobProfile{EntityKind::ghast, "minecraft:ghast", items::ghast_spawn_egg,
                      4.f, 4.f, 2.6f, 10.f, .7f, 0.f, 100.},
     GroundMobProfile{EntityKind::warden, "minecraft:warden", items::warden_spawn_egg,
-                     .9f, 2.9f, 2.55f, 500.f, .3f, 30.f, 24., 1.f, 1.f},
+                     .9f, 2.9f, 2.465f, 500.f, .3f, 30.f, 24., 1.f, 1.f},
     GroundMobProfile{EntityKind::enderman, "minecraft:enderman", items::enderman_spawn_egg,
                      .6f, 2.9f, 2.55f, 40.f, .3f, 7.f, 64., 1.f},
     GroundMobProfile{EntityKind::silverfish, "minecraft:silverfish", items::silverfish_spawn_egg,

@@ -107,7 +107,8 @@ bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& project
     m.health = std::max(0.f, before - animal_damage(body, amount - prior));
     const auto v = impact_direction(projectile, body, !guarded);
     if (!guarded) begin_endermite_hurt(m);
-    if (!guarded && !blast.radial && projectile.kind != EntityKind::creeper && projectile.kind != EntityKind::end_crystal) {
+    if (!guarded && !blast.radial && projectile.kind != EntityKind::creeper && projectile.kind != EntityKind::end_crystal &&
+        !stray_skull(ctx, projectile, blast)) {
         const auto speed = body.velocity;
         const auto force = damage::knock({speed.x, speed.y, speed.z}, .4f, v.x, v.z, body.on_ground);
         body.velocity = {force.x, force.y, force.z};

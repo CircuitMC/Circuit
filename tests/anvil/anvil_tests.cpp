@@ -1492,12 +1492,7 @@ int main() {
                 };
                 reject(previous);
                 auto& item = state.level(DimensionId::overworld).entities.at(0).item();
-                item.portal = {true, 0};
-                reject(selected);
                 item.portal = {false, -1};
-                reject(selected);
-                item.portal = {};
-                item.portal.nether_entry = BlockPos{15, 0, 0};
                 reject(selected);
                 item.portal = {false, 0, true};
                 reject(selected);

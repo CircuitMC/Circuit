@@ -24,14 +24,15 @@ bool hit_zombie(RuleContext& ctx, const Entity& target, const Entity& projectile
     const auto live = ctx.presence_of(owner);
     const bool credit = live || z.player_credit;
     const bool bypass = z.invulnerable && creative_arrow(ctx, &projectile, owner);
+    const bool stray = stray_skull(ctx, projectile, blast);
     const auto defense = impact_defense(ctx, target, projectile, owner, blast);
-    if (!wound_zombie(body, amount, !splash && !sonic_impact(projectile), live.has_value(), bypass, false, defense))
+    if (!wound_zombie(body, amount, !splash && !stray && !sonic_impact(projectile), live.has_value(), bypass, false, defense))
         return false;
     if (live) remember_attacker(body, owner, ctx.bundle());
 
     const auto v = impact_direction(projectile, body, fresh);
     const auto scale = 1. - zombie_combat(target).knockback_resistance;
-    if (fresh && !blast.radial && projectile.kind != EntityKind::creeper && projectile.kind != EntityKind::end_crystal) {
+    if (fresh && !blast.radial && projectile.kind != EntityKind::creeper && projectile.kind != EntityKind::end_crystal && !stray) {
         const auto speed = body.velocity;
         const auto impulse = damage::knock({speed.x, speed.y, speed.z}, .4f * scale, v.x, v.z, body.on_ground);
         body.velocity = {impulse.x, impulse.y, impulse.z};
