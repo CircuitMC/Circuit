@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "fixtures.hpp"
 #include "serve.hpp"
+#include "server_properties.hpp"
 #include "world.hpp"
 #include "../src/server/entity_target.hpp"
 #include <circuit/runtime/strict.hpp>
@@ -29,10 +30,11 @@ constexpr auto usage =
     "Use --entity-namespace <uuid> for persistent identity worlds. Keep the same UUID on every open.\n"
     "Add --player-rules (v14) or --player-rules=v15 with --entity-namespace for persistent players.\n"
     "         --builtin-pack <id> (one built-in experiment for server, Anvil or data report)\n"
+    "         --properties <server.properties> (an official file, with --serve; --config and options replace its values)\n"
     "Use --config <file> for server, Anvil and data commands. Anvil requires the matching world version.\n";
 
 int run(int argc, char** argv) {
-    std::string command, anvil, file;
+    std::string command, anvil, file, official;
     std::vector<std::pair<std::string, std::string>> settings;
     std::optional<contracts::PlayerKey> local_player;
     bool bonus_chest = false;
@@ -83,6 +85,7 @@ int run(int argc, char** argv) {
         else if (arg == "--player-rules") settings.emplace_back("player-rules", "true");
         else if (arg == "--player-rules=v15") settings.emplace_back("player-rules", "v15");
         else if (arg == "--config") file = value();
+        else if (arg == "--properties") official = value();
         else if (arg == "--offline" || arg == "--online" || arg == "--port") {
             network = true;
             if (arg == "--offline" || arg == "--online") settings.emplace_back("online-mode", arg == "--online" ? "true" : "false");
@@ -117,8 +120,15 @@ int run(int argc, char** argv) {
         )
             throw std::invalid_argument("--console requires readable standard input");
     }
-    auto config = file.empty() ? Config{} : load_config(file);
+    std::optional<PropertiesFile> properties;
+    if (!official.empty()) {
+        if (command != "--serve") throw std::invalid_argument("--properties requires --serve");
+        properties.emplace(official);
+    }
+    auto config = properties ? properties->config() : Config{};
+    if (!file.empty()) config = load_config(file, std::move(config));
     for (const auto& [key, value] : settings) config.set(key, value);
+    if (properties) properties->create_world(config);
     if (bonus_chest) {
         if (command != "--serve") throw std::invalid_argument("--bonus-chest requires --serve");
         config.bonus_chest = true;
@@ -131,7 +141,7 @@ int run(int argc, char** argv) {
         std::cout << *report;
         return 0;
     }
-    if (command == "--serve") serve(config, console);
+    if (command == "--serve") serve(config, console, properties ? &*properties : nullptr);
     else if (command == "--import-anvil") {
         const auto report = import_from(config, *load_world_data(config), anvil, substitute, activate_spawners, activate_mobs, local_player);
         if (report.experiment) std::cout << "Imported built-in pack " << report.experiment->name << '\n';

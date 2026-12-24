@@ -6,6 +6,7 @@
 #include <set>
 #include "../src/server/access.hpp"
 #include "console.hpp"
+#include "server_properties.hpp"
 #include "tick_clock.hpp"
 #include "world.hpp"
 #include "../src/net/server.hpp"
@@ -25,7 +26,7 @@
 
 namespace circuit::app {
 
-void serve(const Config& config, bool read_console) {
+void serve(const Config& config, bool read_console, PropertiesFile* properties) {
     using namespace std::chrono;
     using view::Sessions;
     const auto& bundle = config.bundle();
@@ -37,6 +38,8 @@ void serve(const Config& config, bool read_console) {
         const auto label = config.world.lexically_normal().filename().string();
         if (!label.empty() && label != "." && label != "..") listener.query_map = label;
     }
+    listener.status = config.status;
+    listener.rate_limit = static_cast<std::uint32_t>(config.rate_limit);
     listener.max_players = static_cast<std::uint32_t>(config.players);
     listener.max_connections = config.connections;
     listener.timeout = seconds(config.login_timeout);
@@ -57,8 +60,14 @@ void serve(const Config& config, bool read_console) {
     // publishing the startup checkpoint, including for a new world.
     World world(config, World::Open::prepare);
     storage::PosixFilesystem access_disk;
-    auto access = config.world.empty() ? std::make_shared<server::access::Book>() :
-                  std::make_shared<server::access::Book>(access_disk, config.world);
+    const auto& access_root = config.server_directory.empty() ? config.world : config.server_directory;
+    auto access = access_root.empty() ? std::make_shared<server::access::Book>() :
+                  std::make_shared<server::access::Book>(access_disk, access_root, server::access::Settings{
+                      .external = properties ? [properties](bool whitelist, std::int32_t minutes) {
+                          return properties->save(whitelist, minutes);
+                      } : server::access::Settings::Sink{}});
+    if (properties) for (const auto& note : properties->notes()) std::cerr << note << '\n';
+    for (const auto& warning : access->warnings()) std::cerr << warning << '\n';
     access->configure(config.whitelist, config.idle_minutes);
     listener.access = access;
     listener.data = world.loaded_data();
@@ -71,6 +80,9 @@ void serve(const Config& config, bool read_console) {
     net::Server server({{config.address, config.port}}, inbox, listener, true);
     auto out = server.outbox();
     world.start();
+    // Only a started world may share its directory with these files.
+    access->settle();
+    if (properties) if (const auto status = properties->save(); !status) std::cerr << status.error() << '\n';
     auto& engine = world.engine();
     const auto menu_for = [&](std::uint8_t level) {
         return view::operator_menu(bundle, config.difficulty, config.player_rules, true,
@@ -120,6 +132,9 @@ void serve(const Config& config, bool read_console) {
         .access = access,
         .enforce_whitelist = config.enforce_whitelist,
         .op_level = config.op_level,
+        .broadcast_console = !properties || properties->values().flag("broadcast-console-to-ops"),
+        .broadcast_range = config.broadcast_range,
+        .spawn_protection = config.spawn_protection,
         .local_operators = config.offline && (config.address == "127.0.0.1" || config.address == "::1"),
     };
     options.presentation_fault = [](std::string_view report) { std::cerr << report << std::endl; };
@@ -187,7 +202,11 @@ void serve(const Config& config, bool read_console) {
     bool delayed_save = false;
     bool saving = true;
     std::set<net::ConnId> delayed_replies;
+    const auto save_names = [&] {
+        if (const auto status = access->save_names(); !status) std::cerr << status.error() << '\n';
+    };
     const auto checkpoint = [&] {
+        save_names();
         world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.forced_chunk_saves());
     };
     Console console(read_console ? STDIN_FILENO : -1);
@@ -502,6 +521,7 @@ void serve(const Config& config, bool read_console) {
     if (sessions.size() || inbox.pending()) throw std::logic_error("undrained play sessions after shutdown");
     publish_listing();
     if (world.pending_commands()) advance();
+    save_names();
     world.save(sessions.next_ticket(), World::SavePoint::shutdown, sessions.forced_chunk_saves());
     std::cout << "Stopped at tick " << engine.time() << std::endl;
 }
