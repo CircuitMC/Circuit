@@ -4,6 +4,7 @@
 #include "density_json.hpp"
 #include "registries.hpp"
 #include "spatial_density.hpp"
+#include "tile_cache.hpp"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -208,8 +209,110 @@ struct Climate {
         regions.swap(packed);
     }
 
+    // The overworld tables hold thousands of regions but only a few depth
+    // intervals, and depth is the only channel that follows Y. One pass over
+    // the other five channels then answers a whole vertical line of cells.
+    struct Depths {
+        struct Group {
+            double low, high;
+            std::size_t first, last;
+        };
+        std::vector<Group> groups;
+        std::vector<std::size_t> source; // region of each packed row
+        std::array<std::vector<double>, 5> low, high;
+        std::vector<double> cost;
+    };
+    static constexpr std::size_t depth_axis = 4;
+    static constexpr std::array<std::size_t, 5> level_axes{0, 1, 2, 3, 5};
+    Depths depths;
+
+    void index_depths() {
+        std::vector<std::pair<double, double>> spans;
+        for (const auto& r : regions) {
+            const std::pair span{r.low[depth_axis], r.high[depth_axis]};
+            if (std::ranges::find(spans, span) == spans.end()) spans.push_back(span);
+            if (spans.size() > 16) return;
+        }
+        for (const auto& [low, high] : spans) {
+            const auto first = depths.source.size();
+            for (std::size_t i = 0; i < regions.size(); ++i) {
+                const auto& r = regions[i];
+                if (r.low[depth_axis] != low || r.high[depth_axis] != high) continue;
+                depths.source.push_back(i);
+                depths.cost.push_back(r.cost);
+                for (std::size_t a = 0; a < level_axes.size(); ++a) {
+                    depths.low[a].push_back(r.low[level_axes[a]]);
+                    depths.high[a].push_back(r.high[level_axes[a]]);
+                }
+            }
+            depths.groups.push_back({low, high, first, depths.source.size()});
+        }
+    }
+
+    // The best region of every depth interval above one horizontal cell.
+    // Costs are sums of squared integers, hence exact in any order.
+    struct Line {
+        struct Best {
+            double cost;
+            std::size_t region;
+            bool tied;
+        };
+        std::vector<Best> best;
+        std::array<double, 6> level{};
+    };
+    void fill(Line& line, const std::array<double, 6>& point, std::vector<double>& work) const {
+        line.level = point;
+        work = depths.cost;
+        for (std::size_t a = 0; a < level_axes.size(); ++a) {
+            const double at = point[level_axes[a]];
+            const double* low = depths.low[a].data();
+            const double* high = depths.high[a].data();
+            double* sum = work.data();
+            for (std::size_t i = 0; i < work.size(); ++i) {
+                const double under = low[i] - at, over = at - high[i];
+                const double delta = std::max(0., std::max(under, over));
+                sum[i] += delta * delta;
+            }
+        }
+        line.best.clear();
+        for (const auto& group : depths.groups) {
+            const auto begin = work.begin() + static_cast<std::ptrdiff_t>(group.first);
+            const auto end = work.begin() + static_cast<std::ptrdiff_t>(group.last);
+            const auto at = std::min_element(begin, end);
+            line.best.push_back({*at, depths.source[static_cast<std::size_t>(at - work.begin())],
+                                 std::find(at + 1, end, *at) != end});
+        }
+    }
+    const Region* nearest(const Line& line, double depth, const Region* previous, bool& tied) const {
+        double best = std::numeric_limits<double>::infinity();
+        std::size_t winner{};
+        tied = false;
+        for (std::size_t g = 0; g < depths.groups.size(); ++g) {
+            const auto& group = depths.groups[g];
+            const double delta = depth - std::clamp(depth, group.low, group.high);
+            const auto& entry = line.best[g];
+            const double total = entry.cost + delta * delta;
+            if (total > best) continue;
+            if (total < best) {
+                best = total;
+                winner = entry.region;
+                tied = entry.tied;
+            } else {
+                winner = std::min(winner, entry.region);
+                tied = true;
+            }
+        }
+        if (tied && previous) {
+            auto point = line.level;
+            point[depth_axis] = depth;
+            if (cost(*previous, point, best) == best) return previous;
+        }
+        return &regions[winner];
+    }
+
     void index() {
         if (regions.size() <= 16) return;
+        index_depths();
         order.resize(regions.size());
         std::iota(order.begin(), order.end(), std::size_t{});
         const auto build = [&](auto&& self, std::size_t first, std::size_t last) -> void {
@@ -307,13 +410,31 @@ struct Climate {
         for (std::size_t a = 0; a < axes.size(); ++a)
             if (const auto& axis = axes[a].function)
                 fields[a] = window ? axis->quart_window(pos) : axis->quart_column(pos);
-        const auto sample = [&](int i, const Region* previous, bool& tied) {
+        const int side = window ? 6 : 4, margin = window ? 1 : 0;
+        const auto parameters = [&](int i) {
             std::array<double, 6> point;
             for (std::size_t a = 0; a < axes.size(); ++a)
                 point[a] = axes[a].function ? coordinate(static_cast<float>(fields[a][i])) : axes[a].value;
-            return nearest(point, previous, tied);
+            return point;
         };
-        const int side = window ? 6 : 4, margin = window ? 1 : 0;
+        const auto level = [&] {
+            if (depths.groups.empty()) return false;
+            for (const auto a : level_axes) {
+                const auto& f = fields[a];
+                for (std::size_t i = side * side; i < f.size(); ++i)
+                    if (f[i] != f[i - side * side]) return false;
+            }
+            return true;
+        }();
+        std::vector<Line> lines(level ? side * side : 0);
+        std::vector<double> work;
+        const auto sample = [&](int i, const Region* previous, bool& tied) {
+            if (!level) return nearest(parameters(i), previous, tied);
+            auto& line = lines[i % (side * side)];
+            const auto point = parameters(i);
+            if (line.best.empty()) fill(line, point, work);
+            return nearest(line, point[depth_axis], previous, tied);
+        };
         Field::Cells result(height / 4 * side * side);
         bool tied;
         if (ties == gameplay::ClimateTies::declaration) {
@@ -480,17 +601,23 @@ std::expected<BiomeMap, std::string> compile_biomes(
             origin.emplace();
         }
         const auto make_map = [&](auto sample) -> std::expected<BiomeMap, std::string> {
-            const auto shared = std::make_shared<const decltype(sample)>(std::move(sample));
+            struct Shared {
+                decltype(sample) source;
+                TileCache<Field::Cells, 64> columns, windows;
+            };
+            const auto shared = std::make_shared<const Shared>(std::move(sample));
             auto field = Field::create(bundle, seed, profile->names,
-                [shared](contracts::ChunkPos pos) { return (*shared)(pos, false); },
+                [shared](contracts::ChunkPos pos) {
+                    return shared->columns.get(pos, [&] { return shared->source(pos, false); });
+                },
                 profile->kind == BiomeSource::Kind::climate ? ties : gameplay::ClimateTies::declaration,
-                [shared](contracts::BlockPos p) { return shared->cell(p); });
+                [shared](contracts::BlockPos p) { return shared->source.cell(p); });
             if (!field) return std::unexpected(field.error());
             return BiomeMap{std::move(*field), [shared](contracts::ChunkPos pos) {
                 constexpr auto edge = contracts::world_border / 16;
                 if (pos.x < -edge || pos.x >= edge || pos.z < -edge || pos.z >= edge)
                     throw std::out_of_range("biome window outside the overworld border");
-                return (*shared)(pos, true);
+                return shared->windows.get(pos, [&] { return shared->source(pos, true); });
             }, origin};
         };
         if (profile->kind == BiomeSource::Kind::end) {

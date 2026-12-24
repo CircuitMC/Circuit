@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "biome_source.hpp"
 #include "structure_assembly.hpp"
 #include "generation_guard.hpp"
 #include "structure_settlement.hpp"
@@ -287,7 +288,7 @@ bool addressable(ChunkPos pos) {
     return pos.x >= -edge && pos.x < edge && pos.z >= -edge && pos.z < edge;
 }
 
-class TemplateProgram final : public StructureProgram {
+class TemplateProgram final : public StructureProgram, public StructurePlacer {
     VersionBundle version_;
     std::string biome_;
     protocol::Bytes identity_;
@@ -302,6 +303,7 @@ class TemplateProgram final : public StructureProgram {
     // neighbourhood read by their subsequent feature passes.
     int reach_;
     StructureFloor floor_;
+    std::size_t allowance_; // assembly steps of one start
     jigsaw::TreasureHeight treasure_height_;
     gameplay::Terrain::Handle mine_stage_;
     bool adapted_{}, huts_{};
@@ -314,6 +316,11 @@ class TemplateProgram final : public StructureProgram {
     std::shared_ptr<const SkipLog> log_{std::make_shared<SkipLog>()};
     std::shared_ptr<jigsaw::SettlementCache> districts_;
     std::vector<bool> surface_sets_, settlement_sets_, fortress_sets_;
+    contracts::WorldShape generated_{};
+    BiomeMap biome_map_;
+    // One start placed by request, which hides all natural ones.
+    struct Only { std::string name; ChunkPos pos; jigsaw::Assembly layout; };
+    std::shared_ptr<const Only> only_;
     const gameplay::Terrain* terrain() const noexcept { return sites_ ? sites_->terrain() : nullptr; }
 
     // The start that a member of a set has at its site, if any.
@@ -321,7 +328,7 @@ class TemplateProgram final : public StructureProgram {
         // Every start has the same allowance. A shared one would let the
         // starts around a column decide whether a further one exists, and the
         // answer would differ from one column to the next.
-        std::size_t remaining = 1u << 20;
+        std::size_t remaining = allowance_;
         const auto& name = member.name;
         // A site where the pack's rules cannot finish has no structure. This
         // depends on the seed, the site and the packs alone, like the start.
@@ -381,6 +388,12 @@ class TemplateProgram final : public StructureProgram {
     Plan placements(ChunkPos pos, const std::vector<bool>* selected = nullptr) const {
         Plan result;
         const auto sets = layout().sets();
+        if (only_) {
+            for (std::size_t n = 0; n < sets.size() && pos == only_->pos; ++n)
+                if ((!selected || selected->at(n)) && std::ranges::contains(sets[n].members, only_->name, &gameplay::StructureSet::Member::name))
+                    result.emplace(only_->name, only_->layout);
+            return result;
+        }
         for (std::size_t n = 0; n < sets.size(); ++n) {
             if (selected && !selected->at(n)) continue;
             for (const auto m : layout().attempts(n, pos)) {
@@ -638,10 +651,12 @@ public:
     TemplateProgram(const VersionBundle& version, std::string biome, protocol::Bytes identity,
                 StructureLayout::Handle layout, jigsaw::Catalog catalog,
                 std::vector<gameplay::BlockState> layers,
-                std::shared_ptr<const jigsaw::Sites> sites = {}, int reach = -1, StructureFloor floor = {})
+                std::shared_ptr<const jigsaw::Sites> sites = {}, int reach = -1, StructureFloor floor = {},
+                GeneratorRevision revision = GeneratorRevision::original)
         : version_(version), biome_(std::move(biome)), identity_(std::move(identity)),
           layers_(std::move(layers)), layout_(std::move(layout)), catalog_(std::move(catalog)),
-          sites_(std::move(sites)), dimension(layout_->dimension()), reach_(reach), floor_(std::move(floor)) {
+          sites_(std::move(sites)), dimension(layout_->dimension()), reach_(reach), floor_(std::move(floor)),
+          allowance_(structure_allowance(revision)) {
         if (std::ranges::any_of(catalog_.scripts, [](const auto& entry) { return entry.second.masonry() || entry.second.mine; })) {
             forts_ = std::make_shared<jigsaw::SettlementCache>();
             if (!sites_) flat_holds_ = jigsaw::flat_strongholds(version_,layout_->seed());
@@ -683,6 +698,57 @@ public:
                     const auto it = catalog_.scripts.find(member.name);
                     return it != catalog_.scripts.end() && it->second.sliced();
                 }));
+    }
+
+    void bind_live(contracts::WorldShape generated, const BiomeMap& biomes) {
+        generated_ = generated;
+        biome_map_ = biomes;
+    }
+    contracts::WorldShape generated() const noexcept override { return generated_; }
+
+    Result place_start(std::string_view id, ChunkPos pos, const Live& live, const data::DataPacks& packs) const override {
+        using enum gameplay::GenerationFailure;
+        const auto script = catalog_.scripts.find(id);
+        if (script == catalog_.scripts.end() || !sites_)
+            return std::unexpected(gameplay::GenerationError{unsupported, "the structure does not belong to this level"});
+        if (!addressable(pos)) return std::unexpected(gameplay::GenerationError{refused, "outside the world"});
+        const auto palette = sites_->palette();
+        std::vector<std::string> biomes(palette.begin(), palette.end());
+        std::ranges::sort(biomes);
+        auto layout = begin({std::string(id), 1, std::move(biomes)}, script->second, pos);
+        if (!layout) return std::unexpected(gameplay::GenerationError{refused, "the structure has no start here"});
+        return paint(std::string(id), pos, std::move(*layout), live, packs);
+    }
+
+    Result place_pool(const gameplay::JigsawRequest& request, const Live& live,
+                  const data::DataPacks& packs) const override {
+        using enum gameplay::GenerationFailure;
+        if (request.keep_jigsaws)
+            return std::unexpected(gameplay::GenerationError{unsupported, "pieces that keep their jigsaw blocks"});
+        const auto owner = std::ranges::find_if(catalog_.scripts, [&](const auto& entry) {
+            return draws(entry.second, request.pool);
+        });
+        if (owner == catalog_.scripts.end())
+            return std::unexpected(gameplay::GenerationError{unsupported, "no structure of this level draws from the pool"});
+        auto root = owner->second;
+        root.pool = catalog_.pools.at(request.pool);
+        root.depth = static_cast<unsigned>(request.depth);
+        root.projected = false;
+        // The official servers lay the pieces out from the seed and the column,
+        // the same on every run, and farther than any structure of their packs.
+        root.max_distance = 128;
+        root.target = {request.target, request.pos};
+        const auto pos = contracts::chunk_of(request.pos);
+        auto remaining = allowance_;
+        auto random = StructureLayout::start_random(this->layout().seed(), pos);
+        try {
+            auto layout = jigsaw::assemble(version_, catalog_, root, pos, random, remaining, {}, this->layout().seed(),
+                [this](int x, int z) { return sites_->surface(x, z); });
+            if (!layout) return std::unexpected(gameplay::GenerationError{refused, "the pool has no piece with the target"});
+            return paint(owner->first, pos, std::move(*layout), live, packs);
+        } catch (const std::invalid_argument& error) {
+            return std::unexpected(gameplay::GenerationError{refused, error.what()});
+        }
     }
 
     bool matches_terrain(const gameplay::Terrain* source) const noexcept override {
@@ -1069,6 +1135,38 @@ public:
     }
 
 private:
+    // Whether a structure can reach a pool from its first one.
+    bool draws(const jigsaw::Root& root, std::string_view name) const {
+        const auto wanted = catalog_.pools.find(name);
+        if (wanted == catalog_.pools.end() || !root.pool || root.sliced() || root.masonry() || root.fossil ||
+            root.treasure || root.hut || root.mine)
+            return false;
+        std::set<const jigsaw::Pool*> seen{root.pool.get()};
+        std::vector<const jigsaw::Pool*> open{root.pool.get()};
+        const auto visit = [&](const std::string& id) {
+            const auto next = catalog_.pools.find(id);
+            if (next != catalog_.pools.end() && seen.insert(next->second.get()).second) open.push_back(next->second.get());
+        };
+        while (!open.empty()) {
+            const auto* pool = open.back();
+            open.pop_back();
+            visit(pool->fallback);
+            for (const auto& entry : pool->entries)
+                if (entry.geometry) for (const auto& socket : entry.geometry->connectors()) visit(socket.pool);
+        }
+        return seen.contains(wanted->second.get());
+    }
+
+    Result paint(std::string name, ChunkPos pos, jigsaw::Assembly layout, const Live& live, const data::DataPacks& packs) const {
+        const auto step = catalog_.scripts.at(name).step();
+        auto forced = std::make_shared<TemplateProgram>(*this);
+        const auto bounds = layout.bounds;
+        forced->only_ = std::make_shared<const Only>(std::move(name), pos, std::move(layout));
+        StructureProgram::Handle index;
+        const std::shared_ptr<const TemplateProgram> self = forced;
+        return Painted{bounds, self->layer(live(bounds), step, self, index, packs, biome_map_)};
+    }
+
     std::expected<StructureBirth, std::string> build(
         ChunkPos target, const Existing& existing, std::optional<unsigned> render,
         jigsaw::SurfaceBand band = {}, bool apart = false) const try {
@@ -1343,7 +1441,7 @@ private:
 std::expected<gameplay::StructureProgram::Handle, std::string> flat_structure_program(
     const contracts::VersionBundle& version, std::uint64_t seed, const data::DataPacks& packs,
     const std::string& biome, int surface, std::span<const std::string> sets,
-    std::span<const gameplay::FlatLayer> layers) {
+    std::span<const gameplay::FlatLayer> layers, GeneratorRevision revision) {
     if (!version.rules || version.rules->id != contracts::portal_rules ||
         surface < version.world.min_y || surface > version.world.min_y + version.world.height)
         return std::unexpected("invalid flat structure source");
@@ -1354,7 +1452,7 @@ std::expected<gameplay::StructureProgram::Handle, std::string> flat_structure_pr
             return std::unexpected("the supplied layers do not match the structure surface");
         rows = std::move(*flat);
     }
-    const auto field = [&](int, int, int) -> std::string_view { return biome; };
+    const auto field = [name = std::string(biome)](int, int, int) -> std::string_view { return name; };
     const auto registered = compile_structure_registry(packs, seed, contracts::DimensionId::overworld,
                                                        std::span{&biome, 1}, field, sets, {.seed = 0, .fixed_biome = true});
     if (!registered) return std::unexpected(registered.error());
@@ -1372,7 +1470,8 @@ std::expected<gameplay::StructureProgram::Handle, std::string> flat_structure_pr
             for (const auto& key : sets) source.string(key, contracts::max_storage_id_bytes);
         }
         return std::make_shared<const TemplateProgram>(version, biome, source.take(), registered->layout,
-                                                   std::move(catalog), std::move(rows));
+                                                   std::move(catalog), std::move(rows),
+                                                   std::shared_ptr<const jigsaw::Sites>{}, -1, StructureFloor{}, revision);
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());
     }
@@ -1380,14 +1479,14 @@ std::expected<gameplay::StructureProgram::Handle, std::string> flat_structure_pr
 
 std::expected<gameplay::StructureProgram::Handle, std::string> spatial_structure_program(
     const contracts::VersionBundle& version, std::uint64_t seed, const data::DataPacks& packs,
-    std::shared_ptr<const gameplay::Terrain> root, contracts::DimensionId level) try {
+    std::shared_ptr<const gameplay::Terrain> root, contracts::DimensionId level, GeneratorRevision revision) try {
     if (!version.rules || version.rules->id != contracts::portal_rules || !root || !root->matches(version, seed))
         return std::unexpected("invalid spatial structure source");
     const auto* sets = packs.resources("worldgen/structure_set");
     if (!sets || sets->empty()) return std::unexpected("spatial structures require an explicit set registry");
     auto sites = std::make_shared<const jigsaw::Sites>(std::move(root), level);
     const auto registered = compile_structure_registry(packs, seed, level, sites->palette(),
-        [&](int x, int y, int z) { return sites->biome(x, y, z); }, {}, {.seed = {}, .fixed_biome = sites->fixed()});
+        [sites](int x, int y, int z) { return sites->biome(x, y, z); }, {}, {.seed = {}, .fixed_biome = sites->fixed()});
     if (!registered) return std::unexpected(registered.error());
     auto catalog = jigsaw::resolve(version, packs, *registered, sites->palette(), std::nullopt);
     if (!catalog.scripts.empty() && !sites->terrain()->structure_survey())
@@ -1395,7 +1494,8 @@ std::expected<gameplay::StructureProgram::Handle, std::string> spatial_structure
     // Spatial columns with structure data retain their complete saved
     // records until the omission codec can bind both source identities.
     return std::make_shared<const TemplateProgram>(version, "minecraft:plains", protocol::Bytes{},
-        registered->layout, std::move(catalog), std::vector<gameplay::BlockState>{}, std::move(sites));
+        registered->layout, std::move(catalog), std::vector<gameplay::BlockState>{}, std::move(sites),
+        -1, StructureFloor{}, revision);
 } catch (const std::invalid_argument& e) {
     return std::unexpected(e.what());
 }
@@ -1403,7 +1503,7 @@ std::expected<gameplay::StructureProgram::Handle, std::string> spatial_structure
 std::expected<StructureStages, std::string> structure_stages(
     const contracts::VersionBundle& version, std::uint64_t seed, const data::DataPacks& packs,
     contracts::DimensionId level, gameplay::Terrain::Handle survey, contracts::WorldShape noise,
-    StructureFloor search, int reach) try {
+    StructureFloor search, int reach, GeneratorRevision revision, const BiomeMap& biomes) try {
     if (!version.rules || version.rules->id != contracts::portal_rules || !survey ||
         !contracts::valid_dimension(static_cast<std::uint8_t>(level)) || !survey->matches(version, seed) ||
         survey->has_dimensions() || !survey->structure_survey() || reach < 0 || reach > 32 ||
@@ -1413,7 +1513,7 @@ std::expected<StructureStages, std::string> structure_stages(
     if (!sets || sets->empty()) return std::unexpected("spatial structures require an explicit set registry");
     auto sites = std::make_shared<const jigsaw::Sites>(std::move(survey), level, true);
     const auto registered = compile_structure_registry(packs, seed, level, sites->palette(),
-        [&](int x, int y, int z) { return sites->biome(x, y, z); }, {}, {.seed = {}, .fixed_biome = sites->fixed()});
+        [sites](int x, int y, int z) { return sites->biome(x, y, z); }, {}, {.seed = {}, .fixed_biome = sites->fixed()});
     if (!registered) return std::unexpected(registered.error());
     auto catalog = jigsaw::resolve(version, packs, *registered, sites->palette(), std::nullopt, noise);
     std::array<bool, 11> steps{};
@@ -1426,9 +1526,11 @@ std::expected<StructureStages, std::string> structure_stages(
         steps.at(root.step()) = true;
         adapted |= root.margin() != 0;
     }
-    auto source = std::make_shared<const TemplateProgram>(version, "minecraft:plains", protocol::Bytes{},
+    auto program = std::make_shared<TemplateProgram>(version, "minecraft:plains", protocol::Bytes{},
         registered->layout, std::move(catalog), std::vector<gameplay::BlockState>{}, std::move(sites),
-        reach, std::move(search));
+        reach, std::move(search), revision);
+    program->bind_live(noise, biomes);
+    const std::shared_ptr<const TemplateProgram> source = std::move(program);
     StructureStages result{};
     result.index = source;
     if (adapted) result.relief = [source, bottom = noise.min_y](ChunkPos pos, std::span<double> density) {

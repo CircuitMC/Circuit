@@ -406,14 +406,16 @@ void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, 
     if (structures)
         for (const auto& [p, state] : structures->writes)
             lv.store.write(p, state, [this] { drop_cursor(); });
-    for (const auto& [at, state] : fluids) {
-        const auto delay = state.is(BlockType::water) ? 5u : dimension() == DimensionId::the_nether &&
+    for (const auto& [at, state, wait, of_block] : fluids) {
+        const auto delay = wait ? *wait : state.is(BlockType::water) ? 5u : dimension() == DimensionId::the_nether &&
                            bundle().rules->id == contracts::portal_rules ? 10u : 30u;
         const auto due = header.time + delay;
         if (lv.next_tick == UINT64_MAX || due < header.time) throw std::overflow_error("strict: exhausted terrain schedule");
-        const auto key = identities && bundle().rules->id == contracts::portal_rules ? gameplay::fluid_ticks::target(state) : 0;
-        lv.store.schedule(TickList::fluid, {at, state.type(), due, 0, lv.next_tick++, key});
-        lv.scheduled.emplace(TickList::fluid, at, state.type(), key);
+        const auto list = of_block ? TickList::block : TickList::fluid;
+        const auto key = of_block ? (state.is(BlockType::other) ? gameplay::registry_tick_target(state) : 0) :
+            identities && bundle().rules->id == contracts::portal_rules ? gameplay::fluid_ticks::target(state) : 0;
+        lv.store.schedule(list, {at, state.type(), due, 0, lv.next_tick++, key});
+        lv.scheduled.emplace(list, at, state.type(), key);
     }
     if (decorate && grove) {
         const auto base = chunk_origin(pos);

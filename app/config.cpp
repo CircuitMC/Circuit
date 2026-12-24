@@ -378,8 +378,8 @@ void Config::set(std::string_view key, const std::string& value) {
 // omitted and the saved name is the only description of the generator.
 bool Config::preset_source(std::string_view name) const {
     if (server::builtin_world_preset(name))
-        return use_v15 && packs.packs.empty() && !packs.vanilla_jar.empty() && !packs.biome_reports.empty() &&
-            (builtin_pack.empty() || server::world_experiment(builtin_pack));
+        return use_v15 && !packs.vanilla_jar.empty() && !packs.biome_reports.empty() &&
+            (builtin_pack.empty() || (packs.packs.empty() && server::world_experiment(builtin_pack)));
     return builtin_pack.empty() && server::density_preset_name(name) && !packs.packs.empty();
 }
 
@@ -426,7 +426,7 @@ const contracts::VersionBundle& Config::bundle() const {
     if (!density_preset.empty() &&
         (!preset_source(density_preset) || flat_type || explicit_floor || flat_features || !flat_layers.empty() || void_preset))
         throw std::invalid_argument(server::builtin_world_preset(density_preset)
-            ? "built-in noise presets require v15, vanilla-server-jar, biome-reports and no external packs or generator overrides"
+            ? "built-in noise presets require v15, vanilla-server-jar, biome-reports and no generator overrides"
             : "custom world presets require an external pack and no generator overrides");
     if (flat_features && (packs.packs.empty() || flat_layers.empty() || flat_layers.back().block != "minecraft:dirt" ||
                           void_preset || !builtin_pack.empty()))

@@ -101,6 +101,14 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
         throw std::invalid_argument("invalid session configuration");
     if (bundle.rules && bundle.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
         scores_.emplace(bundle.protocol, gameplay::Scoreboard::Image{});
+    if (config_.presentation_fault) {
+        const auto part = [this](const std::exception& e, std::string_view name) { return tolerate(e, name); };
+        wire_.tolerate(part);
+        view_.tolerate(part);
+        view_.recover([this](const std::exception& e, ConnId, const gameplay::Entity& body) {
+            return recover(e, std::format("the appearance of {}", gameplay::entity_kind_name(body.kind)));
+        });
+    }
     if (config_.motd && config_.chunk_projection == ChunkProjection::current)
         server_data_ = wire_.server_data(*config_.motd);
     const auto* game = config_.data ? config_.data->game.get() : nullptr;
@@ -854,7 +862,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             transports[effect.request.player].push_back(&effect);
     }
     std::vector<ConnId> lost, floating;
-    for (auto& [id, p] : players_) {
+    for (auto& [id, p] : players_) try {
         const auto inventory = engine.player(p.key());
         if (!inventory || !inventory->avatar) {
             lost.push_back(id);
@@ -1147,6 +1155,23 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         for (const auto& packet : c.avatar->respawn_data) out.send(id, packet);
         c.avatar->respawn_data.clear();
+    } catch (const std::exception& e) {
+        if (!recover(e, "the state of a player")) throw;
+        // An arrival cannot be repeated from the next state alone.
+        auto& c = clients_.at(id);
+        const auto now = engine.player(p.key());
+        const auto* before = c.avatar && c.avatar->previous ? &*c.avatar->previous : nullptr;
+        if (!now || !now->avatar || !before || c.first_vitals || c.transfer || p.dimension != now->avatar->dimension ||
+            before->living.dead != now->avatar->living.dead || before->awaiting_credits != now->avatar->awaiting_credits) {
+            lost.push_back(id);
+            continue;
+        }
+        c.avatar->previous = now->avatar;
+        c.avatar->events = {};
+        c.avatar->protection.clear();
+        stale(id);
+        if (const auto seen = followers_.find(id); seen != followers_.end())
+            for (const auto viewer : seen->second) stale(viewer);
     }
     // The sender can precede the victims in the player list. Wait for
     // every death announcement, then reply before publishing the drops.
@@ -1157,6 +1182,11 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         out.kick(id, "translate:multiplayer.disconnect.flying");
         leave(id, out);
     }
+    expel(lost, out);
+}
+
+// Players at a place that this server cannot show.
+void Sessions::expel(std::span<const ConnId> lost, net::Outbox& out) {
     for (auto id : lost) {
         out.kick(id, "Saved player unavailable in this world");
         leave(id, out);

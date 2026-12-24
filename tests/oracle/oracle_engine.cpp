@@ -36,7 +36,10 @@ public:
                                                   options.flat_layers, options.void_start_platform, options.flat_tree, options.overworld_spawn, options.overworld_spawn_angle, options.terrain,
                                                   options.native_plains_habitat, options.flat_biome, options.store_number,
                                                   options.structure_programs)),
-          after_(oracle_->dump()), before_(after_) { oracle_->interpreter(options.block_interpreter); }
+          after_(oracle_->dump()), before_(after_) {
+        oracle_->interpreter(options.block_interpreter);
+        oracle_->generator(options.generator);
+    }
 
     runtime::CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands) override {
         return oracle_->apply_command_prefix(commands);

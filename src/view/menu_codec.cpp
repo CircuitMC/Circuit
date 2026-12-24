@@ -22,16 +22,21 @@ void Wire::slot(Writer& w, const WireStack& s) const {
     w.varint(s.item);
     // Ordinary stacks have no raw damage entry and need no registry lookup.
     const auto extra = std::ranges::any_of(s.components.added(), [](const auto& part) { return part.type == 3; });
-    if (!extra) {
+    const bool foreign = !s.components.empty() && s.components.protocol() != protocol_;
+    if (!extra && !foreign) {
         components_->write(w, s.damage > 0 ? std::optional(s.damage) : std::nullopt, s.components);
         return;
     }
     const auto* tables = protocol::ContentTables::for_protocol(protocol_);
     const auto name = tables ? tables->item_name(s.item) : std::nullopt;
     const auto mapped = name ? gameplay::items::by_name(*name) : std::nullopt;
-    if (!mapped || s.components.protocol() != protocol_ || !std::in_range<std::uint16_t>(s.damage) ||
-        !gameplay::items::valid_damage({*mapped, 1, static_cast<std::uint16_t>(s.damage), s.components}))
-        throw std::invalid_argument("inconsistent raw item damage");
+    if (foreign || !mapped || !std::in_range<std::uint16_t>(s.damage) ||
+        !gameplay::items::valid_damage({*mapped, 1, static_cast<std::uint16_t>(s.damage), s.components})) {
+        const std::invalid_argument error(foreign ? "item components of another release" : "inconsistent raw item damage");
+        if (!tolerance_ || !tolerance_(error, name.value_or("an unknown item"))) throw error;
+        components_->write(w, std::nullopt, {});
+        return;
+    }
     // The patch already contains the one original damage value.
     components_->write(w, std::nullopt, s.components);
 }
