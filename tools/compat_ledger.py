@@ -280,7 +280,10 @@ def machine_sources(schemas):
     if not base:
         return []
     found = [(base, "")] + [(f"{base}-{e}", f"@{e}") for e in EXPERIMENTS]
-    return [(d, s) for d, s in found if os.path.isdir(os.path.join(ROOT, d))]
+    missing = [d for d, _ in found if not os.path.isdir(os.path.join(ROOT, d))]
+    if missing:
+        raise SystemExit("machine traces are missing: " + ", ".join(missing))
+    return found
 
 
 def trace_location(schemas, case):
