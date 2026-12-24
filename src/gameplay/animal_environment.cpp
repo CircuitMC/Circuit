@@ -7,6 +7,7 @@
 #include <bit>
 #include "creature_sweep.hpp"
 #include "internal.hpp"
+#include "leash.hpp"
 #include "precipitation.hpp"
 #include <circuit/contracts/cauldron_contact.hpp>
 #include <circuit/gameplay/block_registry.hpp>
@@ -498,6 +499,8 @@ void convert_pig(RuleContext& ctx, const Entity& old) {
     LevelRandom child(own_random(old).next_long());
     keep_random(body, child);
 
+    leads::carry(old, body);
+    leads::let_go(ctx, old);
     // Reserve and prepare before removing the pig. Spawning may
     // invalidate every reference into the old entity table.
     if (animal.pig.read().rider != contracts::PlayerKey{}) mounts::release(ctx, *ctx.entity(old_id));

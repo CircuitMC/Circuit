@@ -759,7 +759,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                                                                     data("a gateway", [&] { return server::gateway_data(*g, wire_.protocol()); }))));
             } else if (!cage) out.send(ids, beacon(change.pos, (*entity)->levels));
             else if (const auto& profile = (*entity)->spawner)
-                out.send(ids, out.share(wire_.block_entity_data(wire_pos(change.pos), 9, data("a spawner", [&] { return spawner_data(*profile); }))));
+                out.send(ids, out.share(wire_.block_entity_data(wire_pos(change.pos), 9, data("a spawner", [&] { return spawner_data(*profile, (*entity)->plan); }))));
         }
         return;
     }

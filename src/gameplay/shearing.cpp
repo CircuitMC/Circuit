@@ -23,13 +23,13 @@ std::optional<Shearing> plan_shearing(RuleContext& ctx, const Entity& e, const I
     const bool snow = e.kind == EntityKind::snow_golem;
     if (bogged) {
         if (!animal::melee_candidate(e, ctx.bundle(), ctx.dimension()) || e.skeleton().sheared ||
-            !ctx.world().contains_position_y(e.position.y + entity_descriptor(e.kind)->height)) return {};
+            !entity_level(ctx, e.position.y + entity_descriptor(e.kind)->height)) return {};
     } else if (snow) {
         if (!animal::melee_candidate(e, ctx.bundle(), ctx.dimension()) ||
             !std::get<contracts::SnowGolemData>(e.mob().equipped().profile.data).pumpkin ||
-            !ctx.world().contains_position_y(e.position.y + entity_descriptor(e.kind)->height)) return {};
+            !entity_level(ctx, e.position.y + entity_descriptor(e.kind)->height)) return {};
     } else if (e.kind != EntityKind::sheep || !can_contact_animal(e, ctx.bundle().rules->id, ctx.dimension()) ||
-               e.animal().timers.age < 0 || e.animal().sheared || !ctx.world().contains_position_y(e.position.y + 1.0)) {
+               e.animal().timers.age < 0 || e.animal().sheared || !entity_level(ctx, e.position.y + 1.0)) {
         return {};
     }
     // A missing counter or an unbreakable marker prevents wear, not use.

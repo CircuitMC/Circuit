@@ -1322,9 +1322,10 @@ std::expected<void, std::string> check_level_experiment(
 }
 
 // The disk format includes both the selected entity and the weighted
-// alternatives. This profile only represents the same single entry in
-// both places. It does not adopt a payload with extra spawn behavior.
-Tag spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, const contracts::VersionBundle& bundle) {
+// alternatives. A cage without a plan has the same single entry in both
+// places. A payload with data that no candidate keeps is refused.
+Tag spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, const contracts::cage_plan::Record& plan,
+                const contracts::VersionBundle& bundle) {
     auto subject = Tag::compound();
     subject.set("id", Tag::string(std::string(gameplay::entity_kind_name(gameplay::spawner_kind(cage).value()))));
     auto data = Tag::compound();
@@ -1348,19 +1349,25 @@ Tag spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, const contr
     tag.set("MaxNearbyEntities", Tag::short_(cage.nearby));
     tag.set("RequiredPlayerRange", Tag::short_(cage.activation_range));
     tag.set("SpawnRange", Tag::short_(cage.spawn_range));
-    tag.set("SpawnData", std::move(data));
+    if (plan) {
+        data = spawner_candidate(plan->current);
+        options = Tag::list(TagType::compound);
+        for (const auto& row : plan->potentials) {
+            auto entry = Tag::compound();
+            entry.set("data", spawner_candidate(row.data));
+            entry.set("weight", Tag::int_(static_cast<std::int32_t>(row.weight)));
+            options.push(std::move(entry));
+        }
+    }
+    if (!plan || plan->drawn()) tag.set("SpawnData", std::move(data));
     tag.set("SpawnPotentials", std::move(options));
     return tag;
 }
 
-std::optional<contracts::PassiveSpawner> read_spawner(const Tag& be, BlockPos pos,
+std::optional<contracts::PassiveSpawner> read_spawner(const Tag& be, BlockPos pos, contracts::cage_plan::Record& plan,
                                                       const contracts::VersionBundle& bundle, bool mobs) {
-    const auto* spawn = child(be, "SpawnData", TagType::compound);
-    const auto* subject = spawn ? child(*spawn, "entity", TagType::compound) : nullptr;
-    if (!subject) return {};
-    const auto id = text(*subject, "id");
     contracts::PassiveSpawner cage;
-    if (!id || !gameplay::set_spawner_target(cage, *id) || (cage.extended() && !mobs)) return {};
+    if (!read_spawner_plan(be, cage, plan) || ((cage.extended() || plan) && !mobs)) return {};
     const auto field = [&](std::string_view key, std::int16_t& value) {
         const auto* tag = child(be, key, TagType::short_);
         if (!tag) return false;
@@ -1371,7 +1378,7 @@ std::optional<contracts::PassiveSpawner> read_spawner(const Tag& be, BlockPos po
         !field("MaxSpawnDelay", cage.max_delay) || !field("SpawnCount", cage.count) ||
         !field("MaxNearbyEntities", cage.nearby) || !field("RequiredPlayerRange", cage.activation_range) ||
         !field("SpawnRange", cage.spawn_range) || !cage.valid()) return {};
-    if (nbt::canonical(be) != nbt::canonical(spawner_tag(pos, cage, bundle))) return {};
+    if (nbt::canonical(be) != nbt::canonical(spawner_tag(pos, cage, plan, bundle))) return {};
     return cage;
 }
 
@@ -2578,8 +2585,9 @@ private:
             if (!block || !gameplay::is_passive_spawner(*block))
                 return std::unexpected(where + ": configured spawner without a spawner block");
             out.kind = BlockType::other;
-            out.spawner = read_spawner(be, pos, bundle_, options_.read_mob_spawners);
-            if (!out.spawner) return std::unexpected(where + ": unsupported, incomplete or invalid configured spawner");
+            out.spawner = read_spawner(be, pos, out.plan, bundle_, options_.read_mob_spawners);
+            if (!out.spawner || !out.valid_spawner() || !out.bound_protocol(bundle_.protocol))
+                return std::unexpected(where + ": unsupported, incomplete or invalid configured spawner");
             if (!block_entities_.emplace(pos, std::move(out)).second)
                 return std::unexpected(where + ": duplicate spawner");
             ++report().block_entities;
@@ -4451,6 +4459,8 @@ private:
             report_.notes.emplace_back("The wandering trader minute restarts when the level is loaded.");
         if (world_.insomnia_delay && &state_ == &world_.level(contracts::DimensionId::overworld))
             report_.notes.push_back("Anvil restarts the insomnia countdown");
+        if (world_.siege != gameplay::SiegeState{} && &state_ == &world_.level(contracts::DimensionId::overworld))
+            report_.notes.push_back("Anvil forgets a zombie siege");
         if (world_.patrol_delay && &state_ == &world_.level(contracts::DimensionId::overworld))
             report_.notes.push_back("Anvil restarts the patrol countdown");
         if (cold_eyes) report_.notes.push_back(
@@ -4872,7 +4882,7 @@ private:
         return list;
     }
     Tag block_entity_tag(BlockPos pos, const BlockEntity& be) {
-        if (be.spawner) return spawner_tag(pos, *be.spawner, bundle_);
+        if (be.spawner) return spawner_tag(pos, *be.spawner, be.plan, bundle_);
         const auto items = [&](const auto& slots) { return inventory_items(slots); };
         if (be.program) {
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_program() ||
