@@ -2564,6 +2564,7 @@ std::uint64_t digest(const WorldDump& d) {
             if (e.in_transit()) {
                 h.add(UINT64_MAX); h.add(0x47415454); h.add(e.gateway_wait);
                 if (e.gateway_cell) h.add(*e.gateway_cell);
+                if (e.contact_kind != PortalContactKind::unrecorded) h.add(std::to_underlying(e.contact_kind));
             }
             if (fields.cart_input) {
                 h.add(0x436172744b657973ULL); h.add(fields.cart_input);
@@ -5769,7 +5770,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     case EntityKind::ender_pearl:
     case EntityKind::experience_bottle: {
         const bool pearl = e.kind == EntityKind::ender_pearl;
-        if (pearl && e.ender_pearl().ticket_delay > EnderPearlPayload::renew_after)
+        if (pearl && e.ender_pearl().ticket_delay > EnderPearlPayload::renew_after_entry)
             return "player pearl ticket";
         const auto& shot = pearl ? e.ender_pearl().thrown : e.experience_bottle().thrown;
         if (!shot || !shot->valid_origin() || (pearl && shot->ownerless && e.ender_pearl().ticket_delay) ||

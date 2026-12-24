@@ -345,6 +345,9 @@ inline constexpr std::int32_t orb_despawn_age = 6000;
 
 // A block can constrain the next displacement even when it has
 // already been removed. Reloading a release region clears this state.
+// The portal a body touched last. It leaves by that one, whatever block has
+// taken its place since. `unrecorded` is that of an older checkpoint.
+enum class PortalContactKind : std::uint8_t { unrecorded, nether, end, gateway };
 enum class CreatureDrag : std::uint8_t { none, sweet_berry_bush, powder_snow, cobweb };
 
 struct CreatureContact {
@@ -396,8 +399,10 @@ struct EntityHeader {
     // the following turn. Items already carry their own portal timer.
     std::optional<BlockPos> gateway_cell{};
     std::uint16_t gateway_wait{};
+    PortalContactKind contact_kind{};
     [[nodiscard]] bool in_transit() const noexcept { return gateway_cell.has_value() || gateway_wait; }
     [[nodiscard]] bool valid_transit() const noexcept {
+        if (contact_kind > PortalContactKind::gateway || (contact_kind != PortalContactKind::unrecorded && !gateway_cell)) return false;
         if (gateway_cell) return !gateway_wait && contracts::within_border(*gateway_cell) &&
             gateway_cell->y >= -4096 && gateway_cell->y < 4096;
         return gateway_wait <= 300 && (!gateway_wait || kind != EntityKind::item);
@@ -693,6 +698,8 @@ struct EnderPearlPayload {
     bool in_water{};
     // Turns until renewal in this chunk. Zero requests a new ticket.
     static constexpr std::uint8_t renew_after = 39;
+    // The first renewal after the flight entered another column.
+    static constexpr std::uint8_t renew_after_entry = 40;
     std::uint8_t ticket_delay{};
     bool operator==(const EnderPearlPayload&) const = default;
 };

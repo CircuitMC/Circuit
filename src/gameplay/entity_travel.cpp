@@ -74,6 +74,12 @@ bool leaves_at_once(EntityKind kind) noexcept {
 
 Route route(RuleContext& ctx, const Entity& e) {
     if (!e.gateway_cell) return Route::none;
+    switch (e.contact_kind) {
+    case PortalContactKind::nether: return ctx.dimension() == DimensionId::the_end ? Route::none : Route::nether;
+    case PortalContactKind::end: return ctx.dimension() == DimensionId::the_nether ? Route::none : Route::end;
+    case PortalContactKind::gateway: return Route::none; // It stays in its level (gates::visit).
+    case PortalContactKind::unrecorded: break;
+    }
     const auto cell = ctx.block(*e.gateway_cell);
     if (gateway::block(cell)) return Route::none; // It stays in its level (gates::visit).
     if (cell == end_portal_block()) return ctx.dimension() == DimensionId::the_nether ? Route::none : Route::end;
@@ -105,7 +111,11 @@ void close_turn(RuleContext& ctx, EntityId id, contracts::Vec3 start) {
         if (const auto contact = touched(ctx, *e, start, e->position, at_once)) {
             auto& live = *ctx.entity(id);
             if (live.gateway_wait) live.gateway_wait = cooldown(live.kind);
-            else live.gateway_cell = contact->cell;
+            else {
+                live.gateway_cell = contact->cell;
+                live.contact_kind = contact->gateway ? PortalContactKind::gateway :
+                                    contact->nether ? PortalContactKind::nether : PortalContactKind::end;
+            }
             if (contact->gateway && live.gateway_cell) {
                 gates::visit(ctx, id);
                 // An arrow and a trident finish their turn on the other side.
@@ -233,6 +243,7 @@ void forget_way(Entity& e) {
 
 void enter_level(Entity& e, DimensionId to) {
     e.gateway_cell.reset();
+    e.contact_kind = {};
     // The levels that run later give it a second turn in this tick.
     if (to != DimensionId::overworld && leaves_at_once(e.kind) && e.last_tick) --e.last_tick;
     if (!animal_species(e.kind)) return;
