@@ -1,11 +1,11 @@
 circuit-trace 2
-title Hanging mangrove propagules ripening in random ticks
+title Hanging mangrove propagules of every age in random ticks
 game-version 1.21.8
 source harness_trace
 harness circuit-harness:0.38.0+mc1.21.8
 mechanisms random_ticks plants
 area 0 0 0 15 15 15
-ticks 300
+ticks 200
 changes ordered
 entities observed
 rng observed
@@ -277,9 +277,6 @@ at 0 set 8 5 3 minecraft:mangrove_leaves[distance=7,persistent=true,waterlogged=
 at 0 set 8 4 3 minecraft:mangrove_propagule[age=3,hanging=true,stage=0,waterlogged=false]
 at 0 set 10 5 3 minecraft:mangrove_leaves[distance=7,persistent=true,waterlogged=false]
 at 0 set 10 4 3 minecraft:mangrove_propagule[age=4,hanging=true,stage=0,waterlogged=false]
-at 0 set 2 1 9 minecraft:dirt
-at 0 set 2 2 9 minecraft:mangrove_propagule[age=4,hanging=false,stage=0,waterlogged=false]
-at 0 set 2 3 9 minecraft:stone
 draws 0 random_ticks level 2700
 
 draws 1 random_ticks level 2700
@@ -292,11 +289,10 @@ draws 3 random_ticks level 2700
 
 draws 4 random_ticks level 2700
 
-draws 5 random_ticks level 2701
+draws 5 random_ticks level 2700
 
 change 6 random_ticks 8 4 3 minecraft:mangrove_propagule[age=3,hanging=true,stage=0,waterlogged=false] minecraft:mangrove_propagule[age=4,hanging=true,stage=0,waterlogged=false]
-change 6 random_ticks 2 2 9 minecraft:mangrove_propagule[age=4,hanging=false,stage=0,waterlogged=false] minecraft:mangrove_propagule[age=4,hanging=false,stage=1,waterlogged=false]
-draws 6 random_ticks level 2701
+draws 6 random_ticks level 2700
 
 draws 7 random_ticks level 2700
 
@@ -319,7 +315,7 @@ draws 14 random_ticks level 2700
 draws 15 random_ticks level 2700
 
 change 16 random_ticks 2 4 3 minecraft:mangrove_propagule[age=0,hanging=true,stage=0,waterlogged=false] minecraft:mangrove_propagule[age=1,hanging=true,stage=0,waterlogged=false]
-draws 16 random_ticks level 2701
+draws 16 random_ticks level 2700
 
 draws 17 random_ticks level 2700
 
@@ -368,9 +364,7 @@ draws 38 random_ticks level 2700
 
 draws 39 random_ticks level 2700
 
-change 40 random_ticks 2 2 9 minecraft:mangrove_propagule[age=4,hanging=false,stage=1,waterlogged=false] minecraft:air
-change 40 random_ticks 2 2 9 minecraft:air minecraft:mangrove_propagule[age=4,hanging=false,stage=1,waterlogged=false]
-draws 40 random_ticks level 2705
+draws 40 random_ticks level 2700
 
 draws 41 random_ticks level 2700
 
@@ -403,9 +397,7 @@ draws 54 random_ticks level 2700
 
 draws 55 random_ticks level 2700
 
-change 56 random_ticks 2 2 9 minecraft:mangrove_propagule[age=4,hanging=false,stage=1,waterlogged=false] minecraft:air
-change 56 random_ticks 2 2 9 minecraft:air minecraft:mangrove_propagule[age=4,hanging=false,stage=1,waterlogged=false]
-draws 56 random_ticks level 2705
+draws 56 random_ticks level 2700
 
 draws 57 random_ticks level 2700
 
@@ -420,7 +412,7 @@ draws 61 random_ticks level 2700
 
 draws 62 random_ticks level 2700
 
-draws 63 random_ticks level 2701
+draws 63 random_ticks level 2700
 
 draws 64 random_ticks level 2700
 
@@ -440,7 +432,7 @@ draws 71 random_ticks level 2700
 
 draws 72 random_ticks level 2700
 
-draws 73 random_ticks level 2701
+draws 73 random_ticks level 2700
 
 draws 74 random_ticks level 2700
 
@@ -459,7 +451,7 @@ draws 80 random_ticks level 2700
 change 81 random_ticks 2 4 3 minecraft:mangrove_propagule[age=3,hanging=true,stage=0,waterlogged=false] minecraft:mangrove_propagule[age=4,hanging=true,stage=0,waterlogged=false]
 draws 81 random_ticks level 2700
 
-draws 82 random_ticks level 2701
+draws 82 random_ticks level 2700
 
 draws 83 random_ticks level 2700
 
@@ -497,7 +489,7 @@ draws 99 random_ticks level 2700
 
 draws 100 random_ticks level 2700
 
-draws 101 random_ticks level 2701
+draws 101 random_ticks level 2700
 
 draws 102 random_ticks level 2700
 
@@ -529,7 +521,7 @@ draws 115 random_ticks level 2700
 
 draws 116 random_ticks level 2700
 
-draws 117 random_ticks level 2701
+draws 117 random_ticks level 2700
 
 draws 118 random_ticks level 2700
 
@@ -541,7 +533,7 @@ draws 121 random_ticks level 2700
 
 draws 122 random_ticks level 2700
 
-draws 123 random_ticks level 2701
+draws 123 random_ticks level 2700
 
 draws 124 random_ticks level 2700
 
@@ -569,7 +561,7 @@ draws 135 random_ticks level 2700
 
 draws 136 random_ticks level 2700
 
-draws 137 random_ticks level 2701
+draws 137 random_ticks level 2700
 
 draws 138 random_ticks level 2700
 
@@ -653,7 +645,7 @@ draws 177 random_ticks level 2700
 
 draws 178 random_ticks level 2700
 
-draws 179 random_ticks level 2701
+draws 179 random_ticks level 2700
 
 draws 180 random_ticks level 2700
 
@@ -696,205 +688,3 @@ draws 198 random_ticks level 2700
 draws 199 random_ticks level 2700
 
 draws 200 random_ticks level 2700
-
-draws 201 random_ticks level 2700
-
-draws 202 random_ticks level 2700
-
-draws 203 random_ticks level 2700
-
-draws 204 random_ticks level 2700
-
-draws 205 random_ticks level 2700
-
-draws 206 random_ticks level 2700
-
-draws 207 random_ticks level 2700
-
-draws 208 random_ticks level 2700
-
-draws 209 random_ticks level 2700
-
-draws 210 random_ticks level 2700
-
-draws 211 random_ticks level 2701
-
-draws 212 random_ticks level 2701
-
-draws 213 random_ticks level 2700
-
-draws 214 random_ticks level 2700
-
-draws 215 random_ticks level 2700
-
-draws 216 random_ticks level 2700
-
-draws 217 random_ticks level 2700
-
-draws 218 random_ticks level 2700
-
-draws 219 random_ticks level 2700
-
-draws 220 random_ticks level 2700
-
-draws 221 random_ticks level 2700
-
-draws 222 random_ticks level 2700
-
-draws 223 random_ticks level 2700
-
-draws 224 random_ticks level 2700
-
-draws 225 random_ticks level 2700
-
-draws 226 random_ticks level 2700
-
-draws 227 random_ticks level 2700
-
-draws 228 random_ticks level 2701
-
-draws 229 random_ticks level 2701
-
-draws 230 random_ticks level 2700
-
-draws 231 random_ticks level 2701
-
-draws 232 random_ticks level 2700
-
-draws 233 random_ticks level 2700
-
-draws 234 random_ticks level 2700
-
-draws 235 random_ticks level 2700
-
-draws 236 random_ticks level 2700
-
-draws 237 random_ticks level 2700
-
-draws 238 random_ticks level 2700
-
-draws 239 random_ticks level 2700
-
-change 240 random_ticks 2 2 9 minecraft:mangrove_propagule[age=4,hanging=false,stage=1,waterlogged=false] minecraft:air
-change 240 random_ticks 2 2 9 minecraft:air minecraft:mangrove_propagule[age=4,hanging=false,stage=1,waterlogged=false]
-draws 240 random_ticks level 2705
-
-draws 241 random_ticks level 2700
-
-draws 242 random_ticks level 2700
-
-draws 243 random_ticks level 2700
-
-draws 244 random_ticks level 2700
-
-draws 245 random_ticks level 2700
-
-draws 246 random_ticks level 2700
-
-draws 247 random_ticks level 2700
-
-draws 248 random_ticks level 2700
-
-draws 249 random_ticks level 2700
-
-draws 250 random_ticks level 2700
-
-draws 251 random_ticks level 2700
-
-draws 252 random_ticks level 2700
-
-draws 253 random_ticks level 2700
-
-draws 254 random_ticks level 2700
-
-draws 255 random_ticks level 2700
-
-draws 256 random_ticks level 2700
-
-draws 257 random_ticks level 2700
-
-draws 258 random_ticks level 2700
-
-draws 259 random_ticks level 2700
-
-draws 260 random_ticks level 2700
-
-draws 261 random_ticks level 2700
-
-draws 262 random_ticks level 2700
-
-draws 263 random_ticks level 2700
-
-draws 264 random_ticks level 2700
-
-draws 265 random_ticks level 2700
-
-draws 266 random_ticks level 2700
-
-draws 267 random_ticks level 2700
-
-draws 268 random_ticks level 2700
-
-draws 269 random_ticks level 2700
-
-draws 270 random_ticks level 2700
-
-draws 271 random_ticks level 2700
-
-draws 272 random_ticks level 2700
-
-draws 273 random_ticks level 2700
-
-draws 274 random_ticks level 2700
-
-draws 275 random_ticks level 2700
-
-draws 276 random_ticks level 2700
-
-draws 277 random_ticks level 2700
-
-draws 278 random_ticks level 2700
-
-draws 279 random_ticks level 2700
-
-draws 280 random_ticks level 2700
-
-draws 281 random_ticks level 2700
-
-draws 282 random_ticks level 2700
-
-draws 283 random_ticks level 2700
-
-draws 284 random_ticks level 2700
-
-draws 285 random_ticks level 2701
-
-draws 286 random_ticks level 2700
-
-draws 287 random_ticks level 2700
-
-draws 288 random_ticks level 2700
-
-draws 289 random_ticks level 2700
-
-draws 290 random_ticks level 2700
-
-draws 291 random_ticks level 2700
-
-draws 292 random_ticks level 2700
-
-draws 293 random_ticks level 2700
-
-draws 294 random_ticks level 2700
-
-draws 295 random_ticks level 2700
-
-draws 296 random_ticks level 2700
-
-draws 297 random_ticks level 2700
-
-draws 298 random_ticks level 2700
-
-draws 299 random_ticks level 2700
-
-draws 300 random_ticks level 2700

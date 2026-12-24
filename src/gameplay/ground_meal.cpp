@@ -17,8 +17,8 @@
 //   biome's flower features, from 1.21.5 by nextInt(their number), which the
 //   data packs' state provider makes (meal_in_*). Without any, nothing grows.
 // - Under water a step must end outside a full block. Water over a sturdy top
-//   takes sea grass; sea grass there grows tall at nextInt(10) == 0, into
-//   water above it.
+//   takes sea grass; sea grass there with water above it grows tall at
+//   nextInt(10) == 0, and draws nothing without that water.
 // - In a warm ocean each try draws nextInt(4) at its end, and on 0 takes an
 //   entry of the block tag underwater_bonemeals in place of sea grass
 //   (meal_warm_ocean): a coral or a coral fan in water over a sturdy top; a wall
@@ -136,13 +136,12 @@ bool water_bone_meal(RuleContext& ctx, BlockPos pos) {
         std::optional<BlockState> plant = named(ctx, "seagrass");
         if (ctx.biome_at(*cell) == "minecraft:warm_ocean" && ctx.random_int(4) == 0) plant = coral(ctx, *cell);
         if (!plant) continue;
-        if (name_of(*plant).ends_with("_wall_fan")) {
-            if (water_source(there)) set_block_quiet(ctx, *cell, *plant);
-            continue;
-        }
-        if (!sea_ground(at(ctx, cell->relative(Direction::down)))) continue;
+        // A wall fan has its wall already; the others need the ground.
+        if (!plant->is(BlockType::coral_wall_fan) && !sea_ground(at(ctx, cell->relative(Direction::down)))) continue;
         if (water_source(there)) set_block_quiet(ctx, *cell, *plant);
-        else if (name_of(there) == "seagrass" && ctx.random_int(10) == 0) (void)bone_meal(ctx, *cell, there);
+        // Only sea grass with water above it draws (meal_water_dispensers).
+        else if (name_of(there) == "seagrass" && water_source(at(ctx, cell->relative(Direction::up))) && ctx.random_int(10) == 0)
+            (void)bone_meal(ctx, *cell, there);
     }
     return true;
 }

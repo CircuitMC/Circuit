@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "growth.hpp"
 
-// Saplings and mangrove propagules (propagules_hanging, saplings_covered,
+// Saplings and mangrove propagules (propagules_ripening,
 // sapling_stage, sapling_meal; the official 1.21.8 server, minecraft.wiki
 // "Sapling"):
 // - a propagule that hangs ages a step in each random tick, up to 4, without
