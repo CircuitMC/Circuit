@@ -169,7 +169,7 @@ ItemStack Sessions::entity_pick(const Player& p, std::int32_t number, const runt
 
 void Sessions::take_pick(Player& p, ItemStack wanted, const runtime::Engine& engine, net::Outbox& out) {
     const auto inventory = command_inventory(p, engine);
-    if (!inventory || !commands_.can_admit(3)) return;
+    if (!inventory || !commands_.can_admit(2)) return;
     const auto& slots = inventory->slots;
     const auto same = [&](const ItemStack& stack) {
         return !stack.empty() && stack.item == wanted.item && stack.damage == wanted.damage &&
@@ -189,7 +189,8 @@ void Sessions::take_pick(Player& p, ItemStack wanted, const runtime::Engine& eng
         if (same(slots[i])) source = i;
 
     auto held = p.held;
-    std::vector<std::pair<std::uint8_t, ItemStack>> changes;
+    PlayerPick swap;
+    swap.player = p.key();
     if (source && *source >= hotbar_first) held = static_cast<std::uint8_t>(*source - hotbar_first);
     else if (source || p.profile.game_mode == 1) {
         const auto first = [&](auto&& fits) -> std::optional<std::uint8_t> {
@@ -203,17 +204,16 @@ void Sessions::take_pick(Player& p, ItemStack wanted, const runtime::Engine& eng
         else if (const auto plain = first([&](const ItemStack& stack) { return !enchanted(stack); })) held = *plain;
         const auto slot = static_cast<std::uint8_t>(hotbar_first + held);
         const auto& old = slots[slot];
+        swap.hotbar = held;
+        swap.old = old;
         if (source) {
-            changes.emplace_back(slot, slots[*source]);
-            changes.emplace_back(*source, old);
+            swap.source = *source;
+            swap.stack = slots[*source];
         } else {
-            changes.emplace_back(slot, std::move(wanted));
+            swap.stack = std::move(wanted);
             // Without an empty slot the old stack is lost.
-            for (std::uint8_t i = 9; !old.empty() && i < hotbar_first; ++i)
-                if (slots[i].empty()) {
-                    changes.emplace_back(i, old);
-                    break;
-                }
+            for (std::uint8_t i = 9; !old.empty() && swap.spare == swap.none && i < hotbar_first; ++i)
+                if (slots[i].empty()) swap.spare = i;
         }
     }
     if (held != p.held) {
@@ -226,14 +226,17 @@ void Sessions::take_pick(Player& p, ItemStack wanted, const runtime::Engine& eng
     }
     // The answer names the slot even when nothing was found.
     out.send(p.id, wire_.set_held_slot(held));
+    if (swap.stack.empty()) return;
+    const auto admission = commands_.next_admission();
+    const auto hand = static_cast<std::uint8_t>(hotbar_first + swap.hotbar);
+    const auto other = swap.source != swap.none ? swap.source : swap.spare;
+    admit(swap, {p.id});
+    if (!config_.tool_seed) return;
     auto& client = clients_.at(p.id);
-    for (auto& [slot, stack] : changes) {
-        const auto admission = commands_.next_admission();
-        admit(SetPlayerSlot{p.key(), slot, stack}, {p.id});
-        if (!config_.tool_seed) continue;
-        client.hands(admission).slots[slot] = std::move(stack);
-        if (slot >= hotbar_first) client.pending_wear.slots[slot - hotbar_first] = {};
-    }
+    auto& projected = client.hands(admission).slots;
+    projected[hand] = std::move(swap.stack);
+    if (other != swap.none) projected[other] = std::move(swap.old);
+    client.pending_wear.slots[hand - hotbar_first] = {};
 }
 
 void Sessions::pick(Player& p, const server::intent::Pick& target, const runtime::Engine& engine, net::Outbox& out) {
