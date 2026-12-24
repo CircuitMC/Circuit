@@ -193,7 +193,7 @@
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:trident",name:{translate:"entity.minecraft.trident"},uuid:U},insertion:U,translate:"entity.minecraft.trident"},{extra:[{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"1"},{"":","},{"":" "},{color:"gold",text:"2"},{"":","},{"":" "},{color:"gold",text:"3"},{"":","},{"":" "},{color:"gold",text:"4"},{"":"]"}],text:""}]}
 - data get entity @e[tag=o01b,limit=1] pickup
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:trident",name:{translate:"entity.minecraft.trident"},uuid:U},insertion:U,translate:"entity.minecraft.trident"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-> summon trident 3 -40 8 {Tags:["o10b"],Owner:[I;-1909943975,540293654,-1766219866,931433275],pickup:0b}
+- summon trident 3 -40 8 {Tags:["o10b"],Owner:[I;-1909943975,540293654,-1766219866,931433275],pickup:0b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:trident",name:{translate:"entity.minecraft.trident"},uuid:U},insertion:U,translate:"entity.minecraft.trident"}]}
 - data get entity @e[tag=o10b,limit=1] Owner
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:trident",name:{translate:"entity.minecraft.trident"},uuid:U},insertion:U,translate:"entity.minecraft.trident"},{extra:[{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"-1909943975"},{"":","},{"":" "},{color:"gold",text:"540293654"},{"":","},{"":" "},{color:"gold",text:"-1766219866"},{"":","},{"":" "},{color:"gold",text:"931433275"},{"":"]"}],text:""}]}
@@ -217,25 +217,25 @@
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"1"},{"":","},{"":" "},{color:"gold",text:"2"},{"":","},{"":" "},{color:"gold",text:"3"},{"":","},{"":" "},{color:"gold",text:"4"},{"":"]"}],text:""}]}
 - data get entity @e[tag=o21b,limit=1] pickup
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-> summon arrow 3 -40 8 {Tags:["o30b"],Owner:[I;-1909943975,540293654,-1766219866,931433275],pickup:0b}
+- summon arrow 3 -40 8 {Tags:["o30b"],Owner:[I;-1909943975,540293654,-1766219866,931433275],pickup:0b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"}]}
 - data get entity @e[tag=o30b,limit=1] Owner
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"-1909943975"},{"":","},{"":" "},{color:"gold",text:"540293654"},{"":","},{"":" "},{color:"gold",text:"-1766219866"},{"":","},{"":" "},{color:"gold",text:"931433275"},{"":"]"}],text:""}]}
 - data get entity @e[tag=o30b,limit=1] pickup
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{color:"gold",text:"0"},{color:"red",text:"b"}],text:""}]}
-> summon arrow 3 -40 8 {Tags:["o31b"],Owner:[I;-1909943975,540293654,-1766219866,931433275],pickup:1b}
+- summon arrow 3 -40 8 {Tags:["o31b"],Owner:[I;-1909943975,540293654,-1766219866,931433275],pickup:1b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"}]}
 - data get entity @e[tag=o31b,limit=1] Owner
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"-1909943975"},{"":","},{"":" "},{color:"gold",text:"540293654"},{"":","},{"":" "},{color:"gold",text:"-1766219866"},{"":","},{"":" "},{color:"gold",text:"931433275"},{"":"]"}],text:""}]}
 - data get entity @e[tag=o31b,limit=1] pickup
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-> summon snowball 3 -40 8 {Tags:["o40b"],Owner:[I;-1909943975,540293654,-1766219866,931433275],pickup:0b}
+- summon snowball 3 -40 8 {Tags:["o40b"],Owner:[I;-1909943975,540293654,-1766219866,931433275],pickup:0b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:{translate:"entity.minecraft.snowball"},uuid:U},insertion:U,translate:"entity.minecraft.snowball"}]}
 - data get entity @e[tag=o40b,limit=1] Owner
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:{translate:"entity.minecraft.snowball"},uuid:U},insertion:U,translate:"entity.minecraft.snowball"},{extra:[{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"-1909943975"},{"":","},{"":" "},{color:"gold",text:"540293654"},{"":","},{"":" "},{color:"gold",text:"-1766219866"},{"":","},{"":" "},{color:"gold",text:"931433275"},{"":"]"}],text:""}]}
 - data get entity @e[tag=o40b,limit=1] pickup
 < {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["pickup"]}],text:""}
-> summon snowball 3 -40 8 {Tags:["o41b"],Owner:[I;-1909943975,540293654,-1766219866,931433275],pickup:1b}
+- summon snowball 3 -40 8 {Tags:["o41b"],Owner:[I;-1909943975,540293654,-1766219866,931433275],pickup:1b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:{translate:"entity.minecraft.snowball"},uuid:U},insertion:U,translate:"entity.minecraft.snowball"}]}
 - data get entity @e[tag=o41b,limit=1] Owner
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:{translate:"entity.minecraft.snowball"},uuid:U},insertion:U,translate:"entity.minecraft.snowball"},{extra:[{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"-1909943975"},{"":","},{"":" "},{color:"gold",text:"540293654"},{"":","},{"":" "},{color:"gold",text:"-1766219866"},{"":","},{"":" "},{color:"gold",text:"931433275"},{"":"]"}],text:""}]}
