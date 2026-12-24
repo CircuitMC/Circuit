@@ -33,11 +33,16 @@ inline constexpr std::int32_t legacy_walking_min_y = -64;
     return kind == EntityKind::cow ? animal::BreedOrigin::egg_cow : animal::BreedOrigin::egg_flock;
 }
 
-// An animal subject to gravity can fall below the terrain without leaving the horizontal
+// A mobile animal can be thrown above the ceiling, like any other creature.
+// One subject to gravity can fall below the terrain without leaving the horizontal
 // column. The v15 rule and origin are verified at admission.
 // Keep the regular restore safety bound and the old stationary interval.
 [[nodiscard]] inline bool valid_animal_height(const Entity& e, contracts::WorldShape shape) noexcept {
     if (shape.contains_position_y(e.position.y)) return true;
+    const auto ceiling = static_cast<double>(shape.min_y) + shape.height;
+    if (e.position.y >= ceiling)
+        return e.position.y < ceiling + 4096.0 && e.has_breeding_activity() &&
+               (e.animal().activity.origin == animal::BreedOrigin::born || e.animal().activity.walking());
     return e.position.y < shape.min_y && e.position.y >= shape.min_y - 131072.0 &&
            e.has_breeding_activity() &&
            (e.animal().activity.origin == animal::BreedOrigin::born || e.animal().activity.walking()) &&

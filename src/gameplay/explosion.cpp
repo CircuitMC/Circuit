@@ -359,7 +359,13 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
                 continue;
             }
         }
-        e->velocity = {e->velocity.x + direction.x * impact, e->velocity.y + direction.y * impact, e->velocity.z + direction.z * impact};
+        // A cloud stays where it is. Both official releases store the impulse
+        // without ever applying it, so there is nothing to keep.
+        if (e->kind == EntityKind::area_effect_cloud) continue;
+        const auto pushed = [impact](double v, double axis) {
+            return std::clamp(v + axis * impact, -max_entity_speed, max_entity_speed);
+        };
+        e->velocity = {pushed(e->velocity.x, direction.x), pushed(e->velocity.y, direction.y), pushed(e->velocity.z, direction.z)};
     }
 }
 
