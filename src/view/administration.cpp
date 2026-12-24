@@ -52,7 +52,7 @@ std::string console_text(const Reply& reply) {
     if (key == "commands.whitelist.alreadyOn") return "Whitelist is already turned on";
     if (key == "commands.whitelist.alreadyOff") return "Whitelist is already turned off";
     if (key == "commands.whitelist.reloaded") return "Reloaded the whitelist";
-    if (key == "commands.kick.success") return std::format("Kicked {}: {}", text(0), text(1));
+    if (key == "commands.kick.success") return std::format("Kicked {}: {}", text(0), text(1).empty() ? "Kicked by an operator" : text(1));
     if (key == "commands.ban.success") return std::format("Banned {}: {}", text(0), text(1));
     if (key == "commands.ban.failed") return "Nothing changed. The player is already banned";
     if (key == "commands.banip.success") return std::format("Banned IP {}: {}", text(0), text(1));
@@ -154,10 +154,26 @@ void Sessions::admin_command(Player* sender, std::string_view text, net::Outbox&
         if (before != permission(player)) permission_update(player, out, true);
     }
     const auto rule = [&](std::string_view name) { return gameplay::game_rule_value(bundle_, game_rules_, name) != 0; };
+    const auto body_of = [&](const Reply& line) {
+        if (line.key != "commands.kick.success" || line.arguments.size() != 2) return feedback(line, modern);
+        // The official reply names the player as chat does.
+        const auto& name = line.arguments[0];
+        const auto player = std::ranges::find_if(players_, [&](const auto& p) { return p.second.profile.name == name; });
+        if (player == players_.end()) return feedback(line, modern);
+        auto values = Tag::list(TagType::compound);
+        values.push(display_name(player->second, modern));
+        auto reason = translated("multiplayer.disconnect.kicked");
+        if (!line.arguments[1].empty()) {
+            reason = Tag::compound();
+            reason.set("", Tag::string(line.arguments[1]));
+        }
+        values.push(std::move(reason));
+        return translated(line.key, std::move(values));
+    };
     for (const auto& line : result.replies) {
         const bool shared = !line.error && broadcast_reply(line.key);
         if (sender) {
-            auto body = feedback(line, modern);
+            auto body = body_of(line);
             if (line.error) body = red_line(std::move(body));
             out.send(sender->id, wire_.system_chat(body));
             if (shared && config_.console_reply && rule("logAdminCommands"))
@@ -166,7 +182,7 @@ void Sessions::admin_command(Player* sender, std::string_view text, net::Outbox&
         }
         config_.console_reply(console_text(line));
         if (!shared || !config_.broadcast_console || !rule("sendCommandFeedback")) continue;
-        const auto told = wire_.system_chat(operator_line(Tag::string("Server"), feedback(line, modern)));
+        const auto told = wire_.system_chat(operator_line(Tag::string("Server"), body_of(line)));
         for (const auto& [id, player] : players_)
             if (current_roster(player) && permission(player) >= 1) out.send(id, told);
     }

@@ -73,7 +73,7 @@ Outcome sanctions(Book& book, const Context& context, std::string_view verb, std
             if (!player.connected) continue;
             result.disconnect.push_back(player.uuid);
             result.replies.push_back({"commands.kick.success",
-                {player.name, tail.empty() ? "Kicked by an operator." : std::string(tail)}});
+                {player.name, std::string(tail)}}); // empty: the default text
         }
         if (result.disconnect.empty()) return error("argument.entity.notfound.player");
         return result;
