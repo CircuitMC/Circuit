@@ -472,6 +472,7 @@ std::uint16_t tag_of(const CommandBody& body) {
     if (contracts::holds_alternative<WaypointChange>(body)) return 302;
     if (contracts::holds_alternative<SetWorldSpawn>(body)) return 203;
     if (contracts::holds_alternative<WorldBorderChange>(body)) return 304;
+    if (contracts::holds_alternative<PlayerPick>(body)) return 311;
     if (contracts::holds_alternative<PlayerTransport>(body)) return 208;
     if (contracts::holds_alternative<PlayerAttack>(body)) return 55;
     if (const auto* key = contracts::get_if<PlayerSneak>(&body)) return key->held ? 58 : 66;
@@ -1943,6 +1944,11 @@ void encode_command(Writer& w, const Command& c) {
                 for (const auto v : {b.duration, b.elapsed}) w.put(static_cast<std::uint64_t>(v));
                 for (const auto v : {b.warning_blocks, b.warning_seconds}) w.put(static_cast<std::uint32_t>(v));
             }
+        } else if constexpr (std::is_same_v<T, PlayerPick>) {
+            w.player(body.player);
+            for (const auto slot : {body.hotbar, body.source, body.spare}) w.put(slot);
+            w.stack(body.stack);
+            w.stack(body.old);
         } else if constexpr (std::is_same_v<T, WaypointChange>) {
             w.player(body.player);
             w.put(body.entity.value);
@@ -2637,6 +2643,13 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
                 *v = static_cast<std::int32_t>(bits);
             }
         }
+        c.body = std::move(body);
+        return valid_extension(c);
+    }
+    case 311: {
+        PlayerPick body;
+        if (!r.player(body.player) || !r.get(body.hotbar) || !r.get(body.source) || !r.get(body.spare) ||
+            !r.stack(body.stack) || !r.stack(body.old)) return false;
         c.body = std::move(body);
         return valid_extension(c);
     }

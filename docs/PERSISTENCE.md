@@ -996,6 +996,8 @@ Marker 296 selects a world border that differs from the default. It requires v15
 
 The border moves with real time, also while ticks are frozen, so replay tag 304 records the milliseconds that passed and, after a command, the new border. The three dimensions share one border. Readers refuse the tag in another dimension and in any rule set before v15.
 
+Replay tag 311 records a middle click that moves stacks: the player, the hotbar slot, the row slot that holds the item, the empty row slot that takes the old stack in creative mode (255 for none), then the stack and the old stack as the click saw them. The engine refuses it for a dead player and when a slot holds something else. It requires v15.
+
 In `level.dat` the border uses the `Border` fields of `Data`, with the remaining time of a movement. As on the official servers, a missing field has its default, a center beyond 29,999,984 is moved there, and a target without a time is ignored. A negative diameter, which stops the official servers, is refused.
 
 ## Anvil import and export

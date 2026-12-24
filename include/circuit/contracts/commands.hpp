@@ -1348,6 +1348,23 @@ struct PlayerShield {
     std::uint8_t slot{};
     bool operator==(const PlayerShield&) const = default;
 };
+// A middle click that moves stacks. It names what the click saw, so that a
+// player who died or whose slots changed since then loses and gains nothing.
+struct PlayerPick {
+    static constexpr std::uint8_t none = 255;
+    PlayerKey player;
+    std::uint8_t hotbar{};     // 0 to 8, the slot that receives the stack
+    std::uint8_t source{none}; // the row slot that holds it, or none for a new one in creative mode
+    std::uint8_t spare{none};  // the empty row slot that takes the old stack in creative mode
+    ItemStack stack;           // what the click asks for
+    ItemStack old;             // what the hotbar slot held
+    [[nodiscard]] bool valid() const noexcept {
+        const auto row = [](std::uint8_t slot) { return slot >= 9 && slot < hotbar_first; };
+        return player != PlayerKey{} && hotbar < 9 && stack.item && stack.count && (source == none || row(source)) &&
+               (spare == none || (row(spare) && source == none && old.item && old.count));
+    }
+    bool operator==(const PlayerPick&) const = default;
+};
 // Release a drawn bow. The server measures the hold and chooses the
 // random stream. The simulation derives the launch from the player's
 // current position, pose, mode, bow and available ammunition.
@@ -1577,7 +1594,7 @@ struct CommandKinds : Alternatives<SetBlock, UseBlock, InsertItem, SpawnItem, Re
                                    PlayerGive, PlayerAttackAnimal, PlayerSnowball, PlayerEgg, PlayerBottle, PlayerPearl, CommandStorage,
                                    PlayerSplash, SpawnZombie, PlayerCrossbow, PlayerTrident, PlayerSpinTick, SpawnSkeleton, SpawnFish, PlayerFrozenTick,
                                    PlayerGlide, PlayerBoost, SpawnCreeper, PlayerIgniteCreeper, StoredPlacement, PlayerFishing, SpawnSpider,
-                                   SpawnGroundMob, ResolveLoot, PlayerStatistic, LootGrant, PlayerSignUpdate, PlayerHorn, PlayerCart, SetCommandBlocks, EditCommandBlock, BindPlayerName, ChangeBlockData, PlayerWindCharge, PlayerLingering, PlayerTransport, SetWorldSpawn, PlayerBoat, SpawnResident, PlayerVisit, PlayerMerchant, PlayerMount, WaypointChange, WorldBorderChange> {};
+                                   SpawnGroundMob, ResolveLoot, PlayerStatistic, LootGrant, PlayerSignUpdate, PlayerHorn, PlayerCart, SetCommandBlocks, EditCommandBlock, BindPlayerName, ChangeBlockData, PlayerWindCharge, PlayerLingering, PlayerTransport, SetWorldSpawn, PlayerBoat, SpawnResident, PlayerVisit, PlayerMerchant, PlayerMount, WaypointChange, WorldBorderChange, PlayerPick> {};
 using CommandBody = OneOf<CommandKinds>;
 extern template class OneOf<CommandKinds>; // commands.cpp
 
@@ -1602,7 +1619,7 @@ struct Command {
         contracts::holds_alternative<PlayerMount>(body)) return true;
     if (contracts::holds_alternative<PlayerTransport>(body)) return true;
     if (contracts::holds_alternative<SetWorldSpawn>(body)) return true;
-    if (contracts::holds_alternative<WorldBorderChange>(body)) return true;
+    if (contracts::holds_alternative<WorldBorderChange>(body) || contracts::holds_alternative<PlayerPick>(body)) return true;
     if (contracts::holds_alternative<SetCommandBlocks>(body) || contracts::holds_alternative<EditCommandBlock>(body)) return true;
     if (contracts::holds_alternative<BindPlayerName>(body)) return true;
     if (contracts::holds_alternative<ChangeBlockData>(body)) return true;
@@ -1667,6 +1684,7 @@ struct Command {
         return dimension == DimensionId::overworld && home->valid();
     if (const auto* border = contracts::get_if<WorldBorderChange>(&body))
         return dimension == DimensionId::overworld && border->valid();
+    if (const auto* pick = contracts::get_if<PlayerPick>(&body)) return level && pick->valid();
     if (const auto* setting = contracts::get_if<SetCommandBlocks>(&body))
         return dimension == DimensionId::overworld && (setting->enabled || !setting->force_modes);
     if (const auto* binding = contracts::get_if<BindPlayerName>(&body)) return level && binding->valid();
@@ -1959,6 +1977,7 @@ struct Command {
     if (contracts::holds_alternative<PlayerTransport>(command.body) && rules != portal_rules) return false;
     if (contracts::holds_alternative<SetWorldSpawn>(command.body) && rules != portal_rules) return false;
     if (contracts::holds_alternative<WorldBorderChange>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<PlayerPick>(command.body) && rules != portal_rules) return false;
     if ((contracts::holds_alternative<SetCommandBlocks>(command.body) || contracts::holds_alternative<EditCommandBlock>(command.body))
         && rules != portal_rules) return false;
     if (contracts::holds_alternative<PlayerHorn>(command.body) && rules != portal_rules) return false;
