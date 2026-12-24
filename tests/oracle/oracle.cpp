@@ -220,7 +220,7 @@ public:
         return {*this, o_.interpreter_, o_.game_rules_, o_.day_time_, o_.weather_,
             o_.batch_->weather, o_.difficulty_, o_.default_game_mode_, o_.world_spawn_, o_.scoreboard_, o_.command_store_,
             o_.placement_budget_, o_.store_number_, o_.score_updates_, o_.storage_updates_, o_.placement_updates_,
-            o_.boss_updates_.size(), o_.block_effects_, o_.batch_->poses, o_.batch_->hands};
+            o_.boss_updates_.size(), o_.block_effects_, o_.function_budget_, o_.batch_->poses, o_.batch_->hands};
     }
     gameplay::command_cell::Reply run_command_block(BlockPos pos, const contracts::CommandMemory& memory, EntityId vehicle) override {
         return command_program().run(pos, memory, vehicle);
@@ -1117,6 +1117,7 @@ void Oracle::start() {
     boss_updates_.clear();
     storage_updates_.clear();
     placement_budget_ = {};
+    function_budget_ = {};
     placement_updates_.clear();
     gameplay::score_events::begin(*ctx_);
     auto& poses = batch_.emplace(weather_stream(seed_, time_)).poses;
@@ -1367,7 +1368,8 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         ctx_->begin_root(Phase::block_ticks, functions++);
         ctx_->command_program().run_command(command);
     }
-    for (;;) {
+    // Functions that find no work left in this tick wait for the next one.
+    while (!function_budget_.empty()) {
         const auto entry = schedule_.take_due(static_cast<std::int64_t>(time_));
         if (!entry) break;
         ctx_->use_level(DimensionId::overworld);

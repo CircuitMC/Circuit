@@ -5504,7 +5504,7 @@ std::expected<CommandReport, std::string> Functions::run(const Start& start, con
     const auto chain = gameplay::game_rule_value(bundle, source.rules, "maxCommandChainLength");
     const auto limit = gameplay::game_rule_value(bundle, source.rules, "commandModificationBlockLimit");
     Plan plan{source, queue, index.programs, index.ids, index.models, limit, source.day_time,
-              std::min(max_steps, static_cast<std::size_t>(std::max(1, chain)))};
+              std::min({max_steps, static_cast<std::size_t>(std::max(1, chain)), source.work ? source.work->steps + 1 : max_steps})};
     plan.root = root;
     plan.called = called;
     Invocation invocation;
@@ -5532,6 +5532,9 @@ std::expected<CommandReport, std::string> Functions::run(const Start& start, con
         return std::move(plan.report);
     }
     const auto planned = plan.collect(*root, frames, rest ? rest->next : 0, true);
+    if (source.work) // Who started this has paid for the first step.
+        source.work->take(std::max(plan.report.steps, std::size_t{1}) - 1 +
+                          (max_source_modifiers - plan.target_budget + plan.visits) / runtime::FunctionBudget::visits_per_step);
     if (auto* error = source.item_error; error && plan.report.quiet)
         // An error with a place in the text is one of syntax.
         error->silent |= error->failure ? !error->failure->cursor : !error->key.empty() && !error->cursor;

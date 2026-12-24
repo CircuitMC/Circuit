@@ -151,6 +151,7 @@ public:
     gameplay::WorldGenerator::Handle world_generator{};
     const gameplay::StructurePrograms structure_programs;
     gameplay::PlacementBudget placement_budget{};
+    FunctionBudget function_budget{};
     std::vector<PlacementUpdate> placement_updates;
     // The world and level headers at both ends of the last tick, or at its
     // start while one is open. They leave out what the columns, inventories

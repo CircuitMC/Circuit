@@ -11,7 +11,7 @@ namespace circuit::runtime::detail {
 using namespace contracts;
 gameplay::command_cell::Reply BlockProgramState::run(BlockPos pos, const CommandMemory& memory, EntityId vehicle) {
     if (!interpreter) throw std::logic_error("enabled command block requires the command interpreter");
-    BlockSource source{ctx, pos, rules, board, store, day, effects, [this](const Command& cmd) { return apply(cmd); }, vehicle};
+    BlockSource source{ctx, pos, rules, board, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); }, vehicle};
     return interpreter(source, memory);
 }
 
@@ -20,7 +20,7 @@ void BlockProgramState::run_function(BlockPos spawn, const gameplay::FunctionSch
     CommandMemory memory;
     memory.command = std::string("function ") + (entry.tag ? "#" : "") + entry.id;
     memory.track = false;
-    BlockSource source{ctx, spawn, rules, board, store, day, effects, [this](const Command& cmd) { return apply(cmd); }, {}, true};
+    BlockSource source{ctx, spawn, rules, board, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); }, {}, true};
     (void)interpreter(source, memory);
 }
 
@@ -33,7 +33,7 @@ void BlockProgramState::run_command(const RunCommand& command) {
     CommandMemory memory;
     memory.command = command.text;
     memory.track = false;
-    BlockSource source{ctx, block_of(at), rules, board, store, day, effects, [this](const Command& cmd) { return apply(cmd); },
+    BlockSource source{ctx, block_of(at), rules, board, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); },
                        {}, false, command.player};
     (void)interpreter(source, memory);
 }

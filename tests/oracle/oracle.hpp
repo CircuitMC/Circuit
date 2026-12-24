@@ -224,6 +224,7 @@ private:
     std::vector<runtime::StorageUpdate> storage_updates_;
     gameplay::StorageWriter store_number_{};
     gameplay::PlacementBudget placement_budget_{};
+    runtime::FunctionBudget function_budget_{};
     std::vector<runtime::PlacementUpdate> placement_updates_;
     gameplay::SequenceSettings sequence_settings_; // changed only by /random reset *
     std::int64_t day_time_{};
