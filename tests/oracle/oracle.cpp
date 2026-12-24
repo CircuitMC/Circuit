@@ -1557,7 +1557,8 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
                     const auto key = it->first;
                     auto& avatar = ctx_->player(key).avatar.value();
                     auto trip = gameplay::detail::player_portal_turn(
-                        *ctx_, key, avatar, batch_->poses.get(key).pose, shared_spawn());
+                        *ctx_, key, avatar, batch_->poses.get(key).pose,
+                        gameplay::detail::spawn_in_border(*ctx_, shared_spawn()));
                     if (!trip && !avatar.awaiting_credits) {
                         ++it;
                         continue;

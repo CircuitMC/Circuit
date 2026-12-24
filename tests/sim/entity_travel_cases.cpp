@@ -582,6 +582,19 @@ CIRCUIT_TEST("the way back from the End leads into the border when the world spa
         for (int i = 0; i < 3 && !find(state, surface); ++i) trial.open(state = trial.advance({}));
         const auto p = at(state, surface).position;
         require(p.x == 80.5 && p.z == -159.5, "in the middle of the border");
+
+        // A player who has seen the credits takes the same way (inferred).
+        constexpr circuit::contracts::PlayerKey alice{3, 9};
+        trial.advance(trial.admit({SetGameRule{"spawnRadius", 0}}));
+        state = trial.advance(trial.admit({circuit::contracts::PlayerPresence{alice, {4.5, 64., 0.5}, false, true, 0}}, there));
+        auto& avatar = *std::ranges::find(state.players, alice, &circuit::gameplay::PlayerInventory::player)->avatar;
+        avatar.seen_credits = true;
+        avatar.position = state.level(destination).presences.front().position = {0.5, 64.2, 0.5};
+        trial.open(state);
+        for (int i = 0; i < 6 && state.level(surface).presences.empty(); ++i) trial.open(state = trial.advance({}));
+        require(!state.level(surface).presences.empty(), "the player is back");
+        const auto feet = state.level(surface).presences.front().position;
+        require(feet.x == 80.5 && feet.z == -159.5, "there too");
     }
 }
 
