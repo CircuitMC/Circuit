@@ -8,6 +8,8 @@
 namespace circuit::gameplay::operation {
 using namespace contracts;
 
+// A contact with a portal stays: on both official servers a pig that is
+// teleported right after touching one still goes through.
 void relocate(RuleContext& ctx, EntityId id, Vec3 to) {
     if (ctx.vehicle_of(id).value) detail::boats::leave_seat(ctx, id);
     // Seats lie up to four blocks from the vehicle and must stay in range.
@@ -20,12 +22,6 @@ void relocate(RuleContext& ctx, EntityId id, Vec3 to) {
     ctx.relocate_entity(id, to);
     body = ctx.entity(id);
     body->fall_distance = 0;
-    body->gateway_cell.reset();
-    if (body->kind == EntityKind::item) {
-        auto& portal = body->item().portal;
-        portal.pending = portal.returning = false;
-        portal.nether_entry.reset();
-    }
     detail::boats::moved(ctx, id);
 }
 
