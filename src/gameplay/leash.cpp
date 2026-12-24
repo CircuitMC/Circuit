@@ -342,6 +342,24 @@ void carry(const Entity& from, Entity& to) {
 
 void duplicate(RuleContext& ctx, Vec3 at) { drop_lead(ctx, at); }
 
+void depart(RuleContext& ctx, EntityId id) {
+    const auto* source = ctx.peek_entity(id);
+    if (!source) return;
+    // What it held lets go in its own next turn, unless it follows through
+    // the same portal before that and finds the holder on the other side.
+    for (const auto held : attached(ctx, source->position, source->uuid)) {
+        auto link = *ctx.peek_entity(held)->leash();
+        link.missing = 100;
+        if (!ctx.entity(held)->set_leash(link)) throw std::logic_error("invalid departing leash");
+    }
+    if (const auto* own = ctx.peek_entity(id)->leash()) {
+        auto link = *own;
+        link.missing = 0;
+        if (link.fence) link.fence_age = 102; // The knot stays behind.
+        if (!ctx.entity(id)->set_leash(link)) throw std::logic_error("invalid departing leash");
+    }
+}
+
 namespace {
 float heading(const Entity& e) {
     if (animal_species(e.kind)) return e.animal_traits().body_yaw(e.animal().activity.yaw);

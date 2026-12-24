@@ -11,7 +11,11 @@
 #include "../server/cart_data.hpp"
 #include "command_help.hpp"
 #include "data_command.hpp"
+#include "player_label.hpp"
+#include "score_feedback.hpp"
 #include "storage_draft.hpp"
+#include "operation_feedback.hpp"
+#include "../server/operation_line.hpp"
 #include "difficulty.hpp"
 #include "avatar.hpp"
 #include "calendar_feedback.hpp"
@@ -34,41 +38,6 @@
 namespace circuit::view {
 using namespace contracts;
 namespace {
-protocol::nbt::Tag function_schedule(const std::vector<std::string>& names) {
-    using namespace command_feedback;
-    if (names.size() == 1) return translated("commands.function.scheduled.single", strings({names.front()}));
-    auto parts = Tag::list(protocol::nbt::TagType::compound);
-    for (const auto& name : names) {
-        if (!parts.items().empty()) parts.push(protocol::nbt::colored_text(", ", "gray"));
-        auto text = Tag::compound();
-        text.set("", Tag::string(name));
-        parts.push(std::move(text));
-    }
-    auto list = Tag::compound();
-    list.set("text", Tag::string(""));
-    list.set("extra", std::move(parts));
-    auto args = Tag::list(protocol::nbt::TagType::compound);
-    args.push(std::move(list));
-    return translated("commands.function.scheduled.multiple", std::move(args));
-}
-
-protocol::nbt::Tag function_error(const server::CommandReport::FunctionFailure& failure) {
-    using namespace command_feedback;
-    Tag arguments;
-    if (!failure.arguments.empty()) {
-        arguments = Tag::list(TagType::string);
-        for (const auto& part : failure.arguments) arguments.push(Tag::string(part));
-    }
-    auto reason = translated(failure.key, std::move(arguments));
-    if (failure.member.empty()) return red_line(std::move(reason));
-    auto member = Tag::compound();
-    member.set("", Tag::string(failure.member));
-    auto context = Tag::list(TagType::compound);
-    context.push(std::move(member));
-    context.push(std::move(reason));
-    return red_line(translated("commands.function.instantiationFailure", std::move(context)));
-}
-
 bool bolt_type(std::string_view name) {
     return name == "lightning_bolt" || name == "minecraft:lightning_bolt";
 }
@@ -347,7 +316,7 @@ void Sessions::default_mode_command(const Player& sender, std::string_view input
 }
 
 void Sessions::mode_command(Player& sender, std::string_view token, std::uint8_t mode, net::Outbox& out) {
-    const auto selected = server::select_command_audience(token, sender.key(), command_roster(token), selector_scores(token));
+    const auto selected = this->audience(sender, token);
     if (selected.empty()) {
         using namespace command_feedback;
         out.send(sender.id, wire_.system_chat(diagnostic("", {translated("argument.entity.notfound.player")},
@@ -433,17 +402,27 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         function = "function " + name;
         text = function;
     }
+    if (!reward && !resuming_ && waiting_commands_.size() < max_waiting_commands &&
+        std::ranges::contains(waiting_commands_, sender.id, &WaitingCommand::sender)) {
+        waiting_commands_.push_back({sender.id, std::string(text)});
+        return;
+    }
+    const Selecting selecting(selecting_, engine);
     // The dispatcher checks the caller against the required root permission.
     // Use complete tokens and never interpret an arbitrary target as the sender.
-    if (text.size() > 1024) return;
+    // The packet itself carries at most 32,767 UTF-16 units.
+    if (text.size() > 1024 && (reward || !config_.command_help || !operation_commands(*config_.command_help))) return;
     if (avatars() && config_.local_seed && text == "seed") {
         out.send(sender.id, wire_.system_chat(seed_reply(*config_.local_seed, bundle_.protocol == 772)));
         return;
     }
     if (difficulty_ && (text == "difficulty" || text.starts_with("difficulty ")))
         return difficulty_command(sender, text, out);
-    if (text == "forceload" || text.starts_with("forceload ")) return forceload_command(sender, text, out);
+    if (text == "forceload" || text.starts_with("forceload ")) return forceload_command(sender, sender.dimension, sender.position, text, out);
     if (text == "gamerule" || text.starts_with("gamerule ")) return gamerule_command(sender, text, out);
+    // Without modifiers "execute run" is the command that follows it.
+    if (text.starts_with("execute run ") && !reward && avatars() && config_.command_help && operation_commands(*config_.command_help))
+        return local_command(sender, text.substr(12), out, engine, reward);
     const auto root = text.substr(0, text.find(' '));
     if ((root == "say" || root == "me" || root == "msg" || root == "tell" || root == "w" ||
          (scores_ && config_.command_help && team_commands(*config_.command_help) && (root == "tm" || root == "teammsg"))) &&
@@ -451,7 +430,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return message_command(sender, text, out);
     if (config_.command_help && (root == "list" || root == "help")) return directory_command(sender, text, out);
     if (root == "transfer" && !reward) return transfer_command(&sender, text, out);
+    if (!reward && profile_command(sender, text, out)) return;
+    if (!reward && unknown_command(sender, text, out)) return;
     auto args = server::command_words(text);
+    if (!reward && avatars() && config_.command_help && operation_commands(*config_.command_help) &&
+        refuse_target(sender, text, args, out)) return;
     if (bundle_.protocol == 772 && bundle_.rules->id == portal_rules &&
         (root == "waypoint" || (root == "attribute" && args.size() >= 3 && waypoint_edit::range_id(args[2]))))
         return waypoint_command(sender, text, args, engine, out);
@@ -466,13 +449,15 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     const bool entity_score = scores_ && root == "scoreboard" && args.size() > 3 && args[1] == "players" &&
         (actor_operand(args[2] == "display" ? 4 : 3) || (args[2] == "operation" && actor_operand(6))) &&
         config_.command_help && entity_data_commands(*config_.command_help);
+    const bool operations = avatars() && scores_ && bundle_.rules->id == portal_rules && config_.command_help &&
+        config_.chunk_projection == ChunkProjection::current && operation_commands(*config_.command_help);
     const bool team = scores_ && root == "team" && config_.command_help && team_commands(*config_.command_help);
     if (team && !actor_operand(2) && !actor_operand(3)) return score_command(sender.id, text, out);
     if (scores_ && (root == "trigger" || (root == "scoreboard" && !entity_score)))
         return score_command(sender.id, text, out);
     if (scores_ && root == "bossbar") return bar_command(sender, text, out);
-    if (root == "title" || root == "tellraw" || (root == "dialog" && bundle_.protocol == 772))
-        return component_command(sender, text, out);
+    const bool component = root == "title" || root == "tellraw";
+    if ((component || (root == "dialog" && bundle_.protocol == 772)) && component_command(sender, text, out)) return;
     if (root == "time" || root == "weather") {
         // Keep empty arguments, including the last one. Their exact position
         // determines whether to run the command or underline the separator.
@@ -492,8 +477,15 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return give_command(sender, text, args, engine, out);
     const bool change_block = root == "data" && args.size() >= 6 && args[2] == "block" && args[1] != "get" &&
         scores_ && config_.command_help && data_commands(*config_.command_help) && bundle_.rules->id == portal_rules;
+    // The planner reads every option of a selector for entities.
+    const bool choose_entity = root == "data" && args.size() >= 4 && args[1] == "get" && args[2] == "entity" && scores_ &&
+        config_.command_help && operation_commands(*config_.command_help) && bundle_.rules->id == portal_rules &&
+        (args[3].starts_with("@e[") || args[3].starts_with("@n[")) && !args[3].contains("type=player") &&
+        !args[3].contains("type=minecraft:player") &&
+        std::ranges::any_of(std::array<std::string_view, 9>{"tag=", "nbt=", "team=", "scores=", "name=", "predicate=", "advancements=", "level=", "gamemode="},
+                            [&](auto option) { return args[3].contains(option); });
     if (config_.command_help && ((root == "item" && item_commands(*config_.command_help)) ||
-                                 (root == "data" && !change_block && data_commands(*config_.command_help))))
+                                 (root == "data" && !change_block && !choose_entity && data_commands(*config_.command_help))))
         return item_command(sender, text, args, engine, out);
     if (root == "attribute" && config_.command_help && attribute_commands(*config_.command_help))
         return attribute_command(sender, text, args, engine, out);
@@ -526,6 +518,19 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             execution_world = *target;
         }
         args.erase(args.begin(), args.begin() + 4);
+    }
+    if (operations && args.size() > 5 && args[0] == "execute" && args[1] == "in" && args[3] == "run" && args[4] == "forceload") {
+        auto name = std::string(args[2]);
+        if (!name.contains(':')) name.insert(0, "minecraft:");
+        if (const auto target = dimension_by_name(name)) {
+            if (*target != sender.dimension) {
+                const auto scale = sender.dimension == DimensionId::the_nether ? 8. :
+                                   *target == DimensionId::the_nether ? .125 : 1.;
+                origin.x *= scale;
+                origin.z *= scale;
+            }
+            return forceload_command(sender, *target, origin, text.substr(args[4].data() - text.data()), out);
+        }
     }
     if (args.size() >= 2 && args[0] == "summon" && avatars() && bundle_.rules->id == portal_rules &&
         config_.chunk_projection == ChunkProjection::current) {
@@ -588,9 +593,29 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             return admit(zombie_summon(bundle_, wire_, *type, execution_world, origin, point, literal));
         }
     }
-    if (!args.empty() && (team || entity_status || entity_score || change_block || args.front() == "function" || args.front() == "execute" ||
+    // The session moves one player to another place. Everything else about
+    // movement, including every refusal, belongs to the general executor.
+    const auto general_movement = [&] {
+        if (!operations || args.empty() || (root != "tp" && root != "teleport" && root != "rotate")) return false;
+        const bool turn = root == "rotate";
+        const auto n = args.size();
+        const auto player = [&](std::string_view token) { return token.empty() ? nullptr : command_target(sender, token); };
+        const auto one = [&](std::string_view token) {
+            return player(token) && (!token.starts_with('@') || server::valid_player_selector(token, false));
+        };
+        const auto facing = turn ? 2u : 5u;
+        if (turn) return true;
+        if (n == 2 || n == 3) return !one(args.back()) || (n == 3 && !one(args[1])) || player(args.back()) == (n == 3 ? player(args[1]) : &sender);
+        if (n == 4) return !command_point(std::span(args).subspan(1, 3), origin, 0, 0) || !within_border(*command_point(std::span(args).subspan(1, 3), origin, 0, 0));
+        if ((n != 5 && n != 7 && n != 8 && n != 9) || !one(args[1])) return true;
+        const auto to = command_point(std::span(args).subspan(2, 3), origin, 0, 0);
+        if (!to || !within_border(*to)) return true;
+        return n > 7 && args[facing] == "facing" && args[facing + 1] == "entity" && !one(args[facing + 2]);
+    };
+    if (!args.empty() && (team || entity_status || general_movement() || entity_score || change_block || choose_entity || component || args.front() == "function" || args.front() == "execute" ||
                           (scores_ && args.front() == "locate" && config_.command_help && locate_commands(*config_.command_help)) ||
                           (scores_ && args.front() == "return") ||
+                          (operations && (server::operation_command(args.front()) || root == "setblock" || root == "fill")) ||
                           (spawnpoint && args.front() == "setworldspawn") ||
                           (scores_ && bundle_.rules->id == portal_rules && args.size() >= 3 &&
                            (args.front() == "tp" || args.front() == "teleport") && args.size() != 4 &&
@@ -638,6 +663,9 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             source.allow_modes = source.allow_kill = avatars() && config_.chunk_projection == ChunkProjection::current;
             source.allow_effects = source.allow_modes && (reward || effect_commands(*config_.command_help));
             source.allow_transport = source.allow_modes;
+            source.allow_operations = source.allow_modes && (reward || operations);
+            source.spoken = operations && !reward;
+            source.permission = reward ? std::uint8_t{2} : permission(sender);
             source.force_game_mode = config_.force_game_mode;
             source.allow_default_mode = reward || default_mode_command_enabled(*config_.command_help);
             source.spawn_radius_fits = [&](std::int32_t radius) {
@@ -673,6 +701,36 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 return draft.reserve_reply(data_reply.size());
             };
         }
+        if (source.spoken)
+            source.read_session = [&](std::string_view query, bool visible) -> std::optional<std::int32_t> {
+                if (query == "seed") {
+                    if (!config_.local_seed) return {};
+                    if (visible) out.send(sender.id, wire_.system_chat(seed_reply(*config_.local_seed, bundle_.protocol == 772)));
+                    return static_cast<std::int32_t>(*config_.local_seed);
+                }
+                if (visible) directory_command(sender, query, out);
+                return static_cast<std::int32_t>(listing_order_.size());
+            };
+        const command_feedback::ActorName actor_name = [&](const BoundActor& actor) -> std::optional<protocol::nbt::Tag> {
+            if (!actor.id.value) {
+                const auto found = online_.find({actor.high, actor.low});
+                if (found == online_.end()) return {};
+                return display_name(players_.at(found->second), bundle_.protocol == 772);
+            }
+            const auto body = engine.entity(actor.level, actor.id);
+            auto name = body ? data_entity_name(*body, tables_) : std::nullopt;
+            if (name && scores_) name = entity_label(&scores_->board(), {actor.high, actor.low}, std::move(*name));
+            return name;
+        };
+        std::vector<StorageReply> tag_replies;
+        if (source.allow_operations)
+            source.answer_tags = [&](const server::TagAnswer& answer) {
+                const auto label = command_feedback::tag_list_reply(answer, actor_name, bundle_.protocol == 772);
+                if (!label) return false;
+                auto& reply = tag_replies.emplace_back();
+                reply.message = wire_.system_chat(*label);
+                return draft.reserve_reply(reply.size());
+            };
         if (reward || (source.item_error && item_commands(*config_.command_help))) {
             source.components = &wire_.component_context();
             source.inspect = [&](PlayerKey key, const server::ItemSlots& range,
@@ -694,9 +752,16 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     const auto found = online_.find({key->hi, key->lo});
                     if (found == online_.end()) return false;
                     name = display_name(players_.at(found->second), bundle_.protocol == 772);
+                } else if (const auto* body = std::get_if<server::EntityTarget>(&answer.subject)) {
+                    if (auto label = actor_name({body->id, body->uuid.high, body->uuid.low, body->dimension})) name = std::move(*label);
                 }
                 const auto label = data_get_reply(answer, engine, tables_, std::move(name));
                 if (!label) return false;
+                if (answer.forked) {
+                    auto& reply = tag_replies.emplace_back();
+                    reply.message = wire_.system_chat(*label);
+                    return draft.reserve_reply(reply.size());
+                }
                 data_reply.message = wire_.system_chat(*label);
                 return draft.reserve_reply(data_reply.size());
             };
@@ -783,19 +848,70 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 }
                 const bool notify = !request.function.name.empty();
                 pending_return |= notify;
+                command_feedback::OperationLabels labels;
+                const auto* draw = request.command.operation ? std::get_if<RandomAction>(&*request.command.operation) : nullptr;
+                if (draw && draw->kind == RandomAction::Kind::roll) {
+                    // Everyone hears a roll, whatever called it.
+                    const auto& who = request.speaker;
+                    auto name = who ? actor_name({who->id, who->uuid.high, who->uuid.low, who->dimension}) : std::nullopt;
+                    labels.names.push_back(name ? std::move(*name) : display_name(sender, bundle_.protocol == 772));
+                    labels.broadcast = true;
+                } else if (request.command.operation && request.mode != Mode::silent) {
+                    labels = command_feedback::operation_labels(*request.command.operation, std::move(request.typed), actor_name, engine);
+                } else if (source.spoken && request.mode != Mode::silent && !request.command.actors.empty()) {
+                    std::vector<server::EntityTarget> chosen;
+                    for (const auto& actor : request.command.actors)
+                        chosen.push_back({actor.level, actor.id, {actor.high, actor.low}});
+                    const auto& effect = request.command.effect;
+                    labels.success = command_feedback::statement(effect
+                        ? server::action_reply::affected(chosen, effect->duration != 0,
+                              effect->id == ActorEffect::clear_all ? std::nullopt : std::optional{effect->id}, effect->duration)
+                        : server::action_reply::killed(chosen), actor_name, bundle_.protocol == 772);
+                }
                 auto owner = reward || (request.mode == Mode::silent && !notify) ? std::nullopt : std::optional{sender.id};
                 placement_requests_.push_back({request.admission, owner, std::move(request.command),
-                                               request.mode == Mode::fork, std::move(request.function)});
+                                               request.mode == Mode::fork || result->quiet, std::move(request.function), std::move(labels)});
             }
         }
+        if (!result && item_error.pending && !reward && waiting_commands_.size() < max_waiting_commands &&
+            resuming_.value_or(0) < max_waiting_turns) {
+            waiting_commands_.push_back({sender.id, std::string(text), resuming_.value_or(0) + 1});
+            return;
+        }
         if (reward && !result) return;
+        if (item_error.failure && !reward && !item_error.silent) {
+            if (result && result->last_score)
+                score_requests_.push_back({result->last_score, sender.id, {}, true});
+            const bool modern = bundle_.protocol == 772;
+            const auto reply = command_feedback::diagnostic(text, command_feedback::command_failure(*item_error.failure, modern), modern);
+            out.send(sender.id, wire_.system_chat(reply.message));
+            if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
+            return;
+        }
         if (!result || !item_error.key.empty()) {
             using namespace command_feedback;
             // A known failing terminal test can still have stored zero.
             if (result && result->last_score)
                 score_requests_.push_back({result->last_score, sender.id, {}, true});
             if (reward || item_error.silent) return;
-            if (item_error.key.empty()) return message(result.error());
+            if (item_error.key.empty()) {
+                // A scoreboard statement that nobody could read, alone or
+                // behind the modifiers of execute.
+                auto start = text.rfind(" run ");
+                start = start == text.npos ? 0 : start + 5;
+                const auto statement = text.substr(start);
+                if (official_scores() && (statement.starts_with("scoreboard ") || statement.starts_with("team "))) {
+                    const score_feedback::Names names{scores_->board(), {}, bundle_.protocol == 772, &tables_};
+                    if (auto fault = score_feedback::misread(statement, names)) {
+                        if (fault->cursor) *fault->cursor += start;
+                        const auto reply = diagnostic(text, *fault, bundle_.protocol == 772);
+                        out.send(sender.id, wire_.system_chat(reply.message));
+                        if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
+                        return;
+                    }
+                }
+                return message(result.error());
+            }
             auto key = std::string(item_error.key);
             const auto modern = bundle_.protocol == 772;
             Tag label;
@@ -814,11 +930,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         using Reply = server::CommandReport::Reply;
         if (result->direct_score)
             score_requests_.push_back({result->direct_score, sender.id, {}, false,
-                                       result->score_receipts, result->score_sources});
+                                       result->score_receipts, result->score_sources,
+                                           text.starts_with("scoreboard players remove ")});
         if (result->last_score) {
             if (result->reply == Reply::score && !result->direct_score)
                 score_requests_.push_back({result->last_score, sender.id, {}, false,
-                                           result->score_receipts, result->score_sources});
+                                           result->score_receipts, result->score_sources,
+                                           text.starts_with("scoreboard players remove ")});
             else score_requests_.push_back({result->last_score, sender.id, {}, true});
         }
         // Record effects only once every operation has passed admission.
@@ -887,9 +1005,16 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             const auto id = online_.at({effect.player.hi, effect.player.lo});
             AvatarView::of(clients_.at(id).avatar).effect_commands.push_back(effect);
         }
+        // The start of a function is told before anything it says.
+        bool announced{};
+        if (source.spoken && result->reply == Reply::function && !(result->scheduled.empty() && result->function.starts_with('#'))) {
+            if (result->scheduled.empty()) result->scheduled.push_back(result->function.contains(':') ? result->function : "minecraft:" + result->function);
+            out.send(sender.id, wire_.system_chat(command_feedback::function_schedule(result->scheduled)));
+            announced = true;
+        }
         publish_messages(result->notifications, out);
         if (reward || setting_reply) return;
-        if (result->show_world_spawn && result->world_spawn) {
+        if (result->show_world_spawn && result->world_spawn && result->statements.empty()) {
             const auto& home = *result->world_spawn;
             const auto p = home.position;
             return message(std::format("Set the world spawn point to {}, {}, {} [{}]", p.x, p.y, p.z, home.angle), "gray");
@@ -928,7 +1053,18 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             }
             return;
         }
-        if (result->silent_return) return;
+        for (auto& reply : tag_replies) {
+            storage_bytes_ += reply.size();
+            read_hud(sender.id, std::move(reply), out);
+        }
+        for (const auto admission : result->births) track_summon(admission, sender.id);
+        for (const auto& said : result->statements) {
+            auto line = wire_.system_chat(command_feedback::statement(said, actor_name, bundle_.protocol == 772));
+            // An advancement for the journey is announced first.
+            if (result->travels) late_lines_.push_back({sender.id, std::move(line), 1}); // told a tick after the arrival
+            else out.send(sender.id, std::move(line));
+        }
+        if (result->silent_return || !result->births.empty() || !result->statements.empty()) return;
         switch (result->reply) {
         case Reply::data:
             storage_bytes_ += data_reply.size();
@@ -940,7 +1076,9 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         case Reply::stored_placement:
         case Reply::score: return; // report success or failure only when committed
         case Reply::passed: return message("Test passed", "gray");
-        case Reply::failed: return message("Test failed");
+        case Reply::failed:
+            if (!result->quiet) message("Test failed");
+            return;
         case Reply::skipped: return message("Condition did not match.", "gray");
         case Reply::placement: return message(std::format("Queued {} block writes.", result->writes), "gray");
         case Reply::calendar:
@@ -948,19 +1086,30 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                                                                                   bundle_.protocol == 772)));
             return;
         case Reply::group:
+            if (component) {
+                if (root == "tellraw") return;
+                std::vector<PlayerKey> audience;
+                if (args[1].starts_with('@'))
+                    audience = this->audience(sender, args[1]);
+                else if (const auto* named = command_target(sender, args[1])) audience.push_back(named->key());
+                const auto* single = audience.size() == 1 ? &players_.at(online_.at({audience[0].hi, audience[0].lo})) : nullptr;
+                return title_reply(sender, args[2], single, audience.size(), out);
+            }
+            if (source.spoken) return; // each leaf has answered for itself
             return message(std::format("Queued {} changes, processed {} score queries and {} clock operations, "
                                        "skipped {} branches.", result->admissions, result->reads,
                                        result->clocks.size(), result->skipped), "gray");
         case Reply::function:
             if (pending_return || !result->returns.empty() || result->expanded_function || result->function_failure) {
-                if (!result->scheduled.empty())
-                    out.send(sender.id, wire_.system_chat(function_schedule(result->scheduled)));
+                if (!result->scheduled.empty() && !announced)
+                    out.send(sender.id, wire_.system_chat(command_feedback::function_schedule(result->scheduled)));
                 if (result->function_failure)
-                    out.send(sender.id, wire_.system_chat(function_error(*result->function_failure)));
+                    out.send(sender.id, wire_.system_chat(command_feedback::function_error(*result->function_failure)));
                 for (const auto& value : result->returns)
                     out.send(sender.id, wire_.system_chat(command_feedback::function_result(value.name, value.value)));
                 return;
             }
+            if (announced) return;
             if (result->scheduled.empty() && result->function.starts_with('#')) {
                 using namespace command_feedback;
                 auto id = result->function.substr(1);
@@ -1112,13 +1261,33 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 std::tie(yaw, pitch) = facing_angles(to, look);
             }
         }
+        const auto done = [&] {
+            if (!operations) return;
+            const auto target = [](const Player& who) {
+                const auto key = who.key();
+                return server::EntityTarget{who.dimension, {}, {key.hi, key.lo}};
+            };
+            const std::array moved{target(p)};
+            const auto* other = destination ? command_target(sender, args.back()) : nullptr;
+            const auto name = [&](const BoundActor& actor) -> std::optional<protocol::nbt::Tag> {
+                return display_name(players_.at(online_.at({actor.high, actor.low})), bundle_.protocol == 772);
+            };
+            auto line = wire_.system_chat(command_feedback::statement(
+                other ? server::action_reply::moved(moved, target(*other)) : server::action_reply::moved(moved, to),
+                name, bundle_.protocol == 772));
+            // As above for planned commands: after the news of the arrival.
+            if (execution_world != p.dimension) late_lines_.push_back({sender.id, std::move(line), 1});
+            else out.send(sender.id, std::move(line));
+        };
         // Validate all inputs and reserve room for both ticket pairs, the
         // relocation and any immediate turn before changing view state.
         if (!within_border(to) || std::abs(to.y) > INT32_MAX) return;
         if (execution_world != p.dimension) {
             std::optional<std::pair<float, float>> angles;
             if (turn) angles.emplace(std::fmod(yaw, 360.f), std::clamp(pitch, -90.f, 90.f));
-            return teleport_level(p, execution_world, to, angles, engine);
+            done();
+            teleport_level(p, execution_world, to, angles, engine);
+            return;
         }
         const auto column = chunk_of(block_of(to));
         const bool turn_here = avatars() && turn && engine.column({p.dimension, column}).has_value();
@@ -1131,6 +1300,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                            !clients_.at(p.id).awaiting_resume && teleport_ready(p) &&
                            clients_.at(p.id).avatar->previous->position == p.position;
         if (!relocate_camera(p, to)) return;
+        done();
         if (stationary) view_.move(p.id, {p.dimension, to, p.view_distance, config_.tracking_distance});
         auto& c = clients_.at(p.id);
         c.digging.reset();
@@ -1243,7 +1413,11 @@ Sessions::Player* Sessions::command_target(Player& sender, std::string_view name
     if (avatars() && config_.chunk_projection == ChunkProjection::current) {
         const auto online = command_roster(name);
         const auto key = server::select_command_player(name, sender.key(), online, selector_scores(name));
-        if (!key) return nullptr;
+        if (!key) {
+            const auto found = name.starts_with('@') && !server::valid_player_selector(name, true) ? this->audience(sender, name)
+                                                                                                    : std::vector<PlayerKey>{};
+            return found.size() == 1 ? &players_.at(online_.at({found[0].hi, found[0].lo})) : nullptr;
+        }
         const auto it = online_.find({key->hi, key->lo});
         return it == online_.end() ? nullptr : &players_.at(it->second);
     }

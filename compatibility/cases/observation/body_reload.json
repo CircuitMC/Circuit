@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/sim/entity_travel_cases.cpp",
+  "status": "passing",
+  "description": "Mobs, vehicles, projectiles, TNT, falling sand, an End crystal, an experience orb, a marker and an interaction keep their whole state in an unloaded column. On both official servers the full data of 40 kinds was the same before and after."
+}

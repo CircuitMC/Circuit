@@ -581,7 +581,6 @@ std::expected<bool, EntityTargetError> match_player_self(
     return best.match != nullptr;
 }
 
-namespace {
 std::optional<std::string> actor_name(const gameplay::Entity& actor) {
     // A literal name may be styled. Composite or translated names need a
     // complete component resolver, so never treat one as a name mismatch.
@@ -648,6 +647,7 @@ std::optional<std::string> actor_name(const gameplay::Entity& actor) {
     }
 }
 
+namespace {
 template<class Visit>
 std::expected<void, EntityTargetError> visit_entity_targets(
         const EntitySelector& parsed, const protocol::ContentTables& tables, const runtime::Engine* engine,

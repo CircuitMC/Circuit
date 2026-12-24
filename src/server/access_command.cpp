@@ -61,9 +61,9 @@ bool manages(std::string_view root) {
 std::uint8_t required(std::string_view root) {
     if (root == "stop" || root == "save-all" || root == "save-off" || root == "save-on" ||
         root == "perf" || root == "jfr") return 4;
-    if (manages(root) || root == "transfer" || root == "tick") return 3;
+    if (manages(root) || root == "transfer" || root == "tick" || root == "debug") return 3;
     if (root == "list" || root == "help" || root == "me" || root == "msg" || root == "tell" ||
-        root == "w" || root == "teammsg" || root == "tm" || root == "trigger") return 0;
+        root == "w" || root == "teammsg" || root == "tm" || root == "trigger" || root == "random") return 0;
     return 2;
 }
 

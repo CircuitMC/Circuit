@@ -15,6 +15,8 @@ using Plan = contracts::Result<std::function<void()>>;
 [[nodiscard]] bool dispense(RuleContext&, BlockPos, EntityId);
 void release(RuleContext&, contracts::PlayerKey, contracts::Vec3);
 void advance(RuleContext&, EntityId);
+// Before the holder or the held one leaves the level.
+void depart(RuleContext&, EntityId);
 void lose(RuleContext&, EntityId, bool drop = true);
 // A creature that turns into another one stays on its lead. The families
 // that both releases convert with a second lead also drop one.

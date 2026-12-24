@@ -191,7 +191,7 @@ void expose_zombie(RuleContext& ctx, EntityId id, TraceKind type, float points, 
     const auto cause = environment(source);
     const bool armored = type == TraceKind::animal_lava_hurt ||
         (type == TraceKind::animal_environment_hurt && cause != Environment::drown &&
-         cause != Environment::in_wall && cause != Environment::freeze);
+         cause != Environment::in_wall && cause != Environment::freeze && cause != Environment::generic);
     const auto defense = contact_defense(ctx.data(), body, type, source);
     if (!wound_zombie(body, points, armored, false, false, false, defense)) return;
     const auto& z = body.undead();

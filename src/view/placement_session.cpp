@@ -1,19 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "command_echo.hpp"
 #include "command_feedback.hpp"
+#include "data_command.hpp"
 #include "inventory_line.hpp"
+#include "operation_feedback.hpp"
+#include "../server/server_data.hpp"
+#include <algorithm>
 #include <stdexcept>
 
 namespace circuit::view {
 using namespace contracts;
 
-void Sessions::placement_commit(const runtime::PlacementUpdate& update, net::Outbox& out) {
+void Sessions::placement_commit(const runtime::PlacementUpdate& update, net::Outbox& outbox) {
     using enum gameplay::PlacementStatus;
     using namespace command_feedback;
     const auto& result = update.result;
     const auto& command = update.command;
     const auto owned = !placement_requests_.empty() && placement_requests_.front().admission == update.admission;
-    const auto send = [&](const net::Bytes& packet) { broadcast(packet, out); };
+    const auto send = [&](const net::Bytes& packet) { broadcast(packet, outbox); };
     std::size_t writes{};
     for (const auto& store : command.stores) {
         if (std::holds_alternative<StoreBlock>(store.target)) continue;
@@ -25,7 +30,7 @@ void Sessions::placement_commit(const runtime::PlacementUpdate& update, net::Out
                 throw std::logic_error("placement storage projection diverged");
         } else {
             if (owned) --placement_scores_;
-            if (!result.assigned() || !store.active(result.value(false))) continue;
+            if (!result.assigned() || !store.active(result.gate())) continue;
             const auto value = store.value(result.value(false), result.value(true) != 0);
             for (const auto& key : std::get<std::vector<ScoreKey>>(store.target)) {
                 const ScoreMutation score{ScoreMutation::Set{key, value}};
@@ -34,24 +39,77 @@ void Sessions::placement_commit(const runtime::PlacementUpdate& update, net::Out
         }
     }
     if (!owned) return;
-    const auto peer = placement_requests_.front().sender;
-    const bool fork = placement_requests_.front().fork;
-    auto function = std::move(placement_requests_.front().function);
+    auto request = std::move(placement_requests_.front());
     placement_requests_.pop_front();
+    // The chat tells of a death before the command that caused it reports.
+    const auto user = [](const BoundActor& actor) { return !actor.id.value; };
+    const auto* harm = command.operation ? std::get_if<DamageAction>(&*command.operation) : nullptr;
+    const bool deadly = harm ? user(harm->target) || harm->direct : !command.effect && std::ranges::any_of(command.actors, user);
+    if (deadly || !late_replies_.empty())
+        late_replies_.push_back({std::move(request), command, result});
+    else placement_reply(request, command, result, outbox);
+}
+
+// The entity can be gone after its first turn, so its birth names it.
+std::optional<protocol::nbt::Tag> Sessions::summon_line(const runtime::Engine& engine, std::uint64_t admission) const {
+    const auto& events = engine.events();
+    const auto found = std::ranges::find_if(events, [&](const auto& e) { return e.kind == TraceKind::command_applied && e.a == admission; });
+    if (found == events.end() || std::next(found) == events.end() || std::next(found)->kind != TraceKind::entity_spawned) return {};
+    const auto& birth = *std::next(found);
+    const auto body = engine.appearance(birth.dimension, {birth.a});
+    auto name = body ? data_entity_name(*body, tables_) : std::nullopt;
+    if (!name) return {};
+    auto with = protocol::nbt::Tag::list(protocol::nbt::TagType::compound);
+    with.push(std::move(*name));
+    return command_feedback::translated("commands.summon.success", std::move(with));
+}
+
+void Sessions::late_replies(net::Outbox& out) {
+    for (const auto& reply : std::exchange(late_replies_, {})) placement_reply(reply.request, reply.command, reply.result, out);
+    for (auto& line : std::exchange(late_lines_, {})) {
+        if (!players_.contains(line.peer)) continue;
+        if (line.wait) late_lines_.push_back({line.peer, std::move(line.packet), line.wait - 1});
+        else echo(line.peer, out).send(line.peer, std::move(line.packet));
+    }
+}
+
+void Sessions::placement_reply(const PlacementRequest& request, const StoredPlacement& command,
+                               const gameplay::PlacementResult& result, net::Outbox& outbox) {
+    using enum gameplay::PlacementStatus;
+    using namespace command_feedback;
+    const auto& peer = request.sender;
+    const bool fork = request.fork;
+    const auto& function = request.function;
+    const auto& labels = request.labels;
+    if (labels.broadcast && result.operation && result.status == placed) {
+        broadcast(wire_.system_chat(*operation_reply(*command.operation, result, labels, bundle_.protocol == 772)), outbox);
+        return;
+    }
     if (!peer || !players_.contains(*peer) || (fork && result.status != placed)) return;
+    auto out = echo(*peer, outbox);
     if (!function.name.empty() && result.assigned()) {
-        if (const auto value = function.resolve(result.value(false)))
+        if (const auto value = function.resolve(result.value(false), result.gate() != 0))
             out.send(*peer, wire_.system_chat(function_result(function.name, *value)));
         return;
     }
     const auto modern = bundle_.protocol == 772;
     Tag reply;
+    if (command.operation && result.operation) {
+        const auto* language = config_.data && config_.data->packs ? &config_.data->packs->language() : nullptr;
+        out.send(*peer, wire_.system_chat(*operation_reply(*command.operation, result, labels, modern, language)));
+        return;
+    }
+    if (labels.success && result.status == placed) {
+        out.send(*peer, wire_.system_chat(*labels.success));
+        return;
+    }
     if (command.effect) {
         if (result.status == placed)
             reply = Tag::string("Changed effects on " + std::to_string(result.changed) +
                                 (result.changed == 1 ? " entity" : " entities"));
         else reply = red_line(translated(command.effect->duration ? "commands.effect.give.failed" :
-                                            "commands.effect.clear.everything.failed"));
+                                         command.effect->id == ActorEffect::clear_all ? "commands.effect.clear.everything.failed"
+                                                                                      : "commands.effect.clear.specific.failed"));
         out.send(*peer, wire_.system_chat(reply));
         return;
     }

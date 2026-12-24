@@ -229,6 +229,7 @@ fixture random_ticks_sections basic 1.21.8 1.21.4
 fixture repeater_lock basic 1.21.8 1.21.4
 fixture ring_blocks basic 1.21.8 1.21.4
 fixture ring_entities basic 1.21.8 1.21.4
+fixture ring_hopper basic 1.21.8 1.21.4
 fixture shears_break loot 1.21.8 1.21.4
 fixture shears_use basic 1.21.8 1.21.4
 fixture shulker_boxes loot 1.21.8 1.21.4
@@ -240,6 +241,7 @@ fixture snow_explosion loot 1.21.8 1.21.4
 fixture snow_layers basic 1.21.8 1.21.4
 fixture spawn_radius_falls basic 1.21.8 1.21.4
 fixture spawn_radius_levels basic 1.21.8
+fixture spawn_radius_rings basic 1.21.8 1.21.4
 fixture stairs_shapes basic 1.21.8 1.21.4
 fixture stems_growth basic 1.21.8 1.21.4
 fixture strong_power basic 1.21.8 1.21.4
@@ -291,6 +293,4 @@ fixture xp_ores loot 1.21.8 1.21.4
 
 # First mismatches in the open directories. These are never passes.
 open chunk_level_rings 1.21.8 1.21.4
-open ring_hopper 1.21.8 1.21.4
 open spawn_chunk_radius 1.21.8 1.21.4
-open spawn_radius_rings 1.21.8 1.21.4

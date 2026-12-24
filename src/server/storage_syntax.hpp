@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "command_reader.hpp"
 #include "storage_edit.hpp"
 
 // Shared syntax for direct storage commands and function compilation.
@@ -30,6 +31,8 @@ struct Error {
     std::string_view key{};
     std::size_t offset{};
     std::string_view detail{}, expected{};
+    // Set instead of the fields above: why a value could not be read.
+    std::optional<CommandFailure> failure{};
 };
 [[nodiscard]] std::expected<Instruction, Error> parse(
     std::string_view text, std::span<const std::string_view> words, bool modern);

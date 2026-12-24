@@ -32,6 +32,7 @@ bool metamorphosis(RuleContext& ctx, const Entity& old) {
     if (old.animal_display().present() && !frog.set_animal_name(old.animal_name(), old.animal_name_visible())) return false;
     if (!old.animal_effects().empty() && !frog.set_splash_effects(old.animal_effects())) return false;
     leads::carry(old, frog);
+    if (!frog.set_tags(old.tags())) return false;
     if (!m.silent) ctx.record(TraceKind::tadpole_grow, cell, id.value);
     const auto child = ctx.spawn_entity(frog);
     record_spawn(ctx, child, frog);

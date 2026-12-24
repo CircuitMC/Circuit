@@ -80,6 +80,7 @@ std::optional<Entity> shorn(const Entity& actor, DimensionId level, std::uint64_
     if (!body.set_animal_traits(traits)) return {};
     if (actor.animal_display().present() && !body.set_animal_name(actor.animal_name(), actor.animal_name_visible())) return {};
     if (!actor.animal_effects().empty() && !body.set_splash_effects(actor.animal_effects())) return {};
+    if (!body.set_tags(actor.tags())) return {};
     keep_random(body, LevelRandom{own_random(actor).next_long()});
     leads::carry(actor, body);
     if (entity_payload_fault(body)) return {};

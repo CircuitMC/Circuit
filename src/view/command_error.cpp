@@ -63,6 +63,8 @@ Diagnostic diagnostic(std::string_view command, const CommandError& error, bool 
     auto reason = Tag::compound();
     if (const auto* args = error.reason.find("with")) reason.set("with", *args);
     if (const auto* key = error.reason.find("translate")) reason.set("translate", *key);
+    for (const char* hint : {"hoverEvent", "hover_event"})
+        if (const auto* hover = error.reason.find(hint)) reason.set(hint, *hover);
     Diagnostic result{wrapped(std::move(reason)), {}};
     if (error.cursor) {
         auto cursor = std::min(*error.cursor, command.size());

@@ -5,6 +5,17 @@
 #include <circuit/protocol/content.hpp>
 
 namespace circuit::server {
+// Statistic criteria may omit the default namespace on either side:
+// "mined:stone" is "minecraft.mined:minecraft.stone".
+[[nodiscard]] inline std::string full_criterion(std::string_view value) {
+    const auto split = value.find(':');
+    if (split == value.npos) return std::string(value);
+    const auto qualified = [](std::string_view name) {
+        return (name.contains('.') ? std::string{} : std::string("minecraft.")) + std::string(name);
+    };
+    return qualified(value.substr(0, split)) + ":" + qualified(value.substr(split + 1));
+}
+
 [[nodiscard]] inline bool valid_criterion(std::string_view value, int protocol_id) {
     if (!contracts::valid_score_criterion(value)) return false;
     const auto split = value.find(':');

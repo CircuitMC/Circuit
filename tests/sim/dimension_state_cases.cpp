@@ -286,4 +286,54 @@ CIRCUIT_TEST("a stored fill of jukeboxes over a record is refused as a whole or 
         h.save(state);
     }
 }
+
+// The same cells through `fill` and `setblock` as world operations.
+CIRCUIT_TEST("a world operation that a block entity refuses leaves the engine running") {
+    for (auto game : games) {
+        const bool modern = std::string_view(game) == "java-1.21.8";
+        Host h(game, DimensionId::overworld);
+        auto songs = std::make_shared<GameData>();
+        songs->jukebox_song = [](const ItemStack& item) -> std::optional<GameData::JukeboxSong> {
+            if (item.item == items::music_disc_11) return GameData::JukeboxSong{0, 1, 11};
+            return {};
+        };
+        h.options.data = std::move(songs);
+        h.open(h.strict->dump());
+        const auto empty = h.part("jukebox");
+        CommandMemory text;
+        text.command = "say y";
+        SetBlock machine{{5, 64, 0}, h.part("command_block").raw(), {}, true};
+        machine.program = CommandRecord(std::move(text));
+        const auto before = h.step({place({1, 64, 0}, empty), place({2, 64, 0}, empty), machine,
+                                    PlayerPresence{user, {1.5, 64, 2.5}}, PlayerMode{user, 0},
+                                    SetPlayerSlot{user, 36, {items::music_disc_11, 1}},
+                                    PlayerUse{user, 36, {1, 64, 0}, Direction::south, Direction::north, Direction::north,
+                                              false, true, 3, 3}});
+        require(jukebox_record(state_at(before, {1, 64, 0})) == true, "a loaded jukebox");
+        const auto run = [&](BlockPos first, BlockPos last, BlockState state, bool single) {
+            FillBlocks fill{first, last, state.raw()};
+            fill.single = single;
+            StoredPlacement body{first, first, 0, false, {}, {}};
+            body.return_only = true;
+            body.operation = fill;
+            const auto next = h.step({body});
+            const auto result = of_kind(h.strict->events(), TraceKind::placement_result);
+            require(result.size() == 1, std::format("{} results in {}", result.size(), game));
+            h.save(next);
+            return std::pair{result.front().b, next};
+        };
+        const auto [changed, state] = run({0, 64, 0}, {3, 64, 0}, empty, false);
+        if (modern) {
+            require(!changed && state.overworld().blocks == before.overworld().blocks, "nothing is placed");
+            require(block_entity_at(state, {1, 64, 0})->slots == block_entity_at(before, {1, 64, 0})->slots, "the record stays");
+        } else {
+            require(changed == 2, std::format("{} blocks count", changed));
+            require(jukebox_record(state_at(state, {1, 64, 0})) == false && state.overworld().entities.empty(), "an empty jukebox, no drop");
+        }
+        (void)run({1, 64, 0}, {1, 64, 0}, empty, true);
+        (void)run({4, 64, 0}, {6, 64, 0}, h.part("command_block"), false);
+        const auto [stones, last] = run({4, 64, 0}, {6, 64, 0}, blocks::stone(), false);
+        require(stones == 3 && state_at(last, {5, 64, 0}) == blocks::stone(), std::format("{} blocks of stone in {}", stones, game));
+    }
+}
 } // namespace

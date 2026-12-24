@@ -607,6 +607,7 @@ std::string_view kind_name(TraceKind kind) {
     case TraceKind::recipe_ghost: return "recipe_ghost";
     case TraceKind::sound_played: return "sound_played";
     case TraceKind::beacon_effects: return "beacon_effects";
+    case TraceKind::command_wound: return "command_wound";
     }
     return "unknown";
 }

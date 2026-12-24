@@ -130,6 +130,38 @@ Commands start at the center of the block with no player as the executor. Use an
 
 Use `execute store result block 2 7 2 SuccessCount int 1 run summon minecart 7 8 2` to record a spawn. The result is one if the server adds the entity and zero if it rejects the spawn. Choose a loaded position for the new actor.
 
+### World, entity and server commands
+
+With `player-rules=v15` and local commands, players, functions and command blocks can also run these commands. Their results and messages follow recordings of official 1.21.4 and 1.21.8 servers.
+
+| Command | Limits of this implementation |
+| --- | --- |
+| `tag` | At most 1,024 tags for each entity, as on official servers. Tags survive unloading, travel and restarts. |
+| `random` | Named sequences keep their state in the world. |
+| `schedule` | At most 4,096 pending functions, with names of at most 256 bytes. |
+| `ride` | Players on boats, minecarts, pigs and other mounts, and creatures in minecarts. Other pairs, such as a pig on a pig, answer "Not supported for this target". |
+| `enchant` | Players and creatures with a main hand item. |
+| `damage` | Every damage type, for players and creatures. Armor stands, items and vehicles cannot be damaged. Players are not pushed. |
+| `clone` | Both areas must be loaded and fit the block budget of a command. Pending block ticks are not copied. |
+| `fillbiome` | At most 256 biomes in a filter. Flat worlds with the fixed plains habitat refuse it. |
+| `spreadplayers` | Loaded columns only, and other entities stay in their dimension. |
+| `setblock`, `fill` | Every state, mode and filter, with `strict` on 1.21.8. Contents such as chest items or sign text are refused, except the data of command blocks and comparators. |
+| `tp`, `rotate` | Players and other entities. Other entities need loaded chunks and stay in their dimension. |
+
+`debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players and not inside `execute` or functions. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. `debug function`, `place feature`, `place jigsaw`, `place structure`, `reload`, `datapack`, `test`, `worldborder` and `item modify` are not available. The server leaves them out of the command list.
+
+Target selectors accept all options of the target version. A predicate option supports entity property conditions on the type and combinations of them. Text components in `tellraw` and `title` can contain selectors, scores and NBT. In names of teams, objectives and boss bars they cannot, and `show_item` and `show_entity` hover events are not available in typed text.
+
+A player's function is planned as a whole when it is called. A line that depends on entities or results that an earlier line changes is refused, for example `kill @e[type=pig]` after `summon pig`. Functions that a command block calls directly and scheduled functions run line by line and have no such limit.
+
+A command block or command minecart accepts up to 32,767 characters, and at most 65,535 bytes of the encoding that world files use. A command of three-byte letters is limited to 21,845 of them. The editor reports a longer one and keeps the previous command. The official servers accept it and fail later, when they save it or show it in chat.
+
+The client receives the command list for its permission level and can request suggestions for arguments. After a successful change, the other operators see the reply in gray. `sendCommandFeedback=false` hides replies, and `commandBlockOutput=false` hides those of command blocks. Command blocks currently report changes to blocks, biomes, the clock, the weather, game rules, scheduled functions and the functions they call. A command block that calls a function counts a success only if the function ends with `return` and a value.
+
+A command that reads entities waits when an earlier command of the same tick is still to run. It then answers one tick later, and what the sender types next stays behind it. A command that still finds no settled world after 20 ticks reports an error.
+
+The files in `tests/fixtures/commands` hold conversations with the official servers. A line that starts with `-` or `%-` is a known difference, and the test fails once the answer agrees. The largest groups are mounts other than those listed for `/ride`, names of teams, objectives and boss bars that contain selectors or scores, items, minecarts and armor stands as damage targets, `/summon` with most entity data, places in unloaded chunks, containers other than chests and barrels, `execute summon`, `execute positioned over`, and `execute on` with `passengers`, `vehicle`, `controller` or `leasher`.
+
 ### Conditions in local commands and functions
 
 With local commands and v15 enabled, a player can test the contents of personal slots. For example, `/execute as @a if items entity @s hotbar.* minecraft:stick[count=4] run scoreboard players add @s wins 1` adds one win per player carrying a stack of exactly four sticks in their hotbar. Use `unless` to require no match. A single terminal test counts matching items across all selected players. A selector that finds no players cannot pass either condition. Use `execute as @a` to test each player separately and receive counts for successful branches.
@@ -741,7 +773,7 @@ A newly loaded chunk waits for the previous tick's lighting. If a neighboring co
 
 [Distance despawning](https://minecraft.wiki/w/Mob_spawning#Despawning) applies to these monsters regardless of how they entered the world. The nearest non-spectator player in the same dimension sets the distance. An ordinary monster disappears beyond 128 blocks. At more than 32 and up to 128 blocks it has a 1 in 800 chance to disappear on each turn after the idle counter exceeds 600. At exactly 32 blocks or without any non-spectator players, the counter advances but distance causes no removal. Both distances include height.
 
-Coming closer than 32 blocks or taking an accepted hit restarts the interval. The counter normally advances by one per turn. Internal light above 12 adds two. Chunks outside entity simulation pause the counter. `NoAI` suppresses the ordinary increment while leaving the light contribution and the 128-block limit in effect. Persistence prevents distance despawning. Peaceful difficulty still removes these monsters.
+Coming closer than 32 blocks or taking an accepted hit restarts the interval. The counter normally advances by one per turn. Internal light above 12 adds two. Bats, squid, glow squid, dolphins, axolotls, ghasts, slimes, magma cubes and hoglins ignore the light. Witches, raiders, vexes and blazes always add the two, and light adds nothing more to them. Bats, squid, glow squid, dolphins and axolotls disappear by the same rules. Cats without an owner and ocelots without trust do so too, but not in their first 2400 turns. Chunks outside entity simulation pause the counter. `NoAI` suppresses the ordinary increment while leaving the light contribution and the 128-block limit in effect. Persistence prevents distance despawning. Peaceful difficulty still removes these monsters.
 
 Other monster choices leave a gap in the spawn table. Circuit uses its saved random stream for candidate positions, lighting checks, age and equipment. Exact Java birth sequences, structure-specific overrides, riding groups and custom spawn tables are outside this scope. The setting is stored in the [native checkpoint](PERSISTENCE.md#checkpoint-format). When converting a world, apply the reported setting separately on the destination server.
 
@@ -1188,7 +1220,7 @@ Anvil conversion also supports ownerless snowballs, eggs, experience bottles and
 
 When converting worlds to or from Anvil, use the same game release, the v15 rules and an entity namespace. Supported fireworks keep their remaining flight time and full stack. A player arrow can keep its original bow or crossbow, ammunition and last impact, including after a block releases it. Let arrows that have pierced targets and tridents already returning to their owner finish before exporting. Older arrows without a complete launch record cannot be converted. An arrow without an owner can omit the weapon. Spectral arrows retain their individual effect duration. An unowned arrow or trident keeps its pickup mode. Mode zero disables pickup. In mode 1 a player can recover the stack. In mode 2 only a creative player can collect it, and the player receives no item. Conversion keeps command tags in their original order on arrows, tridents and rockets. See [Saved projectiles](PERSISTENCE.md#saved-projectiles) for the exact limits.
 
-Under v15, dropped items can cross ordinary End portals in either direction. An item moves on its next eligible turn. A crash and log replay preserve a pending transfer. A normal stop cancels a pending transfer and keeps an active cooldown. Returning items use the saved world spawn. Players can also traverse ordinary Nether and End portals under v15. The first return from the End waits for the credits response. End gateways and natural End terrain remain unsupported.
+Under v15, dropped items can cross ordinary End portals in either direction. An item moves on its next eligible turn. A crash and log replay preserve a pending transfer. A normal stop cancels a pending transfer and keeps an active cooldown. Returning items use the saved world spawn. Players can also traverse ordinary Nether and End portals under v15. The first return from the End waits for the credits response. Mobs, boats, minecarts and projectiles travel through all three kinds of portal, and riders, seated players among them, and leads go along. See [Simulation](SIMULATION.md) for the exact rules and what stays behind. Natural End terrain remains unsupported.
 
 Under v15 a player can bind a bed in the overworld during the day or at night. Both halves select the pillow. A daytime interaction also gives the sleep warning. At night a sleeper occupies both halves of the bed until leaving, losing the bed, dying or disconnecting. The sleep count excludes spectators. Once enough players have completed 100 ticks of sleep, they wake together. The `playersSleepingPercentage` rule sets the threshold. A frozen daylight cycle preserves the current time. Weather clearing follows `doWeatherCycle`.
 
