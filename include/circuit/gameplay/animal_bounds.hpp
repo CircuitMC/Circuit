@@ -14,13 +14,14 @@ inline constexpr std::int32_t legacy_walking_min_y = -64;
 
 // Offspring can grow and breed in their own dimension. The two special
 // adult profiles belong only to eggs placed in the Nether or the End.
-// A summon, natural group or cage cannot migrate by changing its column.
+// A walking summon, natural group or cage cannot migrate by changing its column.
 [[nodiscard]] constexpr bool breeding_host(EntityKind kind, animal::BreedOrigin origin,
                                             contracts::DimensionId level) noexcept {
     using enum animal::BreedOrigin;
     if (level == contracts::DimensionId::overworld) return origin != egg_cow && origin != egg_flock;
     if (!contracts::valid_dimension(static_cast<std::uint8_t>(level)) || !animal_species(kind)) return false;
-    if (origin == born) return true;
+    // A command can take an animal that never walks by itself to any level.
+    if (origin == born || origin == stationary || origin == controlled) return true;
     if (kind == EntityKind::cow) return origin == walking_born || origin == egg_cow;
     return origin == flock_born || origin == egg_flock;
 }

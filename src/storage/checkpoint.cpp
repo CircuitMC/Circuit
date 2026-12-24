@@ -1251,7 +1251,8 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e, contra
         format.mob_arrows |= e.arrow().shot && e.arrow().shot->mob;
         format.launch_data |= e.arrow().shot && e.arrow().shot->ownerless && e.arrow_damage() != 2.0;
     } else if (gameplay::animal_species(e.kind)) {
-        format.animal_levels |= e.has_breeding_activity() && level != contracts::DimensionId::overworld;
+        format.animal_levels |= (e.has_breeding_activity() || e.kind == gameplay::EntityKind::pig) &&
+            level != contracts::DimensionId::overworld;
         const auto& activity = e.animal().activity;
         if (e.kind == gameplay::EntityKind::pig) {
             format.pigs = true;
@@ -2683,7 +2684,7 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
                 ((!format.animal_levels && l.dimension != contracts::DimensionId::overworld) ||
                  !gameplay::breeding_host(e.kind, fields.animal->activity.origin, l.dimension)))
                 throw std::invalid_argument("invalid animal host");
-            if (pig && (!format.pigs || (l.dimension != contracts::DimensionId::overworld && !e.has_breeding_activity())))
+            if (pig && (!format.pigs || (l.dimension != contracts::DimensionId::overworld && !format.animal_levels)))
                 throw std::invalid_argument("invalid pig encoding");
             if (!format.animals || !format.valid() || gameplay::entity_payload_fault(e))
                 throw std::invalid_argument("invalid stationary animal encoding");
@@ -5783,7 +5784,7 @@ bool decode_entity_list(BodyReader& b, gameplay::LevelDump& s, std::size_t limit
                 a.origin = static_cast<gameplay::animal::BreedOrigin>(origin);
                 if (a.from_spawner() && !b.spawners) return false;
                 if (a.wild() && !b.wild) return false;
-                if (pig && !origin && s.dimension != contracts::DimensionId::overworld) return false;
+                if (pig && !b.animal_levels && s.dimension != contracts::DimensionId::overworld) return false;
                 if (origin) {
                     bool has_target{};
                     if ((!b.animal_levels && s.dimension != contracts::DimensionId::overworld) ||
