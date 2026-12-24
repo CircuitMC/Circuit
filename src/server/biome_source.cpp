@@ -59,6 +59,8 @@ struct Checkerboard {
     int shift, height;
     std::vector<std::uint8_t> slots;
 
+    std::optional<Field::Slots> tower(int x, int z) const { return Field::Slots{}.set(cell({x, 0, z})); }
+
     std::uint8_t cell(contracts::BlockPos p) const {
         const int n = static_cast<int>(slots.size());
         const int square = ((p.x >> 2) >> shift) + ((p.z >> 2) >> shift);
@@ -111,6 +113,11 @@ struct EndBiomes {
         if (std::int64_t{c.x} * c.x + std::int64_t{c.z} * c.z <= 64 * 64) return 0;
         std::vector<double> work;
         return outer(erosion.point(c.x * 16 + 8, p.y, c.z * 16 + 8, work));
+    }
+
+    std::optional<Field::Slots> tower(int x, int z) const {
+        if (!erosion.constant_y()) return {};
+        return Field::Slots{}.set(cell({x, bottom, z}));
     }
 
     static std::uint8_t outer(double value) {
@@ -405,6 +412,26 @@ struct Climate {
         return winner->slot;
     }
 
+    // Whatever the depth, the winner is the best region of its depth interval.
+    std::optional<Field::Slots> tower(int x, int z) const {
+        if (depths.groups.empty()) return {};
+        std::array<double, 6> point{};
+        std::vector<double> work;
+        for (const auto a : level_axes) {
+            const auto& axis = axes[a];
+            if (axis.function && (!axis.function->direct_quart() || !axis.function->constant_y())) return {};
+            point[a] = axis.function ? coordinate(static_cast<float>(axis.function->point(x, 0, z, work))) : axis.value;
+        }
+        Line line;
+        fill(line, point, work);
+        Field::Slots result;
+        for (const auto& entry : line.best) {
+            if (entry.tied) return {};
+            result.set(regions[entry.region].slot);
+        }
+        return result;
+    }
+
     Field::Cells operator()(contracts::ChunkPos pos, bool window) const {
         std::array<std::vector<double>, 6> fields;
         for (std::size_t a = 0; a < axes.size(); ++a)
@@ -611,7 +638,8 @@ std::expected<BiomeMap, std::string> compile_biomes(
                     return shared->columns.get(pos, [&] { return shared->source(pos, false); });
                 },
                 profile->kind == BiomeSource::Kind::climate ? ties : gameplay::ClimateTies::declaration,
-                [shared](contracts::BlockPos p) { return shared->source.cell(p); });
+                [shared](contracts::BlockPos p) { return shared->source.cell(p); },
+                [shared](int x, int z) { return shared->source.tower(x, z); });
             if (!field) return std::unexpected(field.error());
             return BiomeMap{std::move(*field), [shared](contracts::ChunkPos pos) {
                 constexpr auto edge = contracts::world_border / 16;

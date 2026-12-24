@@ -85,6 +85,7 @@ std::optional<Assembly> ruin_marker(ChunkPos pos, const gameplay::StructureSet::
     const auto origin = chunk_origin(pos, ship_marker_y);
     if (!std::ranges::all_of(sites.palette(), [&](const auto& name) { return member.allows(name); })) {
         const int x = origin.x + 8, z = origin.z + 8;
+        if (!sites.possible(member, x, z)) return {};
         const auto y = floor({x, 0, z}, StructureProbe::ocean_floor);
         if (!y || !member.allows(sites.biome(x >> 2, *y >> 2, z >> 2))) return {};
     }

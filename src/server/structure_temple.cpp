@@ -39,6 +39,7 @@ std::optional<Assembly> temple_marker(const Root& root, ChunkPos pos, gameplay::
     int surface = root.height;
     if (sites) {
         const auto x = a.x+8, z = a.z+8;
+        if (!sites->possible(member,x,z)) return {};
         if (!member.allows(sites->biome(x>>2,(sites->surface(x,z)-1)>>2,z>>2))) return {};
         const int sea = sites->terrain()->sea_level();
         for (int dx : {0,desert ? 20 : 11})

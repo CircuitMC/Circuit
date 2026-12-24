@@ -860,6 +860,30 @@ public:
         return std::unexpected(e.what());
     }
 
+    // Whether a member starts does not depend on the others, only whether it
+    // is the first to do so. Ask the wanted ones first: the villages that a
+    // search passes on its way to another kind need not be assembled.
+    std::expected<std::optional<std::string>, std::string> predict_member(
+        ChunkPos pos, std::size_t set, const Wanted& wanted) const override try {
+        if (only_) return StructureProgram::predict_member(pos, set, wanted);
+        if (!addressable(pos)) return std::unexpected("structure source outside world");
+        const auto& members = layout().sets()[set].members;
+        const auto starts = [&](std::size_t m) {
+            const auto it = catalog_.scripts.find(members[m].name);
+            return it != catalog_.scripts.end() && it->second.depth && begin(members[m], it->second, pos);
+        };
+        const auto order = layout().attempts(set, pos);
+        for (std::size_t n = 0; n < order.size(); ++n) {
+            if (!wanted(members[order[n]].name) || !starts(order[n])) continue;
+            for (std::size_t k = 0; k < n; ++k)
+                if (!wanted(members[order[k]].name) && starts(order[k])) return std::nullopt;
+            return members[order[n]].name;
+        }
+        return std::nullopt;
+    } catch (const std::invalid_argument& e) {
+        return std::unexpected(e.what());
+    }
+
     std::span<const std::byte> source_identity() const noexcept override { return identity_; }
 
     std::expected<gameplay::PendingStructureColumn, std::string> initial(ChunkPos pos) const override try {

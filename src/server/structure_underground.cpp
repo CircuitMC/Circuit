@@ -75,6 +75,7 @@ std::optional<Assembly> treasure_marker(contracts::ChunkPos pos, const gameplay:
     origin.x += 9;
     origin.z += 9;
     if (!std::ranges::all_of(sites.palette(), [&](const auto& name) { return member.allows(name); })) {
+        if (!sites.possible(member, origin.x, origin.z)) return {};
         const auto y = source(origin, StructureProbe::ocean_floor);
         if (!y || !member.allows(sites.biome(origin.x >> 2, *y >> 2, origin.z >> 2))) return {};
     }

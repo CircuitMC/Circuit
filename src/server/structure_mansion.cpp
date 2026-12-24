@@ -418,6 +418,7 @@ std::optional<Assembly> mansion_layout(const Root& root,ChunkPos pos,LevelRandom
     const auto base=chunk_origin(pos);
     const int rotation=random.next_int(4);
     BlockPos origin{base.x+7,0,base.z+7};
+    if (!sites.possible(member,origin.x,origin.z)) return {};
     int surface=sites.surface(origin.x,origin.z);
     for (int i : {0,5}) for (int j : {0,5}) if (i || j) {
         const auto v=turn({i,0,j},rotation);

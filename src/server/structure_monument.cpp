@@ -167,6 +167,7 @@ std::optional<Assembly> monument_layout(const Root& root,ChunkPos pos,LevelRando
     if (sites) {
         const int x=corner.x+9,z=corner.z+9;
         if (!within_border(BlockPos{x+29,sea,z+29}) || config.surrounding.empty()) return {};
+        if (!sites->possible(member,corner.x+8,corner.z+8)) return {};
         if (budget<4096) bad("excessive monument survey");
         budget-=4096;
         for (int i=(x-29)>>2;i<=(x+29)>>2;++i) for (int j=(z-29)>>2;j<=(z+29)>>2;++j)
