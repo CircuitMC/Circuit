@@ -4,6 +4,7 @@
 #include "../support/scenario.hpp"
 #include <circuit/contracts/replay.hpp>
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/living.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <cmath>
 
@@ -120,6 +121,49 @@ CIRCUIT_TEST("a hopper beyond the border rests while one in the same column work
         require(count({6, 5, 0}) == 4 && count({6, 6, 0}) == 0, "inside");
         require(count({12, 5, 0}) == 0 && count({12, 6, 0}) == 4, "outside");
     }
+}
+
+// Distances and wounds measured on both official servers; the edge is at 10.
+CIRCUIT_TEST("only a player who cannot fly is wounded beyond the buffer, by distance") {
+    constexpr PlayerKey player{33, 77};
+    struct Trial { double x; float amount; float wound; std::uint8_t mode{}; };
+    for (const auto* game : {"java-1.21.4", "java-1.21.8"})
+        for (const auto& t : {Trial{14.9, 1, 0}, Trial{15.1, .2f, 1}, Trial{15.1, 0, 0}, Trial{30.5, .2f, 3}, Trial{18.5, 1, 3},
+                              Trial{25.5, 1, 10}, Trial{25.5, 1, 10, 2}, Trial{25.5, 1, 0, 1}, Trial{25.5, 1, 0, 3}}) {
+            Yard yard(game);
+            WorldBorder border = yard.strict->globals().border;
+            border.damage = t.amount;
+            const auto x = static_cast<std::int32_t>(std::floor(t.x));
+            yard.step({WorldBorderChange{0, border}, place({x, 63, 0}, blocks::stone()),
+                       PlayerPresence{player, {t.x, 64, .5}}, PlayerMode{player, t.mode, t.mode == 2}});
+            int wounds = 0;
+            for (int n = 0; n < 9; ++n) {
+                yard.step();
+                wounds += static_cast<int>(of_kind(yard.strict->events(), TraceKind::player_hurt).size());
+            }
+            const auto health = yard.strict->player(player)->avatar->living.health;
+            require(health == 20 - t.wound && wounds <= 1, std::to_string(t.x) + " health " + std::to_string(health));
+        }
+}
+
+CIRCUIT_TEST("a pit is too full with one body more than the rule allows") {
+    // Pigs in one cell on both official servers: rule, bodies, wounded.
+    struct Trial { int rule, count; bool wounded; };
+    for (const auto* game : {"java-1.21.4", "java-1.21.8"})
+        for (const auto& t : {Trial{3, 3, false}, Trial{3, 4, true}, Trial{24, 24, false}, Trial{24, 25, true}, Trial{1, 1, false},
+                              Trial{1, 2, true}, Trial{0, 25, false}, Trial{-1, 25, false}}) {
+            Yard yard(game);
+            std::vector<CommandBody> build{SetGameRule{"maxEntityCramming", t.rule}, place({4, 9, 4}, blocks::stone())};
+            for (const auto side : {Direction::north, Direction::south, Direction::west, Direction::east})
+                for (int y = 10; y < 12; ++y) build.push_back(place(BlockPos{4, y, 4}.relative(side), blocks::stone()));
+            for (int i = 0; i < t.count; ++i) build.push_back(SummonEntity{"minecraft:pig", {4.5, 10, 4.5}, {}});
+            yard.step(std::move(build));
+            require(yard.actors().size() == static_cast<std::size_t>(t.count), "pigs");
+            for (int n = 0; n < 40; ++n) yard.step();
+            const bool wounded = std::ranges::any_of(yard.actors(), [](const Entity& e) { return e.kind != EntityKind::pig || e.animal_health() < 10; }) ||
+                                 yard.actors().size() != static_cast<std::size_t>(t.count);
+            require(wounded == t.wounded, "rule " + std::to_string(t.rule) + " with " + std::to_string(t.count));
+        }
 }
 
 CIRCUIT_TEST("the engine advances the border only by recorded time and restores it mid-move") {
