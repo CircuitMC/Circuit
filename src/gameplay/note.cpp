@@ -9,12 +9,13 @@
 // update from above or below. A neighbor update that finds the power around
 // it different from its powered state sets it, with updates, after playing
 // it if the power rose. Using one raises its note by one (24 wraps to 0),
-// sets it with updates and plays it. Playing queues a block event unless the
+// sets it with updates and plays it; hitting one plays it as it is. Playing queues a block event unless the
 // block above is not air and the instrument is not a head's; the event plays
 // the sound, drawing a long from the level random for it. A player head's
 // sound comes from its block entity; without one nothing plays or draws.
 #include "internal.hpp"
 #include "sensor.hpp"
+#include "statistics.hpp"
 
 namespace circuit::gameplay::detail {
 namespace {
@@ -53,6 +54,11 @@ void use_note_block(RuleContext& ctx, BlockPos pos, BlockState s, contracts::Pla
     const auto next = with_note(s, static_cast<std::uint8_t>((note_of(s) + 1) % 25));
     set_block(ctx, pos, next);
     play(ctx, pos, next, actor);
+}
+
+void hit_note_block(RuleContext& ctx, BlockPos pos, BlockState s, contracts::PlayerKey actor) {
+    play(ctx, pos, s, actor);
+    statistics::award(ctx, ctx.player(actor), "minecraft:play_noteblock");
 }
 
 void note_block_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d) {

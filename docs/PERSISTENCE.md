@@ -986,6 +986,8 @@ Marker 301 selects the pause between the shots of pillagers and illusioners: one
 
 All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 301, 299, 298, 297, 295, 294.
 
+Replay tag 312 records the first blow of a player against a note block: the 16-byte player key, then the position. The breaking of the block keeps its own tag. Readers refuse a null key and any rule set before v15.
+
 Replay tag 303 records one world operation: an id byte from the list in `include/circuit/contracts/world_operation.hpp`, its arguments and the destinations of `execute store`. It holds inputs only. A clone or a biome fill records its corners and filters, never the copied blocks, and random draws come from the engine's sequences. Readers refuse an unknown id and any rule set before v15.
 
 Anvil keeps the schedule in `Data.ScheduledEvents` of `level.dat`, sorted by time. The list is present even when it is empty. Tags use the `Tags` list of each entity and player.

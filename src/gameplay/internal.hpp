@@ -470,6 +470,7 @@ BlockState tuned_note_block(RuleContext& ctx, BlockPos pos, BlockState s);
 void check_note_block(RuleContext& ctx, BlockPos pos, BlockState s);
 // Used: the next note, played.
 void use_note_block(RuleContext& ctx, BlockPos pos, BlockState s, contracts::PlayerKey actor);
+void hit_note_block(RuleContext& ctx, BlockPos pos, BlockState s, contracts::PlayerKey actor);
 // A shape update from `d`: from above or below, the instrument.
 void note_block_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);
 // Its block event: the sound's draw.

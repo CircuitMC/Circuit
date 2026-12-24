@@ -364,6 +364,18 @@ Plan plan(RuleContext& ctx, const contracts::PlayerStatistic& c) {
     return [&ctx, c] { statistics::session(ctx, ctx.player(c.player), c.action); };
 }
 
+Plan plan(RuleContext& ctx, const contracts::PlayerHitBlock& c) {
+    if (ctx.bundle().rules->id != contracts::portal_rules || !c.valid())
+        return std::unexpected(ErrorCode::invalid_argument);
+    if (auto ok = check_loaded(ctx, c.pos); !ok) return std::unexpected(ok.error());
+    const auto* inv = ctx.peek_player(c.player);
+    if (!inv || !inv->avatar || inv->avatar->dimension != ctx.dimension() || inv->avatar->living.dead ||
+        inv->avatar->game_mode == 3) return std::unexpected(ErrorCode::not_usable);
+    const auto s = ctx.block(c.pos);
+    if (!s.is(BlockType::note_block)) return std::unexpected(ErrorCode::not_usable);
+    return [&ctx, c, s] { detail::hit_note_block(ctx, c.pos, s, c.player); };
+}
+
 Plan plan(RuleContext& ctx, const contracts::ResolveLoot& c) {
     if (ctx.bundle().rules->id != contracts::portal_rules || !c.expected_seed)
         return std::unexpected(ErrorCode::invalid_argument);

@@ -36,6 +36,23 @@ CIRCUIT_TEST("actions on blocks count their statistics once each") {
         once("pot_flower", "flower_pot", "poppy");
         once("tune_noteblock", "note_block", "air");
         once("bell_ring", "bell[facing=south]", "air", .5f, 3);
+        // Hitting the block plays it as it is.
+        t->run("setblock 0 0 2 note_block[note=4]");
+        const auto hit = [&](int status) {
+            t->h->input(t->h->play("player_action").varint(status).position({0, 0, 2}).u8(1).varint(++t->clicks).take());
+            t->ticks(2);
+        };
+        require(!count("play_noteblock"), "no blow yet");
+        const auto tuned = t->h->engine->block(level, {0, 0, 2});
+        hit(0);
+        require(count("play_noteblock") == 1 && count("tune_noteblock") == 1 && t->h->engine->block(level, {0, 0, 2}) == tuned,
+                "a blow plays the block and leaves its note");
+        hit(1);
+        require(count("play_noteblock") == 1, "letting go plays nothing");
+        t->run("setblock 0 0 2 stone");
+        hit(0);
+        hit(1);
+        require(count("play_noteblock") == 1, "a blow against stone");
         t->run("gamemode creative");
         once("eat_cake_slice", "cake", "air");
         t->run("gamemode survival");

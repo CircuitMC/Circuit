@@ -572,6 +572,8 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             }
             if (dig->status == 0) {
                 client.digging = Client::Dig{level, at, engine.time()};
+                if (bundle_.rules->id == portal_rules && mined->is(gameplay::BlockType::note_block))
+                    (void)commands_.admit(PlayerHitBlock{p.key(), at}, level);
                 if (*progress < 1) return;
             } else if (!client.digging || client.digging->dimension != level || client.digging->at != at) {
                 correct(engine, out, id, at);
