@@ -777,7 +777,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     protect_after(0);
     for (std::size_t index = 0; index < tick.injuries.size(); ++index) {
         const auto& injury = tick.injuries[index];
-        early_lava |= !injury.cauldron && cause(injury) == Harm::lava && bundle_.protocol < 772;
+        early_lava |= !injury.cauldron && !(injury.flags & hurt_event::blocked) && cause(injury) == Harm::lava && bundle_.protocol < 772;
         if (completing) a.events.injuries.push_back(injury);
         else if (!after_metadata) avatar_damage(p, avatar.position, injury.flags, injury.cell, out, injury.cauldron);
         protect_after(index + 1);

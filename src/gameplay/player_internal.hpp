@@ -43,6 +43,10 @@ living::Hit hit(RuleContext&, PlayerInventory&, PlayerAvatar&, Harm, float amoun
                 LivingSource actor = {});
 // Whether a wound without a source would land now. Nothing changes.
 [[nodiscard]] bool vulnerable(RuleContext&, const PlayerInventory&, const PlayerAvatar&, Harm, float amount);
+// The slot of a raised shield between the player and a point.
+[[nodiscard]] std::optional<std::uint8_t> guard_against(RuleContext&, const PlayerInventory&, contracts::Vec3 from);
+// The wear of a shield that stops a wound of this strength.
+void wear_guard(RuleContext&, PlayerInventory&, std::uint8_t slot, float amount);
 void damage_slot(RuleContext&, PlayerInventory&, std::uint8_t slot, std::int32_t amount);
 std::int32_t wear(RuleContext&, const contracts::ItemStack&, std::int32_t amount);
 bool can_crit(RuleContext&, const PlayerAvatar&);

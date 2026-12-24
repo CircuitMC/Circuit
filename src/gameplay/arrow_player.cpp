@@ -34,6 +34,30 @@
 #include <numbers>
 
 namespace circuit::gameplay::detail {
+// Shield activation is input for this tick. A change to the hand, the
+// selected slot or the body can make an earlier report stale.
+std::optional<std::uint8_t> player::guard_against(RuleContext& ctx, const PlayerInventory& inventory, Vec3 from) {
+    const auto slot = ctx.raised_shield(inventory.player);
+    const auto& a = *inventory.avatar;
+    if (!slot || a.sleeping_at || (*slot != contracts::offhand_slot && *slot != contracts::hotbar_first + a.held))
+        return {};
+    if (*slot >= inventory.slots.size()) return {};
+    const auto& shield = inventory.slots[*slot];
+    if (shield.empty() || shield.item != items::shield) return {};
+    // A point in the player's own column has no side. 1.21.8 stops what
+    // comes from there, 1.21.4 does not.
+    if (from.x == a.position.x && from.z == a.position.z) return ctx.bundle().protocol >= 772 ? slot : std::nullopt;
+    const auto yaw = a.yaw * std::numbers::pi / 180;
+    const double forward = (from.z - a.position.z) * std::cos(yaw) - (from.x - a.position.x) * std::sin(yaw);
+    return forward > 0 ? slot : std::nullopt;
+}
+
+void player::wear_guard(RuleContext& ctx, PlayerInventory& inventory, std::uint8_t slot, float amount) {
+    const auto& components = inventory.slots[slot].components;
+    if (amount >= 3 && !std::ranges::any_of(components.added(), [](const auto& c) { return c.type == 4; }))
+        player::damage_slot(ctx, inventory, slot, static_cast<int>(std::min(1 + amount, static_cast<float>(contracts::max_held_wear))));
+}
+
 namespace {
 using contracts::PlayerKey;
 using contracts::Vec3;
@@ -42,21 +66,6 @@ using attributes::Attribute;
 bool targetable(const RuleContext& ctx, const PlayerAvatar& a, const Presence& player) {
     return !player.spectator && a.game_mode != 3 && a.dimension == ctx.dimension() &&
            !a.living.dead && a.living.health > 0 && !a.awaiting_credits && a.position == player.position;
-}
-
-// Shield activation is input for this tick. A change to the hand, the
-// selected slot or the body can make an earlier report stale.
-std::optional<std::uint8_t> shield_at(RuleContext& ctx, const PlayerInventory& inventory, Vec3 from) {
-    const auto slot = ctx.raised_shield(inventory.player);
-    const auto& a = *inventory.avatar;
-    if (!slot || a.sleeping_at || (*slot != contracts::offhand_slot && *slot != contracts::hotbar_first + a.held))
-        return {};
-    if (*slot >= inventory.slots.size()) return {};
-    const auto& shield = inventory.slots[*slot];
-    if (shield.empty() || shield.item != items::shield) return {};
-    const auto yaw = a.yaw * std::numbers::pi / 180;
-    const double forward = (from.z - a.position.z) * std::cos(yaw) - (from.x - a.position.x) * std::sin(yaw);
-    return forward > 0 ? slot : std::nullopt;
 }
 
 // The first velocity sent for a stationary target includes one movement
@@ -208,7 +217,7 @@ bool hit_arrow_player(RuleContext& ctx, const Entity& arrow, PlayerKey victim, V
     }
     auto& inv = ctx.player(victim);
     auto& a = *inv.avatar;
-    if (const auto slot = shot->piercing() ? std::nullopt : shield_at(ctx, inv, arrow.position)) {
+    if (const auto slot = shot->piercing() ? std::nullopt : player::guard_against(ctx, inv, arrow.position)) {
         block_projectile(ctx, arrow, inv, impact, *slot, static_cast<int>(amount));
         return false;
     }
@@ -251,7 +260,7 @@ bool hit_trident_player(RuleContext& ctx, PlayerKey victim, const Entity& spear,
     const auto amount = !drowned ? 8 : ctx.difficulty() == 1 ? 5 : ctx.difficulty() == 3 ? 12 : 8;
     auto& inv = ctx.player(victim);
     auto& a = *inv.avatar;
-    if (const auto slot = shield_at(ctx, inv, spear.position)) {
+    if (const auto slot = player::guard_against(ctx, inv, spear.position)) {
         block_projectile(ctx, spear, inv, impact, *slot, amount);
         return false;
     }
@@ -299,7 +308,7 @@ void hit_player_blast(RuleContext& ctx, PlayerInventory& inv, const Entity& sour
     const auto box = player::body(a.position, ctx.player_pose(inv.player));
     const auto sink = a.vertical_motion != 0 ? a.vertical_motion : -.08 * .98f;
     damage::Velocity motion{0., sink, 0.};
-    if (const auto slot = shield_at(ctx, inv, source.position)) {
+    if (const auto slot = player::guard_against(ctx, inv, source.position)) {
         const auto attrs = player::attributes(inv, ctx.data());
         const auto resistance = attributes::value(attrs[static_cast<unsigned>(Attribute::knockback_resistance)]);
         motion = damage::knock(motion, .5 * std::max(0., 1. - resistance),
@@ -369,7 +378,7 @@ static void incendiary_hit(RuleContext& ctx, PlayerKey victim, const Entity& sou
     const auto angle = arrow_angle(-incident.x, -incident.z) - a.yaw;
     std::uint64_t flags = static_cast<unsigned>(harm);
     std::optional<Vec3> push;
-    if (const auto slot = shield_at(ctx, inv, at)) {
+    if (const auto slot = player::guard_against(ctx, inv, at)) {
         const auto& parts = inv.slots[*slot].components;
         if (amount >= 3 && !std::ranges::any_of(parts.added(), [](const auto& c) { return c.type == 4; }))
             player::damage_slot(ctx, inv, *slot, std::min(static_cast<int>(amount) + 1, static_cast<int>(contracts::max_held_wear)));
@@ -485,7 +494,7 @@ void touch_pufferfish(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, s
         if (!(amount > 0.f)) continue;
         if (ctx.difficulty() == 1) amount = std::min(amount, 1.f + amount * .5f);
         if (ctx.difficulty() == 3) amount *= 1.5f;
-        const auto shield = shield_at(ctx, inv, origin);
+        const auto shield = player::guard_against(ctx, inv, origin);
         std::uint64_t flags = static_cast<unsigned>(Harm::mob_attack);
         if (shield) {
             const auto& components = inv.slots[*shield].components;
@@ -628,7 +637,7 @@ static void strike_player(RuleContext& ctx, const Entity& attacker, PlayerKey vi
     std::uint64_t flags = static_cast<unsigned>(harm);
     damage::Velocity motion{0, -.08 * .98f, 0};
     bool push{};
-    if (const auto slot = beam ? std::nullopt : shield_at(ctx, inv, attacker.position)) {
+    if (const auto slot = beam ? std::nullopt : player::guard_against(ctx, inv, attacker.position)) {
         const auto& components = inv.slots[*slot].components;
         if (amount >= 3 && !std::ranges::any_of(components.added(), [](const auto& c) { return c.type == 4; }))
             player::damage_slot(ctx, inv, *slot, static_cast<int>(amount) + 1);
