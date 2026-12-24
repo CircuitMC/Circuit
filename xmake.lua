@@ -316,6 +316,16 @@ target("circuit-server")
     add_deps("circuit_net")
 target_end()
 
+-- The server program after a fault inside a tick. The tests are linked with a
+-- whole server, whose main() and unit hook they replace.
+target("restart_tests")
+    set_kind("binary")
+    set_default(false)
+    add_files("app/*.cpp", "tests/process/*.cpp")
+    add_ldflags("-Wl,--wrap=main", "-Wl,--wrap=circuit_unit_started", {force = true})
+    add_deps("circuit_net")
+target_end()
+
 -- Records, checks and compares circuit-trace fixtures on the oracle
 -- (tools/scenario.py, re-recording tests/fixtures/reference).
 target("circuit-fixture")
