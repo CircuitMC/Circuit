@@ -235,10 +235,17 @@ template<class Test> bool any(const Tag& tag, const Test& test) {
     return false;
 }
 
+// A read may search a whole level or storage, so it costs more than a part.
+constexpr std::size_t read_cost = 128;
+
 struct Resolver {
     const Source& source;
     const protocol::ContentTables& tables;
     using Result = std::expected<Tag, std::string_view>;
+
+    bool afford(const std::vector<Tag>& values) const {
+        return std::ranges::all_of(values, [&](const Tag& value) { return source.budget->spend(value); });
+    }
 
     // The entries joined with a separator below one empty text.
     Result join(std::vector<Tag> entries, const Tag* between, int depth) const {
@@ -252,7 +259,10 @@ struct Resolver {
         } else separator = protocol::nbt::colored_text(", ", "gray");
         std::vector<Tag> parts;
         for (auto& entry : entries) {
-            if (!parts.empty()) parts.push_back(separator);
+            if (!parts.empty()) {
+                if (!source.budget->spend(separator)) return std::unexpected("");
+                parts.push_back(separator);
+            }
             parts.push_back(std::move(entry));
         }
         auto result = Tag::compound();
@@ -265,7 +275,7 @@ struct Resolver {
         std::string_view kind;
         for (const auto name : {"block", "entity", "storage"}) if (tag.find(name)) kind = name;
         auto found = source.values ? source.values(kind, tag.find(kind)->text(), tag.find("nbt")->text()) : std::nullopt;
-        if (!found) return std::unexpected("");
+        if (!found || !afford(*found)) return std::unexpected("");
         if (found->empty()) return Tag::string("");
         const auto* between = tag.find("separator");
         std::vector<Tag> parts;
@@ -285,7 +295,7 @@ struct Resolver {
                 parts.push_back(std::move(*shown));
             } else {
                 auto text = value.type() == TagType::string ? std::optional(value.text()) : macro_snbt(value, modern);
-                if (!text) return std::unexpected("");
+                if (!text || !source.budget->spend(0, text->size())) return std::unexpected("");
                 parts.push_back(Tag::string(std::move(*text)));
             }
         }
@@ -302,6 +312,7 @@ struct Resolver {
         auto head = as_compound(std::move(parts.front()));
         std::vector<Tag> more;
         for (std::size_t i = 1; i < parts.size(); ++i) {
+            if (!source.budget->spend(*separator)) return std::unexpected("");
             more.push_back(*separator);
             more.push_back(std::move(parts[i]));
         }
@@ -310,12 +321,12 @@ struct Resolver {
     }
 
     Result run(const Tag& tag, int depth) const {
-        if (depth > max_depth) return std::unexpected("");
+        if (depth > max_depth || !source.budget->spend(1 + (own_dynamic(tag) ? read_cost : 0), 0)) return std::unexpected("");
         if (tag.type() != TagType::compound) return tag;
         Result base = Tag::compound();
         if (const auto* selector = tag.find("selector")) {
             auto names = source.names ? source.names(selector->text()) : std::nullopt;
-            if (!names) return std::unexpected("");
+            if (!names || !afford(*names)) return std::unexpected("");
             base = join(std::move(*names), tag.find("separator"), depth);
         } else if (const auto* score = tag.find("score")) {
             if (!source.score) return std::unexpected("");
@@ -354,6 +365,13 @@ struct Resolver {
 } // namespace
 
 std::optional<Tag> read(const Json& node, const protocol::ContentTables& tables) { return Reader{tables}.component(node, 0); }
+
+bool Budget::spend(const Tag& tag) noexcept {
+    const bool text = tag.type() == TagType::string;
+    std::size_t bytes = text ? tag.text().size() : 0;
+    for (const auto& key : tag.keys()) bytes += key.size();
+    return spend(1, bytes) && std::ranges::all_of(tag.items(), [&](const Tag& item) { return spend(item); });
+}
 
 bool dynamic(const Tag& tag) { return any(tag, own_dynamic); }
 

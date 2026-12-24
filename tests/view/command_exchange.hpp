@@ -342,13 +342,13 @@ struct Server {
 };
 
 // The recordings use names, tags and tables of the official data.
-inline std::shared_ptr<const server::ServerData> content(bool modern) {
+inline std::shared_ptr<const server::ServerData> content(bool modern, const std::string& pack = "pack") {
     const auto* jar = official_jar(modern ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
     if (!jar) return {};
     // The pack is bound to the rules of the world that runs it.
     const auto& bundle = **BundleRegistry::select_for_replay(modern ? "java-1.21.8" : "java-1.21.4", portal_rules);
     return std::make_shared<server::ServerData>(
-        server::load_server_data(bundle, {jar, {std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/pack"}}).value());
+        server::load_server_data(bundle, {jar, {std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/" + pack}}).value());
 }
 
 // The permission levels of the recordings.

@@ -275,6 +275,15 @@ void write(Writer& w, const ClearSchedule& op) {
 }
 bool read(Reader& r, ClearSchedule& op) { return r.text(op.id, max_operation_name) && r.flag(op.tag); }
 
+void write(Writer& w, const RunCommand& op) {
+    w.text(op.text);
+    w.put(op.player.hi);
+    w.put(op.player.lo);
+}
+bool read(Reader& r, RunCommand& op) {
+    return r.text(op.text, max_operation_command) && r.get(op.player.hi) && r.get(op.player.lo);
+}
+
 void write(Writer& w, const MoveActors& op) {
     w.flag(op.to.has_value());
     if (op.to)
@@ -366,6 +375,9 @@ bool valid_operation(const WorldOperation& op) noexcept {
         },
         [](const ScheduleFunction& o) { return valid_name(o.id) && o.delay > 0; },
         [](const ClearSchedule& o) { return valid_name(o.id); },
+        [](const RunCommand& o) {
+            return !o.text.empty() && o.text.size() <= max_operation_command && !o.text.contains('\0') && o.player != PlayerKey{};
+        },
         [](const MoveActors& o) {
             return (o.to || !o.looks.empty()) && valid_actors(o.targets) &&
                 (!o.to || (finite(*o.to) && within_border(*o.to) && std::abs(o.to->y) <= 4096)) &&

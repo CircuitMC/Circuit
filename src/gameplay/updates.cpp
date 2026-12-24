@@ -30,6 +30,31 @@ bool set_block(RuleContext& ctx, BlockPos pos, BlockState next) {
     return detail::place_by_player(ctx, pos, next, {});
 }
 
+// The empty block entity of a block that was just written.
+void detail::create_contents(RuleContext& ctx, BlockPos pos, BlockState next) {
+    if (has_block_entity(next.type())) return void(ctx.create_block_entity(pos, next.type()));
+    if (ctx.bundle().rules->id != contracts::portal_rules || !ctx.available_block_entity_order()) return;
+    const auto plain = [&]() -> BlockEntity& {
+        ctx.create_block_entity(pos, BlockType::other);
+        return *ctx.block_entity(pos);
+    };
+    if (heart_block(next)) plain().heart.edit();
+    else if (hive_block(next)) plain().hive.edit();
+    else if (brushable(next)) plain().treasure = contracts::Brushable{contracts::Excavation{}};
+    else if (trial_cell::block(next)) plain().trial = trial_cell::empty(trial_cell::kind(next));
+    else if (command_cell::mode(next)) command_cell::create(ctx, pos, next);
+    else if (gateway::block(next)) plain().gateway.emplace();
+    else if (conduit::block(next)) plain().conduit = conduit::Record::idle();
+    else if (catalyst::block(next)) catalysts::create(ctx, pos);
+    else if (vibration::shrieker(next)) shriek::create(ctx, pos);
+    else if (jukebox_record(next) == false) music::create(ctx, pos);
+    else if (is_decorated_pot(next)) pottery::create(ctx, pos);
+    else if (vibration::sensor(next)) vibration::create(ctx, pos, next);
+    else if (is_sign(next)) signs::create(ctx, pos);
+    else if (is_campfire(next)) camp::create(ctx, pos);
+    else if (bell::present(next)) plain();
+}
+
 bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, contracts::PlayerKey builder) {
     const auto prev = ctx.block(pos);
     if (prev.is_unloaded() || next.is_unloaded() || prev == next) return false;
@@ -82,55 +107,7 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
         if (!cooked.empty()) award_cooked(ctx, cooked, {pos.x + 0.5, pos.y + 0.5, pos.z + 0.5});
         on_removed(ctx, pos, prev);
     }
-    if (replaced && has_block_entity(next.type())) ctx.create_block_entity(pos, next.type());
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && heart_block(next) &&
-             ctx.available_block_entity_order()) {
-        ctx.create_block_entity(pos, BlockType::other);
-        ctx.block_entity(pos)->heart.edit();
-    }
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && hive_block(next) &&
-             ctx.available_block_entity_order()) {
-        ctx.create_block_entity(pos, BlockType::other);
-        ctx.block_entity(pos)->hive.edit();
-    }
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && brushable(next) &&
-             ctx.available_block_entity_order()) {
-        ctx.create_block_entity(pos, BlockType::other);
-        ctx.block_entity(pos)->treasure = contracts::Brushable{contracts::Excavation{}};
-    }
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && trial_cell::block(next) &&
-             ctx.available_block_entity_order()) {
-        ctx.create_block_entity(pos, BlockType::other);
-        ctx.block_entity(pos)->trial = trial_cell::empty(trial_cell::kind(next));
-    }
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && command_cell::mode(next) &&
-             ctx.available_block_entity_order()) command_cell::create(ctx, pos, next);
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && gateway::block(next) &&
-             ctx.available_block_entity_order()) {
-        ctx.create_block_entity(pos, BlockType::other);
-        ctx.block_entity(pos)->gateway.emplace();
-    }
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && conduit::block(next) &&
-             ctx.available_block_entity_order()) {
-        ctx.create_block_entity(pos, BlockType::other);
-        ctx.block_entity(pos)->conduit = conduit::Record::idle();
-    }
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && catalyst::block(next) &&
-             ctx.available_block_entity_order()) catalysts::create(ctx, pos);
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && vibration::shrieker(next) &&
-             ctx.available_block_entity_order()) shriek::create(ctx, pos);
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && jukebox_record(next) == false &&
-             ctx.available_block_entity_order()) music::create(ctx, pos);
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && is_decorated_pot(next) &&
-             ctx.available_block_entity_order()) pottery::create(ctx, pos);
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && vibration::sensor(next) &&
-             ctx.available_block_entity_order()) vibration::create(ctx, pos, next);
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && is_sign(next) &&
-             ctx.available_block_entity_order()) signs::create(ctx, pos);
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && is_campfire(next) &&
-             ctx.available_block_entity_order()) camp::create(ctx, pos);
-    else if (replaced && ctx.bundle().rules->id == contracts::portal_rules && bell::present(next) &&
-             ctx.available_block_entity_order()) ctx.create_block_entity(pos, BlockType::other);
+    if (replaced) create_contents(ctx, pos, next);
     if (replaced && next.is(BlockType::other) && ctx.bundle().rules->id == contracts::portal_rules &&
         assemble_golem(ctx, pos, next, builder)) return true;
     on_placed(ctx, pos, next, prev);

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "boat.hpp"
-#include "wall_mount.hpp"
 #include "world_operation.hpp"
 
 // `teleport` and `rotate` for entities that are not players.
@@ -30,12 +28,6 @@ bool turn(Entity& e, float yaw, float pitch) {
 }
 
 void place(Entity& body, Vec3 to) {
-    if (body.hanging()) {
-        // It hangs in the block that holds the point, facing as before.
-        auto& object = body.wall().object;
-        object.cell = block_of(to);
-        to = object.center(body.kind == EntityKind::painting);
-    }
     body.position = to;
     // The fall ends here, and with it the vertical speed.
     body.fall_distance = 0;
@@ -54,11 +46,15 @@ Planned move(RuleContext& ctx, const MoveActors& op) {
         // Some stored states allow no such place or direction.
         auto moved = *body;
         const bool turned = op.looks.empty() || turn(moved, op.looks[i].yaw, op.looks[i].pitch);
-        if (op.to) place(moved, *op.to);
+        if (op.to) {
+            const auto at = rest_point(*body, *op.to);
+            if (!ctx.chunk_generation(chunk_of(block_of(at)))) return refused(OperationFault::unloaded);
+            if (moved.hanging()) moved.wall().object.cell = block_of(*op.to);
+            place(moved, at);
+        }
         if (!turned || entity_payload_fault(moved) || !moved.supports_hanging(ctx.bundle()) ||
             !moved.supports_exhibit(ctx.bundle())) return refused(OperationFault::unsupported);
     }
-    if (op.to && !ctx.chunk_generation(chunk_of(block_of(*op.to)))) return refused(OperationFault::unloaded);
     Plan plan{true, static_cast<std::int32_t>(op.targets.size()), {}, op.targets.size()};
     plan.apply = [&ctx, op, level] {
         const CommandActorLevel inside(ctx, level);
@@ -66,14 +62,8 @@ Planned move(RuleContext& ctx, const MoveActors& op) {
             const auto id = op.targets[i].id;
             if (!op.looks.empty()) (void)turn(*ctx.entity(id), op.looks[i].yaw, op.looks[i].pitch);
             if (!op.to) continue;
-            if (ctx.vehicle_of(id).value) detail::boats::leave_seat(ctx, id);
-            const bool framed = ctx.peek_entity(id)->hanging();
-            if (framed) detail::walls::removed(ctx, id); // off the map it shows
-            const auto from = chunk_of(block_of(ctx.peek_entity(id)->position)), next = chunk_of(block_of(*op.to));
-            if (from != next)
-                ctx.record(TraceKind::entity_changed_chunk, block_of(*op.to), id.value, pack_chunk(from), pack_chunk(next));
-            ctx.relocate_entity(id, *op.to);
-            place(*ctx.entity(id), *op.to);
+            relocate(ctx, id, *op.to);
+            if (auto* body = ctx.entity(id)) place(*body, body->position);
         }
     };
     return plan;

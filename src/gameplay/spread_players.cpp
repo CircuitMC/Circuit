@@ -150,6 +150,14 @@ Planned spread_players(RuleContext& ctx, const SpreadPlayers& op, Scoreboard& sc
     }
     // A lone target has no neighbor. The official text differs by form.
     const auto mean = groups > 1 ? sum / count : op.teams ? std::numeric_limits<double>::infinity() : 0.;
+    for (std::size_t i = 0; i < op.targets.size(); ++i) {
+        const auto* body = op.targets[i].id.value ? ctx.peek_entity(op.targets[i].id) : nullptr;
+        if (!body || !body->hanging()) continue;
+        // The middle of a wide painting can lie in the next column.
+        const auto& spot = spots[group[i]];
+        const auto at = rest_point(*body, {std::floor(spot.x) + .5, double(heights[group[i]]), std::floor(spot.z) + .5});
+        if (!ctx.chunk_generation(chunk_of(block_of(at)))) return refused(OperationFault::unloaded);
+    }
     Plan plan{true, static_cast<std::int32_t>(groups), {0, {count, op.x, op.z, mean}}, op.targets.size()};
     plan.apply = [&ctx, level, random, targets = op.targets, group, spots, heights] {
         ctx.random_draws([&](LevelRandom& stream) { return stream = *random, 0; });
@@ -158,14 +166,7 @@ Planned spread_players(RuleContext& ctx, const SpreadPlayers& op, Scoreboard& sc
             const auto& spot = spots[group[i]];
             const Vec3 to{std::floor(spot.x) + .5, double(heights[group[i]]), std::floor(spot.z) + .5};
             if (target.id.value) {
-                if (ctx.vehicle_of(target.id).value) detail::boats::leave_seat(ctx, target.id);
-                const auto* body = ctx.peek_entity(target.id);
-                if (!body) continue;
-                const auto from = chunk_of(block_of(body->position)), next = chunk_of(block_of(to));
-                if (from != next)
-                    ctx.record(TraceKind::entity_changed_chunk, block_of(to), target.id.value, pack_chunk(from), pack_chunk(next));
-                ctx.relocate_entity(target.id, to);
-                ctx.entity(target.id)->fall_distance = 0;
+                relocate(ctx, target.id, to);
                 continue;
             }
             const PlayerKey key{target.high, target.low};
@@ -175,7 +176,9 @@ Planned spread_players(RuleContext& ctx, const SpreadPlayers& op, Scoreboard& sc
             move.position = to;
             move.yaw = avatar.yaw;
             move.pitch = avatar.pitch;
-            if (!ctx.transport_player(move, level)) throw std::logic_error("spread target changed after planning");
+            // Who is dead, watches the credits or has a container open in
+            // another level stays where they are.
+            (void)ctx.transport_player(move, level);
         }
     };
     return plan;
