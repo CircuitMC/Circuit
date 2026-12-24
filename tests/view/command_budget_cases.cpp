@@ -91,8 +91,9 @@ struct Machine {
         strict = rt::strict_engine_factory()(bundle, 0, options, &state);
         oracle = circuit::oracle::oracle_engine_factory()(bundle, 0, options, &state);
     }
-    WorldDump step(std::vector<CommandBody> input = {}) {
-        const auto commands = admit(std::move(input));
+    WorldDump step(std::vector<CommandBody> input = {}, DimensionId level = DimensionId::overworld) {
+        auto commands = admit(std::move(input));
+        for (auto& command : commands) command.dimension = level;
         const auto from = std::chrono::steady_clock::now();
         strict->advance(commands);
         spent = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
@@ -228,6 +229,51 @@ CIRCUIT_TEST("the searches of spreadplayers share one budget of work per tick") 
         require(updates[0].result.operation && updates[0].result.operation->fault == static_cast<std::uint8_t>(OperationFault::spread_failed),
                 "the first search ends without a place");
         require(updates[1].result.status == PlacementStatus::capacity, "the second search has no budget left");
+    }
+}
+
+// The fixtures compare one engine with the official servers. Here both
+// engines compare the same states.
+CIRCUIT_TEST("both engines summon data, fill slots and move parties to another dimension alike") {
+    for (const auto version : versions) {
+        Pack pack;
+        pack.add("line", "say x");
+        Machine m(version, pack);
+        const auto all = [&](std::initializer_list<std::string_view> lines) {
+            for (const auto line : lines) {
+                m.step({m.run(line)});
+                m.step();
+            }
+            for (int i = 0; i < 5; ++i) m.step();
+            return m.step();
+        };
+        all({"difficulty hard"});
+        m.step({ticket(13, {}, 1)}, DimensionId::the_nether);
+        for (int i = 0; i < 5; ++i) m.step();
+        auto state = all({"summon pig 8.5 70 8.5 {Tags:[a],NoGravity:1b,Age:-100}",
+                          "summon oak_boat 5.5 70 5.5 {Tags:[a],NoGravity:1b,Passengers:[{id:'minecraft:cow'},{id:'minecraft:pig'}]}",
+                          "summon chest_minecart 3.5 70 3.5 {Tags:[a,c],Items:[{Slot:1b,id:'minecraft:dirt',count:5}]}",
+                          "summon zombie 10.5 70 10.5 {Tags:[a,z],NoAI:1b,NoGravity:1b}",
+                          "summon item 12.5 70 12.5 {Tags:[a],NoGravity:1b,Item:{id:'minecraft:dirt',count:3}}",
+                          "item replace entity @e[tag=c] container.0 with stone 3", "item replace entity @e[tag=z] weapon with iron_sword"});
+        const auto count = [&](DimensionId level) { return state.level(level).entities.size(); };
+        require(count(DimensionId::overworld) == 7 && count(DimensionId::the_nether) == 0, std::format("{}: seven bodies appear", version));
+        state = all({"execute in minecraft:the_nether run setblock 4 70 4 stone",
+                     "execute in minecraft:the_nether if block 4 70 4 stone run tp @e[tag=a] 8 70 8"});
+        require(count(DimensionId::overworld) == 0 && count(DimensionId::the_nether) == 7, std::format("{}: all seven leave, not {} with {} left", version, count(DimensionId::the_nether),
+                                                                                                        count(DimensionId::overworld)));
+        const auto& there = state.level(DimensionId::the_nether).entities;
+        require(std::ranges::any_of(there, [](const Entity& e) {
+            return e.kind == EntityKind::minecart && e.minecart().load && e.minecart().load->slots.at(0).count == 3 &&
+                e.minecart().load->slots.at(1).count == 5;
+        }), "the cart keeps its load");
+        require(std::ranges::any_of(there, [](const Entity& e) {
+            return e.kind == EntityKind::boat && std::ranges::count_if(e.vehicle_ride().read().seats, [](const auto& s) { return s.creature.value != 0; }) == 2;
+        }), "the boat keeps its passengers");
+        m.restore(state);
+        m.step();
+        state = all({"execute in minecraft:overworld run tp @e[tag=a,type=!pig] 8 70 8"});
+        require(count(DimensionId::overworld) == 6, std::format("{}: they come back after a restart", version));
     }
 }
 } // namespace
