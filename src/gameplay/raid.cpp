@@ -76,15 +76,15 @@ void omens(RuleContext& ctx, RaidState& state, RaidLevel* l, const Presence& pla
     auto it = std::ranges::find(state.marks, player.player, &RaidMark::player);
     const auto& list = a.living.effects;
     const auto effect = std::ranges::find(list, 34, &effects::Effect::id);
-    const bool allowed = l && !a.living.dead && !player.spectator && a.game_mode != 3 && ctx.difficulty() &&
-                         !ctx.game_rule("disableRaids");
+    const bool allowed = l && !a.living.dead && !player.spectator && a.game_mode != 3 && ctx.difficulty();
     if (it != state.marks.end()) {
         if (!allowed || it->dimension != ctx.dimension() || effect == list.end()) state.marks.erase(it);
         else {
             if (effect->levels.front().duration == 1) {
                 const auto origin = it->origin;
                 state.marks.erase(it);
-                start(ctx, *l, origin, effect->levels.front().amplifier);
+                // The omen changes and runs out under disableRaids as well.
+                if (!ctx.game_rule("disableRaids")) start(ctx, *l, origin, effect->levels.front().amplifier);
             }
             return;
         }
