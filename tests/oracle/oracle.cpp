@@ -1932,7 +1932,7 @@ void Oracle::run_random_ticks(DimensionId level) {
         if (info.level != ChunkLevel::unloaded && random_ticks_run(bundle_.rules->random_ticks, info.levels.simulation, chunk, lv.presences))
             ticking.push_back(chunk);
     std::uint64_t index = 0;
-    for (const auto chunk : gameplay::random_tick_order(std::move(ticking))) {
+    for (const auto chunk : gameplay::random_tick_order(std::move(ticking), bundle_.rules->id == contracts::portal_rules)) {
         ctx_->begin_root(Phase::random_ticks, index++);
 #ifdef CIRCUIT_BENCH_RESOURCES
         if (auto* r = bench::Resources::active) r->request({level, chunk}, r->random_columns);

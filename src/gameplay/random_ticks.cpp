@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <set>
 #include <string_view>
 #include <vector>
 
@@ -95,7 +96,55 @@ bool ticks_section_randomly(BlockState s) {
 // official servers fill the table as chunks start to tick; Circuit fills it
 // nearest the chunks' center first (ties by x, then z), which gives the
 // order observed for forced areas, not that of a history of loads.
-std::vector<ChunkPos> random_tick_order(std::vector<ChunkPos> chunks) {
+// The table also holds the ring of chunks around them that take only block
+// ticks, filled after them, and starts at 16 slots: it doubles when an entry
+// fills more than three quarters, and its keys move from the top slot down.
+// This explains the recorded orders of 16, 25, 27, 36 and 64 forced chunks
+// (random_ticks, chorus_growth and chunk_order_*).
+namespace {
+std::uint64_t chunk_key(ChunkPos c) {
+    return static_cast<std::uint64_t>(static_cast<std::uint32_t>(c.x)) | (static_cast<std::uint64_t>(static_cast<std::uint32_t>(c.z)) << 32);
+}
+std::size_t chunk_mix(ChunkPos c) {
+    std::uint64_t h = chunk_key(c) * 0x9E3779B97F4A7C15ULL;
+    h ^= h >> 32;
+    return static_cast<std::size_t>(h ^ (h >> 16));
+}
+
+// `chunks`, nearest their center first, in the order of the shared table.
+std::vector<ChunkPos> ringed_order(const std::vector<ChunkPos>& chunks) {
+    const std::set<ChunkPos> ticking(chunks.begin(), chunks.end());
+    auto all = chunks;
+    auto known = ticking;
+    for (const auto c : chunks)
+        for (int x = -1; x <= 1; ++x)
+            for (int z = -1; z <= 1; ++z)
+                if (const ChunkPos beside{c.x + x, c.z + z}; known.insert(beside).second) all.push_back(beside);
+    using Table = std::vector<std::optional<ChunkPos>>;
+    Table table(16);
+    const auto put = [](Table& t, ChunkPos c) {
+        auto slot = chunk_mix(c) & (t.size() - 1);
+        while (t[slot]) slot = (slot + 1) & (t.size() - 1);
+        t[slot] = c;
+    };
+    std::size_t count = 0;
+    for (const auto c : all) {
+        if (chunk_key(c) != 0) put(table, c);
+        if (++count <= table.size() / 4 * 3) continue;
+        Table wider(table.size() * 2);
+        for (auto slot = table.size(); slot-- > 0;)
+            if (table[slot]) put(wider, *table[slot]);
+        table = std::move(wider);
+    }
+    std::vector<ChunkPos> out;
+    if (ticking.contains({0, 0})) out.push_back({0, 0});
+    for (auto slot = table.size(); slot-- > 0;)
+        if (table[slot] && ticking.contains(*table[slot])) out.push_back(*table[slot]);
+    return out;
+}
+} // namespace
+
+std::vector<ChunkPos> random_tick_order(std::vector<ChunkPos> chunks, bool ringed) {
     if (chunks.empty()) return chunks;
     double cx = 0.0, cz = 0.0;
     for (const auto c : chunks) {
@@ -109,6 +158,7 @@ std::vector<ChunkPos> random_tick_order(std::vector<ChunkPos> chunks) {
         const double db = (b.x - cx) * (b.x - cx) + (b.z - cz) * (b.z - cz);
         return da != db ? da < db : a.x != b.x ? a.x < b.x : a.z < b.z;
     });
+    if (ringed) return ringed_order(chunks);
     std::size_t size = 64;
     while (chunks.size() * 4 > size * 3) size *= 2;
     const auto mix = [](std::uint64_t k) {

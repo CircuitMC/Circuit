@@ -520,7 +520,7 @@ void StrictWorld::random_ticks() {
         for (const auto& [pos, levels] : lv.loaded)
             if (gameplay::random_ticks_run(bundle().rules->random_ticks, levels.simulation, pos, lv.players))
                 selected.push_back(pos);
-        lv.random_order = gameplay::random_tick_order(std::move(selected));
+        lv.random_order = gameplay::random_tick_order(std::move(selected), bundle().rules->id == contracts::portal_rules);
     }
     std::uint64_t index = 0;
     for (const auto pos : *lv.random_order) {

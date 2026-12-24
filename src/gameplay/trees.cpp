@@ -193,7 +193,11 @@ bool grow_feature(RuleContext& ctx, std::string_view id, BlockPos pos, bool tree
             const auto beside = b.pos.relative(d);
             if (shape.contains({beside.x, beside.y, beside.z})) continue;
             notify_shape(ctx, b.pos, beside);
+            // What a tree takes the hold from goes without drops (a poppy in
+            // tree_flower_reach).
+            ctx.updater().dropless = beside;
             notify_shape(ctx, beside, b.pos);
+            ctx.updater().dropless.reset();
         }
     return true;
 }

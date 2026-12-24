@@ -245,7 +245,7 @@ void destroy(RuleContext& ctx, BlockPos pos, void (*drop)(RuleContext&, BlockPos
         shriek::removed(ctx, pos, s, true);
     // Drops first, then the block goes with full updates, leaving its water
     // when waterlogged.
-    drop(ctx, pos, s);
+    if (ctx.updater().dropless != pos) drop(ctx, pos, s);
     // Sea grass and kelp stand in water that they leave too (attached_support,
     // bamboo_support).
     const bool wet = waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s));
