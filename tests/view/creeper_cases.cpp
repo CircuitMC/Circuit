@@ -69,7 +69,7 @@ CIRCUIT_TEST("creeper summons validate the ordinary fields and the two ignition 
         h.command("summon minecraft:creeper 0.5 0 2.5 {Health:9.5f,NoAI:1b,NoGravity:1b,LeftHanded:1b,"
                   "Silent:1b,Glowing:1b,powered:1b,ignited:1b}");
         h.command("execute in the_nether run summon creeper 2 40 4 {NoAI:1b}");
-        h.command("execute in the_nether run summon creeper 2 -5 4");
+        h.command("execute in the_nether run summon creeper 2 -140000 4");
         h.tick();
         const auto state = h.engine->dump();
         const auto& here = state.overworld().entities;

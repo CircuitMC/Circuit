@@ -20,6 +20,13 @@ inline bool coordinate(std::string_view token, double& v, bool center) {
     return true;
 }
 
+// A summon needs its column, not a block at its height.
+inline contracts::BlockPos column(const contracts::WorldShape& shape, contracts::Vec3 at) {
+    auto cell = contracts::block_of(at);
+    cell.y = shape.min_y;
+    return cell;
+}
+
 // A bare summon uses the command source. Absolute integral X and Z
 // refer to block centers, while tilde offsets always use the exact source.
 inline std::optional<contracts::Vec3> position(std::span<const std::string_view> arguments,

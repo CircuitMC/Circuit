@@ -261,7 +261,7 @@ CIRCUIT_TEST("a mob waits for the player who took its lead to another level") {
     // Observed on both official servers, there with 130 ticks.
     for (auto game : games) for (const bool far : {false, true}) {
         Host h(game, DimensionId::overworld);
-        auto state = h.step({near, PlayerMode{user, 0}, SetGameRule{"doMobSpawning", 0}, SetDayTime{18000}, place({8, 63, 5}, blocks::stone())});
+        auto state = h.step({near, PlayerMode{user, 0}, SetDifficulty{2}, SetGameRule{"doMobSpawning", 0}, SetDayTime{18000}, place({8, 63, 5}, blocks::stone())});
         auto& tied = actor(state, EntityKind::zombie, {8.5, 64, 5.5});
         tied.undead().persistent = tied.undead().no_ai = true;
         require(tied.set_leash(Leash{.holder = {user.hi, user.lo}}), "a zombie on the player's lead");
@@ -274,7 +274,12 @@ CIRCUIT_TEST("a mob waits for the player who took its lead to another level") {
             require(!h.refused(), "the player moves");
             return h.strict->dump();
         };
-        const auto link = [&] { return std::ranges::find(state.overworld().entities, id, &Entity::id)->leash(); };
+        const auto link = [&] {
+            const auto& all = state.overworld().entities;
+            const auto it = std::ranges::find(all, id, &Entity::id);
+            require(it != all.end(), std::format("the zombie is there at {}, {} others", state.time, all.size()));
+            return it->leash();
+        };
         h.step({ticket(5, chunk_of({8, 64, 5}), 1)});
         state = move(DimensionId::the_nether, {8.5, 100, 2.5});
         h.save(state);

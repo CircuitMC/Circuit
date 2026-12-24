@@ -562,7 +562,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             const auto point = std::span{args}.subspan(2, std::min<std::size_t>(3, args.size() - 2));
             const auto admit = [&](auto actor) {
                 if (!actor) return reject(actor.error());
-                if (!engine.block(execution_world, block_of(actor->position))) return reject("commands.summon.failed");
+                if (!engine.block(execution_world, summon_arguments::column(bundle_.shape(execution_world), actor->position))) return reject("commands.summon.failed");
                 const auto admission = commands_.admit(std::move(*actor), execution_world);
                 if (!admission) return reject("commands.summon.failed");
                 track_summon(*admission, sender.id);

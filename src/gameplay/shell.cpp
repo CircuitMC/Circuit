@@ -34,10 +34,17 @@ bool loaded(RuleContext& ctx, BlockPos p) {
     return within_border(p) && ctx.world().contains_y(p.y) && ctx.chunk_generation(chunk_of(p));
 }
 
+// Nothing is in the way above the highest blocks.
+bool vacant(RuleContext& ctx, physics::Aabb box) {
+    const double top = ctx.world().min_y + ctx.world().height;
+    box.max_y = std::min(box.max_y, top);
+    return box.min_y >= top || spawning::spawn_space(ctx, box, false);
+}
+
 bool supported(RuleContext& ctx, BlockPos p, Direction face) {
     const auto wall = p.relative(face);
     return loaded(ctx, wall) && face_sturdy(ctx.block(wall), opposite(face)) &&
-           spawning::spawn_space(ctx, extended(snap(p), face, 1.f).deflate(1.e-6), false);
+           vacant(ctx, extended(snap(p), face, 1.f).deflate(1.e-6));
 }
 
 std::optional<Direction> attach(RuleContext& ctx, BlockPos p) {
