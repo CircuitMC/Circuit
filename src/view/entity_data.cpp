@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "entity_data.hpp"
 #include "../server/anvil_locator.hpp"
+#include "../server/anvil_tags.hpp"
 #include "../server/storage_order.hpp"
 #include "../server/anvil_animals.hpp"
 #include "../server/anvil_fish.hpp"
@@ -48,6 +49,7 @@ Tag common(const Entity& entity, int protocol) {
     out.set("OnGround", Tag::boolean(entity.on_ground));
     out.set("UUID", uuid(entity.uuid.high, entity.uuid.low));
     if (entity.frozen_ticks > 0) out.set("TicksFrozen", Tag::int_(entity.frozen_ticks));
+    if (!entity.own_tag_slot()) server::anvil::write_entity_tags(out, entity.labels);
     return out;
 }
 
@@ -177,6 +179,11 @@ std::optional<Tag> entity_fields(const Entity& entity, std::string_view key,
             server::anvil::locator::write(fields, entity.locator.read());
             value.set("locator_bar_icon", *fields.find(key));
         }
+        return value;
+    }
+    if (key == "Tags" && !entity.own_tag_slot()) {
+        auto value = Tag::compound();
+        server::anvil::write_entity_tags(value, entity.labels);
         return value;
     }
     if (entity.kind == EntityKind::item) return drop(entity, key, bundle.protocol, writer);

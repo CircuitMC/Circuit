@@ -2,6 +2,7 @@
 #include "storage_edit.hpp"
 #include "item_argument.hpp"
 #include "storage_order.hpp"
+#include <circuit/protocol/nbt_text.hpp>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -249,6 +250,7 @@ std::expected<Change, Fault> apply(const Tag& root, std::span<const Step> path, 
     if (op.invalid_index) op.changed = 0;
     if (*result == root || (!op.changed && root.keys().empty()))
         return Change{{}, op.changed, op.missing, op.invalid_index};
+    if (!protocol::nbt::encodable(*result)) return unsupported();
     protocol::Writer writer;
     protocol::nbt::write_network(writer, *result);
     auto next = StorageValue::read(writer.bytes());

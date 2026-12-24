@@ -48,6 +48,8 @@ public:
     [[nodiscard]] std::optional<ChunkPacket> chunk(
         const runtime::Engine& engine, contracts::ChunkKey key, net::RegistryLayout layout = net::RegistryLayout::standard);
     [[nodiscard]] std::vector<ChunkPacket> light_updates(const runtime::Engine& engine);
+    // The biomes of a column whose generator no longer describes them.
+    [[nodiscard]] std::optional<protocol::Bytes> biome_update(const runtime::Engine& engine, contracts::ChunkKey key) const;
     void forget(contracts::ChunkKey key) { sent_.erase(key); }
 
 private:
@@ -67,6 +69,8 @@ private:
         contracts::Tick tick{};
         std::unordered_map<contracts::ChunkKey, bool> empty;
     };
+    struct Biomes;
+    void biomes(const runtime::ColumnSnapshot& column, Biomes& found) const;
     [[nodiscard]] bool implicit_light(const runtime::Engine& engine, const runtime::ColumnSnapshot& column);
     [[nodiscard]] protocol::Bytes encode(const runtime::ColumnSnapshot& column, const Encoding& encoding,
                                           bool omit_light) const;

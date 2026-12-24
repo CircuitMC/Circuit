@@ -6,6 +6,8 @@
 #include <circuit/contracts/trial_event.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include "cart_sound.hpp"
+#include "data_command.hpp"
+#include "player_label.hpp"
 #include "../server/cart_data.hpp"
 #include <circuit/contracts/enderman.hpp>
 #include <circuit/contracts/sign_event.hpp>
@@ -179,7 +181,7 @@ std::vector<EntityId> EntityView::visible(ConnId id) const {
 void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outbox& out, bool born,
                           std::vector<BirthUpdate>* family, const Entity* reward, const Shooter& shooter,
                           std::optional<float> offspring_head, std::optional<Conversion> conversion) {
-    if (conversion && (!born || (entity.kind != EntityKind::drowned && entity.kind != EntityKind::stray &&
+    if (conversion && (!born || (entity.kind != EntityKind::drowned && entity.kind != EntityKind::stray && entity.kind != EntityKind::zombie &&
                                  entity.kind != EntityKind::zombified_piglin) || reward || offspring_head || entity.tick_count))
         throw std::logic_error("invalid undead appearance");
     for (auto id : chunks_.watchers({dimension, chunk_of(block_of(entity.position))})) {
@@ -1092,6 +1094,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
     std::size_t newborn = events.size(), reward = events.size();
     for (std::size_t i = 0; i < events.size(); ++i) {
         const auto& e = events[i];
+        if (command_wound_ && (e.key.phase != Phase::commands || e.key.root != command_wound_->root)) command_wound_.reset();
         if (fatal_impact && (e.dimension != fatal_impact->first || e.key.phase != Phase::entities ||
                              e.key.root != fatal_root || e.kind == TraceKind::arrow_hit_sound ||
                              e.kind == TraceKind::crossbow_hit_sound || e.kind == TraceKind::trident_hit_sound ||
@@ -1234,7 +1237,9 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                                       born->kind == EntityKind::minecart ? server::cart_data::id(born->minecart().load.type()) :
                                       spectral ? "minecraft:spectral_arrow" : gameplay::entity_kind_name(born->kind);
                     auto with = protocol::nbt::Tag::list(protocol::nbt::TagType::compound);
-                    with.push(born->village_family() ? command_feedback::village_label(*born, modern) :
+                    auto shown = config_.command_help && operation_commands(*config_.command_help)
+                        ? data_entity_name(*born, tables_) : std::nullopt;
+                    with.push(shown ? std::move(*shown) : born->village_family() ? command_feedback::village_label(*born, modern) :
                         command_feedback::entity_name({born->uuid.high, born->uuid.low}, type.substr(10), modern));
                     auto text = protocol::nbt::Tag::compound();
                     text.set("with", std::move(with));
@@ -3684,6 +3689,10 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (p.dimension != level) break;
             if (landing) avatar_damage(p, unpack(*landed), e.c, pos, out);
             if (current_projection) protected_hit(p, e.key, out);
+            break;
+        }
+        case command_wound: {
+            command_wound_ = wound_of(engine, e);
             break;
         }
         case command_effect:

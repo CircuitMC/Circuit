@@ -256,6 +256,7 @@ public:
         if (tracked_ && modified_.insert(pos).second) remember(pos);
     }
     bool inhabit(contracts::ChunkPos pos);
+    void set_biomes(contracts::ChunkPos pos, gameplay::ColumnBiomes biomes);
     void begin_tick() { starts_.clear(); }
     void publish(contracts::Tick now, Published& out);
     // The entities whose last step was in the last published tick, by ID.

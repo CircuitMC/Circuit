@@ -5,6 +5,8 @@
 #include "../server/dialog.hpp"
 #include "../server/server_data.hpp"
 #include "command_feedback.hpp"
+#include "command_help.hpp"
+#include "operation_feedback.hpp"
 #include "../server/functions.hpp"
 #include "../server/command_target.hpp"
 #include "animal_summon.hpp"
@@ -70,14 +72,20 @@ bool preview(gameplay::LivingState& state, const PlayerEffect& e) {
 }
 } // namespace
 
-void Sessions::component_command(Player& sender, std::string_view text, net::Outbox& out) {
-    if (permission(sender) < 2 || !avatars() || config_.chunk_projection != ChunkProjection::current) return;
+bool Sessions::component_command(Player& sender, std::string_view text, net::Outbox& out) {
+    if (permission(sender) < 2 || !avatars() || config_.chunk_projection != ChunkProjection::current) return true;
     using namespace command_feedback;
     const bool modern = bundle_.protocol == 772;
     const auto fail = [&](const CommandError& error) {
         const auto response = diagnostic(text, error, modern);
         out.send(sender.id, wire_.system_chat(response.message));
         if (response.context) out.send(sender.id, wire_.system_chat(*response.context));
+        return true;
+    };
+    bool reads_world{};
+    const ResolveText defer = [&](const nbt::Tag&) -> std::expected<nbt::Tag, CommandError> {
+        reads_world = true;
+        return std::unexpected(CommandError{});
     };
     const auto start = text.find(' ');
     if (start == text.npos) return fail({translated("command.unknown.command"), text.size()});
@@ -117,11 +125,13 @@ void Sessions::component_command(Player& sender, std::string_view text, net::Out
         }
     } else if (message) {
 
-        auto component = command_component(payload, end + 1, modern);
+        auto component = command_component(payload, end + 1, modern, &defer);
+        if (reads_world) return false;
         if (!component) return fail(component.error());
         packet = wire_.system_chat(*component);
     } else {
-        auto title = title_update(wire_, payload, end + 1);
+        auto title = title_update(wire_, payload, end + 1, &defer);
+        if (reads_world) return false;
         if (!title) return fail(title.error());
         packet = std::move(*title);
     }
@@ -134,7 +144,7 @@ void Sessions::component_command(Player& sender, std::string_view text, net::Out
         return players_.at(online_.at({key.hi, key.lo}));
     };
     if (name.starts_with('@')) {
-        audience = server::select_command_audience(name, sender.key(), command_roster(name), selector_scores(name));
+        audience = this->audience(sender, name);
         if (audience.size() == 1) single = &player(audience.front());
     } else single = command_target(sender, name);
     if (single) {
@@ -147,13 +157,24 @@ void Sessions::component_command(Player& sender, std::string_view text, net::Out
             if (!message || receiver.chat_visibility != 2) out.send(receiver.id, frame);
         }
     }
-    if (message) return;
+    if (message) return true;
 
-    std::string key = dialog ? "commands.dialog." : "commands.title.";
-    if (dialog) key += verb;
-    else if (verb == "clear") key += "cleared";
+    if (dialog) audience_reply(sender, "commands.dialog." + std::string(verb), single, audience.size(), out);
+    else title_reply(sender, verb, single, audience.size(), out);
+    return true;
+}
+
+void Sessions::title_reply(const Player& sender, std::string_view verb, const Player* single, std::size_t count, net::Outbox& out) {
+    std::string key = "commands.title.";
+    if (verb == "clear") key += "cleared";
     else if (verb == "reset" || verb == "times") key += verb;
     else key.append("show.").append(verb);
+    audience_reply(sender, std::move(key), single, count, out);
+}
+
+// The reply that names one player or counts several.
+void Sessions::audience_reply(const Player& sender, std::string key, const Player* single, std::size_t size, net::Outbox& out) {
+    const bool modern = bundle_.protocol == 772;
     key += single ? ".single" : ".multiple";
     auto reply = nbt::Tag::compound();
     if (single) {
@@ -161,7 +182,7 @@ void Sessions::component_command(Player& sender, std::string_view text, net::Out
         with.push(display_name(*single, modern));
         reply.set("with", std::move(with));
     } else {
-        const auto count = static_cast<std::int32_t>(audience.size());
+        const auto count = static_cast<std::int32_t>(size);
         if (modern) {
             auto with = nbt::Tag::list(nbt::TagType::int_);
             with.push(nbt::Tag::int_(count));
@@ -186,26 +207,34 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
     const auto level = p.dimension;
     if (action == "setblock" || action == "fill")
         return server::enqueue_placement(args, block_of(p.position), bundle_, commands_, level);
+    const bool spoken = config_.command_help && operation_commands(*config_.command_help);
     if (action == "summon") {
         if (count < 2) return false;
+        const auto unknown = [&] {
+            if (!spoken) return false;
+            out.send(p.id, wire_.system_chat(command_feedback::red_line(command_feedback::translated("command.unknown.argument"))));
+            return true;
+        };
         if (args[1] == "item" || args[1] == "minecraft:item") {
             if (!avatars()) return false;
             auto item = item_summon(bundle_, tables_, std::span(args).subspan(2), level);
-            if (!item || !engine.block(level, block_of(item->position))) return false;
-            return commands_.admit(std::move(*item), level).has_value();
+            if (!item || !engine.block(level, block_of(item->position))) return unknown();
+            const auto admission = commands_.admit(std::move(*item), level);
+            if (admission && spoken) track_summon(*admission, p.id);
+            return admission.has_value();
         }
         if (const auto species = summon_species(args[1])) {
             if (!avatars()) return false;
             const bool current = config_.chunk_projection == ChunkProjection::current &&
                                  bundle_.rules->id == portal_rules;
             const auto reject = [&](std::string key) {
-                if (!current || *species != AnimalSpecies::cow) return false;
+                if (!current || (*species != AnimalSpecies::cow && !spoken)) return false;
                 out.send(p.id, wire_.system_chat(command_feedback::red_line(command_feedback::translated(std::move(key)))));
                 return true;
             };
             auto animal = animal_summon(bundle_, *species, std::span(args).subspan(2), level, p.position, &wire_);
             if (!animal) {
-                if (!current || *species != AnimalSpecies::cow) return false;
+                if (!current || (*species != AnimalSpecies::cow && !spoken)) return false;
                 Vec3 pos{};
                 if (count >= 5 && summon_arguments::coordinate(args[2], pos.x, true) &&
                     summon_arguments::coordinate(args[3], pos.y, false) &&
@@ -244,19 +273,23 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
             if (current) track_summon(*admission, p.id);
             return true;
         }
-        if (count < 5) return false;
+        if (count < 5) return unknown();
         std::string text(action);
         for (std::size_t i = 1; i < count; ++i) {
             text += ' ';
             text += args[i];
         }
         auto summon = evidence::parse_summon(text);
-        if (!summon || !within_border(summon->position) || std::abs(summon->position.y) > 4096) return false;
-        admit(std::move(*summon), {p.id});
+        if (!summon || !within_border(summon->position) || std::abs(summon->position.y) > 4096) return unknown();
+        if (!spoken) {
+            admit(std::move(*summon), {p.id});
+            return true;
+        }
+        if (const auto admission = commands_.admit(std::move(*summon), level)) track_summon(*admission, p.id);
         return true;
     }
     const auto audience = [&](std::string_view token) {
-        return server::select_command_audience(token, p.key(), command_roster(token), selector_scores(token));
+        return this->audience(p, token);
     };
     const auto connected = [&](PlayerKey key) -> Player& {
         return players_.at(online_.at({key.hi, key.lo}));
@@ -495,8 +528,14 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
     const std::string operation = give ? "give" : which ? "clear.specific" : "clear.everything";
     const bool many = chosen.size() > 1;
     const auto subject = many ? std::to_string(chosen.size()) : chosen.front()->profile.name;
-    const auto feedback = changed
+    std::vector<server::EntityTarget> named;
+    for (const auto* who : chosen) named.push_back({who->dimension, {}, {who->key().hi, who->key().lo}});
+    const auto feedback = changed && spoken
+        ? command_feedback::statement(server::action_reply::affected(named, give, which, duration),
+              [&](const BoundActor& actor) -> std::optional<nbt::Tag> { return display_name(connected({actor.high, actor.low}), modern); }, modern)
+        : changed
         ? effect_reply(std::format("commands.effect.{}.success.{}", operation, many ? "multiple" : "single"), which, subject)
+        : spoken ? command_feedback::red_line(message(std::format("commands.effect.{}.failed", operation)))
         : message(std::format("commands.effect.{}.failed", operation));
     sender.effect_feedback.push_back(wire_.system_chat(feedback));
     return true;

@@ -1,0 +1,840 @@
+# dtypes2, Java 1.21.8, official server, 2026-12-23
+> tp @s 0.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> kill @e[type=!player]
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> gamerule doImmediateRespawn true
+< {translate:"commands.gamerule.set",with:["doImmediateRespawn","true"]}
+> gamerule naturalRegeneration false
+< {translate:"commands.gamerule.set",with:["naturalRegeneration","false"]}
+> gamerule doMobSpawning false
+< {translate:"commands.gamerule.set",with:["doMobSpawning","false"]}
+> gamerule keepInventory true
+< {translate:"commands.gamerule.set",with:["keepInventory","true"]}
+> setworldspawn 0 -60 0
+< {translate:"commands.setworldspawn.success",with:[{"":0},{"":-60},{"":0},{"":0f}]}
+> gamerule spawnRadius 0
+< {translate:"commands.gamerule.set",with:["spawnRadius","0"]}
+> time set 18000
+< {translate:"commands.time.set",with:[18000]}
+. 64
+> damage @s 1000 mob_projectile
+= 1 1
+< {translate:"death.attack.mob",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 mob_projectile
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.06"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 mob_projectile
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[2]}
+. 25
+> damage @s 1000 on_fire
+= 1 1
+< {translate:"death.attack.onFire",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 on_fire
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.0"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 on_fire
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 out_of_world
+= 1 1
+< {translate:"death.attack.outOfWorld",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 out_of_world
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.0"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 out_of_world
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 outside_border
+= 1 1
+< {translate:"death.attack.outsideBorder",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 outside_border
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.0"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 outside_border
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 player_attack
+= 1 1
+< {translate:"death.attack.player",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 player_attack
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.06"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 player_attack
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 player_explosion
+= 1 1
+< {translate:"death.attack.explosion.player",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 player_explosion
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.06"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 player_explosion
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 sonic_boom
+= 1 1
+< {translate:"death.attack.sonic_boom",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 sonic_boom
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.0"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 sonic_boom
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 spit
+= 1 1
+< {translate:"death.attack.mob",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 spit
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.06"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 spit
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 stalagmite
+= 1 1
+< {translate:"death.attack.stalagmite",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 stalagmite
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.0"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 stalagmite
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 starve
+= 1 1
+< {translate:"death.attack.starve",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 starve
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.0"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 starve
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 sting
+= 1 1
+< {translate:"death.attack.sting",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 sting
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.06"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 sting
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 sweet_berry_bush
+= 1 1
+< {translate:"death.attack.sweetBerryBush",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 sweet_berry_bush
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.06"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 sweet_berry_bush
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 thorns
+= 1 1
+< {translate:"death.attack.thorns",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 thorns
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.06"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 thorns
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 thrown
+= 1 1
+< {translate:"death.attack.thrown",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 thrown
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.06"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 thrown
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 trident
+= 1 1
+< {translate:"death.attack.trident",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 trident
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.06"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 trident
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 unattributed_fireball
+= 1 1
+< {translate:"death.attack.onFire",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 unattributed_fireball
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.06"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 unattributed_fireball
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[3]}
+. 25
+> damage @s 1000 wind_charge
+= 1 1
+< {translate:"death.attack.mob",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 wind_charge
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.06"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 wind_charge
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[4]}
+. 25
+> damage @s 1000 wither
+= 1 1
+< {translate:"death.attack.wither",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 wither
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.0"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 wither
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[3]}
+. 25
+> damage @s 1000 wither_skull
+= 1 1
+< {translate:"death.attack.witherSkull",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @e[tag=z,limit=1] 3 wither_skull
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"17.06"},{color:"red",text:"f"}],text:""}]}
+> damage @e[tag=p,limit=1] 3 wither_skull
+= 1 1
+< {translate:"commands.damage.success",with:[{"":3f},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[3]}
+. 25
+> summon zombie 7.5 -60 3.5 {NoAI:1b,IsBaby:0b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon pig 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> damage @s 1000 mob_attack by @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.mob",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 mob_attack by @e[tag=p,limit=1] from @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.mob",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 mob_attack by @s
+= 1 1
+< {translate:"death.attack.mob",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 mob_attack at 0 -60 5
+= 1 1
+< {translate:"death.attack.mob",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 player_attack by @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.player",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 player_attack by @e[tag=p,limit=1] from @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.player",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 player_attack by @s
+= 1 1
+< {translate:"death.attack.player",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 player_attack at 0 -60 5
+= 1 1
+< {translate:"death.attack.player",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 arrow by @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.arrow",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 arrow by @e[tag=p,limit=1] from @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.arrow",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 arrow by @s
+= 1 1
+< {translate:"death.attack.arrow",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 arrow at 0 -60 5
+= 1 1
+< {translate:"death.attack.arrow",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 magic by @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.magic",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 magic by @e[tag=p,limit=1] from @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.magic",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 magic by @s
+= 1 1
+< {translate:"death.attack.magic",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 magic at 0 -60 5
+= 1 1
+< {translate:"death.attack.magic",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 generic by @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.generic",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 generic by @e[tag=p,limit=1] from @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.generic",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 generic by @s
+= 1 1
+< {translate:"death.attack.generic",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 generic at 0 -60 5
+= 1 1
+< {translate:"death.attack.generic",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 explosion by @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.explosion",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 explosion by @e[tag=p,limit=1] from @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.explosion",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 explosion by @s
+= 1 1
+< {translate:"death.attack.explosion",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 explosion at 0 -60 5
+= 1 1
+< {translate:"death.attack.explosion",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 thorns by @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.thorns",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 thorns by @e[tag=p,limit=1] from @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.thorns",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 thorns by @s
+= 1 1
+< {translate:"death.attack.thorns",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 thorns at 0 -60 5
+= 1 1
+< {translate:"death.attack.thorns",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 indirect_magic by @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.indirectMagic",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 indirect_magic by @e[tag=p,limit=1] from @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.indirectMagic",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 indirect_magic by @s
+= 1 1
+< {translate:"death.attack.indirectMagic",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 indirect_magic at 0 -60 5
+= 1 1
+< {translate:"death.attack.indirectMagic",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 sonic_boom by @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.sonic_boom",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 sonic_boom by @e[tag=p,limit=1] from @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.sonic_boom",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 sonic_boom by @s
+= 1 1
+< {translate:"death.attack.sonic_boom",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 sonic_boom at 0 -60 5
+= 1 1
+< {translate:"death.attack.sonic_boom",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 trident by @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.trident",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 trident by @e[tag=p,limit=1] from @e[tag=z,limit=1]
+= 1 1
+< {translate:"death.attack.trident",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 trident by @s
+= 1 1
+< {translate:"death.attack.trident",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64
+> damage @s 1000 trident at 0 -60 5
+= 1 1
+< {translate:"death.attack.trident",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+< {translate:"commands.damage.success",with:[{"":1000f},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+! respawn
+. 64

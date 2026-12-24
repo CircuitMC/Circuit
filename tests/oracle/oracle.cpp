@@ -214,12 +214,14 @@ public:
     bool command_blocks() const override { return o_.command_blocks_; }
     bool force_game_mode() const override { return o_.forced_modes_; }
     contracts::ChunkPos world_spawn_column() const override { return contracts::chunk_of(o_.shared_spawn()); }
-    gameplay::command_cell::Reply run_command_block(BlockPos pos, const contracts::CommandMemory& memory, EntityId vehicle) override {
-        runtime::detail::BlockProgramState source{*this, o_.interpreter_, o_.game_rules_, o_.day_time_, o_.weather_,
+    runtime::detail::BlockProgramState command_program() {
+        return {*this, o_.interpreter_, o_.game_rules_, o_.day_time_, o_.weather_,
             o_.batch_->weather, o_.difficulty_, o_.default_game_mode_, o_.world_spawn_, o_.scoreboard_, o_.command_store_,
             o_.placement_budget_, o_.store_number_, o_.score_updates_, o_.storage_updates_, o_.placement_updates_,
             o_.boss_updates_.size(), o_.block_effects_, o_.batch_->poses, o_.batch_->hands};
-        return source.run(pos, memory, vehicle);
+    }
+    gameplay::command_cell::Reply run_command_block(BlockPos pos, const contracts::CommandMemory& memory, EntityId vehicle) override {
+        return command_program().run(pos, memory, vehicle);
     }
     Sky sky() override { return {o_.day_time_, o_.sky_darken_, o_.weather_.rain_visible(), o_.weather_.thunder_visible()}; }
     std::int32_t game_rule(std::string_view name) override { return game_rule_value(o_.bundle_, o_.game_rules_, name); }
@@ -594,6 +596,29 @@ public:
         if (const auto it = streams.find(id); it != streams.end()) return it->second;
         return gameplay::RandomSequence::create(o_.sequence_seed_, hash, o_.sequence_settings_);
     }
+    std::optional<gameplay::ColumnBiomes> column_biomes(ChunkPos pos) const override {
+        const auto& chunks = o_.at(dimension()).chunks;
+        const auto it = chunks.find(pos);
+        if (it == chunks.end() || it->second.level == ChunkLevel::unloaded) return {};
+        if (it->second.biomes) return it->second.biomes;
+        if (o_.native_plains_habitat_ && !o_.spatial_ && dimension() == DimensionId::overworld) return {};
+        std::vector<std::string> palette;
+        gameplay::BiomeField::Cells cells;
+        if (const auto* terrain = o_.spatial_ ? o_.spatial_->select(dimension()) : nullptr; terrain && terrain->biomes()) {
+            const auto names = terrain->biomes()->palette();
+            palette.assign(names.begin(), names.end());
+            cells = terrain->biomes()->column(pos);
+        } else palette = {dimension() == DimensionId::overworld ? o_.flat_biome_
+                          : dimension() == DimensionId::the_nether ? "minecraft:nether_wastes" : "minecraft:the_end"};
+        auto made = gameplay::ColumnBiomes::collect(dimension(), palette, cells);
+        if (!made) return {};
+        return *made;
+    }
+    void replace_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) override { lv().chunks.at(pos).biomes = std::move(biomes); }
+    Sequences sequences() noexcept override { return {&o_.at(DimensionId::overworld).sequences, &o_.sequence_settings_, o_.sequence_seed_}; }
+    gameplay::FunctionSchedule* function_schedule() noexcept override {
+        return bundle().rules->id == contracts::portal_rules ? &o_.schedule_ : nullptr;
+    }
     gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override {
         auto it = lv().sequences.find(id);
         if (it == lv().sequences.end())
@@ -719,6 +744,7 @@ void Oracle::restore(const WorldDump& state) {
     if (state.spawn_monsters && !extended_players) bad("monster spawning requires v15");
     if (state.traders != gameplay::TraderSchedule{} && (!state.traders.valid() || !extended_players))
         bad("invalid wandering trader schedule");
+    if (!state.schedule.empty() && !extended_players) bad("scheduled functions require v15");
     if (state.insomnia_delay && (!state.spawn_monsters || state.insomnia_delay > 2380)) bad("invalid insomnia countdown");
     if (state.patrol_delay && (!state.spawn_monsters || state.patrol_delay > 13199)) bad("invalid patrol countdown");
     if (!state.raids.empty() && (!extended_players || !state.raids.valid())) bad("invalid raid state");
@@ -766,6 +792,7 @@ void Oracle::restore(const WorldDump& state) {
     default_game_mode_ = state.default_game_mode;
     spawn_monsters_ = state.spawn_monsters;
     traders_ = state.traders;
+    schedule_ = state.schedule;
     insomnia_delay_ = state.insomnia_delay;
     patrol_delay_ = state.patrol_delay;
     raids_ = state.raids;
@@ -1324,6 +1351,17 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         skipped = gameplay::detail::finish_night(*ctx_, at(DimensionId::overworld).presences, weather_, day_time_);
     }
     sky_darken_ = sky_darken(weather_, day_time_);
+    // Functions due now run before any level, as the overworld's first
+    // block-tick roots. Later block ticks continue their numbering. They see
+    // the new game time but the day time before its step.
+    std::uint64_t functions = 0;
+    for (;;) {
+        const auto entry = schedule_.take_due(static_cast<std::int64_t>(time_));
+        if (!entry) break;
+        ctx_->use_level(DimensionId::overworld);
+        ctx_->begin_root(Phase::block_ticks, functions++);
+        ctx_->command_program().run_function(shared_spawn(), *entry);
+    }
     if (game_rule_value(bundle_, game_rules_, "doDaylightCycle") != 0) {
         if (day_time_ == INT64_MAX) throw std::overflow_error("oracle: day time exhausted");
         ++day_time_;
@@ -1358,7 +1396,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
     for (const auto level : contracts::level_order) {
         ctx_->use_level(level);
         if (loaded(level)) {
-            run_tick_list(level, TickList::block);
+            run_tick_list(level, TickList::block, level == DimensionId::overworld ? functions : 0);
             run_tick_list(level, TickList::fluid);
         }
         ctx_->begin_root(Phase::chunks, 0);
@@ -1799,7 +1837,7 @@ void Oracle::apply_levels(DimensionId level) {
     }
 }
 
-void Oracle::run_tick_list(DimensionId level, TickList list) {
+void Oracle::run_tick_list(DimensionId level, TickList list, std::uint64_t root) {
     auto& lv = at(level);
     const auto l = static_cast<int>(list);
     std::vector<ScheduledTick> due;
@@ -1829,7 +1867,7 @@ void Oracle::run_tick_list(DimensionId level, TickList list) {
     }
     for (std::size_t i = 0; i < due.size(); ++i) {
         if (list == TickList::block) lv.drained.erase({due[i].pos, due[i].block});
-        ctx_->begin_root(phase, i);
+        ctx_->begin_root(phase, root + i);
         run_scheduled_tick(*ctx_, list, due[i]);
     }
 }
@@ -2037,6 +2075,7 @@ WorldDump Oracle::dump() const {
     d.default_game_mode = default_game_mode_;
     d.spawn_monsters = spawn_monsters_;
     d.traders = traders_;
+    d.schedule = schedule_;
     d.insomnia_delay = insomnia_delay_;
     d.patrol_delay = patrol_delay_;
     d.raids = raids_;

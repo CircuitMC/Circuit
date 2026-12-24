@@ -1,0 +1,76 @@
+# fillbiome, Java 1.21.4, official server, 2026-12-23
+> tp @s 0.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> fillbiome 0 -60 0 3 -57 3 desert
+= 1 1
+< {translate:"commands.fillbiome.success.count",with:[I;1,0,-60,0,0,-60,0]}
+> execute if biome 1 -59 1 desert
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> fillbiome 0 -60 0 3 -57 3 desert
+= 1 1
+< {translate:"commands.fillbiome.success.count",with:[I;1,0,-60,0,0,-60,0]}
+> fillbiome 0 -60 0 0 -60 0 plains
+= 1 1
+< {translate:"commands.fillbiome.success.count",with:[I;1,0,-60,0,0,-60,0]}
+> fillbiome 0 -60 0 0 -60 0 plains
+= 1 1
+< {translate:"commands.fillbiome.success.count",with:[I;1,0,-60,0,0,-60,0]}
+> fillbiome 0 -60 0 15 -50 15 minecraft:forest
+= 1 48
+< {translate:"commands.fillbiome.success.count",with:[I;48,0,-60,0,12,-52,12]}
+> fillbiome 0 -60 0 15 -50 15 desert replace plains
+= 1 0
+< {translate:"commands.fillbiome.success.count",with:[I;0,0,-60,0,12,-52,12]}
+> fillbiome 0 -60 0 15 -50 15 desert replace #minecraft:is_forest
+= 1 48
+< {translate:"commands.fillbiome.success.count",with:[I;48,0,-60,0,12,-52,12]}
+> fillbiome 15 -50 15 0 -60 0 plains replace desert
+= 1 48
+< {translate:"commands.fillbiome.success.count",with:[I;48,0,-60,0,12,-52,12]}
+> fillbiome 1 -59 1 2 -58 2 desert
+= 1 1
+< {translate:"commands.fillbiome.success.count",with:[I;1,0,-60,0,0,-60,0]}
+> fillbiome -5 -60 -5 5 -60 5 desert
+= 1 16
+< {translate:"commands.fillbiome.success.count",with:[I;16,-8,-60,-8,4,-60,4]}
+> fillbiome 0 -64 0 40 20 40 desert
+= 0 0
+< {color:"red",extra:[{translate:"commands.fillbiome.toobig",with:[I;32768,142885]}],text:""}
+> fillbiome 0 -64 0 31 -33 31 savanna
+= 1 512
+< {translate:"commands.fillbiome.success.count",with:[I;512,0,-64,0,28,-36,28]}
+> fillbiome 0 -64 0 31 -32 31 savanna
+= 1 576
+< {translate:"commands.fillbiome.success.count",with:[I;576,0,-64,0,28,-32,28]}
+> fillbiome 500000 0 0 500001 0 0 desert
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
+> fillbiome 0 -70 0 1 -60 1 desert
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.outofworld"}],text:""}
+> fillbiome 0 400 0 1 401 1 desert
+= 0 0
+< {color:"red",extra:[{translate:"argument.pos.outofworld"}],text:""}
+> fillbiome 0 -60 0 3 -57 3 desert replace #minecraft:nope
+= -
+< {color:"red",extra:[{translate:"argument.resource_tag.not_found",with:["minecraft:nope","minecraft:worldgen/biome"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run fillbiome 0 -60 0 3 -57 3 desert replace #minecraft:nope"},color:"gray",extra:[{"":"..."},{"":"craft:nope"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fillbiome
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/fillbiome"},color:"gray",extra:[{"":"fillbiome"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fillbiome 0 0 0 1 1 1
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/fillbiome 0 0 0 1 1 1"},color:"gray",extra:[{"":"..."},{"":" 0 0 1 1 1"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fillbiome 0 -60 0 1 -60 1 nope
+< {color:"red",extra:[{translate:"argument.resource.not_found",with:["minecraft:nope","minecraft:worldgen/biome"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/fillbiome 0 -60 0 1 -60 1 nope"},color:"gray",extra:[{"":"..."},{"":"-60 1 nope"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fillbiome 0 -60 0 1 -60 1 desert foo
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/fillbiome 0 -60 0 1 -60 1 desert foo"},color:"gray",extra:[{"":"..."},{"":" 1 desert "},{color:"red",text:"foo",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fillbiome 0 -60 0 1 -60 1 desert replace
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/fillbiome 0 -60 0 1 -60 1 desert replace"},color:"gray",extra:[{"":"..."},{"":"rt replace"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> fillbiome 0 -60 0 1 -60 1 desert replace nope
+< {color:"red",extra:[{translate:"argument.resource.not_found",with:["minecraft:nope","minecraft:worldgen/biome"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/fillbiome 0 -60 0 1 -60 1 desert replace nope"},color:"gray",extra:[{"":"..."},{"":"place nope"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}

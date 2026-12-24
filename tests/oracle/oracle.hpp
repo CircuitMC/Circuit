@@ -186,7 +186,7 @@ private:
     // The most of the block and sky light, or `only` one of them.
     std::uint8_t light(contracts::DimensionId level, contracts::BlockPos pos, std::optional<gameplay::LightKind> only = std::nullopt);
     struct LightSnapshot;
-    void run_tick_list(contracts::DimensionId level, contracts::TickList list);
+    void run_tick_list(contracts::DimensionId level, contracts::TickList list, std::uint64_t root = 0);
     void run_random_ticks(contracts::DimensionId level);
     void run_block_events(contracts::DimensionId level);
     std::vector<gameplay::Entity> end_arrivals_;
@@ -219,7 +219,7 @@ private:
     gameplay::StorageWriter store_number_{};
     gameplay::PlacementBudget placement_budget_{};
     std::vector<runtime::PlacementUpdate> placement_updates_;
-    gameplay::SequenceSettings sequence_settings_; // kept as restored; no command changes them
+    gameplay::SequenceSettings sequence_settings_; // changed only by /random reset *
     std::int64_t day_time_{};
     std::uint8_t difficulty_{};
     bool command_blocks_{};
@@ -231,6 +231,7 @@ private:
     std::optional<std::uint8_t> default_game_mode_;
     bool spawn_monsters_{};
     gameplay::TraderSchedule traders_{};
+    gameplay::FunctionSchedule schedule_{};
     std::uint16_t insomnia_delay_{};
     std::uint16_t patrol_delay_{};
     gameplay::RaidState raids_{};
