@@ -326,6 +326,11 @@ Hit hurt(LivingState& s, Harm harm, float amount, const Equipment& items, Defens
     if (applied <= 0) return {};
     if (fresh) s.hurt_cooldown = 20;
     s.last_hurt = amount;
+    // A helmet takes a quarter of what falls on it (both official servers).
+    const bool struck = (harm == Harm::falling_anvil || harm == Harm::falling_block || harm == Harm::falling_stalactite) &&
+                        !items[static_cast<std::size_t>(Slot::head)].empty();
+    const auto helmet = struck ? damage::armor_wear(applied) : 0;
+    if (struck) applied *= .75f;
     const auto wear = type.armor ? damage::armor_wear(applied) : 0;
     if (type.armor) {
         const auto armor = static_cast<float>(std::floor(attribute(s, Attribute::armor, items)));
@@ -349,7 +354,7 @@ Hit hurt(LivingState& s, Harm harm, float amount, const Equipment& items, Defens
     s.dead = s.health == 0;
     const auto stats = harm == Harm::kill ? DamageStatistics{} :
         DamageStatistics{damage_units(applied), damage_units(absorbed), damage_units(resisted)};
-    return {true, fresh, s.dead, before - s.health, absorbed, applied > 0 && type.armor ? 0.1f : 0.0f, wear, type.fire, stats};
+    return {true, fresh, s.dead, before - s.health, absorbed, applied > 0 && type.armor ? 0.1f : 0.0f, wear, type.fire, stats, helmet};
 }
 
 void begin_tick(LivingState& s) {

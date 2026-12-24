@@ -30,6 +30,24 @@ CIRCUIT_TEST("damage gives every damage type its official message") {
     both("dtypes");
     both("dtypes2");
 }
+CIRCUIT_TEST("damage to players follows the difficulty for the types that scale") {
+    // Eight points on both official servers. Zero stands for an immune player.
+    struct Trial { const char* type; float peaceful, easy, normal, hard; };
+    constexpr const char* levels[]{"peaceful", "easy", "normal", "hard"};
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"})
+        for (const auto& t : {Trial{"explosion", 0, 5, 8, 12}, Trial{"player_explosion", 0, 5, 8, 12},
+                              Trial{"bad_respawn_point", 0, 5, 8, 12}, Trial{"sonic_boom", 0, 5, 8, 12},
+                              Trial{"generic", 8, 8, 8, 8}, Trial{"mob_attack", 8, 8, 8, 8}, Trial{"arrow", 8, 8, 8, 8}})
+            for (int i = 0; i < 4; ++i) {
+                Server server(version);
+                (void)server.command("gamerule naturalRegeneration false");
+                (void)server.command(std::string("difficulty ") + levels[i]);
+                (void)server.command("gamemode survival");
+                (void)server.command(std::string("damage @s 8 ") + t.type);
+                const auto lost = 20 - server.engine->dump().players.at(0).avatar->living.health;
+                require(lost == std::array{t.peaceful, t.easy, t.normal, t.hard}[i], std::string(levels[i]) + " " + t.type + " " + std::to_string(lost));
+            }
+}
 CIRCUIT_TEST("a player named by damage gets the rewards of a kill") { both("credit"); }
 CIRCUIT_TEST("schedule plans, replaces and clears functions like the official servers") { both("schedule"); }
 CIRCUIT_TEST("scheduled functions run at the official ticks") { both("sched2"); }

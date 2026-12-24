@@ -56,14 +56,30 @@ void announce(RuleContext& ctx, Vec3 feet, Harm cause, const Origin& source) {
                source.actor.id.high, source.actor.id.low);
 }
 
+// Players take more or less by the difficulty: always from these types,
+// from the others when a creature that is not a player answers for them.
+float scaled(RuleContext& ctx, float amount, Harm cause, const Origin& source) {
+    const auto type = player::damage_type(cause);
+    const bool always = type == "minecraft:bad_respawn_point" || type == "minecraft:explosion" ||
+                        type == "minecraft:player_explosion" || type == "minecraft:sonic_boom";
+    if (!always && (source.actor.id == entity::Uuid{} || source.actor.human)) return amount;
+    switch (ctx.difficulty()) {
+    case 0: return 0;
+    case 1: return std::min(amount / 2 + 1, amount);
+    case 3: return amount * 1.5f;
+    default: return amount;
+    }
+}
+
 Planned hurt_user(RuleContext& ctx, const DamageAction& op, const PlayerInventory& user) {
     const auto cause = player::harm_of(op.type);
     const auto source = origin(ctx, op);
     if (!cause) return refused(OperationFault::unsupported);
     if (!source || user.avatar->living.dead || user.avatar->awaiting_credits) return refused(OperationFault::missing);
-    if (!player::vulnerable(ctx, user, *user.avatar, *cause, op.amount)) return refused(OperationFault::invulnerable);
+    const auto amount = scaled(ctx, op.amount, *cause, *source);
+    if (!player::vulnerable(ctx, user, *user.avatar, *cause, amount)) return refused(OperationFault::invulnerable);
     Plan plan{true, 1};
-    plan.apply = [&ctx, level = op.target.level, key = user.player, cause = *cause, amount = op.amount, source = *source] {
+    plan.apply = [&ctx, level = op.target.level, key = user.player, cause = *cause, amount, source = *source] {
         const CommandActorLevel scope(ctx, level);
         auto& live = ctx.player(key);
         if (source.actor.id != entity::Uuid{}) announce(ctx, live.avatar->position, cause, source);

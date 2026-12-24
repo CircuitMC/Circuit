@@ -529,16 +529,18 @@ living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm ha
     if (!result.armor_wear) return result;
     const auto type = actor.smash ? "minecraft:mace_smash" :
                           direct && harm == Harm::magic ? "minecraft:indirect_magic" : damage_type(harm);
-    for (std::uint8_t slot = 5; slot <= 8; ++slot) {
+    const auto use = [&](std::uint8_t slot, std::int32_t amount) {
         auto& piece = inv.slots[slot];
         // Test resistance before drawing any Unbreaking samples.
-        if (!equipment::worn_down(piece, 1, ctx, type)) continue;
-        const auto after = equipment::worn_down(piece, wear(ctx, piece, result.armor_wear), false);
-        if (!after) continue;
+        if (!equipment::worn_down(piece, 1, ctx, type)) return;
+        const auto after = equipment::worn_down(piece, wear(ctx, piece, amount), false);
+        if (!after) return;
         if (after->empty()) statistics::item(ctx, inv, statistics::broken, piece.item);
         piece = *after;
         detail::record_slot(ctx, inv, slot);
-    }
+    };
+    if (result.helmet_wear) use(5, result.helmet_wear);
+    for (std::uint8_t slot = 5; slot <= 8; ++slot) use(slot, result.armor_wear);
     return result;
 }
 
