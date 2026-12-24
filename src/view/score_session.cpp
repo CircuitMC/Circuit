@@ -324,7 +324,8 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
             storage_commit(update);
         else if constexpr (std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::PlacementUpdate>)
         {
-            if (update.command.summon && update.result.status == gameplay::PlacementStatus::placed && official_scores() &&
+            if ((update.command.summon || (update.command.operation && std::holds_alternative<contracts::SummonData>(*update.command.operation))) &&
+                update.result.status == gameplay::PlacementStatus::placed && official_scores() &&
                 !placement_requests_.empty() && placement_requests_.front().admission == update.admission)
                 placement_requests_.front().labels.success = summon_line(engine, update.admission);
             placement_commit(update, out);

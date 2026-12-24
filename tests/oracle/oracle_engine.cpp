@@ -39,6 +39,7 @@ public:
           after_(oracle_->dump()), before_(after_) {
         oracle_->interpreter(options.block_interpreter);
         oracle_->generator(options.generator);
+        oracle_->entity_loader(options.load_entity);
     }
 
     runtime::CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands) override {

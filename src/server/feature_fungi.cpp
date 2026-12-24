@@ -14,11 +14,12 @@ struct Vine {
         const auto base = c.block(down ? "minecraft:weeping_vines" : "minecraft:twisting_vines");
         for (int i = 0; i < 9; ++i) tips[i] = c.plan.materials.alter(base, "age", std::to_string(i + 17));
     }
-    bool grow(Window& view, Site p, Stream& random, int n, bool young = false) const {
+    enum class Age { any, first, late };
+    bool grow(Window& view, Site p, Stream& random, int n, Age age = Age::any) const {
         for (int i = 0; i <= n && view.inside(p) && view.at(p).air; ++i) {
             auto next = up(p, step);
             if (i == n || !view.inside(next) || !view.at(next).air)
-                return view.put(p, tips[random.below(young ? 2 : 9)]);
+                return view.put(p, tips[age == Age::late ? 6 + random.below(3) : random.below(age == Age::first ? 2 : 9)]);
             view.put(p, plant);
             p = next;
         }
@@ -104,6 +105,11 @@ Action cover(const Compiler& c, const Json& data) {
     };
 }
 
+// A huge fungus (52 of them recorded on the official 1.21.8 server, planted
+// and placed: every cell, vine age and draw). Each row of the hat draws how
+// near the top it narrows, a hat more than 8 deep starts one wider, every cap
+// block draws for a vine whether or not the kind has any, and the vines end at
+// an age of 23 to 25. Generator revisions before `official` keep what they made.
 struct Fungus {
     Slot floor, stem, cap, lantern;
     bool planted;
@@ -115,7 +121,7 @@ struct Fungus {
         if (!vines || !view.at(q).air) return;
         int n = 1 + r.below(5);
         if (!r.below(7)) n *= 2;
-        vines->grow(view, q, r, n, true);
+        vines->grow(view, q, r, n, view.plan.official ? Vine::Age::late : Vine::Age::first);
     }
 
     bool run(Window& view, Site p, Stream& r) const {
@@ -135,9 +141,11 @@ struct Fungus {
                 }
         const int depth = std::min(5 + r.below(1 + h / 3), h);
         const int start = h - depth;
+        const bool official = view.plan.official;
         for (int y = start; y <= h; ++y) {
             const int dist = h - y;
-            const int radius = width + (h > 8 && y < start + 4 ? 3 : dist <= 1 ? 1 : 2);
+            const bool narrow = official ? dist <= r.below(3) : dist <= 1;
+            const int radius = width + ((official ? depth : h) > 8 && y < start + 4 ? 3 : narrow ? 1 : 2);
             for (int x = -radius; x <= radius; ++x)
                 for (int z = -radius; z <= radius; ++z) {
                     const bool side_x = std::abs(x) == radius, side_z = std::abs(z) == radius;
@@ -160,7 +168,7 @@ struct Fungus {
                     if (r.unit() < light) view.put(q, lantern);
                     else if (r.unit() < density) {
                         view.put(q, cap);
-                        if (vines && r.unit() < (inner ? .1f : corner ? .083f : .07f)) drip(view, q, r);
+                        if ((vines || official) && r.unit() < (inner ? .1f : corner ? .083f : .07f)) drip(view, q, r);
                     }
                 }
         }

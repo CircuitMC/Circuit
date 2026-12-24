@@ -2,6 +2,7 @@
 #include "block_ray.hpp"
 #include "piston_motion.hpp"
 #include <circuit/gameplay/physics.hpp>
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -101,7 +102,7 @@ std::optional<BlockIntersection> first_block(RuleContext& ctx, Vec3 from, Vec3 t
     }, [&](BlockPos p, BlockState s) {
         // Only for flying bodies is it observed that moving blocks stop them.
         return purpose == RayPurpose::projectile ? boxes_struck(ctx, p, s, room)
-                                                 : physics::collision_boxes(s, ctx.bundle().schema.content_release);
+                                                 : physics::collision_boxes(s, p, ctx.bundle());
     }, purpose == RayPurpose::projectile && ctx.bundle().rules->id == contracts::portal_rules);
 }
 

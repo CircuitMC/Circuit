@@ -1,0 +1,279 @@
+# sdata, Java 1.21.4, official server, 2026-12-23
+# "~" lines read what changes with time, which the recorder had stopped.
+# "-" lines are known to answer differently here (docs/SERVER.md).
+> tp @s 0.5 -60 0.5 0 0
+< {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> gamerule doMobSpawning false
+< {translate:"commands.gamerule.set",with:["doMobSpawning","false"]}
+~ tick freeze
+> summon sheep 8 -50 8 {Tags:["a1"],Color:14b,Sheared:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.sheep"},type:"minecraft:sheep"}},insertion:U,translate:"entity.minecraft.sheep"}]}
+> data get entity @e[tag=a1,limit=1] Color
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.sheep"},type:"minecraft:sheep"}},insertion:U,translate:"entity.minecraft.sheep"},{extra:[{color:"gold",text:"14"},{color:"red",text:"b"}],text:""}]}
+> data get entity @e[tag=a1,limit=1] Sheared
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.sheep"},type:"minecraft:sheep"}},insertion:U,translate:"entity.minecraft.sheep"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+~ data get entity @e[tag=a1,limit=1] Pos
+> summon pig 8 -50 8 {Tags:["a2"],Foo:1b,Health:3f,Age:-100}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=a2,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"3.0"},{color:"red",text:"f"}],text:""}]}
+~ data get entity @e[tag=a2,limit=1] Age
+> data get entity @e[tag=a2,limit=1] Foo
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Foo"]}],text:""}
+> summon pig 8 -50 8 {Tags:["a3"],Health:"x",Age:3.7}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=a3,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"10.0"},{color:"red",text:"f"}],text:""}]}
+~ data get entity @e[tag=a3,limit=1] Age
+> summon falling_block 8 -50 8 {Tags:["a4"],BlockState:{Name:"minecraft:oak_log",Properties:{axis:"x"}},Time:1}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.oak_log"}]},type:"minecraft:falling_block"}},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.oak_log"}]}]}
+> data get entity @e[tag=a4,limit=1] BlockState.Name
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.oak_log"}]},type:"minecraft:falling_block"}},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.oak_log"}]},{extra:[{"":"\""},{color:"green",text:"minecraft:oak_log"},{"":"\""}],text:""}]}
+> data get entity @e[tag=a4,limit=1] BlockState.Properties.axis
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.oak_log"}]},type:"minecraft:falling_block"}},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.oak_log"}]},{extra:[{"":"\""},{color:"green",text:"x"},{"":"\""}],text:""}]}
+~ data get entity @e[tag=a4,limit=1] Time
+> summon falling_block 8 -50 8 {Tags:["a5"],BlockState:{Name:"minecraft:nope"}}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},type:"minecraft:falling_block"}},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]}]}
+> data get entity @e[tag=a5,limit=1] BlockState.Name
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},type:"minecraft:falling_block"}},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},{extra:[{"":"\""},{color:"green",text:"minecraft:sand"},{"":"\""}],text:""}]}
+> summon item 8 -50 8 {Tags:["a6"],Item:{id:"minecraft:diamond",count:3},PickupDelay:40}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.diamond"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.diamond"}]}
+> data get entity @e[tag=a6,limit=1] Item
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.diamond"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.diamond"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"}],text:""}]}
+~ data get entity @e[tag=a6,limit=1] PickupDelay
+- data get entity @e[tag=a6,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.diamond"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.diamond"},{extra:[{color:"gold",text:"0"},{color:"red",text:"s"}],text:""}]}
+- summon item 8 -50 8 {Tags:["a7"]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"block.minecraft.air"},type:"minecraft:item"}},insertion:U,translate:"block.minecraft.air"}]}
+> data get entity @e[tag=a7,limit=1] Item
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> summon minecart 8 -50 8 {Tags:["a8"],Passengers:[{id:"minecraft:cow",Tags:["r1"]}]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
+~ data get entity @e[tag=a8,limit=1] Pos
+~ data get entity @e[tag=r1,limit=1] Pos
+> execute as @e[tag=r1] on vehicle run tag @s list
+< {translate:"commands.tag.list.single.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{"":1},{color:"green",text:"a8"}]}
+> summon oak_boat 8 -50 8 {Tags:["a9"],Passengers:[{id:"minecraft:cow",Tags:["r2"]},{id:"minecraft:pig",Tags:["r2"]}]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.oak_boat"},type:"minecraft:oak_boat"}},insertion:U,translate:"entity.minecraft.oak_boat"}]}
+> execute if entity @e[tag=r2]
+< {translate:"commands.execute.conditional.pass_count",with:[I;2]}
+> execute as @e[tag=r2] on vehicle run tag @s list
+< {translate:"commands.tag.list.single.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.oak_boat"},type:"minecraft:oak_boat"}},insertion:U,translate:"entity.minecraft.oak_boat"},{"":1},{color:"green",text:"a9"}]}
+< {translate:"commands.tag.list.single.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.oak_boat"},type:"minecraft:oak_boat"}},insertion:U,translate:"entity.minecraft.oak_boat"},{"":1},{color:"green",text:"a9"}]}
+> summon skeleton_horse 8 -50 8 {NoAI:1b,Tags:["a10"],Passengers:[{id:"minecraft:skeleton",Tags:["r3"]}]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.skeleton_horse"},type:"minecraft:skeleton_horse"}},insertion:U,translate:"entity.minecraft.skeleton_horse"}]}
+> execute as @e[tag=r3] on vehicle run tag @s list
+< {translate:"commands.tag.list.single.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.skeleton_horse"},type:"minecraft:skeleton_horse"}},insertion:U,translate:"entity.minecraft.skeleton_horse"},{"":1},{color:"green",text:"a10"}]}
+> summon pig 8 -50 8 {Tags:["a11"],UUID:[I;1,2,3,4]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=a11,limit=1] UUID
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"1"},{"":","},{"":" "},{color:"gold",text:"2"},{"":","},{"":" "},{color:"gold",text:"3"},{"":","},{"":" "},{color:"gold",text:"4"},{"":"]"}],text:""}]}
+> summon pig 8 -50 8 {Tags:["a12"],UUID:[I;1,2,3,4]}
+< {color:"red",extra:[{translate:"commands.summon.failed.uuid"}],text:""}
+> summon cow 8 -50 8 {Tags:["a13"],Passengers:[]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[tag=a13,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"10.0"},{color:"red",text:"f"}],text:""}]}
+> summon pig 8 -50 8 {Tags:["a14"],Pos:[1d,2d,3d],Rotation:[45f,10f]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+~ data get entity @e[tag=a14,limit=1] Pos
+- data get entity @e[tag=a14,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"45.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"10.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> summon pig 8 -50 8 {Tags:["a15"],id:"minecraft:cow"}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=a15,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"10.0"},{color:"red",text:"f"}],text:""}]}
+> summon pig 8 -50 8 {Tags:["a16"],Motion:[20d,0d,0d]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+~ data get entity @e[tag=a16,limit=1] Motion
+> summon cow 8 -50 8 {Tags:["a17"],Motion:[1d,0d,-0.5d]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
+~ data get entity @e[tag=a17,limit=1] Motion
+> summon cow 8 -50 8 {Tags:["a18"],Rotation:[1000f,200f]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
+- data get entity @e[tag=a18,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{color:"gold",text:"280.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"90.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> summon zombie 8 -50 8 {NoAI:1b,Tags:["a19"],HandItems:[{id:"minecraft:iron_sword",count:1},{}]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=a19,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"20.0"},{color:"red",text:"f"}],text:""}]}
+> summon zombie 8 -50 8 {NoAI:1b,Tags:["a20"],equipment:{mainhand:{id:"minecraft:iron_sword"}}}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=a20,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"20.0"},{color:"red",text:"f"}],text:""}]}
+> summon zombie 8 -50 8 {NoAI:1b,Tags:["a21"],IsBaby:1b,Health:7f}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=a21,limit=1] IsBaby
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data get entity @e[tag=a21,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> summon husk 8 -50 8 {NoAI:1b,Tags:["a22"],PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.husk"},type:"minecraft:husk"}},insertion:U,translate:"entity.minecraft.husk"}]}
+> data get entity @e[tag=a22,limit=1] PersistenceRequired
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.husk"},type:"minecraft:husk"}},insertion:U,translate:"entity.minecraft.husk"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> summon armor_stand 8 -50 8 {Tags:["a23"],ShowArms:1b,Small:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=a23,limit=1] ShowArms
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data get entity @e[tag=a23,limit=1] Small
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> summon item_frame 8 -50 8 {Tags:["a24"],Facing:1b,Item:{id:"minecraft:diamond",count:1},ItemRotation:2b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.item_frame"},type:"minecraft:item_frame"}},insertion:U,translate:"entity.minecraft.item_frame"}]}
+> data get entity @e[tag=a24,limit=1] Facing
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.item_frame"},type:"minecraft:item_frame"}},insertion:U,translate:"entity.minecraft.item_frame"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data get entity @e[tag=a24,limit=1] Item
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.item_frame"},type:"minecraft:item_frame"}},insertion:U,translate:"entity.minecraft.item_frame"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"}],text:""}]}
+> data get entity @e[tag=a24,limit=1] ItemRotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.item_frame"},type:"minecraft:item_frame"}},insertion:U,translate:"entity.minecraft.item_frame"},{extra:[{color:"gold",text:"2"},{color:"red",text:"b"}],text:""}]}
+~ data get entity @e[tag=a24,limit=1] Pos
+> summon item_display 8 -50 8 {Tags:["a25"],item:{id:"minecraft:diamond"}}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.item_display"},type:"minecraft:item_display"}},insertion:U,translate:"entity.minecraft.item_display"}]}
+> data get entity @e[tag=a25,limit=1] item
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.item_display"},type:"minecraft:item_display"}},insertion:U,translate:"entity.minecraft.item_display"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"}],text:""}]}
+> summon block_display 8 -50 8 {Tags:["a26"],block_state:{Name:"minecraft:stone"}}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.block_display"},type:"minecraft:block_display"}},insertion:U,translate:"entity.minecraft.block_display"}]}
+> data get entity @e[tag=a26,limit=1] block_state.Name
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.block_display"},type:"minecraft:block_display"}},insertion:U,translate:"entity.minecraft.block_display"},{extra:[{"":"\""},{color:"green",text:"minecraft:stone"},{"":"\""}],text:""}]}
+- summon text_display 8 -50 8 {Tags:["a27"],text:"hello",background:255}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.text_display"},type:"minecraft:text_display"}},insertion:U,translate:"entity.minecraft.text_display"}]}
+- data get entity @e[tag=a27,limit=1] background
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.text_display"},type:"minecraft:text_display"}},insertion:U,translate:"entity.minecraft.text_display"},{extra:[{color:"gold",text:"255"}],text:""}]}
+- summon area_effect_cloud 8 -50 8 {Tags:["a28"],Duration:200,Radius:2f}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.area_effect_cloud"},type:"minecraft:area_effect_cloud"}},insertion:U,translate:"entity.minecraft.area_effect_cloud"}]}
+~ data get entity @e[tag=a28,limit=1] Duration
+- data get entity @e[tag=a28,limit=1] Radius
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.area_effect_cloud"},type:"minecraft:area_effect_cloud"}},insertion:U,translate:"entity.minecraft.area_effect_cloud"},{extra:[{color:"gold",text:"2.0"},{color:"red",text:"f"}],text:""}]}
+- data get entity @e[tag=a28,limit=1] ReapplicationDelay
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.area_effect_cloud"},type:"minecraft:area_effect_cloud"}},insertion:U,translate:"entity.minecraft.area_effect_cloud"},{extra:[{color:"gold",text:"0"}],text:""}]}
+> summon interaction 8 -50 8 {Tags:["a29"],width:2f,height:3f,response:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.interaction"},type:"minecraft:interaction"}},insertion:U,translate:"entity.minecraft.interaction"}]}
+> data get entity @e[tag=a29,limit=1] width
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.interaction"},type:"minecraft:interaction"}},insertion:U,translate:"entity.minecraft.interaction"},{extra:[{color:"gold",text:"2.0"},{color:"red",text:"f"}],text:""}]}
+> data get entity @e[tag=a29,limit=1] height
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.interaction"},type:"minecraft:interaction"}},insertion:U,translate:"entity.minecraft.interaction"},{extra:[{color:"gold",text:"3.0"},{color:"red",text:"f"}],text:""}]}
+> data get entity @e[tag=a29,limit=1] response
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.interaction"},type:"minecraft:interaction"}},insertion:U,translate:"entity.minecraft.interaction"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> summon marker 8 -50 8 {Tags:["a30"],data:{a:1b}}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.marker"},type:"minecraft:marker"}},insertion:U,translate:"entity.minecraft.marker"}]}
+> data get entity @e[tag=a30,limit=1] data
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.marker"},type:"minecraft:marker"}},insertion:U,translate:"entity.minecraft.marker"},{extra:[{"":"{"},{color:"aqua",text:"a"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"}"}],text:""}]}
+> summon tnt 8 -50 8 {Tags:["a31"],fuse:10}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.tnt"},type:"minecraft:tnt"}},insertion:U,translate:"entity.minecraft.tnt"}]}
+~ data get entity @e[tag=a31,limit=1] fuse
+> summon creeper 8 -50 8 {NoAI:1b,Tags:["a32"],powered:1b,Fuse:10}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.creeper"},type:"minecraft:creeper"}},insertion:U,translate:"entity.minecraft.creeper"}]}
+> data get entity @e[tag=a32,limit=1] powered
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.creeper"},type:"minecraft:creeper"}},insertion:U,translate:"entity.minecraft.creeper"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data get entity @e[tag=a32,limit=1] Fuse
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.creeper"},type:"minecraft:creeper"}},insertion:U,translate:"entity.minecraft.creeper"},{extra:[{color:"gold",text:"10"},{color:"red",text:"s"}],text:""}]}
+> summon slime 8 -50 8 {NoAI:1b,Tags:["a33"],Size:3}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.slime"},type:"minecraft:slime"}},insertion:U,translate:"entity.minecraft.slime"}]}
+> data get entity @e[tag=a33,limit=1] Size
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.slime"},type:"minecraft:slime"}},insertion:U,translate:"entity.minecraft.slime"},{extra:[{color:"gold",text:"3"}],text:""}]}
+> summon horse 8 -50 8 {Tags:["a34"],Variant:3,Tame:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.horse"},type:"minecraft:horse"}},insertion:U,translate:"entity.minecraft.horse"}]}
+> data get entity @e[tag=a34,limit=1] Variant
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.horse"},type:"minecraft:horse"}},insertion:U,translate:"entity.minecraft.horse"},{extra:[{color:"gold",text:"3"}],text:""}]}
+> data get entity @e[tag=a34,limit=1] Tame
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.horse"},type:"minecraft:horse"}},insertion:U,translate:"entity.minecraft.horse"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> summon arrow 8 -50 8 {Tags:["a35"],damage:5d,pickup:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.arrow"},type:"minecraft:arrow"}},insertion:U,translate:"entity.minecraft.arrow"}]}
+> data get entity @e[tag=a35,limit=1] damage
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.arrow"},type:"minecraft:arrow"}},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{color:"gold",text:"5.0"},{color:"red",text:"d"}],text:""}]}
+~ data get entity @e[tag=a35,limit=1] pickup
+> summon chest_minecart 8 -50 8 {Tags:["a36"],Items:[{Slot:0b,id:"minecraft:dirt",count:5}]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.chest_minecart"},type:"minecraft:chest_minecart"}},insertion:U,translate:"entity.minecraft.chest_minecart"}]}
+> data get entity @e[tag=a36,limit=1] Items
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.chest_minecart"},type:"minecraft:chest_minecart"}},insertion:U,translate:"entity.minecraft.chest_minecart"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"5"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:dirt"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
+> summon oak_chest_boat 8 -50 8 {Tags:["a37"],Items:[{Slot:0b,id:"minecraft:dirt",count:5}]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.oak_chest_boat"},type:"minecraft:oak_chest_boat"}},insertion:U,translate:"entity.minecraft.oak_chest_boat"}]}
+> data get entity @e[tag=a37,limit=1] Items
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.oak_chest_boat"},type:"minecraft:oak_chest_boat"}},insertion:U,translate:"entity.minecraft.oak_chest_boat"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"5"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:dirt"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
+> summon painting 8 -50 8 {Tags:["a38"],variant:"minecraft:kebab",facing:2b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.painting"},type:"minecraft:painting"}},insertion:U,translate:"entity.minecraft.painting"}]}
+> data get entity @e[tag=a38,limit=1] variant
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.painting"},type:"minecraft:painting"}},insertion:U,translate:"entity.minecraft.painting"},{extra:[{"":"\""},{color:"green",text:"minecraft:kebab"},{"":"\""}],text:""}]}
+> data get entity @e[tag=a38,limit=1] facing
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.painting"},type:"minecraft:painting"}},insertion:U,translate:"entity.minecraft.painting"},{extra:[{color:"gold",text:"2"},{color:"red",text:"b"}],text:""}]}
+> summon shulker 8 -50 8 {NoAI:1b,Tags:["a39"],Color:3b,Peek:50b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.shulker"},type:"minecraft:shulker"}},insertion:U,translate:"entity.minecraft.shulker"}]}
+> data get entity @e[tag=a39,limit=1] Color
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.shulker"},type:"minecraft:shulker"}},insertion:U,translate:"entity.minecraft.shulker"},{extra:[{color:"gold",text:"3"},{color:"red",text:"b"}],text:""}]}
+> summon fox 8 -50 8 {Tags:["a40"],Type:"snow"}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.fox"},type:"minecraft:fox"}},insertion:U,translate:"entity.minecraft.fox"}]}
+> data get entity @e[tag=a40,limit=1] Type
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.fox"},type:"minecraft:fox"}},insertion:U,translate:"entity.minecraft.fox"},{extra:[{"":"\""},{color:"green",text:"snow"},{"":"\""}],text:""}]}
+> summon villager 8 -50 8 {Tags:["a41"],VillagerData:{type:"minecraft:desert",profession:"minecraft:farmer",level:3}}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.villager.farmer"},type:"minecraft:villager"}},insertion:U,translate:"entity.minecraft.villager.farmer"}]}
+> data get entity @e[tag=a41,limit=1] VillagerData
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.villager.farmer"},type:"minecraft:villager"}},insertion:U,translate:"entity.minecraft.villager.farmer"},{extra:[{"":"{"},{color:"aqua",text:"profession"},{"":": "},{"":"\""},{color:"green",text:"minecraft:farmer"},{"":"\""},{"":", "},{color:"aqua",text:"level"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"type"},{"":": "},{"":"\""},{color:"green",text:"minecraft:desert"},{"":"\""},{"":"}"}],text:""}]}
+> summon chicken 8 -50 8 {Tags:["a42"],EggLayTime:77}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.chicken"},type:"minecraft:chicken"}},insertion:U,translate:"entity.minecraft.chicken"}]}
+~ data get entity @e[tag=a42,limit=1] EggLayTime
+- summon cow 8 -50 8 {Tags:["a43"],CustomName:{text:"y",color:"red"},Silent:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
+- data get entity @e[tag=a43,limit=1] Silent
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> summon bat 8 -50 8 {NoAI:1b,Tags:["a44"],BatFlags:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.bat"},type:"minecraft:bat"}},insertion:U,translate:"entity.minecraft.bat"}]}
+> data get entity @e[tag=a44,limit=1] BatFlags
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.bat"},type:"minecraft:bat"}},insertion:U,translate:"entity.minecraft.bat"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> summon endermite 8 -50 8 {NoAI:1b,Tags:["a45"],Lifetime:5}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.endermite"},type:"minecraft:endermite"}},insertion:U,translate:"entity.minecraft.endermite"}]}
+~ data get entity @e[tag=a45,limit=1] Lifetime
+> summon cow 8 -50 8 {Tags:"e8"}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
+> summon cow 8 -50 8 {}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
+- summon cow 8 5000 8 {}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
+> summon player 8 -50 8 {}
+< {color:"red",extra:[{translate:"entity.not_summonable",with:["minecraft:player"]}],text:""}
+> summon sheep 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.sheep"},type:"minecraft:sheep"}},insertion:U,translate:"entity.minecraft.sheep"}]}
+> summon endermite 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.endermite"},type:"minecraft:endermite"}},insertion:U,translate:"entity.minecraft.endermite"}]}
+- summon area_effect_cloud 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.area_effect_cloud"},type:"minecraft:area_effect_cloud"}},insertion:U,translate:"entity.minecraft.area_effect_cloud"}]}
+> summon evoker_fangs 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.evoker_fangs"},type:"minecraft:evoker_fangs"}},insertion:U,translate:"entity.minecraft.evoker_fangs"}]}
+> summon eye_of_ender 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.eye_of_ender"},type:"minecraft:eye_of_ender"}},insertion:U,translate:"entity.minecraft.eye_of_ender"}]}
+> summon falling_block 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},type:"minecraft:falling_block"}},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]}]}
+- summon item 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"block.minecraft.air"},type:"minecraft:item"}},insertion:U,translate:"block.minecraft.air"}]}
+> summon item_frame 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.item_frame"},type:"minecraft:item_frame"}},insertion:U,translate:"entity.minecraft.item_frame"}]}
+> summon glow_item_frame 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.glow_item_frame"},type:"minecraft:glow_item_frame"}},insertion:U,translate:"entity.minecraft.glow_item_frame"}]}
+> summon painting 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.painting"},type:"minecraft:painting"}},insertion:U,translate:"entity.minecraft.painting"}]}
+> summon marker 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.marker"},type:"minecraft:marker"}},insertion:U,translate:"entity.minecraft.marker"}]}
+> summon interaction 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.interaction"},type:"minecraft:interaction"}},insertion:U,translate:"entity.minecraft.interaction"}]}
+- summon splash_potion 8 -50 8
+< {color:"red",extra:[{translate:"argument.resource.not_found",with:["minecraft:splash_potion","minecraft:entity_type"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/summon splash_potion 8 -50 8"},color:"gray",extra:[{"":"..."},{"":"ash_potion"},{color:"red",text:" 8 -50 8",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> summon ominous_item_spawner 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.ominous_item_spawner"},type:"minecraft:ominous_item_spawner"}},insertion:U,translate:"entity.minecraft.ominous_item_spawner"}]}
+> summon fishing_bobber 8 -50 8
+< {color:"red",extra:[{translate:"entity.not_summonable",with:["minecraft:fishing_bobber"]}],text:""}
+> summon block_display 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.block_display"},type:"minecraft:block_display"}},insertion:U,translate:"entity.minecraft.block_display"}]}
+> summon item_display 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.item_display"},type:"minecraft:item_display"}},insertion:U,translate:"entity.minecraft.item_display"}]}
+> summon text_display 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.text_display"},type:"minecraft:text_display"}},insertion:U,translate:"entity.minecraft.text_display"}]}
+> summon cow 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
+> summon pig 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> summon chicken 8 -50 8
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.chicken"},type:"minecraft:chicken"}},insertion:U,translate:"entity.minecraft.chicken"}]}
+~ execute summon sheep run data get entity @s Pos
+- execute summon area_effect_cloud run data get entity @s Radius
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.area_effect_cloud"},type:"minecraft:area_effect_cloud"}},insertion:U,translate:"entity.minecraft.area_effect_cloud"},{extra:[{color:"gold",text:"0.0"},{color:"red",text:"f"}],text:""}]}
+> execute store result score alice o run summon marker 8 -50 8 {data:{b:1}}
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["o"]}],text:""}

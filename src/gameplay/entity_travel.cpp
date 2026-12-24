@@ -108,7 +108,8 @@ void close_turn(RuleContext& ctx, EntityId id, contracts::Vec3 start) {
     if (!e || e->kind == EntityKind::item || e->returns || e->last_tick != ctx.now()) return;
     const bool at_once = leaves_at_once(e->kind);
     if (eligible(*e, ctx.bundle().protocol) && !e->gateway_cell && !ctx.vehicle_of(id).value)
-        if (const auto contact = touched(ctx, *e, start, e->position, at_once)) {
+        if (const auto contact = touched(ctx, *e, start, e->position, at_once);
+            contact && !(contact->nether && nether_closed(ctx))) {
             auto& live = *ctx.entity(id);
             if (live.gateway_wait) live.gateway_wait = cooldown(live.kind);
             else {

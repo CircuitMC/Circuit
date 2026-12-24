@@ -17,6 +17,25 @@
 #include <stdexcept>
 
 namespace circuit::gameplay::detail {
+// Fixed livestock can carry motion without having taken damage. Keep the same
+// sparse representation used for a glancing projectile or an imported NoAI mob.
+bool hook_motion(Entity& e, Vec3 velocity) {
+    if (!valid_velocity(velocity)) return false;
+    e.velocity = velocity;
+    if (animal_species(e.kind)) {
+        auto& body = e.animal();
+        if (body.fixed_profile()) {
+            if (body.snow_contact && !*body.snow_contact && velocity == Vec3{}) body.snow_contact.reset();
+            if (body.timers.no_ai && body.activity.origin == animal::BreedOrigin::stationary) {
+                auto traits = e.animal_traits();
+                traits.held_motion = !body.no_gravity || e.fall_distance || velocity != Vec3{};
+                if (!e.set_animal_traits(traits)) return false;
+            } else if (!body.fixed_motion() && velocity != Vec3{}) body.snow_contact = 0;
+        }
+    }
+    return !entity_payload_fault(e);
+}
+
 namespace {
 using contracts::ErrorCode;
 using contracts::PlayerFishing;
@@ -79,25 +98,6 @@ std::int32_t luck(const PlayerAvatar& a) noexcept {
         return amp ? 1 + *amp : 0;
     };
     return strength("luck") - strength("unluck");
-}
-
-// Fixed livestock can carry motion without having taken damage. Keep the same
-// sparse representation used for a glancing projectile or an imported NoAI mob.
-bool hook_motion(Entity& e, Vec3 velocity) {
-    if (!valid_velocity(velocity)) return false;
-    e.velocity = velocity;
-    if (animal_species(e.kind)) {
-        auto& body = e.animal();
-        if (body.fixed_profile()) {
-            if (body.snow_contact && !*body.snow_contact && velocity == Vec3{}) body.snow_contact.reset();
-            if (body.timers.no_ai && body.activity.origin == animal::BreedOrigin::stationary) {
-                auto traits = e.animal_traits();
-                traits.held_motion = !body.no_gravity || e.fall_distance || velocity != Vec3{};
-                if (!e.set_animal_traits(traits)) return false;
-            } else if (!body.fixed_motion() && velocity != Vec3{}) body.snow_contact = 0;
-        }
-    }
-    return !entity_payload_fault(e);
 }
 
 struct Catch {

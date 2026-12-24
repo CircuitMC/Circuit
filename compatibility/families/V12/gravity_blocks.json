@@ -18,13 +18,14 @@
     "trace/anvils_falling_far",
     "collision/replaceable",
     "trace/dripstone_shapes",
-    "trace/dripstone_growth"
+    "trace/dripstone_growth",
+    "growth/concrete",
+    "growth/falling_harm"
   ],
-  "note": "Sand, red sand, gravel, the concrete powders and anvils: when they fall, the falling block's motion, landing, breaking into items, concrete powder in water, anvils wearing as they land by their own random (and gone when worn past damaged), and the 100- and 600-tick limits; pointed dripstone's thickness, its stalagmites breaking and stalactites falling and breaking where they land, and its growth and drips into cauldrons in random ticks",
+  "note": "Sand, red sand, gravel, the concrete powders and anvils: when they fall, the falling block's motion, landing, breaking into items, concrete powder in water, anvils wearing as they land by their own random (and gone when worn past damaged), and the 100- and 600-tick limits; pointed dripstone's thickness, its stalagmites breaking and stalactites falling and breaking where they land, and its growth and drips into cauldrons in random ticks; concrete powder becomes concrete at an update or a player's placement with water beside or above it; anvils and stalactites hurt the creatures and players they land on by how far they fell, a quarter less through anything on the head (circuit-reference-rules-v15)",
   "deviations": [
-    "concrete powder placed beside water or reached by flowing water does not become concrete",
-    "scaffolding and suspicious sand and gravel do not fall",
     "1.21.4's dripstone growth and drips are not compared (its random ticks run only near players, and the harness has none)",
-    "falling blocks hurt nothing"
+    "items under falling anvils stay, players under them were not recorded, and helmets do not wear",
+    "scaffolding and suspicious sand and gravel fall under circuit-reference-rules-v15 but are not compared with the official servers here"
   ]
 }

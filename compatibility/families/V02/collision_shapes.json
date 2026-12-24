@@ -8,10 +8,11 @@
   "evidence": "compared",
   "cases": [
     "collision/official_states",
-    "client/collision"
+    "client/collision",
+    "growth/offset_shapes"
   ],
-  "note": "Every state's collision boxes, from the block registry (minecraft-data), equal to both official servers' report; items and players move against them. Offsets some blocks apply by position are not modeled",
+  "note": "Every state's collision boxes, from the block registry (minecraft-data), equal to both official servers' report; items and players move against them. Bamboo's and pointed dripstone's boxes shift with their position as on both official servers (circuit-reference-rules-v15)",
   "deviations": [
-    "position-dependent offsets (bamboo, pointed dripstone and others) are not applied"
+    "the outlines a player clicks, and the shapes vehicles, path finding and explosions read, are not shifted by position"
   ]
 }

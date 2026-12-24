@@ -7,8 +7,9 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <ctime>
 #include <format>
-#include <set>
+#include <stdexcept>
 
 namespace circuit::server::access {
 namespace {
@@ -36,45 +37,58 @@ std::optional<Time> parse_time(std::string_view text) {
     return sys_days(day) + hours(hh) + minutes(mm) + seconds(ss) - offset;
 }
 
-bool fields(const Json& entry) {
-    if (entry.kind() != Json::Kind::object) return false;
-    std::set<std::string_view> unique;
-    for (const auto& field : entry.members()) if (!unique.insert(field.first).second) return false;
-    return true;
+std::string format_local(Time time, const char* pattern) {
+    const std::time_t value = time.time_since_epoch().count();
+    std::tm local{};
+    char out[128]{};
+    if (!::localtime_r(&value, &local) || !std::strftime(out, sizeof(out), pattern, &local))
+        throw std::runtime_error("cannot format the local time");
+    return out;
 }
 
-std::optional<int> integer(const Json* value, int low, int high) {
-    if (!value || value->kind() != Json::Kind::number) return {};
-    const double n = value->as_number();
-    if (!(n >= low && n <= high) || n != std::trunc(n)) return {};
+// The official files also escape what has a meaning in HTML.
+std::string literal(std::string_view value) {
+    std::string text = "\"";
+    for (const char c : json_escape(value)) {
+        if (std::string_view("<>&='").contains(c)) text += std::format("\\u{:04x}", static_cast<unsigned>(c));
+        else text += c;
+    }
+    return text + '"';
+}
+
+bool usable(std::string_view text) { return text.size() <= 32767 && protocol::utf16_units(text); }
+
+// Strings that hold a number count as that number. Fractions are cut off.
+std::optional<int> integer(const Json* value) {
+    if (!value) return {};
+    double n{};
+    if (value->kind() == Json::Kind::number) n = value->as_number();
+    else if (value->kind() == Json::Kind::string) {
+        const auto& text = value->as_string();
+        const auto [p, ec] = std::from_chars(text.data(), text.data() + text.size(), n);
+        if (ec != std::errc{} || p != text.data() + text.size()) return {};
+    } else return {};
+    if (!(n >= INT32_MIN && n <= INT32_MAX)) return {};
     return static_cast<int>(n);
 }
 
-std::optional<Ban> penalty(const Json& item, std::string name) {
-    const auto* created = item.string("created");
-    const auto* expires = item.string("expires");
-    const auto* source = item.string("source");
-    const auto* reason = item.string("reason");
-    if (!created || !expires || !source || !reason || !protocol::utf16_units(*source) ||
-        !protocol::utf16_units(*reason) || reason->size() > 32767 || source->size() > 32767) return {};
-    const auto start = parse_time(*created);
-    if (!start) return {};
-    Ban ban{std::move(name), *source, *reason, *start, {}};
-    if (*expires != "forever") {
-        ban.expires = parse_time(*expires);
-        if (!ban.expires) return {};
-    }
-    return ban;
+Ban penalty(const Json& item, std::string name, Time now) {
+    const auto text = [&](std::string_view key, std::string_view fallback) {
+        const auto* value = item.string(key);
+        return value && usable(*value) ? *value : std::string(fallback);
+    };
+    const auto time = [&](std::string_view key) {
+        const auto* value = item.string(key);
+        return value ? parse_time(*value) : std::nullopt;
+    };
+    // A date that cannot be read means now, or no end.
+    return {std::move(name), text("source", "(Unknown)"), text("reason", "Banned by an operator."),
+            time("created").value_or(now), time("expires")};
 }
 } // namespace
 
-std::string date(Time time) {
-    const auto day = std::chrono::floor<std::chrono::days>(time);
-    const std::chrono::year_month_day ymd(day);
-    const std::chrono::hh_mm_ss hms(time - day);
-    return std::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02} +0000", int(ymd.year()), unsigned(ymd.month()),
-                       unsigned(ymd.day()), hms.hours().count(), hms.minutes().count(), hms.seconds().count());
-}
+std::string date(Time time) { return format_local(time, "%Y-%m-%d %H:%M:%S %z"); }
+std::string spoken_date(Time time) { return format_local(time, "%Y-%m-%d at %H:%M:%S %Z"); }
 
 std::optional<std::string> address(std::string_view text) {
     if (text.empty() || text.size() >= INET6_ADDRSTRLEN || text.contains('\0')) return {};
@@ -104,83 +118,115 @@ std::optional<Uuid> uuid(std::string_view text) {
     return value;
 }
 
-std::expected<Lists, std::string> decode(File file, std::string_view text) {
-    const auto invalid = std::unexpected(std::string("invalid access list"));
-    if (text.size() > 16 * 1024 * 1024) return invalid;
-    const auto root = Json::parse(text, 8);
-    if (!root) return invalid;
+std::expected<Lists, std::string> decode(File file, std::string_view text, Time now) {
+    if (text.size() > 16 * 1024 * 1024) return std::unexpected("the file is too large");
+    const auto root = Json::parse(text, 16);
+    if (!root) return std::unexpected(root.error());
     Lists result;
     if (file == File::settings) {
-        if (!fields(*root)) return invalid;
-        const auto* flag = root->find("white-list");
-        const auto timeout = integer(root->find("player-idle-timeout"), 0, INT32_MAX);
-        if (!flag || flag->kind() != Json::Kind::boolean || !timeout) return invalid;
+        const auto* flag = root->kind() == Json::Kind::object ? root->find("white-list") : nullptr;
+        const auto timeout = flag ? integer(root->find("player-idle-timeout")) : std::nullopt;
+        if (!flag || flag->kind() != Json::Kind::boolean || !timeout || *timeout < 0) return std::unexpected("invalid settings");
         result.whitelist = flag->as_bool();
         result.idle_minutes = *timeout;
         return result;
     }
-    if (root->kind() != Json::Kind::array) return invalid;
+    if (root->kind() != Json::Kind::array) return std::unexpected("expected a list");
     for (const auto& item : root->items()) {
-        if (!fields(item)) return invalid;
+        if (item.kind() != Json::Kind::object) return std::unexpected("expected a list of objects");
         if (file == File::addresses) {
-            const auto* raw = item.string("ip");
-            const auto ip = raw ? address(*raw) : std::nullopt;
-            if (!ip) return invalid;
-            auto ban = penalty(item, *ip);
-            if (!ban || !result.addresses.emplace(*ip, std::move(*ban)).second) return invalid;
+            // Text that is no address matches nobody, yet it stays in the file.
+            if (const auto* raw = item.string("ip"); raw && usable(*raw)) {
+                const auto ip = address(*raw).value_or(*raw);
+                result.addresses.insert_or_assign(ip, penalty(item, ip, now));
+            }
             continue;
         }
         const auto* raw = item.string("uuid");
         const auto id = raw ? uuid(*raw) : std::nullopt;
         const auto* name = item.string("name");
-        if (!id || !name || !auth::valid_player_name(*name)) return invalid;
+        if (!id || !name || name->empty() || !usable(*name)) continue;
         if (file == File::operators) {
-            const auto level = integer(item.find("level"), 0, 4);
             const auto* bypass = item.find("bypassesPlayerLimit");
-            if (!level || (bypass && bypass->kind() != Json::Kind::boolean) ||
-                !result.operators.emplace(*id, Operator{*name, static_cast<std::uint8_t>(*level),
-                                                       bypass && bypass->as_bool()}).second) return invalid;
-        } else if (file == File::allowed) {
-            if (!result.allowed.emplace(*id, *name).second) return invalid;
-        } else {
-            auto ban = penalty(item, *name);
-            if (!ban || !result.banned.emplace(*id, std::move(*ban)).second) return invalid;
-        }
+            const auto* written = item.find("level");
+            const auto level = integer(written);
+            // One such entry makes an official server drop the whole list.
+            if (written && !level) return std::unexpected("a level is not a number");
+            result.operators.insert_or_assign(*id, Operator{*name, level.value_or(0),
+                                              bypass && bypass->kind() == Json::Kind::boolean && bypass->as_bool()});
+        } else if (file == File::allowed) result.allowed.insert_or_assign(*id, *name);
+        else result.banned.insert_or_assign(*id, penalty(item, *name, now));
     }
     return result;
+}
+
+std::vector<KnownName> decode_names(std::string_view text, Time now) {
+    std::vector<KnownName> names;
+    if (text.size() > 16 * 1024 * 1024) return names;
+    const auto root = Json::parse(text, 16);
+    if (!root || root->kind() != Json::Kind::array) return names;
+    for (const auto& item : root->items()) {
+        if (item.kind() != Json::Kind::object) continue;
+        const auto* raw = item.string("uuid");
+        const auto id = raw ? uuid(*raw) : std::nullopt;
+        const auto* name = item.string("name");
+        const auto* until = item.string("expiresOn");
+        const auto expires = until ? parse_time(*until) : std::nullopt;
+        if (id && name && !name->empty() && usable(*name) && expires && *expires > now) names.push_back({*name, *id, *expires});
+    }
+    return names;
+}
+
+std::string encode(std::span<const KnownName> names) {
+    std::string text = "[";
+    for (const auto& entry : names) {
+        if (text.size() > 1) text += ',';
+        text += std::format(R"({{"name":{},"uuid":"{}","expiresOn":"{}"}})", literal(entry.name), entry.uuid.text(), date(entry.expires));
+    }
+    return text + ']';
 }
 
 std::string encode(File file, const Lists& data) {
     if (file == File::settings) return std::format("{{\"white-list\":{},\"player-idle-timeout\":{}}}\n",
                                                     data.whitelist, data.idle_minutes);
+    // The layout of the official files, so that an unchanged list keeps its bytes.
     std::string text = "[";
-    const auto begin = [&](const std::string& key) {
-        if (text.size() > 1) text += ',';
-        text += "\n  {" + key;
+    bool first = true;
+    const auto field = [&](std::string_view key, const std::string& value) {
+        text += std::format("{}\n    \"{}\": {}", first ? "" : ",", key, value);
+        first = false;
     };
-    const auto person = [&](Uuid id, const std::string& name) {
-        begin(std::format("\"uuid\":\"{}\",\"name\":\"{}\"", id.text(), json_escape(name)));
+    const auto entry = [&](auto&& body) {
+        text += text.size() > 1 ? ",\n  {" : "\n  {";
+        first = true;
+        body();
+        text += "\n  }";
     };
-    const auto reason = [&](const Ban& ban) {
-        text += std::format(",\"created\":\"{}\",\"source\":\"{}\",\"expires\":\"{}\",\"reason\":\"{}\"}}",
-            date(ban.created), json_escape(ban.source), ban.expires ? date(*ban.expires) : "forever", json_escape(ban.reason));
+    const auto penalty = [&](const Ban& ban) {
+        field("created", literal(date(ban.created)));
+        field("source", literal(ban.source));
+        field("expires", literal(ban.expires ? date(*ban.expires) : "forever"));
+        field("reason", literal(ban.reason));
     };
-    if (file == File::operators) for (const auto& [id, op] : data.operators) {
-        person(id, op.name);
-        text += std::format(",\"level\":{},\"bypassesPlayerLimit\":{}}}", op.level, op.bypasses_limit);
-    }
-    if (file == File::allowed) for (const auto& [id, name] : data.allowed) {
-        person(id, name);
-        text += '}';
-    }
-    if (file == File::banned) for (const auto& [id, ban] : data.banned) {
-        person(id, ban.name);
-        reason(ban);
-    }
-    if (file == File::addresses) for (const auto& [ip, ban] : data.addresses) {
-        begin("\"ip\":\"" + json_escape(ip) + "\"");
-        reason(ban);
-    }
-    return text + "\n]\n";
+    if (file == File::operators) for (const auto& [id, op] : data.operators) entry([&] {
+        field("uuid", literal(id.text()));
+        field("name", literal(op.name));
+        field("level", std::to_string(op.level));
+        field("bypassesPlayerLimit", op.bypasses_limit ? "true" : "false");
+    });
+    if (file == File::allowed) for (const auto& [id, name] : data.allowed) entry([&] {
+        field("uuid", literal(id.text()));
+        field("name", literal(name));
+    });
+    if (file == File::banned) for (const auto& [id, ban] : data.banned) entry([&] {
+        field("uuid", literal(id.text()));
+        field("name", literal(ban.name));
+        penalty(ban);
+    });
+    if (file == File::addresses) for (const auto& [ip, ban] : data.addresses) entry([&] {
+        field("ip", literal(ip));
+        penalty(ban);
+    });
+    return text + (text.size() > 1 ? "\n]" : "]");
 }
 } // namespace circuit::server::access

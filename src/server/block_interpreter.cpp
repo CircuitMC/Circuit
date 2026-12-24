@@ -2,6 +2,7 @@
 #include <circuit/gameplay/actor_action.hpp>
 #include <deque>
 #include "block_interpreter.hpp"
+#include "entity_data.hpp"
 #include "text_component.hpp"
 #include "command_data.hpp"
 #include "item_predicate.hpp"
@@ -61,15 +62,18 @@ public:
     std::optional<gameplay::Motion> piston_motion_at_start(DimensionId, BlockPos) const override { return {}; }
 
     Result<gameplay::BlockState> block(DimensionId level, BlockPos pos) const override {
-        if (level != ctx.dimension() || !ctx.chunk_generation(chunk_of(pos))) return std::unexpected(ErrorCode::unloaded_chunk);
+        const gameplay::CommandActorLevel scope(ctx, level);
+        if (!ctx.chunk_generation(chunk_of(pos))) return std::unexpected(ErrorCode::unloaded_chunk);
         if (!gameplay::in_world(ctx.world(), pos)) return std::unexpected(ErrorCode::out_of_bounds);
         return ctx.block(pos);
     }
     std::string_view biome_at(DimensionId level, BlockPos pos) const override {
-        return level == ctx.dimension() ? ctx.biome_at(pos) : std::string_view{};
+        const gameplay::CommandActorLevel scope(ctx, level);
+        return ctx.biome_at(pos);
     }
     Result<std::optional<gameplay::BlockEntity>> block_entity(DimensionId level, BlockPos pos) const override {
         if (auto ok = block(level, pos); !ok) return std::unexpected(ok.error());
+        const gameplay::CommandActorLevel scope(ctx, level);
         if (auto* be = ctx.peek_block_entity(pos)) return std::optional{*be};
         return std::optional<gameplay::BlockEntity>{};
     }
@@ -84,6 +88,7 @@ public:
     }
     std::pair<std::uint8_t, std::uint8_t> light(DimensionId level, BlockPos pos) const override {
         if (!block(level, pos)) return {};
+        const gameplay::CommandActorLevel scope(ctx, level);
         return {ctx.sky_light(pos), ctx.block_light(pos)};
     }
     bool visit_loaded_entities(DimensionId level, const std::function<void(const gameplay::Entity&)>& visit) const override {
@@ -366,6 +371,7 @@ struct Script {
     Codecs& codecs;
     const Blob& speaker;
     std::size_t steps;
+    bool cut{}; // by the work of all functions of the tick
 
     static std::string_view called(std::span<const std::string_view> words) {
         return words.size() == 2 && words[0] == "function" ? words[1] : std::string_view();
@@ -399,7 +405,9 @@ struct Script {
     std::optional<Exit> run(const Lines& body, const CallFrame* start) {
         for (const auto& line : body) {
             if (!steps) break;
+            if (cut = source.work.spent(); cut) break;
             --steps;
+            source.work.take(1);
             const auto words = command_words(line);
             if (words.front() == "return") {
                 std::int32_t value{};
@@ -472,6 +480,22 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     const auto chain = source.rules.find("maxCommandChainLength");
     Script fresh{data, source, codecs, memory.name, static_cast<std::size_t>(std::clamp(chain == source.rules.end() ? 65536 : chain->second, 0, 65536))};
     auto& script = from.script ? *from.script : fresh;
+    // Functions of this tick have done all they may. Whoever started this one
+    // reads it; for the schedule, operators do from time to time.
+    const auto exhausted = [&](std::int32_t successes, bool started = true) {
+        const auto message = Tag::string(started ? "Too many function commands in this tick. The rest did not run." :
+                                                   "Too many function commands in this tick. This function did not run.");
+        if (source.server) {
+            if (world.now() % 100 == 0 && rule("sendCommandFeedback"))
+                (void)source.effects.send({.broadcast = true, .operators = true, .packet = wire().system_chat(message)});
+            return Reply{successes};
+        }
+        if (source.player != PlayerKey{}) (void)source.effects.send({.audience = {source.player}, .packet = wire().system_chat(message)});
+        last = message;
+        return finish(successes);
+    };
+    const bool metered = from.script || command.contains("function");
+    if (metered && !from.script && source.work.empty()) return exhausted(0, false);
     ScheduledReads engine(world);
     CommandQueue queue;
     const Roster roster(world);
@@ -495,6 +519,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
                 report(view::command_feedback::function_schedule(names));
                 // Only a returned value counts as a success.
                 const auto result = script.run(*lines, from.start);
+                if (script.cut) return exhausted(result && result->success);
                 if (result) report(view::command_feedback::function_result(name, result->value));
                 return finish(result && result->success);
             }
@@ -504,6 +529,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     CommandSource caller{pos, world.bundle(), data.fingerprint(), source.rules, engine, source.day_time,
                          queue.next_admission(), false, world.dimension(), &source.scores, {true, {}, roster.players}};
     caller.block_source = true;
+    if (metered) caller.work = &source.work;
     caller.start = from.start;
     caller.split_call = [&](std::string_view name) { return script.splits(name) != nullptr; };
     caller.settings = caller.allow_default_mode = true;
@@ -558,10 +584,18 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         return view::player_data_source(*inv, inv->avatar->held, true, field, tables, wire());
     };
     caller.read_entity = [&](const gameplay::Entity& actor, std::string_view field) -> Field {
+        if (metered) source.work.take(1); // the whole saved form is written for it
         const auto* mapping = evidence::ContentMapping::for_game_version(world.bundle().schema.content_release);
         if (!mapping) return {};
         if (!codecs.palette) codecs.palette.emplace(tables, *mapping);
-        return view::entity_data_source(actor, field, world.bundle(), tables, wire(), *codecs.palette);
+        const auto known = [&](const gameplay::Entity& e, std::string_view field) {
+            return view::entity_data_source(e, field, world.bundle(), tables, wire(), *codecs.palette);
+        };
+        return entity_data(actor, field, world.bundle(), data.components, known, [&](contracts::EntityId id) -> std::optional<gameplay::Entity> {
+            for (const auto level : {DimensionId::overworld, DimensionId::the_nether, DimensionId::the_end})
+                if (auto e = engine.entity(level, id)) return e;
+            return {};
+        });
     };
     caller.inspect = [&](PlayerKey player, const ItemSlots& slots, const ItemMatcher& match) -> std::optional<int> {
         const auto* inv = world.peek_player(player);
@@ -572,14 +606,17 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     std::optional<view::StorageDraft> draft;
     const auto edits = [&]() -> view::StorageDraft& {
         if (!draft) {
-            if (!documents.restore(source.storage.image())) throw std::logic_error("invalid live storage");
+            documents.follow(source.storage);
             draft.emplace(documents, modern, 0);
         }
         return *draft;
     };
     caller.answer_data = [](const DataAnswer&) { return true; };
     caller.answer_structure = [](const StructureAnswer&) { return true; };
-    caller.read_storage = [&](std::string_view id) { return edits().read(id); };
+    caller.read_storage = [&](std::string_view id) {
+        if (metered) source.work.take(source.storage.get(id).bytes().size() / runtime::FunctionBudget::bytes_per_step);
+        return edits().read(id);
+    };
     caller.store_numeric = [&](std::string_view id, std::string_view path, Tag value, std::uint64_t admission) {
         return edits().assign(id, path, std::move(value), admission);
     };
@@ -600,6 +637,10 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     auto planned = data.functions.execute(command, caller, queue);
     if (!planned) {
         using namespace view::command_feedback;
+        if (metered && source.work.spent()) {
+            script.cut = true;
+            if (!from.script) return exhausted(0);
+        }
         if (codecs.roots.empty()) {
             view::ExtraCommands all;
             all.effects = all.spawnpoint = all.recipes = all.spectate = all.attributes = all.items = all.clear = true;
@@ -652,6 +693,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
             report(view::command_feedback::function_result(name, result->value));
             returned += result->success;
         }
+        if (script.cut && !from.script) return exhausted(returned);
         return finish(returned);
     }
     if (!planned->scheduled.empty()) report(view::command_feedback::function_schedule(planned->scheduled));

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "anvil_scores.hpp"
+#include "anvil_losses.hpp"
 #include "styled_literal.hpp"
 #include <circuit/auth/json.hpp>
 #include <algorithm>
@@ -59,9 +60,9 @@ bool read_player(const Tag& raw, PlayerKey& out) {
     return out != PlayerKey{};
 }
 
-bool read_bar(const Tag& data, bool modern, BossBar& out) {
+bool read_bar(const Tag& data, bool modern, BossBar& out, Plain* plain) {
     if (data.type() != TagType::compound || !data.find("Name")) return false;
-    const auto text = title(*data.find("Name"), modern);
+    const auto text = title(*data.find("Name"), modern, plain);
     if (!text) return false;
     out.name = *text;
     out.visible = false;
@@ -102,7 +103,7 @@ bool read_bar(const Tag& data, bool modern, BossBar& out) {
 }
 } // namespace
 
-std::optional<BossTitle> title(const Tag& raw, bool modern) {
+static std::optional<BossTitle> literal(const Tag& raw, bool modern) {
     auto old = modern ? std::optional<Tag>{} : legacy(raw);
     if (!modern && !old) return {};
     const auto& value = modern ? raw : *old;
@@ -133,6 +134,15 @@ std::optional<BossTitle> title(const Tag& raw, bool modern) {
     return result;
 }
 
+std::optional<BossTitle> title(const Tag& raw, bool modern, Plain* plain) {
+    if (auto exact = literal(raw, modern); exact || !plain) return exact;
+    BossTitle words{};
+    words.text = plain_text(raw);
+    if (!words.valid()) return {};
+    plain->push_back(words.text);
+    return words;
+}
+
 Tag component(const BossTitle& text, bool modern) {
     if (text.color.empty() && !text.present) return Tag::string(modern ? text.text : quote(text.text));
     if (!modern) {
@@ -145,7 +155,7 @@ Tag component(const BossTitle& text, bool modern) {
     return styled_literal(text);
 }
 
-std::expected<BossSnapshot, std::string> read_bars(const Tag& data, bool modern) {
+std::expected<BossSnapshot, std::string> read_bars(const Tag& data, bool modern, Plain* plain) {
     if (data.type() != TagType::compound || data.keys().size() > BossBars::max_bars)
         return std::unexpected("invalid list of boss bars");
     BossBars::Image image;
@@ -153,7 +163,7 @@ std::expected<BossSnapshot, std::string> read_bars(const Tag& data, bool modern)
     for (const auto& id : data.keys()) {
         if (!valid_boss_id(id)) return std::unexpected("unsupported boss bar id");
         auto& bar = image.entries.emplace_back(id, BossBar{}).second;
-        if (!read_bar(*data.find(id), modern, bar)) return std::unexpected("invalid or unsupported boss bar " + id);
+        if (!read_bar(*data.find(id), modern, bar, plain)) return std::unexpected("invalid or unsupported boss bar " + id);
         if ((memberships += bar.players.size()) > BossBars::max_memberships)
             return std::unexpected("too many boss bar memberships");
     }

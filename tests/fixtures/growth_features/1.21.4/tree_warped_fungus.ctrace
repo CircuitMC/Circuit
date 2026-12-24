@@ -1,0 +1,265 @@
+circuit-trace 2
+title Bone meal on warped fungus
+game-version 1.21.4
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.4
+mechanisms bone_meal plants
+area 0 0 0 31 40 31
+ticks 16
+changes ordered
+entities observed
+rng observed
+
+at 0 set 10 0 10 minecraft:warped_nylium
+at 0 set 10 0 11 minecraft:warped_nylium
+at 0 set 10 0 12 minecraft:warped_nylium
+at 0 set 10 0 13 minecraft:warped_nylium
+at 0 set 10 0 14 minecraft:warped_nylium
+at 0 set 10 0 15 minecraft:warped_nylium
+at 0 set 10 0 16 minecraft:warped_nylium
+at 0 set 10 0 17 minecraft:warped_nylium
+at 0 set 10 0 18 minecraft:warped_nylium
+at 0 set 10 0 19 minecraft:warped_nylium
+at 0 set 10 0 20 minecraft:warped_nylium
+at 0 set 10 0 21 minecraft:warped_nylium
+at 0 set 11 0 10 minecraft:warped_nylium
+at 0 set 11 0 11 minecraft:warped_nylium
+at 0 set 11 0 12 minecraft:warped_nylium
+at 0 set 11 0 13 minecraft:warped_nylium
+at 0 set 11 0 14 minecraft:warped_nylium
+at 0 set 11 0 15 minecraft:warped_nylium
+at 0 set 11 0 16 minecraft:warped_nylium
+at 0 set 11 0 17 minecraft:warped_nylium
+at 0 set 11 0 18 minecraft:warped_nylium
+at 0 set 11 0 19 minecraft:warped_nylium
+at 0 set 11 0 20 minecraft:warped_nylium
+at 0 set 11 0 21 minecraft:warped_nylium
+at 0 set 12 0 10 minecraft:warped_nylium
+at 0 set 12 0 11 minecraft:warped_nylium
+at 0 set 12 0 12 minecraft:warped_nylium
+at 0 set 12 0 13 minecraft:warped_nylium
+at 0 set 12 0 14 minecraft:warped_nylium
+at 0 set 12 0 15 minecraft:warped_nylium
+at 0 set 12 0 16 minecraft:warped_nylium
+at 0 set 12 0 17 minecraft:warped_nylium
+at 0 set 12 0 18 minecraft:warped_nylium
+at 0 set 12 0 19 minecraft:warped_nylium
+at 0 set 12 0 20 minecraft:warped_nylium
+at 0 set 12 0 21 minecraft:warped_nylium
+at 0 set 13 0 10 minecraft:warped_nylium
+at 0 set 13 0 11 minecraft:warped_nylium
+at 0 set 13 0 12 minecraft:warped_nylium
+at 0 set 13 0 13 minecraft:warped_nylium
+at 0 set 13 0 14 minecraft:warped_nylium
+at 0 set 13 0 15 minecraft:warped_nylium
+at 0 set 13 0 16 minecraft:warped_nylium
+at 0 set 13 0 17 minecraft:warped_nylium
+at 0 set 13 0 18 minecraft:warped_nylium
+at 0 set 13 0 19 minecraft:warped_nylium
+at 0 set 13 0 20 minecraft:warped_nylium
+at 0 set 13 0 21 minecraft:warped_nylium
+at 0 set 14 0 10 minecraft:warped_nylium
+at 0 set 14 0 11 minecraft:warped_nylium
+at 0 set 14 0 12 minecraft:warped_nylium
+at 0 set 14 0 13 minecraft:warped_nylium
+at 0 set 14 0 14 minecraft:warped_nylium
+at 0 set 14 0 15 minecraft:warped_nylium
+at 0 set 14 0 16 minecraft:warped_nylium
+at 0 set 14 0 17 minecraft:warped_nylium
+at 0 set 14 0 18 minecraft:warped_nylium
+at 0 set 14 0 19 minecraft:warped_nylium
+at 0 set 14 0 20 minecraft:warped_nylium
+at 0 set 14 0 21 minecraft:warped_nylium
+at 0 set 15 0 10 minecraft:warped_nylium
+at 0 set 15 0 11 minecraft:warped_nylium
+at 0 set 15 0 12 minecraft:warped_nylium
+at 0 set 15 0 13 minecraft:warped_nylium
+at 0 set 15 0 14 minecraft:warped_nylium
+at 0 set 15 0 15 minecraft:warped_nylium
+at 0 set 15 0 16 minecraft:warped_nylium
+at 0 set 15 0 17 minecraft:warped_nylium
+at 0 set 15 0 18 minecraft:warped_nylium
+at 0 set 15 0 19 minecraft:warped_nylium
+at 0 set 15 0 20 minecraft:warped_nylium
+at 0 set 15 0 21 minecraft:warped_nylium
+at 0 set 16 0 10 minecraft:warped_nylium
+at 0 set 16 0 11 minecraft:warped_nylium
+at 0 set 16 0 12 minecraft:warped_nylium
+at 0 set 16 0 13 minecraft:warped_nylium
+at 0 set 16 0 14 minecraft:warped_nylium
+at 0 set 16 0 15 minecraft:warped_nylium
+at 0 set 16 0 16 minecraft:warped_nylium
+at 0 set 16 0 17 minecraft:warped_nylium
+at 0 set 16 0 18 minecraft:warped_nylium
+at 0 set 16 0 19 minecraft:warped_nylium
+at 0 set 16 0 20 minecraft:warped_nylium
+at 0 set 16 0 21 minecraft:warped_nylium
+at 0 set 17 0 10 minecraft:warped_nylium
+at 0 set 17 0 11 minecraft:warped_nylium
+at 0 set 17 0 12 minecraft:warped_nylium
+at 0 set 17 0 13 minecraft:warped_nylium
+at 0 set 17 0 14 minecraft:warped_nylium
+at 0 set 17 0 15 minecraft:warped_nylium
+at 0 set 17 0 16 minecraft:warped_nylium
+at 0 set 17 0 17 minecraft:warped_nylium
+at 0 set 17 0 18 minecraft:warped_nylium
+at 0 set 17 0 19 minecraft:warped_nylium
+at 0 set 17 0 20 minecraft:warped_nylium
+at 0 set 17 0 21 minecraft:warped_nylium
+at 0 set 18 0 10 minecraft:warped_nylium
+at 0 set 18 0 11 minecraft:warped_nylium
+at 0 set 18 0 12 minecraft:warped_nylium
+at 0 set 18 0 13 minecraft:warped_nylium
+at 0 set 18 0 14 minecraft:warped_nylium
+at 0 set 18 0 15 minecraft:warped_nylium
+at 0 set 18 0 16 minecraft:warped_nylium
+at 0 set 18 0 17 minecraft:warped_nylium
+at 0 set 18 0 18 minecraft:warped_nylium
+at 0 set 18 0 19 minecraft:warped_nylium
+at 0 set 18 0 20 minecraft:warped_nylium
+at 0 set 18 0 21 minecraft:warped_nylium
+at 0 set 19 0 10 minecraft:warped_nylium
+at 0 set 19 0 11 minecraft:warped_nylium
+at 0 set 19 0 12 minecraft:warped_nylium
+at 0 set 19 0 13 minecraft:warped_nylium
+at 0 set 19 0 14 minecraft:warped_nylium
+at 0 set 19 0 15 minecraft:warped_nylium
+at 0 set 19 0 16 minecraft:warped_nylium
+at 0 set 19 0 17 minecraft:warped_nylium
+at 0 set 19 0 18 minecraft:warped_nylium
+at 0 set 19 0 19 minecraft:warped_nylium
+at 0 set 19 0 20 minecraft:warped_nylium
+at 0 set 19 0 21 minecraft:warped_nylium
+at 0 set 20 0 10 minecraft:warped_nylium
+at 0 set 20 0 11 minecraft:warped_nylium
+at 0 set 20 0 12 minecraft:warped_nylium
+at 0 set 20 0 13 minecraft:warped_nylium
+at 0 set 20 0 14 minecraft:warped_nylium
+at 0 set 20 0 15 minecraft:warped_nylium
+at 0 set 20 0 16 minecraft:warped_nylium
+at 0 set 20 0 17 minecraft:warped_nylium
+at 0 set 20 0 18 minecraft:warped_nylium
+at 0 set 20 0 19 minecraft:warped_nylium
+at 0 set 20 0 20 minecraft:warped_nylium
+at 0 set 20 0 21 minecraft:warped_nylium
+at 0 set 21 0 10 minecraft:warped_nylium
+at 0 set 21 0 11 minecraft:warped_nylium
+at 0 set 21 0 12 minecraft:warped_nylium
+at 0 set 21 0 13 minecraft:warped_nylium
+at 0 set 21 0 14 minecraft:warped_nylium
+at 0 set 21 0 15 minecraft:warped_nylium
+at 0 set 21 0 16 minecraft:warped_nylium
+at 0 set 21 0 17 minecraft:warped_nylium
+at 0 set 21 0 18 minecraft:warped_nylium
+at 0 set 21 0 19 minecraft:warped_nylium
+at 0 set 21 0 20 minecraft:warped_nylium
+at 0 set 21 0 21 minecraft:warped_nylium
+at 0 set 16 1 16 minecraft:warped_fungus
+
+at 1 use-with 16 1 16 minecraft:bone_meal
+draws 1 commands level 1
+
+at 2 use-with 16 1 16 minecraft:bone_meal
+draws 2 commands level 1
+
+at 3 use-with 16 1 16 minecraft:bone_meal
+change 3 commands 16 1 16 minecraft:warped_fungus minecraft:air
+change 3 commands 16 1 16 minecraft:air minecraft:warped_stem[axis=y]
+change 3 commands 16 2 16 minecraft:air minecraft:warped_stem[axis=y]
+change 3 commands 16 3 16 minecraft:air minecraft:warped_stem[axis=y]
+change 3 commands 16 4 16 minecraft:air minecraft:warped_stem[axis=y]
+change 3 commands 16 5 16 minecraft:air minecraft:warped_stem[axis=y]
+change 3 commands 16 6 16 minecraft:air minecraft:warped_stem[axis=y]
+change 3 commands 16 7 16 minecraft:air minecraft:warped_stem[axis=y]
+change 3 commands 16 8 16 minecraft:air minecraft:warped_stem[axis=y]
+change 3 commands 16 9 16 minecraft:air minecraft:warped_stem[axis=y]
+change 3 commands 16 10 16 minecraft:air minecraft:warped_stem[axis=y]
+change 3 commands 16 11 16 minecraft:air minecraft:warped_stem[axis=y]
+change 3 commands 14 6 14 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 6 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 18 6 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 7 14 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 7 15 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 7 17 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 7 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 15 7 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 7 14 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 7 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 18 7 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 8 14 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 8 15 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 8 17 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 8 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 15 8 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 8 14 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 8 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 18 8 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 9 15 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 9 16 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 9 17 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 9 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 15 9 14 minecraft:air minecraft:warped_wart_block
+change 3 commands 15 9 15 minecraft:air minecraft:warped_wart_block
+change 3 commands 15 9 17 minecraft:air minecraft:warped_wart_block
+change 3 commands 15 9 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 16 9 14 minecraft:air minecraft:warped_wart_block
+change 3 commands 16 9 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 9 14 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 9 16 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 9 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 18 9 14 minecraft:air minecraft:warped_wart_block
+change 3 commands 18 9 15 minecraft:air minecraft:warped_wart_block
+change 3 commands 18 9 16 minecraft:air minecraft:warped_wart_block
+change 3 commands 18 9 17 minecraft:air minecraft:warped_wart_block
+change 3 commands 18 9 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 10 14 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 10 15 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 10 16 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 10 17 minecraft:air minecraft:warped_wart_block
+change 3 commands 14 10 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 15 10 14 minecraft:air minecraft:warped_wart_block
+change 3 commands 15 10 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 16 10 14 minecraft:air minecraft:warped_wart_block
+change 3 commands 16 10 15 minecraft:air minecraft:shroomlight
+change 3 commands 16 10 17 minecraft:air minecraft:shroomlight
+change 3 commands 16 10 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 10 14 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 10 18 minecraft:air minecraft:warped_wart_block
+change 3 commands 18 10 15 minecraft:air minecraft:warped_wart_block
+change 3 commands 18 10 16 minecraft:air minecraft:warped_wart_block
+change 3 commands 18 10 17 minecraft:air minecraft:warped_wart_block
+change 3 commands 15 11 15 minecraft:air minecraft:warped_wart_block
+change 3 commands 15 11 16 minecraft:air minecraft:warped_wart_block
+change 3 commands 15 11 17 minecraft:air minecraft:warped_wart_block
+change 3 commands 16 11 15 minecraft:air minecraft:warped_wart_block
+change 3 commands 16 11 17 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 11 16 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 11 17 minecraft:air minecraft:warped_wart_block
+change 3 commands 15 12 15 minecraft:air minecraft:warped_wart_block
+change 3 commands 15 12 16 minecraft:air minecraft:warped_wart_block
+change 3 commands 15 12 17 minecraft:air minecraft:warped_wart_block
+change 3 commands 16 12 15 minecraft:air minecraft:warped_wart_block
+change 3 commands 16 12 16 minecraft:air minecraft:warped_wart_block
+change 3 commands 16 12 17 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 12 15 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 12 16 minecraft:air minecraft:warped_wart_block
+change 3 commands 17 12 17 minecraft:air minecraft:warped_wart_block
+draws 3 commands level 224
+
+at 4 use-with 16 1 16 minecraft:bone_meal
+
+at 5 use-with 16 1 16 minecraft:bone_meal
+
+at 6 use-with 16 1 16 minecraft:bone_meal
+
+at 7 use-with 16 1 16 minecraft:bone_meal
+
+at 8 use-with 16 1 16 minecraft:bone_meal
+
+at 9 use-with 16 1 16 minecraft:bone_meal
+
+at 10 use-with 16 1 16 minecraft:bone_meal
+
+at 11 use-with 16 1 16 minecraft:bone_meal
+
+at 12 use-with 16 1 16 minecraft:bone_meal

@@ -782,13 +782,19 @@ CIRCUIT_TEST("invalid or incomplete configuration never admits a player") {
 
 CIRCUIT_TEST("offline mode rejects invalid names and mismatched versions before compression") {
     probe({.offline_login = true}, [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
-        const std::array requests{hello(769), hello(772, "bad name!")};
-        for (const auto& request : requests) {
+        // As both official releases answer. The bound lies between 753 and 754.
+        const std::pair<Bytes, std::string_view> requests[]{
+            {hello(769), R"({"translate":"multiplayer.disconnect.incompatible","with":["1.21.8"]})"},
+            {hello(754), R"({"translate":"multiplayer.disconnect.incompatible","with":["1.21.8"]})"},
+            {hello(753), R"({"translate":"multiplayer.disconnect.outdated_client","with":["1.21.8"]})"},
+            {hello(772, "bad name!"), R"({"translate":"disconnect.genericReason","with":["Internal Exception: )"
+                                     R"(java.lang.IllegalStateException: Invalid characters in username"]})"}};
+        for (const auto& [request, text] : requests) {
             Client client{co_await pace::tcp::connect(endpoint), -1};
             co_await client.socket.write_all(request);
             const auto failure = co_await client.next();
             protocol::Reader reader(failure);
-            require(reader.u8() == 0 && !reader.string().value().empty() && !reader.remaining(), "Login Disconnect");
+            require(reader.u8() == 0 && reader.string() == text && !reader.remaining(), "Login Disconnect");
             co_await client.closed();
         }
         require(host.joins.empty(), "no player delivered");
@@ -1900,7 +1906,12 @@ Bytes keep_alive(int version, std::int64_t n) {
 Bytes kick_packet(int version, std::string reason) {
     Writer packet;
     packet.u8(version == 769 ? 0x1d : 0x1c);
-    protocol::nbt::write_network(packet, protocol::nbt::text(std::move(reason)));
+    auto text = protocol::nbt::text(reason);
+    if (reason.starts_with("translate:")) {
+        text = protocol::nbt::Tag::compound();
+        text.set("translate", protocol::nbt::Tag::string(reason.substr(10)));
+    }
+    protocol::nbt::write_network(packet, text);
     return packet.take();
 }
 
@@ -1979,7 +1990,7 @@ CIRCUIT_TEST("network server routes shared frames and finishes play on interrupt
                                 }) == 1 && live[i].peer->closed() && !live[i].peer->queued_bytes(), "one complete leave");
                         co_await idle[i].closed();
                         require(co_await live[i].client.next() == keep_alive(version, 99), "preserve flushed prefix");
-                        require(co_await live[i].client.next() == kick_packet(version, "The server is stopping"),
+                        require(co_await live[i].client.next() == kick_packet(version, "translate:multiplayer.disconnect.server_shutdown"),
                                 "terminal reason delivered before EOF");
                         co_await live[i].client.closed();
                     }
@@ -1988,6 +1999,39 @@ CIRCUIT_TEST("network server routes shared frames and finishes play on interrupt
             delayed->flush();
             require(!inbox.pending(), "stale producer safe after all loops have gone");
         }
+    }
+}
+
+CIRCUIT_TEST("a player above the packet rate leaves with the official reason and others stay") {
+    for (const int version : {769, 772}) {
+        net::BoundedInbox inbox;
+        net::Server server(std::vector<pace::tcp::endpoint>(1), inbox,
+                           {.version = version == 769 ? "java-1.21.4" : "java-1.21.8", .offline_login = true, .compression_threshold = -1,
+                            .play_input = true, .rate_limit = 40});
+        server.start();
+        pace::run(pace::with_deadline(pace::deadline::after(8s), [&](pace::io_context& io) -> pace::task<void> {
+            auto fast = co_await join_play(io, server.endpoints().front(), inbox, -1, version);
+            auto slow = co_await join_play(io, server.endpoints().front(), inbox, -1, version);
+            // A quarter of the first second's count passes the limit.
+            Bytes burst;
+            for (int i = 0; i < 200; ++i) {
+                const auto one = protocol::encode_frame(play_settings(version, 1), -1);
+                burst.insert(burst.end(), one.begin(), one.end());
+            }
+            co_await fast.client.socket.write_all(burst);
+            const auto one = protocol::encode_frame(play_settings(version, 1), -1);
+            co_await slow.client.socket.write_all(one);
+            for (int i = 0; i < 11; ++i) {
+                co_await io.sleep_for(100ms);
+                (void)inbox.take_batch(); // as the simulation does each tick
+            }
+            co_await fast.client.socket.write_all(one);
+            co_await slow.client.socket.write_all(one);
+            require(co_await fast.client.next() == kick_packet(version, "translate:disconnect.exceeded_packet_rate"), "reason");
+            co_await fast.client.closed();
+            require(!slow.peer->closed(), "the other player stays");
+            server.stop();
+        }));
     }
 }
 

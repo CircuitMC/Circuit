@@ -33,10 +33,25 @@ Action simple(const Compiler& c, const Json& config) {
     auto state = c.palette(field(config, "to_place"));
     StateMask support;
     std::map<Slot, std::pair<Slot, Slot>> plants;
+    // Pale moss carpets by the sides that hold a wall (meal_pale_moss), a bit
+    // for each of north, south, west and east.
+    static constexpr std::array walls{Direction::north, Direction::south, Direction::west, Direction::east};
+    static constexpr std::array<std::string_view, 4> wall_names{"north", "south", "west", "east"};
+    std::map<Slot, std::array<Slot, 16>> carpets;
     auto& materials = c.plan.materials;
     for (std::size_t i = 0; i < state.values.size(); ++i) {
         if (!state.values[i]) continue;
         const auto name = materials[i].name;
+        if (name == "pale_moss_carpet" && c.plan.official) {
+            std::array<Slot, 16> shapes{};
+            for (std::size_t mask = 0; mask < shapes.size(); ++mask) {
+                auto shape = static_cast<Slot>(i);
+                for (std::size_t d = 0; d < walls.size(); ++d)
+                    shape = materials.alter(shape, wall_names[d], mask >> d & 1 ? "low" : "none");
+                shapes[mask] = shape;
+            }
+            carpets.emplace(static_cast<Slot>(i), shapes);
+        }
         if (!rooted(name)) continue;
         support.set(i);
         const auto props = gameplay::registry::properties(materials[i].raw);
@@ -55,7 +70,7 @@ Action simple(const Compiler& c, const Json& config) {
             turns.set(i);
     }
     c.plan.turns |= turns.any();
-    return [state = std::move(state), plants = std::move(plants), support, turns](Window& view, Site p, Stream& random) {
+    return [state = std::move(state), plants = std::move(plants), carpets = std::move(carpets), support, turns](Window& view, Site p, Stream& random) {
         const auto slot = state(random, p);
         const auto detail = turns[slot] ? Change::turn : std::uint16_t{};
         if (!view.inside(p)) return false;
@@ -68,6 +83,14 @@ Action simple(const Compiler& c, const Json& config) {
                 return false;
             view.put(p, it->second.first, detail);
             view.put(above, it->second.second);
+        } else if (const auto carpet = carpets.find(slot); carpet != carpets.end()) {
+            std::size_t mask = 0;
+            for (std::size_t d = 0; d < walls.size(); ++d) {
+                const auto raw = view.at(p.relative(walls[d])).raw;
+                const auto face = contracts::opposite(walls[d]);
+                if (gameplay::registry::sturdy_face(raw, face, view.plan.release) || gameplay::registry::face_covered(raw, face)) mask |= std::size_t{1} << d;
+            }
+            view.put(p, carpet->second[mask], detail);
         } else view.put(p, slot, detail);
         return true;
     };

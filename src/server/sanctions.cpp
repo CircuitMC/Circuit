@@ -64,16 +64,16 @@ Outcome sanctions(Book& book, const Context& context, std::string_view verb, std
     if (target.empty()) return error("command.unknown.command");
     const auto reason = tail.empty() ? std::string_view("Banned by an operator.") : tail;
     if (verb == "ban-ip" || verb == "pardon-ip") return network(book, context, verb == "ban-ip", target, reason);
-    const auto targets = subjects(book.entries(), context, target);
+    const auto targets = subjects(book, context, target, verb == "pardon" ? std::optional{File::banned} : std::nullopt);
     if (targets.empty()) return error("argument.player.unknown");
     Outcome result;
     if (verb == "kick") {
-        result.reason = tail.empty() ? "translate:multiplayer.disconnect.kicked" : std::string(tail);
+        result.reason = tail.empty() ? "translate:multiplayer.disconnect.kicked" : "text:" + std::string(tail);
         for (const auto& player : targets) {
             if (!player.connected) continue;
             result.disconnect.push_back(player.uuid);
             result.replies.push_back({"commands.kick.success",
-                {player.name, tail.empty() ? "Kicked by an operator." : std::string(tail)}});
+                {player.name, std::string(tail)}}); // empty: the default text
         }
         if (result.disconnect.empty()) return error("argument.entity.notfound.player");
         return result;

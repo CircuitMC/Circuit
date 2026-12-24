@@ -11,8 +11,15 @@ namespace circuit::view {
 gameplay::StorageResult StorageView::restore(const gameplay::CommandStore::Image& image) {
     if (auto result = values_.restore(image); !result) return result;
     restored_.clear();
+    follows_ = false;
     for (const auto& entry : image) restored_.insert(entry.id);
     return {};
+}
+
+void StorageView::follow(const gameplay::CommandStore& live) {
+    values_ = gameplay::CommandStore::over(live);
+    restored_.clear();
+    follows_ = true;
 }
 
 gameplay::StorageResult StorageView::apply(const contracts::CommandStorage& write,
@@ -34,7 +41,7 @@ std::optional<protocol::nbt::Tag> StorageView::read(std::string_view id) const {
     protocol::Reader reader(value.bytes());
     auto tag = protocol::nbt::read_network(reader);
     if (!tag) return {};
-    if (restored_.contains(id)) return server::storage_order(*tag, false);
+    if (follows_ ? !values_.owns(id) : restored_.contains(id)) return server::storage_order(*tag, false);
     return std::move(*tag);
 }
 

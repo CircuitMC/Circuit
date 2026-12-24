@@ -13,6 +13,9 @@ namespace circuit::view {
 class StorageView {
 public:
     [[nodiscard]] gameplay::StorageResult restore(const gameplay::CommandStore::Image& image);
+    // Read a store that outlives this view, as restored, without a copy.
+    // Writes to the view leave it alone.
+    void follow(const gameplay::CommandStore& live);
     [[nodiscard]] gameplay::StorageResult apply(const contracts::CommandStorage& write,
                                                const std::optional<contracts::StorageValue>& live = {});
     [[nodiscard]] std::optional<protocol::nbt::Tag> read(std::string_view id) const;
@@ -21,6 +24,7 @@ public:
 private:
     gameplay::CommandStore values_;
     std::set<std::string, std::less<>> restored_;
+    bool follows_{}; // then everything not written through the view is restored
 };
 
 using StorageLookup = std::function<std::expected<protocol::nbt::Tag, command_feedback::CommandError>(

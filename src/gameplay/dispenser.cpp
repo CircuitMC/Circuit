@@ -781,7 +781,7 @@ void dispense_from(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t
     case Use::minecart: set_minecart(ctx, pos, facing, slot, stack); return;
     // Bone meal acts on the block in front, or stays (bonemeal_dispensers).
     case Use::bone_meal:
-        if (loaded_in_world(ctx, front) && apply_bone_meal(ctx, front)) set_slot(ctx, pos, slot, less_one(stack));
+        if (loaded_in_world(ctx, front) && dispense_bone_meal(ctx, front)) set_slot(ctx, pos, slot, less_one(stack));
         return;
     // Flint and steel sets fire, lights or primes in front (dispenser_flint);
     // Shears prefer a full hive's honeycomb. Otherwise check the front

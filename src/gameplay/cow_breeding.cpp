@@ -11,6 +11,7 @@
 #include "raid.hpp"
 #include "splash.hpp"
 #include "cart.hpp"
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/actor_action.hpp>
 #include <circuit/gameplay/player.hpp>
 #include "catalyst.hpp"
@@ -64,6 +65,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -529,7 +531,7 @@ void move_calf(RuleContext& ctx, Entity& body) {
     body.on_ground = detail::move_entity(ctx, body.position, body.velocity, movement, size.width, size.height, nullptr, &moved);
     if (body.on_ground) body.fall_distance = 0;
     else if (moved.y < 0) {
-        body.fall_distance += static_cast<float>(-moved.y);
+        body.fall_distance = longer_fall(body.fall_distance, static_cast<float>(-moved.y));
         if (ctx.bundle().rules->falls == contracts::FallDistance::before_landing)
             body.fall_distance = static_cast<float>(body.fall_distance);
     }
@@ -1393,7 +1395,8 @@ bool apply_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, c
     if (!protected_hit) {
         wound.hurt_time = 10;
     }
-    if (!protected_hit && !blast.radial && projectile.kind != EntityKind::creeper && projectile.kind != EntityKind::end_crystal) {
+    if (!protected_hit && !blast.radial && projectile.kind != EntityKind::creeper && projectile.kind != EntityKind::end_crystal &&
+        !detail::stray_skull(ctx, projectile, blast)) {
         const auto push = damage::knock({body.velocity.x, body.velocity.y, body.velocity.z},
                                          0.4f, v.x, v.z, body.on_ground);
         body.velocity = {push.x, push.y, push.z};
@@ -1685,7 +1688,7 @@ void apply_motion(RuleContext& ctx, Entity& body, const CowMotion& move) {
     body.on_ground = move.grounded;
     if (body.on_ground) body.fall_distance = 0;
     else if (drop > 0) {
-        body.fall_distance += static_cast<float>(drop);
+        body.fall_distance = longer_fall(body.fall_distance, static_cast<float>(drop));
         if (ctx.bundle().rules->falls == contracts::FallDistance::before_landing)
             body.fall_distance = static_cast<float>(body.fall_distance);
     }
@@ -2021,7 +2024,9 @@ void expose(RuleContext& ctx, EntityId id, TraceKind type, float points, bool he
             m.player_credit = 0;
             m.activity = {.arrow_fire = m.activity.arrow_fire};
         }
-        detail::note_hostile_hit(m.activity, points);
+        // The inline field ends at the full health; the raw points go beside it.
+        detail::note_hostile_hit(m.activity, std::min(points, 8.f));
+        detail::remember_impact(body, points);
     } else {
         auto& p = body.animal();
         p.injury.landed = false;
@@ -2043,9 +2048,12 @@ void expose(RuleContext& ctx, EntityId id, TraceKind type, float points, bool he
                              (!after && saddle_drop(ctx, body, rewarded));
     if (reserve && (!ctx.final_ids() || !ctx.can_spawn_linked(reserve)))
         throw std::overflow_error("cannot reserve environmental drops");
-    if (entity_payload_fault(body)) throw std::logic_error("invalid animal environmental injury");
-    if (mite) active.endermite() = body.endermite();
-    else {
+    if (const auto fault = entity_payload_fault(body))
+        throw std::logic_error(std::format("invalid environmental injury of a {}: {}", entity_kind_name(body.kind), *fault));
+    if (mite) {
+        active.endermite() = body.endermite();
+        detail::remember_impact(active, body.animal_effect_profile().high_hit);
+    } else {
         unseat(ctx, active, body.animal());
         active.animal() = body.animal();
         publish_animal_extra(active, body);
@@ -2408,11 +2416,13 @@ bool direct_fireball_hit(RuleContext& ctx, const Entity& projectile, contracts::
 bool hit_blast_creature(RuleContext& ctx, const Entity& victim, const Entity& source, float amount,
                         contracts::PlayerKey owner, EntityId initiator) {
     if ((source.kind != EntityKind::creeper && source.kind != EntityKind::wither && source.kind != EntityKind::end_crystal &&
-         source.kind != EntityKind::fireball && source.kind != EntityKind::wither_skull && source.kind != EntityKind::minecart) ||
+         source.kind != EntityKind::fireball && source.kind != EntityKind::wither_skull && source.kind != EntityKind::minecart &&
+         source.kind != EntityKind::primed_tnt) ||
         source.id == victim.id || !animal::accepts_arrow(victim)) return false;
     return animal::hit_projectile(ctx, source, victim.id, source.position, amount, owner, nullptr,
                                   {source.kind == EntityKind::fireball || source.kind == EntityKind::wither_skull ||
-                                   source.kind == EntityKind::minecart || source.kind == EntityKind::wither,
+                                   source.kind == EntityKind::minecart || source.kind == EntityKind::wither ||
+                                   source.kind == EntityKind::primed_tnt,
                                    initiator});
 }
 

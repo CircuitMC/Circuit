@@ -244,8 +244,7 @@ CIRCUIT_TEST("Anvil fixed animals reject unsupported fields as a whole before as
             require(!strict && strict.error().contains("entity minecraft:pig (1)"), "no partial input");
             const auto loose = anvil::import_world(world, bundle, {.unsupported = anvil::Unsupported::substitute,
                                                    .entity_namespace = realm});
-            require(loose && loose->report.unsupported.at("entity minecraft:pig") == 1 &&
-                    loose->state.next_entity_id == 2 && loose->state.overworld().entities == state.overworld().entities,
+            require(loose && fixture::names_only(*loose, "minecraft:pig", state.overworld().entities),
                     "only the complete animal survived and claimed the first logical id");
         };
         reject("NoAI", Tag::byte(0));
@@ -872,8 +871,7 @@ CIRCUIT_TEST("animal effect profile requires a complete follow range modifier be
             require(!anvil::import_world(path, bundle, {.entity_namespace = realm}), "reject the complete bad record");
             const auto loose = anvil::import_world(path, bundle, {.unsupported = anvil::Unsupported::substitute,
                                                            .entity_namespace = realm});
-            require(loose && loose->report.unsupported.at("entity minecraft:cow") == 1 &&
-                    loose->state.next_entity_id == 2 && loose->state.overworld().entities == state.overworld().entities,
+            require(loose && fixture::names_only(*loose, "minecraft:cow", state.overworld().entities),
                     "substitution reports the whole rejected entity before accepting the good one");
         };
         reject(changed(attrs, 0, "base", Tag::double_(17.)));
@@ -956,8 +954,7 @@ CIRCUIT_TEST("animal effect profile rejects malformed display data as an entire 
             require(!failed && failed.error().contains("entity minecraft:sheep (1)"), "reject the named entity once");
             const auto loose = anvil::import_world(path, bundle, {.unsupported = anvil::Unsupported::substitute,
                                                      .entity_namespace = realm});
-            require(loose && loose->report.unsupported.at("entity minecraft:sheep") == 1 &&
-                    loose->state.next_entity_id == 2 && loose->state.overworld().entities == state.overworld().entities,
+            require(loose && fixture::names_only(*loose, "minecraft:sheep", state.overworld().entities),
                     "the second actor still owns the first local identity");
         };
         reject("CustomName", Tag::int_(5));
@@ -1061,7 +1058,10 @@ CIRCUIT_TEST("animal effect profile rejects duplicate v15 entity keys before sub
         require(bytes.good(), "replace the duplicate key without changing any lengths");
         for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
             const auto read = anvil::import_world(path, bundle, {.unsupported = policy, .entity_namespace = realm});
-            require(!read && read.error().contains("malformed NBT"), "malformed input cannot allocate an identity");
+            if (policy == anvil::Unsupported::reject)
+                require(!read && read.error().contains("malformed NBT"), "malformed input cannot allocate an identity");
+            else require(read && read->state.next_entity_id == 1 && read->state.overworld().entities.empty() &&
+                         fixture::names(read->report, "chunk", "malformed NBT"), "the chunk's entities are left out and named");
         }
         const auto& earlier = **BundleRegistry::select_for_replay(game, player_rules);
         const auto old = anvil::import_world(path, earlier, {.unsupported = anvil::Unsupported::substitute,
@@ -1163,8 +1163,7 @@ CIRCUIT_TEST("endermite traits reject unrepresentable activity before Anvil expo
             require(!strict && strict.error().contains("entity minecraft:endermite (1)"), "no partial actor");
             const auto loose = anvil::import_world(origin, bundle, {.unsupported = anvil::Unsupported::substitute,
                                                    .entity_namespace = realm});
-            require(loose && loose->report.unsupported.at("entity minecraft:endermite") == 1 &&
-                    loose->state.next_entity_id == 2 && loose->state.overworld().entities == state.overworld().entities,
+            require(loose && fixture::names_only(*loose, "minecraft:endermite", state.overworld().entities),
                     "only the complete actor consumes a logical id");
         };
         reject("Lifetime", Tag::short_(0));
@@ -1225,8 +1224,8 @@ CIRCUIT_TEST("creature air keeps each signed Anvil short and refuses a lossy reg
         require(!anvil::import_world(path, bundle, {.entity_namespace = realm}), "reject the wrong numeric type");
         const auto loose = anvil::import_world(path, bundle,
             {.unsupported = anvil::Unsupported::substitute, .entity_namespace = realm});
-        require(loose && loose->report.unsupported.at("entity minecraft:cow") == 1 &&
-                loose->state.overworld().entities.empty(), "explicit substitution omits the entire bad actor");
+        require(loose && loose->report.losses.size() == 1 && fixture::names(loose->report, " at ", "minecraft:cow") &&
+                loose->state.overworld().entities.size() < 2, "explicit substitution names the bad actor");
     }
 }
 

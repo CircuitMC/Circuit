@@ -9,6 +9,7 @@
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/physics.hpp>
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include "../server/consumption.hpp"
 #include <algorithm>
 #include <cmath>
@@ -873,7 +874,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         a.forced_pose = player::forced_pose(avatar.position, [&](BlockPos cell) -> std::span<const registry::Box> {
             const auto state = engine.block(p.dimension, cell);
             if (!state) return {};
-            return physics::collision_boxes(*state, bundle_.schema.content_release);
+            return physics::collision_boxes(*state, cell, bundle_);
         });
     } else a.forced_pose = 0;
     // The burning flag follows health. Fire from a direct attack reaches

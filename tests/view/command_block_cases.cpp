@@ -3,6 +3,7 @@
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include "../../src/server/block_interpreter.hpp"
+#include "../../src/server/entity_data.hpp"
 #include "../../src/server/command_data.hpp"
 #include "../../src/server/scheduled_summon.hpp"
 #include "../../src/server/wire.hpp"
@@ -36,6 +37,7 @@ struct Machine {
 
     explicit Machine(std::string_view id, bool enabled = true) : bundle(**BundleRegistry::select_for_replay(id, portal_rules)) {
         options.block_interpreter = host::command_interpreter(data);
+        options.load_entity = host::entity_loader(data);
         options.store_number = host::storage_edit::assign;
         WorldDump initial;
         initial.entity_namespace = circuit::entity::Uuid{27, 51};

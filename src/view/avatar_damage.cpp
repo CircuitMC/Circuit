@@ -336,6 +336,7 @@ void Sessions::combat_damage(const Player& p, net::Outbox& out, bool living_sour
 Sessions::CommandWound Sessions::wound_of(const runtime::Engine& engine, const TraceRecord& e) const {
     if ((e.a & 255) >= gameplay::harm_count) throw std::logic_error("invalid command wound");
     CommandWound wound{e.key.phase, e.key.root, static_cast<Harm>(e.a & 255)};
+    if (wound.type == Harm::bad_respawn_point) wound.origin = Vec3{e.pos.x + .5, e.pos.y + .5, e.pos.z + .5};
     if (const EntityId id{e.a >> 8}; id.value) {
         for (std::uint8_t i = 0; i < dimension_count && !wound.attacker; ++i)
             if (const auto body = engine.entity(static_cast<DimensionId>(i), id); body && body->uuid == entity::Uuid{e.b, e.c}) {

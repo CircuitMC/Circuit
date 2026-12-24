@@ -8,13 +8,15 @@
   ],
   "impl": "partial",
   "evidence": "compared",
-  "note": "Leaves take their distance from logs through block ticks after updates, as both official servers do, and decay at distance 7 unless persistent in random ticks with their loot, as the official 1.21.8 server does",
+  "note": "Leaves take their distance from logs through block ticks after updates, as both official servers do, and decay at distance 7 unless persistent in random ticks with their loot, as the official 1.21.8 server does; saplings, propagules, azaleas, mushrooms and fungi grow the trees of the data packs from bone meal, as both official servers do draw for draw (circuit-reference-rules-v15); saplings in random ticks grow the same trees on 1.21.8",
   "cases": [
-    "trace/leaves_decay"
+    "trace/leaves_decay",
+    "growth/saplings",
+    "growth/trees",
+    "growth/placed_features"
   ],
   "deviations": [
-    "saplings do not grow into trees",
     "scaffolding's distance is not seen by leaves",
-    "1.21.4's decay is not compared (its random ticks run only near players, and the harness has none)"
+    "1.21.4's decay and its saplings in random ticks are not compared (its random ticks run only near players, and the harness has none)"
   ]
 }

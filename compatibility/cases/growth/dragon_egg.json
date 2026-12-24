@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/fixtures/growth/{1.21.4,1.21.8}/ (dragon_egg_uses), checked by tests/evidence/growth_cases.cpp on the engine and the oracle under circuit-reference-rules-v15; external: circuit-harness 0.38.0",
+  "status": "passing",
+  "description": "Dragon eggs falling five ticks after an update, breaking into an item on a torch, and leaving for another cell when used"
+}

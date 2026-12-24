@@ -98,12 +98,21 @@ public:
         std::function<void(std::string_view)> console_reply{};
         std::shared_ptr<const CommandHelp> command_help{};
         bool force_game_mode{};
+        // As given to the simulation (contracts::SetHostRules).
+        contracts::HostRules host_rules{};
         bool verified_only{};
         std::shared_ptr<const auth::ChatTrust> chat_trust{};
         bool secure_chat{};
         std::shared_ptr<server::access::Book> access{};
         bool enforce_whitelist{};
         std::uint8_t op_level{4};
+        // Operators in play read what the console changes.
+        bool broadcast_console{true};
+        // Percentage of every entity's tracking range.
+        std::int32_t broadcast_range{100};
+        // Only operators change or use blocks this close to the world spawn.
+        // Without any operator the area is open.
+        std::int32_t spawn_protection{};
         bool local_operators{};
         std::array<net::Frame, 5> permission_trees{};
         std::array<std::shared_ptr<const CommandHelp>, 5> permission_help{};
@@ -691,6 +700,7 @@ private:
     // keeps them in `postponed`.
     std::vector<std::size_t> send_contents(net::ConnId, Client&, std::int32_t window, std::int32_t state,
                                            std::vector<server::WireStack>, server::WireStack carried, net::Outbox&);
+    static void limit_names(std::vector<gameplay::MapMarker>&);
     // Sends a merchant's trades. False when they have to wait for a later turn.
     [[nodiscard]] bool send_offers(net::ConnId, Client&, std::int32_t window, const contracts::VillageProfile&,
                                    int standing, unsigned hero, bool regular, net::Outbox&);
@@ -759,6 +769,8 @@ private:
     void transfer_command(Player*, std::string_view, net::Outbox&);
     void admin_command(Player*, std::string_view, net::Outbox&);
     [[nodiscard]] std::uint8_t permission(const Player&) const;
+    // The square in which this player may not change blocks, if there is one.
+    [[nodiscard]] std::optional<contracts::SpawnGuard> spawn_guard(const Player& player, const runtime::Engine& engine) const;
     void permission_update(const Player&, net::Outbox&, bool send_level) const;
     void waypoint_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&,
                           net::Outbox&);
@@ -873,6 +885,15 @@ private:
     void stale(net::ConnId id);
     void settle(const contracts::TraceRecord& verdict);
     void refresh_stale(net::Outbox& out);
+    void prefix_shown();
+    void settle_prefix();
+    void catch_up(std::span<const contracts::TraceRecord> root, std::size_t shown, const runtime::Engine&, net::Outbox&);
+    void acknowledge(const contracts::TraceRecord& verdict, const Action&, const runtime::Engine&, net::Outbox&);
+    [[nodiscard]] static const contracts::TraceRecord* loot_receipt(std::span<const contracts::TraceRecord> events, std::size_t i);
+    void summon_failure(net::ConnId, net::Outbox&);
+    [[nodiscard]] protocol::Bytes summon_success(const gameplay::Entity& born) const;
+    void arrive(net::ConnId, contracts::DimensionId, contracts::Vec3 at, net::Outbox&);
+    void dismiss(net::ConnId, contracts::EntityId merchant, net::Outbox&);
     recovery::Bundles* bundles_{}; // during a recoverable publish()
     std::set<std::string> faults_;
     std::uint64_t publications_{};
@@ -1197,6 +1218,7 @@ private:
         // Transient effects belong to the next publication only. Store
         // simulation identities and resolve each live audience at delivery.
         std::vector<FrozenNotice> notices;
+        std::vector<contracts::TraceRecord> verdicts;
         EntityView::FrozenEntities snapshot;
         std::set<std::uint64_t> spin_roots;
         std::set<std::uint64_t> fish_roots, fishing_roots, block_use_roots;
@@ -1259,6 +1281,7 @@ private:
         // The records of one command follow each other.
         [[nodiscard]] bool covers(const contracts::TraceRecord& e) const { return e.key.phase == phase && e.key.root == root; }
         std::optional<protocol::nbt::Tag> attacker{};
+        std::optional<contracts::Vec3> origin{}; // of a block's blast
     };
     std::optional<CommandWound> command_wound_{};
     // The same by victim, until its death is announced after the events.

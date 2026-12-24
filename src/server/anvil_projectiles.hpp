@@ -36,7 +36,7 @@ inspect(const gameplay::Entity&, const contracts::VersionBundle&, const Projecti
 [[nodiscard]] std::optional<gameplay::Entity>
 read(const protocol::nbt::Tag&, entity::Uuid, std::optional<entity::Uuid> owner, contracts::EntityId,
      contracts::ChunkPos, const contracts::VersionBundle&, contracts::DimensionId, const Stacks&,
-     bool defer_caster = false);
+     bool defer_caster = false, const std::function<std::optional<bool>(entity::Uuid)>& known_player = {});
 [[nodiscard]] std::optional<protocol::nbt::Tag>
 write(const gameplay::Entity&, const contracts::VersionBundle&, contracts::DimensionId, const Stacks&);
 

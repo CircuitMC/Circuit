@@ -73,6 +73,8 @@ struct World {
     std::function<std::optional<protocol::nbt::Tag>(const gameplay::Entity&, std::string_view)> read_entity{};
 };
 
+// What the saved form of one entity costs a selector, in visited entities.
+inline constexpr std::size_t form_visits = 16;
 // Matches in the selector's order. A player has the runtime id zero. An
 // unavailable projection fails the whole selection; it is never a mismatch.
 [[nodiscard]] std::expected<std::vector<EntityTarget>, EntityTargetError> match(

@@ -5,6 +5,7 @@
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/biome_population.hpp>
 #include <circuit/gameplay/biomes.hpp>
+#include <circuit/gameplay/entity_loader.hpp>
 #include <circuit/gameplay/function_schedule.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/structures.hpp>
@@ -80,6 +81,7 @@ struct NeighborUpdater {
     bool truncated{};
     std::uint64_t count{};       // Entries added to the current chain.
     std::uint16_t shape_depth{}; // Nesting of the shape entry being delivered; 0 otherwise.
+    std::optional<BlockPos> dropless; // A block here that breaks leaves no drops.
     void reset() noexcept {
         stack.clear();
         layer.clear();
@@ -87,6 +89,7 @@ struct NeighborUpdater {
         truncated = false;
         count = 0;
         shape_depth = 0;
+        dropless.reset();
     }
 };
 
@@ -146,6 +149,8 @@ public:
     // Places features, jigsaws and structures of the data packs in a live level
     // (world_generator.hpp). Null in a world without that service.
     [[nodiscard]] virtual const WorldGenerator* generator() const noexcept { return nullptr; }
+    // Reads summon data (entity_loader.hpp). Null without that service.
+    [[nodiscard]] virtual const EntityLoader* entity_loader() const noexcept { return nullptr; }
     // Every biome cell of a loaded column, whether stored or generated.
     // Replacing them keeps the column's blocks, light and entities.
     [[nodiscard]] virtual std::optional<ColumnBiomes> column_biomes(ChunkPos) const { return {}; }
@@ -221,6 +226,7 @@ public:
     virtual std::uint8_t difficulty() = 0;
     virtual bool command_blocks() const { return false; }
     virtual bool force_game_mode() const { return false; }
+    virtual contracts::HostRules host_rules() const { return {}; }
     virtual contracts::ChunkPos world_spawn_column() const { return {}; }
     virtual command_cell::Reply run_command_block(BlockPos, const contracts::CommandMemory&, EntityId = {}) { return {}; }
     // The overworld's day time, and the darkening of its sky (0-11) as its
@@ -341,11 +347,23 @@ public:
     virtual EntityId spawn_entity(const Entity& prototype) = 0;
     // Moving an existing actor into or out of a private record must never
     // release its UUID, forget its scores or allocate a second identity.
+    // Whether an entity may take this UUID, and a birth that keeps the one of
+    // its prototype.
+    [[nodiscard]] virtual bool can_claim(entity::Uuid) const { return false; }
+    // Whether a UUID names a player (true) or another entity (false) of this
+    // world, and whether an entity refers to known owners in their own roles.
+    [[nodiscard]] virtual std::optional<bool> known_player(entity::Uuid) const { return {}; }
+    [[nodiscard]] virtual bool can_refer(const Entity&) const { return false; }
+    virtual EntityId claim_entity(const Entity&) { throw std::logic_error("claims unavailable"); }
     [[nodiscard]] virtual bool can_transfer(unsigned) const { return false; }
     virtual void park_entity(EntityId) { throw std::logic_error("parking unavailable"); }
     virtual EntityId resume_entity(const Entity&) { throw std::logic_error("return unavailable"); }
     // Precondition: the destination chunk is loaded.
     virtual void relocate_entity(EntityId id, Vec3 position) = 0;
+    // Moves an entity of the current level, with everything that rides it,
+    // into another one. Precondition: it rides nothing itself, and the
+    // destination chunk is loaded there.
+    virtual void transfer_entity(EntityId, contracts::DimensionId, Vec3) { throw std::logic_error("transfer unavailable"); }
     virtual void remove_entity(EntityId id) = 0;
 
     // Reserve the column reached by a flying pearl in this level.

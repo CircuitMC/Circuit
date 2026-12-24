@@ -2,6 +2,11 @@
 #include "recovery.hpp"
 #include "avatar.hpp"
 #include "sessions.hpp"
+#include "../server/cart_data.hpp"
+#include "command_feedback.hpp"
+#include "data_command.hpp"
+#include "throwable.hpp"
+#include "village_label.hpp"
 #include <circuit/contracts/trace.hpp>
 #include <expected>
 #include <format>
@@ -12,6 +17,8 @@
 namespace circuit::view {
 using namespace contracts;
 using net::ConnId;
+using gameplay::Entity;
+using gameplay::EntityKind;
 
 bool recovery::mismatch(const std::exception& e) noexcept {
     // A runtime_error is an exhausted resource or a failed device.
@@ -88,10 +95,8 @@ void Sessions::stale_blocks(const runtime::Engine& engine) {
             clients_.at(id).stale->insert(column);
         }
     };
-    if (published_ == engine.time()) {
-        if (prefix_) for (const auto& [_, cell] : prefix_->blocks) mark({cell.level, chunk_of(cell.pos)});
-        return;
-    }
+    if (prefix_) for (const auto& [_, cell] : prefix_->blocks) mark({cell.level, chunk_of(cell.pos)});
+    if (published_ == engine.time()) return;
     for (const auto& change : engine.changes().blocks) mark({change.level, chunk_of(change.pos)});
     for (const auto& [level, pos] : engine.changes().block_entities) mark({level, chunk_of(pos)});
 }
@@ -114,6 +119,152 @@ void Sessions::settle(const TraceRecord& verdict) {
         (void)a.cooldowns.resolve(verdict.a);
         a.equipment_uses.erase(verdict.a);
         a.swings.erase(verdict.a);
+    }
+}
+
+// The parts of a verdict that no later state repeats.
+void Sessions::acknowledge(const TraceRecord& e, const Action& a, const runtime::Engine& engine, net::Outbox& out) {
+    using enum TraceKind;
+    if (a.command_edit && e.kind == command_applied)
+        out.send(a.id, wire_.system_chat(command_feedback::translated("advMode.setCommand.success",
+            command_feedback::strings({*a.command_edit}))));
+    if (a.boat_move.value && e.kind == command_rejected) {
+        const auto hull = cart_image(engine, {players_.at(a.id).dimension, a.boat_move});
+        if (hull && hull->kind == EntityKind::boat)
+            out.send(a.id, wire_.move_vehicle(hull->position, hull->boat().yaw, hull->boat().fittings.pitch));
+        else if (hull && (gameplay::equine(hull->kind) || hull->kind == EntityKind::camel))
+            out.send(a.id, wire_.move_vehicle(hull->position, hull->mob().yaw, hull->mob().pitch));
+    }
+    if (a.cart.value && e.kind == command_applied)
+        open_cart(players_.at(a.id), a.cart, engine, out);
+}
+
+const TraceRecord* Sessions::loot_receipt(std::span<const TraceRecord> events, std::size_t i) {
+    const auto& e = events[i];
+    const TraceRecord* receipt = nullptr;
+    for (auto j = i + 1; j < events.size() && events[j].key.phase == e.key.phase &&
+         events[j].key.root == e.key.root; ++j) {
+        if (events[j].kind != TraceKind::loot_granted) continue;
+        if (receipt || events[j].dimension != e.dimension) throw std::logic_error("inconsistent loot receipt");
+        receipt = &events[j];
+    }
+    if ((e.kind == TraceKind::command_applied) != (receipt != nullptr))
+        throw std::logic_error("missing or unexpected loot receipt");
+    return receipt;
+}
+
+void Sessions::summon_failure(ConnId id, net::Outbox& out) {
+    out.send(id, wire_.system_chat(command_feedback::red_line(command_feedback::translated("commands.summon.failed"))));
+}
+
+protocol::Bytes Sessions::summon_success(const Entity& born) const {
+    const bool modern = bundle_.protocol == 772;
+    const bool spectral = born.kind == EntityKind::arrow && born.arrow().shot &&
+                          born.arrow().shot->projectile.item == gameplay::items::spectral_arrow;
+    const auto type = !modern && born.kind == EntityKind::splash ? "minecraft:potion" :
+                      born.kind == EntityKind::splash && born.splash().lingering ?
+                      "minecraft:lingering_potion" :
+                      born.kind == EntityKind::minecart ? server::cart_data::id(born.minecart().load.type()) :
+                      spectral ? "minecraft:spectral_arrow" : gameplay::entity_kind_name(born.kind);
+    auto with = protocol::nbt::Tag::list(protocol::nbt::TagType::compound);
+    auto shown = config_.command_help && operation_commands(*config_.command_help)
+        ? data_entity_name(born, tables_) : std::nullopt;
+    with.push(shown ? std::move(*shown) : born.village_family() ? command_feedback::village_label(born, modern) :
+        command_feedback::entity_name({born.uuid.high, born.uuid.low}, type.substr(10), modern));
+    auto text = protocol::nbt::Tag::compound();
+    text.set("with", std::move(with));
+    text.set("translate", protocol::nbt::Tag::string("commands.summon.success"));
+    return wire_.system_chat(text);
+}
+
+// A move of the player by the world. The rotation stays relative.
+void Sessions::arrive(ConnId id, DimensionId level, Vec3 at, net::Outbox& out) {
+    auto& p = players_.at(id);
+    auto& c = clients_.at(id);
+    // A cross-level respawn already carried this relocation.
+    if (p.dimension != level || c.transfer_slot) return;
+    if (c.teleport == INT32_MAX) throw std::overflow_error("teleport number exhausted");
+    p.awaiting_position = true;
+    out.send(id, wire_.player_position(++c.teleport, at, 0, 0, 504));
+}
+
+// The merchant ended the trade.
+void Sessions::dismiss(ConnId id, EntityId merchant, net::Outbox& out) {
+    auto& c = clients_.at(id);
+    if (!c.window || c.window->merchant != merchant) return;
+    out.send(id, wire_.close_screen(c.window->id));
+    c.window.reset();
+    c.grid_resends = 0;
+    c.highlights.erase(c.highlights.lower_bound(player_slots), c.highlights.end());
+}
+
+// Messages of a dropped root that the current state does not repeat. The
+// records before `shown` were presented.
+void Sessions::catch_up(std::span<const TraceRecord> root, std::size_t shown, const runtime::Engine& engine, net::Outbox& out) {
+    using enum TraceKind;
+    const auto message = [&](std::size_t i) {
+        const auto& e = root[i];
+        const auto owner = [&](PlayerKey key) {
+            const auto who = online_.find({key.hi, key.lo});
+            return who == online_.end() ? std::nullopt : std::optional{who->second};
+        };
+        const bool current = config_.chunk_projection == ChunkProjection::current;
+        switch (e.kind) {
+        case gateway_arrival:
+            if (const auto id = owner({e.a, e.b}); id && current && within_border(e.pos))
+                arrive(*id, e.dimension, {e.pos.x + .5, double(e.pos.y), e.pos.z + .5}, out);
+            break;
+        case pearl_arrival: {
+            const TraceRecord* hit = nullptr;
+            for (auto j = i; j-- && !hit;) if (root[j].kind == pearl_hit) hit = &root[j];
+            const Vec3 at{bits_double(e.a), bits_double(e.b), bits_double(e.c)};
+            if (!hit || !current || !avatars() || !within_border(at)) break;
+            if (const auto id = owner(pearl_owner(hit, e))) arrive(*id, e.dimension, at, out);
+            break;
+        }
+        case container_opened: {
+            const auto id = owner({e.a, e.b});
+            if (!id || players_.at(*id).dimension != e.dimension) break;
+            const auto& p = players_.at(*id);
+            try {
+                open_window(p, e.pos, engine, out);
+            } catch (const std::exception& fault) {
+                if (!tolerate(fault, "a container that was opened", "It is closed again.")) throw;
+                // The rules must not count a viewer without a window.
+                if (!clients_.at(*id).window)
+                    admit(CloseContainer{p.key(), throw_from(p).first, throw_from(p).second, false, e.pos}, Action{*id});
+            }
+            break;
+        }
+        case player_strike: case player_hurt:
+            if (const auto id = owner({e.a, e.b}); id && current && players_.at(*id).dimension == e.dimension)
+                protected_hit(players_.at(*id), e.key, out);
+            break;
+        case merchant_closed:
+            if (const auto id = owner({e.a, e.b}); id && current) dismiss(*id, {e.c}, out);
+            break;
+        case command_applied: case command_rejected: {
+            const auto found = actions_.find(e.a);
+            if (found == actions_.end() || !find(found->second.id)) break;
+            const auto& a = found->second;
+            acknowledge(e, a, engine, out);
+            if (a.loot_reply) loot_reply(a.id, loot_receipt(root, i), engine, a.loot_at, out);
+            if (a.summon != Action::Summon::none && e.kind == command_rejected) summon_failure(a.id, out);
+            if (a.summon == Action::Summon::all && e.kind == command_applied && i + 1 < root.size() &&
+                root[i + 1].kind == entity_spawned)
+                if (const auto born = engine.appearance(e.dimension, {root[i + 1].a}))
+                    out.send(a.id, summon_success(*born));
+            if (e.kind == command_rejected && players_.at(a.id).dimension == e.dimension)
+                for (const auto pos : a.correct) correct(engine, out, a.id, pos);
+            break;
+        }
+        default: break;
+        }
+    };
+    for (auto i = shown; i < root.size(); ++i) try {
+        message(i);
+    } catch (const std::exception& fault) {
+        if (!tolerate(fault, "a message of dropped records", "It is not sent.")) throw;
     }
 }
 

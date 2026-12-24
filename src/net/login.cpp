@@ -34,15 +34,19 @@ std::optional<protocol::Uuid> wire_uuid(const std::string& text) {
     return uuid;
 }
 
-std::expected<std::string, std::string> claimed_name(const server::Wire& wire, const Bytes& hello,
-                                                     std::int32_t client_protocol, std::string_view release) {
+// A client of another release may send a different hello. Refuse it by its
+// handshake alone. The bound between the two texts is the recorded one.
+std::string version_refusal(std::int32_t client_protocol, std::string_view release) {
+    return std::format(R"({{"translate":"multiplayer.disconnect.{}","with":["{}"]}})",
+                       client_protocol < 754 ? "outdated_client" : "incompatible", release);
+}
+
+std::expected<std::string, std::string> claimed_name(const server::Wire& wire, const Bytes& hello) {
     auto view = protocol::open_packet(hello);
     if (!view || view->id != wire.serverbound(State::login, "hello")) return std::unexpected("Unexpected login packet");
     auto name = view->fields.string(16);
     if (!name || !view->fields.uuid() || view->fields.remaining()) return std::unexpected("Malformed login");
-    if (client_protocol != wire.protocol())
-        return std::unexpected(std::format("This server runs Java Edition {} (protocol {})", release, wire.protocol()));
-    if (!auth::valid_player_name(*name)) return std::unexpected("Invalid player name");
+    if (!auth::valid_player_name(*name)) return std::unexpected("Internal Exception: java.lang.IllegalStateException: Invalid characters in username");
     return std::move(*name);
 }
 
@@ -284,15 +288,21 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
         co_await stream.write(refusal);
         co_return std::nullopt;
     }
+    if (client_protocol != wire_.protocol()) {
+        const auto refusal = protocol::encode_frame(wire_.login_refused(version_refusal(client_protocol, release_)));
+        co_await stream.write(refusal);
+        co_return std::nullopt;
+    }
     // Lift the handshake-specific size limit without losing pipelined input.
     bool copied = false;
     handshake.transform_unread([&](auto tail) { copied = stream.decoder.feed(tail).has_value(); });
     if (!copied) co_return std::nullopt;
     const auto hello = co_await stream.read();
     if (!hello) co_return std::nullopt;
-    const auto name = claimed_name(wire_, *hello, client_protocol, release_);
+    const auto name = claimed_name(wire_, *hello);
     if (!name) {
-        const auto disconnect = protocol::encode_frame(wire_.login_disconnect(name.error()));
+        const auto disconnect = protocol::encode_frame(wire_.login_refused(std::format(
+            R"({{"translate":"disconnect.genericReason","with":["{}"]}})", name.error())));
         co_await stream.write(disconnect);
         co_return std::nullopt;
     }
@@ -322,9 +332,8 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
         const auto uuid = server::access::uuid(join.identity.uuid);
         if (!uuid) co_return std::nullopt;
         const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-        if (auto reason = access_->rejection(*uuid, join.remote_address, full, now)) {
-            if (reason->size() > 16384) *reason = "Admission refused";
-            const auto refusal = protocol::encode_frame(wire_.login_disconnect(*reason));
+        if (const auto why = access_->refusal(*uuid, join.remote_address, full, now)) {
+            const auto refusal = protocol::encode_frame(wire_.login_refused(why->json()));
             co_await stream.write(refusal);
             co_return std::nullopt;
         }

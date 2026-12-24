@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "falling.hpp"
 #include "explorer_chart.hpp"
 #include "pale_heart.hpp"
 #include "hive.hpp"
@@ -13,6 +12,7 @@
 #include "scaffolding.hpp"
 #include "pottery.hpp"
 #include "bell.hpp"
+#include "growth.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/copper_bulb.hpp>
 #include "mob_blocks.hpp"
@@ -146,8 +146,11 @@ using Kind = NeighborUpdater::Kind;
 
 void enqueue(RuleContext& ctx, NeighborUpdater::Entry entry) {
     auto& u = ctx.updater();
+    const auto chain = ctx.host_rules().chain;
+    const auto limit = chain == contracts::HostRules::default_chain ? ctx.bundle().limits.max_chained_neighbor_updates
+                     : chain < 0 ? UINT32_MAX : static_cast<std::uint32_t>(chain);
     if (u.running) {
-        if (u.count >= ctx.bundle().limits.max_chained_neighbor_updates) {
+        if (u.count >= limit) {
             // Version rule: entries beyond the limit are dropped; queued ones still run.
             if (!u.truncated) ctx.record(TraceKind::chain_truncated, entry.source, u.count);
             u.truncated = true;
@@ -155,6 +158,10 @@ void enqueue(RuleContext& ctx, NeighborUpdater::Entry entry) {
         }
         ++u.count;
         u.layer.push_back(entry);
+        return;
+    }
+    if (!limit) {
+        ctx.record(TraceKind::chain_truncated, entry.source, 0);
         return;
     }
     u.running = true;
@@ -251,8 +258,11 @@ void destroy(RuleContext& ctx, BlockPos pos, void (*drop)(RuleContext&, BlockPos
         shriek::removed(ctx, pos, s, true);
     // Drops first, then the block goes with full updates, leaving its water
     // when waterlogged.
-    drop(ctx, pos, s);
-    set_block(ctx, pos, waterlogged(s) ? blocks::water_source() : blocks::air());
+    if (ctx.updater().dropless != pos) drop(ctx, pos, s);
+    // Sea grass and kelp stand in water that they leave too (attached_support,
+    // bamboo_support).
+    const bool wet = waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s));
+    set_block(ctx, pos, wet ? blocks::water_source() : blocks::air());
 }
 } // namespace
 
@@ -260,13 +270,17 @@ void destroy_block(RuleContext& ctx, BlockPos pos) {
     const auto gone = ctx.block(pos);
     destroy(ctx, pos, [](RuleContext& level, BlockPos at, BlockState s) { drop_items(level, at, s); });
     // Most blocks that lose their support are heard; dust, repeaters,
-    // comparators and rails are not (sensor_breaks).
+    // comparators, rails, wool and carpets are not (sensor_breaks).
     if (!gone.is_air() && !gone.is_unloaded() && !vibration::dampens(gone) && !gone.is(BlockType::redstone_wire) &&
         !gone.is(BlockType::repeater) && !gone.is(BlockType::comparator) && !gone.is(BlockType::rail))
         vibration::block(ctx, vibration::Event::block_destroy, pos);
 }
 
-void destroy_by_command(RuleContext& ctx, BlockPos pos) { destroy(ctx, pos, drop_without_tool); }
+void destroy_by_command(RuleContext& ctx, BlockPos pos) {
+    const auto gone = ctx.block(pos);
+    destroy(ctx, pos, drop_without_tool);
+    if (!gone.is_air() && !gone.is_unloaded() && !vibration::dampens(gone)) vibration::block(ctx, vibration::Event::block_destroy, pos);
+}
 
 bool head_has_base(RuleContext& ctx, BlockPos pos, BlockState head) {
     const auto base = ctx.block(pos.relative(contracts::opposite(head.facing())));
@@ -286,8 +300,9 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
     const auto d = direction_to(target, from);
     if (!d) return;
     // The water of a waterlogged block moves after any shape update, before
-    // the block takes its new shape (waterlogged_flow).
-    if (!s.is(BlockType::water) && waterlogged(s)) schedule(ctx, TickList::fluid, target, s.type(), 5, 0);
+    // the block takes its new shape (waterlogged_flow). Tall sea grass leaves
+    // its water alone until it goes itself (attached_support).
+    if (!s.is(BlockType::water) && (waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s) && !growth::tall_sea_grass(s)))) schedule(ctx, TickList::fluid, target, s.type(), 5, 0);
     switch (s.type()) {
     case BlockType::observer:
         if (s.facing() == *d) schedule(ctx, TickList::block, target, BlockType::observer, 2, 0);
@@ -309,7 +324,7 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
     case BlockType::coral_fan: case BlockType::coral_wall_fan: coral_shape_update(ctx, target, s, *d); break;
     // Wheat off its farmland breaks with its drops, on an update from any side (loot_rolls).
     case BlockType::wheat:
-        if (!can_survive(ctx, target, s)) destroy_block(ctx, target);
+        if (!can_survive(ctx, target, s) || growth::too_dark(ctx, target, s)) destroy_block(ctx, target);
         break;
     case BlockType::piston_head:
         // A head without its base disappears.
@@ -336,8 +351,10 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
         else if (*d == Direction::down && ctx.bundle().rules->id == contracts::portal_rules && is_campfire(s))
             camp::adjust(ctx, target, s);
         else if (is_bubble_column(s) || is_bubble_base(s)) bubble_shape_update(ctx, target, s, *d);
-        else if (falls(s) || (ctx.bundle().rules->id == contracts::portal_rules && (brushable(s) || dragon_egg(s))))
-            schedule_fall(ctx, target);
+        else if (falls(s) || (ctx.bundle().rules->id == contracts::portal_rules && (brushable(s) || growth::dragon_egg(s)))) {
+            if (const auto wet = growth::live(ctx) ? growth::wet_concrete(ctx, target, s) : std::nullopt) set_block_quiet(ctx, target, *wet);
+            else schedule_fall(ctx, target);
+        }
         else if (is_connector(s)) connector_shape_update(ctx, target, s, *d);
         else if (is_stairs(s)) stairs_shape_update(ctx, target, s, *d);
         else if (is_attached_stem(s) && attached_stem_shape_update(ctx, target, s, *d)) {}
@@ -350,6 +367,7 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
         else if (is_snowy_dirt(s)) snowy_shape_update(ctx, target, s, *d);
         else if (is_leaves(s)) leaves_shape_update(ctx, target, s, *d);
         else if (is_pointed_dripstone(s)) dripstone_shape_update(ctx, target, s, *d);
+        else if (growth::live(ctx) && growth::shape_update(ctx, target, s, *d)) {}
         else portal_shape_update(ctx, target, s, *d);
         break;
     default: break;
@@ -431,13 +449,14 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
         if (is_lava(state)) lava_changed(ctx, pos, state);
         else if (is_bubble_base(state)) schedule(ctx, TickList::block, pos, state.type(), 20, 0);
         else if (falls(state) || (ctx.bundle().rules->id == contracts::portal_rules &&
-                                  ((brushable(state) && !same_block(state, previous)) || dragon_egg(state)))) schedule_fall(ctx, pos);
+                                  (brushable(state) || growth::dragon_egg(state)) && !same_block(state, previous))) schedule_fall(ctx, pos);
         // TNT placed or moved in where redstone reaches it is primed.
         else if (is_tnt(state) && !is_tnt(previous)) check_tnt(ctx, pos);
         else if (is_fire(state) || is_soul_fire(state)) fire_placed(ctx, pos, state, previous);
         else if (is_frosted_ice(state)) frosted_ice_placed(ctx, pos);
         // Sugar cane or a cactus moved in where it cannot stay breaks a tick later.
         else if (moved_in) check_support_later(ctx, pos, state);
+        if (growth::live(ctx)) growth::placed(ctx, pos, state);
         break;
     default: break;
     }
@@ -476,7 +495,7 @@ void on_removed(RuleContext& ctx, BlockPos pos, BlockState previous) {
 
 void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, BlockState cause) {
     const auto s = ctx.block(target);
-    if (ctx.bundle().rules->id == contracts::portal_rules && from.y < target.y && nests::pending(s)) {
+    if (ctx.bundle().rules->id == contracts::portal_rules && nests::pending(s)) {
         nests::neighbor(ctx, target, s);
         return;
     }

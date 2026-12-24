@@ -150,6 +150,14 @@ public:
     }
     std::int32_t overworld_sea_level() const noexcept override { return o_.overworld_sea_level(); }
     const gameplay::WorldGenerator* generator() const noexcept override { return o_.generator_.get(); }
+    const gameplay::EntityLoader* entity_loader() const noexcept override { return o_.load_entity_ ? &o_.load_entity_ : nullptr; }
+    bool can_claim(entity::Uuid uuid) const override { return o_.identities_ && o_.identities_->can_claim(uuid); }
+    std::optional<bool> known_player(entity::Uuid uuid) const override { return o_.identities_ ? o_.identities_->known_player(uuid) : std::nullopt; }
+    bool can_refer(const Entity& e) const override { return o_.identities_ && o_.identities_->can_refer(e); }
+    EntityId claim_entity(const Entity& prototype) override {
+        o_.identities_->claim(prototype.uuid);
+        return enter_entity(prototype, true);
+    }
     std::string_view biome_at(BlockPos pos) const override {
         return o_.biome_at(dimension(), pos);
     }
@@ -215,12 +223,13 @@ public:
     std::uint8_t difficulty() override { return o_.difficulty_; }
     bool command_blocks() const override { return o_.command_blocks_; }
     bool force_game_mode() const override { return o_.forced_modes_; }
+    contracts::HostRules host_rules() const override { return o_.host_rules_; }
     contracts::ChunkPos world_spawn_column() const override { return contracts::chunk_of(o_.shared_spawn()); }
     runtime::detail::BlockProgramState command_program() {
         return {*this, o_.interpreter_, o_.game_rules_, o_.day_time_, o_.weather_,
             o_.batch_->weather, o_.difficulty_, o_.default_game_mode_, o_.world_spawn_, o_.scoreboard_, o_.command_store_,
             o_.placement_budget_, o_.store_number_, o_.score_updates_, o_.storage_updates_, o_.placement_updates_,
-            o_.boss_updates_.size(), o_.block_effects_, o_.batch_->poses, o_.batch_->hands};
+            o_.boss_updates_.size(), o_.block_effects_, o_.function_budget_, o_.batch_->poses, o_.batch_->hands};
     }
     gameplay::command_cell::Reply run_command_block(BlockPos pos, const contracts::CommandMemory& memory, EntityId vehicle) override {
         return command_program().run(pos, memory, vehicle);
@@ -456,6 +465,9 @@ public:
     }
     void disable_guard(contracts::PlayerKey key) override {
         if (o_.batch_) o_.batch_->poses.disable_guard(key);
+    }
+    void transfer_entity(EntityId id, contracts::DimensionId to, contracts::Vec3 at) override {
+        o_.transfer(dimension(), id, to, at);
     }
     bool transport_player(const contracts::PlayerTransport& move, contracts::DimensionId target) override {
         if (!o_.batch_ || o_.block_effects_.transports.size() >= 4096 ||
@@ -792,6 +804,8 @@ void Oracle::restore(const WorldDump& state) {
     command_blocks_ = state.command_blocks;
     if (state.forced_modes && !state.command_blocks) bad("forced command modes");
     forced_modes_ = state.forced_modes;
+    if (!state.host_rules.valid() || (state.host_rules != contracts::HostRules{} && !extended_players)) bad("server rules");
+    host_rules_ = state.host_rules;
     if (state.world_spawn && (!extended_players || !state.world_spawn->valid())) bad("overworld spawn");
     world_spawn_ = state.world_spawn;
     default_game_mode_ = state.default_game_mode;
@@ -1120,6 +1134,7 @@ void Oracle::start() {
     boss_updates_.clear();
     storage_updates_.clear();
     placement_budget_ = {};
+    function_budget_ = {};
     placement_updates_.clear();
     gameplay::score_events::begin(*ctx_);
     auto& poses = batch_.emplace(weather_stream(seed_, time_)).poses;
@@ -1294,9 +1309,12 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
         } else if (const auto* setting = contracts::get_if<contracts::SetCommandBlocks>(&c.body)) {
             command_blocks_ = setting->enabled;
             forced_modes_ = setting->force_modes;
+        } else if (const auto* host = contracts::get_if<contracts::SetHostRules>(&c.body)) {
+            host_rules_ = host->rules;
+            if (host->rules.hardcore) difficulty_ = contracts::max_difficulty;
         } else if (const auto* set = contracts::get_if<contracts::SetDifficulty>(&c.body)) {
             if (set->difficulty > contracts::max_difficulty) ticket_result = std::unexpected(contracts::ErrorCode::invalid_argument);
-            else difficulty_ = set->difficulty;
+            else if (!host_rules_.hardcore) difficulty_ = set->difficulty;
         } else if (const auto* weather = contracts::get_if<contracts::SetWeather>(&c.body)) {
             if (static_cast<std::uint8_t>(weather->kind) >= contracts::weather_kind_count || weather->duration < 0)
                 ticket_result = std::unexpected(contracts::ErrorCode::invalid_argument);
@@ -1370,7 +1388,8 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         ctx_->begin_root(Phase::block_ticks, functions++);
         ctx_->command_program().run_command(command);
     }
-    for (;;) {
+    // Functions that find no work left in this tick wait for the next one.
+    while (!function_budget_.empty()) {
         const auto entry = schedule_.take_due(static_cast<std::int64_t>(time_));
         if (!entry) break;
         ctx_->use_level(DimensionId::overworld);
@@ -1942,7 +1961,7 @@ void Oracle::run_random_ticks(DimensionId level) {
         if (info.level != ChunkLevel::unloaded && random_ticks_run(bundle_.rules->random_ticks, info.levels.simulation, chunk, lv.presences))
             ticking.push_back(chunk);
     std::uint64_t index = 0;
-    for (const auto chunk : gameplay::random_tick_order(std::move(ticking))) {
+    for (const auto chunk : gameplay::random_tick_order(std::move(ticking), bundle_.rules->id == contracts::portal_rules)) {
         ctx_->begin_root(Phase::random_ticks, index++);
 #ifdef CIRCUIT_BENCH_RESOURCES
         if (auto* r = bench::Resources::active) r->request({level, chunk}, r->random_columns);
@@ -1995,19 +2014,10 @@ void Oracle::run_entities(DimensionId level) {
     }
 }
 
-void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
+Oracle::Party Oracle::take_party(DimensionId from, EntityId id) {
     namespace travel = gameplay::detail::travel;
     auto& source = at(from);
     const auto& lead = source.entities.at(id);
-    // An item remembers the kind of its portal. For the others the block
-    // at the contact tells it.
-    bool via_nether = false;
-    if (lead.kind == EntityKind::item) via_nether = lead.item().portal.nether_entry.has_value();
-    else via_nether = travel::route(*ctx_, lead) == travel::Route::nether;
-    const bool outbound = from == DimensionId::overworld;
-    if (outbound && !via_nether && end_arrivals_.empty())
-        gameplay::detail::request_end_platform(tickets_, time_, bundle_.limits);
-    if (lead.kind != EntityKind::item) gameplay::detail::leads::depart(*ctx_, id);
     std::vector<EntityId> members{id};
     if (lead.kind != EntityKind::item)
         for (const auto rider : travel::riders(lead)) members.push_back(rider);
@@ -2024,6 +2034,33 @@ void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
                      static_cast<std::uint64_t>(RemovalReason::changed_dimension), 0);
         party.push_back(std::move(node.mapped()));
     }
+    return party;
+}
+
+void Oracle::transfer(DimensionId from, EntityId id, DimensionId to, Vec3 place) {
+    gameplay::detail::leads::depart(*ctx_, id);
+    auto party = take_party(from, id);
+    party.front().position = place;
+    ctx_->use_level(to);
+    at(to).last_active = time_;
+    settle_party(to, party, 0);
+    ctx_->use_level(from);
+}
+
+void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
+    namespace travel = gameplay::detail::travel;
+    auto& source = at(from);
+    const auto& lead = source.entities.at(id);
+    // An item remembers the kind of its portal. For the others the block
+    // at the contact tells it.
+    bool via_nether = false;
+    if (lead.kind == EntityKind::item) via_nether = lead.item().portal.nether_entry.has_value();
+    else via_nether = travel::route(*ctx_, lead) == travel::Route::nether;
+    const bool outbound = from == DimensionId::overworld;
+    if (outbound && !via_nether && end_arrivals_.empty())
+        gameplay::detail::request_end_platform(tickets_, time_, bundle_.limits);
+    if (lead.kind != EntityKind::item) gameplay::detail::leads::depart(*ctx_, id);
+    auto party = take_party(from, id);
     if (outbound && !via_nether) {
         end_arrivals_.push_back(std::move(party));
         return;
@@ -2142,6 +2179,7 @@ WorldDump Oracle::dump() const {
     d.difficulty = difficulty_;
     d.command_blocks = command_blocks_;
     d.forced_modes = forced_modes_;
+    d.host_rules = host_rules_;
     d.world_spawn = world_spawn_;
     d.default_game_mode = default_game_mode_;
     d.spawn_monsters = spawn_monsters_;

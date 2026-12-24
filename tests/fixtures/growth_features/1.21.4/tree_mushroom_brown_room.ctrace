@@ -1,0 +1,2347 @@
+circuit-trace 2
+title Huge brown mushrooms under one glass block at every height
+game-version 1.21.4
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.4
+mechanisms bone_meal plants
+area 0 0 0 111 18 63
+ticks 340
+changes ordered
+entities observed
+rng observed
+
+at 0 set 7 1 7 minecraft:podzol[snowy=false]
+at 0 set 7 1 8 minecraft:podzol[snowy=false]
+at 0 set 7 1 9 minecraft:podzol[snowy=false]
+at 0 set 8 1 7 minecraft:podzol[snowy=false]
+at 0 set 8 1 8 minecraft:podzol[snowy=false]
+at 0 set 8 1 9 minecraft:podzol[snowy=false]
+at 0 set 9 1 7 minecraft:podzol[snowy=false]
+at 0 set 9 1 8 minecraft:podzol[snowy=false]
+at 0 set 9 1 9 minecraft:podzol[snowy=false]
+at 0 set 8 2 8 minecraft:brown_mushroom
+at 0 set 9 2 8 minecraft:glass
+at 0 set 23 1 7 minecraft:podzol[snowy=false]
+at 0 set 23 1 8 minecraft:podzol[snowy=false]
+at 0 set 23 1 9 minecraft:podzol[snowy=false]
+at 0 set 24 1 7 minecraft:podzol[snowy=false]
+at 0 set 24 1 8 minecraft:podzol[snowy=false]
+at 0 set 24 1 9 minecraft:podzol[snowy=false]
+at 0 set 25 1 7 minecraft:podzol[snowy=false]
+at 0 set 25 1 8 minecraft:podzol[snowy=false]
+at 0 set 25 1 9 minecraft:podzol[snowy=false]
+at 0 set 24 2 8 minecraft:brown_mushroom
+at 0 set 25 3 8 minecraft:glass
+at 0 set 39 1 7 minecraft:podzol[snowy=false]
+at 0 set 39 1 8 minecraft:podzol[snowy=false]
+at 0 set 39 1 9 minecraft:podzol[snowy=false]
+at 0 set 40 1 7 minecraft:podzol[snowy=false]
+at 0 set 40 1 8 minecraft:podzol[snowy=false]
+at 0 set 40 1 9 minecraft:podzol[snowy=false]
+at 0 set 41 1 7 minecraft:podzol[snowy=false]
+at 0 set 41 1 8 minecraft:podzol[snowy=false]
+at 0 set 41 1 9 minecraft:podzol[snowy=false]
+at 0 set 40 2 8 minecraft:brown_mushroom
+at 0 set 41 4 8 minecraft:glass
+at 0 set 55 1 7 minecraft:podzol[snowy=false]
+at 0 set 55 1 8 minecraft:podzol[snowy=false]
+at 0 set 55 1 9 minecraft:podzol[snowy=false]
+at 0 set 56 1 7 minecraft:podzol[snowy=false]
+at 0 set 56 1 8 minecraft:podzol[snowy=false]
+at 0 set 56 1 9 minecraft:podzol[snowy=false]
+at 0 set 57 1 7 minecraft:podzol[snowy=false]
+at 0 set 57 1 8 minecraft:podzol[snowy=false]
+at 0 set 57 1 9 minecraft:podzol[snowy=false]
+at 0 set 56 2 8 minecraft:brown_mushroom
+at 0 set 57 5 8 minecraft:glass
+at 0 set 71 1 7 minecraft:podzol[snowy=false]
+at 0 set 71 1 8 minecraft:podzol[snowy=false]
+at 0 set 71 1 9 minecraft:podzol[snowy=false]
+at 0 set 72 1 7 minecraft:podzol[snowy=false]
+at 0 set 72 1 8 minecraft:podzol[snowy=false]
+at 0 set 72 1 9 minecraft:podzol[snowy=false]
+at 0 set 73 1 7 minecraft:podzol[snowy=false]
+at 0 set 73 1 8 minecraft:podzol[snowy=false]
+at 0 set 73 1 9 minecraft:podzol[snowy=false]
+at 0 set 72 2 8 minecraft:brown_mushroom
+at 0 set 73 6 8 minecraft:glass
+at 0 set 87 1 7 minecraft:podzol[snowy=false]
+at 0 set 87 1 8 minecraft:podzol[snowy=false]
+at 0 set 87 1 9 minecraft:podzol[snowy=false]
+at 0 set 88 1 7 minecraft:podzol[snowy=false]
+at 0 set 88 1 8 minecraft:podzol[snowy=false]
+at 0 set 88 1 9 minecraft:podzol[snowy=false]
+at 0 set 89 1 7 minecraft:podzol[snowy=false]
+at 0 set 89 1 8 minecraft:podzol[snowy=false]
+at 0 set 89 1 9 minecraft:podzol[snowy=false]
+at 0 set 88 2 8 minecraft:brown_mushroom
+at 0 set 89 7 8 minecraft:glass
+at 0 set 103 1 7 minecraft:podzol[snowy=false]
+at 0 set 103 1 8 minecraft:podzol[snowy=false]
+at 0 set 103 1 9 minecraft:podzol[snowy=false]
+at 0 set 104 1 7 minecraft:podzol[snowy=false]
+at 0 set 104 1 8 minecraft:podzol[snowy=false]
+at 0 set 104 1 9 minecraft:podzol[snowy=false]
+at 0 set 105 1 7 minecraft:podzol[snowy=false]
+at 0 set 105 1 8 minecraft:podzol[snowy=false]
+at 0 set 105 1 9 minecraft:podzol[snowy=false]
+at 0 set 104 2 8 minecraft:brown_mushroom
+at 0 set 105 8 8 minecraft:glass
+at 0 set 7 1 23 minecraft:podzol[snowy=false]
+at 0 set 7 1 24 minecraft:podzol[snowy=false]
+at 0 set 7 1 25 minecraft:podzol[snowy=false]
+at 0 set 8 1 23 minecraft:podzol[snowy=false]
+at 0 set 8 1 24 minecraft:podzol[snowy=false]
+at 0 set 8 1 25 minecraft:podzol[snowy=false]
+at 0 set 9 1 23 minecraft:podzol[snowy=false]
+at 0 set 9 1 24 minecraft:podzol[snowy=false]
+at 0 set 9 1 25 minecraft:podzol[snowy=false]
+at 0 set 8 2 24 minecraft:brown_mushroom
+at 0 set 11 2 24 minecraft:glass
+at 0 set 23 1 23 minecraft:podzol[snowy=false]
+at 0 set 23 1 24 minecraft:podzol[snowy=false]
+at 0 set 23 1 25 minecraft:podzol[snowy=false]
+at 0 set 24 1 23 minecraft:podzol[snowy=false]
+at 0 set 24 1 24 minecraft:podzol[snowy=false]
+at 0 set 24 1 25 minecraft:podzol[snowy=false]
+at 0 set 25 1 23 minecraft:podzol[snowy=false]
+at 0 set 25 1 24 minecraft:podzol[snowy=false]
+at 0 set 25 1 25 minecraft:podzol[snowy=false]
+at 0 set 24 2 24 minecraft:brown_mushroom
+at 0 set 27 3 24 minecraft:glass
+at 0 set 39 1 23 minecraft:podzol[snowy=false]
+at 0 set 39 1 24 minecraft:podzol[snowy=false]
+at 0 set 39 1 25 minecraft:podzol[snowy=false]
+at 0 set 40 1 23 minecraft:podzol[snowy=false]
+at 0 set 40 1 24 minecraft:podzol[snowy=false]
+at 0 set 40 1 25 minecraft:podzol[snowy=false]
+at 0 set 41 1 23 minecraft:podzol[snowy=false]
+at 0 set 41 1 24 minecraft:podzol[snowy=false]
+at 0 set 41 1 25 minecraft:podzol[snowy=false]
+at 0 set 40 2 24 minecraft:brown_mushroom
+at 0 set 43 4 24 minecraft:glass
+at 0 set 55 1 23 minecraft:podzol[snowy=false]
+at 0 set 55 1 24 minecraft:podzol[snowy=false]
+at 0 set 55 1 25 minecraft:podzol[snowy=false]
+at 0 set 56 1 23 minecraft:podzol[snowy=false]
+at 0 set 56 1 24 minecraft:podzol[snowy=false]
+at 0 set 56 1 25 minecraft:podzol[snowy=false]
+at 0 set 57 1 23 minecraft:podzol[snowy=false]
+at 0 set 57 1 24 minecraft:podzol[snowy=false]
+at 0 set 57 1 25 minecraft:podzol[snowy=false]
+at 0 set 56 2 24 minecraft:brown_mushroom
+at 0 set 59 5 24 minecraft:glass
+at 0 set 71 1 23 minecraft:podzol[snowy=false]
+at 0 set 71 1 24 minecraft:podzol[snowy=false]
+at 0 set 71 1 25 minecraft:podzol[snowy=false]
+at 0 set 72 1 23 minecraft:podzol[snowy=false]
+at 0 set 72 1 24 minecraft:podzol[snowy=false]
+at 0 set 72 1 25 minecraft:podzol[snowy=false]
+at 0 set 73 1 23 minecraft:podzol[snowy=false]
+at 0 set 73 1 24 minecraft:podzol[snowy=false]
+at 0 set 73 1 25 minecraft:podzol[snowy=false]
+at 0 set 72 2 24 minecraft:brown_mushroom
+at 0 set 75 6 24 minecraft:glass
+at 0 set 87 1 23 minecraft:podzol[snowy=false]
+at 0 set 87 1 24 minecraft:podzol[snowy=false]
+at 0 set 87 1 25 minecraft:podzol[snowy=false]
+at 0 set 88 1 23 minecraft:podzol[snowy=false]
+at 0 set 88 1 24 minecraft:podzol[snowy=false]
+at 0 set 88 1 25 minecraft:podzol[snowy=false]
+at 0 set 89 1 23 minecraft:podzol[snowy=false]
+at 0 set 89 1 24 minecraft:podzol[snowy=false]
+at 0 set 89 1 25 minecraft:podzol[snowy=false]
+at 0 set 88 2 24 minecraft:brown_mushroom
+at 0 set 91 7 24 minecraft:glass
+at 0 set 103 1 23 minecraft:podzol[snowy=false]
+at 0 set 103 1 24 minecraft:podzol[snowy=false]
+at 0 set 103 1 25 minecraft:podzol[snowy=false]
+at 0 set 104 1 23 minecraft:podzol[snowy=false]
+at 0 set 104 1 24 minecraft:podzol[snowy=false]
+at 0 set 104 1 25 minecraft:podzol[snowy=false]
+at 0 set 105 1 23 minecraft:podzol[snowy=false]
+at 0 set 105 1 24 minecraft:podzol[snowy=false]
+at 0 set 105 1 25 minecraft:podzol[snowy=false]
+at 0 set 104 2 24 minecraft:brown_mushroom
+at 0 set 107 8 24 minecraft:glass
+at 0 set 7 1 39 minecraft:podzol[snowy=false]
+at 0 set 7 1 40 minecraft:podzol[snowy=false]
+at 0 set 7 1 41 minecraft:podzol[snowy=false]
+at 0 set 8 1 39 minecraft:podzol[snowy=false]
+at 0 set 8 1 40 minecraft:podzol[snowy=false]
+at 0 set 8 1 41 minecraft:podzol[snowy=false]
+at 0 set 9 1 39 minecraft:podzol[snowy=false]
+at 0 set 9 1 40 minecraft:podzol[snowy=false]
+at 0 set 9 1 41 minecraft:podzol[snowy=false]
+at 0 set 8 2 40 minecraft:brown_mushroom
+at 0 set 11 2 43 minecraft:glass
+at 0 set 23 1 39 minecraft:podzol[snowy=false]
+at 0 set 23 1 40 minecraft:podzol[snowy=false]
+at 0 set 23 1 41 minecraft:podzol[snowy=false]
+at 0 set 24 1 39 minecraft:podzol[snowy=false]
+at 0 set 24 1 40 minecraft:podzol[snowy=false]
+at 0 set 24 1 41 minecraft:podzol[snowy=false]
+at 0 set 25 1 39 minecraft:podzol[snowy=false]
+at 0 set 25 1 40 minecraft:podzol[snowy=false]
+at 0 set 25 1 41 minecraft:podzol[snowy=false]
+at 0 set 24 2 40 minecraft:brown_mushroom
+at 0 set 27 3 43 minecraft:glass
+at 0 set 39 1 39 minecraft:podzol[snowy=false]
+at 0 set 39 1 40 minecraft:podzol[snowy=false]
+at 0 set 39 1 41 minecraft:podzol[snowy=false]
+at 0 set 40 1 39 minecraft:podzol[snowy=false]
+at 0 set 40 1 40 minecraft:podzol[snowy=false]
+at 0 set 40 1 41 minecraft:podzol[snowy=false]
+at 0 set 41 1 39 minecraft:podzol[snowy=false]
+at 0 set 41 1 40 minecraft:podzol[snowy=false]
+at 0 set 41 1 41 minecraft:podzol[snowy=false]
+at 0 set 40 2 40 minecraft:brown_mushroom
+at 0 set 43 4 43 minecraft:glass
+at 0 set 55 1 39 minecraft:podzol[snowy=false]
+at 0 set 55 1 40 minecraft:podzol[snowy=false]
+at 0 set 55 1 41 minecraft:podzol[snowy=false]
+at 0 set 56 1 39 minecraft:podzol[snowy=false]
+at 0 set 56 1 40 minecraft:podzol[snowy=false]
+at 0 set 56 1 41 minecraft:podzol[snowy=false]
+at 0 set 57 1 39 minecraft:podzol[snowy=false]
+at 0 set 57 1 40 minecraft:podzol[snowy=false]
+at 0 set 57 1 41 minecraft:podzol[snowy=false]
+at 0 set 56 2 40 minecraft:brown_mushroom
+at 0 set 59 5 43 minecraft:glass
+at 0 set 71 1 39 minecraft:podzol[snowy=false]
+at 0 set 71 1 40 minecraft:podzol[snowy=false]
+at 0 set 71 1 41 minecraft:podzol[snowy=false]
+at 0 set 72 1 39 minecraft:podzol[snowy=false]
+at 0 set 72 1 40 minecraft:podzol[snowy=false]
+at 0 set 72 1 41 minecraft:podzol[snowy=false]
+at 0 set 73 1 39 minecraft:podzol[snowy=false]
+at 0 set 73 1 40 minecraft:podzol[snowy=false]
+at 0 set 73 1 41 minecraft:podzol[snowy=false]
+at 0 set 72 2 40 minecraft:brown_mushroom
+at 0 set 75 6 43 minecraft:glass
+at 0 set 87 1 39 minecraft:podzol[snowy=false]
+at 0 set 87 1 40 minecraft:podzol[snowy=false]
+at 0 set 87 1 41 minecraft:podzol[snowy=false]
+at 0 set 88 1 39 minecraft:podzol[snowy=false]
+at 0 set 88 1 40 minecraft:podzol[snowy=false]
+at 0 set 88 1 41 minecraft:podzol[snowy=false]
+at 0 set 89 1 39 minecraft:podzol[snowy=false]
+at 0 set 89 1 40 minecraft:podzol[snowy=false]
+at 0 set 89 1 41 minecraft:podzol[snowy=false]
+at 0 set 88 2 40 minecraft:brown_mushroom
+at 0 set 91 7 43 minecraft:glass
+at 0 set 103 1 39 minecraft:podzol[snowy=false]
+at 0 set 103 1 40 minecraft:podzol[snowy=false]
+at 0 set 103 1 41 minecraft:podzol[snowy=false]
+at 0 set 104 1 39 minecraft:podzol[snowy=false]
+at 0 set 104 1 40 minecraft:podzol[snowy=false]
+at 0 set 104 1 41 minecraft:podzol[snowy=false]
+at 0 set 105 1 39 minecraft:podzol[snowy=false]
+at 0 set 105 1 40 minecraft:podzol[snowy=false]
+at 0 set 105 1 41 minecraft:podzol[snowy=false]
+at 0 set 104 2 40 minecraft:brown_mushroom
+at 0 set 107 8 43 minecraft:glass
+at 0 set 7 1 55 minecraft:podzol[snowy=false]
+at 0 set 7 1 56 minecraft:podzol[snowy=false]
+at 0 set 7 1 57 minecraft:podzol[snowy=false]
+at 0 set 8 1 55 minecraft:podzol[snowy=false]
+at 0 set 8 1 56 minecraft:podzol[snowy=false]
+at 0 set 8 1 57 minecraft:podzol[snowy=false]
+at 0 set 9 1 55 minecraft:podzol[snowy=false]
+at 0 set 9 1 56 minecraft:podzol[snowy=false]
+at 0 set 9 1 57 minecraft:podzol[snowy=false]
+at 0 set 8 2 56 minecraft:brown_mushroom
+at 0 set 12 2 56 minecraft:glass
+at 0 set 23 1 55 minecraft:podzol[snowy=false]
+at 0 set 23 1 56 minecraft:podzol[snowy=false]
+at 0 set 23 1 57 minecraft:podzol[snowy=false]
+at 0 set 24 1 55 minecraft:podzol[snowy=false]
+at 0 set 24 1 56 minecraft:podzol[snowy=false]
+at 0 set 24 1 57 minecraft:podzol[snowy=false]
+at 0 set 25 1 55 minecraft:podzol[snowy=false]
+at 0 set 25 1 56 minecraft:podzol[snowy=false]
+at 0 set 25 1 57 minecraft:podzol[snowy=false]
+at 0 set 24 2 56 minecraft:brown_mushroom
+at 0 set 28 3 56 minecraft:glass
+at 0 set 39 1 55 minecraft:podzol[snowy=false]
+at 0 set 39 1 56 minecraft:podzol[snowy=false]
+at 0 set 39 1 57 minecraft:podzol[snowy=false]
+at 0 set 40 1 55 minecraft:podzol[snowy=false]
+at 0 set 40 1 56 minecraft:podzol[snowy=false]
+at 0 set 40 1 57 minecraft:podzol[snowy=false]
+at 0 set 41 1 55 minecraft:podzol[snowy=false]
+at 0 set 41 1 56 minecraft:podzol[snowy=false]
+at 0 set 41 1 57 minecraft:podzol[snowy=false]
+at 0 set 40 2 56 minecraft:brown_mushroom
+at 0 set 44 4 56 minecraft:glass
+at 0 set 55 1 55 minecraft:podzol[snowy=false]
+at 0 set 55 1 56 minecraft:podzol[snowy=false]
+at 0 set 55 1 57 minecraft:podzol[snowy=false]
+at 0 set 56 1 55 minecraft:podzol[snowy=false]
+at 0 set 56 1 56 minecraft:podzol[snowy=false]
+at 0 set 56 1 57 minecraft:podzol[snowy=false]
+at 0 set 57 1 55 minecraft:podzol[snowy=false]
+at 0 set 57 1 56 minecraft:podzol[snowy=false]
+at 0 set 57 1 57 minecraft:podzol[snowy=false]
+at 0 set 56 2 56 minecraft:brown_mushroom
+at 0 set 60 5 56 minecraft:glass
+at 0 set 71 1 55 minecraft:podzol[snowy=false]
+at 0 set 71 1 56 minecraft:podzol[snowy=false]
+at 0 set 71 1 57 minecraft:podzol[snowy=false]
+at 0 set 72 1 55 minecraft:podzol[snowy=false]
+at 0 set 72 1 56 minecraft:podzol[snowy=false]
+at 0 set 72 1 57 minecraft:podzol[snowy=false]
+at 0 set 73 1 55 minecraft:podzol[snowy=false]
+at 0 set 73 1 56 minecraft:podzol[snowy=false]
+at 0 set 73 1 57 minecraft:podzol[snowy=false]
+at 0 set 72 2 56 minecraft:brown_mushroom
+at 0 set 76 6 56 minecraft:glass
+at 0 set 87 1 55 minecraft:podzol[snowy=false]
+at 0 set 87 1 56 minecraft:podzol[snowy=false]
+at 0 set 87 1 57 minecraft:podzol[snowy=false]
+at 0 set 88 1 55 minecraft:podzol[snowy=false]
+at 0 set 88 1 56 minecraft:podzol[snowy=false]
+at 0 set 88 1 57 minecraft:podzol[snowy=false]
+at 0 set 89 1 55 minecraft:podzol[snowy=false]
+at 0 set 89 1 56 minecraft:podzol[snowy=false]
+at 0 set 89 1 57 minecraft:podzol[snowy=false]
+at 0 set 88 2 56 minecraft:brown_mushroom
+at 0 set 92 7 56 minecraft:glass
+at 0 set 103 1 55 minecraft:podzol[snowy=false]
+at 0 set 103 1 56 minecraft:podzol[snowy=false]
+at 0 set 103 1 57 minecraft:podzol[snowy=false]
+at 0 set 104 1 55 minecraft:podzol[snowy=false]
+at 0 set 104 1 56 minecraft:podzol[snowy=false]
+at 0 set 104 1 57 minecraft:podzol[snowy=false]
+at 0 set 105 1 55 minecraft:podzol[snowy=false]
+at 0 set 105 1 56 minecraft:podzol[snowy=false]
+at 0 set 105 1 57 minecraft:podzol[snowy=false]
+at 0 set 104 2 56 minecraft:brown_mushroom
+at 0 set 108 8 56 minecraft:glass
+
+at 1 use-with 8 2 8 minecraft:bone_meal
+draws 1 commands level 1
+
+at 2 use-with 24 2 8 minecraft:bone_meal
+draws 2 commands level 1
+
+at 3 use-with 40 2 8 minecraft:bone_meal
+change 3 commands 40 2 8 minecraft:brown_mushroom minecraft:air
+change 3 commands 37 8 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 3 commands 37 8 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 3 commands 37 8 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 3 commands 37 8 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 3 commands 37 8 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 3 commands 38 8 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 3 commands 38 8 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 38 8 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 38 8 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 38 8 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 38 8 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 38 8 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 3 commands 39 8 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 3 commands 39 8 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 39 8 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 39 8 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 39 8 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 39 8 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 39 8 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 3 commands 40 8 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 3 commands 40 8 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 40 8 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 40 8 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 40 8 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 40 8 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 40 8 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 3 commands 41 8 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 3 commands 41 8 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 41 8 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 41 8 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 41 8 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 41 8 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 41 8 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 3 commands 42 8 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 3 commands 42 8 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 42 8 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 42 8 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 42 8 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 42 8 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 3 commands 42 8 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 3 commands 43 8 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 3 commands 43 8 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 3 commands 43 8 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 3 commands 43 8 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 3 commands 43 8 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 3 commands 40 2 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 3 commands 40 3 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 3 commands 40 4 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 3 commands 40 5 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 3 commands 40 6 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 3 commands 40 7 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 3 commands level 3
+
+at 4 use-with 56 2 8 minecraft:bone_meal
+change 4 commands 56 2 8 minecraft:brown_mushroom minecraft:air
+change 4 commands 53 8 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 4 commands 53 8 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 4 commands 53 8 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 4 commands 53 8 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 4 commands 53 8 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 4 commands 54 8 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 4 commands 54 8 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 54 8 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 54 8 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 54 8 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 54 8 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 54 8 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 4 commands 55 8 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 4 commands 55 8 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 55 8 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 55 8 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 55 8 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 55 8 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 55 8 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 4 commands 56 8 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 4 commands 56 8 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 56 8 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 56 8 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 56 8 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 56 8 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 56 8 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 4 commands 57 8 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 4 commands 57 8 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 57 8 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 57 8 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 57 8 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 57 8 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 57 8 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 4 commands 58 8 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 4 commands 58 8 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 58 8 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 58 8 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 58 8 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 58 8 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 4 commands 58 8 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 4 commands 59 8 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 4 commands 59 8 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 4 commands 59 8 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 4 commands 59 8 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 4 commands 59 8 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 4 commands 56 2 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 4 commands 56 3 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 4 commands 56 4 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 4 commands 56 5 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 4 commands 56 6 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 4 commands 56 7 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 4 commands level 3
+
+at 5 use-with 72 2 8 minecraft:bone_meal
+draws 5 commands level 1
+
+at 6 use-with 88 2 8 minecraft:bone_meal
+draws 6 commands level 1
+
+at 7 use-with 104 2 8 minecraft:bone_meal
+change 7 commands 104 2 8 minecraft:brown_mushroom minecraft:air
+change 7 commands 104 2 8 minecraft:air minecraft:brown_mushroom
+draws 7 commands level 3
+
+at 8 use-with 8 2 24 minecraft:bone_meal
+draws 8 commands level 1
+
+at 9 use-with 24 2 24 minecraft:bone_meal
+draws 9 commands level 1
+
+at 10 use-with 40 2 24 minecraft:bone_meal
+draws 10 commands level 1
+
+at 11 use-with 56 2 24 minecraft:bone_meal
+draws 11 commands level 1
+
+at 12 use-with 72 2 24 minecraft:bone_meal
+change 12 commands 72 2 24 minecraft:brown_mushroom minecraft:air
+change 12 commands 72 2 24 minecraft:air minecraft:brown_mushroom
+draws 12 commands level 3
+
+at 13 use-with 88 2 24 minecraft:bone_meal
+change 13 commands 88 2 24 minecraft:brown_mushroom minecraft:air
+change 13 commands 85 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 13 commands 85 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 13 commands 85 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 13 commands 85 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 13 commands 85 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 13 commands 86 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 13 commands 86 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 86 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 86 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 86 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 86 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 86 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 13 commands 87 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 13 commands 87 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 87 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 87 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 87 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 87 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 87 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 13 commands 88 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 13 commands 88 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 88 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 88 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 88 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 88 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 88 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 13 commands 89 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 13 commands 89 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 89 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 89 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 89 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 89 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 89 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 13 commands 90 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 13 commands 90 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 90 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 90 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 90 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 90 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 13 commands 90 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 13 commands 91 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 13 commands 91 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 13 commands 91 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 13 commands 91 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 13 commands 91 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 13 commands 88 2 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 13 commands 88 3 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 13 commands 88 4 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 13 commands 88 5 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 13 commands level 3
+
+at 14 use-with 104 2 24 minecraft:bone_meal
+change 14 commands 104 2 24 minecraft:brown_mushroom minecraft:air
+change 14 commands 104 2 24 minecraft:air minecraft:brown_mushroom
+draws 14 commands level 3
+
+at 15 use-with 8 2 40 minecraft:bone_meal
+change 15 commands 8 2 40 minecraft:brown_mushroom minecraft:air
+change 15 commands 5 12 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 15 commands 5 12 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 15 commands 5 12 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 15 commands 5 12 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 15 commands 5 12 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 15 commands 6 12 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 15 commands 6 12 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 6 12 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 6 12 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 6 12 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 6 12 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 6 12 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 15 commands 7 12 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 15 commands 7 12 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 7 12 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 7 12 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 7 12 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 7 12 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 7 12 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 15 commands 8 12 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 15 commands 8 12 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 8 12 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 8 12 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 8 12 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 8 12 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 8 12 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 15 commands 9 12 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 15 commands 9 12 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 9 12 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 9 12 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 9 12 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 9 12 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 9 12 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 15 commands 10 12 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 15 commands 10 12 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 10 12 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 10 12 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 10 12 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 10 12 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 15 commands 10 12 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 15 commands 11 12 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 15 commands 11 12 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 15 commands 11 12 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 15 commands 11 12 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 15 commands 11 12 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 15 commands 8 2 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 15 commands 8 3 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 15 commands 8 4 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 15 commands 8 5 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 15 commands 8 6 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 15 commands 8 7 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 15 commands 8 8 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 15 commands 8 9 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 15 commands 8 10 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 15 commands 8 11 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 15 commands level 3
+
+at 16 use-with 24 2 40 minecraft:bone_meal
+change 16 commands 24 2 40 minecraft:brown_mushroom minecraft:air
+change 16 commands 21 8 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 16 commands 21 8 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 16 commands 21 8 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 16 commands 21 8 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 16 commands 21 8 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 16 commands 22 8 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 16 commands 22 8 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 22 8 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 22 8 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 22 8 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 22 8 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 22 8 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 16 commands 23 8 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 16 commands 23 8 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 23 8 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 23 8 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 23 8 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 23 8 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 23 8 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 16 commands 24 8 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 16 commands 24 8 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 24 8 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 24 8 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 24 8 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 24 8 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 24 8 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 16 commands 25 8 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 16 commands 25 8 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 25 8 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 25 8 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 25 8 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 25 8 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 25 8 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 16 commands 26 8 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 16 commands 26 8 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 26 8 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 26 8 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 26 8 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 26 8 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 16 commands 26 8 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 16 commands 27 8 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 16 commands 27 8 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 16 commands 27 8 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 16 commands 27 8 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 16 commands 27 8 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 16 commands 24 2 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 16 commands 24 3 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 16 commands 24 4 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 16 commands 24 5 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 16 commands 24 6 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 16 commands 24 7 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 16 commands level 3
+
+at 17 use-with 40 2 40 minecraft:bone_meal
+change 17 commands 40 2 40 minecraft:brown_mushroom minecraft:air
+change 17 commands 37 8 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 17 commands 37 8 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 17 commands 37 8 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 17 commands 37 8 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 17 commands 37 8 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 17 commands 38 8 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 17 commands 38 8 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 38 8 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 38 8 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 38 8 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 38 8 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 38 8 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 17 commands 39 8 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 17 commands 39 8 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 39 8 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 39 8 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 39 8 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 39 8 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 39 8 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 17 commands 40 8 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 17 commands 40 8 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 40 8 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 40 8 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 40 8 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 40 8 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 40 8 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 17 commands 41 8 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 17 commands 41 8 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 41 8 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 41 8 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 41 8 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 41 8 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 41 8 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 17 commands 42 8 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 17 commands 42 8 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 42 8 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 42 8 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 42 8 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 42 8 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 17 commands 42 8 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 17 commands 43 8 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 17 commands 43 8 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 17 commands 43 8 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 17 commands 43 8 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 17 commands 43 8 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 17 commands 40 2 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 17 commands 40 3 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 17 commands 40 4 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 17 commands 40 5 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 17 commands 40 6 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 17 commands 40 7 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 17 commands level 3
+
+at 18 use-with 56 2 40 minecraft:bone_meal
+change 18 commands 56 2 40 minecraft:brown_mushroom minecraft:air
+change 18 commands 53 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 18 commands 53 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 18 commands 53 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 18 commands 53 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 18 commands 53 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 18 commands 54 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 18 commands 54 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 54 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 54 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 54 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 54 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 54 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 18 commands 55 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 18 commands 55 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 55 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 55 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 55 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 55 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 55 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 18 commands 56 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 18 commands 56 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 56 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 56 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 56 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 56 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 56 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 18 commands 57 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 18 commands 57 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 57 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 57 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 57 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 57 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 57 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 18 commands 58 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 18 commands 58 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 58 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 58 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 58 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 58 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 18 commands 58 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 18 commands 59 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 18 commands 59 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 18 commands 59 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 18 commands 59 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 18 commands 59 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 18 commands 56 2 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 18 commands 56 3 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 18 commands 56 4 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 18 commands 56 5 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 18 commands level 3
+
+at 19 use-with 72 2 40 minecraft:bone_meal
+draws 19 commands level 1
+
+at 20 use-with 88 2 40 minecraft:bone_meal
+draws 20 commands level 1
+
+at 21 use-with 104 2 40 minecraft:bone_meal
+draws 21 commands level 1
+
+at 22 use-with 8 2 56 minecraft:bone_meal
+draws 22 commands level 1
+
+at 23 use-with 24 2 56 minecraft:bone_meal
+draws 23 commands level 1
+
+at 24 use-with 40 2 56 minecraft:bone_meal
+draws 24 commands level 1
+
+at 25 use-with 56 2 56 minecraft:bone_meal
+draws 25 commands level 1
+
+at 26 use-with 72 2 56 minecraft:bone_meal
+draws 26 commands level 1
+
+at 27 use-with 88 2 56 minecraft:bone_meal
+draws 27 commands level 1
+
+at 28 use-with 104 2 56 minecraft:bone_meal
+draws 28 commands level 1
+
+at 29 use-with 8 2 8 minecraft:bone_meal
+draws 29 commands level 1
+
+at 30 use-with 24 2 8 minecraft:bone_meal
+change 30 commands 24 2 8 minecraft:brown_mushroom minecraft:air
+change 30 commands 21 7 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 30 commands 21 7 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 30 commands 21 7 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 30 commands 21 7 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 30 commands 21 7 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 30 commands 22 7 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 30 commands 22 7 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 22 7 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 22 7 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 22 7 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 22 7 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 22 7 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 30 commands 23 7 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 30 commands 23 7 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 23 7 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 23 7 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 23 7 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 23 7 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 23 7 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 30 commands 24 7 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 30 commands 24 7 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 24 7 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 24 7 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 24 7 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 24 7 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 24 7 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 30 commands 25 7 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 30 commands 25 7 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 25 7 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 25 7 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 25 7 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 25 7 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 25 7 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 30 commands 26 7 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 30 commands 26 7 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 26 7 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 26 7 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 26 7 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 26 7 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 30 commands 26 7 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 30 commands 27 7 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 30 commands 27 7 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 30 commands 27 7 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 30 commands 27 7 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 30 commands 27 7 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 30 commands 24 2 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 30 commands 24 3 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 30 commands 24 4 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 30 commands 24 5 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 30 commands 24 6 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 30 commands level 3
+
+at 31 use-with 40 2 8 minecraft:bone_meal
+
+at 32 use-with 56 2 8 minecraft:bone_meal
+
+at 33 use-with 72 2 8 minecraft:bone_meal
+draws 33 commands level 1
+
+at 34 use-with 88 2 8 minecraft:bone_meal
+draws 34 commands level 1
+
+at 35 use-with 104 2 8 minecraft:bone_meal
+draws 35 commands level 1
+
+at 36 use-with 8 2 24 minecraft:bone_meal
+draws 36 commands level 1
+
+at 37 use-with 24 2 24 minecraft:bone_meal
+change 37 commands 24 2 24 minecraft:brown_mushroom minecraft:air
+change 37 commands 21 8 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 37 commands 21 8 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 37 commands 21 8 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 37 commands 21 8 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 37 commands 21 8 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 37 commands 22 8 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 37 commands 22 8 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 22 8 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 22 8 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 22 8 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 22 8 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 22 8 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 37 commands 23 8 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 37 commands 23 8 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 23 8 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 23 8 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 23 8 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 23 8 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 23 8 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 37 commands 24 8 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 37 commands 24 8 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 24 8 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 24 8 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 24 8 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 24 8 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 24 8 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 37 commands 25 8 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 37 commands 25 8 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 25 8 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 25 8 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 25 8 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 25 8 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 25 8 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 37 commands 26 8 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 37 commands 26 8 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 26 8 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 26 8 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 26 8 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 26 8 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 37 commands 26 8 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 37 commands 27 8 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 37 commands 27 8 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 37 commands 27 8 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 37 commands 27 8 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 37 commands 27 8 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 37 commands 24 2 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 37 commands 24 3 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 37 commands 24 4 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 37 commands 24 5 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 37 commands 24 6 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 37 commands 24 7 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 37 commands level 3
+
+at 38 use-with 40 2 24 minecraft:bone_meal
+change 38 commands 40 2 24 minecraft:brown_mushroom minecraft:air
+change 38 commands 37 8 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 38 commands 37 8 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 38 commands 37 8 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 38 commands 37 8 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 38 commands 37 8 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 38 commands 38 8 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 38 commands 38 8 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 38 8 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 38 8 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 38 8 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 38 8 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 38 8 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 38 commands 39 8 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 38 commands 39 8 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 39 8 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 39 8 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 39 8 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 39 8 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 39 8 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 38 commands 40 8 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 38 commands 40 8 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 40 8 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 40 8 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 40 8 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 40 8 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 40 8 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 38 commands 41 8 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 38 commands 41 8 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 41 8 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 41 8 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 41 8 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 41 8 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 41 8 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 38 commands 42 8 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 38 commands 42 8 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 42 8 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 42 8 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 42 8 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 42 8 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 38 commands 42 8 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 38 commands 43 8 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 38 commands 43 8 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 38 commands 43 8 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 38 commands 43 8 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 38 commands 43 8 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 38 commands 40 2 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 38 commands 40 3 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 38 commands 40 4 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 38 commands 40 5 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 38 commands 40 6 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 38 commands 40 7 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 38 commands level 3
+
+at 39 use-with 56 2 24 minecraft:bone_meal
+draws 39 commands level 1
+
+at 40 use-with 72 2 24 minecraft:bone_meal
+draws 40 commands level 1
+
+at 41 use-with 88 2 24 minecraft:bone_meal
+
+at 42 use-with 104 2 24 minecraft:bone_meal
+draws 42 commands level 1
+
+at 43 use-with 8 2 40 minecraft:bone_meal
+
+at 44 use-with 24 2 40 minecraft:bone_meal
+
+at 45 use-with 40 2 40 minecraft:bone_meal
+
+at 46 use-with 56 2 40 minecraft:bone_meal
+
+at 47 use-with 72 2 40 minecraft:bone_meal
+change 47 commands 72 2 40 minecraft:brown_mushroom minecraft:air
+change 47 commands 72 2 40 minecraft:air minecraft:brown_mushroom
+draws 47 commands level 3
+
+at 48 use-with 88 2 40 minecraft:bone_meal
+draws 48 commands level 1
+
+at 49 use-with 104 2 40 minecraft:bone_meal
+change 49 commands 104 2 40 minecraft:brown_mushroom minecraft:air
+change 49 commands 104 2 40 minecraft:air minecraft:brown_mushroom
+draws 49 commands level 3
+
+at 50 use-with 8 2 56 minecraft:bone_meal
+change 50 commands 8 2 56 minecraft:brown_mushroom minecraft:air
+change 50 commands 5 8 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 50 commands 5 8 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 50 commands 5 8 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 50 commands 5 8 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 50 commands 5 8 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 50 commands 6 8 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 50 commands 6 8 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 6 8 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 6 8 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 6 8 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 6 8 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 6 8 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 50 commands 7 8 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 50 commands 7 8 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 7 8 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 7 8 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 7 8 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 7 8 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 7 8 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 50 commands 8 8 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 50 commands 8 8 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 8 8 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 8 8 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 8 8 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 8 8 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 8 8 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 50 commands 9 8 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 50 commands 9 8 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 9 8 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 9 8 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 9 8 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 9 8 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 9 8 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 50 commands 10 8 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 50 commands 10 8 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 10 8 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 10 8 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 10 8 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 10 8 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 50 commands 10 8 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 50 commands 11 8 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 50 commands 11 8 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 50 commands 11 8 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 50 commands 11 8 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 50 commands 11 8 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 50 commands 8 2 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 50 commands 8 3 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 50 commands 8 4 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 50 commands 8 5 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 50 commands 8 6 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 50 commands 8 7 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 50 commands level 3
+
+at 51 use-with 24 2 56 minecraft:bone_meal
+draws 51 commands level 1
+
+at 52 use-with 40 2 56 minecraft:bone_meal
+change 52 commands 40 2 56 minecraft:brown_mushroom minecraft:air
+change 52 commands 37 6 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 52 commands 37 6 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 52 commands 37 6 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 52 commands 37 6 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 52 commands 37 6 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 52 commands 38 6 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 52 commands 38 6 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 38 6 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 38 6 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 38 6 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 38 6 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 38 6 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 52 commands 39 6 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 52 commands 39 6 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 39 6 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 39 6 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 39 6 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 39 6 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 39 6 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 52 commands 40 6 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 52 commands 40 6 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 40 6 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 40 6 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 40 6 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 40 6 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 40 6 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 52 commands 41 6 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 52 commands 41 6 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 41 6 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 41 6 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 41 6 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 41 6 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 41 6 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 52 commands 42 6 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 52 commands 42 6 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 42 6 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 42 6 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 42 6 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 42 6 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 52 commands 42 6 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 52 commands 43 6 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 52 commands 43 6 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 52 commands 43 6 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 52 commands 43 6 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 52 commands 43 6 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 52 commands 40 2 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 52 commands 40 3 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 52 commands 40 4 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 52 commands 40 5 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 52 commands level 3
+
+at 53 use-with 56 2 56 minecraft:bone_meal
+draws 53 commands level 1
+
+at 54 use-with 72 2 56 minecraft:bone_meal
+draws 54 commands level 1
+
+at 55 use-with 88 2 56 minecraft:bone_meal
+draws 55 commands level 1
+
+at 56 use-with 104 2 56 minecraft:bone_meal
+draws 56 commands level 1
+
+at 57 use-with 8 2 8 minecraft:bone_meal
+draws 57 commands level 1
+
+at 58 use-with 24 2 8 minecraft:bone_meal
+
+at 59 use-with 40 2 8 minecraft:bone_meal
+
+at 60 use-with 56 2 8 minecraft:bone_meal
+
+at 61 use-with 72 2 8 minecraft:bone_meal
+draws 61 commands level 1
+
+at 62 use-with 88 2 8 minecraft:bone_meal
+change 62 commands 88 2 8 minecraft:brown_mushroom minecraft:air
+change 62 commands 88 2 8 minecraft:air minecraft:brown_mushroom
+draws 62 commands level 3
+
+at 63 use-with 104 2 8 minecraft:bone_meal
+change 63 commands 104 2 8 minecraft:brown_mushroom minecraft:air
+change 63 commands 101 7 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 63 commands 101 7 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 63 commands 101 7 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 63 commands 101 7 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 63 commands 101 7 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 63 commands 102 7 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 63 commands 102 7 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 102 7 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 102 7 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 102 7 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 102 7 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 102 7 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 63 commands 103 7 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 63 commands 103 7 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 103 7 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 103 7 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 103 7 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 103 7 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 103 7 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 63 commands 104 7 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 63 commands 104 7 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 104 7 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 104 7 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 104 7 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 104 7 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 104 7 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 63 commands 105 7 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 63 commands 105 7 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 105 7 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 105 7 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 105 7 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 105 7 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 105 7 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 63 commands 106 7 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 63 commands 106 7 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 106 7 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 106 7 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 106 7 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 106 7 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 63 commands 106 7 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 63 commands 107 7 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 63 commands 107 7 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 63 commands 107 7 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 63 commands 107 7 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 63 commands 107 7 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 63 commands 104 2 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 63 commands 104 3 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 63 commands 104 4 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 63 commands 104 5 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 63 commands 104 6 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 63 commands level 3
+
+at 64 use-with 8 2 24 minecraft:bone_meal
+change 64 commands 8 2 24 minecraft:brown_mushroom minecraft:air
+change 64 commands 5 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 64 commands 5 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 64 commands 5 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 64 commands 5 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 64 commands 5 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 64 commands 6 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 64 commands 6 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 6 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 6 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 6 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 6 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 6 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 64 commands 7 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 64 commands 7 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 7 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 7 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 7 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 7 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 7 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 64 commands 8 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 64 commands 8 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 8 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 8 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 8 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 8 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 8 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 64 commands 9 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 64 commands 9 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 9 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 9 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 9 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 9 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 9 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 64 commands 10 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 64 commands 10 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 10 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 10 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 10 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 10 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 64 commands 10 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 64 commands 11 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 64 commands 11 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 64 commands 11 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 64 commands 11 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 64 commands 11 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 64 commands 8 2 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 64 commands 8 3 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 64 commands 8 4 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 64 commands 8 5 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 64 commands level 3
+
+at 65 use-with 24 2 24 minecraft:bone_meal
+
+at 66 use-with 40 2 24 minecraft:bone_meal
+
+at 67 use-with 56 2 24 minecraft:bone_meal
+draws 67 commands level 1
+
+at 68 use-with 72 2 24 minecraft:bone_meal
+change 68 commands 72 2 24 minecraft:brown_mushroom minecraft:air
+change 68 commands 72 2 24 minecraft:air minecraft:brown_mushroom
+draws 68 commands level 3
+
+at 69 use-with 88 2 24 minecraft:bone_meal
+
+at 70 use-with 104 2 24 minecraft:bone_meal
+draws 70 commands level 1
+
+at 71 use-with 8 2 40 minecraft:bone_meal
+
+at 72 use-with 24 2 40 minecraft:bone_meal
+
+at 73 use-with 40 2 40 minecraft:bone_meal
+
+at 74 use-with 56 2 40 minecraft:bone_meal
+
+at 75 use-with 72 2 40 minecraft:bone_meal
+draws 75 commands level 1
+
+at 76 use-with 88 2 40 minecraft:bone_meal
+change 76 commands 88 2 40 minecraft:brown_mushroom minecraft:air
+change 76 commands 85 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 76 commands 85 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 76 commands 85 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 76 commands 85 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 76 commands 85 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 76 commands 86 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 76 commands 86 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 86 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 86 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 86 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 86 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 86 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 76 commands 87 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 76 commands 87 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 87 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 87 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 87 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 87 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 87 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 76 commands 88 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 76 commands 88 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 88 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 88 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 88 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 88 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 88 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 76 commands 89 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 76 commands 89 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 89 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 89 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 89 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 89 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 89 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 76 commands 90 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 76 commands 90 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 90 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 90 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 90 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 90 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 76 commands 90 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 76 commands 91 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 76 commands 91 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 76 commands 91 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 76 commands 91 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 76 commands 91 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 76 commands 88 2 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 76 commands 88 3 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 76 commands 88 4 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 76 commands 88 5 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 76 commands level 3
+
+at 77 use-with 104 2 40 minecraft:bone_meal
+change 77 commands 104 2 40 minecraft:brown_mushroom minecraft:air
+change 77 commands 101 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 77 commands 101 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 77 commands 101 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 77 commands 101 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 77 commands 101 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 77 commands 102 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 77 commands 102 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 102 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 102 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 102 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 102 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 102 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 77 commands 103 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 77 commands 103 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 103 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 103 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 103 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 103 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 103 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 77 commands 104 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 77 commands 104 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 104 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 104 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 104 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 104 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 104 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 77 commands 105 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 77 commands 105 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 105 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 105 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 105 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 105 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 105 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 77 commands 106 6 37 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 77 commands 106 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 106 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 106 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 106 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 106 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 77 commands 106 6 43 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 77 commands 107 6 38 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 77 commands 107 6 39 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 77 commands 107 6 40 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 77 commands 107 6 41 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 77 commands 107 6 42 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 77 commands 104 2 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 77 commands 104 3 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 77 commands 104 4 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 77 commands 104 5 40 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 77 commands level 3
+
+at 78 use-with 8 2 56 minecraft:bone_meal
+
+at 79 use-with 24 2 56 minecraft:bone_meal
+change 79 commands 24 2 56 minecraft:brown_mushroom minecraft:air
+change 79 commands 21 10 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 79 commands 21 10 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 79 commands 21 10 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 79 commands 21 10 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 79 commands 21 10 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 79 commands 22 10 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 79 commands 22 10 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 22 10 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 22 10 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 22 10 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 22 10 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 22 10 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 79 commands 23 10 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 79 commands 23 10 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 23 10 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 23 10 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 23 10 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 23 10 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 23 10 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 79 commands 24 10 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 79 commands 24 10 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 24 10 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 24 10 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 24 10 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 24 10 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 24 10 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 79 commands 25 10 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 79 commands 25 10 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 25 10 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 25 10 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 25 10 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 25 10 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 25 10 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 79 commands 26 10 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 79 commands 26 10 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 26 10 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 26 10 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 26 10 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 26 10 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 79 commands 26 10 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 79 commands 27 10 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 79 commands 27 10 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 79 commands 27 10 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 79 commands 27 10 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 79 commands 27 10 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 79 commands 24 2 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 79 commands 24 3 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 79 commands 24 4 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 79 commands 24 5 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 79 commands 24 6 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 79 commands 24 7 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 79 commands 24 8 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 79 commands 24 9 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 79 commands level 3
+
+at 80 use-with 40 2 56 minecraft:bone_meal
+
+at 81 use-with 56 2 56 minecraft:bone_meal
+draws 81 commands level 1
+
+at 82 use-with 72 2 56 minecraft:bone_meal
+draws 82 commands level 1
+
+at 83 use-with 88 2 56 minecraft:bone_meal
+change 83 commands 88 2 56 minecraft:brown_mushroom minecraft:air
+change 83 commands 85 7 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 83 commands 85 7 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 83 commands 85 7 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 83 commands 85 7 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 83 commands 85 7 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 83 commands 86 7 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 83 commands 86 7 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 86 7 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 86 7 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 86 7 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 86 7 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 86 7 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 83 commands 87 7 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 83 commands 87 7 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 87 7 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 87 7 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 87 7 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 87 7 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 87 7 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 83 commands 88 7 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 83 commands 88 7 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 88 7 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 88 7 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 88 7 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 88 7 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 88 7 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 83 commands 89 7 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 83 commands 89 7 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 89 7 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 89 7 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 89 7 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 89 7 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 89 7 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 83 commands 90 7 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 83 commands 90 7 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 90 7 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 90 7 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 90 7 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 90 7 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 83 commands 90 7 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 83 commands 91 7 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 83 commands 91 7 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 83 commands 91 7 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 83 commands 91 7 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 83 commands 91 7 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 83 commands 88 2 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 83 commands 88 3 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 83 commands 88 4 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 83 commands 88 5 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 83 commands 88 6 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 83 commands level 3
+
+at 84 use-with 104 2 56 minecraft:bone_meal
+draws 84 commands level 1
+
+at 85 use-with 8 2 8 minecraft:bone_meal
+change 85 commands 8 2 8 minecraft:brown_mushroom minecraft:air
+change 85 commands 5 6 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 85 commands 5 6 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 85 commands 5 6 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 85 commands 5 6 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 85 commands 5 6 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 85 commands 6 6 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 85 commands 6 6 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 6 6 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 6 6 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 6 6 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 6 6 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 6 6 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 85 commands 7 6 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 85 commands 7 6 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 7 6 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 7 6 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 7 6 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 7 6 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 7 6 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 85 commands 8 6 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 85 commands 8 6 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 8 6 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 8 6 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 8 6 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 8 6 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 8 6 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 85 commands 9 6 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 85 commands 9 6 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 9 6 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 9 6 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 9 6 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 9 6 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 9 6 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 85 commands 10 6 5 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 85 commands 10 6 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 10 6 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 10 6 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 10 6 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 10 6 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 85 commands 10 6 11 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 85 commands 11 6 6 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 85 commands 11 6 7 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 85 commands 11 6 8 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 85 commands 11 6 9 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 85 commands 11 6 10 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 85 commands 8 2 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 85 commands 8 3 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 85 commands 8 4 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 85 commands 8 5 8 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 85 commands level 3
+
+at 86 use-with 24 2 8 minecraft:bone_meal
+
+at 87 use-with 40 2 8 minecraft:bone_meal
+
+at 88 use-with 56 2 8 minecraft:bone_meal
+
+at 89 use-with 72 2 8 minecraft:bone_meal
+change 89 commands 72 2 8 minecraft:brown_mushroom minecraft:air
+change 89 commands 72 2 8 minecraft:air minecraft:brown_mushroom
+draws 89 commands level 3
+
+at 90 use-with 88 2 8 minecraft:bone_meal
+change 90 commands 88 2 8 minecraft:brown_mushroom minecraft:air
+change 90 commands 88 2 8 minecraft:air minecraft:brown_mushroom
+draws 90 commands level 3
+
+at 91 use-with 104 2 8 minecraft:bone_meal
+
+at 92 use-with 8 2 24 minecraft:bone_meal
+
+at 93 use-with 24 2 24 minecraft:bone_meal
+
+at 94 use-with 40 2 24 minecraft:bone_meal
+
+at 95 use-with 56 2 24 minecraft:bone_meal
+draws 95 commands level 1
+
+at 96 use-with 72 2 24 minecraft:bone_meal
+change 96 commands 72 2 24 minecraft:brown_mushroom minecraft:air
+change 96 commands 72 2 24 minecraft:air minecraft:brown_mushroom
+draws 96 commands level 3
+
+at 97 use-with 88 2 24 minecraft:bone_meal
+
+at 98 use-with 104 2 24 minecraft:bone_meal
+draws 98 commands level 1
+
+at 99 use-with 8 2 40 minecraft:bone_meal
+
+at 100 use-with 24 2 40 minecraft:bone_meal
+
+at 101 use-with 40 2 40 minecraft:bone_meal
+
+at 102 use-with 56 2 40 minecraft:bone_meal
+
+at 103 use-with 72 2 40 minecraft:bone_meal
+change 103 commands 72 2 40 minecraft:brown_mushroom minecraft:air
+change 103 commands 72 2 40 minecraft:air minecraft:brown_mushroom
+draws 103 commands level 3
+
+at 104 use-with 88 2 40 minecraft:bone_meal
+
+at 105 use-with 104 2 40 minecraft:bone_meal
+
+at 106 use-with 8 2 56 minecraft:bone_meal
+
+at 107 use-with 24 2 56 minecraft:bone_meal
+
+at 108 use-with 40 2 56 minecraft:bone_meal
+
+at 109 use-with 56 2 56 minecraft:bone_meal
+draws 109 commands level 1
+
+at 110 use-with 72 2 56 minecraft:bone_meal
+draws 110 commands level 1
+
+at 111 use-with 88 2 56 minecraft:bone_meal
+
+at 112 use-with 104 2 56 minecraft:bone_meal
+draws 112 commands level 1
+
+at 113 use-with 8 2 8 minecraft:bone_meal
+
+at 114 use-with 24 2 8 minecraft:bone_meal
+
+at 115 use-with 40 2 8 minecraft:bone_meal
+
+at 116 use-with 56 2 8 minecraft:bone_meal
+
+at 117 use-with 72 2 8 minecraft:bone_meal
+draws 117 commands level 1
+
+at 118 use-with 88 2 8 minecraft:bone_meal
+draws 118 commands level 1
+
+at 119 use-with 104 2 8 minecraft:bone_meal
+
+at 120 use-with 8 2 24 minecraft:bone_meal
+
+at 121 use-with 24 2 24 minecraft:bone_meal
+
+at 122 use-with 40 2 24 minecraft:bone_meal
+
+at 123 use-with 56 2 24 minecraft:bone_meal
+draws 123 commands level 1
+
+at 124 use-with 72 2 24 minecraft:bone_meal
+draws 124 commands level 1
+
+at 125 use-with 88 2 24 minecraft:bone_meal
+
+at 126 use-with 104 2 24 minecraft:bone_meal
+draws 126 commands level 1
+
+at 127 use-with 8 2 40 minecraft:bone_meal
+
+at 128 use-with 24 2 40 minecraft:bone_meal
+
+at 129 use-with 40 2 40 minecraft:bone_meal
+
+at 130 use-with 56 2 40 minecraft:bone_meal
+
+at 131 use-with 72 2 40 minecraft:bone_meal
+change 131 commands 72 2 40 minecraft:brown_mushroom minecraft:air
+change 131 commands 72 2 40 minecraft:air minecraft:brown_mushroom
+draws 131 commands level 3
+
+at 132 use-with 88 2 40 minecraft:bone_meal
+
+at 133 use-with 104 2 40 minecraft:bone_meal
+
+at 134 use-with 8 2 56 minecraft:bone_meal
+
+at 135 use-with 24 2 56 minecraft:bone_meal
+
+at 136 use-with 40 2 56 minecraft:bone_meal
+
+at 137 use-with 56 2 56 minecraft:bone_meal
+draws 137 commands level 1
+
+at 138 use-with 72 2 56 minecraft:bone_meal
+change 138 commands 72 2 56 minecraft:brown_mushroom minecraft:air
+change 138 commands 69 12 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 138 commands 69 12 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 138 commands 69 12 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 138 commands 69 12 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 138 commands 69 12 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 138 commands 70 12 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 138 commands 70 12 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 70 12 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 70 12 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 70 12 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 70 12 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 70 12 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 138 commands 71 12 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 138 commands 71 12 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 71 12 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 71 12 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 71 12 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 71 12 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 71 12 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 138 commands 72 12 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 138 commands 72 12 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 72 12 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 72 12 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 72 12 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 72 12 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 72 12 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 138 commands 73 12 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 138 commands 73 12 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 73 12 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 73 12 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 73 12 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 73 12 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 73 12 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 138 commands 74 12 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 138 commands 74 12 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 74 12 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 74 12 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 74 12 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 74 12 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 138 commands 74 12 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 138 commands 75 12 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 138 commands 75 12 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 138 commands 75 12 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 138 commands 75 12 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 138 commands 75 12 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 138 commands 72 2 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 138 commands 72 3 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 138 commands 72 4 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 138 commands 72 5 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 138 commands 72 6 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 138 commands 72 7 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 138 commands 72 8 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 138 commands 72 9 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 138 commands 72 10 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 138 commands 72 11 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 138 commands level 3
+
+at 139 use-with 88 2 56 minecraft:bone_meal
+
+at 140 use-with 104 2 56 minecraft:bone_meal
+change 140 commands 104 2 56 minecraft:brown_mushroom minecraft:air
+change 140 commands 101 8 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 140 commands 101 8 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 140 commands 101 8 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 140 commands 101 8 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 140 commands 101 8 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 140 commands 102 8 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 140 commands 102 8 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 102 8 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 102 8 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 102 8 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 102 8 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 102 8 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 140 commands 103 8 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 140 commands 103 8 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 103 8 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 103 8 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 103 8 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 103 8 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 103 8 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 140 commands 104 8 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 140 commands 104 8 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 104 8 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 104 8 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 104 8 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 104 8 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 104 8 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 140 commands 105 8 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 140 commands 105 8 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 105 8 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 105 8 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 105 8 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 105 8 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 105 8 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 140 commands 106 8 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 140 commands 106 8 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 106 8 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 106 8 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 106 8 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 106 8 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 140 commands 106 8 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 140 commands 107 8 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 140 commands 107 8 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 140 commands 107 8 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 140 commands 107 8 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 140 commands 107 8 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 140 commands 104 2 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 140 commands 104 3 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 140 commands 104 4 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 140 commands 104 5 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 140 commands 104 6 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 140 commands 104 7 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 140 commands level 3
+
+at 141 use-with 8 2 8 minecraft:bone_meal
+
+at 142 use-with 24 2 8 minecraft:bone_meal
+
+at 143 use-with 40 2 8 minecraft:bone_meal
+
+at 144 use-with 56 2 8 minecraft:bone_meal
+
+at 145 use-with 72 2 8 minecraft:bone_meal
+draws 145 commands level 1
+
+at 146 use-with 88 2 8 minecraft:bone_meal
+draws 146 commands level 1
+
+at 147 use-with 104 2 8 minecraft:bone_meal
+
+at 148 use-with 8 2 24 minecraft:bone_meal
+
+at 149 use-with 24 2 24 minecraft:bone_meal
+
+at 150 use-with 40 2 24 minecraft:bone_meal
+
+at 151 use-with 56 2 24 minecraft:bone_meal
+draws 151 commands level 1
+
+at 152 use-with 72 2 24 minecraft:bone_meal
+change 152 commands 72 2 24 minecraft:brown_mushroom minecraft:air
+change 152 commands 72 2 24 minecraft:air minecraft:brown_mushroom
+draws 152 commands level 3
+
+at 153 use-with 88 2 24 minecraft:bone_meal
+
+at 154 use-with 104 2 24 minecraft:bone_meal
+draws 154 commands level 1
+
+at 155 use-with 8 2 40 minecraft:bone_meal
+
+at 156 use-with 24 2 40 minecraft:bone_meal
+
+at 157 use-with 40 2 40 minecraft:bone_meal
+
+at 158 use-with 56 2 40 minecraft:bone_meal
+
+at 159 use-with 72 2 40 minecraft:bone_meal
+draws 159 commands level 1
+
+at 160 use-with 88 2 40 minecraft:bone_meal
+
+at 161 use-with 104 2 40 minecraft:bone_meal
+
+at 162 use-with 8 2 56 minecraft:bone_meal
+
+at 163 use-with 24 2 56 minecraft:bone_meal
+
+at 164 use-with 40 2 56 minecraft:bone_meal
+
+at 165 use-with 56 2 56 minecraft:bone_meal
+change 165 commands 56 2 56 minecraft:brown_mushroom minecraft:air
+change 165 commands 53 6 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 165 commands 53 6 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 165 commands 53 6 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 165 commands 53 6 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 165 commands 53 6 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 165 commands 54 6 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 165 commands 54 6 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 54 6 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 54 6 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 54 6 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 54 6 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 54 6 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 165 commands 55 6 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 165 commands 55 6 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 55 6 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 55 6 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 55 6 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 55 6 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 55 6 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 165 commands 56 6 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 165 commands 56 6 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 56 6 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 56 6 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 56 6 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 56 6 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 56 6 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 165 commands 57 6 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 165 commands 57 6 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 57 6 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 57 6 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 57 6 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 57 6 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 57 6 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 165 commands 58 6 53 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 165 commands 58 6 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 58 6 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 58 6 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 58 6 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 58 6 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 165 commands 58 6 59 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 165 commands 59 6 54 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 165 commands 59 6 55 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 165 commands 59 6 56 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 165 commands 59 6 57 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 165 commands 59 6 58 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 165 commands 56 2 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 165 commands 56 3 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 165 commands 56 4 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 165 commands 56 5 56 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 165 commands level 3
+
+at 166 use-with 72 2 56 minecraft:bone_meal
+
+at 167 use-with 88 2 56 minecraft:bone_meal
+
+at 168 use-with 104 2 56 minecraft:bone_meal
+
+at 169 use-with 8 2 8 minecraft:bone_meal
+
+at 170 use-with 24 2 8 minecraft:bone_meal
+
+at 171 use-with 40 2 8 minecraft:bone_meal
+
+at 172 use-with 56 2 8 minecraft:bone_meal
+
+at 173 use-with 72 2 8 minecraft:bone_meal
+draws 173 commands level 1
+
+at 174 use-with 88 2 8 minecraft:bone_meal
+draws 174 commands level 1
+
+at 175 use-with 104 2 8 minecraft:bone_meal
+
+at 176 use-with 8 2 24 minecraft:bone_meal
+
+at 177 use-with 24 2 24 minecraft:bone_meal
+
+at 178 use-with 40 2 24 minecraft:bone_meal
+
+at 179 use-with 56 2 24 minecraft:bone_meal
+draws 179 commands level 1
+
+at 180 use-with 72 2 24 minecraft:bone_meal
+change 180 commands 72 2 24 minecraft:brown_mushroom minecraft:air
+change 180 commands 72 2 24 minecraft:air minecraft:brown_mushroom
+draws 180 commands level 3
+
+at 181 use-with 88 2 24 minecraft:bone_meal
+
+at 182 use-with 104 2 24 minecraft:bone_meal
+change 182 commands 104 2 24 minecraft:brown_mushroom minecraft:air
+change 182 commands 104 2 24 minecraft:air minecraft:brown_mushroom
+draws 182 commands level 3
+
+at 183 use-with 8 2 40 minecraft:bone_meal
+
+at 184 use-with 24 2 40 minecraft:bone_meal
+
+at 185 use-with 40 2 40 minecraft:bone_meal
+
+at 186 use-with 56 2 40 minecraft:bone_meal
+
+at 187 use-with 72 2 40 minecraft:bone_meal
+change 187 commands 72 2 40 minecraft:brown_mushroom minecraft:air
+change 187 commands 72 2 40 minecraft:air minecraft:brown_mushroom
+draws 187 commands level 3
+
+at 188 use-with 88 2 40 minecraft:bone_meal
+
+at 189 use-with 104 2 40 minecraft:bone_meal
+
+at 190 use-with 8 2 56 minecraft:bone_meal
+
+at 191 use-with 24 2 56 minecraft:bone_meal
+
+at 192 use-with 40 2 56 minecraft:bone_meal
+
+at 193 use-with 56 2 56 minecraft:bone_meal
+
+at 194 use-with 72 2 56 minecraft:bone_meal
+
+at 195 use-with 88 2 56 minecraft:bone_meal
+
+at 196 use-with 104 2 56 minecraft:bone_meal
+
+at 197 use-with 8 2 8 minecraft:bone_meal
+
+at 198 use-with 24 2 8 minecraft:bone_meal
+
+at 199 use-with 40 2 8 minecraft:bone_meal
+
+at 200 use-with 56 2 8 minecraft:bone_meal
+
+at 201 use-with 72 2 8 minecraft:bone_meal
+draws 201 commands level 1
+
+at 202 use-with 88 2 8 minecraft:bone_meal
+change 202 commands 88 2 8 minecraft:brown_mushroom minecraft:air
+change 202 commands 88 2 8 minecraft:air minecraft:brown_mushroom
+draws 202 commands level 3
+
+at 203 use-with 104 2 8 minecraft:bone_meal
+
+at 204 use-with 8 2 24 minecraft:bone_meal
+
+at 205 use-with 24 2 24 minecraft:bone_meal
+
+at 206 use-with 40 2 24 minecraft:bone_meal
+
+at 207 use-with 56 2 24 minecraft:bone_meal
+draws 207 commands level 1
+
+at 208 use-with 72 2 24 minecraft:bone_meal
+draws 208 commands level 1
+
+at 209 use-with 88 2 24 minecraft:bone_meal
+
+at 210 use-with 104 2 24 minecraft:bone_meal
+change 210 commands 104 2 24 minecraft:brown_mushroom minecraft:air
+change 210 commands 104 2 24 minecraft:air minecraft:brown_mushroom
+draws 210 commands level 3
+
+at 211 use-with 8 2 40 minecraft:bone_meal
+
+at 212 use-with 24 2 40 minecraft:bone_meal
+
+at 213 use-with 40 2 40 minecraft:bone_meal
+
+at 214 use-with 56 2 40 minecraft:bone_meal
+
+at 215 use-with 72 2 40 minecraft:bone_meal
+change 215 commands 72 2 40 minecraft:brown_mushroom minecraft:air
+change 215 commands 72 2 40 minecraft:air minecraft:brown_mushroom
+draws 215 commands level 3
+
+at 216 use-with 88 2 40 minecraft:bone_meal
+
+at 217 use-with 104 2 40 minecraft:bone_meal
+
+at 218 use-with 8 2 56 minecraft:bone_meal
+
+at 219 use-with 24 2 56 minecraft:bone_meal
+
+at 220 use-with 40 2 56 minecraft:bone_meal
+
+at 221 use-with 56 2 56 minecraft:bone_meal
+
+at 222 use-with 72 2 56 minecraft:bone_meal
+
+at 223 use-with 88 2 56 minecraft:bone_meal
+
+at 224 use-with 104 2 56 minecraft:bone_meal
+
+at 225 use-with 8 2 8 minecraft:bone_meal
+
+at 226 use-with 24 2 8 minecraft:bone_meal
+
+at 227 use-with 40 2 8 minecraft:bone_meal
+
+at 228 use-with 56 2 8 minecraft:bone_meal
+
+at 229 use-with 72 2 8 minecraft:bone_meal
+draws 229 commands level 1
+
+at 230 use-with 88 2 8 minecraft:bone_meal
+draws 230 commands level 1
+
+at 231 use-with 104 2 8 minecraft:bone_meal
+
+at 232 use-with 8 2 24 minecraft:bone_meal
+
+at 233 use-with 24 2 24 minecraft:bone_meal
+
+at 234 use-with 40 2 24 minecraft:bone_meal
+
+at 235 use-with 56 2 24 minecraft:bone_meal
+draws 235 commands level 1
+
+at 236 use-with 72 2 24 minecraft:bone_meal
+draws 236 commands level 1
+
+at 237 use-with 88 2 24 minecraft:bone_meal
+
+at 238 use-with 104 2 24 minecraft:bone_meal
+change 238 commands 104 2 24 minecraft:brown_mushroom minecraft:air
+change 238 commands 101 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 238 commands 101 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 238 commands 101 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 238 commands 101 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=true]
+change 238 commands 101 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 238 commands 102 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=true]
+change 238 commands 102 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 102 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 102 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 102 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 102 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 102 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=true]
+change 238 commands 103 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 238 commands 103 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 103 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 103 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 103 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 103 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 103 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 238 commands 104 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 238 commands 104 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 104 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 104 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 104 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 104 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 104 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 238 commands 105 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=true,south=false,up=true,west=false]
+change 238 commands 105 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 105 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 105 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 105 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 105 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 105 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=true,up=true,west=false]
+change 238 commands 106 6 21 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 238 commands 106 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 106 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 106 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 106 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 106 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=false,north=false,south=false,up=true,west=false]
+change 238 commands 106 6 27 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 238 commands 107 6 22 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]
+change 238 commands 107 6 23 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 238 commands 107 6 24 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 238 commands 107 6 25 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=false,up=true,west=false]
+change 238 commands 107 6 26 minecraft:air minecraft:brown_mushroom_block[down=false,east=true,north=false,south=true,up=true,west=false]
+change 238 commands 104 2 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 238 commands 104 3 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 238 commands 104 4 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+change 238 commands 104 5 24 minecraft:air minecraft:mushroom_stem[down=false,east=true,north=true,south=true,up=false,west=true]
+draws 238 commands level 3
+
+at 239 use-with 8 2 40 minecraft:bone_meal
+
+at 240 use-with 24 2 40 minecraft:bone_meal
+
+at 241 use-with 40 2 40 minecraft:bone_meal
+
+at 242 use-with 56 2 40 minecraft:bone_meal
+
+at 243 use-with 72 2 40 minecraft:bone_meal
+draws 243 commands level 1
+
+at 244 use-with 88 2 40 minecraft:bone_meal
+
+at 245 use-with 104 2 40 minecraft:bone_meal
+
+at 246 use-with 8 2 56 minecraft:bone_meal
+
+at 247 use-with 24 2 56 minecraft:bone_meal
+
+at 248 use-with 40 2 56 minecraft:bone_meal
+
+at 249 use-with 56 2 56 minecraft:bone_meal
+
+at 250 use-with 72 2 56 minecraft:bone_meal
+
+at 251 use-with 88 2 56 minecraft:bone_meal
+
+at 252 use-with 104 2 56 minecraft:bone_meal
+
+at 253 use-with 8 2 8 minecraft:bone_meal
+
+at 254 use-with 24 2 8 minecraft:bone_meal
+
+at 255 use-with 40 2 8 minecraft:bone_meal
+
+at 256 use-with 56 2 8 minecraft:bone_meal
+
+at 257 use-with 72 2 8 minecraft:bone_meal
+change 257 commands 72 2 8 minecraft:brown_mushroom minecraft:air
+change 257 commands 72 2 8 minecraft:air minecraft:brown_mushroom
+draws 257 commands level 3
+
+at 258 use-with 88 2 8 minecraft:bone_meal
+draws 258 commands level 1
+
+at 259 use-with 104 2 8 minecraft:bone_meal
+
+at 260 use-with 8 2 24 minecraft:bone_meal
+
+at 261 use-with 24 2 24 minecraft:bone_meal
+
+at 262 use-with 40 2 24 minecraft:bone_meal
+
+at 263 use-with 56 2 24 minecraft:bone_meal
+draws 263 commands level 1
+
+at 264 use-with 72 2 24 minecraft:bone_meal
+draws 264 commands level 1
+
+at 265 use-with 88 2 24 minecraft:bone_meal
+
+at 266 use-with 104 2 24 minecraft:bone_meal
+
+at 267 use-with 8 2 40 minecraft:bone_meal
+
+at 268 use-with 24 2 40 minecraft:bone_meal
+
+at 269 use-with 40 2 40 minecraft:bone_meal
+
+at 270 use-with 56 2 40 minecraft:bone_meal
+
+at 271 use-with 72 2 40 minecraft:bone_meal
+change 271 commands 72 2 40 minecraft:brown_mushroom minecraft:air
+change 271 commands 72 2 40 minecraft:air minecraft:brown_mushroom
+draws 271 commands level 3
+
+at 272 use-with 88 2 40 minecraft:bone_meal
+
+at 273 use-with 104 2 40 minecraft:bone_meal
+
+at 274 use-with 8 2 56 minecraft:bone_meal
+
+at 275 use-with 24 2 56 minecraft:bone_meal
+
+at 276 use-with 40 2 56 minecraft:bone_meal
+
+at 277 use-with 56 2 56 minecraft:bone_meal
+
+at 278 use-with 72 2 56 minecraft:bone_meal
+
+at 279 use-with 88 2 56 minecraft:bone_meal
+
+at 280 use-with 104 2 56 minecraft:bone_meal
+
+at 281 use-with 8 2 8 minecraft:bone_meal
+
+at 282 use-with 24 2 8 minecraft:bone_meal
+
+at 283 use-with 40 2 8 minecraft:bone_meal
+
+at 284 use-with 56 2 8 minecraft:bone_meal
+
+at 285 use-with 72 2 8 minecraft:bone_meal
+draws 285 commands level 1
+
+at 286 use-with 88 2 8 minecraft:bone_meal
+draws 286 commands level 1
+
+at 287 use-with 104 2 8 minecraft:bone_meal
+
+at 288 use-with 8 2 24 minecraft:bone_meal
+
+at 289 use-with 24 2 24 minecraft:bone_meal
+
+at 290 use-with 40 2 24 minecraft:bone_meal
+
+at 291 use-with 56 2 24 minecraft:bone_meal
+draws 291 commands level 1
+
+at 292 use-with 72 2 24 minecraft:bone_meal
+change 292 commands 72 2 24 minecraft:brown_mushroom minecraft:air
+change 292 commands 72 2 24 minecraft:air minecraft:brown_mushroom
+draws 292 commands level 3
+
+at 293 use-with 88 2 24 minecraft:bone_meal
+
+at 294 use-with 104 2 24 minecraft:bone_meal
+
+at 295 use-with 8 2 40 minecraft:bone_meal
+
+at 296 use-with 24 2 40 minecraft:bone_meal
+
+at 297 use-with 40 2 40 minecraft:bone_meal
+
+at 298 use-with 56 2 40 minecraft:bone_meal
+
+at 299 use-with 72 2 40 minecraft:bone_meal
+change 299 commands 72 2 40 minecraft:brown_mushroom minecraft:air
+change 299 commands 72 2 40 minecraft:air minecraft:brown_mushroom
+draws 299 commands level 3
+
+at 300 use-with 88 2 40 minecraft:bone_meal
+
+at 301 use-with 104 2 40 minecraft:bone_meal
+
+at 302 use-with 8 2 56 minecraft:bone_meal
+
+at 303 use-with 24 2 56 minecraft:bone_meal
+
+at 304 use-with 40 2 56 minecraft:bone_meal
+
+at 305 use-with 56 2 56 minecraft:bone_meal
+
+at 306 use-with 72 2 56 minecraft:bone_meal
+
+at 307 use-with 88 2 56 minecraft:bone_meal
+
+at 308 use-with 104 2 56 minecraft:bone_meal
+
+at 309 use-with 8 2 8 minecraft:bone_meal
+
+at 310 use-with 24 2 8 minecraft:bone_meal
+
+at 311 use-with 40 2 8 minecraft:bone_meal
+
+at 312 use-with 56 2 8 minecraft:bone_meal
+
+at 313 use-with 72 2 8 minecraft:bone_meal
+draws 313 commands level 1
+
+at 314 use-with 88 2 8 minecraft:bone_meal
+draws 314 commands level 1
+
+at 315 use-with 104 2 8 minecraft:bone_meal
+
+at 316 use-with 8 2 24 minecraft:bone_meal
+
+at 317 use-with 24 2 24 minecraft:bone_meal
+
+at 318 use-with 40 2 24 minecraft:bone_meal
+
+at 319 use-with 56 2 24 minecraft:bone_meal
+draws 319 commands level 1
+
+at 320 use-with 72 2 24 minecraft:bone_meal
+draws 320 commands level 1
+
+at 321 use-with 88 2 24 minecraft:bone_meal
+
+at 322 use-with 104 2 24 minecraft:bone_meal
+
+at 323 use-with 8 2 40 minecraft:bone_meal
+
+at 324 use-with 24 2 40 minecraft:bone_meal
+
+at 325 use-with 40 2 40 minecraft:bone_meal
+
+at 326 use-with 56 2 40 minecraft:bone_meal
+
+at 327 use-with 72 2 40 minecraft:bone_meal
+draws 327 commands level 1
+
+at 328 use-with 88 2 40 minecraft:bone_meal
+
+at 329 use-with 104 2 40 minecraft:bone_meal
+
+at 330 use-with 8 2 56 minecraft:bone_meal
+
+at 331 use-with 24 2 56 minecraft:bone_meal
+
+at 332 use-with 40 2 56 minecraft:bone_meal
+
+at 333 use-with 56 2 56 minecraft:bone_meal
+
+at 334 use-with 72 2 56 minecraft:bone_meal
+
+at 335 use-with 88 2 56 minecraft:bone_meal
+
+at 336 use-with 104 2 56 minecraft:bone_meal

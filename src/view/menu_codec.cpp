@@ -62,7 +62,9 @@ Bytes Wire::merchant_offers(std::int32_t window, const contracts::VillageProfile
     };
     for (const auto& quote : profile.offers) {
         cost(quote.buy);
-        slot(w, convert(quote.sell));
+        const auto result = convert(quote.sell);
+        if (result.item <= 0 || result.count <= 0) throw std::invalid_argument("unrepresentable trade result");
+        slot(w, result);
         w.boolean(!quote.second.empty());
         if (!quote.second.empty()) cost(quote.second);
         w.boolean(quote.uses >= quote.max_uses).i32(quote.uses).i32(quote.max_uses).i32(quote.xp)
@@ -756,6 +758,8 @@ Bytes Wire::play_disconnect(std::string_view reason) const {
         t.set("translate", nbt::Tag::string(std::string(reason.substr(10))));
         nbt::write_network(w, t);
     } else {
+        // The prefix keeps an operator's own words from naming a key.
+        if (reason.starts_with("text:")) reason.remove_prefix(5);
         nbt::write_network(w, nbt::text(std::string(reason)));
     }
     return packet(id_->disconnect, w);

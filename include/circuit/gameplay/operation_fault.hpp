@@ -28,5 +28,6 @@ enum class OperationFault : std::uint8_t {
     spread_height,      // requested, lowest
     spread_failed,      // groups, x, z, attempted distance
     same_tick,
+    uuid,               // the summoned one belongs to another entity
 };
 } // namespace circuit::gameplay

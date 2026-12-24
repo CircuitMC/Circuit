@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/entity_host.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <set>
 #include "../gameplay/boat.hpp"
@@ -39,25 +40,6 @@ bool valid_inventory(const PlayerInventory& p) {
            std::ranges::all_of(p.enchant_clue_levels, [](auto n) { return n >= -1; }) &&
            p.drag_stage <= 1 && p.drag_type <= 2 && p.drag_slots.size() <= 256 &&
            std::ranges::all_of(p.drag_slots, [](auto slot) { return slot >= 0 && slot < 256; });
-}
-
-void validate_entity(const Entity& e, const contracts::VersionBundle& bundle, const contracts::WorldShape& shape, const WorldDump& state) {
-    const auto floor = static_cast<double>(shape.min_y) - 131072;
-    const auto ceiling = static_cast<double>(shape.min_y) + shape.height + 4096;
-    const auto kind = static_cast<std::uint8_t>(e.kind);
-    if (!kind || kind >= gameplay::entity_kind_count) invalid("entity kind");
-    if (!e.id.value || e.id.value >= state.next_entity_id) invalid("entity id");
-    if (e.returns && e.returns <= state.time) invalid("entity return");
-    if (!contracts::within_border(e.position)) invalid("entity position");
-    if (e.position.y < floor || e.position.y >= ceiling + e.rocket_ascent()) invalid("entity height");
-    if (gameplay::animal_species(e.kind) && (e.last_tick > state.time || !gameplay::valid_animal_height(e, bundle, shape)))
-        invalid("stationary animal tick or position");
-    if (!gameplay::valid_velocity(e.velocity)) invalid("entity velocity");
-    if (e.piston_tick > state.time || !contracts::finite(e.piston_push) ||
-        std::max({std::abs(e.piston_push.x), std::abs(e.piston_push.y), std::abs(e.piston_push.z)}) > 0.51)
-        invalid("entity piston push");
-    if (!(e.fall_distance >= 0 && e.fall_distance <= ceiling - floor)) invalid("entity fall distance");
-    if (const auto fault = gameplay::entity_payload_fault(e)) invalid(*fault);
 }
 
 // The stores append their blocks in canonical order. Do not sort millions
@@ -157,6 +139,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
                          const EngineOptions& options, const WorldDump* initial)
     : RuleContext(bundle, options.data.get()), store_number(options.store_number), block_interpreter(options.block_interpreter),
       world_generator(options.generator),
+      load_entity(options.load_entity),
       structure_programs(options.structure_programs),
       live_columns(options.chunk_lifecycle == ChunkLifecycle::live), spatial(options.terrain),
       void_start_platform(options.void_start_platform),
@@ -303,6 +286,8 @@ void StrictWorld::restore(const WorldDump& state) {
     if (state.forced_modes && !state.command_blocks) invalid("forced command modes");
     header.command_blocks = state.command_blocks;
     header.forced_modes = state.forced_modes;
+    if (!state.host_rules.valid() || (state.host_rules != contracts::HostRules{} && !extended_players)) invalid("server rules");
+    header.host_rules = state.host_rules;
     if (state.world_spawn && (!extended_players || !state.world_spawn->valid())) invalid("overworld spawn");
     header.world_spawn = state.world_spawn;
     header.default_game_mode = state.default_game_mode;
@@ -327,74 +312,17 @@ void StrictWorld::restore(const WorldDump& state) {
         const auto id = l.dimension;
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(id)) || (last && id <= *last)) invalid("level order");
         last = id;
-        const auto& shape = bundle().shape(id);
         if (l.random > gameplay::LevelRandom::mask) invalid("level random");
         for (const auto& p : l.presences) {
             if (p.arrival && !extended_players) invalid("section order requires v15");
             if (!present.insert(p.player).second) invalid("duplicate presence");
         }
         for (const auto& e : l.entities) {
-            validate_entity(e, bundle(), shape, state);
-            if (!e.supports_leash(bundle(), shape)) invalid("unsupported leash");
-            if (!e.supports_locator(bundle())) invalid("unsupported locator");
-            if (!e.labels.values().empty() && !extended_players) invalid("command tags require v15");
-            if (!e.supports_animal_variant(bundle()) || !e.supports_animal_attacker(bundle()) ||
-                !e.supports_animal_effect_profile(bundle()) || !e.supports_animal_traits(bundle()) ||
-                !e.supports_animal_name(bundle()) ||
-                !e.supports_egg(bundle()) ||
-                (e.kind == gameplay::EntityKind::egg && (!e.seeded || e.last_tick > state.time)))
-                invalid("invalid player egg");
-            if (!e.supports_breeze(bundle()) || !e.supports_equipped(bundle()) ||
-                !e.supports_hut_resident(bundle()) ||
-                !e.supports_fire_mob(bundle()) || !e.supports_enderman(bundle()) || !e.supports_endermite(bundle()) ||
-                (e.kind == gameplay::EntityKind::endermite && (!e.seeded || e.last_tick > state.time)))
-                invalid("invalid endermite");
-            if (!e.supports_trident(bundle()) ||
-                (e.kind == gameplay::EntityKind::trident && (!e.seeded || e.last_tick > state.time)))
-                invalid("invalid trident");
-            if (!e.supports_cart(bundle())) invalid("invalid minecart");
+            if (const auto fault = gameplay::opened_fault(e, {bundle(), id, state.time, state.next_entity_id})) invalid(*fault);
             if ((e.kind == gameplay::EntityKind::minecart || e.kind == gameplay::EntityKind::boat) &&
                 e.vehicle_load() && e.vehicle_load()->loot &&
                 !gameplay::can_open_vehicle(packs.get(), e.vehicle_load()->loot))
                 invalid("sealed vehicle requires its loot table");
-            if (!e.supports_ominous_item(bundle()) || !e.supports_hanging(bundle()) || !e.supports_exhibit(bundle()) || !e.supports_eye(bundle()) ||
-                ((e.kind == gameplay::EntityKind::ominous_item_spawner || e.kind == gameplay::EntityKind::eye_of_ender || e.exhibition() || e.hanging() || e.kind == gameplay::EntityKind::evoker_fangs) && (!e.seeded || e.last_tick > state.time)))
-                invalid("invalid ominous item");
-            if (!e.supports_fireball(bundle()) ||
-                (e.directional_projectile() && (!e.seeded || e.last_tick > state.time)))
-                invalid("invalid fireball");
-            if (!e.supports_rocket(bundle()) ||
-                (e.kind == gameplay::EntityKind::firework_rocket && (!e.seeded || e.last_tick > state.time)))
-                invalid("invalid firework rocket");
-            if (e.kind == gameplay::EntityKind::fishing_bobber &&
-                (bundle().rules->id != contracts::portal_rules || !e.seeded || e.last_tick > state.time ||
-                 e.fishing().target.value >= state.next_entity_id)) invalid("invalid fishing line");
-            if (e.uses_mob_payload() && (!e.seeded || e.last_tick > state.time))
-                invalid("invalid ground mob");
-            if (e.spider_family() && (!e.seeded || e.last_tick > state.time))
-                invalid("invalid spider");
-            if (e.kind == gameplay::EntityKind::creeper && (!e.seeded || e.last_tick > state.time))
-                invalid("invalid creeper");
-            if (!e.supports_fish(bundle()) ||
-                (e.fish_family() && (!e.seeded || e.last_tick > state.time)))
-                invalid("invalid fish");
-            if (!e.supports_zombie(bundle()) || !e.supports_skeleton(bundle()) ||
-                (e.undead_family() && (!e.seeded || e.last_tick > state.time)))
-                invalid("invalid zombie");
-            if (!e.supports_pearl(bundle()) ||
-                (e.kind == gameplay::EntityKind::ender_pearl && (!e.seeded || e.last_tick > state.time)))
-                invalid("invalid player ender pearl");
-            if (!e.supports_crossbow(bundle(), state.next_entity_id)) invalid("invalid crossbow shot");
-            if (!e.supports_snowball(bundle())) invalid("invalid snowball");
-            if (!e.supports_splash(bundle()) ||
-                (e.kind == gameplay::EntityKind::splash && (!e.seeded || e.last_tick > state.time)))
-                invalid("invalid player splash potion");
-            if (!e.supports_bottle(bundle()) ||
-                (e.kind == gameplay::EntityKind::experience_bottle && (!e.seeded || e.last_tick > state.time)))
-                invalid("invalid player experience bottle");
-            if (!e.supports_item_origin(bundle()) ||
-                (e.command_summoned_item() && e.last_tick > state.time))
-                invalid("invalid command item");
             if (!ids.insert(e.id).second) invalid("duplicate entity id");
         }
         std::set<BlockPos> positions;

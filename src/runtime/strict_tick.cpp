@@ -217,9 +217,12 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         } else if (const auto* setting = contracts::get_if<contracts::SetCommandBlocks>(&body)) {
             header.command_blocks = setting->enabled;
             header.forced_modes = setting->force_modes;
+        } else if (const auto* host = contracts::get_if<contracts::SetHostRules>(&body)) {
+            header.host_rules = host->rules;
+            if (host->rules.hardcore) header.difficulty = contracts::max_difficulty;
         } else if (auto* d = contracts::get_if<contracts::SetDifficulty>(&body)) {
             if (d->difficulty > contracts::max_difficulty) result = invalid;
-            else header.difficulty = d->difficulty;
+            else if (!header.host_rules.hardcore) header.difficulty = d->difficulty;
         } else if (auto* w = contracts::get_if<contracts::SetWeather>(&body)) {
             if (static_cast<std::uint8_t>(w->kind) >= contracts::weather_kind_count || w->duration < 0) result = invalid;
             else gameplay::set_weather(header.weather, *w, weather);
@@ -238,7 +241,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
 BlockProgramState StrictWorld::command_program() {
     return {*this, block_interpreter, header.game_rules, header.day_time, header.weather,
             pending->weather, header.difficulty, header.default_game_mode, header.world_spawn, scoreboard, command_store,
-            placement_budget, store_number, score_updates, storage_updates, placement_updates, boss_updates.size(), block_effects,
+            placement_budget, store_number, score_updates, storage_updates, placement_updates, boss_updates.size(), block_effects, function_budget,
             pending->poses, pending->hands};
 }
 
@@ -255,7 +258,10 @@ std::uint64_t StrictWorld::scheduled_functions() {
         command_program().run_command(command);
     }
     const auto now = static_cast<std::int64_t>(header.time);
-    while (const auto entry = header.schedule.take_due(now)) {
+    // Without work left they stay due and come first in the next tick.
+    while (!function_budget.empty()) {
+        const auto entry = header.schedule.take_due(now);
+        if (!entry) break;
         enter(DimensionId::overworld);
         root(Phase::block_ticks, index++);
         command_program().run_function(shared_spawn(), *entry);
@@ -525,15 +531,15 @@ void StrictWorld::random_ticks() {
     auto& lv = active();
     // Selection depends on simulation levels and presences, never on
     // section contents. Even a stone column consumes precipitation draws.
-    if (!lv.random_order) {
+    if (lv.random_order.stale()) {
         std::vector<ChunkPos> selected;
         for (const auto& [pos, levels] : lv.loaded)
             if (gameplay::random_ticks_run(bundle().rules->random_ticks, levels.simulation, pos, lv.players))
                 selected.push_back(pos);
-        lv.random_order = gameplay::random_tick_order(std::move(selected));
+        (void)lv.random_order.of(std::move(selected), bundle().rules->id == contracts::portal_rules);
     }
     std::uint64_t index = 0;
-    for (const auto pos : *lv.random_order) {
+    for (const auto pos : lv.random_order.chunks()) {
 #ifdef CIRCUIT_BENCH_RESOURCES
         if (auto* r = bench::Resources::active) r->request({dimension(), pos}, r->random_columns);
 #endif
@@ -670,6 +676,17 @@ void StrictWorld::publish_party(Party party, float turned, std::vector<Presence>
                 throw std::logic_error("strict: duplicate seated player");
             lv.random_order.reset();
         }
+}
+
+void StrictWorld::transfer_entity(EntityId id, DimensionId to, contracts::Vec3 at) {
+    const auto source = dimension();
+    gameplay::detail::leads::depart(*this, id);
+    auto party = take_party(id);
+    party.front()->position = at;
+    enter(to);
+    active().last_active = header.time;
+    publish_party(std::move(party), 0);
+    enter(source);
 }
 
 void StrictWorld::change_level(EntityId id, bool& return_ready) {
@@ -809,6 +826,7 @@ void StrictWorld::begin_tick(const ChangeFeed& changes) {
     boss_updates.clear();
     storage_updates.clear();
     placement_budget = {};
+    function_budget = {};
     placement_updates.clear();
     gameplay::score_events::begin(*this);
     auto& poses = pending.emplace(gameplay::weather_stream(seed, header.time)).poses;

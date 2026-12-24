@@ -56,6 +56,8 @@ std::optional<ItemSlot> parse_item_slot(std::string_view word, bool modern) {
     if (word == "armor.body") return ItemSlot{105, modern};
     if (modern && word == "saddle") return ItemSlot{106, true};
     if (!modern && word == "horse.saddle") return ItemSlot{400};
+    if (word == "horse.chest") return ItemSlot{499};
+    if (word == "contents") return ItemSlot{0};
     const auto indexed = [&](std::string_view prefix, int start, int size) -> std::optional<ItemSlot> {
         if (!word.starts_with(prefix)) return {};
         const auto suffix = word.substr(prefix.size());
@@ -69,6 +71,8 @@ std::optional<ItemSlot> parse_item_slot(std::string_view word, bool modern) {
     if (word.starts_with("hotbar.")) return indexed("hotbar.", 0, 9);
     if (word.starts_with("inventory.")) return indexed("inventory.", 9, 27);
     if (word.starts_with("enderchest.")) return indexed("enderchest.", 200, ender_slots);
+    if (word.starts_with("horse.")) return indexed("horse.", 500, 15);
+    if (word.starts_with("villager.")) return indexed("villager.", 300, 8);
     return indexed("container.", 0, 54);
 }
 bool ItemMatcher::matches(const ItemStack& stack) const {
@@ -138,9 +142,11 @@ std::optional<ItemSlots> parse_item_slots(std::string_view word, bool modern) {
     if (word == "inventory.*") return ItemSlots{9, 35};
     if (word == "weapon.*") return ItemSlots{98, 99};
     if (word == "armor.*") return ItemSlots{100, 103, modern};
+    if (word == "horse.*") return ItemSlots{500, 514};
+    if (word == "villager.*") return ItemSlots{300, 307};
     if (word == "enderchest.*") return ItemSlots{200, 200 + ender_slots - 1};
     const auto slot = parse_item_slot(word, modern);
-    if (!slot || word == "horse.saddle") return {};
+    if (!slot) return {};
     return ItemSlots{slot->number, slot->number, slot->extra};
 }
 
@@ -150,7 +156,7 @@ std::optional<int> ItemSlots::count(const gameplay::PlayerInventory& inventory, 
     for (int number = first; number <= last; ++number) {
         const auto* stack = ItemSlot{number, extra && number >= 105}.read(inventory, held);
         // Long container ranges and older armor.body have no storage on a player.
-        if (!stack && ((number >= 36 && number < 54) || number == 105)) continue;
+        if (!stack && ((number >= 36 && number < 54) || number == 105 || number >= 300)) continue;
         if (!stack) return {};
         if (predicate.matches(*stack)) matches += stack->count;
     }

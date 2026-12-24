@@ -1,0 +1,1925 @@
+circuit-trace 2
+title Copper doors, trapdoors, grates and bulbs weathering in random ticks
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms random_ticks weathering
+area 0 0 0 31 7 31
+ticks 400
+changes ordered
+entities observed
+rng observed
+gamerule randomTickSpeed 1200
+
+at 0 set 0 0 0 minecraft:stone
+at 0 set 0 0 1 minecraft:stone
+at 0 set 0 0 2 minecraft:stone
+at 0 set 0 0 3 minecraft:stone
+at 0 set 0 0 4 minecraft:stone
+at 0 set 0 0 5 minecraft:stone
+at 0 set 0 0 6 minecraft:stone
+at 0 set 0 0 7 minecraft:stone
+at 0 set 0 0 8 minecraft:stone
+at 0 set 0 0 9 minecraft:stone
+at 0 set 0 0 10 minecraft:stone
+at 0 set 0 0 11 minecraft:stone
+at 0 set 0 0 12 minecraft:stone
+at 0 set 0 0 13 minecraft:stone
+at 0 set 0 0 14 minecraft:stone
+at 0 set 0 0 15 minecraft:stone
+at 0 set 0 0 16 minecraft:stone
+at 0 set 0 0 17 minecraft:stone
+at 0 set 0 0 18 minecraft:stone
+at 0 set 0 0 19 minecraft:stone
+at 0 set 0 0 20 minecraft:stone
+at 0 set 0 0 21 minecraft:stone
+at 0 set 0 0 22 minecraft:stone
+at 0 set 0 0 23 minecraft:stone
+at 0 set 0 0 24 minecraft:stone
+at 0 set 0 0 25 minecraft:stone
+at 0 set 0 0 26 minecraft:stone
+at 0 set 0 0 27 minecraft:stone
+at 0 set 0 0 28 minecraft:stone
+at 0 set 0 0 29 minecraft:stone
+at 0 set 0 0 30 minecraft:stone
+at 0 set 0 0 31 minecraft:stone
+at 0 set 1 0 0 minecraft:stone
+at 0 set 1 0 1 minecraft:stone
+at 0 set 1 0 2 minecraft:stone
+at 0 set 1 0 3 minecraft:stone
+at 0 set 1 0 4 minecraft:stone
+at 0 set 1 0 5 minecraft:stone
+at 0 set 1 0 6 minecraft:stone
+at 0 set 1 0 7 minecraft:stone
+at 0 set 1 0 8 minecraft:stone
+at 0 set 1 0 9 minecraft:stone
+at 0 set 1 0 10 minecraft:stone
+at 0 set 1 0 11 minecraft:stone
+at 0 set 1 0 12 minecraft:stone
+at 0 set 1 0 13 minecraft:stone
+at 0 set 1 0 14 minecraft:stone
+at 0 set 1 0 15 minecraft:stone
+at 0 set 1 0 16 minecraft:stone
+at 0 set 1 0 17 minecraft:stone
+at 0 set 1 0 18 minecraft:stone
+at 0 set 1 0 19 minecraft:stone
+at 0 set 1 0 20 minecraft:stone
+at 0 set 1 0 21 minecraft:stone
+at 0 set 1 0 22 minecraft:stone
+at 0 set 1 0 23 minecraft:stone
+at 0 set 1 0 24 minecraft:stone
+at 0 set 1 0 25 minecraft:stone
+at 0 set 1 0 26 minecraft:stone
+at 0 set 1 0 27 minecraft:stone
+at 0 set 1 0 28 minecraft:stone
+at 0 set 1 0 29 minecraft:stone
+at 0 set 1 0 30 minecraft:stone
+at 0 set 1 0 31 minecraft:stone
+at 0 set 2 0 0 minecraft:stone
+at 0 set 2 0 1 minecraft:stone
+at 0 set 2 0 2 minecraft:stone
+at 0 set 2 0 3 minecraft:stone
+at 0 set 2 0 4 minecraft:stone
+at 0 set 2 0 5 minecraft:stone
+at 0 set 2 0 6 minecraft:stone
+at 0 set 2 0 7 minecraft:stone
+at 0 set 2 0 8 minecraft:stone
+at 0 set 2 0 9 minecraft:stone
+at 0 set 2 0 10 minecraft:stone
+at 0 set 2 0 11 minecraft:stone
+at 0 set 2 0 12 minecraft:stone
+at 0 set 2 0 13 minecraft:stone
+at 0 set 2 0 14 minecraft:stone
+at 0 set 2 0 15 minecraft:stone
+at 0 set 2 0 16 minecraft:stone
+at 0 set 2 0 17 minecraft:stone
+at 0 set 2 0 18 minecraft:stone
+at 0 set 2 0 19 minecraft:stone
+at 0 set 2 0 20 minecraft:stone
+at 0 set 2 0 21 minecraft:stone
+at 0 set 2 0 22 minecraft:stone
+at 0 set 2 0 23 minecraft:stone
+at 0 set 2 0 24 minecraft:stone
+at 0 set 2 0 25 minecraft:stone
+at 0 set 2 0 26 minecraft:stone
+at 0 set 2 0 27 minecraft:stone
+at 0 set 2 0 28 minecraft:stone
+at 0 set 2 0 29 minecraft:stone
+at 0 set 2 0 30 minecraft:stone
+at 0 set 2 0 31 minecraft:stone
+at 0 set 3 0 0 minecraft:stone
+at 0 set 3 0 1 minecraft:stone
+at 0 set 3 0 2 minecraft:stone
+at 0 set 3 0 3 minecraft:stone
+at 0 set 3 0 4 minecraft:stone
+at 0 set 3 0 5 minecraft:stone
+at 0 set 3 0 6 minecraft:stone
+at 0 set 3 0 7 minecraft:stone
+at 0 set 3 0 8 minecraft:stone
+at 0 set 3 0 9 minecraft:stone
+at 0 set 3 0 10 minecraft:stone
+at 0 set 3 0 11 minecraft:stone
+at 0 set 3 0 12 minecraft:stone
+at 0 set 3 0 13 minecraft:stone
+at 0 set 3 0 14 minecraft:stone
+at 0 set 3 0 15 minecraft:stone
+at 0 set 3 0 16 minecraft:stone
+at 0 set 3 0 17 minecraft:stone
+at 0 set 3 0 18 minecraft:stone
+at 0 set 3 0 19 minecraft:stone
+at 0 set 3 0 20 minecraft:stone
+at 0 set 3 0 21 minecraft:stone
+at 0 set 3 0 22 minecraft:stone
+at 0 set 3 0 23 minecraft:stone
+at 0 set 3 0 24 minecraft:stone
+at 0 set 3 0 25 minecraft:stone
+at 0 set 3 0 26 minecraft:stone
+at 0 set 3 0 27 minecraft:stone
+at 0 set 3 0 28 minecraft:stone
+at 0 set 3 0 29 minecraft:stone
+at 0 set 3 0 30 minecraft:stone
+at 0 set 3 0 31 minecraft:stone
+at 0 set 4 0 0 minecraft:stone
+at 0 set 4 0 1 minecraft:stone
+at 0 set 4 0 2 minecraft:stone
+at 0 set 4 0 3 minecraft:stone
+at 0 set 4 0 4 minecraft:stone
+at 0 set 4 0 5 minecraft:stone
+at 0 set 4 0 6 minecraft:stone
+at 0 set 4 0 7 minecraft:stone
+at 0 set 4 0 8 minecraft:stone
+at 0 set 4 0 9 minecraft:stone
+at 0 set 4 0 10 minecraft:stone
+at 0 set 4 0 11 minecraft:stone
+at 0 set 4 0 12 minecraft:stone
+at 0 set 4 0 13 minecraft:stone
+at 0 set 4 0 14 minecraft:stone
+at 0 set 4 0 15 minecraft:stone
+at 0 set 4 0 16 minecraft:stone
+at 0 set 4 0 17 minecraft:stone
+at 0 set 4 0 18 minecraft:stone
+at 0 set 4 0 19 minecraft:stone
+at 0 set 4 0 20 minecraft:stone
+at 0 set 4 0 21 minecraft:stone
+at 0 set 4 0 22 minecraft:stone
+at 0 set 4 0 23 minecraft:stone
+at 0 set 4 0 24 minecraft:stone
+at 0 set 4 0 25 minecraft:stone
+at 0 set 4 0 26 minecraft:stone
+at 0 set 4 0 27 minecraft:stone
+at 0 set 4 0 28 minecraft:stone
+at 0 set 4 0 29 minecraft:stone
+at 0 set 4 0 30 minecraft:stone
+at 0 set 4 0 31 minecraft:stone
+at 0 set 5 0 0 minecraft:stone
+at 0 set 5 0 1 minecraft:stone
+at 0 set 5 0 2 minecraft:stone
+at 0 set 5 0 3 minecraft:stone
+at 0 set 5 0 4 minecraft:stone
+at 0 set 5 0 5 minecraft:stone
+at 0 set 5 0 6 minecraft:stone
+at 0 set 5 0 7 minecraft:stone
+at 0 set 5 0 8 minecraft:stone
+at 0 set 5 0 9 minecraft:stone
+at 0 set 5 0 10 minecraft:stone
+at 0 set 5 0 11 minecraft:stone
+at 0 set 5 0 12 minecraft:stone
+at 0 set 5 0 13 minecraft:stone
+at 0 set 5 0 14 minecraft:stone
+at 0 set 5 0 15 minecraft:stone
+at 0 set 5 0 16 minecraft:stone
+at 0 set 5 0 17 minecraft:stone
+at 0 set 5 0 18 minecraft:stone
+at 0 set 5 0 19 minecraft:stone
+at 0 set 5 0 20 minecraft:stone
+at 0 set 5 0 21 minecraft:stone
+at 0 set 5 0 22 minecraft:stone
+at 0 set 5 0 23 minecraft:stone
+at 0 set 5 0 24 minecraft:stone
+at 0 set 5 0 25 minecraft:stone
+at 0 set 5 0 26 minecraft:stone
+at 0 set 5 0 27 minecraft:stone
+at 0 set 5 0 28 minecraft:stone
+at 0 set 5 0 29 minecraft:stone
+at 0 set 5 0 30 minecraft:stone
+at 0 set 5 0 31 minecraft:stone
+at 0 set 6 0 0 minecraft:stone
+at 0 set 6 0 1 minecraft:stone
+at 0 set 6 0 2 minecraft:stone
+at 0 set 6 0 3 minecraft:stone
+at 0 set 6 0 4 minecraft:stone
+at 0 set 6 0 5 minecraft:stone
+at 0 set 6 0 6 minecraft:stone
+at 0 set 6 0 7 minecraft:stone
+at 0 set 6 0 8 minecraft:stone
+at 0 set 6 0 9 minecraft:stone
+at 0 set 6 0 10 minecraft:stone
+at 0 set 6 0 11 minecraft:stone
+at 0 set 6 0 12 minecraft:stone
+at 0 set 6 0 13 minecraft:stone
+at 0 set 6 0 14 minecraft:stone
+at 0 set 6 0 15 minecraft:stone
+at 0 set 6 0 16 minecraft:stone
+at 0 set 6 0 17 minecraft:stone
+at 0 set 6 0 18 minecraft:stone
+at 0 set 6 0 19 minecraft:stone
+at 0 set 6 0 20 minecraft:stone
+at 0 set 6 0 21 minecraft:stone
+at 0 set 6 0 22 minecraft:stone
+at 0 set 6 0 23 minecraft:stone
+at 0 set 6 0 24 minecraft:stone
+at 0 set 6 0 25 minecraft:stone
+at 0 set 6 0 26 minecraft:stone
+at 0 set 6 0 27 minecraft:stone
+at 0 set 6 0 28 minecraft:stone
+at 0 set 6 0 29 minecraft:stone
+at 0 set 6 0 30 minecraft:stone
+at 0 set 6 0 31 minecraft:stone
+at 0 set 7 0 0 minecraft:stone
+at 0 set 7 0 1 minecraft:stone
+at 0 set 7 0 2 minecraft:stone
+at 0 set 7 0 3 minecraft:stone
+at 0 set 7 0 4 minecraft:stone
+at 0 set 7 0 5 minecraft:stone
+at 0 set 7 0 6 minecraft:stone
+at 0 set 7 0 7 minecraft:stone
+at 0 set 7 0 8 minecraft:stone
+at 0 set 7 0 9 minecraft:stone
+at 0 set 7 0 10 minecraft:stone
+at 0 set 7 0 11 minecraft:stone
+at 0 set 7 0 12 minecraft:stone
+at 0 set 7 0 13 minecraft:stone
+at 0 set 7 0 14 minecraft:stone
+at 0 set 7 0 15 minecraft:stone
+at 0 set 7 0 16 minecraft:stone
+at 0 set 7 0 17 minecraft:stone
+at 0 set 7 0 18 minecraft:stone
+at 0 set 7 0 19 minecraft:stone
+at 0 set 7 0 20 minecraft:stone
+at 0 set 7 0 21 minecraft:stone
+at 0 set 7 0 22 minecraft:stone
+at 0 set 7 0 23 minecraft:stone
+at 0 set 7 0 24 minecraft:stone
+at 0 set 7 0 25 minecraft:stone
+at 0 set 7 0 26 minecraft:stone
+at 0 set 7 0 27 minecraft:stone
+at 0 set 7 0 28 minecraft:stone
+at 0 set 7 0 29 minecraft:stone
+at 0 set 7 0 30 minecraft:stone
+at 0 set 7 0 31 minecraft:stone
+at 0 set 8 0 0 minecraft:stone
+at 0 set 8 0 1 minecraft:stone
+at 0 set 8 0 2 minecraft:stone
+at 0 set 8 0 3 minecraft:stone
+at 0 set 8 0 4 minecraft:stone
+at 0 set 8 0 5 minecraft:stone
+at 0 set 8 0 6 minecraft:stone
+at 0 set 8 0 7 minecraft:stone
+at 0 set 8 0 8 minecraft:stone
+at 0 set 8 0 9 minecraft:stone
+at 0 set 8 0 10 minecraft:stone
+at 0 set 8 0 11 minecraft:stone
+at 0 set 8 0 12 minecraft:stone
+at 0 set 8 0 13 minecraft:stone
+at 0 set 8 0 14 minecraft:stone
+at 0 set 8 0 15 minecraft:stone
+at 0 set 8 0 16 minecraft:stone
+at 0 set 8 0 17 minecraft:stone
+at 0 set 8 0 18 minecraft:stone
+at 0 set 8 0 19 minecraft:stone
+at 0 set 8 0 20 minecraft:stone
+at 0 set 8 0 21 minecraft:stone
+at 0 set 8 0 22 minecraft:stone
+at 0 set 8 0 23 minecraft:stone
+at 0 set 8 0 24 minecraft:stone
+at 0 set 8 0 25 minecraft:stone
+at 0 set 8 0 26 minecraft:stone
+at 0 set 8 0 27 minecraft:stone
+at 0 set 8 0 28 minecraft:stone
+at 0 set 8 0 29 minecraft:stone
+at 0 set 8 0 30 minecraft:stone
+at 0 set 8 0 31 minecraft:stone
+at 0 set 9 0 0 minecraft:stone
+at 0 set 9 0 1 minecraft:stone
+at 0 set 9 0 2 minecraft:stone
+at 0 set 9 0 3 minecraft:stone
+at 0 set 9 0 4 minecraft:stone
+at 0 set 9 0 5 minecraft:stone
+at 0 set 9 0 6 minecraft:stone
+at 0 set 9 0 7 minecraft:stone
+at 0 set 9 0 8 minecraft:stone
+at 0 set 9 0 9 minecraft:stone
+at 0 set 9 0 10 minecraft:stone
+at 0 set 9 0 11 minecraft:stone
+at 0 set 9 0 12 minecraft:stone
+at 0 set 9 0 13 minecraft:stone
+at 0 set 9 0 14 minecraft:stone
+at 0 set 9 0 15 minecraft:stone
+at 0 set 9 0 16 minecraft:stone
+at 0 set 9 0 17 minecraft:stone
+at 0 set 9 0 18 minecraft:stone
+at 0 set 9 0 19 minecraft:stone
+at 0 set 9 0 20 minecraft:stone
+at 0 set 9 0 21 minecraft:stone
+at 0 set 9 0 22 minecraft:stone
+at 0 set 9 0 23 minecraft:stone
+at 0 set 9 0 24 minecraft:stone
+at 0 set 9 0 25 minecraft:stone
+at 0 set 9 0 26 minecraft:stone
+at 0 set 9 0 27 minecraft:stone
+at 0 set 9 0 28 minecraft:stone
+at 0 set 9 0 29 minecraft:stone
+at 0 set 9 0 30 minecraft:stone
+at 0 set 9 0 31 minecraft:stone
+at 0 set 10 0 0 minecraft:stone
+at 0 set 10 0 1 minecraft:stone
+at 0 set 10 0 2 minecraft:stone
+at 0 set 10 0 3 minecraft:stone
+at 0 set 10 0 4 minecraft:stone
+at 0 set 10 0 5 minecraft:stone
+at 0 set 10 0 6 minecraft:stone
+at 0 set 10 0 7 minecraft:stone
+at 0 set 10 0 8 minecraft:stone
+at 0 set 10 0 9 minecraft:stone
+at 0 set 10 0 10 minecraft:stone
+at 0 set 10 0 11 minecraft:stone
+at 0 set 10 0 12 minecraft:stone
+at 0 set 10 0 13 minecraft:stone
+at 0 set 10 0 14 minecraft:stone
+at 0 set 10 0 15 minecraft:stone
+at 0 set 10 0 16 minecraft:stone
+at 0 set 10 0 17 minecraft:stone
+at 0 set 10 0 18 minecraft:stone
+at 0 set 10 0 19 minecraft:stone
+at 0 set 10 0 20 minecraft:stone
+at 0 set 10 0 21 minecraft:stone
+at 0 set 10 0 22 minecraft:stone
+at 0 set 10 0 23 minecraft:stone
+at 0 set 10 0 24 minecraft:stone
+at 0 set 10 0 25 minecraft:stone
+at 0 set 10 0 26 minecraft:stone
+at 0 set 10 0 27 minecraft:stone
+at 0 set 10 0 28 minecraft:stone
+at 0 set 10 0 29 minecraft:stone
+at 0 set 10 0 30 minecraft:stone
+at 0 set 10 0 31 minecraft:stone
+at 0 set 11 0 0 minecraft:stone
+at 0 set 11 0 1 minecraft:stone
+at 0 set 11 0 2 minecraft:stone
+at 0 set 11 0 3 minecraft:stone
+at 0 set 11 0 4 minecraft:stone
+at 0 set 11 0 5 minecraft:stone
+at 0 set 11 0 6 minecraft:stone
+at 0 set 11 0 7 minecraft:stone
+at 0 set 11 0 8 minecraft:stone
+at 0 set 11 0 9 minecraft:stone
+at 0 set 11 0 10 minecraft:stone
+at 0 set 11 0 11 minecraft:stone
+at 0 set 11 0 12 minecraft:stone
+at 0 set 11 0 13 minecraft:stone
+at 0 set 11 0 14 minecraft:stone
+at 0 set 11 0 15 minecraft:stone
+at 0 set 11 0 16 minecraft:stone
+at 0 set 11 0 17 minecraft:stone
+at 0 set 11 0 18 minecraft:stone
+at 0 set 11 0 19 minecraft:stone
+at 0 set 11 0 20 minecraft:stone
+at 0 set 11 0 21 minecraft:stone
+at 0 set 11 0 22 minecraft:stone
+at 0 set 11 0 23 minecraft:stone
+at 0 set 11 0 24 minecraft:stone
+at 0 set 11 0 25 minecraft:stone
+at 0 set 11 0 26 minecraft:stone
+at 0 set 11 0 27 minecraft:stone
+at 0 set 11 0 28 minecraft:stone
+at 0 set 11 0 29 minecraft:stone
+at 0 set 11 0 30 minecraft:stone
+at 0 set 11 0 31 minecraft:stone
+at 0 set 12 0 0 minecraft:stone
+at 0 set 12 0 1 minecraft:stone
+at 0 set 12 0 2 minecraft:stone
+at 0 set 12 0 3 minecraft:stone
+at 0 set 12 0 4 minecraft:stone
+at 0 set 12 0 5 minecraft:stone
+at 0 set 12 0 6 minecraft:stone
+at 0 set 12 0 7 minecraft:stone
+at 0 set 12 0 8 minecraft:stone
+at 0 set 12 0 9 minecraft:stone
+at 0 set 12 0 10 minecraft:stone
+at 0 set 12 0 11 minecraft:stone
+at 0 set 12 0 12 minecraft:stone
+at 0 set 12 0 13 minecraft:stone
+at 0 set 12 0 14 minecraft:stone
+at 0 set 12 0 15 minecraft:stone
+at 0 set 12 0 16 minecraft:stone
+at 0 set 12 0 17 minecraft:stone
+at 0 set 12 0 18 minecraft:stone
+at 0 set 12 0 19 minecraft:stone
+at 0 set 12 0 20 minecraft:stone
+at 0 set 12 0 21 minecraft:stone
+at 0 set 12 0 22 minecraft:stone
+at 0 set 12 0 23 minecraft:stone
+at 0 set 12 0 24 minecraft:stone
+at 0 set 12 0 25 minecraft:stone
+at 0 set 12 0 26 minecraft:stone
+at 0 set 12 0 27 minecraft:stone
+at 0 set 12 0 28 minecraft:stone
+at 0 set 12 0 29 minecraft:stone
+at 0 set 12 0 30 minecraft:stone
+at 0 set 12 0 31 minecraft:stone
+at 0 set 13 0 0 minecraft:stone
+at 0 set 13 0 1 minecraft:stone
+at 0 set 13 0 2 minecraft:stone
+at 0 set 13 0 3 minecraft:stone
+at 0 set 13 0 4 minecraft:stone
+at 0 set 13 0 5 minecraft:stone
+at 0 set 13 0 6 minecraft:stone
+at 0 set 13 0 7 minecraft:stone
+at 0 set 13 0 8 minecraft:stone
+at 0 set 13 0 9 minecraft:stone
+at 0 set 13 0 10 minecraft:stone
+at 0 set 13 0 11 minecraft:stone
+at 0 set 13 0 12 minecraft:stone
+at 0 set 13 0 13 minecraft:stone
+at 0 set 13 0 14 minecraft:stone
+at 0 set 13 0 15 minecraft:stone
+at 0 set 13 0 16 minecraft:stone
+at 0 set 13 0 17 minecraft:stone
+at 0 set 13 0 18 minecraft:stone
+at 0 set 13 0 19 minecraft:stone
+at 0 set 13 0 20 minecraft:stone
+at 0 set 13 0 21 minecraft:stone
+at 0 set 13 0 22 minecraft:stone
+at 0 set 13 0 23 minecraft:stone
+at 0 set 13 0 24 minecraft:stone
+at 0 set 13 0 25 minecraft:stone
+at 0 set 13 0 26 minecraft:stone
+at 0 set 13 0 27 minecraft:stone
+at 0 set 13 0 28 minecraft:stone
+at 0 set 13 0 29 minecraft:stone
+at 0 set 13 0 30 minecraft:stone
+at 0 set 13 0 31 minecraft:stone
+at 0 set 14 0 0 minecraft:stone
+at 0 set 14 0 1 minecraft:stone
+at 0 set 14 0 2 minecraft:stone
+at 0 set 14 0 3 minecraft:stone
+at 0 set 14 0 4 minecraft:stone
+at 0 set 14 0 5 minecraft:stone
+at 0 set 14 0 6 minecraft:stone
+at 0 set 14 0 7 minecraft:stone
+at 0 set 14 0 8 minecraft:stone
+at 0 set 14 0 9 minecraft:stone
+at 0 set 14 0 10 minecraft:stone
+at 0 set 14 0 11 minecraft:stone
+at 0 set 14 0 12 minecraft:stone
+at 0 set 14 0 13 minecraft:stone
+at 0 set 14 0 14 minecraft:stone
+at 0 set 14 0 15 minecraft:stone
+at 0 set 14 0 16 minecraft:stone
+at 0 set 14 0 17 minecraft:stone
+at 0 set 14 0 18 minecraft:stone
+at 0 set 14 0 19 minecraft:stone
+at 0 set 14 0 20 minecraft:stone
+at 0 set 14 0 21 minecraft:stone
+at 0 set 14 0 22 minecraft:stone
+at 0 set 14 0 23 minecraft:stone
+at 0 set 14 0 24 minecraft:stone
+at 0 set 14 0 25 minecraft:stone
+at 0 set 14 0 26 minecraft:stone
+at 0 set 14 0 27 minecraft:stone
+at 0 set 14 0 28 minecraft:stone
+at 0 set 14 0 29 minecraft:stone
+at 0 set 14 0 30 minecraft:stone
+at 0 set 14 0 31 minecraft:stone
+at 0 set 15 0 0 minecraft:stone
+at 0 set 15 0 1 minecraft:stone
+at 0 set 15 0 2 minecraft:stone
+at 0 set 15 0 3 minecraft:stone
+at 0 set 15 0 4 minecraft:stone
+at 0 set 15 0 5 minecraft:stone
+at 0 set 15 0 6 minecraft:stone
+at 0 set 15 0 7 minecraft:stone
+at 0 set 15 0 8 minecraft:stone
+at 0 set 15 0 9 minecraft:stone
+at 0 set 15 0 10 minecraft:stone
+at 0 set 15 0 11 minecraft:stone
+at 0 set 15 0 12 minecraft:stone
+at 0 set 15 0 13 minecraft:stone
+at 0 set 15 0 14 minecraft:stone
+at 0 set 15 0 15 minecraft:stone
+at 0 set 15 0 16 minecraft:stone
+at 0 set 15 0 17 minecraft:stone
+at 0 set 15 0 18 minecraft:stone
+at 0 set 15 0 19 minecraft:stone
+at 0 set 15 0 20 minecraft:stone
+at 0 set 15 0 21 minecraft:stone
+at 0 set 15 0 22 minecraft:stone
+at 0 set 15 0 23 minecraft:stone
+at 0 set 15 0 24 minecraft:stone
+at 0 set 15 0 25 minecraft:stone
+at 0 set 15 0 26 minecraft:stone
+at 0 set 15 0 27 minecraft:stone
+at 0 set 15 0 28 minecraft:stone
+at 0 set 15 0 29 minecraft:stone
+at 0 set 15 0 30 minecraft:stone
+at 0 set 15 0 31 minecraft:stone
+at 0 set 16 0 0 minecraft:stone
+at 0 set 16 0 1 minecraft:stone
+at 0 set 16 0 2 minecraft:stone
+at 0 set 16 0 3 minecraft:stone
+at 0 set 16 0 4 minecraft:stone
+at 0 set 16 0 5 minecraft:stone
+at 0 set 16 0 6 minecraft:stone
+at 0 set 16 0 7 minecraft:stone
+at 0 set 16 0 8 minecraft:stone
+at 0 set 16 0 9 minecraft:stone
+at 0 set 16 0 10 minecraft:stone
+at 0 set 16 0 11 minecraft:stone
+at 0 set 16 0 12 minecraft:stone
+at 0 set 16 0 13 minecraft:stone
+at 0 set 16 0 14 minecraft:stone
+at 0 set 16 0 15 minecraft:stone
+at 0 set 16 0 16 minecraft:stone
+at 0 set 16 0 17 minecraft:stone
+at 0 set 16 0 18 minecraft:stone
+at 0 set 16 0 19 minecraft:stone
+at 0 set 16 0 20 minecraft:stone
+at 0 set 16 0 21 minecraft:stone
+at 0 set 16 0 22 minecraft:stone
+at 0 set 16 0 23 minecraft:stone
+at 0 set 16 0 24 minecraft:stone
+at 0 set 16 0 25 minecraft:stone
+at 0 set 16 0 26 minecraft:stone
+at 0 set 16 0 27 minecraft:stone
+at 0 set 16 0 28 minecraft:stone
+at 0 set 16 0 29 minecraft:stone
+at 0 set 16 0 30 minecraft:stone
+at 0 set 16 0 31 minecraft:stone
+at 0 set 17 0 0 minecraft:stone
+at 0 set 17 0 1 minecraft:stone
+at 0 set 17 0 2 minecraft:stone
+at 0 set 17 0 3 minecraft:stone
+at 0 set 17 0 4 minecraft:stone
+at 0 set 17 0 5 minecraft:stone
+at 0 set 17 0 6 minecraft:stone
+at 0 set 17 0 7 minecraft:stone
+at 0 set 17 0 8 minecraft:stone
+at 0 set 17 0 9 minecraft:stone
+at 0 set 17 0 10 minecraft:stone
+at 0 set 17 0 11 minecraft:stone
+at 0 set 17 0 12 minecraft:stone
+at 0 set 17 0 13 minecraft:stone
+at 0 set 17 0 14 minecraft:stone
+at 0 set 17 0 15 minecraft:stone
+at 0 set 17 0 16 minecraft:stone
+at 0 set 17 0 17 minecraft:stone
+at 0 set 17 0 18 minecraft:stone
+at 0 set 17 0 19 minecraft:stone
+at 0 set 17 0 20 minecraft:stone
+at 0 set 17 0 21 minecraft:stone
+at 0 set 17 0 22 minecraft:stone
+at 0 set 17 0 23 minecraft:stone
+at 0 set 17 0 24 minecraft:stone
+at 0 set 17 0 25 minecraft:stone
+at 0 set 17 0 26 minecraft:stone
+at 0 set 17 0 27 minecraft:stone
+at 0 set 17 0 28 minecraft:stone
+at 0 set 17 0 29 minecraft:stone
+at 0 set 17 0 30 minecraft:stone
+at 0 set 17 0 31 minecraft:stone
+at 0 set 18 0 0 minecraft:stone
+at 0 set 18 0 1 minecraft:stone
+at 0 set 18 0 2 minecraft:stone
+at 0 set 18 0 3 minecraft:stone
+at 0 set 18 0 4 minecraft:stone
+at 0 set 18 0 5 minecraft:stone
+at 0 set 18 0 6 minecraft:stone
+at 0 set 18 0 7 minecraft:stone
+at 0 set 18 0 8 minecraft:stone
+at 0 set 18 0 9 minecraft:stone
+at 0 set 18 0 10 minecraft:stone
+at 0 set 18 0 11 minecraft:stone
+at 0 set 18 0 12 minecraft:stone
+at 0 set 18 0 13 minecraft:stone
+at 0 set 18 0 14 minecraft:stone
+at 0 set 18 0 15 minecraft:stone
+at 0 set 18 0 16 minecraft:stone
+at 0 set 18 0 17 minecraft:stone
+at 0 set 18 0 18 minecraft:stone
+at 0 set 18 0 19 minecraft:stone
+at 0 set 18 0 20 minecraft:stone
+at 0 set 18 0 21 minecraft:stone
+at 0 set 18 0 22 minecraft:stone
+at 0 set 18 0 23 minecraft:stone
+at 0 set 18 0 24 minecraft:stone
+at 0 set 18 0 25 minecraft:stone
+at 0 set 18 0 26 minecraft:stone
+at 0 set 18 0 27 minecraft:stone
+at 0 set 18 0 28 minecraft:stone
+at 0 set 18 0 29 minecraft:stone
+at 0 set 18 0 30 minecraft:stone
+at 0 set 18 0 31 minecraft:stone
+at 0 set 19 0 0 minecraft:stone
+at 0 set 19 0 1 minecraft:stone
+at 0 set 19 0 2 minecraft:stone
+at 0 set 19 0 3 minecraft:stone
+at 0 set 19 0 4 minecraft:stone
+at 0 set 19 0 5 minecraft:stone
+at 0 set 19 0 6 minecraft:stone
+at 0 set 19 0 7 minecraft:stone
+at 0 set 19 0 8 minecraft:stone
+at 0 set 19 0 9 minecraft:stone
+at 0 set 19 0 10 minecraft:stone
+at 0 set 19 0 11 minecraft:stone
+at 0 set 19 0 12 minecraft:stone
+at 0 set 19 0 13 minecraft:stone
+at 0 set 19 0 14 minecraft:stone
+at 0 set 19 0 15 minecraft:stone
+at 0 set 19 0 16 minecraft:stone
+at 0 set 19 0 17 minecraft:stone
+at 0 set 19 0 18 minecraft:stone
+at 0 set 19 0 19 minecraft:stone
+at 0 set 19 0 20 minecraft:stone
+at 0 set 19 0 21 minecraft:stone
+at 0 set 19 0 22 minecraft:stone
+at 0 set 19 0 23 minecraft:stone
+at 0 set 19 0 24 minecraft:stone
+at 0 set 19 0 25 minecraft:stone
+at 0 set 19 0 26 minecraft:stone
+at 0 set 19 0 27 minecraft:stone
+at 0 set 19 0 28 minecraft:stone
+at 0 set 19 0 29 minecraft:stone
+at 0 set 19 0 30 minecraft:stone
+at 0 set 19 0 31 minecraft:stone
+at 0 set 20 0 0 minecraft:stone
+at 0 set 20 0 1 minecraft:stone
+at 0 set 20 0 2 minecraft:stone
+at 0 set 20 0 3 minecraft:stone
+at 0 set 20 0 4 minecraft:stone
+at 0 set 20 0 5 minecraft:stone
+at 0 set 20 0 6 minecraft:stone
+at 0 set 20 0 7 minecraft:stone
+at 0 set 20 0 8 minecraft:stone
+at 0 set 20 0 9 minecraft:stone
+at 0 set 20 0 10 minecraft:stone
+at 0 set 20 0 11 minecraft:stone
+at 0 set 20 0 12 minecraft:stone
+at 0 set 20 0 13 minecraft:stone
+at 0 set 20 0 14 minecraft:stone
+at 0 set 20 0 15 minecraft:stone
+at 0 set 20 0 16 minecraft:stone
+at 0 set 20 0 17 minecraft:stone
+at 0 set 20 0 18 minecraft:stone
+at 0 set 20 0 19 minecraft:stone
+at 0 set 20 0 20 minecraft:stone
+at 0 set 20 0 21 minecraft:stone
+at 0 set 20 0 22 minecraft:stone
+at 0 set 20 0 23 minecraft:stone
+at 0 set 20 0 24 minecraft:stone
+at 0 set 20 0 25 minecraft:stone
+at 0 set 20 0 26 minecraft:stone
+at 0 set 20 0 27 minecraft:stone
+at 0 set 20 0 28 minecraft:stone
+at 0 set 20 0 29 minecraft:stone
+at 0 set 20 0 30 minecraft:stone
+at 0 set 20 0 31 minecraft:stone
+at 0 set 21 0 0 minecraft:stone
+at 0 set 21 0 1 minecraft:stone
+at 0 set 21 0 2 minecraft:stone
+at 0 set 21 0 3 minecraft:stone
+at 0 set 21 0 4 minecraft:stone
+at 0 set 21 0 5 minecraft:stone
+at 0 set 21 0 6 minecraft:stone
+at 0 set 21 0 7 minecraft:stone
+at 0 set 21 0 8 minecraft:stone
+at 0 set 21 0 9 minecraft:stone
+at 0 set 21 0 10 minecraft:stone
+at 0 set 21 0 11 minecraft:stone
+at 0 set 21 0 12 minecraft:stone
+at 0 set 21 0 13 minecraft:stone
+at 0 set 21 0 14 minecraft:stone
+at 0 set 21 0 15 minecraft:stone
+at 0 set 21 0 16 minecraft:stone
+at 0 set 21 0 17 minecraft:stone
+at 0 set 21 0 18 minecraft:stone
+at 0 set 21 0 19 minecraft:stone
+at 0 set 21 0 20 minecraft:stone
+at 0 set 21 0 21 minecraft:stone
+at 0 set 21 0 22 minecraft:stone
+at 0 set 21 0 23 minecraft:stone
+at 0 set 21 0 24 minecraft:stone
+at 0 set 21 0 25 minecraft:stone
+at 0 set 21 0 26 minecraft:stone
+at 0 set 21 0 27 minecraft:stone
+at 0 set 21 0 28 minecraft:stone
+at 0 set 21 0 29 minecraft:stone
+at 0 set 21 0 30 minecraft:stone
+at 0 set 21 0 31 minecraft:stone
+at 0 set 22 0 0 minecraft:stone
+at 0 set 22 0 1 minecraft:stone
+at 0 set 22 0 2 minecraft:stone
+at 0 set 22 0 3 minecraft:stone
+at 0 set 22 0 4 minecraft:stone
+at 0 set 22 0 5 minecraft:stone
+at 0 set 22 0 6 minecraft:stone
+at 0 set 22 0 7 minecraft:stone
+at 0 set 22 0 8 minecraft:stone
+at 0 set 22 0 9 minecraft:stone
+at 0 set 22 0 10 minecraft:stone
+at 0 set 22 0 11 minecraft:stone
+at 0 set 22 0 12 minecraft:stone
+at 0 set 22 0 13 minecraft:stone
+at 0 set 22 0 14 minecraft:stone
+at 0 set 22 0 15 minecraft:stone
+at 0 set 22 0 16 minecraft:stone
+at 0 set 22 0 17 minecraft:stone
+at 0 set 22 0 18 minecraft:stone
+at 0 set 22 0 19 minecraft:stone
+at 0 set 22 0 20 minecraft:stone
+at 0 set 22 0 21 minecraft:stone
+at 0 set 22 0 22 minecraft:stone
+at 0 set 22 0 23 minecraft:stone
+at 0 set 22 0 24 minecraft:stone
+at 0 set 22 0 25 minecraft:stone
+at 0 set 22 0 26 minecraft:stone
+at 0 set 22 0 27 minecraft:stone
+at 0 set 22 0 28 minecraft:stone
+at 0 set 22 0 29 minecraft:stone
+at 0 set 22 0 30 minecraft:stone
+at 0 set 22 0 31 minecraft:stone
+at 0 set 23 0 0 minecraft:stone
+at 0 set 23 0 1 minecraft:stone
+at 0 set 23 0 2 minecraft:stone
+at 0 set 23 0 3 minecraft:stone
+at 0 set 23 0 4 minecraft:stone
+at 0 set 23 0 5 minecraft:stone
+at 0 set 23 0 6 minecraft:stone
+at 0 set 23 0 7 minecraft:stone
+at 0 set 23 0 8 minecraft:stone
+at 0 set 23 0 9 minecraft:stone
+at 0 set 23 0 10 minecraft:stone
+at 0 set 23 0 11 minecraft:stone
+at 0 set 23 0 12 minecraft:stone
+at 0 set 23 0 13 minecraft:stone
+at 0 set 23 0 14 minecraft:stone
+at 0 set 23 0 15 minecraft:stone
+at 0 set 23 0 16 minecraft:stone
+at 0 set 23 0 17 minecraft:stone
+at 0 set 23 0 18 minecraft:stone
+at 0 set 23 0 19 minecraft:stone
+at 0 set 23 0 20 minecraft:stone
+at 0 set 23 0 21 minecraft:stone
+at 0 set 23 0 22 minecraft:stone
+at 0 set 23 0 23 minecraft:stone
+at 0 set 23 0 24 minecraft:stone
+at 0 set 23 0 25 minecraft:stone
+at 0 set 23 0 26 minecraft:stone
+at 0 set 23 0 27 minecraft:stone
+at 0 set 23 0 28 minecraft:stone
+at 0 set 23 0 29 minecraft:stone
+at 0 set 23 0 30 minecraft:stone
+at 0 set 23 0 31 minecraft:stone
+at 0 set 24 0 0 minecraft:stone
+at 0 set 24 0 1 minecraft:stone
+at 0 set 24 0 2 minecraft:stone
+at 0 set 24 0 3 minecraft:stone
+at 0 set 24 0 4 minecraft:stone
+at 0 set 24 0 5 minecraft:stone
+at 0 set 24 0 6 minecraft:stone
+at 0 set 24 0 7 minecraft:stone
+at 0 set 24 0 8 minecraft:stone
+at 0 set 24 0 9 minecraft:stone
+at 0 set 24 0 10 minecraft:stone
+at 0 set 24 0 11 minecraft:stone
+at 0 set 24 0 12 minecraft:stone
+at 0 set 24 0 13 minecraft:stone
+at 0 set 24 0 14 minecraft:stone
+at 0 set 24 0 15 minecraft:stone
+at 0 set 24 0 16 minecraft:stone
+at 0 set 24 0 17 minecraft:stone
+at 0 set 24 0 18 minecraft:stone
+at 0 set 24 0 19 minecraft:stone
+at 0 set 24 0 20 minecraft:stone
+at 0 set 24 0 21 minecraft:stone
+at 0 set 24 0 22 minecraft:stone
+at 0 set 24 0 23 minecraft:stone
+at 0 set 24 0 24 minecraft:stone
+at 0 set 24 0 25 minecraft:stone
+at 0 set 24 0 26 minecraft:stone
+at 0 set 24 0 27 minecraft:stone
+at 0 set 24 0 28 minecraft:stone
+at 0 set 24 0 29 minecraft:stone
+at 0 set 24 0 30 minecraft:stone
+at 0 set 24 0 31 minecraft:stone
+at 0 set 25 0 0 minecraft:stone
+at 0 set 25 0 1 minecraft:stone
+at 0 set 25 0 2 minecraft:stone
+at 0 set 25 0 3 minecraft:stone
+at 0 set 25 0 4 minecraft:stone
+at 0 set 25 0 5 minecraft:stone
+at 0 set 25 0 6 minecraft:stone
+at 0 set 25 0 7 minecraft:stone
+at 0 set 25 0 8 minecraft:stone
+at 0 set 25 0 9 minecraft:stone
+at 0 set 25 0 10 minecraft:stone
+at 0 set 25 0 11 minecraft:stone
+at 0 set 25 0 12 minecraft:stone
+at 0 set 25 0 13 minecraft:stone
+at 0 set 25 0 14 minecraft:stone
+at 0 set 25 0 15 minecraft:stone
+at 0 set 25 0 16 minecraft:stone
+at 0 set 25 0 17 minecraft:stone
+at 0 set 25 0 18 minecraft:stone
+at 0 set 25 0 19 minecraft:stone
+at 0 set 25 0 20 minecraft:stone
+at 0 set 25 0 21 minecraft:stone
+at 0 set 25 0 22 minecraft:stone
+at 0 set 25 0 23 minecraft:stone
+at 0 set 25 0 24 minecraft:stone
+at 0 set 25 0 25 minecraft:stone
+at 0 set 25 0 26 minecraft:stone
+at 0 set 25 0 27 minecraft:stone
+at 0 set 25 0 28 minecraft:stone
+at 0 set 25 0 29 minecraft:stone
+at 0 set 25 0 30 minecraft:stone
+at 0 set 25 0 31 minecraft:stone
+at 0 set 26 0 0 minecraft:stone
+at 0 set 26 0 1 minecraft:stone
+at 0 set 26 0 2 minecraft:stone
+at 0 set 26 0 3 minecraft:stone
+at 0 set 26 0 4 minecraft:stone
+at 0 set 26 0 5 minecraft:stone
+at 0 set 26 0 6 minecraft:stone
+at 0 set 26 0 7 minecraft:stone
+at 0 set 26 0 8 minecraft:stone
+at 0 set 26 0 9 minecraft:stone
+at 0 set 26 0 10 minecraft:stone
+at 0 set 26 0 11 minecraft:stone
+at 0 set 26 0 12 minecraft:stone
+at 0 set 26 0 13 minecraft:stone
+at 0 set 26 0 14 minecraft:stone
+at 0 set 26 0 15 minecraft:stone
+at 0 set 26 0 16 minecraft:stone
+at 0 set 26 0 17 minecraft:stone
+at 0 set 26 0 18 minecraft:stone
+at 0 set 26 0 19 minecraft:stone
+at 0 set 26 0 20 minecraft:stone
+at 0 set 26 0 21 minecraft:stone
+at 0 set 26 0 22 minecraft:stone
+at 0 set 26 0 23 minecraft:stone
+at 0 set 26 0 24 minecraft:stone
+at 0 set 26 0 25 minecraft:stone
+at 0 set 26 0 26 minecraft:stone
+at 0 set 26 0 27 minecraft:stone
+at 0 set 26 0 28 minecraft:stone
+at 0 set 26 0 29 minecraft:stone
+at 0 set 26 0 30 minecraft:stone
+at 0 set 26 0 31 minecraft:stone
+at 0 set 27 0 0 minecraft:stone
+at 0 set 27 0 1 minecraft:stone
+at 0 set 27 0 2 minecraft:stone
+at 0 set 27 0 3 minecraft:stone
+at 0 set 27 0 4 minecraft:stone
+at 0 set 27 0 5 minecraft:stone
+at 0 set 27 0 6 minecraft:stone
+at 0 set 27 0 7 minecraft:stone
+at 0 set 27 0 8 minecraft:stone
+at 0 set 27 0 9 minecraft:stone
+at 0 set 27 0 10 minecraft:stone
+at 0 set 27 0 11 minecraft:stone
+at 0 set 27 0 12 minecraft:stone
+at 0 set 27 0 13 minecraft:stone
+at 0 set 27 0 14 minecraft:stone
+at 0 set 27 0 15 minecraft:stone
+at 0 set 27 0 16 minecraft:stone
+at 0 set 27 0 17 minecraft:stone
+at 0 set 27 0 18 minecraft:stone
+at 0 set 27 0 19 minecraft:stone
+at 0 set 27 0 20 minecraft:stone
+at 0 set 27 0 21 minecraft:stone
+at 0 set 27 0 22 minecraft:stone
+at 0 set 27 0 23 minecraft:stone
+at 0 set 27 0 24 minecraft:stone
+at 0 set 27 0 25 minecraft:stone
+at 0 set 27 0 26 minecraft:stone
+at 0 set 27 0 27 minecraft:stone
+at 0 set 27 0 28 minecraft:stone
+at 0 set 27 0 29 minecraft:stone
+at 0 set 27 0 30 minecraft:stone
+at 0 set 27 0 31 minecraft:stone
+at 0 set 28 0 0 minecraft:stone
+at 0 set 28 0 1 minecraft:stone
+at 0 set 28 0 2 minecraft:stone
+at 0 set 28 0 3 minecraft:stone
+at 0 set 28 0 4 minecraft:stone
+at 0 set 28 0 5 minecraft:stone
+at 0 set 28 0 6 minecraft:stone
+at 0 set 28 0 7 minecraft:stone
+at 0 set 28 0 8 minecraft:stone
+at 0 set 28 0 9 minecraft:stone
+at 0 set 28 0 10 minecraft:stone
+at 0 set 28 0 11 minecraft:stone
+at 0 set 28 0 12 minecraft:stone
+at 0 set 28 0 13 minecraft:stone
+at 0 set 28 0 14 minecraft:stone
+at 0 set 28 0 15 minecraft:stone
+at 0 set 28 0 16 minecraft:stone
+at 0 set 28 0 17 minecraft:stone
+at 0 set 28 0 18 minecraft:stone
+at 0 set 28 0 19 minecraft:stone
+at 0 set 28 0 20 minecraft:stone
+at 0 set 28 0 21 minecraft:stone
+at 0 set 28 0 22 minecraft:stone
+at 0 set 28 0 23 minecraft:stone
+at 0 set 28 0 24 minecraft:stone
+at 0 set 28 0 25 minecraft:stone
+at 0 set 28 0 26 minecraft:stone
+at 0 set 28 0 27 minecraft:stone
+at 0 set 28 0 28 minecraft:stone
+at 0 set 28 0 29 minecraft:stone
+at 0 set 28 0 30 minecraft:stone
+at 0 set 28 0 31 minecraft:stone
+at 0 set 29 0 0 minecraft:stone
+at 0 set 29 0 1 minecraft:stone
+at 0 set 29 0 2 minecraft:stone
+at 0 set 29 0 3 minecraft:stone
+at 0 set 29 0 4 minecraft:stone
+at 0 set 29 0 5 minecraft:stone
+at 0 set 29 0 6 minecraft:stone
+at 0 set 29 0 7 minecraft:stone
+at 0 set 29 0 8 minecraft:stone
+at 0 set 29 0 9 minecraft:stone
+at 0 set 29 0 10 minecraft:stone
+at 0 set 29 0 11 minecraft:stone
+at 0 set 29 0 12 minecraft:stone
+at 0 set 29 0 13 minecraft:stone
+at 0 set 29 0 14 minecraft:stone
+at 0 set 29 0 15 minecraft:stone
+at 0 set 29 0 16 minecraft:stone
+at 0 set 29 0 17 minecraft:stone
+at 0 set 29 0 18 minecraft:stone
+at 0 set 29 0 19 minecraft:stone
+at 0 set 29 0 20 minecraft:stone
+at 0 set 29 0 21 minecraft:stone
+at 0 set 29 0 22 minecraft:stone
+at 0 set 29 0 23 minecraft:stone
+at 0 set 29 0 24 minecraft:stone
+at 0 set 29 0 25 minecraft:stone
+at 0 set 29 0 26 minecraft:stone
+at 0 set 29 0 27 minecraft:stone
+at 0 set 29 0 28 minecraft:stone
+at 0 set 29 0 29 minecraft:stone
+at 0 set 29 0 30 minecraft:stone
+at 0 set 29 0 31 minecraft:stone
+at 0 set 30 0 0 minecraft:stone
+at 0 set 30 0 1 minecraft:stone
+at 0 set 30 0 2 minecraft:stone
+at 0 set 30 0 3 minecraft:stone
+at 0 set 30 0 4 minecraft:stone
+at 0 set 30 0 5 minecraft:stone
+at 0 set 30 0 6 minecraft:stone
+at 0 set 30 0 7 minecraft:stone
+at 0 set 30 0 8 minecraft:stone
+at 0 set 30 0 9 minecraft:stone
+at 0 set 30 0 10 minecraft:stone
+at 0 set 30 0 11 minecraft:stone
+at 0 set 30 0 12 minecraft:stone
+at 0 set 30 0 13 minecraft:stone
+at 0 set 30 0 14 minecraft:stone
+at 0 set 30 0 15 minecraft:stone
+at 0 set 30 0 16 minecraft:stone
+at 0 set 30 0 17 minecraft:stone
+at 0 set 30 0 18 minecraft:stone
+at 0 set 30 0 19 minecraft:stone
+at 0 set 30 0 20 minecraft:stone
+at 0 set 30 0 21 minecraft:stone
+at 0 set 30 0 22 minecraft:stone
+at 0 set 30 0 23 minecraft:stone
+at 0 set 30 0 24 minecraft:stone
+at 0 set 30 0 25 minecraft:stone
+at 0 set 30 0 26 minecraft:stone
+at 0 set 30 0 27 minecraft:stone
+at 0 set 30 0 28 minecraft:stone
+at 0 set 30 0 29 minecraft:stone
+at 0 set 30 0 30 minecraft:stone
+at 0 set 30 0 31 minecraft:stone
+at 0 set 31 0 0 minecraft:stone
+at 0 set 31 0 1 minecraft:stone
+at 0 set 31 0 2 minecraft:stone
+at 0 set 31 0 3 minecraft:stone
+at 0 set 31 0 4 minecraft:stone
+at 0 set 31 0 5 minecraft:stone
+at 0 set 31 0 6 minecraft:stone
+at 0 set 31 0 7 minecraft:stone
+at 0 set 31 0 8 minecraft:stone
+at 0 set 31 0 9 minecraft:stone
+at 0 set 31 0 10 minecraft:stone
+at 0 set 31 0 11 minecraft:stone
+at 0 set 31 0 12 minecraft:stone
+at 0 set 31 0 13 minecraft:stone
+at 0 set 31 0 14 minecraft:stone
+at 0 set 31 0 15 minecraft:stone
+at 0 set 31 0 16 minecraft:stone
+at 0 set 31 0 17 minecraft:stone
+at 0 set 31 0 18 minecraft:stone
+at 0 set 31 0 19 minecraft:stone
+at 0 set 31 0 20 minecraft:stone
+at 0 set 31 0 21 minecraft:stone
+at 0 set 31 0 22 minecraft:stone
+at 0 set 31 0 23 minecraft:stone
+at 0 set 31 0 24 minecraft:stone
+at 0 set 31 0 25 minecraft:stone
+at 0 set 31 0 26 minecraft:stone
+at 0 set 31 0 27 minecraft:stone
+at 0 set 31 0 28 minecraft:stone
+at 0 set 31 0 29 minecraft:stone
+at 0 set 31 0 30 minecraft:stone
+at 0 set 31 0 31 minecraft:stone
+at 0 set 3 1 3 minecraft:copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+at 0 set 3 2 3 minecraft:copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+at 0 set 7 1 3 minecraft:copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+at 0 set 3 1 7 minecraft:copper_grate[waterlogged=false]
+at 0 set 7 1 7 minecraft:copper_bulb[lit=true,powered=false]
+at 0 set 3 1 11 minecraft:copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+at 0 set 3 2 11 minecraft:copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+at 0 set 7 1 11 minecraft:copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+at 0 set 3 1 15 minecraft:copper_grate[waterlogged=false]
+at 0 set 7 1 15 minecraft:copper_bulb[lit=true,powered=false]
+at 0 set 3 1 19 minecraft:copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+at 0 set 3 2 19 minecraft:copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+at 0 set 7 1 19 minecraft:copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+at 0 set 3 1 23 minecraft:copper_grate[waterlogged=false]
+at 0 set 7 1 23 minecraft:copper_bulb[lit=true,powered=false]
+at 0 set 3 1 27 minecraft:copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+at 0 set 3 2 27 minecraft:copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+at 0 set 7 1 27 minecraft:copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+at 0 set 3 1 31 minecraft:copper_grate[waterlogged=false]
+at 0 set 7 1 31 minecraft:copper_bulb[lit=true,powered=false]
+at 0 set 13 1 3 minecraft:exposed_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+at 0 set 13 2 3 minecraft:exposed_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+at 0 set 17 1 3 minecraft:exposed_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+at 0 set 13 1 7 minecraft:exposed_copper_grate[waterlogged=false]
+at 0 set 17 1 7 minecraft:exposed_copper_bulb[lit=true,powered=false]
+at 0 set 13 1 11 minecraft:exposed_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+at 0 set 13 2 11 minecraft:exposed_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+at 0 set 17 1 11 minecraft:exposed_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+at 0 set 13 1 15 minecraft:exposed_copper_grate[waterlogged=false]
+at 0 set 17 1 15 minecraft:exposed_copper_bulb[lit=true,powered=false]
+at 0 set 13 1 19 minecraft:exposed_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+at 0 set 13 2 19 minecraft:exposed_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+at 0 set 17 1 19 minecraft:exposed_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+at 0 set 13 1 23 minecraft:exposed_copper_grate[waterlogged=false]
+at 0 set 17 1 23 minecraft:exposed_copper_bulb[lit=true,powered=false]
+at 0 set 13 1 27 minecraft:exposed_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+at 0 set 13 2 27 minecraft:exposed_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+at 0 set 17 1 27 minecraft:exposed_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+at 0 set 13 1 31 minecraft:exposed_copper_grate[waterlogged=false]
+at 0 set 17 1 31 minecraft:exposed_copper_bulb[lit=true,powered=false]
+at 0 set 23 1 3 minecraft:weathered_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+at 0 set 23 2 3 minecraft:weathered_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+at 0 set 27 1 3 minecraft:weathered_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+at 0 set 23 1 7 minecraft:weathered_copper_grate[waterlogged=false]
+at 0 set 27 1 7 minecraft:weathered_copper_bulb[lit=true,powered=false]
+at 0 set 23 1 11 minecraft:weathered_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+at 0 set 23 2 11 minecraft:weathered_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+at 0 set 27 1 11 minecraft:weathered_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+at 0 set 23 1 15 minecraft:weathered_copper_grate[waterlogged=false]
+at 0 set 27 1 15 minecraft:weathered_copper_bulb[lit=true,powered=false]
+at 0 set 23 1 19 minecraft:weathered_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+at 0 set 23 2 19 minecraft:weathered_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+at 0 set 27 1 19 minecraft:weathered_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+at 0 set 23 1 23 minecraft:weathered_copper_grate[waterlogged=false]
+at 0 set 27 1 23 minecraft:weathered_copper_bulb[lit=true,powered=false]
+at 0 set 23 1 27 minecraft:weathered_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+at 0 set 23 2 27 minecraft:weathered_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+at 0 set 27 1 27 minecraft:weathered_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+at 0 set 23 1 31 minecraft:weathered_copper_grate[waterlogged=false]
+at 0 set 27 1 31 minecraft:weathered_copper_bulb[lit=true,powered=false]
+draws 0 random_ticks level 19222
+
+draws 1 random_ticks level 19217
+
+draws 2 random_ticks level 19213
+
+draws 3 random_ticks level 19220
+
+draws 4 random_ticks level 19216
+
+draws 5 random_ticks level 19213
+
+draws 6 random_ticks level 19213
+
+draws 7 random_ticks level 19217
+
+draws 8 random_ticks level 19210
+
+draws 9 random_ticks level 19211
+
+draws 10 random_ticks level 19210
+
+draws 11 random_ticks level 19220
+
+draws 12 random_ticks level 19215
+
+draws 13 random_ticks level 19217
+
+draws 14 random_ticks level 19217
+
+draws 15 random_ticks level 19218
+
+draws 16 random_ticks level 19214
+
+change 17 random_ticks 17 1 31 minecraft:exposed_copper_bulb[lit=true,powered=false] minecraft:weathered_copper_bulb[lit=true,powered=false]
+draws 17 random_ticks level 19213
+
+draws 18 random_ticks level 19215
+
+draws 19 random_ticks level 19208
+
+draws 20 random_ticks level 19213
+
+change 21 random_ticks 13 1 15 minecraft:exposed_copper_grate[waterlogged=false] minecraft:weathered_copper_grate[waterlogged=false]
+draws 21 random_ticks level 19219
+
+draws 22 random_ticks level 19215
+
+draws 23 random_ticks level 19221
+
+draws 24 random_ticks level 19216
+
+draws 25 random_ticks level 19220
+
+draws 26 random_ticks level 19216
+
+draws 27 random_ticks level 19215
+
+draws 28 random_ticks level 19211
+
+draws 29 random_ticks level 19215
+
+draws 30 random_ticks level 19215
+
+draws 31 random_ticks level 19217
+
+draws 32 random_ticks level 19212
+
+draws 33 random_ticks level 19220
+
+draws 34 random_ticks level 19215
+
+draws 35 random_ticks level 19224
+
+draws 36 random_ticks level 19217
+
+draws 37 random_ticks level 19216
+
+draws 38 random_ticks level 19218
+
+draws 39 random_ticks level 19211
+
+draws 40 random_ticks level 19214
+
+draws 41 random_ticks level 19215
+
+draws 42 random_ticks level 19219
+
+draws 43 random_ticks level 19210
+
+draws 44 random_ticks level 19218
+
+draws 45 random_ticks level 19215
+
+draws 46 random_ticks level 19220
+
+draws 47 random_ticks level 19214
+
+draws 48 random_ticks level 19211
+
+change 49 random_ticks 23 1 19 minecraft:weathered_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false] minecraft:oxidized_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+change 49 random_ticks 23 2 19 minecraft:weathered_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false] minecraft:oxidized_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+draws 49 random_ticks level 19216
+
+draws 50 random_ticks level 19214
+
+draws 51 random_ticks level 19211
+
+draws 52 random_ticks level 19216
+
+draws 53 random_ticks level 19213
+
+draws 54 random_ticks level 19216
+
+draws 55 random_ticks level 19220
+
+draws 56 random_ticks level 19222
+
+draws 57 random_ticks level 19220
+
+draws 58 random_ticks level 19215
+
+draws 59 random_ticks level 19214
+
+draws 60 random_ticks level 19214
+
+draws 61 random_ticks level 19213
+
+draws 62 random_ticks level 19212
+
+draws 63 random_ticks level 19211
+
+draws 64 random_ticks level 19215
+
+draws 65 random_ticks level 19216
+
+draws 66 random_ticks level 19219
+
+draws 67 random_ticks level 19216
+
+draws 68 random_ticks level 19213
+
+draws 69 random_ticks level 19211
+
+draws 70 random_ticks level 19213
+
+draws 71 random_ticks level 19208
+
+draws 72 random_ticks level 19212
+
+draws 73 random_ticks level 19215
+
+draws 74 random_ticks level 19217
+
+draws 75 random_ticks level 19211
+
+draws 76 random_ticks level 19214
+
+draws 77 random_ticks level 19223
+
+draws 78 random_ticks level 19216
+
+draws 79 random_ticks level 19222
+
+draws 80 random_ticks level 19209
+
+draws 81 random_ticks level 19216
+
+draws 82 random_ticks level 19217
+
+draws 83 random_ticks level 19216
+
+draws 84 random_ticks level 19207
+
+draws 85 random_ticks level 19209
+
+change 86 random_ticks 7 1 3 minecraft:copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false] minecraft:exposed_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+draws 86 random_ticks level 19213
+
+draws 87 random_ticks level 19207
+
+change 88 random_ticks 3 1 3 minecraft:copper_door[facing=east,half=lower,hinge=left,open=false,powered=false] minecraft:exposed_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+change 88 random_ticks 3 2 3 minecraft:copper_door[facing=east,half=upper,hinge=left,open=false,powered=false] minecraft:exposed_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+draws 88 random_ticks level 19216
+
+draws 89 random_ticks level 19211
+
+draws 90 random_ticks level 19214
+
+draws 91 random_ticks level 19207
+
+draws 92 random_ticks level 19211
+
+draws 93 random_ticks level 19217
+
+draws 94 random_ticks level 19212
+
+draws 95 random_ticks level 19211
+
+draws 96 random_ticks level 19208
+
+draws 97 random_ticks level 19217
+
+draws 98 random_ticks level 19218
+
+draws 99 random_ticks level 19213
+
+draws 100 random_ticks level 19214
+
+draws 101 random_ticks level 19213
+
+draws 102 random_ticks level 19214
+
+draws 103 random_ticks level 19210
+
+draws 104 random_ticks level 19214
+
+change 105 random_ticks 23 1 23 minecraft:weathered_copper_grate[waterlogged=false] minecraft:oxidized_copper_grate[waterlogged=false]
+draws 105 random_ticks level 19215
+
+draws 106 random_ticks level 19212
+
+draws 107 random_ticks level 19216
+
+draws 108 random_ticks level 19217
+
+draws 109 random_ticks level 19215
+
+draws 110 random_ticks level 19222
+
+draws 111 random_ticks level 19220
+
+change 112 random_ticks 13 1 19 minecraft:exposed_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false] minecraft:weathered_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+change 112 random_ticks 13 2 19 minecraft:exposed_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false] minecraft:weathered_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+draws 112 random_ticks level 19213
+
+change 113 random_ticks 17 1 23 minecraft:exposed_copper_bulb[lit=true,powered=false] minecraft:weathered_copper_bulb[lit=true,powered=false]
+draws 113 random_ticks level 19219
+
+draws 114 random_ticks level 19216
+
+draws 115 random_ticks level 19215
+
+draws 116 random_ticks level 19221
+
+draws 117 random_ticks level 19211
+
+draws 118 random_ticks level 19207
+
+draws 119 random_ticks level 19217
+
+draws 120 random_ticks level 19210
+
+draws 121 random_ticks level 19217
+
+draws 122 random_ticks level 19221
+
+draws 123 random_ticks level 19214
+
+draws 124 random_ticks level 19213
+
+draws 125 random_ticks level 19212
+
+draws 126 random_ticks level 19214
+
+draws 127 random_ticks level 19216
+
+draws 128 random_ticks level 19212
+
+draws 129 random_ticks level 19206
+
+draws 130 random_ticks level 19212
+
+draws 131 random_ticks level 19210
+
+draws 132 random_ticks level 19216
+
+draws 133 random_ticks level 19219
+
+draws 134 random_ticks level 19214
+
+draws 135 random_ticks level 19216
+
+draws 136 random_ticks level 19213
+
+draws 137 random_ticks level 19216
+
+draws 138 random_ticks level 19216
+
+draws 139 random_ticks level 19218
+
+draws 140 random_ticks level 19212
+
+draws 141 random_ticks level 19211
+
+draws 142 random_ticks level 19220
+
+draws 143 random_ticks level 19220
+
+draws 144 random_ticks level 19216
+
+draws 145 random_ticks level 19215
+
+draws 146 random_ticks level 19218
+
+draws 147 random_ticks level 19212
+
+draws 148 random_ticks level 19216
+
+draws 149 random_ticks level 19209
+
+draws 150 random_ticks level 19216
+
+draws 151 random_ticks level 19209
+
+draws 152 random_ticks level 19212
+
+draws 153 random_ticks level 19206
+
+change 154 random_ticks 13 1 23 minecraft:exposed_copper_grate[waterlogged=false] minecraft:weathered_copper_grate[waterlogged=false]
+draws 154 random_ticks level 19219
+
+draws 155 random_ticks level 19216
+
+change 156 random_ticks 27 1 7 minecraft:weathered_copper_bulb[lit=true,powered=false] minecraft:oxidized_copper_bulb[lit=true,powered=false]
+draws 156 random_ticks level 19216
+
+draws 157 random_ticks level 19208
+
+draws 158 random_ticks level 19217
+
+draws 159 random_ticks level 19218
+
+change 160 random_ticks 27 1 3 minecraft:weathered_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false] minecraft:oxidized_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+draws 160 random_ticks level 19211
+
+draws 161 random_ticks level 19213
+
+draws 162 random_ticks level 19211
+
+draws 163 random_ticks level 19215
+
+draws 164 random_ticks level 19210
+
+draws 165 random_ticks level 19212
+
+draws 166 random_ticks level 19208
+
+draws 167 random_ticks level 19217
+
+draws 168 random_ticks level 19217
+
+draws 169 random_ticks level 19217
+
+draws 170 random_ticks level 19210
+
+draws 171 random_ticks level 19208
+
+draws 172 random_ticks level 19207
+
+draws 173 random_ticks level 19212
+
+change 174 random_ticks 17 1 27 minecraft:exposed_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false] minecraft:weathered_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+draws 174 random_ticks level 19213
+
+draws 175 random_ticks level 19208
+
+draws 176 random_ticks level 19216
+
+draws 177 random_ticks level 19223
+
+draws 178 random_ticks level 19211
+
+draws 179 random_ticks level 19216
+
+draws 180 random_ticks level 19214
+
+draws 181 random_ticks level 19213
+
+draws 182 random_ticks level 19210
+
+draws 183 random_ticks level 19210
+
+draws 184 random_ticks level 19210
+
+draws 185 random_ticks level 19214
+
+draws 186 random_ticks level 19213
+
+draws 187 random_ticks level 19219
+
+draws 188 random_ticks level 19214
+
+draws 189 random_ticks level 19212
+
+draws 190 random_ticks level 19211
+
+draws 191 random_ticks level 19218
+
+draws 192 random_ticks level 19211
+
+draws 193 random_ticks level 19210
+
+draws 194 random_ticks level 19213
+
+draws 195 random_ticks level 19209
+
+draws 196 random_ticks level 19214
+
+draws 197 random_ticks level 19218
+
+draws 198 random_ticks level 19231
+
+draws 199 random_ticks level 19218
+
+draws 200 random_ticks level 19217
+
+draws 201 random_ticks level 19213
+
+draws 202 random_ticks level 19214
+
+draws 203 random_ticks level 19212
+
+draws 204 random_ticks level 19216
+
+draws 205 random_ticks level 19210
+
+draws 206 random_ticks level 19208
+
+draws 207 random_ticks level 19210
+
+draws 208 random_ticks level 19212
+
+draws 209 random_ticks level 19209
+
+change 210 random_ticks 23 1 15 minecraft:weathered_copper_grate[waterlogged=false] minecraft:oxidized_copper_grate[waterlogged=false]
+draws 210 random_ticks level 19215
+
+draws 211 random_ticks level 19209
+
+draws 212 random_ticks level 19206
+
+change 213 random_ticks 27 1 11 minecraft:weathered_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false] minecraft:oxidized_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+draws 213 random_ticks level 19217
+
+draws 214 random_ticks level 19213
+
+draws 215 random_ticks level 19211
+
+draws 216 random_ticks level 19215
+
+draws 217 random_ticks level 19212
+
+draws 218 random_ticks level 19211
+
+draws 219 random_ticks level 19215
+
+draws 220 random_ticks level 19220
+
+draws 221 random_ticks level 19214
+
+draws 222 random_ticks level 19209
+
+draws 223 random_ticks level 19213
+
+draws 224 random_ticks level 19213
+
+draws 225 random_ticks level 19214
+
+draws 226 random_ticks level 19211
+
+draws 227 random_ticks level 19214
+
+draws 228 random_ticks level 19211
+
+draws 229 random_ticks level 19215
+
+draws 230 random_ticks level 19213
+
+draws 231 random_ticks level 19212
+
+draws 232 random_ticks level 19215
+
+draws 233 random_ticks level 19210
+
+draws 234 random_ticks level 19212
+
+draws 235 random_ticks level 19211
+
+draws 236 random_ticks level 19215
+
+draws 237 random_ticks level 19209
+
+draws 238 random_ticks level 19211
+
+change 239 random_ticks 23 1 11 minecraft:weathered_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false] minecraft:oxidized_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+change 239 random_ticks 23 2 11 minecraft:weathered_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false] minecraft:oxidized_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+draws 239 random_ticks level 19213
+
+draws 240 random_ticks level 19212
+
+draws 241 random_ticks level 19214
+
+draws 242 random_ticks level 19214
+
+draws 243 random_ticks level 19213
+
+draws 244 random_ticks level 19210
+
+draws 245 random_ticks level 19211
+
+draws 246 random_ticks level 19214
+
+change 247 random_ticks 23 1 7 minecraft:weathered_copper_grate[waterlogged=false] minecraft:oxidized_copper_grate[waterlogged=false]
+draws 247 random_ticks level 19217
+
+draws 248 random_ticks level 19215
+
+draws 249 random_ticks level 19212
+
+draws 250 random_ticks level 19214
+
+draws 251 random_ticks level 19213
+
+draws 252 random_ticks level 19209
+
+draws 253 random_ticks level 19209
+
+draws 254 random_ticks level 19216
+
+draws 255 random_ticks level 19218
+
+draws 256 random_ticks level 19206
+
+draws 257 random_ticks level 19213
+
+draws 258 random_ticks level 19216
+
+draws 259 random_ticks level 19213
+
+draws 260 random_ticks level 19215
+
+draws 261 random_ticks level 19220
+
+draws 262 random_ticks level 19209
+
+draws 263 random_ticks level 19208
+
+draws 264 random_ticks level 19213
+
+draws 265 random_ticks level 19218
+
+draws 266 random_ticks level 19213
+
+draws 267 random_ticks level 19212
+
+draws 268 random_ticks level 19214
+
+draws 269 random_ticks level 19217
+
+draws 270 random_ticks level 19212
+
+draws 271 random_ticks level 19208
+
+draws 272 random_ticks level 19210
+
+draws 273 random_ticks level 19219
+
+draws 274 random_ticks level 19210
+
+draws 275 random_ticks level 19212
+
+draws 276 random_ticks level 19209
+
+draws 277 random_ticks level 19212
+
+draws 278 random_ticks level 19209
+
+draws 279 random_ticks level 19216
+
+change 280 random_ticks 17 1 19 minecraft:exposed_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false] minecraft:weathered_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+draws 280 random_ticks level 19215
+
+draws 281 random_ticks level 19214
+
+draws 282 random_ticks level 19214
+
+draws 283 random_ticks level 19206
+
+draws 284 random_ticks level 19215
+
+draws 285 random_ticks level 19208
+
+draws 286 random_ticks level 19214
+
+draws 287 random_ticks level 19211
+
+draws 288 random_ticks level 19210
+
+draws 289 random_ticks level 19209
+
+draws 290 random_ticks level 19216
+
+draws 291 random_ticks level 19214
+
+change 292 random_ticks 27 1 15 minecraft:weathered_copper_bulb[lit=true,powered=false] minecraft:oxidized_copper_bulb[lit=true,powered=false]
+draws 292 random_ticks level 19214
+
+draws 293 random_ticks level 19213
+
+draws 294 random_ticks level 19214
+
+draws 295 random_ticks level 19205
+
+draws 296 random_ticks level 19214
+
+draws 297 random_ticks level 19215
+
+draws 298 random_ticks level 19210
+
+draws 299 random_ticks level 19208
+
+draws 300 random_ticks level 19208
+
+draws 301 random_ticks level 19214
+
+draws 302 random_ticks level 19203
+
+draws 303 random_ticks level 19209
+
+draws 304 random_ticks level 19209
+
+draws 305 random_ticks level 19206
+
+draws 306 random_ticks level 19209
+
+draws 307 random_ticks level 19208
+
+draws 308 random_ticks level 19222
+
+draws 309 random_ticks level 19210
+
+draws 310 random_ticks level 19211
+
+draws 311 random_ticks level 19210
+
+draws 312 random_ticks level 19211
+
+draws 313 random_ticks level 19209
+
+draws 314 random_ticks level 19214
+
+draws 315 random_ticks level 19211
+
+draws 316 random_ticks level 19206
+
+draws 317 random_ticks level 19206
+
+draws 318 random_ticks level 19207
+
+draws 319 random_ticks level 19217
+
+change 320 random_ticks 7 1 7 minecraft:copper_bulb[lit=true,powered=false] minecraft:exposed_copper_bulb[lit=true,powered=false]
+draws 320 random_ticks level 19215
+
+draws 321 random_ticks level 19205
+
+draws 322 random_ticks level 19215
+
+draws 323 random_ticks level 19212
+
+draws 324 random_ticks level 19208
+
+draws 325 random_ticks level 19206
+
+draws 326 random_ticks level 19209
+
+draws 327 random_ticks level 19214
+
+draws 328 random_ticks level 19216
+
+draws 329 random_ticks level 19208
+
+draws 330 random_ticks level 19214
+
+draws 331 random_ticks level 19212
+
+draws 332 random_ticks level 19210
+
+draws 333 random_ticks level 19205
+
+draws 334 random_ticks level 19214
+
+draws 335 random_ticks level 19209
+
+draws 336 random_ticks level 19210
+
+draws 337 random_ticks level 19213
+
+draws 338 random_ticks level 19213
+
+draws 339 random_ticks level 19215
+
+draws 340 random_ticks level 19212
+
+draws 341 random_ticks level 19210
+
+draws 342 random_ticks level 19213
+
+draws 343 random_ticks level 19212
+
+draws 344 random_ticks level 19209
+
+draws 345 random_ticks level 19211
+
+draws 346 random_ticks level 19211
+
+draws 347 random_ticks level 19210
+
+draws 348 random_ticks level 19208
+
+draws 349 random_ticks level 19210
+
+draws 350 random_ticks level 19212
+
+draws 351 random_ticks level 19212
+
+draws 352 random_ticks level 19217
+
+draws 353 random_ticks level 19211
+
+draws 354 random_ticks level 19214
+
+draws 355 random_ticks level 19209
+
+draws 356 random_ticks level 19205
+
+draws 357 random_ticks level 19215
+
+draws 358 random_ticks level 19206
+
+draws 359 random_ticks level 19214
+
+draws 360 random_ticks level 19214
+
+draws 361 random_ticks level 19218
+
+draws 362 random_ticks level 19216
+
+draws 363 random_ticks level 19213
+
+draws 364 random_ticks level 19208
+
+draws 365 random_ticks level 19202
+
+draws 366 random_ticks level 19203
+
+draws 367 random_ticks level 19208
+
+draws 368 random_ticks level 19212
+
+draws 369 random_ticks level 19210
+
+draws 370 random_ticks level 19213
+
+draws 371 random_ticks level 19209
+
+draws 372 random_ticks level 19208
+
+draws 373 random_ticks level 19211
+
+draws 374 random_ticks level 19217
+
+draws 375 random_ticks level 19208
+
+draws 376 random_ticks level 19206
+
+draws 377 random_ticks level 19207
+
+draws 378 random_ticks level 19208
+
+draws 379 random_ticks level 19216
+
+change 380 random_ticks 7 1 3 minecraft:exposed_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false] minecraft:weathered_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]
+draws 380 random_ticks level 19215
+
+draws 381 random_ticks level 19214
+
+draws 382 random_ticks level 19213
+
+draws 383 random_ticks level 19211
+
+draws 384 random_ticks level 19209
+
+change 385 random_ticks 3 1 7 minecraft:copper_grate[waterlogged=false] minecraft:exposed_copper_grate[waterlogged=false]
+draws 385 random_ticks level 19210
+
+draws 386 random_ticks level 19209
+
+draws 387 random_ticks level 19210
+
+draws 388 random_ticks level 19217
+
+draws 389 random_ticks level 19216
+
+draws 390 random_ticks level 19211
+
+draws 391 random_ticks level 19209
+
+draws 392 random_ticks level 19212
+
+draws 393 random_ticks level 19211
+
+draws 394 random_ticks level 19208
+
+draws 395 random_ticks level 19208
+
+draws 396 random_ticks level 19207
+
+draws 397 random_ticks level 19212
+
+draws 398 random_ticks level 19206
+
+draws 399 random_ticks level 19207
+
+change 400 random_ticks 23 1 3 minecraft:weathered_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false] minecraft:oxidized_copper_door[facing=east,half=lower,hinge=left,open=false,powered=false]
+change 400 random_ticks 23 2 3 minecraft:weathered_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false] minecraft:oxidized_copper_door[facing=east,half=upper,hinge=left,open=false,powered=false]
+draws 400 random_ticks level 19213

@@ -3,6 +3,7 @@
 #include "internal.hpp"
 #include "item_wear.hpp"
 #include "player_internal.hpp"
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/contracts/equippable.hpp>
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/glide.hpp>
@@ -127,7 +128,7 @@ void glide_turn(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
     auto next = glide_motion(incoming, p.yaw, p.pitch, living::amplifier(p.living, slow).has_value());
     const physics::ShapeAt shapes = [&](BlockPos cell) -> std::span<const registry::Box> {
         if (!ctx.world().contains_y(cell.y) || !contracts::within_border(cell)) return {};
-        return physics::collision_boxes(ctx.block(cell), ctx.bundle().schema.content_release);
+        return physics::collision_boxes(ctx.block(cell), cell, ctx.bundle());
     };
     const auto clipped = physics::collide(player::body(p.position, 1), next, shapes);
     const bool wall = clipped.x != next.x || clipped.z != next.z;

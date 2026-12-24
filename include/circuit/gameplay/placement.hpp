@@ -98,6 +98,8 @@ struct PlacementBudget {
     std::size_t cells{contracts::StoredPlacement::max_cells};
     std::size_t targets{contracts::StoredPlacement::max_targets};
     std::size_t storage{64}, bytes{CommandStore::max_bytes};
+    // Pair tests and block reads of the searches of spreadplayers.
+    std::size_t search{std::size_t{1} << 22};
 };
 
 [[nodiscard]] PlacementResult apply_stored_placement(RuleContext&, std::uint64_t admission,

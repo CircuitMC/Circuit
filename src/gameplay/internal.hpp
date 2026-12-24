@@ -694,7 +694,8 @@ EntityId spawn_lightning(RuleContext& ctx, contracts::Vec3 position, bool summon
 void run_primed_tnt(RuleContext& ctx, EntityId id, Entity& e);
 
 // Explosions (explosion.cpp): one of `power` centered at `center`.
-void explode(RuleContext& ctx, contracts::Vec3 center, float power);
+// Primed TNT, already removed. `bomb` stands at the center of its blast.
+void explode(RuleContext& ctx, const Entity& bomb, float power);
 void explode_respawn_block(RuleContext& ctx, BlockPos source, bool flooded = false);
 void ignite_blast_cell(RuleContext& ctx, BlockPos pos);
 void crystal_fire(RuleContext&, BlockPos);
@@ -703,7 +704,7 @@ void run_ender_dragon(RuleContext&, EntityId, Entity&);
 contracts::Result<std::function<void()>> plan_end_crystal(RuleContext&, const contracts::PlayerUse&, BlockState);
 // Only for forces, in chunk section order and then by entry order.
 // Excludes stationary animals. Use entities_intersecting for read-only queries.
-std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids);
+std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids, bool animals = false);
 // The same, with the animals the rules before the live ones leave out.
 std::vector<EntityId> all_in_section_order(RuleContext& ctx, std::vector<EntityId> ids);
 
@@ -867,6 +868,8 @@ void tick_cauldron(RuleContext& ctx, BlockPos pos, BlockState s);
 void spawn_falling_block(RuleContext& ctx, BlockPos pos, BlockState s, BlockState replacement = blocks::air());
 // Leaves' distance and decay (leaves.cpp).
 bool is_leaves(BlockState s);
+// Steps from a leaf to a log as its state has them; 0 for a log, 7 for anything else.
+int leaf_distance(BlockState s);
 void leaves_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);
 void tick_leaves(RuleContext& ctx, BlockPos pos, BlockState s);
 void leaves_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
@@ -879,6 +882,11 @@ bool is_bamboo(BlockState s);
 void grow_bamboo_stalk(RuleContext& ctx, BlockPos pos, BlockState s, int height);
 // Bone meal used on the block at `pos`; whether it acted (bone_meal.cpp).
 bool apply_bone_meal(RuleContext& ctx, BlockPos pos);
+// A player's click with bone meal on `face`: the block, or else the water
+// beside a sturdy face.
+bool use_bone_meal(RuleContext& ctx, BlockPos pos, Direction face);
+// A dispenser's bone meal on the block or the water in front of it.
+bool dispense_bone_meal(RuleContext& ctx, BlockPos front);
 // Bamboo's update from above (true when it changed).
 bool bamboo_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);
 void plant_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);

@@ -1,0 +1,414 @@
+circuit-trace 2
+title Saplings and propagules going to their second stage in random ticks
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms random_ticks plants
+area 0 0 0 15 15 15
+ticks 60
+changes ordered
+entities observed
+rng observed
+gamerule randomTickSpeed 100
+
+at 0 set 0 0 0 minecraft:dirt
+at 0 set 0 0 1 minecraft:dirt
+at 0 set 0 0 2 minecraft:dirt
+at 0 set 0 0 3 minecraft:dirt
+at 0 set 0 0 4 minecraft:dirt
+at 0 set 0 0 5 minecraft:dirt
+at 0 set 0 0 6 minecraft:dirt
+at 0 set 0 0 7 minecraft:dirt
+at 0 set 0 0 8 minecraft:dirt
+at 0 set 0 0 9 minecraft:dirt
+at 0 set 0 0 10 minecraft:dirt
+at 0 set 0 0 11 minecraft:dirt
+at 0 set 0 0 12 minecraft:dirt
+at 0 set 0 0 13 minecraft:dirt
+at 0 set 0 0 14 minecraft:dirt
+at 0 set 0 0 15 minecraft:dirt
+at 0 set 1 0 0 minecraft:dirt
+at 0 set 1 0 1 minecraft:dirt
+at 0 set 1 0 2 minecraft:dirt
+at 0 set 1 0 3 minecraft:dirt
+at 0 set 1 0 4 minecraft:dirt
+at 0 set 1 0 5 minecraft:dirt
+at 0 set 1 0 6 minecraft:dirt
+at 0 set 1 0 7 minecraft:dirt
+at 0 set 1 0 8 minecraft:dirt
+at 0 set 1 0 9 minecraft:dirt
+at 0 set 1 0 10 minecraft:dirt
+at 0 set 1 0 11 minecraft:dirt
+at 0 set 1 0 12 minecraft:dirt
+at 0 set 1 0 13 minecraft:dirt
+at 0 set 1 0 14 minecraft:dirt
+at 0 set 1 0 15 minecraft:dirt
+at 0 set 2 0 0 minecraft:dirt
+at 0 set 2 0 1 minecraft:dirt
+at 0 set 2 0 2 minecraft:dirt
+at 0 set 2 0 3 minecraft:dirt
+at 0 set 2 0 4 minecraft:dirt
+at 0 set 2 0 5 minecraft:dirt
+at 0 set 2 0 6 minecraft:dirt
+at 0 set 2 0 7 minecraft:dirt
+at 0 set 2 0 8 minecraft:dirt
+at 0 set 2 0 9 minecraft:dirt
+at 0 set 2 0 10 minecraft:dirt
+at 0 set 2 0 11 minecraft:dirt
+at 0 set 2 0 12 minecraft:dirt
+at 0 set 2 0 13 minecraft:dirt
+at 0 set 2 0 14 minecraft:dirt
+at 0 set 2 0 15 minecraft:dirt
+at 0 set 3 0 0 minecraft:dirt
+at 0 set 3 0 1 minecraft:dirt
+at 0 set 3 0 2 minecraft:dirt
+at 0 set 3 0 3 minecraft:dirt
+at 0 set 3 0 4 minecraft:dirt
+at 0 set 3 0 5 minecraft:dirt
+at 0 set 3 0 6 minecraft:dirt
+at 0 set 3 0 7 minecraft:dirt
+at 0 set 3 0 8 minecraft:dirt
+at 0 set 3 0 9 minecraft:dirt
+at 0 set 3 0 10 minecraft:dirt
+at 0 set 3 0 11 minecraft:dirt
+at 0 set 3 0 12 minecraft:dirt
+at 0 set 3 0 13 minecraft:dirt
+at 0 set 3 0 14 minecraft:dirt
+at 0 set 3 0 15 minecraft:dirt
+at 0 set 4 0 0 minecraft:dirt
+at 0 set 4 0 1 minecraft:dirt
+at 0 set 4 0 2 minecraft:dirt
+at 0 set 4 0 3 minecraft:dirt
+at 0 set 4 0 4 minecraft:dirt
+at 0 set 4 0 5 minecraft:dirt
+at 0 set 4 0 6 minecraft:dirt
+at 0 set 4 0 7 minecraft:dirt
+at 0 set 4 0 8 minecraft:dirt
+at 0 set 4 0 9 minecraft:dirt
+at 0 set 4 0 10 minecraft:dirt
+at 0 set 4 0 11 minecraft:dirt
+at 0 set 4 0 12 minecraft:dirt
+at 0 set 4 0 13 minecraft:dirt
+at 0 set 4 0 14 minecraft:dirt
+at 0 set 4 0 15 minecraft:dirt
+at 0 set 5 0 0 minecraft:dirt
+at 0 set 5 0 1 minecraft:dirt
+at 0 set 5 0 2 minecraft:dirt
+at 0 set 5 0 3 minecraft:dirt
+at 0 set 5 0 4 minecraft:dirt
+at 0 set 5 0 5 minecraft:dirt
+at 0 set 5 0 6 minecraft:dirt
+at 0 set 5 0 7 minecraft:dirt
+at 0 set 5 0 8 minecraft:dirt
+at 0 set 5 0 9 minecraft:dirt
+at 0 set 5 0 10 minecraft:dirt
+at 0 set 5 0 11 minecraft:dirt
+at 0 set 5 0 12 minecraft:dirt
+at 0 set 5 0 13 minecraft:dirt
+at 0 set 5 0 14 minecraft:dirt
+at 0 set 5 0 15 minecraft:dirt
+at 0 set 6 0 0 minecraft:dirt
+at 0 set 6 0 1 minecraft:dirt
+at 0 set 6 0 2 minecraft:dirt
+at 0 set 6 0 3 minecraft:dirt
+at 0 set 6 0 4 minecraft:dirt
+at 0 set 6 0 5 minecraft:dirt
+at 0 set 6 0 6 minecraft:dirt
+at 0 set 6 0 7 minecraft:dirt
+at 0 set 6 0 8 minecraft:dirt
+at 0 set 6 0 9 minecraft:dirt
+at 0 set 6 0 10 minecraft:dirt
+at 0 set 6 0 11 minecraft:dirt
+at 0 set 6 0 12 minecraft:dirt
+at 0 set 6 0 13 minecraft:dirt
+at 0 set 6 0 14 minecraft:dirt
+at 0 set 6 0 15 minecraft:dirt
+at 0 set 7 0 0 minecraft:dirt
+at 0 set 7 0 1 minecraft:dirt
+at 0 set 7 0 2 minecraft:dirt
+at 0 set 7 0 3 minecraft:dirt
+at 0 set 7 0 4 minecraft:dirt
+at 0 set 7 0 5 minecraft:dirt
+at 0 set 7 0 6 minecraft:dirt
+at 0 set 7 0 7 minecraft:dirt
+at 0 set 7 0 8 minecraft:dirt
+at 0 set 7 0 9 minecraft:dirt
+at 0 set 7 0 10 minecraft:dirt
+at 0 set 7 0 11 minecraft:dirt
+at 0 set 7 0 12 minecraft:dirt
+at 0 set 7 0 13 minecraft:dirt
+at 0 set 7 0 14 minecraft:dirt
+at 0 set 7 0 15 minecraft:dirt
+at 0 set 8 0 0 minecraft:dirt
+at 0 set 8 0 1 minecraft:dirt
+at 0 set 8 0 2 minecraft:dirt
+at 0 set 8 0 3 minecraft:dirt
+at 0 set 8 0 4 minecraft:dirt
+at 0 set 8 0 5 minecraft:dirt
+at 0 set 8 0 6 minecraft:dirt
+at 0 set 8 0 7 minecraft:dirt
+at 0 set 8 0 8 minecraft:dirt
+at 0 set 8 0 9 minecraft:dirt
+at 0 set 8 0 10 minecraft:dirt
+at 0 set 8 0 11 minecraft:dirt
+at 0 set 8 0 12 minecraft:dirt
+at 0 set 8 0 13 minecraft:dirt
+at 0 set 8 0 14 minecraft:dirt
+at 0 set 8 0 15 minecraft:dirt
+at 0 set 9 0 0 minecraft:dirt
+at 0 set 9 0 1 minecraft:dirt
+at 0 set 9 0 2 minecraft:dirt
+at 0 set 9 0 3 minecraft:dirt
+at 0 set 9 0 4 minecraft:dirt
+at 0 set 9 0 5 minecraft:dirt
+at 0 set 9 0 6 minecraft:dirt
+at 0 set 9 0 7 minecraft:dirt
+at 0 set 9 0 8 minecraft:dirt
+at 0 set 9 0 9 minecraft:dirt
+at 0 set 9 0 10 minecraft:dirt
+at 0 set 9 0 11 minecraft:dirt
+at 0 set 9 0 12 minecraft:dirt
+at 0 set 9 0 13 minecraft:dirt
+at 0 set 9 0 14 minecraft:dirt
+at 0 set 9 0 15 minecraft:dirt
+at 0 set 10 0 0 minecraft:dirt
+at 0 set 10 0 1 minecraft:dirt
+at 0 set 10 0 2 minecraft:dirt
+at 0 set 10 0 3 minecraft:dirt
+at 0 set 10 0 4 minecraft:dirt
+at 0 set 10 0 5 minecraft:dirt
+at 0 set 10 0 6 minecraft:dirt
+at 0 set 10 0 7 minecraft:dirt
+at 0 set 10 0 8 minecraft:dirt
+at 0 set 10 0 9 minecraft:dirt
+at 0 set 10 0 10 minecraft:dirt
+at 0 set 10 0 11 minecraft:dirt
+at 0 set 10 0 12 minecraft:dirt
+at 0 set 10 0 13 minecraft:dirt
+at 0 set 10 0 14 minecraft:dirt
+at 0 set 10 0 15 minecraft:dirt
+at 0 set 11 0 0 minecraft:dirt
+at 0 set 11 0 1 minecraft:dirt
+at 0 set 11 0 2 minecraft:dirt
+at 0 set 11 0 3 minecraft:dirt
+at 0 set 11 0 4 minecraft:dirt
+at 0 set 11 0 5 minecraft:dirt
+at 0 set 11 0 6 minecraft:dirt
+at 0 set 11 0 7 minecraft:dirt
+at 0 set 11 0 8 minecraft:dirt
+at 0 set 11 0 9 minecraft:dirt
+at 0 set 11 0 10 minecraft:dirt
+at 0 set 11 0 11 minecraft:dirt
+at 0 set 11 0 12 minecraft:dirt
+at 0 set 11 0 13 minecraft:dirt
+at 0 set 11 0 14 minecraft:dirt
+at 0 set 11 0 15 minecraft:dirt
+at 0 set 12 0 0 minecraft:dirt
+at 0 set 12 0 1 minecraft:dirt
+at 0 set 12 0 2 minecraft:dirt
+at 0 set 12 0 3 minecraft:dirt
+at 0 set 12 0 4 minecraft:dirt
+at 0 set 12 0 5 minecraft:dirt
+at 0 set 12 0 6 minecraft:dirt
+at 0 set 12 0 7 minecraft:dirt
+at 0 set 12 0 8 minecraft:dirt
+at 0 set 12 0 9 minecraft:dirt
+at 0 set 12 0 10 minecraft:dirt
+at 0 set 12 0 11 minecraft:dirt
+at 0 set 12 0 12 minecraft:dirt
+at 0 set 12 0 13 minecraft:dirt
+at 0 set 12 0 14 minecraft:dirt
+at 0 set 12 0 15 minecraft:dirt
+at 0 set 13 0 0 minecraft:dirt
+at 0 set 13 0 1 minecraft:dirt
+at 0 set 13 0 2 minecraft:dirt
+at 0 set 13 0 3 minecraft:dirt
+at 0 set 13 0 4 minecraft:dirt
+at 0 set 13 0 5 minecraft:dirt
+at 0 set 13 0 6 minecraft:dirt
+at 0 set 13 0 7 minecraft:dirt
+at 0 set 13 0 8 minecraft:dirt
+at 0 set 13 0 9 minecraft:dirt
+at 0 set 13 0 10 minecraft:dirt
+at 0 set 13 0 11 minecraft:dirt
+at 0 set 13 0 12 minecraft:dirt
+at 0 set 13 0 13 minecraft:dirt
+at 0 set 13 0 14 minecraft:dirt
+at 0 set 13 0 15 minecraft:dirt
+at 0 set 14 0 0 minecraft:dirt
+at 0 set 14 0 1 minecraft:dirt
+at 0 set 14 0 2 minecraft:dirt
+at 0 set 14 0 3 minecraft:dirt
+at 0 set 14 0 4 minecraft:dirt
+at 0 set 14 0 5 minecraft:dirt
+at 0 set 14 0 6 minecraft:dirt
+at 0 set 14 0 7 minecraft:dirt
+at 0 set 14 0 8 minecraft:dirt
+at 0 set 14 0 9 minecraft:dirt
+at 0 set 14 0 10 minecraft:dirt
+at 0 set 14 0 11 minecraft:dirt
+at 0 set 14 0 12 minecraft:dirt
+at 0 set 14 0 13 minecraft:dirt
+at 0 set 14 0 14 minecraft:dirt
+at 0 set 14 0 15 minecraft:dirt
+at 0 set 15 0 0 minecraft:dirt
+at 0 set 15 0 1 minecraft:dirt
+at 0 set 15 0 2 minecraft:dirt
+at 0 set 15 0 3 minecraft:dirt
+at 0 set 15 0 4 minecraft:dirt
+at 0 set 15 0 5 minecraft:dirt
+at 0 set 15 0 6 minecraft:dirt
+at 0 set 15 0 7 minecraft:dirt
+at 0 set 15 0 8 minecraft:dirt
+at 0 set 15 0 9 minecraft:dirt
+at 0 set 15 0 10 minecraft:dirt
+at 0 set 15 0 11 minecraft:dirt
+at 0 set 15 0 12 minecraft:dirt
+at 0 set 15 0 13 minecraft:dirt
+at 0 set 15 0 14 minecraft:dirt
+at 0 set 15 0 15 minecraft:dirt
+at 0 set 2 1 2 minecraft:oak_sapling[stage=0]
+at 0 set 7 1 2 minecraft:spruce_sapling[stage=0]
+at 0 set 12 1 2 minecraft:birch_sapling[stage=0]
+at 0 set 2 1 7 minecraft:jungle_sapling[stage=0]
+at 0 set 7 1 7 minecraft:acacia_sapling[stage=0]
+at 0 set 12 1 7 minecraft:cherry_sapling[stage=0]
+at 0 set 2 1 12 minecraft:dark_oak_sapling[stage=0]
+at 0 set 7 1 12 minecraft:pale_oak_sapling[stage=0]
+at 0 set 12 1 12 minecraft:mangrove_propagule[age=4,hanging=false,stage=0,waterlogged=false]
+at 0 set 1 8 14 minecraft:mangrove_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 1 7 14 minecraft:mangrove_propagule[age=0,hanging=true,stage=0,waterlogged=false]
+at 0 set 4 8 14 minecraft:mangrove_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 4 7 14 minecraft:mangrove_propagule[age=1,hanging=true,stage=0,waterlogged=false]
+at 0 set 7 8 14 minecraft:mangrove_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 7 7 14 minecraft:mangrove_propagule[age=2,hanging=true,stage=0,waterlogged=false]
+at 0 set 10 8 14 minecraft:mangrove_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 10 7 14 minecraft:mangrove_propagule[age=3,hanging=true,stage=0,waterlogged=false]
+at 0 set 13 8 14 minecraft:mangrove_leaves[distance=7,persistent=true,waterlogged=false]
+at 0 set 13 7 14 minecraft:mangrove_propagule[age=4,hanging=true,stage=0,waterlogged=false]
+draws 0 random_ticks level 900
+
+draws 1 random_ticks level 900
+
+draws 2 random_ticks level 900
+
+draws 3 random_ticks level 900
+
+draws 4 random_ticks level 900
+
+draws 5 random_ticks level 900
+
+draws 6 random_ticks level 901
+
+draws 7 random_ticks level 900
+
+change 8 random_ticks 7 7 14 minecraft:mangrove_propagule[age=2,hanging=true,stage=0,waterlogged=false] minecraft:mangrove_propagule[age=3,hanging=true,stage=0,waterlogged=false]
+draws 8 random_ticks level 900
+
+draws 9 random_ticks level 900
+
+draws 10 random_ticks level 900
+
+change 11 random_ticks 7 7 14 minecraft:mangrove_propagule[age=3,hanging=true,stage=0,waterlogged=false] minecraft:mangrove_propagule[age=4,hanging=true,stage=0,waterlogged=false]
+draws 11 random_ticks level 900
+
+draws 12 random_ticks level 900
+
+change 13 random_ticks 1 7 14 minecraft:mangrove_propagule[age=0,hanging=true,stage=0,waterlogged=false] minecraft:mangrove_propagule[age=1,hanging=true,stage=0,waterlogged=false]
+draws 13 random_ticks level 900
+
+change 14 random_ticks 10 7 14 minecraft:mangrove_propagule[age=3,hanging=true,stage=0,waterlogged=false] minecraft:mangrove_propagule[age=4,hanging=true,stage=0,waterlogged=false]
+draws 14 random_ticks level 900
+
+draws 15 random_ticks level 900
+
+draws 16 random_ticks level 900
+
+draws 17 random_ticks level 900
+
+draws 18 random_ticks level 900
+
+draws 19 random_ticks level 901
+
+draws 20 random_ticks level 901
+
+draws 21 random_ticks level 900
+
+draws 22 random_ticks level 900
+
+draws 23 random_ticks level 900
+
+draws 24 random_ticks level 900
+
+draws 25 random_ticks level 900
+
+draws 26 random_ticks level 901
+
+draws 27 random_ticks level 900
+
+draws 28 random_ticks level 900
+
+draws 29 random_ticks level 900
+
+draws 30 random_ticks level 900
+
+draws 31 random_ticks level 900
+
+draws 32 random_ticks level 900
+
+draws 33 random_ticks level 901
+
+draws 34 random_ticks level 900
+
+draws 35 random_ticks level 900
+
+draws 36 random_ticks level 900
+
+draws 37 random_ticks level 900
+
+draws 38 random_ticks level 900
+
+draws 39 random_ticks level 901
+
+draws 40 random_ticks level 900
+
+draws 41 random_ticks level 901
+
+draws 42 random_ticks level 900
+
+draws 43 random_ticks level 900
+
+draws 44 random_ticks level 900
+
+draws 45 random_ticks level 901
+
+change 46 random_ticks 12 1 12 minecraft:mangrove_propagule[age=4,hanging=false,stage=0,waterlogged=false] minecraft:mangrove_propagule[age=4,hanging=false,stage=1,waterlogged=false]
+draws 46 random_ticks level 902
+
+draws 47 random_ticks level 900
+
+draws 48 random_ticks level 900
+
+draws 49 random_ticks level 900
+
+draws 50 random_ticks level 900
+
+draws 51 random_ticks level 900
+
+draws 52 random_ticks level 900
+
+draws 53 random_ticks level 901
+
+draws 54 random_ticks level 900
+
+draws 55 random_ticks level 901
+
+draws 56 random_ticks level 900
+
+draws 57 random_ticks level 900
+
+draws 58 random_ticks level 901
+
+draws 59 random_ticks level 900
+
+draws 60 random_ticks level 901

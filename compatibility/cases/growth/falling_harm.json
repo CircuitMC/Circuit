@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/sim/falling_harm_cases.cpp on the engine and the oracle under circuit-reference-rules-v15; the numbers are console recordings of both official servers",
+  "status": "passing",
+  "description": "The health an iron golem and a zombie in a diamond helmet keep under anvils and stalactites that fall from one to many blocks"
+}

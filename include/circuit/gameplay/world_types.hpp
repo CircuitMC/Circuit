@@ -2740,6 +2740,7 @@ struct WorldDump {
     // A journalled host option. Never inferred from imported block data.
     bool command_blocks{};
     bool forced_modes{};
+    contracts::HostRules host_rules{};
     std::optional<contracts::SetWorldSpawn> world_spawn{};
     // The world's weather (contracts::SetWeather), as the overworld's: only it has weather.
     Weather weather;

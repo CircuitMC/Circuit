@@ -46,8 +46,25 @@ void run_scheduled_tick(RuleContext& ctx, TickList list, const ScheduledTick& ti
 // each of its `sections` sections, from the bottom, that holds blocks taking
 // random ticks when its turn comes.
 void run_random_ticks(RuleContext& ctx, ChunkPos chunk, std::int32_t sections);
-// The order the official servers tick their random-ticking chunks in.
-std::vector<ChunkPos> random_tick_order(std::vector<ChunkPos> chunks);
+// The order the official servers tick their random-ticking chunks in. With
+// `ringed`, the chunks around them, which take only block ticks, share their
+// table (circuit-reference-rules-v15).
+std::vector<ChunkPos> random_tick_order(std::vector<ChunkPos> chunks, bool ringed = false);
+// A level's order between ticks. reset() asks for the chunks to be chosen
+// again; the order itself is built only when others were chosen.
+class RandomTickOrder {
+public:
+    void reset() { stale_ = true; }
+    [[nodiscard]] bool stale() const { return stale_; }
+    const std::vector<ChunkPos>& of(std::vector<ChunkPos> chunks, bool ringed);
+    [[nodiscard]] const std::vector<ChunkPos>& chunks() const { return order_; }
+    [[nodiscard]] std::uint64_t builds() const { return builds_; }
+
+private:
+    std::vector<ChunkPos> chosen_, order_;
+    std::uint64_t builds_{};
+    bool ringed_{}, stale_{true};
+};
 void run_block_event(RuleContext& ctx, const BlockEvent& event);
 void run_entity(RuleContext& ctx, EntityId id);
 // A new experience orb's first motion, drawn from its own random (seeded

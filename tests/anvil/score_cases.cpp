@@ -67,7 +67,11 @@ CIRCUIT_TEST("Anvil imports scores, display slots and teams under v15 and refuse
         require(read(bundle, anvil::Unsupported::substitute).has_value(), "empty board unchanged");
         const auto reject = [&] {
             const auto result = read(bundle, anvil::Unsupported::substitute);
-            require(!result && result.error().contains("scoreboard.dat"), "no silent substitution");
+            require(result && result->report.unsupported.at("unreadable file") == 1 &&
+                    result->report.losses.at(0).place == "data/scoreboard.dat" &&
+                    result->state.scores.image() == ScoreSnapshot{}.image(), "no silent substitution");
+            const auto strict = read(bundle, anvil::Unsupported::reject);
+            require(!strict && strict.error().contains("scoreboard.dat"), "the default imports nothing");
             require(read(previous, anvil::Unsupported::substitute).has_value(), "v14 retains historical handling");
         };
         save(empty, true);

@@ -828,6 +828,15 @@ std::optional<Tag> data_entity_name(const gameplay::Entity& entity, const protoc
         translation = tables.block_id(info->name) ? "block.minecraft." : "item.minecraft.";
         translation += info->name.substr(10);
     }
+    if (entity.kind == gameplay::EntityKind::falling_block) {
+        const auto block = gameplay::registry_equivalent(entity.falling().carried);
+        const auto type = block ? gameplay::registry::block_of(*block) : std::nullopt;
+        if (!type) return {};
+        auto with = Tag::list(TagType::compound);
+        with.push(command_feedback::translated("block.minecraft." + std::string(gameplay::registry::game_name(*type))));
+        return entity_label({entity.uuid.high, entity.uuid.low}, "falling_block", modern,
+                            command_feedback::translated("entity.minecraft.falling_block_type", std::move(with)));
+    }
     return entity_name({entity.uuid.high, entity.uuid.low}, type.substr(10), modern, std::move(translation));
 }
 

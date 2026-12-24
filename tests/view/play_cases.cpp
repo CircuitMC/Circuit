@@ -352,7 +352,7 @@ CIRCUIT_TEST("play stream uses a wall clock for two keep alive rounds with wrong
         s.now += 1ms;
         reply(b, 2);
         poll();
-        require(!s.sessions.find(b) && s.network.delivered(b).kicked == "Timed out", "late reply cannot extend a timeout");
+        require(!s.sessions.find(b) && s.network.delivered(b).kicked == "translate:disconnect.timeout", "late reply cannot extend a timeout");
         s.network.leave(a);
         const auto fresh = s.join(1, "alice");
         poll();

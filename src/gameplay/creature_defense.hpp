@@ -19,6 +19,8 @@ struct CreatureDefense {
 [[nodiscard]] CreatureDefense melee_defense(const GameData*, const Entity&, float armor_adjustment = 0, bool smash = false,
                                              bool reflected = false);
 [[nodiscard]] CreatureDefense contact_defense(const GameData*, const Entity&, contracts::TraceKind, std::uint32_t);
+// The share of a blast's push that enchanted equipment takes away.
+[[nodiscard]] double blast_footing(const GameData*, const Entity&);
 [[nodiscard]] CreatureDefense impact_defense(RuleContext&, const Entity&, const Entity& source,
                                              contracts::PlayerKey owner, BlastImpact blast);
 

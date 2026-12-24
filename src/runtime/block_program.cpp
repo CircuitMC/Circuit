@@ -11,7 +11,7 @@ namespace circuit::runtime::detail {
 using namespace contracts;
 gameplay::command_cell::Reply BlockProgramState::run(BlockPos pos, const CommandMemory& memory, EntityId vehicle) {
     if (!interpreter) throw std::logic_error("enabled command block requires the command interpreter");
-    BlockSource source{ctx, pos, rules, board, store, day, effects, [this](const Command& cmd) { return apply(cmd); }, vehicle};
+    BlockSource source{ctx, pos, rules, board, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); }, vehicle};
     return interpreter(source, memory);
 }
 
@@ -20,7 +20,7 @@ void BlockProgramState::run_function(BlockPos spawn, const gameplay::FunctionSch
     CommandMemory memory;
     memory.command = std::string("function ") + (entry.tag ? "#" : "") + entry.id;
     memory.track = false;
-    BlockSource source{ctx, spawn, rules, board, store, day, effects, [this](const Command& cmd) { return apply(cmd); }, {}, true};
+    BlockSource source{ctx, spawn, rules, board, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); }, {}, true};
     (void)interpreter(source, memory);
 }
 
@@ -33,7 +33,7 @@ void BlockProgramState::run_command(const RunCommand& command) {
     CommandMemory memory;
     memory.command = command.text;
     memory.track = false;
-    BlockSource source{ctx, block_of(at), rules, board, store, day, effects, [this](const Command& cmd) { return apply(cmd); },
+    BlockSource source{ctx, block_of(at), rules, board, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); },
                        {}, false, command.player};
     (void)interpreter(source, memory);
 }
@@ -75,6 +75,7 @@ BlockSource::Result BlockProgramState::apply(const Command& command) {
     }
     if (const auto* d = contracts::get_if<SetDifficulty>(&body)) {
         if (d->difficulty > max_difficulty || difficulty == d->difficulty) return {};
+        if (ctx.host_rules().hardcore) return {true, 0};
         difficulty = d->difficulty;
         effects.difficulty = difficulty;
         return {true, 0};
@@ -91,7 +92,8 @@ BlockSource::Result BlockProgramState::apply(const Command& command) {
         return gameplay::apply_spawnpoint(ctx, *spawn, command.dimension) ? BlockSource::Result{true, 1} : BlockSource::Result{};
     if (const auto* move = contracts::get_if<PlayerTransport>(&body))
         return ctx.transport_player(*move, command.dimension) ? BlockSource::Result{true, 1} : BlockSource::Result{};
-    if (ctx.dimension() != command.dimension) return {};
+    // `execute in` reaches the other levels as well.
+    const gameplay::CommandActorLevel scope(ctx, command.dimension);
     if (const auto* block = contracts::get_if<SetBlock>(&body)) {
         if (!block->command_placement) return {};
         const auto result = gameplay::detail::placement_cell(ctx, *block, false);

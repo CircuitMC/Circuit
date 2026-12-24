@@ -107,14 +107,14 @@ std::optional<PlayerTrip> player_portal_turn(RuleContext& ctx, contracts::Player
     if (const auto entry = portal.nether_entry) {
         const int delay = ctx.game_rule(a.game_mode == 1 ? "playersNetherPortalCreativeDelay" :
                                                         "playersNetherPortalDefaultDelay");
-        if (portal.charge >= delay) {
+        if (portal.charge >= delay && !nether_closed(ctx)) {
             leave();
             portal = {};
             const auto to = dim == DimensionId::overworld ? DimensionId::the_nether : DimensionId::overworld;
             auto source = nether_opening(*entry, [&](BlockPos p) { return ctx.block(p); });
-            return PlayerTrip{key, to, NetherTrip{source, PortalSearch(to, a.position)}, pose.id(), {}};
+            return PlayerTrip{key, to, NetherTrip{source, PortalSearch(to, a.position, ctx.host_rules().size)}, pose.id(), {}};
         }
-        ++portal.charge;
+        if (portal.charge < delay) ++portal.charge;
         portal.nether_entry.reset();
     } else portal.charge = std::max(0, portal.charge - 4);
     contact(ctx, portal, player::body(a.position, pose.id()));

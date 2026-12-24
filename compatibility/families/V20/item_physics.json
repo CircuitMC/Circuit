@@ -37,7 +37,8 @@
     "machine/offset_shapes",
     "machine/low_floors",
     "machine/boats_over_items",
-    "machine/arms_draw_back"
+    "machine/arms_draw_back",
+    "growth/item_bubbles"
   ],
   "note": "Double-precision gravity, drag, collision with every state's collision boxes, bouncing, the resting rule, currents and buoyancy in water (water surfaces in single precision), damage from cacti, burning in fire, soul fire and lava and floating in lava (netherite), moving out of blocks (through the nearest face free of a full cube, at a speed from the item's own random, through blocks), identical with both official servers in the passing traces"
 }
