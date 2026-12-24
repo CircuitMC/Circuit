@@ -3190,7 +3190,28 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case creaking_recoil: case creaking_crumble: case creaking_fell: case creaking_swing: {
             if (!current_projection) break;
             const bool swing = e.kind == creaking_swing;
-            if (!e.a || (!swing && (e.b > 1 || e.c))) throw std::logic_error("invalid creaking event");
+            const bool hit = e.kind == creaking_recoil && e.c;
+            if (!e.a || (!swing && (e.b > 1 || (e.c && !hit) || e.c > 6)) ||
+                (hit && (!i || events[i - 1].kind != player_attack || events[i - 1].key.root != e.key.root)))
+                throw std::logic_error("invalid creaking event");
+            using Blow = server::Wire::PlayerSound;
+            const auto cue = [&](Blow sound) {
+                const auto it = online_.find({events[i - 1].a, events[i - 1].b});
+                if (it == online_.end() || players_.at(it->second).dimension != level) return;
+                const auto& at = players_.at(it->second).position;
+                send(nearby(at, 16, level), wire_.player_sound(sound, at, 1, 1, static_cast<std::int64_t>(sound_seed_++)));
+            };
+            const auto struck = [&] {
+                constexpr Blow sounds[]{Blow::attack_nodamage, Blow::attack_weak, Blow::attack_strong,
+                                        Blow::attack_sweep, Blow::attack_crit, Blow::attack_strong};
+                cue(sounds[e.c - 1]);
+                release_swings(events[i - 1]);
+            };
+            if (e.kind == creaking_recoil && e.c == 6) cue(Blow::attack_knockback);
+            if (hit && e.c == 1) {
+                struck();
+                break;
+            }
             if (swing) {
                 view_.animal_event({level,{e.a}},out,animal_frames,4);
                 if (avatars() && bundle_.rules->id == portal_rules)
@@ -3207,10 +3228,16 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     send(observers,wire_.pale_fragments(foot,true));
                 }
             }
-            if (!swing && e.b) break;
+            if (!swing && e.b) {
+                if (hit) struck();
+                break;
+            }
             const Vec3 at{e.pos.x+.5,e.pos.y+.5,e.pos.z+.5};
             const auto listeners = nearby(at,16,e.dimension);
-            if (listeners.empty()) break;
+            if (listeners.empty()) {
+                if (hit) struck();
+                break;
+            }
             protocol::Writer holder;
             switch (e.kind) {
             case creaking_active: holder.varint((bundle_.protocol == 769 ? 376 : 378)); break;
@@ -3225,6 +3252,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             }
             out.send(listeners,out.share(wire_.consume_sound(holder.bytes(),at,1.f,1.f,
                 static_cast<std::int64_t>(sound_seed_++),server::Wire::SoundCategory::hostile)));
+            if (hit) struck();
             break;
         }
         case sniffer_search: case sniffer_dig:
@@ -4324,7 +4352,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const auto& target = events[i + 1];
             if (target.kind == crystal_struck || (target.kind == stand_struck && (target.c & 1)) ||
                 target.kind == cart_struck || target.kind == boat_struck ||
-                target.kind == dragon_struck ||
+                target.kind == dragon_struck || target.kind == creaking_recoil ||
                 target.kind == bullet_broken || target.kind == wind_deflected || target.kind == fireball_deflected) {
                 auto key = e.key;
                 ++key.seq;

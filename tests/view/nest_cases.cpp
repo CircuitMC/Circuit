@@ -138,5 +138,45 @@ CIRCUIT_TEST("a creaking heart calls its creaking in front of a player") {
         for (int i = 0; i < 3; ++i) h.tick();
     }
 }
+
+CIRCUIT_TEST("hitting a creaking that belongs to a heart sways it and gives the player the sound of the blow") {
+    for (auto version : releases) for (auto item : {ItemStack{}, ItemStack{items::iron_sword, 1}}) {
+        Scene h(version, 0);
+        (void)awaken(h);
+        const auto number = h.look().born.at(0);
+        h.tick({SetPlayerSlot{player, hotbar_first, item}});
+        const auto at = h.bodies(EntityKind::creaking).at(0).position;
+        h.stand({at.x + 1.6, at.y, at.z}, 90, 10);
+        h.input(h.play("move_player_status_only").u8(1).take());
+        for (int i = 0; i < 25; ++i) h.tick();
+        h.drain();
+        const auto strike = [&] { h.input(h.play("interact").varint(number).varint(1).boolean(false).take()); };
+        strike();
+        h.tick();
+        auto seen = h.look();
+        require(std::ranges::count(seen.status, std::pair{number, 66}) == 1 &&
+                seen.heard("minecraft:entity.creaking.sway") == 1 &&
+                seen.heard(item.empty() ? "minecraft:entity.player.attack.strong" : "minecraft:entity.player.attack.sweep") == 1,
+                "sway, its sound and the player's blow" + seen.text());
+        require(h.bodies(EntityKind::creaking).at(0).mob().health == 1.f, "the creature itself is not hurt");
+        const auto wear = [&] { return h.engine->player(player)->slots[hotbar_first].damage; };
+        const auto tired = [&] { return h.engine->player(player)->avatar->exhaustion; };
+        require(wear() == (item.empty() ? 0 : 1) && tired() > .09f && tired() < .11f, "a weapon wears, the player tires");
+        strike();
+        h.tick();
+        seen = h.look();
+        require(seen.status.empty() && seen.heard("minecraft:entity.player.attack.nodamage") == 1 &&
+                wear() == (item.empty() ? 0 : 1) && tired() < .11f, "a second blow while it sways has no effect");
+        for (int i = 0; i < 12; ++i) h.tick();
+        h.drain();
+        h.input(h.play("player_command").varint(1).varint(h.bundle.protocol == 772 ? 1 : 3).varint(0).take());
+        strike();
+        h.tick();
+        seen = h.look();
+        require(std::ranges::count(seen.status, std::pair{number, 66}) == 1 &&
+                seen.heard("minecraft:entity.player.attack.knockback") == 1 &&
+                seen.heard("minecraft:entity.player.attack.strong") == 1, "it sways again later, here after a sprint");
+    }
+}
 } // namespace
 } // namespace circuit::test::scene

@@ -465,11 +465,8 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
             ctx.record(TraceKind::interact_hit,block_of(p.position),attack.target.value,attack.player.hi,attack.player.lo);
         return {};
     }
-    if (detail::creaking::bound(*target)) {
-        if (detail::creaking::recoil(ctx,attack.target))
-            ctx.record(TraceKind::player_attack, block_of(p.position), attack.player.hi, attack.player.lo, admission);
-        return {};
-    }
+    const bool puppet = detail::creaking::bound(*target);
+    if (puppet && !target->mob().health) return {};
     if (target->hanging()) {
         if (!detail::walls::strike(ctx,attack.target,p.game_mode == 1)) return std::unexpected(ErrorCode::not_usable);
         return {};
@@ -558,6 +555,13 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
     const animal::Melee blow{weapon.damage(base, charge, critical),
                              base, flags, {}, bonus, ratio, charge};
     const auto result = [&]() -> Result<bool> {
+        if (puppet) {
+            // The heart takes the damage of this body.
+            ctx.record(TraceKind::player_attack, block_of(p.position), attack.player.hi, attack.player.lo, admission);
+            if (detail::creaking::recoil(ctx, attack.target, sprint ? 6 : critical ? 5 : sweep ? 4 : strong ? 3 : 2)) return true;
+            ctx.record(TraceKind::creaking_recoil, block_of(target->position), attack.target.value, 0, 1);
+            return false;
+        }
         if (!attack.dragon_part) return animal::strike_animals(ctx, *inventory, *target, admission, blow);
         const auto before = target->dragon().health;
         ctx.record(TraceKind::player_attack, block_of(p.position), attack.player.hi, attack.player.lo, admission);
@@ -576,7 +580,7 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
     if (!result) return std::unexpected(result.error());
     if (*result) {
         auto& from = ctx.player(attack.player);
-        if (sweep && !attack.dragon_part && action)
+        if (sweep && !attack.dragon_part && !puppet && action)
             action->sweep_players(from, {}, box.inflate(1, .25, 1), base, ratio, charge);
         if (from.avatar->living.dead) return {};
         if (weapon.fall || bonus.wind_strength)
