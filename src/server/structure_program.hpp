@@ -28,6 +28,9 @@ enum class StructureProbe { dry_floor, ocean_floor, solid_below, covered_below }
 using StructureFloor = std::function<std::optional<int>(contracts::BlockPos, StructureProbe)>;
 using StructureRelief = std::function<void(contracts::ChunkPos, std::span<double>)>;
 struct BiomeMap;
+// The steps that the assembly of one start may take; a start that needs more
+// is left out. Villages of the official packs need more than the first.
+inline constexpr std::size_t structure_allowance = 1u << 20, stock_structure_allowance = 1u << 24;
 struct StructureStages {
     using Source = std::shared_ptr<const gameplay::Terrain>;
     gameplay::StructureProgram::Handle index;
@@ -43,7 +46,8 @@ struct StructureStages {
 std::expected<StructureStages, std::string> structure_stages(
     const contracts::VersionBundle&, std::uint64_t seed, const data::DataPacks&,
     contracts::DimensionId level, std::shared_ptr<const gameplay::Terrain> survey,
-    contracts::WorldShape noise, StructureFloor search, int decoration_reach);
+    contracts::WorldShape noise, StructureFloor search, int decoration_reach,
+    std::size_t allowance = structure_allowance);
 
 namespace jigsaw {
 struct Hull;

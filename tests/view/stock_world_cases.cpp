@@ -5,6 +5,7 @@
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/physics.hpp>
+#include <circuit/gameplay/structure_program.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include <algorithm>
 #include <array>
@@ -71,6 +72,15 @@ constexpr std::array<Layer, 6> ores{{
     {9, 'q', "0a 1a"}, {10, 'q', "1a"}, {13, 'a', "6d"}, {13, 'q', "15 25"},
     {14, 'q', "30 40 50 60 31 41 51 61 14 15 25 35 26 36 46 37 47"}, {15, 'q', "30 40 50 60 31 41 51 61 36 46 47"}}};
 
+// The village that the official server started in the column (5, 6) of each
+// preset: its kind, the number of its pieces and the box of the first one.
+// The default preset was recorded in both releases, the others in 1.21.8.
+struct Village { std::string_view preset, name; std::size_t pieces; BlockPos low, high; };
+constexpr std::array<Village, 3> villages{{
+    {"minecraft:normal", "minecraft:village_taiga", 93, {63, 71, 96}, {80, 73, 117}},
+    {"minecraft:large_biomes", "minecraft:village_plains", 151, {71, 76, 96}, {80, 82, 105}},
+    {"minecraft:amplified", "minecraft:village_taiga", 119, {63, 135, 96}, {80, 137, 117}}}};
+
 // Every cell of the named blocks below y 128 in one column, layer by layer.
 void same_layers(const gameplay::Terrain& field, ChunkPos at, int bottom, const std::map<std::string_view, char>& kinds,
                  std::span<const Layer> expected, const std::string& what) {
@@ -121,6 +131,12 @@ void stock(std::string_view preset) {
                 return state && registry::game_name(*registry::block_of(*state)) == expected;
             }), "the ground of dimension " + std::to_string(static_cast<int>(level)));
         }
+        const auto& village = *std::ranges::find(villages, preset, &Village::preset);
+        const auto origin = (*world)->select(DimensionId::overworld)->structures()->initial({5, 6});
+        require(origin.has_value(), origin ? "" : std::string(preset) + " leaves out the recorded village: " + origin.error());
+        const auto* start = origin->structures().start(village.name);
+        require(start && start->pieces.size() == village.pieces && start->pieces.front().box.low == village.low &&
+                start->pieces.front().box.high == village.high, "the recorded village of " + std::string(preset));
         if (preset != "minecraft:normal") continue;
         const auto& [root, layers] = older ? earlier : newer;
         const auto* field = (*world)->select(DimensionId::overworld);

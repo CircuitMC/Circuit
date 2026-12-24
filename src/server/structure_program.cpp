@@ -302,6 +302,7 @@ class TemplateProgram final : public StructureProgram {
     // neighbourhood read by their subsequent feature passes.
     int reach_;
     StructureFloor floor_;
+    std::size_t allowance_; // assembly steps of one start
     jigsaw::TreasureHeight treasure_height_;
     gameplay::Terrain::Handle mine_stage_;
     bool adapted_{}, huts_{};
@@ -321,7 +322,7 @@ class TemplateProgram final : public StructureProgram {
         // Every start has the same allowance. A shared one would let the
         // starts around a column decide whether a further one exists, and the
         // answer would differ from one column to the next.
-        std::size_t remaining = 1u << 20;
+        std::size_t remaining = allowance_;
         const auto& name = member.name;
         // A site where the pack's rules cannot finish has no structure. This
         // depends on the seed, the site and the packs alone, like the start.
@@ -638,10 +639,12 @@ public:
     TemplateProgram(const VersionBundle& version, std::string biome, protocol::Bytes identity,
                 StructureLayout::Handle layout, jigsaw::Catalog catalog,
                 std::vector<gameplay::BlockState> layers,
-                std::shared_ptr<const jigsaw::Sites> sites = {}, int reach = -1, StructureFloor floor = {})
+                std::shared_ptr<const jigsaw::Sites> sites = {}, int reach = -1, StructureFloor floor = {},
+                std::size_t allowance = structure_allowance)
         : version_(version), biome_(std::move(biome)), identity_(std::move(identity)),
           layers_(std::move(layers)), layout_(std::move(layout)), catalog_(std::move(catalog)),
-          sites_(std::move(sites)), dimension(layout_->dimension()), reach_(reach), floor_(std::move(floor)) {
+          sites_(std::move(sites)), dimension(layout_->dimension()), reach_(reach), floor_(std::move(floor)),
+          allowance_(allowance) {
         if (std::ranges::any_of(catalog_.scripts, [](const auto& entry) { return entry.second.masonry() || entry.second.mine; })) {
             forts_ = std::make_shared<jigsaw::SettlementCache>();
             if (!sites_) flat_holds_ = jigsaw::flat_strongholds(version_,layout_->seed());
@@ -1403,7 +1406,7 @@ std::expected<gameplay::StructureProgram::Handle, std::string> spatial_structure
 std::expected<StructureStages, std::string> structure_stages(
     const contracts::VersionBundle& version, std::uint64_t seed, const data::DataPacks& packs,
     contracts::DimensionId level, gameplay::Terrain::Handle survey, contracts::WorldShape noise,
-    StructureFloor search, int reach) try {
+    StructureFloor search, int reach, std::size_t allowance) try {
     if (!version.rules || version.rules->id != contracts::portal_rules || !survey ||
         !contracts::valid_dimension(static_cast<std::uint8_t>(level)) || !survey->matches(version, seed) ||
         survey->has_dimensions() || !survey->structure_survey() || reach < 0 || reach > 32 ||
@@ -1428,7 +1431,7 @@ std::expected<StructureStages, std::string> structure_stages(
     }
     auto source = std::make_shared<const TemplateProgram>(version, "minecraft:plains", protocol::Bytes{},
         registered->layout, std::move(catalog), std::vector<gameplay::BlockState>{}, std::move(sites),
-        reach, std::move(search));
+        reach, std::move(search), allowance);
     StructureStages result{};
     result.index = source;
     if (adapted) result.relief = [source, bottom = noise.min_y](ChunkPos pos, std::span<double> density) {

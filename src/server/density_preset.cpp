@@ -484,7 +484,8 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
                 if (decoration.pending(first, end)) reach += 4;
                 first = end;
             }
-            auto plan = structure_stages(bundle, seed, packs, level, *ground, noise_shape, std::move(floor), reach);
+            auto plan = structure_stages(bundle, seed, packs, level, *ground, noise_shape, std::move(floor), reach,
+                                         decoration.stock ? stock_structure_allowance : structure_allowance);
             if (!plan) return std::unexpected(plan.error());
             phases = std::move(*plan);
             if (phases.relief) {
