@@ -278,7 +278,7 @@ CIRCUIT_TEST("a walking summon enters the current authorized history once withou
     }
 }
 
-CIRCUIT_TEST("a malformed cow and a late placement failure notify only their sender without inventory correction") {
+CIRCUIT_TEST("a malformed cow notifies only its sender and the change of the floor refuses no cow") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, portal_rules, nullptr, 1, true);
         h.join();
@@ -332,9 +332,10 @@ CIRCUIT_TEST("a malformed cow and a late placement failure notify only their sen
         h.sessions.process(h.network, h.out, *h.engine);
         require(h.queue.next_admission() == next + 2, "queued after the change to the floor");
         h.tick();
-        require(h.selected(types) == std::vector<Bytes>{reply("commands.summon.failed")} &&
-                h.selected(bob->id(), read, types).empty() && h.engine->dump().next_entity_id == saved,
-                "failure delivered after execution, no loss of identity");
+        const auto placed = h.selected(types);
+        require(placed.size() == 1 && placed.front() != reply("commands.summon.failed") &&
+                h.selected(bob->id(), read, types).empty() && h.engine->dump().next_entity_id == saved + 1,
+                "one confirmation after execution, over a hole as well");
     }
 }
 
@@ -435,7 +436,7 @@ CIRCUIT_TEST("a walking flock needs normal gravity and a complete adult profile 
     }
 }
 
-CIRCUIT_TEST("walking flock placement checks the current floor and preserves the accepted adult on restart") {
+CIRCUIT_TEST("a summoned walking flock needs no floor and survives a restart") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, portal_rules, nullptr, 1, true);
         h.join();
@@ -448,16 +449,17 @@ CIRCUIT_TEST("walking flock placement checks the current floor and preserves the
         h.tick();
         const auto save = h.engine->dump();
         const auto& flock = save.overworld().entities;
-        require(flock.size() == 1 && flock.front().kind == EntityKind::chicken && flock.front().id.value == next &&
-                flock.front().animal().activity.origin == animal::BreedOrigin::walking_flock &&
-                flock.front().animal().timers.egg_lay_time.has_value(), "failed placement consumes no ID");
+        require(flock.size() == 2 && flock[0].kind == EntityKind::sheep && flock[0].id.value == next &&
+                flock[1].kind == EntityKind::chicken && flock[1].id.value == next + 1 &&
+                flock[1].animal().activity.origin == animal::BreedOrigin::walking_flock &&
+                flock[1].animal().timers.egg_lay_time.has_value(), "ids follow the order of the commands");
         const auto messages = h.selected({h.packet("system_chat")});
         const auto has = [&](const Bytes& frame, std::string_view key) {
             return std::string_view(reinterpret_cast<const char*>(frame.data()), frame.size()).contains(key);
         };
-        require(messages.size() == 2 && has(messages[0], "commands.summon.failed") &&
-                has(messages[1], "commands.summon.success") && has(messages[1], "entity.minecraft.chicken"),
-                "the rejection is followed by the accepted chicken's confirmation");
+        require(messages.size() == 2 && has(messages[0], "commands.summon.success") &&
+                has(messages[0], "entity.minecraft.sheep") && has(messages[1], "commands.summon.success") &&
+                has(messages[1], "entity.minecraft.chicken"), "both are confirmed in order");
         Host restored(version, portal_rules, &save);
         require(restored.engine->dump().overworld().entities == flock, "walking state and timers survive recovery");
     }

@@ -212,7 +212,8 @@ CIRCUIT_TEST("animal contact follows the stored origin and rejects pending or in
         auto& adults = state.level(primary).entities;
         require(can_contact_animal(adults[0], portal_rules, primary) &&
                 !can_contact_animal(adults[0], player_rules, primary) &&
-                !can_contact_animal(adults[0], portal_rules, DimensionId::the_end), "primary active profile only");
+                can_contact_animal(adults[0], portal_rules, DimensionId::the_end),
+                "a command can take a controlled animal to any level, under the current rules only");
         require(can_contact_animal(adults[1], player_rules, primary) &&
                 can_contact_animal(adults[1], portal_rules, primary), "stationary animals keep both histories");
         auto calf = adults[0];
@@ -272,7 +273,7 @@ CIRCUIT_TEST("walking pairs use one sealed census and resume from their exact in
     }
 }
 
-CIRCUIT_TEST("a walking cow requires a complete supported body before reserving an identity") {
+CIRCUIT_TEST("a summoned walking cow needs neither ground nor room") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Pasture herd(game);
         herd.step({ticket(2, {}, 1)});
@@ -280,8 +281,9 @@ CIRCUIT_TEST("a walking cow requires a complete supported body before reserving 
                    place({17, 65, 5}, blocks::glass())});
         const auto state = herd.step({walking_cow(15.9), walking_cow(17.5), walking_cow(15.5)});
         const auto& accepted = state.level(primary).entities;
-        require(accepted.size() == 1 && accepted.front().position.x == 15.5 &&
-                accepted.front().id.value == 1 && state.next_entity_id == 2, "unsupported and obstructed sites refused");
+        require(accepted.size() == 3 && accepted[0].position.x == 15.9 && accepted[1].position.x == 17.5 &&
+                accepted[2].position.x == 15.5 && state.next_entity_id == 4,
+                "the edge of the ground and a block at the head refuse nobody");
     }
 }
 
@@ -831,26 +833,25 @@ CIRCUIT_TEST("walking flocks pursue on a shared floor and resume the same ordere
     }
 }
 
-CIRCUIT_TEST("walking flock placement uses species dimensions and preserves the egg clock without a mate") {
+CIRCUIT_TEST("a summoned hen lays by its own clock beside a sheep that has no room") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Pasture herd(game);
         herd.step({ticket(2, {}, 1), SetGameRule{"doMobLoot", 1}});
-        herd.step({place({15, 63, 5}, blocks::stone()), place({15, 64, 5}, blocks::stone())});
+        herd.step({place({15, 63, 5}, blocks::stone())});
         auto hen = walking_flock(AnimalSpecies::chicken, 15.5, 0);
         hen.egg_lay_time = 1;
-        const auto blocked = herd.step({hen});
-        require(blocked.next_entity_id == 1 && blocked.level(primary).entities.empty(), "no identity on collision");
-        const auto state = herd.step({place({15, 64, 5}, {}), place({15, 65, 5}, blocks::stone()),
+        const auto state = herd.step({place({15, 65, 5}, blocks::stone()),
                                       walking_flock(AnimalSpecies::sheep, 15.5), hen});
         const auto& actors = state.level(primary).entities;
-        require(actors.size() == 2 && actors[0].kind == EntityKind::chicken && actors[0].id.value == 1 &&
-                actors[1].kind == EntityKind::item && actors[1].item().stack.item == items::egg,
-                "only the hen fits under the beam and lays once");
-        const auto delay = actors[0].animal().timers.egg_lay_time.value();
+        require(actors.size() == 3 && actors[0].kind == EntityKind::sheep && actors[0].id.value == 1 &&
+                actors[1].kind == EntityKind::chicken && actors[1].id.value == 2 &&
+                actors[2].kind == EntityKind::item && actors[2].item().stack.item == items::egg,
+                "both are placed and the hen lays once");
+        const auto delay = actors[1].animal().timers.egg_lay_time.value();
         require(delay >= 6000 && delay < 12000, "fresh egg countdown");
         herd.open(state);
         const auto next = herd.step();
-        require(next.level(primary).entities.at(0).animal().timers.egg_lay_time == delay - 1, "restore advances once");
+        require(next.level(primary).entities.at(1).animal().timers.egg_lay_time == delay - 1, "restore advances once");
     }
 }
 
