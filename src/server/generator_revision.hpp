@@ -11,7 +11,7 @@ namespace circuit::server {
 enum class GeneratorRevision : std::int32_t {
     original, // worlds without a saved revision
     official, // tree decorations, dripstone, ore replacement, height anchors and the work of a structure
-    revised,  // features inside structure pieces see the pieces of earlier columns; shriekers around a sculk patch
+    revised,  // features inside structure pieces see the pieces of earlier columns; shriekers around a sculk patch; a start beside a ruin or portal
     latest = revised
 };
 // The steps that the assembly of one start may take; a start that needs more

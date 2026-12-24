@@ -1353,7 +1353,9 @@ private:
             // A halo in the terrain sampler carries no structure reference.
             // Retain it by the same column identity check as other features.
             // The pending map is reserved for actual inter-column references.
-            const bool publish_origin = !saved && pos != target &&
+            // One step on its own records no references to surface templates,
+            // so with their starts the column would be refused as a whole.
+            const bool publish_origin = !saved && pos != target && !(render && biome_map_.revised) &&
                 std::ranges::any_of(plan, [&](const auto& item) { return item.second.bounds.intersects(target); });
             auto other = Tag::compound();
             for (const auto& [key, layout] : plan) {
