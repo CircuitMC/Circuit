@@ -1507,6 +1507,7 @@ int main(int argc, char** argv) {
                     use.cursor_y = c.y;
                     use.cursor_z = step(c.face, 2);
                     use.yaw = yaw_of(c.horizontal);
+                    use.barred = newest_rule_set; // The recorded player was no operator.
                     commands.push_back(use);
                 }
                 engine->advance(admit(std::move(commands)));

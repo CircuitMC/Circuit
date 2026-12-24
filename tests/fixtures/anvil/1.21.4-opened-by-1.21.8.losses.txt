@@ -1,5 +1,4 @@
 level.dat: text style (boss bar kept as the plain text "Bar")
-level.dat: world border (BorderCenterX 10.5, BorderCenterZ 20.5, BorderSize 4994.789166666667, BorderSizeLerpTarget 4000, BorderSizeLerpTime 5968735, BorderSafeZone 7, BorderDamagePerBlock 0.5, BorderWarningBlocks 9, BorderWarningTime 11)
 data/command_storage_ev.dat: command storage (invalid or unsupported command storage)
 data/command_storage_other.dat: command storage (invalid or unsupported command storage)
 minecraft:overworld chunk -2 -2: chunk blending_data
