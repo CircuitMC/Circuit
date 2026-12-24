@@ -108,6 +108,8 @@ Vec3 resolve(const Aabb& from, Vec3 delta, bool grounded, const physics::ShapeAt
     const auto moved = physics::collide(from, delta, shapes);
     const bool landed = moved.y != delta.y && delta.y < 0;
     if ((!landed && !grounded) || (moved.x == delta.x && moved.z == delta.z)) return moved;
+    // The game rules allow moves whose steps would read a wide plane.
+    if (physics::swept_cells(from, {delta.x, 0.6, delta.z}) > physics::wide_sweep) return moved;
     const auto base = landed ? from.move(0, moved.y, 0) : from;
     auto area = base.expand_towards(delta.x, 0.6, delta.z);
     if (!landed) area = area.expand_towards(0, -1e-5, 0);
@@ -119,6 +121,7 @@ Vec3 resolve(const Aabb& from, Vec3 delta, bool grounded, const physics::ShapeAt
             if (h >= 0 && h <= 0.6f && h != static_cast<float>(moved.y)) heights.push_back(h);
         }
     std::ranges::sort(heights);
+    heights.erase(std::ranges::unique(heights).begin(), heights.end());
     for (const auto h : heights) {
         const auto step = physics::collide_with({delta.x, h, delta.z}, base, boxes);
         if (horizontal(step) > horizontal(moved)) return step;
@@ -756,10 +759,12 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose p
 
 // Both official servers accept a glide of 300 squared blocks per tick and
 // any other move of 100. Two game rules lift the check, one for glides alone.
+// Circuit still ends such a move within the widest view, so that a client
+// cannot choose how much of the world one packet reads.
 double furthest_move(const contracts::VersionBundle& bundle, const PlayerAvatar& p, const RuleValue& rule) {
     if (bundle.rules->id != contracts::portal_rules) return 100;
     if (rule("disablePlayerMovementCheck") || (p.glide && rule("disableElytraMovementCheck")))
-        return std::numeric_limits<double>::infinity();
+        return widest_move * widest_move;
     return p.glide ? 300 : 100;
 }
 

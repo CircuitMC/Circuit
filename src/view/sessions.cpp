@@ -693,7 +693,10 @@ void Sessions::report_move(Player& p, const server::intent::Move& move, const ru
             return gameplay::physics::collision_boxes(*state, bundle_.schema.content_release);
         };
         const auto furthest = gameplay::player::furthest_move(bundle_, from, [&](std::string_view name) { return rule_set(name); });
-        if (gameplay::player::refuses(from, c.motion->position, pose.id(), shapes, furthest)) c.withheld.push_back(move);
+        // The engine refuses a move into an unloaded column by itself.
+        const auto feet = block_of(c.motion->position);
+        const bool loaded = within_border(feet) && engine.block(p.dimension, {feet.x, bundle_.shape(p.dimension).min_y, feet.z});
+        if (!loaded || gameplay::player::refuses(from, c.motion->position, pose.id(), shapes, furthest)) c.withheld.push_back(move);
     } else if (!c.withheld.empty()) c.withheld.push_back(move);
     if (!c.withheld.empty()) return;
     c.departure = c.motion ? Client::Departure{c.motion->position, c.motion->on_ground}

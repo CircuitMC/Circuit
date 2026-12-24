@@ -67,7 +67,9 @@ using Attributes = std::array<attributes::Instance, attributes::count>;
 // The part of that check which depends on the blocks and the distance alone,
 // for a caller that has to foresee it. The command decides.
 using RuleValue = std::function<bool(std::string_view)>;
-// The longest move of one tick, squared.
+// The longest move of one tick, squared. No game rule lifts it further than
+// 32 chunks, the widest view.
+inline constexpr double widest_move = 512;
 [[nodiscard]] double furthest_move(const contracts::VersionBundle&, const PlayerAvatar&, const RuleValue&);
 [[nodiscard]] bool refuses(const PlayerAvatar&, contracts::Vec3 destination, std::int32_t pose, const physics::ShapeAt&,
                            double furthest = 100);
