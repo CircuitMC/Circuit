@@ -6,6 +6,7 @@
 #include <circuit/storage/checkpoint.hpp>
 #include <fstream>
 #include <circuit/server/anvil.hpp>
+#include <ranges>
 #include <set>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/loot.hpp>
@@ -119,24 +120,26 @@ CIRCUIT_TEST("loot tables with numbers beyond any stack are refused and no table
 
 CIRCUIT_TEST("enchantments with numbers outside their format refuse the pack and huge costs stay finite") {
     for (auto version : releases) {
+        const auto* jar = jar_of(version);
+        if (!jar) continue;
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
         const auto load = [&](std::string_view level, std::string_view weight, std::string_view base) {
             Authored pack;
             pack.files["data/minecraft/enchantment/sharpness.json"] = R"({"description":"a","supported_items":"minecraft:diamond_sword","weight":)" +
                 std::string(weight) + R"(,"max_level":)" + std::string(level) + R"(,"min_cost":{"base":)" + std::string(base) +
                 R"(,"per_level_above_first":11},"max_cost":{"base":21,"per_level_above_first":11},"anvil_cost":1,"slots":["mainhand"]})";
-            pack.files["data/minecraft/tags/enchantment/in_enchanting_table.json"] = R"({"values":["minecraft:sharpness"]})";
             pack.save();
-            return server::load_server_data(bundle, {{}, {pack.root}});
+            return server::load_server_data(bundle, {jar, {pack.root}});
         };
         for (const auto& [level, weight] : {std::pair{"2147483647", "10"}, {"0", "10"}, {"1e300", "10"}, {"256", "10"}, {"5", "0"}, {"5", "-1"}}) {
             const auto data = load(level, weight, "1");
-            require(!data && data.error().contains("sharpness"), std::string("max_level ") + level + " and weight " + weight);
+            require(!data && data.error().contains("sharpness"), std::string("max_level ") + level + " and weight " + weight + (data ? "" : ": " + data.error()));
         }
         require(load("255", "1024", "1").has_value(), "the bounds themselves");
         const auto data = load("5", "10", "1e300");
-        require(data && data->game->table_enchantments.size() == 1, "one offer");
-        require(data->game->table_enchantments[0].min_cost.first > 1'000'000, "a huge cost stays huge");
+        require(data.has_value(), "a huge cost is no error");
+        const auto costs = data->game->enchantment_min_cost | std::views::values | std::views::keys;
+        require(std::ranges::max(costs) == 1 << 22 && std::ranges::min(costs) >= 0, "a huge cost stays huge");
     }
 }
 

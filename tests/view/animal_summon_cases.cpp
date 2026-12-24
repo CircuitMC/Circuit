@@ -700,7 +700,7 @@ CIRCUIT_TEST("farm animal variants accept one exact climate on the authorized 77
                    std::numeric_limits<std::size_t>::max(), layout);
             h.join();
             h.tick();
-            const auto next = h.queue.next_admission();
+            auto next = h.queue.next_admission();
             std::vector<SpawnAnimal> accepted;
             for (auto species : {cow, pig, chicken}) for (auto variant : {warm, cold}) {
                 const std::string name = species == cow ? "cow" : species == pig ? "pig" : "chicken";
@@ -710,6 +710,12 @@ CIRCUIT_TEST("farm animal variants accept one exact climate on the authorized 77
                 const auto text = "summon " + name + " 4 0 4 {" + profile;
                 h.command(text + "}");
                 h.command(text + R"(,variant:"minecraft:temperate"})");
+                if (!permitted) {
+                    h.sessions.process(h.network, h.out, *h.engine);
+                    require(!h.queue.size() && h.queue.next_admission() == next, "no permission, no command");
+                    h.calm(2);
+                    next = h.queue.next_admission();
+                }
                 SpawnAnimal expected{.species = species, .position = {4.5, 0, 4.5}, .variant = variant};
                 if (species == chicken) expected.egg_lay_time = 8200;
                 accepted.push_back(expected);

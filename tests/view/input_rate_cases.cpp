@@ -111,6 +111,8 @@ CIRCUIT_TEST("predicted stacks of clicks that wait for a tick stay within the sh
         w.varint(1).varint(h.item(items::stone)).varint(1).varint(0).varint(type).raw(bytes).varint(0);
         h.input(w.take());
         h.sessions.process(h.network, h.out, *h.engine);
+        h.sessions.publish(*h.engine, h.out); // a turn of a frozen world
+        h.out.flush();
     }
     const auto kept = h.queue.next_admission() - admitted;
     require(kept > 10 && kept * bytes.size() <= (24u << 20), "clicks kept: " + std::to_string(kept));

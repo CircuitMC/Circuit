@@ -132,6 +132,17 @@ struct Host {
         }
         return result;
     }
+    // Waits until the server has forgotten as many chat lines or commands of
+    // a player without permissions, who would else be sent away for spam.
+    void calm(int lines = 1) {
+        for (int i = 0; i < 20 * lines; ++i) tick();
+        for (const auto& ping : selected(id, pings, {packet("keep_alive")})) {
+            protocol::Reader in(ping);
+            (void)in.varint();
+            input(play("keep_alive").i64(in.i64().value()).take());
+        }
+    }
+    std::size_t pings{};
 };
 
 } // namespace circuit::test::avatar
