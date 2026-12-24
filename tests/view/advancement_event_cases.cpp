@@ -123,7 +123,7 @@ CIRCUIT_TEST("thrown items fire for who picks them up") {
         if (!t) continue;
         const auto own = [&](std::string_view kind, Vec3 at) {
             t->h->tick({SetPlayerSlot{player, hotbar_first, {items::by_name(kind).value(), 1}}});
-            t->h->tick({DropItem{.player = player, .slot = hotbar_first, .position = at}});
+            t->h->tick({DropItem{player, hotbar_first, false, at, {}}});
         };
         own("minecraft:stick", {.5, 0, .5});
         t->ticks(60);
@@ -343,11 +343,10 @@ CIRCUIT_TEST("a raid tells who brought it and who won it") {
         seed->run("summon villager 6 0 6 {NoAI:1b,Silent:1b}");
         state = seed->h->engine->dump();
         for (auto& e : state.level(level).entities)
-            if (e.kind == EntityKind::villager) e.resident().meeting = contracts::VillageSite{level, {4, 0, 4}};
+            if (e.kind == EntityKind::villager) e.edit_resident().meeting = contracts::VillageSite{level, {4, 0, 4}};
         auto& raids = state.raids.levels[0];
         gameplay::Raid raid{.id = ++raids.last_id, .center = {4, 0, 4}, .cooldown = 0, .post = 38,
-                            .omen = 1, .groups = 5, .waves = 5, .started = true};
-        raid.heroes.push_back(player);
+                            .omen = 1, .groups = 5, .waves = 5, .started = true, .heroes = {player}, .members = {}};
         raids.events.push_back(std::move(raid));
         auto winner = Trial::open(version, probes, &state);
         winner->ticks(10);
