@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "mount.hpp"
 #include "internal.hpp"
+#include "criteria.hpp"
 #include "item_wear.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
@@ -255,10 +256,10 @@ Plan use(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& e, std::uint8
             const auto x = ctx.random_double() * .2 - .1;
             const auto z = ctx.random_double() * .2 - .1;
             spawn_dropped(ctx, block_of(position), position, {x, .2, z}, removed, 10);
-            if (!creative) {
-                auto& inventory = ctx.player(c.player);
-                if (item_wear::one(inventory.slots[slot])) record_slot(ctx, inventory, slot);
-            }
+            if (!creative) criteria::wear_slot(ctx, ctx.player(c.player), slot);
+            const auto& bare = *ctx.peek_entity(c.target);
+            ctx.credit(c.player, {.trigger = "minecraft:player_sheared_equipment", .type = entity_kind_name(bare.kind),
+                                  .at = block_of(bare.position), .stack = removed, .target = bare.position});
         };
     }
     if (!hand.empty() && !tame) {

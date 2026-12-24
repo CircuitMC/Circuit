@@ -2,6 +2,7 @@
 #include "archaeology.hpp"
 #include "cake.hpp"
 #include "internal.hpp"
+#include "criteria.hpp"
 #include "item_wear.hpp"
 #include "trial_rules.hpp"
 #include <circuit/gameplay/block_registry.hpp>
@@ -66,7 +67,7 @@ void release(RuleContext& ctx, const contracts::PlayerUse& use, Excavation e, Bl
         auto& inv = ctx.player(use.player);
         auto& tool = inv.slots[use.slot];
         if (use.wear_stream && spares_durability(tool, ctx.data(), *use.wear_stream)) return;
-        if (item_wear::one(tool)) record_slot(ctx, inv, use.slot);
+        criteria::wear_slot(ctx, inv, use.slot);
     }
 }
 } // namespace

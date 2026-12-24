@@ -27,20 +27,22 @@ PlayerKey identity(const Entity& e) {
     const auto [high, low] = e.uuid;
     return {high, low};
 }
-void start(RuleContext& ctx, RaidLevel& l, BlockPos origin, int amplifier) {
+// Whether a raid began, or one under way took the omen.
+bool start(RuleContext& ctx, RaidLevel& l, BlockPos origin, int amplifier) {
     const auto pos = center(origin, village::occupied(ctx, origin, 64));
     auto* r = at(l, pos);
     if (!r) {
-        if (l.last_id == INT32_MAX || l.events.size() == UINT16_MAX) return;
+        if (l.last_id == INT32_MAX || l.events.size() == UINT16_MAX) return false;
         r = &l.events.emplace_back();
         r->id = ++l.last_id;
         r->center = pos;
         const auto mode = ctx.difficulty();
         r->waves = mode == 1 ? 3 : mode == 2 ? 5 : 7;
     }
-    if (r->status != RaidStatus::ongoing || r->omen >= 5) return;
+    if (r->status != RaidStatus::ongoing || r->omen >= 5) return false;
     r->omen = static_cast<std::uint8_t>(std::min<int>(5, r->omen + 1 + std::clamp(amplifier, 0, 4)));
     ctx.record(TraceKind::raid_open, r->center, r->id, r->omen, r->waves);
+    return true;
 }
 } // namespace
 
@@ -84,7 +86,8 @@ void omens(RuleContext& ctx, RaidState& state, RaidLevel* l, const Presence& pla
             if (effect->levels.front().duration == 1) {
                 const auto origin = it->origin;
                 state.marks.erase(it);
-                start(ctx, *l, origin, effect->levels.front().amplifier);
+                if (start(ctx, *l, origin, effect->levels.front().amplifier))
+                    ctx.credit(player.player, {.trigger = "minecraft:voluntary_exile"});
             }
             return;
         }

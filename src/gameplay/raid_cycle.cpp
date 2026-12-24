@@ -30,6 +30,7 @@ void finish(RuleContext& ctx, Raid& r, RaidStatus outcome) {
             auto& life = ctx.player(hero).avatar->living;
             if (living::give(life, 31, {std::max(0, r.omen - 1), 48000, false, false, true}))
                 ctx.record(TraceKind::raid_hero, block_of(here->position), hero.hi, hero.lo, r.omen);
+            ctx.credit(hero, {.trigger = "minecraft:hero_of_the_village"});
         }
     }
 }

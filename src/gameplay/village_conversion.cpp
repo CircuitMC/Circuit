@@ -138,6 +138,10 @@ void convert(RuleContext& ctx, const Entity& original, bool cure) {
     ctx.remove_entity(old.id);
     ctx.record(TraceKind::resident_conversion, pos, old.id.value, fresh.value,
                (cure ? 1U : 2U) | (silent ? 256U : 0U));
+    if (cure)
+        ctx.credit(old.resident().healer, {.trigger = "minecraft:cured_zombie_villager", .actors = {
+            {.role = "zombie", .type = "minecraft:zombie_villager", .position = old.position, .baby = old.zombie().baby},
+            {.role = "villager", .type = "minecraft:villager", .position = old.position, .baby = old.zombie().baby}}});
     for (const auto& stack : drops) pop_resource(ctx, pos, stack);
     if (second_lead) leads::duplicate(ctx, old.position);
 }

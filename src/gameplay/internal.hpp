@@ -219,7 +219,9 @@ void entity_inside(RuleContext& ctx, const Entity& entity);
 // A projectile hit the face along `axis` (0 x, 1 y, 2 z) of the block at
 // `pos` at `at`: a target block gives a signal for 20 ticks after an arrow,
 // 8 after another projectile.
-void target_hit(RuleContext& ctx, BlockPos pos, contracts::Vec3 at, int axis, bool arrow);
+// `shooter` is the player whose projectile it was, if any.
+void target_hit(RuleContext& ctx, BlockPos pos, contracts::Vec3 at, int axis, bool arrow, EntityKind projectile,
+                contracts::PlayerKey shooter);
 void tick_target(RuleContext& ctx, BlockPos pos, BlockState s);
 
 // ---- doors, trapdoors and fence gates (door.cpp) ----
@@ -686,7 +688,8 @@ std::uint8_t rod_signal(BlockState s, std::optional<Direction> strong);
 void reset_rod(RuleContext& ctx, BlockPos pos, BlockState state);
 void strike_copper(RuleContext& ctx, BlockPos pos, LevelRandom& random);
 bool channeling_sky(RuleContext& ctx, BlockPos pos);
-EntityId spawn_lightning(RuleContext& ctx, contracts::Vec3 position, bool summoned, bool visual = false);
+EntityId spawn_lightning(RuleContext& ctx, contracts::Vec3 position, bool summoned, bool visual = false,
+                         contracts::PlayerKey cause = {});
 void run_primed_tnt(RuleContext& ctx, EntityId id, Entity& e);
 
 // Explosions (explosion.cpp): one of `power` centered at `center`.

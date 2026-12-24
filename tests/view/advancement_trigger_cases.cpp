@@ -2,65 +2,10 @@
 // The triggers of continuing movements, as both official servers fired them
 // (phase3-20261223/packs/advancement_triggers): a probe is an advancement of
 // one criterion, named after what it asks.
-#include "avatar_fixture.hpp"
-#include <filesystem>
-#include <fstream>
-#include <map>
+#include "advancement_trial.hpp"
 
 namespace circuit::test::avatar {
 namespace {
-
-struct Probes {
-    std::filesystem::path root;
-    explicit Probes(const std::map<std::string, std::pair<std::string, std::string>>& probes) {
-        auto path = (std::filesystem::temp_directory_path() / "circuit-triggers-XXXXXX").string();
-        require(::mkdtemp(path.data()) != nullptr, "temporary pack");
-        root = path;
-        std::ofstream(root / "pack.mcmeta") << R"({"pack":{"pack_format":61,"supported_formats":[61,81],"description":"x"}})";
-        const auto folder = root / "data" / "probe" / "advancement";
-        std::filesystem::create_directories(folder);
-        for (const auto& [name, probe] : probes)
-            std::ofstream(folder / (name + ".json")) << R"({"criteria":{"c":{"trigger":"minecraft:)" << probe.first
-                                                     << R"(","conditions":)" << probe.second << "}}}";
-    }
-    ~Probes() {
-        std::error_code error;
-        std::filesystem::remove_all(root, error);
-    }
-};
-
-struct Trial {
-    std::unique_ptr<Host> h;
-    int teleports{1};
-
-    static std::optional<Trial> open(const char* version, const Probes& probes) {
-        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
-        const auto jar = official_jar(bundle.protocol == 772 ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
-        if (!jar) return {};
-        const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {probes.root}}).value());
-        Trial t{std::make_unique<Host>(version, portal_rules, nullptr, 0, true, data, false, 2, true)};
-        t.h->join();
-        t.ticks(3);
-        return t;
-    }
-    void ticks(int n) { while (n-- > 0) h->tick(); }
-    void run(std::string_view command) {
-        h->command(command);
-        h->tick();
-    }
-    void teleport(std::string_view command) {
-        run(command);
-        h->confirm(++teleports);
-        h->tick();
-    }
-    void move(double x, double y, double z, bool ground) {
-        h->input(h->play("move_player_pos_rot").f64(x).f64(y).f64(z).f32(0).f32(0).u8(ground).take());
-        h->tick();
-    }
-    bool has(const std::string& name) const {
-        return h->engine->player(player)->knowledge.data().advancements.contains("probe:" + name);
-    }
-};
 
 CIRCUIT_TEST("falls, levitation and journeys fire their triggers with where they began") {
     const Probes probes({

@@ -13,6 +13,7 @@ void harvest(RuleContext&, contracts::BlockPos, contracts::PlayerKey);
 struct Harvest {
     contracts::ItemStack drop;
     bool free{};
+    std::uint8_t bees{}; // still inside when it breaks
 };
 contracts::Result<Harvest> prepare_break(RuleContext&, const contracts::PlayerBreak&, BlockState, const contracts::ItemStack&);
 void broken(RuleContext&, contracts::BlockPos, BlockState, contracts::PlayerKey breaker = {});

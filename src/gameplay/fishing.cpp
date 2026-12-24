@@ -3,6 +3,7 @@
 #include "entity_bearing.hpp"
 #include "fishing_loot.hpp"
 #include "internal.hpp"
+#include "criteria.hpp"
 #include "statistics.hpp"
 #include "item_wear.hpp"
 #include <circuit/contracts/game_mode.hpp>
@@ -184,6 +185,7 @@ Plan reel(RuleContext& ctx, const PlayerFishing& action, const PlayerAvatar& a, 
         discard_line(ctx, id, at);
         if (changed) {
             auto& inv = ctx.player(action.player);
+            criteria::worn(ctx, action.player, inv.slots[action.slot], rod);
             inv.slots[action.slot] = rod;
             if (rod.empty()) statistics::item(ctx, inv, statistics::broken, items::fishing_rod);
             if (rod.empty())

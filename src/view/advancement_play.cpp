@@ -81,7 +81,7 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
     const bool slides = step && tick % 20 == 0 && avatar && !avatar->on_ground &&
                         wanted("minecraft:slide_down_block");
     if (!visit && !travel && !effects_changed && !active && !custom_tick && !landed && !levitates && !mounted &&
-        !lava_ride && !inside && !slides && changed.empty() && c.criteria.empty()) return;
+        !lava_ride && !inside && !slides && !(watch.knock && step) && changed.empty() && c.criteria.empty()) return;
 
     auto dimension = p.dimension;
     const auto locate = [&](BlockPos cell, std::optional<std::uint32_t> state) -> std::optional<adv::Location> {
@@ -240,6 +240,16 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
             test(event);
         }
     }
+    // The fall that an explosion caused counts from its first step down, once
+    // and still in the air. A player it did not lift has no such fall.
+    constexpr std::string_view thrown = "minecraft:fall_after_explosion";
+    std::optional<gameplay::Criterion> fall;
+    if (watch.knock && sinks) fall = std::move(watch.knock->first);
+    if (fall || (watch.knock && step && avatar && avatar->on_ground && tick - watch.knock->second > 10)) watch.knock.reset();
+    for (auto& pending : c.criteria)
+        if (pending.trigger == thrown) watch.knock.emplace(std::move(pending), tick);
+    std::erase_if(c.criteria, [&](const auto& pending) { return pending.trigger == thrown; });
+    if (fall) c.criteria.push_back(std::move(*fall));
     for (const auto& pending : c.criteria) {
         if (!book.events.contains(pending.trigger)) continue;
         dimension = pending.player == PlayerKey{} ? p.dimension : pending.dimension;
@@ -264,14 +274,15 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
         if (!pending.weapon.empty()) event.items["fired_from_weapon"] = pending.weapon;
         // The other entities the condition names, and those it lists.
         std::vector<adv::Location> spots;
-        std::vector<adv::Entity> others, victims;
-        spots.reserve(pending.actors.size() + pending.victims.size());
+        std::vector<adv::Entity> others, victims, bystanders;
+        spots.reserve(pending.actors.size() + pending.victims.size() + pending.bystanders.size());
         others.reserve(pending.actors.size());
         const auto body_of = [&](const gameplay::Criterion::Actor& who) {
             adv::Entity result;
             result.type = who.type;
             result.variant = who.variant;
             if (who.baby) result.flags["is_baby"] = *who.baby;
+            if (who.fires) result.fires = *who.fires;
             if (who.position) {
                 auto spot = locate(block_of(*who.position), {}).value_or(adv::Location{});
                 spot.position = *who.position;
@@ -282,6 +293,8 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
         };
         for (const auto& who : pending.actors) event.actors[who.role] = &others.emplace_back(body_of(who));
         for (const auto& who : pending.victims) victims.push_back(body_of(who));
+        for (const auto& who : pending.bystanders) bystanders.push_back(body_of(who));
+        if (pending.trigger == "minecraft:lightning_strike") event.bystanders = bystanders;
         if (pending.trigger == "minecraft:villager_trade" && !pending.type.empty()) event.actors["villager"] = &actor;
         for (const auto& [name, number] : pending.numbers) event.numbers[name] = number;
         if (pending.start) {
@@ -312,7 +325,8 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
             }
         }
         if (!pending.id.empty()) {
-            const auto key = pending.trigger == "minecraft:player_generates_container_loot" ? "loot_table" : "recipe_id";
+            const auto key = pending.trigger == "minecraft:player_generates_container_loot" ? "loot_table" :
+                             pending.trigger == "minecraft:brewed_potion" ? "potion" : "recipe_id";
             event.ids[key] = pending.id;
         }
         if (!victims.empty()) event.victims = victims;

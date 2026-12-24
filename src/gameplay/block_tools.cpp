@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "block_tools.hpp"
 #include "internal.hpp"
+#include "criteria.hpp"
 #include "item_wear.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/survival.hpp>
@@ -115,7 +116,7 @@ void use_block_tool(RuleContext& ctx, const contracts::PlayerUse& use, ToolChang
         if (consume) {
             if (--stack.count == 0) stack = {};
             record_slot(ctx, inv, use.slot);
-        } else if (item_wear::one(stack)) record_slot(ctx, inv, use.slot);
+        } else criteria::wear_slot(ctx, inv, use.slot);
     }
     set_block(ctx, use.pos, change.state);
     if (change.drops_roots) roots(ctx, use.pos, use.face);

@@ -131,4 +131,16 @@ void offer(RuleContext& ctx, Signal signal) {
     const auto tick = ctx.now();
     for (const auto pos : ctx.vibration_listeners(origin)) consider(ctx, pos, signal, origin, tick);
 }
+
+void avoided(RuleContext& ctx, Vec3 at, PlayerKey player) {
+    if (ctx.bundle().rules->id != contracts::portal_rules) return;
+    for (const auto pos : ctx.vibration_listeners(block_of(at))) {
+        const auto* be = ctx.peek_block_entity(pos);
+        if (!be || !be->sensor) continue;
+        const auto x = pos.x + .5 - at.x, y = pos.y + .5 - at.y, z = pos.z + .5 - at.z;
+        if (x * x + y * y + z * z > be->sensor->radius() * be->sensor->radius()) continue;
+        ctx.credit(player, {.trigger = "minecraft:avoid_vibration"});
+        return;
+    }
+}
 } // namespace circuit::gameplay::vibration

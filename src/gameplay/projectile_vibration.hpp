@@ -14,7 +14,10 @@ struct Projectile {
         return player == contracts::PlayerKey{} ? mob : entity::Uuid{player.hi, player.lo};
     }
     void launch(RuleContext& ctx, contracts::Vec3 at) const {
-        if (player != contracts::PlayerKey{} && ctx.player_pose(player) == 5) return;
+        if (player != contracts::PlayerKey{} && ctx.player_pose(player) == 5) {
+            avoided(ctx, at, player);
+            return;
+        }
         offer(ctx, {Event::projectile_shoot, at, owner()});
     }
     void hit(RuleContext& ctx, contracts::BlockPos p) const {

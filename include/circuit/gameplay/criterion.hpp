@@ -20,6 +20,7 @@ struct Criterion {
         std::string_view variant{};
         std::optional<contracts::Vec3> position{};
         std::optional<bool> baby{};
+        std::optional<std::uint16_t> fires{}; // blocks a lightning bolt set on fire
         bool operator==(const Actor&) const = default;
     };
     struct Start {
@@ -47,6 +48,8 @@ struct Criterion {
     std::optional<std::int32_t> value{};
     std::optional<std::uint32_t> block_state{};
     std::vector<Actor> actors{}, victims{};
+    // Creatures of which one has to fit the `bystander` condition.
+    std::vector<Actor> bystanders{};
     // Numeric conditions by name ("signal_strength").
     std::vector<std::pair<std::string_view, double>> numbers{};
     std::optional<Start> start{};

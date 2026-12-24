@@ -433,6 +433,8 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
     const bool launch = shot && (shot->has_origin ? !shot->launched : e.tick_count == 1);
     if (shot && shot->has_origin) shot->launched = true;
     if (shot) aim(*shot, e.velocity);
+    const auto kind = e.kind;
+    const auto shooter = shot ? shot->player_owner() : contracts::PlayerKey{};
     const bool in_water = water_at(ctx, entity_box(e)).inside;
     const auto start = e.position;
     Vec3 to{start.x + e.velocity.x, start.y + e.velocity.y, start.z + e.velocity.z};
@@ -491,7 +493,7 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
         moved(ctx, id, start, at);
         if (burning && is_tnt(ctx.block(hit->block))) prime_by_fire(ctx, hit->block);
         else if (burning) camp::ignite(ctx, hit->block, ctx.block(hit->block));
-        target_hit(ctx, hit->block, hit->at, hit->axis, true);
+        target_hit(ctx, hit->block, hit->at, hit->axis, true, kind, shooter);
         dripleaf_hit(ctx, hit->block);
         return;
     }
@@ -611,6 +613,8 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
     const auto hit = first_block(ctx, start, to, RayPurpose::projectile);
     auto& thrown = throwable_data(e);
     const auto caster = e.throwable_caster();
+    const auto kind = e.kind;
+    const auto thrower = thrown ? thrown->owner : contracts::PlayerKey{};
     const bool mob = caster != entity::Uuid{};
     if (thrown) {
         const bool tracked = mob || (splash && e.splash().lingering);
@@ -665,7 +669,7 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
             if (report) burst(ctx, id, *ctx.entity(id), hit->at, 0, hit->axis);
         } else if (thrown) burst(ctx, id, e, hit->at, 0, hit->axis);
         moved(ctx, id, start, hit->at);
-        target_hit(ctx, hit->block, hit->at, hit->axis, false);
+        target_hit(ctx, hit->block, hit->at, hit->axis, false, kind, thrower);
         dripleaf_hit(ctx, hit->block);
         remove(ctx, id, hit->at, RemovalReason::despawned);
         return;

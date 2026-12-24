@@ -1,0 +1,339 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Triggers of single actions. When each fires, and what its conditions see,
+// is as both official servers did it for the same action
+// (phase3-20261223/packs/advancement_triggers, 2 and 3).
+#include "advancement_trial.hpp"
+
+namespace circuit::test::avatar {
+namespace {
+using V = std::map<std::string, std::pair<std::string, std::string>>;
+constexpr auto versions = {"java-1.21.4", "java-1.21.8"};
+constexpr auto alice = "[I;0,1,0,5]"; // the key of `player`
+
+std::string entity(std::string_view field, std::string_view predicate) {
+    return std::format(R"({{"{}":[{{"condition":"minecraft:entity_properties","entity":"this","predicate":{}}}]}})", field, predicate);
+}
+
+CIRCUIT_TEST("uses of blocks fire by whether the block or the item answered") {
+    const Probes probes(V{
+        {"own", {"default_block_use", "{}"}},
+        {"item", {"item_used_on_block", "{}"}},
+        {"either", {"any_block_use", "{}"}},
+        {"lever", {"any_block_use", R"({"location":[{"condition":"minecraft:location_check","predicate":{"block":{"blocks":"minecraft:lever"}}}]})"}},
+        {"stick", {"any_block_use", R"({"location":[{"condition":"minecraft:match_tool","predicate":{"items":"minecraft:stick"}}]})"}},
+    });
+    for (auto version : versions) {
+        auto t = Trial::open(version, probes);
+        if (!t) continue;
+        const auto fired = [&](bool own, bool item, std::string_view what) {
+            require(t->has("own") == own && t->has("item") == item && t->has("either") == (own || item), what);
+        };
+        t->run("setblock 2 0 2 lever[face=floor]");
+        t->run("setblock 0 0 2 iron_trapdoor");
+        t->use(2, 0, 2);
+        fired(true, false, "a lever by hand");
+        require(t->has("lever") && !t->has("stick"), "the location sees the lever");
+        t->clear();
+        t->use(0, 0, 2);
+        fired(false, false, "an iron trapdoor does nothing");
+        t->use(1, -1, 2);
+        fired(false, false, "a plain block does nothing");
+        t->run("item replace entity @s weapon.mainhand with minecraft:stick 5");
+        t->use(2, 0, 2);
+        fired(true, false, "a lever with a stick");
+        require(t->has("stick"), "the location sees the hand");
+        t->clear();
+        t->use(1, -1, 2);
+        fired(false, false, "a stick on a plain block");
+        t->run("item replace entity @s weapon.mainhand with minecraft:dirt 5");
+        t->use(1, -1, 1);
+        fired(false, true, "dirt on a plain block");
+        t->clear();
+        t->sneak(true);
+        t->use(2, 0, 2);
+        fired(false, true, "dirt on a lever while sneaking");
+        t->sneak(false);
+    }
+}
+
+CIRCUIT_TEST("each loss of durability fires its trigger with what is left") {
+    const Probes probes(V{
+        {"any", {"item_durability_changed", "{}"}},
+        {"one", {"item_durability_changed", R"({"delta":-1,"durability":60,"item":{"items":"minecraft:flint_and_steel"}})"}},
+        {"up", {"item_durability_changed", R"({"delta":{"min":1}})"}},
+        {"broke", {"item_durability_changed", R"({"durability":0})"}},
+    });
+    for (auto version : versions) {
+        auto t = Trial::open(version, probes);
+        if (!t) continue;
+        const auto light = [&](std::string_view tool) {
+            t->run("setblock 1 0 2 air");
+            t->run("item replace entity @s weapon.mainhand with minecraft:flint_and_steel" + std::string(tool));
+            t->use(1, -1, 2);
+        };
+        t->run("item replace entity @s weapon.mainhand with minecraft:flint_and_steel");
+        t->run("item replace entity @s weapon.mainhand with minecraft:flint_and_steel[damage=20]");
+        t->ticks(2);
+        require(!t->has("any"), "a replaced stack was not worn");
+        light("[damage=3]");
+        require(t->has("one") && !t->has("up") && !t->has("broke"), "one point");
+        t->clear();
+        light("[damage=63]");
+        require(t->has("broke"), "the last point");
+        t->clear();
+        light("[unbreakable={}]");
+        require(!t->has("any"), "an unbreakable tool");
+        t->run("gamemode creative");
+        light("");
+        require(!t->has("any"), "a creative player");
+    }
+}
+
+CIRCUIT_TEST("a target hit by a player's projectile fires with its signal") {
+    const Probes probes(V{
+        {"any", {"target_hit", "{}"}},
+        {"middle", {"target_hit", R"({"signal_strength":15})"}},
+        {"arrow", {"target_hit", entity("projectile", R"({"type":"minecraft:arrow"})")}},
+        {"far", {"target_hit", entity("projectile", R"({"distance":{"horizontal":{"min":30}}})")}},
+    });
+    for (auto version : versions) {
+        auto t = Trial::open(version, probes);
+        if (!t) continue;
+        t->teleport("tp @s 4.5 0 0.5");
+        t->run("setblock 0 1 6 target");
+        const auto shoot = [&](std::string_view type, std::string_view owner) {
+            t->run(std::format("summon {} 0.5 1.5 3 {{Motion:[0.0d,0.0d,1.0d],NoGravity:1b{}}}", type, owner));
+            t->ticks(30);
+        };
+        shoot("arrow", "");
+        require(!t->has("any"), "an arrow of nobody");
+        shoot("arrow", std::string(",Owner:") + alice);
+        require(t->has("any") && t->has("middle") && t->has("arrow") && !t->has("far"), "an arrow of the player");
+    }
+}
+
+CIRCUIT_TEST("thrown items fire for who picks them up") {
+    const Probes probes(V{
+        {"gold", {"thrown_item_picked_up_by_entity", R"({"item":{"items":"minecraft:gold_ingot"},"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"type":"minecraft:piglin","flags":{"is_baby":false}}}]})"}},
+        {"mine", {"thrown_item_picked_up_by_player", "{}"}},
+        {"from_zombie", {"thrown_item_picked_up_by_player", entity("entity", R"({"type":"minecraft:zombie"})")}},
+    });
+    for (auto version : versions) {
+        auto t = Trial::open(version, probes);
+        if (!t) continue;
+        const auto own = [&](std::string_view kind, Vec3 at) {
+            t->h->tick({SetPlayerSlot{player, hotbar_first, {items::by_name(kind).value(), 1}}});
+            t->h->tick({DropItem{.player = player, .slot = hotbar_first, .position = at}});
+        };
+        own("minecraft:stick", {.5, 0, .5});
+        t->ticks(60);
+        require(!t->has("mine"), "an own throw");
+        t->run("summon zombie 6 0 6 {NoAI:1b,Silent:1b}");
+        t->run(R"(summon item 0.5 0 0.5 {Item:{id:"minecraft:stick",count:1},PickupDelay:32767})");
+        t->run("data modify entity @e[type=item,limit=1] Thrower set from entity @e[type=zombie,limit=1] UUID");
+        t->run("data modify entity @e[type=item,limit=1] PickupDelay set value 0s");
+        t->ticks(5);
+        require(t->has("mine") && t->has("from_zombie"), "a throw of a zombie");
+        t->run("summon piglin 8.5 0 8.5 {IsImmuneToZombification:1b}");
+        own("minecraft:gold_ingot", {8.5, 0, 8.5});
+        t->ticks(60);
+        require(t->has("gold"), "a piglin takes the gold");
+    }
+}
+
+CIRCUIT_TEST("a cured villager and a bolt of lightning fire for the players they concern") {
+    const Probes probes(V{
+        {"cured", {"cured_zombie_villager", R"({"zombie":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_baby":false}}}],"villager":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"type":"minecraft:villager"}}]})"}},
+        {"bolt", {"lightning_strike", "{}"}},
+        {"beside", {"lightning_strike", R"({"bystander":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"type":"minecraft:villager"}}],"lightning":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"distance":{"absolute":{"max":30.0}},"type_specific":{"type":"minecraft:lightning","blocks_set_on_fire":0}}}]})"}},
+        {"cow_beside", {"lightning_strike", entity("bystander", R"({"type":"minecraft:cow"})")}},
+        {"channeled", {"channeled_lightning", "{}"}},
+    });
+    for (auto version : versions) {
+        auto t = Trial::open(version, probes);
+        if (!t) continue;
+        t->run("summon zombie_villager 3 0 3 {NoAI:1b,ConversionTime:10}");
+        t->ticks(30);
+        require(!t->has("cured"), "nobody cured this one");
+        t->run(std::string("summon zombie_villager 3 0 5 {NoAI:1b,ConversionTime:10,ConversionPlayer:") + alice + "}");
+        t->ticks(30);
+        require(t->has("cured"), "the healer is told");
+        t->run("gamerule doFireTick false");
+        t->run("summon lightning_bolt 12 0 6");
+        t->ticks(80);
+        require(t->has("bolt") && t->has("beside") && !t->has("cow_beside") && !t->has("channeled"), "a bolt beside a villager");
+    }
+}
+
+CIRCUIT_TEST("a crafter tells the players around it what it made") {
+    const Probes probes(V{
+        {"stick", {"crafter_recipe_crafted", R"({"recipe_id":"minecraft:stick"})"}},
+        {"parts", {"crafter_recipe_crafted", R"({"recipe_id":"minecraft:stick","ingredients":[{"items":"#minecraft:planks"},{"items":"minecraft:oak_planks"}]})"}},
+        {"other", {"crafter_recipe_crafted", R"({"recipe_id":"minecraft:crafter"})"}},
+    });
+    for (auto version : versions) {
+        auto t = Trial::open(version, probes);
+        if (!t) continue;
+        for (const auto& [x, told] : {std::pair{9.5, false}, {8.5, true}}) {
+            t->teleport(std::format("tp @s {} 0 0.5", x));
+            t->run("setblock 0 0 0 crafter[orientation=up_north]");
+            t->h->tick({contracts::InsertItem{{0, 0, 0}, 0, {items::by_name("minecraft:oak_planks").value(), 1}},
+                        contracts::InsertItem{{0, 0, 0}, 3, {items::by_name("minecraft:oak_planks").value(), 1}}});
+            t->run("setblock 0 -1 0 redstone_block");
+            t->ticks(10);
+            require(t->has("stick") == told && t->has("parts") == told && !t->has("other"), "eight blocks away, not nine");
+            t->run("setblock 0 -1 0 stone");
+            t->run("setblock 0 0 0 air");
+        }
+    }
+}
+
+CIRCUIT_TEST("potions taken from a brewing stand and enchantments bought fire their triggers") {
+    const Probes probes(V{
+        {"brewed", {"brewed_potion", "{}"}},
+        {"swift", {"brewed_potion", R"({"potion":"minecraft:swiftness"})"}},
+        {"enchanted", {"enchanted_item", R"({"item":{"predicates":{"minecraft:enchantments":[{}]}}})"}},
+        {"cheap", {"enchanted_item", R"({"levels":1})"}},
+        {"dear", {"enchanted_item", R"({"levels":3})"}},
+    });
+    for (auto version : versions) {
+        auto t = Trial::open(version, probes);
+        if (!t) continue;
+        constexpr BlockPos stand{0, 0, 2};
+        t->run("setblock 0 0 2 brewing_stand");
+        t->run("item replace block 0 0 2 container.0 with minecraft:potion[potion_contents=\"minecraft:swiftness\"]");
+        t->run("item replace block 0 0 2 container.2 with minecraft:glass_bottle");
+        const auto click = [&](std::int16_t slot, std::uint8_t mode) {
+            t->h->tick({contracts::ContainerClick{player, stand, slot, 0, mode, false, {}, {}}});
+            t->ticks(1);
+        };
+        t->use(0, 0, 2);
+        click(2, 1);
+        require(!t->has("brewed"), "an empty bottle");
+        click(0, 0);
+        require(t->has("brewed") && t->has("swift"), "a potion picked up");
+        t->clear();
+        click(0, 0);
+        require(!t->has("brewed"), "a potion put back");
+
+        constexpr BlockPos table{0, 0, 4};
+        t->run("setblock 0 0 4 enchanting_table");
+        t->run("xp set @s 40 levels");
+        t->h->input(t->h->play("container_close").varint(1).take());
+        t->ticks(1);
+        t->use(0, 0, 4);
+        t->h->tick({SetPlayerSlot{player, contracts::enchant_first, {items::by_name("minecraft:diamond_sword").value(), 1}},
+                    SetPlayerSlot{player, contracts::enchant_first + 1, {items::by_name("minecraft:lapis_lazuli").value(), 20}}});
+        t->ticks(1);
+        t->h->tick({contracts::ContainerButton{player, table, 0, false}});
+        t->ticks(1);
+        require(t->has("enchanted") && t->has("cheap") && !t->has("dear"), "the first offer costs one level");
+    }
+}
+
+CIRCUIT_TEST("a broken nest tells how many bees stayed in it") {
+    const Probes probes(V{
+        {"any", {"bee_nest_destroyed", "{}"}},
+        {"two", {"bee_nest_destroyed", R"({"num_bees_inside":2})"}},
+        {"nest", {"bee_nest_destroyed", R"({"block":"minecraft:bee_nest"})"}},
+        {"silk", {"bee_nest_destroyed", R"({"item":{"predicates":{"minecraft:enchantments":[{"enchantments":"minecraft:silk_touch"}]}}})"}},
+    });
+    for (auto version : versions) {
+        auto t = Trial::open(version, probes);
+        if (!t) continue;
+        const std::string silk = t->h->bundle.protocol == 772 ? "[enchantments={silk_touch:1}]" : "[enchantments={levels:{silk_touch:1}}]";
+        const auto bee = R"({entity_data:{id:"minecraft:bee"},ticks_in_hive:0,min_ticks_in_hive:2400})";
+        for (const auto& [block, gentle] : {std::pair{"bee_nest", true}, {"bee_nest", false}, {"beehive", true}}) {
+            t->clear();
+            t->run(std::format("setblock 2 0 2 {}{{bees:[{},{}]}}", block, bee, bee));
+            t->run("item replace entity @s weapon.mainhand with minecraft:diamond_axe" + (gentle ? silk : ""));
+            t->h->tick({contracts::PlayerBreak{player, {2, 0, 2}, true}});
+            t->ticks(1);
+            require(t->has("any") && t->has("two") == gentle && t->has("silk") == gentle &&
+                    t->has("nest") == (std::string_view(block) == "bee_nest"), "the bees left inside");
+        }
+    }
+}
+
+CIRCUIT_TEST("a kill counts beside a catalyst up to its hearing") {
+    const Probes probes(V{
+        {"pig", {"kill_mob_near_sculk_catalyst", entity("entity", R"({"type":"minecraft:pig"})")}},
+        {"blow", {"kill_mob_near_sculk_catalyst", R"({"killing_blow":{"tags":[{"id":"minecraft:is_player_attack","expected":true}]}})"}},
+    });
+    for (auto version : versions) {
+        auto t = Trial::open(version, probes);
+        if (!t) continue;
+        for (const auto& [x, near] : {std::pair{8, false}, {7, true}}) {
+            t->run(std::format("setblock {} -1 0 sculk_catalyst", x));
+            t->run("summon pig 0.5 0 2.5 {NoAI:1b}");
+            t->run("kill @e[type=pig]");
+            t->ticks(25);
+            require(!t->has("pig"), "nobody killed it");
+            t->run("summon pig 0.5 0 2.5 {NoAI:1b}");
+            t->run("damage @e[type=pig,limit=1] 100 minecraft:player_attack by @s");
+            t->ticks(1);
+            require(t->has("pig") == near && t->has("blow") == near, "seven blocks, not eight");
+            t->run(std::format("setblock {} -1 0 stone", x));
+        }
+    }
+}
+
+CIRCUIT_TEST("the fall after a wind charge fires in the air and a quiet landing beside a sensor") {
+    const Probes probes(V{
+        {"thrown", {"fall_after_explosion", "{}"}},
+        {"charge", {"fall_after_explosion", entity("cause", R"({"type":"minecraft:wind_charge"})")}},
+        {"three", {"fall_after_explosion", R"({"distance":{"y":{"min":3}}})"}},
+        {"four", {"fall_after_explosion", R"({"distance":{"y":{"min":4}}})"}},
+        {"quiet", {"avoid_vibration", "{}"}},
+    });
+    for (auto version : versions) {
+        auto t = Trial::open(version, probes);
+        if (!t) continue;
+        t->run("summon wind_charge 0.5 1 0.5 {Motion:[0.0d,-1.0d,0.0d]}");
+        for (double y : {1., 2., 3., 4.}) t->move(.5, y, .5, false);
+        require(!t->has("thrown"), "still going up");
+        t->move(.5, 3, .5, false);
+        require(t->has("thrown") && t->has("charge") && t->has("three") && !t->has("four"), "the first step down");
+        for (double y : {2., 1.}) t->move(.5, y, .5, false);
+        t->move(.5, 0, .5, true);
+        t->clear();
+        t->run("setblock 3 0 0 sculk_sensor");
+        t->move(.5, 1, .5, false);
+        t->move(.5, 0, .5, true);
+        t->ticks(2);
+        require(!t->has("quiet"), "a landing that is heard");
+        t->sneak(true);
+        t->move(.6, 0, .5, true);
+        t->move(.8, 0, .5, true);
+        require(!t->has("quiet"), "sneaking steps");
+        t->move(.8, 1, .5, false);
+        t->move(.8, 0, .5, true);
+        t->ticks(1);
+        require(t->has("quiet"), "a landing that is not");
+        require(!t->has("thrown"), "no explosion, no such fall");
+    }
+}
+
+CIRCUIT_TEST("shears that take a saddle fire their trigger") {
+    const Probes probes(V{{"saddle", {"player_sheared_equipment", R"({"item":{"items":"minecraft:saddle"},"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"type":"minecraft:horse"}}]})"}}});
+    auto t = Trial::open("java-1.21.8", probes);
+    if (!t) return;
+    t->run(R"(summon horse 1 0 3 {NoAI:1b,Tame:1b,equipment:{saddle:{id:"minecraft:saddle",count:1}}})");
+    t->run("item replace entity @s weapon.mainhand with minecraft:shears");
+    const auto spawned = t->h->selected({t->h->packet("add_entity")});
+    require(!spawned.empty(), "the horse is seen");
+    const auto number = protocol::open_packet(spawned.back())->fields.varint().value();
+    const auto touch = [&](bool sneaking) {
+        t->h->input(t->h->play("interact").varint(number).varint(0).varint(0).boolean(sneaking).take());
+        t->ticks(2);
+    };
+    t->sneak(true);
+    touch(true);
+    require(!t->has("saddle"), "not while sneaking");
+    t->sneak(false);
+    touch(false);
+    require(t->has("saddle"), "the saddle came off");
+}
+
+} // namespace
+} // namespace circuit::test::avatar

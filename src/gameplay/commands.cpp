@@ -23,6 +23,7 @@
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include "internal.hpp"
+#include "criteria.hpp"
 #include "wall_mount.hpp"
 #include "companions.hpp"
 #include "village_command.hpp"
@@ -1236,6 +1237,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerIgniteCreeper& c, const Avata
                    event::payload(charge ? event::Action::charge : event::Action::flint, feet));
         auto& inv = ctx.player(c.player);
         if (inv.slots[slot] != next) {
+            detail::criteria::worn(ctx, c.player, inv.slots[slot], next);
             inv.slots[slot] = next;
             detail::record_slot(ctx, inv, slot);
         }
@@ -1344,8 +1346,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPos
             detail::shear(ctx, cut, actor);
             if (creative) return;
             auto& inventory = ctx.player(actor);
-            auto& tool = inventory.slots[slot];
-            if (item_wear::one(tool)) detail::record_slot(ctx, inventory, slot);
+            detail::criteria::wear_slot(ctx, inventory, slot);
         };
     }
     const ItemStack milk{items::milk_bucket, 1};
@@ -1612,9 +1613,11 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
         auto& inv = ctx.player(c.player);
         auto& slot = inv.slots[c.slot];
         if (!charge && (c.spared || (c.wear_stream && spares_durability(slot, ctx.data(), *c.wear_stream)))) return;
-        if (charge) {
-            if (--slot.count == 0) slot = {};
-        } else if (!item_wear::one(slot)) return;
+        if (!charge) {
+            detail::criteria::wear_slot(ctx, inv, c.slot);
+            return;
+        }
+        if (--slot.count == 0) slot = {};
         detail::record_slot(ctx, inv, c.slot);
     };
     std::optional<bool> fire_item;
@@ -1632,7 +1635,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
             auto& inv = ctx.player(c.player);
             auto& slot = inv.slots[c.slot];
             if (c.wear_stream && spares_durability(slot, ctx.data(), *c.wear_stream)) return;
-            if (item_wear::one(slot)) detail::record_slot(ctx, inv, c.slot);
+            detail::criteria::wear_slot(ctx, inv, c.slot);
         };
     // These are interactions with the block, before the placement check.
     if (live) {
@@ -2080,10 +2083,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
             // Changing a stack's durability does not grant a mining action.
             if (const auto* info = items::info(tool.item); info && info->max_damage && item_wear::limit(tool)) {
                 auto& inv = ctx.player(c.player);
-                if (item_wear::one(inv.slots[c.slot])) {
-                    if (inv.slots[c.slot].empty()) statistics::item(ctx, inv, statistics::broken, tool.item);
-                    detail::record_slot(ctx, inv, c.slot);
-                }
+                if (detail::criteria::wear_slot(ctx, inv, c.slot) && inv.slots[c.slot].empty())
+                    statistics::item(ctx, inv, statistics::broken, tool.item);
             }
         }
         // A shulker box's item takes its contents before it goes; it drops
@@ -2116,6 +2117,9 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
         if (listener && vibration::shrieker(s)) detail::shriek::removed(ctx, c.pos, s, true);
         const bool core = ctx.bundle().rules->id == contracts::portal_rules && conduit::block(s);
         const bool wet = (pot || listener || core || detail::hearts::resin(s)) && detail::waterlogged(s);
+        if (harvest)
+            ctx.credit(c.player, {.trigger = "minecraft:bee_nest_destroyed", .at = c.pos, .stack = tool, .block_state = s.raw(),
+                                  .numbers = {{"num_bees_inside", harvest->bees}}});
         if (harvest && harvest->free) detail::hives::broken(ctx,c.pos,s,c.player);
         if (ctx.bundle().rules->id == contracts::portal_rules && heart_block(s))
             detail::hearts::remove(ctx,c.pos,true);
@@ -2272,6 +2276,7 @@ Plan plan(RuleContext& ctx, const contracts::PickUp& c) {
         const auto where = contracts::block_of(entity->position);
         auto left = detail::add_to_player(ctx, ctx.player(c.player), before, c.selected);
         if (c.creative) left = {};
+        if (left.count < before.count) detail::criteria::received(ctx, *ctx.peek_entity(c.entity), c.player);
         statistics::item(ctx, ctx.player(c.player), statistics::picked_up, before.item, before.count - left.count);
         entity = ctx.entity(c.entity);
         if (left.empty()) {
@@ -2480,13 +2485,8 @@ Plan plan(RuleContext& ctx, const contracts::WearHeld& c) {
     return [&ctx, c] {
         const auto* inventory = ctx.peek_player(c.player);
         if (!inventory) return;
-        const auto& stack = inventory->slots[c.slot];
-        if (stack.item != c.item) return;
-        auto worn = stack;
-        if (!item_wear::apply(worn, c.amount)) return;
-        auto& inv = ctx.player(c.player);
-        inv.slots[c.slot] = std::move(worn);
-        detail::record_slot(ctx, inv, c.slot);
+        if (inventory->slots[c.slot].item != c.item) return;
+        detail::criteria::wear_slot(ctx, ctx.player(c.player), c.slot, c.amount);
     };
 }
 
@@ -2911,15 +2911,12 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
     // Resolve the actual hand here. It can be changed by an earlier
     // command in this very tick, or emptied when the action commits.
     std::optional<Criterion> interaction;
+    std::optional<detail::criteria::BlockUse> block_use;
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         if (const auto* use = contracts::get_if<contracts::PlayerUse>(&command.body)) {
             const auto* before = ctx.peek_player(use->player);
             if (before && before->avatar) {
-                auto& fact = interaction.emplace();
-                fact.trigger = "minecraft:item_used_on_block";
-                fact.player = use->player;
-                fact.at = use->pos;
-                fact.stack = before->slots[use->slot];
+                block_use = detail::criteria::before_use(ctx, *use, *before);
             }
         }
         const auto touch = [&](const auto& input) {
@@ -2941,8 +2938,8 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
         if (const auto* visit = contracts::get_if<contracts::PlayerVisit>(&command.body)) touch(*visit);
     }
     (*planned)();
+    if (block_use) detail::criteria::used_block(ctx, *contracts::get_if<contracts::PlayerUse>(&command.body), *block_use);
     if (interaction) {
-        if (!interaction->target) interaction->block_state = ctx.block(*interaction->at).raw();
         const auto key = interaction->player;
         ctx.credit(key, std::move(*interaction));
     }

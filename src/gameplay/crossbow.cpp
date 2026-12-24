@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "criteria.hpp"
 #include "firework.hpp"
 #include "entity_bearing.hpp"
 #include "item_wear.hpp"
@@ -229,6 +230,7 @@ Plan fire(RuleContext& ctx, const PlayerCrossbow& action, const PlayerInventory&
         statistics::item(ctx, player, statistics::used, items::crossbow);
         if (weapon.empty()) statistics::item(ctx, player, statistics::broken, items::crossbow);
         ctx.credit(action.player, {"minecraft:shot_crossbow", {}, {}, player.slots[action.slot]});
+        criteria::worn(ctx, action.player, player.slots[action.slot], weapon);
         player.slots[action.slot] = weapon;
         record_slot(ctx, player, action.slot);
         if (weapon.empty())

@@ -18,4 +18,7 @@ inline void block(RuleContext& ctx, Event event, BlockPos pos, contracts::Player
 inline void player_event(RuleContext& ctx, Event event, contracts::Vec3 pos, contracts::PlayerKey source) {
     offer(ctx, {event, pos, {source.hi, source.lo}});
 }
+// A sneaking player was quiet where a sensor could have heard them. Both
+// servers told them for a throw and a landing, not for a step or a block.
+void avoided(RuleContext&, contracts::Vec3, contracts::PlayerKey);
 } // namespace circuit::gameplay::vibration

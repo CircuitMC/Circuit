@@ -247,6 +247,7 @@ void enchant_by_offer(RuleContext& ctx, PlayerInventory& inv, BlockPos table, st
     set_enchant_offers(ctx, inv, table);
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         statistics::award(ctx, inv, "minecraft:enchant_item");
+        ctx.credit(inv.player, {.trigger = "minecraft:enchanted_item", .stack = made, .numbers = {{"levels", price}}});
         // The pitch varies even across repetitions of the same world
         // seed and inputs. Use a private draw after payment so neither
         // the next offer nor a later world draw depends on feedback.

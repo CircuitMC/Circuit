@@ -423,17 +423,8 @@ public:
         fact.dimension = dimension();
         observe_criterion(std::move(fact));
     }
-    void attack_credit(contracts::PlayerKey player, Criterion event, bool lethal) {
-        event.trigger = "minecraft:player_hurt_entity";
-        credit(player, event);
-        if (!lethal) return;
-        event.trigger = "minecraft:player_killed_entity";
-        credit(player, event);
-        if (event.damage == "minecraft:arrow") {
-            event.trigger = "minecraft:killed_by_arrow";
-            credit(player, std::move(event));
-        }
-    }
+    // A hit, and a kill with the triggers it brings.
+    void attack_credit(contracts::PlayerKey player, Criterion event, bool lethal);
     virtual void observe_criterion(Criterion) {}
     // The preceding dispensed_equipment cue owns the snapshot.
     virtual void attach_equipment(contracts::DispensedEquipment) {}

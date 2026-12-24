@@ -144,7 +144,8 @@ void entity_inside(RuleContext& ctx, const Entity& entity) {
             }
 }
 
-void target_hit(RuleContext& ctx, BlockPos pos, Vec3 at, int axis, bool arrow) {
+void target_hit(RuleContext& ctx, BlockPos pos, Vec3 at, int axis, bool arrow, EntityKind projectile,
+                contracts::PlayerKey shooter) {
     const auto s = ctx.block(pos);
     if (!s.is(BlockType::target) || ctx.has_tick(TickList::block, pos, BlockType::target)) return;
     const auto off = [](double v) { return std::abs(v - std::floor(v) - 0.5); };
@@ -153,6 +154,9 @@ void target_hit(RuleContext& ctx, BlockPos pos, Vec3 at, int axis, bool arrow) {
     const auto signal = static_cast<std::uint8_t>(std::max(1.0, std::ceil(15.0 * std::clamp((0.5 - e) / 0.5, 0.0, 1.0))));
     set_block(ctx, pos, s.with_level(signal));
     schedule(ctx, TickList::block, pos, BlockType::target, arrow ? 20 : 8, 0);
+    ctx.credit(shooter, {.trigger = "minecraft:target_hit",
+                         .actors = {{.role = "projectile", .type = entity_kind_name(projectile), .position = at}},
+                         .numbers = {{"signal_strength", signal}}});
 }
 
 void tick_target(RuleContext& ctx, BlockPos pos, BlockState s) {

@@ -207,6 +207,10 @@ class Matcher {
             if (key == "type_specific") return fields(value, [&](auto field, const auto& expected) {
                 if (field == "type") return name(text(expected)) == actor.type;
                 if (field == "variant") return !actor.variant.empty() && name(text(expected)) == actor.variant;
+                if (field == "blocks_set_on_fire") {
+                    require(actor.fires.has_value());
+                    return range(expected, *actor.fires);
+                }
                 if (field == "looking_at") return actor.looking_at && entity(expected, *actor.looking_at);
                 throw Unknown{};
             });
@@ -338,6 +342,10 @@ public:
                 return distinct(value, event.ingredients, [&](const auto& expected, const auto& part) { return item(expected, part); });
             if (key == "victims")
                 return distinct(value, event.victims, [&](const auto& expected, const auto& victim) { return context(expected, &victim); });
+            if (key == "bystander") {
+                require(event.bystanders.has_value());
+                return std::ranges::any_of(*event.bystanders, [&](const Entity& one) { return context(value, &one); });
+            }
             if (const auto it = event.items.find(key); it != event.items.end()) return item(value, it->second);
             if (const auto it = event.ids.find(key); it != event.ids.end()) return name(text(value)) == it->second;
             if (const auto it = event.actors.find(key); it != event.actors.end()) return it->second && context(value, it->second);
