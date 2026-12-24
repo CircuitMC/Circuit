@@ -20,6 +20,10 @@ namespace circuit::app {
 // advancing, including empty ticks. Exports replay the log without saving.
 class World {
 public:
+    // The checkpoint decodes, but its state is not valid for the engine.
+    struct RefusedCheckpoint : std::invalid_argument {
+        using std::invalid_argument::invalid_argument;
+    };
     static constexpr std::size_t command_capacity = 65536;
     // prepare resolves and validates the world like play but defers
     // publication until the server has bound its listener and calls start.
@@ -28,6 +32,9 @@ public:
     // An embedded owner may supply data that outlives this world.
     World(const Config& config, const server::ServerData& data, Open mode);
     [[nodiscard]] std::shared_ptr<const server::ServerData> loaded_data() const { return loaded_; }
+    // Like the constructor. If the engine refuses the state of the current
+    // checkpoint, it opens the previous generation and replays the log.
+    [[nodiscard]] static World open(const Config& config, Open mode, const server::ServerData* data = nullptr);
     void start();
     runtime::Engine& engine() { return *engine_; }
     // Startup view for sessions before queued ticket cleanup takes effect.
@@ -97,7 +104,7 @@ public:
                                            std::optional<contracts::PlayerKey> local_player = {}) const;
 
 private:
-    World(const Config& config, Open mode, const server::ServerData* data);
+    World(const Config& config, Open mode, const server::ServerData* data, std::string_view refused = {});
     enum class FrozenBatch { defer, stage, apply };
     [[nodiscard]] FrozenBatch frozen_batch() const;
     AppliedCommands apply_staged(std::uint64_t next_ticket, bool frozen);
@@ -163,6 +170,7 @@ private:
     };
     std::optional<Rejected> rejected_;
     std::optional<std::string> fault_;
+    bool fell_back_{};
 };
 
 [[nodiscard]] std::shared_ptr<const server::ServerData> load_world_data(const Config& config);

@@ -58,7 +58,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     listener.max_queued_bytes = config.queued_bytes;
     // Resolve any saved pack while holding the world lock. Bind before
     // publishing the startup checkpoint, including for a new world.
-    World world(config, World::Open::prepare);
+    auto world = World::open(config, World::Open::prepare);
     storage::PosixFilesystem access_disk;
     const auto& access_root = config.server_directory.empty() ? config.world : config.server_directory;
     auto access = access_root.empty() ? std::make_shared<server::access::Book>() :

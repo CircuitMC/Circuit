@@ -157,7 +157,7 @@ int run(int argc, char** argv) {
         for (const auto& note : report.notes) std::cout << note << '\n';
     } else {
         check_export_paths(config.world, anvil);
-        World world(config, World::Open::existing);
+        const auto world = World::open(config, World::Open::existing);
         const auto report = world.export_to(anvil, local_player);
         if (report.experiment) std::cout << "Exported built-in pack " << report.experiment->name << '\n';
         std::cout << "Exported " << report.chunks << " chunks, " << report.entities << " entities, " << report.players << " players\n";

@@ -8,6 +8,8 @@
 #include "../../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/storage/checkpoint.hpp>
+#include <circuit/storage/world_directory.hpp>
+#include <algorithm>
 #include <format>
 #include <fstream>
 #include <functional>
@@ -239,7 +241,7 @@ CIRCUIT_TEST("a restart removes the one scheduled tick that fails") {
         {
             World w(c, data, World::Open::play);
             furnish(w);
-            w.commands().admit(place(button_at, blocks::button(ButtonKind::stone, false, Direction::west, LeverFace::floor))).value();
+            w.commands().admit(place(button_at, blocks::button(blocks::ButtonKind::stone, false, Direction::west, blocks::LeverFace::floor))).value();
             w.commands().admit(use_block(button_at)).value();
             w.advance();
             good = w.engine().dump();
@@ -366,6 +368,47 @@ CIRCUIT_TEST("a repair takes exactly the named unit out of a state") {
         require(app::faults::remove(state, {level, unit::BlockEvent{event}}, bundle).has_value(), "a stored event");
         state.schedule = good.schedule;
         require(state == good, "and nothing else");
+    });
+}
+
+CIRCUIT_TEST("a checkpoint whose state the engine refuses gives way to the previous one") {
+    on_both([](const app::Config& c, const server::ServerData& data) {
+        constexpr BlockPos button_at{4, 1, 4};
+        {
+            World w(c, data, World::Open::play);
+            furnish(w);
+            w.commands().admit(place(button_at, blocks::button(blocks::ButtonKind::stone, false, Direction::west, blocks::LeverFace::floor))).value();
+            w.commands().admit(use_block(button_at)).value();
+            w.advance();
+            w.save(1100, World::SavePoint::shutdown);
+        }
+        WorldDump good;
+        {
+            // The file can be read, but holds the same scheduled tick twice.
+            storage::PosixFilesystem fs;
+            storage::WorldDirectory dir(fs, c.world, c.version, std::string(c.bundle().rules->id), c.entity_namespace);
+            auto r = dir.recover().value().value();
+            good = r.checkpoint.state;
+            auto& edited = *std::ranges::find(r.checkpoint.state.levels, level, &LevelDump::dimension);
+            require(edited.ticks.size() == 1, "the button waits for its release");
+            edited.ticks.push_back(edited.ticks.front());
+            edited.ticks.back().tick.suborder = edited.next_suborder++;
+            dir.checkpoint_columns(r.checkpoint).value();
+        }
+        const auto before = files_of(c.world);
+        require(startup_error(c, data).contains("is refused") && files_of(c.world) == before, "the constructor reports it");
+        {
+            const auto reader = World::open(c, World::Open::existing, &data);
+            require(reader.read_engine().dump() == good && files_of(c.world) == before, "a reader sees the previous checkpoint");
+        }
+        {
+            auto w = World::open(c, World::Open::play, &data);
+            require(w.engine().dump() == good, "the previous checkpoint");
+            for (int i = 0; i < 30; ++i) w.advance();
+            good = w.engine().dump();
+        }
+        require(std::ranges::any_of(files_of(c.world), [](const auto& f) { return f.first.starts_with("damaged-gen-"); }), "the refused file is kept");
+        check_replay(c, data, good);
     });
 }
 } // namespace

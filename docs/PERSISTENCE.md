@@ -280,6 +280,8 @@ A save that fails or that the encoder rejects leaves the manifest, the previous 
 
 The first save of a new world can be interrupted before a manifest exists. The next start creates the world again. A directory with no manifest that holds a later generation, or a log with input, is refused.
 
+A checkpoint can be readable and still hold a state that the engine does not accept. The server then opens the previous generation and replays the log, as for a damaged file, and says so. Before it saves, it checks that the engine accepts the replayed state. If not, startup fails and changes no file. The state of an ordinary save is not checked this way.
+
 ### Input that cannot be executed
 
 The server logs an input before executing it. If the simulation throws an exception inside a tick, no later tick can run in that process. The log ends with the input. The server prints a `FAULT` line with the tick, the unit of work that was running and the error, closes the world and starts itself again. Players have to reconnect. After three such restarts within 10 minutes the server stays down. A server without a world directory and one that is already stopping do not restart.

@@ -738,8 +738,22 @@ std::optional<storage::FlatColumns> World::column_template() const {
 World::World(const Config& config, Open mode) : World(config, mode, nullptr) {}
 World::World(const Config& config, const server::ServerData& data, Open mode) : World(config, mode, &data) {}
 
-World::World(const Config& config, Open mode, const server::ServerData* data)
-    : config_(config), bundle_(config_.bundle()), data_(data), spawn_{0, config_.floor_y, 0} {
+World World::open(const Config& config, Open mode, const server::ServerData* data) {
+    std::string refused;
+    try {
+        return World(config, mode, data);
+    } catch (const RefusedCheckpoint& e) {
+        refused = e.what();
+    }
+    try {
+        return World(config, mode, data, refused);
+    } catch (const std::exception& e) {
+        throw std::runtime_error(std::format("{}; the previous checkpoint does not open either: {}", refused, e.what()));
+    }
+}
+
+World::World(const Config& config, Open mode, const server::ServerData* data, std::string_view refused)
+    : config_(config), bundle_(config_.bundle()), data_(data), spawn_{0, config_.floor_y, 0}, fell_back_(!refused.empty()) {
     if (!config_.autosave || !config_.sync)
         throw std::invalid_argument("save and log sync intervals must be positive");
     const bool saved = !config_.world.empty() && fs_.exists(config_.world / "manifest");
@@ -753,7 +767,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
     }
     if (saved) {
         auto recovered = directory_->recover([this](const auto& header) { return recover_terrain(header); }, config_.sync,
-                                             [this](const auto& header) { return recover_structures(header); });
+                                             [this](const auto& header) { return recover_structures(header); }, refused);
         if (!recovered) throw std::runtime_error(recovered.error());
         if (!*recovered) throw std::runtime_error("saved world disappeared during startup");
         restore(**recovered, mode != Open::existing);
@@ -1156,7 +1170,11 @@ void World::replay(const storage::Recovery& recovery, bool play) {
         }
     };
     const auto& inputs = recovery.inputs;
-    engine_ = start(recovery.checkpoint.state);
+    try {
+        engine_ = start(recovery.checkpoint.state);
+    } catch (const std::invalid_argument& e) {
+        throw RefusedCheckpoint(std::format("the checkpoint at tick {} is refused: {}", recovery.checkpoint.state.time, e.what()));
+    }
     for (std::size_t i = 0; i < inputs.size(); ++i) {
         const auto fault = attempt(*engine_, inputs[i].commands);
         if (!fault) continue;
@@ -1264,6 +1282,15 @@ void World::start() {
         if (*recovered) throw std::runtime_error("world created during startup");
     }
     const auto state = engine_->dump();
+    // The state that was refused may come out of the replay again. Saving it
+    // twice would remove the last generation that opens.
+    if (fell_back_) {
+        try {
+            (void)runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
+        } catch (const std::invalid_argument& e) {
+            throw std::runtime_error(std::format("the replayed world cannot be saved: {}. No file was changed", e.what()));
+        }
+    }
     const bool upgrade = lifecycle_ == runtime::ChunkLifecycle::legacy;
     if (upgrade) {
         lifecycle_ = runtime::ChunkLifecycle::live;
