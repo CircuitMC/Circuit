@@ -69,8 +69,10 @@ struct JigsawRequest {
 // that records the inputs repeats it. Both engines receive the same object
 // through EngineOptions; RuleContext::generator() hands it to the rules.
 //
-// `random` is the random state of the level. Draws made before a failure
-// remain made.
+// `random` is the random state of the level, which a feature draws from; draws
+// made before a failure remain made. The layout of a structure or a jigsaw
+// follows from the seed and the column alone. The official servers also draw
+// from the level for the features inside their pieces; Circuit does not yet.
 class WorldGenerator {
 public:
     using Handle = std::shared_ptr<const WorldGenerator>;

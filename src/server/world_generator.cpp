@@ -165,12 +165,12 @@ public:
     }
 
     Result jigsaw(DimensionId id, const gameplay::JigsawRequest& request, const gameplay::GenerationWindow& window,
-                  gameplay::LevelRandom& random) const override {
+                  gameplay::LevelRandom&) const override {
         if (!contains(Kind::pool, request.pool)) return std::unexpected(GenerationError{unknown, "no such pool"});
         if (request.depth < 0 || !levels_[static_cast<std::size_t>(id)].world.contains_y(request.pos.y))
             return std::unexpected(GenerationError{refused, "invalid jigsaw request"});
         return place(id, window, [&](const StructurePlacer& program, const StructurePlacer::Live& live) {
-            return program.place_pool(request, random, live, packs_);
+            return program.place_pool(request, live, packs_);
         });
     }
 

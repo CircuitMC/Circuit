@@ -142,7 +142,7 @@ CIRCUIT_TEST("the generator service puts the named jigsaw block of a pool at a p
             const auto before = random.state();
             const BlockPos at{4 + turn, 70 + turn, -5};
             const auto one = place(0, at);
-            require(random.state() != before, "the level's random turns the piece");
+            require(random.state() == before && place(0, at) == one, "the seed and the column decide the layout");
             require(one.at("iron_block") == std::vector{at}, "the named jigsaw block becomes its final state there");
             const auto two = place(1, at);
             require(two.at("iron_block").size() == 2 && std::ranges::contains(two.at("iron_block"), at) &&

@@ -718,7 +718,7 @@ public:
         return paint(std::string(id), pos, std::move(*layout), live, packs);
     }
 
-    Result place_pool(const gameplay::JigsawRequest& request, gameplay::LevelRandom& random, const Live& live,
+    Result place_pool(const gameplay::JigsawRequest& request, const Live& live,
                   const data::DataPacks& packs) const override {
         using enum gameplay::GenerationFailure;
         if (request.keep_jigsaws)
@@ -732,9 +732,13 @@ public:
         root.pool = catalog_.pools.at(request.pool);
         root.depth = static_cast<unsigned>(request.depth);
         root.projected = false;
+        // The official servers lay the pieces out from the seed and the column,
+        // the same on every run, and farther than any structure of their packs.
+        root.max_distance = 128;
         root.target = {request.target, request.pos};
         const auto pos = contracts::chunk_of(request.pos);
         auto remaining = allowance_;
+        auto random = StructureLayout::start_random(this->layout().seed(), pos);
         try {
             auto layout = jigsaw::assemble(version_, catalog_, root, pos, random, remaining, {}, this->layout().seed(),
                 [this](int x, int z) { return sites_->surface(x, z); });

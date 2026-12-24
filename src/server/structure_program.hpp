@@ -55,8 +55,7 @@ public:
     };
     using Result = std::expected<Painted, gameplay::GenerationError>;
     [[nodiscard]] virtual Result place_start(std::string_view id, contracts::ChunkPos, const Live&, const data::DataPacks&) const = 0;
-    [[nodiscard]] virtual Result place_pool(const gameplay::JigsawRequest&, gameplay::LevelRandom&, const Live&,
-                                        const data::DataPacks&) const = 0;
+    [[nodiscard]] virtual Result place_pool(const gameplay::JigsawRequest&, const Live&, const data::DataPacks&) const = 0;
     [[nodiscard]] virtual contracts::WorldShape generated() const noexcept = 0;
 };
 std::expected<StructureStages, std::string> structure_stages(
