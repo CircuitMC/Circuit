@@ -50,7 +50,8 @@ bool pursuing(const Entity& e) {
 }
 
 // minecraft.wiki, "Fox": at night, while no player is within 16 blocks of
-// its box. One in ten agrees with 8 screeches among about a hundred calls.
+// its box. One in ten is a guess: the recordings have 8 screeches and 183
+// other calls, without telling day from night or how far the player was.
 bool screeches(RuleContext& ctx, const Entity& e, Rng& random) {
     if (ctx.dimension() != DimensionId::overworld || ctx.sky().darken < 4) return false;
     const auto around = entity_box(e).inflate(16., 16., 16.);
@@ -167,9 +168,10 @@ std::optional<Cue> words(RuleContext& ctx, const Entity& e, const Body& own, Rng
         const auto& wolf = view<wildlife::Wolf>(e);
         auto cue = say(Voice::wolf);
         cue.set = wolf.voice;
-        // 171 of about 480 calls of calm wolves were not a bark. A tame one
-        // whined with 8 points of health and panted with 40; the limit is
-        // that of the sound table of minecraft.wiki, "Wolf".
+        // 176 of 479 calls that were no growl were a pant or a whine. Tame
+        // wolves whined with 8 points of health and panted with 40. The limit
+        // between them is that of the sound table of minecraft.wiki, "Wolf";
+        // the text of the same page says below 20 points.
         if (wolf.anger || pursuing(e)) cue.voice = Voice::wolf_growl;
         else if (!random.bounded(3))
             cue.voice = wolf.owner != contracts::PlayerKey{} && own.health <= 9.f ? Voice::wolf_whine : Voice::wolf_pant;
@@ -202,8 +204,9 @@ unsigned pause(EntityKind kind) noexcept {
     case guardian: case elder_guardian: return 160;
     case camel: case donkey: case horse: case llama: case mule: case skeleton_horse: case trader_llama:
     case zombie_horse: return 400;
-    // No second sound came within 586 ticks; the exact pause is unknown.
-    case ocelot: return 600;
+    // Ten on each server made one sound each. The earliest then said nothing
+    // for the 586 ticks left, so the pause is at least that long.
+    case ocelot: return 586;
     // Parrots answer for themselves (flock.cpp). Creepers, slimes, magma
     // cubes, bees, golems of iron, giants, breezes and tadpoles are silent.
     default: return 0;

@@ -3,7 +3,6 @@
 #include "attack_pace.hpp"
 #include "block_ray.hpp"
 #include "cow_breeding.hpp"
-#include "entity_bearing.hpp"
 #include "internal.hpp"
 #include "marine.hpp"
 #include "team_rules.hpp"
@@ -21,8 +20,9 @@ using contracts::Vec3;
 bool keeps(const Entity& e) { return e.undead_family() || e.kind == EntityKind::endermite; }
 HostileActivity& activity(Entity& e) { return e.undead_family() ? e.undead().activity : e.endermite().activity; }
 
-// Kinds attacked without a wound. The others of the recorded 29 were left
-// alone or, like a snow golem, had thrown something first.
+// Kinds attacked without a wound, among the 29 recorded. Snow golems were
+// attacked too, but they throw at monsters: whether anybody goes for one
+// that has thrown nothing is not settled.
 bool wanted(const Entity& hunter, const Entity& other) {
     using enum EntityKind;
     if (hunter.kind == zombified_piglin || hunter.kind == endermite) return false;
@@ -46,8 +46,9 @@ void forget(Entity& e) {
     lower_weapon(e);
 }
 
-// Both servers showed ten wounds of a cow over the 200 ticks after the last
-// blow of a wither skeleton. Effects of the other kinds were not recorded.
+// A wither skeleton withers creatures on both servers. On 1.21.8 a cow led
+// away after a blow lost a point every 40 ticks, four times, which fits the
+// 200 ticks a player gets. Effects of the other kinds were not looked at.
 void afflict(RuleContext& ctx, EntityId id) {
     auto* e = ctx.entity(id);
     if (!e || !animal::accepts_arrow(*e) || e->kind == EntityKind::wither_skeleton) return;
@@ -116,14 +117,17 @@ std::optional<Vec3> hunt(RuleContext& ctx, Entity& source, const HostileProfile&
         prey = ctx.find_leash_holder(a.victim);
         if (!fit(prey)) prey = nullptr;
         seen = prey && visible(*prey);
+        // Sixty ticks without sight are those recorded for a player. Skeletons
+        // seemed to keep a creature behind a wall for about 300.
         if (!seen && (!prey || a.unseen == 60)) {
             forget(source);
             prey = nullptr;
         }
     }
     if (!prey) {
-        // Archers look every fifth tick: their first arrow at a golem came
-        // 25 and 30 ticks after both appeared, 20 of them for the draw.
+        // Archers look every fifth tick, which is a choice to save work: the
+        // first arrow of a skeleton hit a golem 25 and 30 ticks after both
+        // appeared, and the draw takes 20 of them.
         if (source.kind == EntityKind::zombified_piglin || source.kind == EntityKind::endermite ||
             (source.skeleton_family() && (source.id.value + source.tick_count) % 5)) return {};
         for (const auto id : entities_intersecting(ctx, entity_box(source).inflate(profile.follow, 8., profile.follow))) {

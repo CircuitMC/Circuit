@@ -11,6 +11,7 @@
 #include "mount.hpp"
 #include "leash.hpp"
 #include "entity_travel.hpp"
+#include "universal_anger.hpp"
 #include "voices.hpp"
 
 namespace circuit::gameplay::animal {
@@ -114,6 +115,7 @@ inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn
     if (!e || e->last_tick == ctx.now()) return;
     const auto start = e->position;
     voices::speak(ctx, id);
+    share_anger(ctx, id);
     run_actor_turn(ctx, id, turn);
     travel::close_turn(ctx, id, start);
 }

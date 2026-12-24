@@ -331,6 +331,7 @@ CIRCUIT_TEST("a creature in a quarrel leaves the player alone and returns after 
     }
 }
 
+// The time behind a wall is the one recorded for a player as the target.
 CIRCUIT_TEST("an enemy out of range is forgotten at once and one behind a wall after three seconds") {
     for (const auto game : games) for (const bool wall : {true, false}) {
         Scene scene(game, 4);
@@ -384,6 +385,59 @@ CIRCUIT_TEST("a creature never has a player and a creature as targets together")
         require(!entity_payload_fault(e), "a creature alone");
         activity(e).target = player;
         require(entity_payload_fault(e), "both");
+    }
+}
+
+PlayerKey grudge(const Entity& e) {
+    namespace wild = circuit::contracts::wildlife;
+    if (e.kind == zombified_piglin) return e.piglin().angry_at;
+    if (e.kind == iron_golem || e.kind == enderman) return e.mob().angry_at;
+    const auto& profile = e.mob().equipped().profile;
+    return e.kind == wolf ? wild::as<wild::Wolf>(profile).angry_at :
+           e.kind == bee ? wild::as<wild::Bee>(profile).angry_at : wild::as<wild::PolarBear>(profile).angry_at;
+}
+void anger(Entity& e, PlayerKey foe) {
+    namespace wild = circuit::contracts::wildlife;
+    const auto stir = [&](auto& mind) {
+        mind.angry_at = foe;
+        mind.anger = 500;
+    };
+    if (e.kind == zombified_piglin) e.piglin() = {.angry_at = foe, .anger_time = 500};
+    else if (e.kind == iron_golem || e.kind == enderman) {
+        e.mob().angry_at = foe;
+        e.mob().anger_time = 500;
+        e.mob().enderman.aggressive = e.kind == enderman;
+    } else {
+        auto& profile = e.mob().edit_equipped().profile;
+        if (e.kind == wolf) stir(wild::as<wild::Wolf>(profile));
+        else if (e.kind == bee) stir(wild::as<wild::Bee>(profile));
+        else stir(wild::as<wild::PolarBear>(profile));
+    }
+    activity(e).target = foe;
+}
+
+CIRCUIT_TEST("with universalAnger a creature whose enemy dies turns on another player, and a bee calms down") {
+    constexpr PlayerKey other{17, 21};
+    for (const auto game : games) for (const bool universal : {true, false}) for (const bool forgiving : {true, false}) {
+        // Whether the anger ends without this rule is up to the other one.
+        if (!universal && forgiving) continue;
+        for (const auto kind : {zombified_piglin, wolf, bee, iron_golem, polar_bear, enderman}) {
+            Scene scene(game);
+            scene.step({SetGameRule{"universalAnger", universal}, SetGameRule{"forgiveDeadPlayers", forgiving},
+                        PlayerPresence{other, {feet.x, feet.y, feet.z + 6.}}, PlayerMode{other, 0}});
+            auto state = scene.with_player();
+            auto& actor = put(state, kind, {feet.x - 5., feet.y, feet.z + 3.});
+            anger(actor, player);
+            const auto id = actor.id;
+            scene.open(state);
+            state = scene.step({order(DamageAction{{{}, player.hi, player.lo, level}, 1000.f, "minecraft:generic_kill"})});
+            for (int i = 0; i < 4; ++i) state = scene.step();
+            const auto now = grudge(body(state, id));
+            require(now == (!universal ? player : kind == bee ? PlayerKey{} : other),
+                    std::format("the enemy of a {} with universal={} forgive={}", name(kind), universal, forgiving));
+            if (universal && kind != bee) require(activity(body(state, id)).target == other, "it hunts the other player");
+            scene.save(state);
+        }
     }
 }
 
