@@ -42,6 +42,7 @@ void destroy_block(RuleContext& ctx, BlockPos pos);
 void update_front(RuleContext& ctx, BlockPos pos, Direction output, std::optional<BlockState> cause = std::nullopt);
 // Reactions to a state set at `pos` (every change, `previous` was there before)
 // and to the removal of a block of another type.
+void create_contents(RuleContext& ctx, BlockPos pos, BlockState written);
 void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState previous);
 void on_removed(RuleContext& ctx, BlockPos pos, BlockState previous);
 void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, BlockState cause);

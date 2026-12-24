@@ -248,6 +248,11 @@ gameplay::command_cell::Reply StrictWorld::run_command_block(BlockPos pos, const
 // The due functions are the first roots of the overworld's block ticks.
 std::uint64_t StrictWorld::scheduled_functions() {
     std::uint64_t index{};
+    for (const auto& command : std::exchange(running, {})) {
+        enter(DimensionId::overworld);
+        root(Phase::block_ticks, index++);
+        command_program().run_command(command);
+    }
     const auto now = static_cast<std::int64_t>(header.time);
     while (const auto entry = header.schedule.take_due(now)) {
         enter(DimensionId::overworld);

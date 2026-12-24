@@ -26,6 +26,7 @@
 #include <circuit/protocol/nbt.hpp>
 #include <circuit/protocol/packets.hpp>
 #include <array>
+#include <exception>
 #include <expected>
 #include <functional>
 #include <memory>
@@ -283,6 +284,10 @@ using Intent = std::variant<intent::Move, intent::ConfirmTeleport, intent::Dig, 
                             intent::SetBeacon, intent::ClientInformation, intent::Attack, intent::TeleportToEntity, intent::Swing,
                             intent::Interact, intent::Glide, intent::SignUpdate, intent::CommandBlock,
                             intent::MoveVehicle, intent::PaddleBoat, intent::VehicleInventory, intent::MountJump>;
+
+// Told of a part of a packet that cannot be encoded, by its name. True lets
+// the packet go out without the data of that part.
+using Tolerance = std::function<bool(const std::exception&, std::string_view)>;
 
 class Wire {
 public:
@@ -877,6 +882,10 @@ public:
     std::expected<std::optional<Intent>, protocol::CodecError> parse_play(std::int32_t id, protocol::Reader& r,
                                                                           std::size_t* work = nullptr) const;
 
+    // Without a tolerance every such part is an error.
+    void tolerate(Tolerance tolerance) { tolerance_ = std::move(tolerance); }
+    [[nodiscard]] const Tolerance& tolerance() const { return tolerance_; }
+
 private:
     struct Ids;
     Bytes packet(std::int32_t id, const protocol::Writer& fields) const;
@@ -889,6 +898,7 @@ private:
     const protocol::ComponentCodec* components_;
     protocol::ComponentContext components_ctx_;
     protocol::ComponentContext admission_ctx_; // for components from a client
+    Tolerance tolerance_{};
 };
 
 // Escapes text for a JSON string literal.

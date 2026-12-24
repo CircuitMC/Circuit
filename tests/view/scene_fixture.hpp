@@ -26,8 +26,10 @@ inline std::unique_ptr<runtime::Engine> programmed(const VersionBundle& bundle, 
 }
 
 struct Scene : Host {
-    explicit Scene(const char* version, std::uint8_t mode = 1)
-        : Host(version, portal_rules, nullptr, mode, true, {}, false, 2, false, programmed) {
+    // With a sink for faults the sessions recover like those of a server.
+    explicit Scene(const char* version, std::uint8_t mode = 1, std::function<void(std::string_view)> fault = {})
+        : Host(version, portal_rules, nullptr, mode, true, {}, false, 2, false, programmed,
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, {}, std::move(fault)) {
         join();
         tick({SetGameRule{"doMobSpawning", 0}, SetGameRule{"randomTickSpeed", 0}, SetGameRule{"doDaylightCycle", 0},
               SetCommandBlocks{true}, SetDifficulty{2}});

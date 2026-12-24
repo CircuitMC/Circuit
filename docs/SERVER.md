@@ -144,15 +144,17 @@ With `player-rules=v15` and local commands, players, functions and command block
 | `damage` | Every damage type, for players and creatures. Armor stands, items and vehicles cannot be damaged. Players are not pushed. |
 | `clone` | Both areas must be loaded and fit the block budget of a command. Pending block ticks are not copied. |
 | `fillbiome` | At most 256 biomes in a filter. Flat worlds with the fixed plains habitat refuse it. |
-| `spreadplayers` | Loaded columns only, and other entities stay in their dimension. |
+| `spreadplayers` | Loaded columns only, and other entities stay in their dimension. A player who died in the same tick is counted but not moved. |
 | `setblock`, `fill` | Every state, mode and filter, with `strict` on 1.21.8. Contents such as chest items or sign text are refused, except the data of command blocks and comparators. |
-| `tp`, `rotate` | Players and other entities. Other entities need loaded chunks and stay in their dimension. |
+| `tp`, `rotate` | Players and other entities. Other entities need loaded chunks and stay in their dimension. Passengers stay aboard a vehicle that a command moves. |
 
 `debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players and not inside `execute` or functions. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. `debug function`, `place feature`, `place jigsaw`, `place structure`, `reload`, `datapack`, `test`, `worldborder` and `item modify` are not available. The server leaves them out of the command list.
 
-Target selectors accept all options of the target version. A predicate option supports entity property conditions on the type and combinations of them. Text components in `tellraw` and `title` can contain selectors, scores and NBT. In names of teams, objectives and boss bars they cannot, and `show_item` and `show_entity` hover events are not available in typed text.
+Target selectors accept all options of the target version. A predicate option supports entity property conditions on the type and combinations of them. Text components in `tellraw` and `title` can contain selectors, scores and NBT. The dynamic parts of one command share a budget of about 500 reads, 65,536 parts and 4 MiB of text for all receivers; official servers have no such limit. A text that no packet can hold is replaced by a notice, also in `title`, where official servers disconnect the receivers. In names of teams, objectives and boss bars they cannot, and `show_item` and `show_entity` hover events are not available in typed text.
 
-A player's function is planned as a whole when it is called. A line that depends on entities or results that an earlier line changes is refused, for example `kill @e[type=pig]` after `summon pig`. Functions that a command block calls directly and scheduled functions run line by line and have no such limit.
+A player's function is planned as a whole when it is called. If a line depends on entities or results that an earlier line changes, for example `kill @e[type=pig]` after `summon pig`, the server runs the call line by line instead, after the other commands of the same tick. Command blocks and scheduled functions always do so, also behind `execute`. Functions with macro lines, arguments or `return run`, and calls whose result is stored, are only ever planned as a whole, and such a line is refused there. At most 256 player calls can run line by line in one tick. A call behind `execute as` that is planned as a whole and ends with `return fail` reports nothing.
+
+`execute` supports `on` with `attacker`, `controller`, `leasher`, `origin`, `passengers`, `target` and `vehicle`, `positioned over` with the four heightmaps, and `summon`. `on owner` finds nobody. A command behind `execute summon` runs one tick after the entity appears when a player types it, and in the same tick in functions and command blocks. The entity must be one that `/summon` can create in a loaded chunk. A leash that is tied to a fence has no entity to run commands.
 
 A command block or command minecart accepts up to 32,767 characters, and at most 65,535 bytes of the encoding that world files use. A command of three-byte letters is limited to 21,845 of them. The editor reports a longer one and keeps the previous command. The official servers accept it and fail later, when they save it or show it in chat.
 
@@ -160,7 +162,9 @@ The client receives the command list for its permission level and can request su
 
 A command that reads entities waits when an earlier command of the same tick is still to run. It then answers one tick later, and what the sender types next stays behind it. A command that still finds no settled world after 20 ticks reports an error.
 
-The files in `tests/fixtures/commands` hold conversations with the official servers. A line that starts with `-` or `%-` is a known difference, and the test fails once the answer agrees. The largest groups are mounts other than those listed for `/ride`, names of teams, objectives and boss bars that contain selectors or scores, items, minecarts and armor stands as damage targets, `/summon` with most entity data, places in unloaded chunks, containers other than chests and barrels, `execute summon`, `execute positioned over`, and `execute on` with `passengers`, `vehicle`, `controller` or `leasher`.
+The files in `tests/fixtures/commands` hold conversations with the official servers. A line that starts with `-` or `%-` is a known difference, and the test fails once the answer agrees. The largest groups are mounts other than those listed for `/ride`, names of teams, objectives and boss bars that contain selectors or scores, items, minecarts and armor stands as damage targets, `/summon` with most entity data, places in unloaded chunks, containers other than chests and barrels, and the wording of syntax errors in `execute on`, `execute positioned over` and `execute summon`.
+
+Official servers accept commands on a dead player who has not respawned. Here such a player has left the world, so selectors do not find them. `/ride` refuses spectators, who can ride on official servers after the command, and gets a sleeping player out of bed first. In 1.21.8, SNBT operations such as `bool(...)` nest at most 512 levels deep; official servers accept 600. A command block keeps a short text when its output would exceed 262,144 bytes.
 
 ### Conditions in local commands and functions
 
@@ -636,6 +640,10 @@ Use `/place template demo:hut ~ ~ ~ clockwise_90 left_right` with local commands
 Supply a gzip-compressed NBT structure for the world's data version with one palette, no entities and no block entity data. The supported set includes stone, cobblestone, planks, wool and logs with an explicit axis. Omitted cells and `structure_void` preserve existing blocks. Explicit air clears them. Circuit checks the entire transformed footprint before queuing writes, so even a gap that extends into an unreadable column can prevent placement. A queue confirmation reports the number of writes requested.
 
 Each side may span up to 48 blocks. The template decoder accepts at most 32,768 block entries, 2 MiB compressed and 4 MiB expanded. At startup Circuit examines up to 64 templates in resource name order and retains at most 131,072 writes across the index. An individual placement must fit `commandModificationBlockLimit`. A single function chain may queue up to 32,768 block writes in total.
+
+### Presentation faults
+
+A report that starts with `Presentation mismatch` on the error output means that Circuit simulated a turn but could not turn its records into packets. The server keeps running. It leaves out the effects of the affected action and sends nearby players the current blocks, entities and inventory again. The world and its saves are not affected. An item, block, chunk, trade, recipe or map that no packet can hold is shown without its data, or left out if nothing else is possible. Each kind is reported once until the server restarts, together with the records that led to it. Please include the whole report in an issue. Errors of the simulation, the storage and the world state still stop the server.
 
 ## Configuration
 
