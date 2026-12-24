@@ -109,8 +109,11 @@ void used_block(RuleContext& ctx, const contracts::PlayerUse& use, const BlockUs
         if (idle && !spent && ctx.block(use.pos) == before.clicked &&
             ctx.block(use.pos.relative(use.face)) == before.beside) return;
     }
-    Criterion fact{.trigger = own ? "minecraft:default_block_use" : "minecraft:item_used_on_block", .at = use.pos,
-                   .stack = held, .block_state = ctx.block(use.pos).raw()};
+    Criterion fact;
+    fact.trigger = own ? "minecraft:default_block_use" : "minecraft:item_used_on_block";
+    fact.at = use.pos;
+    fact.stack = held;
+    fact.block_state = ctx.block(use.pos).raw();
     ctx.credit(use.player, fact);
     fact.trigger = "minecraft:any_block_use";
     ctx.credit(use.player, std::move(fact));

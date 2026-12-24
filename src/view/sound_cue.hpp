@@ -33,6 +33,7 @@ inline constexpr SoundCue sound_cues[]{
     {"", "entity.happy_ghast.harness_goggles_down", 0, 738},
     {"entity.horse.angry", "entity.horse.angry", 740, 765},
     {"entity.horse.armor", "entity.horse.armor", 741, 766},
+    {"", "item.horse_armor.unequip", 0, 767},
     {"entity.horse.eat", "entity.horse.eat", 744, 770},
     {"entity.horse.jump", "entity.horse.jump", 747, 773},
     {"entity.horse.saddle", "entity.horse.saddle", 749, 775},
