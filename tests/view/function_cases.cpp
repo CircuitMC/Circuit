@@ -2267,8 +2267,10 @@ CIRCUIT_TEST("typed execution binds an actor independently of dimensions, origin
                 "the connected operator is not a substitute holder");
         require(decode_tick_input(encode_tick_input({1, writes}))->commands == writes, "resolved keys survive replay");
         source.inspect = [](PlayerKey, const server::ItemSlots&, const server::ItemMatcher&) -> std::optional<int> { return 0; };
+        // A cod holds nothing, whatever the sender holds.
+        require(run("function probe:bad") && h.queue.size() == 2, "a creature without equipment has no such item");
+        (void)h.queue.drain();
         const auto saved = h.queue.next_admission();
-        require(!run("function probe:bad"), "unknown mob equipment cannot borrow the sender's inventory");
         for (auto target : {"@n[type=cow]", "@e[type=cod,tag=missing]", "00000001-0000-0002-0000-000300000004"})
             require(run(std::format("execute store result score @s seen as {} run scoreboard players set @s seen 3",
                                     target)).has_value() && !h.queue.size(), "a missing executor has no terminal result");

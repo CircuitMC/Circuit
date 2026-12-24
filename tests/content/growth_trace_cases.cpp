@@ -234,10 +234,19 @@ struct Scene {
         f.random_tick_speed = speed;
     }
     void set(contracts::BlockPos pos, std::string state) {
-        f.actions.push_back({.tick = 0, .kind = evidence::Action::Kind::set, .pos = pos, .state = "minecraft:" + std::move(state)});
+        evidence::Action action;
+        action.kind = evidence::Action::Kind::set;
+        action.pos = pos;
+        action.state = "minecraft:" + std::move(state);
+        f.actions.push_back(std::move(action));
     }
     void meal(contracts::Tick tick, contracts::BlockPos pos) {
-        meals.push_back({.tick = tick, .kind = evidence::Action::Kind::use_with, .pos = pos, .item = "minecraft:bone_meal"});
+        evidence::Action action;
+        action.tick = tick;
+        action.kind = evidence::Action::Kind::use_with;
+        action.pos = pos;
+        action.item = "minecraft:bone_meal";
+        meals.push_back(std::move(action));
     }
     void run(const Official& data, std::string biome, const std::function<void(const runtime::Engine&)>& seen = {}) {
         // One stone that stays gives the runner something to compare.

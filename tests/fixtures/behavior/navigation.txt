@@ -5120,7 +5120,7 @@ try shapes/head_1812_trapdoor/11 wither_skeleton 400 far 9.4 no no
 try shapes/head_2000_full/11 wither_skeleton 400 far 9.4 no no
 try shapes/head_2500_slab_top/11 wither_skeleton 400 far 9.4 no no
 try shapes/head_under_step/11 wither_skeleton 400 far 9.4 no no
-try shapes/lane_1/11 wither_skeleton 400 far 9.4 yes yes open:1.21.8
+try shapes/lane_1/11 wither_skeleton 400 far 9.4 yes yes
 try shapes/lane_1_low2/11 wither_skeleton 400 far 9.4 no no
 try shapes/lane_2/11 wither_skeleton 400 far 9.4 yes yes
 try shapes/lane_2_low2/11 wither_skeleton 400 far 9.4 no no

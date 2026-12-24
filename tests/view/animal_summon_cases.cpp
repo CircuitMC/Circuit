@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "../../src/view/animal_summon.hpp"
+#include <format>
 #include <circuit/contracts/replay.hpp>
 
 namespace circuit::test::avatar {
@@ -333,9 +334,11 @@ CIRCUIT_TEST("a malformed cow notifies only its sender and the change of the flo
         require(h.queue.next_admission() == next + 2, "queued after the change to the floor");
         h.tick();
         const auto placed = h.selected(types);
-        require(placed.size() == 1 && placed.front() != reply("commands.summon.failed") &&
-                h.selected(bob->id(), read, types).empty() && h.engine->dump().next_entity_id == saved + 1,
-                "one confirmation after execution, over a hole as well");
+        require(placed.size() == 1, std::format("{} answers", placed.size()));
+        require(placed.front() != reply("commands.summon.failed"), "placed over a hole as well");
+        require(h.selected(bob->id(), read, types).empty(), "nothing for the other player");
+        const auto next_id = h.engine->dump().next_entity_id;
+        require(next_id == saved + 1, std::format("id {} after {}", next_id, saved));
     }
 }
 

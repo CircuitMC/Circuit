@@ -101,7 +101,7 @@ CIRCUIT_TEST("an armor stand needs room for its whole body") {
 
 CIRCUIT_TEST("a dispenser puts an armor stand in front of itself even into a block") {
     for (auto game : games) for (const bool walled : {false, true})
-        for (const auto [facing, yaw] : std::array<std::pair<Direction, float>, 4>{{{Direction::south, 0.f}, {Direction::west, 90.f},
+        for (const auto& [facing, yaw] : std::array<std::pair<Direction, float>, 4>{{{Direction::south, 0.f}, {Direction::west, 90.f},
                                                                                   {Direction::north, 180.f}, {Direction::east, -90.f}}}) {
         Lawn lawn(game);
         const BlockPos box{7, 64, 9}, front = box.relative(facing);

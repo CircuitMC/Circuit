@@ -689,6 +689,8 @@ CIRCUIT_TEST("entity executors read and store under their own identities in both
         require(board.get({left, "S"}) == 12 && board.get({right, "S"}) == 12, "store targets can be entity groups");
         board = execute("execute as @n[type=cod] unless data entity @s SelectedItem run scoreboard players set @s S 3");
         require(board.get({left, "S"}) == 3, "a cod has no selected item");
+        board = execute("execute as @n[type=cod] unless items entity @s hotbar.* apple run scoreboard players set @s S 4");
+        require(board.get({left, "S"}) == 4, "nor a hotbar");
         execute("execute as @e[type=cod,sort=nearest] run data modify storage probe:dst list append from entity @s Health");
         const auto root = storage_root(h);
         const auto* values = root.find("list");
@@ -696,7 +698,6 @@ CIRCUIT_TEST("entity executors read and store under their own identities in both
                 values->items()[1].real() == 1.25, "the ordered storage draft reads each real entity once");
         for (auto line : {"execute as @n[type=pig] run scoreboard players set @s S 1",
                           "execute store result score T R as @e[type=pig] run scoreboard players set @s S 2",
-                          "execute as @n[type=cod] unless items entity @s hotbar.* apple run scoreboard players set @s S 4",
                           "execute as @n[type=cod] run data modify storage probe:dst bad set from entity @s Inventory",
                           "execute as @n[type=cod] if entity @s[type=player] run scoreboard players set @s S 5"}) {
             h.command(line);

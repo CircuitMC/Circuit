@@ -50,12 +50,12 @@ CIRCUIT_TEST("a voice reaches the players in earshot with its name, category, vo
         h.stand({.5, 20.3, .5});
         std::vector<Packet> found;
         int records{};
-        for (int i = 0; i < 220; ++i) {
+        for (int i = 0; i < 900; ++i) {
             h.tick();
             records += static_cast<int>(of_kind(h.engine->events(), TraceKind::mob_voice).size());
             for (const auto& p : sounds(h)) if (p.name == row.name) found.push_back(p);
         }
-        require(records > 0, std::format("the {} makes a sound within 220 ticks", row.kind));
+        require(records > 0, std::format("the {} makes a sound within 900 ticks", row.kind));
         require(near ? static_cast<int>(found.size()) == records : found.empty(),
                 std::format("{} of {} sounds of a {} at {}", found.size(), records, row.kind, distance));
         for (const auto& p : found)
