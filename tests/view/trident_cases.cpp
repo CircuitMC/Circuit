@@ -53,8 +53,10 @@ std::shared_ptr<server::ServerData> trident_resources(const char* version) {
 struct Spear : Host {
     const server::ServerData& data;
     int sequence{};
-    Spear(const char* version, const std::shared_ptr<server::ServerData>& resources, std::uint8_t mode = 0)
-        : Host(version, portal_rules, nullptr, mode, false, resources, false, 2, false, engine_under_test()),
+    Spear(const char* version, const std::shared_ptr<server::ServerData>& resources, std::uint8_t mode = 0,
+          std::function<void(std::string_view)> fault = {})
+        : Host(version, portal_rules, nullptr, mode, false, resources, false, 2, false, engine_under_test(),
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, {}, std::move(fault)),
           data(*resources) {
         join();
         tick();
@@ -383,6 +385,55 @@ CIRCUIT_TEST("trident frozen Riptide publishes only the struck player's armor an
         h.close_prefix(*closed);
         require(h.selected(peer, read, {kind}).empty() && h.engine->player(target)->slots[6].damage == 2,
                 "the hit is presented once and armor remains worn");
+    }
+}
+
+CIRCUIT_TEST("trident blocks placed in a frozen group are shown after the Riptide contact of the group failed") {
+    constexpr PlayerKey builder{2, 9};
+    constexpr BlockPos base{-2, 0, 2}, at{-2, 1, 2};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = trident_resources(version);
+        if (!data) continue;
+        std::vector<std::string> reports;
+        Spear h(version, data, 0, [&](std::string_view text) { reports.emplace_back(text); });
+        const auto observer = h.network.connect(h.bundle.protocol);
+        const auto peer = observer->id();
+        h.network.admit({observer, {protocol::Uuid{builder.hi, builder.lo}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(peer, h.play("accept_teleportation").varint(1).take());
+        h.tick();
+        h.rain();
+        h.network.receive(peer, h.play("move_player_pos").f64(-2.5).f64(0).f64(.5).u8(1).take());
+        h.tick({place(base, blocks::stone()), SetPlayerSlot{builder, 36, {items::oak_sign, 1}},
+                SpawnAnimal{AnimalSpecies::cow, {.5, 0., 1.15}}});
+        h.equip(h.weapon("trident[enchantments={riptide:2}]"), true);
+        h.hold(10, true);
+        auto closed = h.freeze();
+        h.release();
+        h.spin_turn(*closed);
+        std::size_t read{};
+        h.selected(peer, read, {});
+        h.selected({});
+        h.network.receive(peer, h.play("use_item_on").varint(0).position({base.x, base.y, base.z}).varint(1)
+                                    .f32(.5f).f32(1.f).f32(.5f).boolean(false).boolean(false).varint(1).take());
+        h.sessions.process(h.network, h.out, *closed);
+        h.sessions.prepare_frozen();
+        const auto group = h.queue.drain();
+        require(group.size() == 2, "a sign and one spin tick");
+        auto receipt = h.engine->apply_command_prefix(group);
+        const auto wound = std::ranges::find(receipt.events, TraceKind::animal_strike, &TraceRecord::kind);
+        require(wound != receipt.events.end() && std::ranges::any_of(receipt.events, [&](const auto& e) {
+                    return e.kind == TraceKind::block_changed && e.pos == at;
+                }), "the cow is hit and the sign stands");
+        // More health than any cow has.
+        wound->b = std::uint64_t{std::bit_cast<std::uint32_t>(100.f)} << 32 | std::bit_cast<std::uint32_t>(99.f);
+        h.sessions.commit_prefix(group, receipt);
+        h.publish_closed(*closed);
+        require(reports.size() == 1 && reports.front().contains("invalid frozen animal health"),
+                std::format("the group fails after its check: {}", reports.size()));
+        h.close_prefix(*closed);
+        for (int i = 0; i < 25; ++i) h.tick();
+        const auto sent = h.selected({h.packet("block_update"), h.packet("section_blocks_update"), h.packet("level_chunk_with_light")});
+        require(!sent.empty(), "the sign reaches the client");
     }
 }
 

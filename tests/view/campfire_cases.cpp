@@ -46,8 +46,12 @@ CIRCUIT_TEST("campfire clicks coalesce per batch, validate the receipt and do no
         const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
         const auto* recipe = campfire_recipe(data->game.get(), items::beef);
         require(recipe && recipe->time == 600 && recipe->result == ItemStack{items::cooked_beef, 1}, "official recipe");
-        for (bool frozen : {false, true}) {
-            Host h(version, portal_rules, nullptr, 0, false, data, false, 2, false, engine_under_test());
+        // A server that recovers shows the food of a refused receipt as well.
+        for (auto [frozen, refused] : {std::pair{false, false}, {true, false}, {true, true}}) {
+            int reports{};
+            Host h(version, portal_rules, nullptr, 0, false, data, false, 2, false, engine_under_test(),
+                   std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, {},
+                   refused ? std::function<void(std::string_view)>([&](std::string_view) { ++reports; }) : nullptr);
             h.join();
             const auto peer = h.network.connect(bundle.protocol);
             const auto bob = peer->id();
@@ -87,20 +91,22 @@ CIRCUIT_TEST("campfire clicks coalesce per batch, validate the receipt and do no
                 const auto commands = h.queue.drain();
                 require(commands.size() == 2 && contracts::get<PlayerUse>(commands.front().body).cook_only,
                         "two restricted cooking requests");
-                const auto receipt = h.engine->apply_command_prefix(commands);
+                auto receipt = h.engine->apply_command_prefix(commands);
                 require(receipt.campfires.size() == 1 && receipt.campfires.at({level, at}).at(1).item == items::beef,
                         "batch carries the four final positions");
-                for (int sample : {0, 1, 2}) {
+                if (refused) ++receipt.first_root;
+                else for (int sample : {0, 1, 2}) {
                     auto invalid = receipt;
                     if (sample == 0) invalid.campfires.clear();
                     if (sample == 1) invalid.campfires.begin()->second[0] = {items::cod, 1};
                     if (sample == 2) invalid.campfires.begin()->second.resize(3);
-                    bool refused{};
+                    bool failed{};
                     try { h.sessions.commit_prefix(commands, invalid); }
-                    catch (const std::logic_error&) { refused = true; }
-                    require(refused, "do not publish a foreign or incomplete tile");
+                    catch (const std::logic_error&) { failed = true; }
+                    require(failed, "do not publish a foreign or incomplete tile");
                 }
                 h.sessions.commit_prefix(commands, receipt);
+                require(reports == refused, "one report for a refused receipt");
                 for (int pass : {0, 1}) {
                     h.sessions.publish(*closed, h.out);
                     h.out.flush();

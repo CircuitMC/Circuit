@@ -119,7 +119,8 @@ EntityView::Conversion conversion_frame(std::span<const TraceRecord> group) {
         const auto& step = group[j];
         if (!prior.seq) throw std::logic_error("missing conversion step");
         --prior.seq;
-        if (step.key != prior || step.dimension != e.dimension || step.pos != e.pos)
+        // The release belongs to the cell of the vehicle, not of its passenger.
+        if (step.key != prior || step.dimension != e.dimension || (step.pos != e.pos && step.kind != boat_release))
             throw std::logic_error("unlinked undead conversion");
     }
     return {e.c != 0};

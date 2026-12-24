@@ -868,6 +868,7 @@ private:
     void settle(const contracts::TraceRecord& verdict);
     void refresh_stale(net::Outbox& out);
     void prefix_shown();
+    void settle_prefix();
     void catch_up(std::span<const contracts::TraceRecord> root, std::size_t shown, const runtime::Engine&, net::Outbox&);
     void acknowledge(const contracts::TraceRecord& verdict, const Action&, const runtime::Engine&, net::Outbox&);
     [[nodiscard]] static const contracts::TraceRecord* loot_receipt(std::span<const contracts::TraceRecord> events, std::size_t i);
@@ -1198,6 +1199,7 @@ private:
         // Transient effects belong to the next publication only. Store
         // simulation identities and resolve each live audience at delivery.
         std::vector<FrozenNotice> notices;
+        std::vector<contracts::TraceRecord> verdicts;
         EntityView::FrozenEntities snapshot;
         std::set<std::uint64_t> spin_roots;
         std::set<std::uint64_t> fish_roots, fishing_roots, block_use_roots;
