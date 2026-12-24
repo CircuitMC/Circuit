@@ -138,7 +138,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
                          const EngineOptions& options, const WorldDump* initial)
     : RuleContext(bundle, options.data.get()), store_number(options.store_number), block_interpreter(options.block_interpreter),
       world_generator(options.generator),
-      load_entity(options.load_entity),
+      load_entity(options.load_entity), structure_host(options.templates,
       structure_programs(options.structure_programs),
       live_columns(options.chunk_lifecycle == ChunkLifecycle::live), spatial(options.terrain),
       void_start_platform(options.void_start_platform),
@@ -266,6 +266,8 @@ void StrictWorld::restore(const WorldDump& state) {
             invalid("inactive or invalid command storage");
         header.command_storage = state.command_storage;
     }
+    if (!state.templates.empty() && bundle().rules->id != contracts::portal_rules) invalid("inactive structure templates");
+    header.templates = structure_library = state.templates;
     if (!state.bossbars.empty()) {
         if (bundle().rules->id != contracts::portal_rules || !bossbars.restore(state.bossbars.image()))
             invalid("inactive or invalid boss bars");

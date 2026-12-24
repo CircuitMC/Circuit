@@ -61,6 +61,7 @@ public:
     std::span<const runtime::ScoreRelease> score_releases() const override { return read([&] { return e_.score_releases(); }); }
     gameplay::BossSnapshot boss_snapshot() const override { return read([&] { return e_.boss_snapshot(); }); }
     std::span<const runtime::BossUpdate> boss_updates() const override { return read([&] { return e_.boss_updates(); }); }
+    contracts::editor::TemplateLibrary structure_templates() const override { return read([&] { return e_.structure_templates(); }); }
     gameplay::StorageSnapshot storage_snapshot() const override { return read([&] { return e_.storage_snapshot(); }); }
     std::span<const runtime::StorageUpdate> storage_updates() const override {
         return read([&] { return e_.storage_updates(); });

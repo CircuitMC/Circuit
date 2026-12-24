@@ -5,6 +5,9 @@
 #include "pot_data.hpp"
 #include "campfire_data.hpp"
 #include "trial_data.hpp"
+#include "command_feedback.hpp"
+#include "../server/editor_data.hpp"
+#include <circuit/gameplay/editor_cell.hpp>
 #include "../server/sign_data.hpp"
 #include "../server/banner_io.hpp"
 #include "../server/sensor_data.hpp"
@@ -324,6 +327,12 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                         send(out.share(wire_.block_entity_data(wire_pos(cell->pos), it->second.spawner() ? 43 : 44,
                                                               data("a trial block", [&] { return trial_data(it->second, cell->state, wire_); }))));
                 }
+                if (!prefix_->editors.empty()) for (const auto* cell : cells) {
+                    const auto it = prefix_->editors.find({cell->level, cell->pos});
+                    if (it != prefix_->editors.end())
+                        send(out.share(wire_.block_entity_data(wire_pos(cell->pos), server::editor_type(it->second),
+                            data("a structure or jigsaw block", [&] { return server::editor_data(it->second, wire_.protocol()); }))));
+                }
                 if (!prefix_->conduits.empty()) for (const auto* cell : cells) {
                     const auto core = prefix_->conduits.find({cell->level, cell->pos});
                     if (core != prefix_->conduits.end())
@@ -377,7 +386,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     std::set<ignition::Position> banners;
     std::map<ignition::Position, bool> campfires;
     std::map<ignition::Position, bool> conduits;
-    std::map<ignition::Position, bool> trials, excavations;
+    std::map<ignition::Position, bool> trials, excavations, editors;
     std::map<ignition::Position, PistonWrite> writes;
     std::map<ignition::Position, std::uint64_t> bites;
     if (avatars()) {
@@ -396,6 +405,15 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                 const auto& e = events[i];
                 if (e.kind == TraceKind::brush_update && (!prefix_ || i >= prefix_->records))
                     excavations[{e.dimension, e.pos}] = true;
+                if (e.kind == TraceKind::editor_answer && (!prefix_ || i >= prefix_->records)) {
+                    // The answer comes before the block and its data.
+                    auto first = i;
+                    while (first && events[first - 1].key.root == e.key.root && events[first - 1].key.phase == e.key.phase) --first;
+                    const auto action = actions_.find(events[first].a);
+                    if (action != actions_.end()) answer_editor(action->second.id, static_cast<contracts::editor::Answer>(e.a), action->second.editor_name, out);
+                }
+                if (e.kind == TraceKind::editor_update && (!prefix_ || i >= prefix_->records))
+                    editors[{e.dimension, e.pos}] = true;
                 if (e.kind == TraceKind::trial_update && (!prefix_ || i >= prefix_->records))
                     trials[{e.dimension, e.pos}] = true;
                 if (e.kind == TraceKind::sign_text && (!prefix_ || i >= prefix_->records))
@@ -439,6 +457,8 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                     continue;
                 }
             }
+            // A structure can load through redstone in any phase.
+            if (spawners && e.kind == TraceKind::editor_update) editors[{level, e.pos}] = true;
             if (spawners && e.kind == TraceKind::trial_update && e.key.phase == Phase::block_entities)
                 trials[{level, e.pos}] = true;
             if (spawners && e.kind == TraceKind::conduit_target && e.key.phase == Phase::block_entities)
@@ -555,6 +575,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             const auto sent = prefix_->blocks.find(at);
             if (sent != prefix_->blocks.end() && sent->second.state == change.state) continue;
         }
+        if (spawners && gameplay::editor_cell::kind(change.state) != gameplay::editor_cell::Kind::none) editors[at] = false;
         if (spawners && gameplay::brushable(change.state)) excavations[at] = false;
         if (spawners && gameplay::trial_cell::block(change.state)) trials[at] = false;
         if (spawners && gameplay::conduit::block(change.state)) conduits[at] = false;
@@ -664,6 +685,19 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             if (standalone) out.send(ids, out.share(wire_.block_update(wire_pos(at), palette().wire(*state))));
             out.send(ids, out.share(wire_.block_entity_data(wire_pos(at), 40,
                 data("a suspicious block", [&] { return excavation_data((*be)->treasure, wire_); }).value_or(protocol::nbt::Tag::compound()))));
+        }
+        for (const auto& [cell, standalone] : editors) {
+            const auto& [level, at] = cell;
+            if (!projects(level)) continue;
+            const auto ids = old({level, chunk_of(at)});
+            if (ids.empty()) continue;
+            const auto state = engine.block(level, at);
+            const auto be = engine.block_entity(level, at);
+            if (!state || !be || !*be || !gameplay::editor_cell::matches(*state, (*be)->editor)) continue;
+            const auto& record = (*be)->editor;
+            if (standalone) out.send(ids, out.share(wire_.block_update(wire_pos(at), palette().wire(*state))));
+            out.send(ids, out.share(wire_.block_entity_data(wire_pos(at), server::editor_type(record),
+                data("a structure or jigsaw block", [&] { return server::editor_data(record, wire_.protocol()); }))));
         }
         for (const auto& [cell, standalone] : trials) {
             const auto& [level, at] = cell;
@@ -1145,6 +1179,25 @@ void Sessions::publish_dragon(const runtime::Engine& engine, net::Outbox& out) {
     }
 }
 
+void Sessions::answer_editor(net::ConnId id, contracts::editor::Answer answer, const std::string& name, net::Outbox& out) {
+    using contracts::editor::Answer;
+    std::string_view key;
+    switch (answer) {
+    case Answer::none: return;
+    case Answer::invalid_name: key = "invalid_structure_name"; break;
+    case Answer::save_success: key = "save_success"; break;
+    case Answer::save_failure: key = "save_failure"; break;
+    case Answer::load_success: key = "load_success"; break;
+    case Answer::load_prepare: key = "load_prepare"; break;
+    case Answer::load_missing: key = "load_not_found"; break;
+    case Answer::scan_success: key = "size_success"; break;
+    case Answer::scan_failure: key = "size_failure"; break;
+    }
+    if (!players_.contains(id)) return;
+    out.send(id, wire_.system_chat(command_feedback::translated("structure_block." + std::string(key),
+        answer == Answer::scan_failure ? protocol::nbt::Tag{} : command_feedback::strings({name}))));
+}
+
 void Sessions::publish_messages(const runtime::BlockEffects& commands, net::Outbox& out) {
     for (const auto& message : commands.messages) {
         const auto deliver = [&](net::ConnId id) {
@@ -1240,6 +1293,7 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
     }
     if (advanced) {
         payload_ = 0;
+        offers_.clear();
         // Keep this watermark across frozen publishes. A prefix can move
         // out of the queue without becoming visible in the read engine.
         settled_admission_ = commands_.next_admission();

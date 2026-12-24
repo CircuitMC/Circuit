@@ -40,6 +40,7 @@ public:
         oracle_->interpreter(options.block_interpreter);
         oracle_->generator(options.generator);
         oracle_->entity_loader(options.load_entity);
+        oracle_->template_host(options.templates);
     }
 
     runtime::CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands) override {
@@ -87,6 +88,10 @@ public:
     std::span<const runtime::BossUpdate> boss_updates() const override {
         require_complete();
         return oracle_->boss_updates();
+    }
+    contracts::editor::TemplateLibrary structure_templates() const override {
+        require_complete();
+        return after_.templates;
     }
     gameplay::StorageSnapshot storage_snapshot() const override {
         require_complete();

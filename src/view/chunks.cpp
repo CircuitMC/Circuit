@@ -5,6 +5,7 @@
 #include "pot_data.hpp"
 #include "campfire_data.hpp"
 #include "trial_data.hpp"
+#include "../server/editor_data.hpp"
 #include "../server/sign_data.hpp"
 #include "../server/banner_io.hpp"
 #include "../server/sensor_data.hpp"
@@ -363,6 +364,11 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
                         add(pos, 20, *flag);
                         continue;
                     }
+                }
+                if (block.editor) {
+                    add(pos, server::editor_type(block.editor), data("a structure or jigsaw block", [&] {
+                        return server::editor_data(block.editor, wire_.protocol()); }));
+                    continue;
                 }
                 if (block.treasure) {
                     add(pos, 40, data("a suspicious block", [&] { return excavation_data(block.treasure, wire_); }).value_or(empty()));

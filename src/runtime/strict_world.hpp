@@ -156,6 +156,7 @@ public:
     BlockInterpreter block_interpreter{};
     gameplay::WorldGenerator::Handle world_generator{};
     gameplay::EntityLoader load_entity{};
+    gameplay::TemplateHost::Handle structure_host{};
     const gameplay::StructurePrograms structure_programs;
     gameplay::PlacementBudget placement_budget{};
     FunctionBudget function_budget{};
@@ -310,6 +311,9 @@ private:
         identities->claim(prototype.uuid);
         return enter_entity(prototype, true);
     }
+    const gameplay::TemplateHost* template_host() const noexcept override { return structure_host.get(); }
+    contracts::editor::TemplateLibrary* templates() noexcept override { return &structure_library; }
+    std::vector<BlockPos> editor_cells(BlockPos low, BlockPos high) override;
     std::optional<gameplay::ColumnBiomes> column_biomes(ChunkPos pos) const override;
     void replace_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) override;
     BlockState load_block(BlockPos pos) override;
@@ -470,6 +474,7 @@ private:
     gameplay::Scoreboard scoreboard;
     gameplay::BossBars bossbars;
     gameplay::CommandStore command_store;
+    contracts::editor::TemplateLibrary structure_library;
     std::uint8_t darken{};
     std::array<std::unique_ptr<StrictLevel>, contracts::dimension_count> levels;
     mutable std::array<std::unique_ptr<StartLight>, contracts::dimension_count> lights;

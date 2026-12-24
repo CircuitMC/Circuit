@@ -1325,3 +1325,5 @@ Block data sections come from the Chest (3135926), Hopper (3131269), Redstone Co
 The official 1.21.8 server also serves as a black-box check of the Anvil code. It runs outside this repository:
 - **Export:** it loads exported worlds with ticking frozen and re-saves them, and the saved blocks, block entities, scheduled ticks and item entities are compared with the export.
 - **Import:** worlds it builds are imported and compared.
+
+Replay tag 308 carries the inputs of structure and jigsaw blocks. A form byte follows: 0 is a block placed with its fields, 1 an edit by a player, 2 an edit together with the structure that the host read from a file, so that a replay needs no file. Checkpoint marker 303 stores the fields of these blocks and the structures of the world. It requires v15, comes before the other markers and is written only when a world has either.

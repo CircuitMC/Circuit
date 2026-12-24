@@ -158,6 +158,8 @@ public:
         o_.identities_->claim(prototype.uuid);
         return enter_entity(prototype, true);
     }
+    const gameplay::TemplateHost* template_host() const noexcept override { return o_.template_host_.get(); }
+    contracts::editor::TemplateLibrary* templates() noexcept override { return &o_.templates_; }
     std::string_view biome_at(BlockPos pos) const override {
         return o_.biome_at(dimension(), pos);
     }
@@ -319,6 +321,16 @@ public:
         lv().pending_events.insert(event);
     }
 
+    std::vector<BlockPos> editor_cells(BlockPos low, BlockPos high) override {
+        std::vector<BlockPos> out;
+        for (const auto& [p, block] : lv().block_entities) {
+            if (!block.editor || lv().level(contracts::chunk_of(p)) == ChunkLevel::unloaded) continue;
+            if (p.x < low.x || p.y < low.y || p.z < low.z || p.x > high.x || p.y > high.y || p.z > high.z) continue;
+            out.push_back(p);
+        }
+        std::ranges::sort(out);
+        return out;
+    }
     std::vector<BlockPos> vibration_listeners(BlockPos at) override {
         std::vector<BlockPos> out;
         for (const auto& [p, block] : lv().block_entities) {
@@ -785,6 +797,8 @@ void Oracle::restore(const WorldDump& state) {
         if (bundle_.rules->id != contracts::portal_rules) bad("inactive command storage");
         if (!command_store_.restore(state.command_storage.image())) bad("command storage");
     }
+    if (!state.templates.empty() && bundle_.rules->id != contracts::portal_rules) bad("inactive structure templates");
+    templates_ = state.templates;
     if (!state.bossbars.empty()) {
         if (bundle_.rules->id != contracts::portal_rules) bad("inactive boss bars");
         if (!bossbars_.restore(state.bossbars.image())) bad("boss bars");
@@ -2172,6 +2186,7 @@ WorldDump Oracle::dump() const {
     d.scores = ScoreSnapshot(scoreboard_.image());
     d.bossbars = BossSnapshot(bossbars_.image());
     d.command_storage = StorageSnapshot(command_store_.image());
+    d.templates = templates_;
     d.day_time = day_time_;
     d.difficulty = difficulty_;
     d.command_blocks = command_blocks_;

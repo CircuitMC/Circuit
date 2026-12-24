@@ -3,6 +3,8 @@
 #include "team_command.hpp"
 #include "scheduled_summon.hpp"
 #include "command_data.hpp"
+#include "editor_data.hpp"
+#include <circuit/gameplay/editor_cell.hpp>
 #include "../view/storage_path.hpp"
 #include "../view/inventory_line.hpp"
 #include "../view/command_point.hpp"
@@ -148,13 +150,14 @@ struct Box {
     apiary::Record hive{};
     HeartRecord heart{};
     cage_plan::Record plan{};
+    editor::Record editor{};
 
     bool enqueue(CommandQueue& queue, bool placement, DimensionId level) const {
         const auto first = queue.next_admission();
         for (auto y = low.y; y <= high.y; ++y) {
             for (auto z = low.z; z <= high.z; ++z) {
                 for (auto x = low.x; x <= high.x; ++x) {
-                    if (!queue.admit(SetBlock{{x, y, z}, state, {}, placement, spawner, program, device, treasure, hive, heart, plan}, level)) {
+                    if (!queue.admit(SetBlock{{x, y, z}, state, {}, placement, spawner, program, device, treasure, hive, heart, plan, editor}, level)) {
                         for (auto id = first; id < queue.next_admission(); ++id) queue.cancel(id);
                         return false;
                     }
@@ -176,6 +179,7 @@ struct Placement {
     apiary::Record hive{};
     HeartRecord heart{};
     cage_plan::Record plan{};
+    editor::Record editor{};
 
     std::optional<Box> resolve(BlockPos origin, const WorldShape& shape) const {
         auto a = origin, b = origin;
@@ -188,7 +192,7 @@ struct Placement {
         const BlockPos high{std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)};
         const auto volume = std::int64_t{high.x - low.x + 1} * (high.z - low.z + 1) * (high.y - low.y + 1);
         if (volume > static_cast<std::int64_t>(max_writes)) return {};
-        return Box{low, high, state, static_cast<std::size_t>(volume), spawner, program, device, treasure, hive, heart, plan};
+        return Box{low, high, state, static_cast<std::size_t>(volume), spawner, program, device, treasure, hive, heart, plan, editor};
     }
 };
 
@@ -285,6 +289,12 @@ bool trial_device(std::string_view id) {
     return id == "trial_spawner" || id == "vault";
 }
 
+bool editable(std::string_view id) {
+    if (id.starts_with("minecraft:")) id.remove_prefix(10);
+    id = id.substr(0, id.find('['));
+    return id == "structure_block" || id == "jigsaw";
+}
+
 bool programmable(std::string_view id) {
     if (id.starts_with("minecraft:")) id.remove_prefix(10);
     id = id.substr(0, id.find('['));
@@ -332,8 +342,8 @@ std::optional<Placement> parse_placement(std::span<const std::string_view> args,
                                        bare == "chain_command_block" || bare == "minecraft:chain_command_block");
             if (!m) return {};
             result.program = CommandRecord(std::move(*m));
-        } else if (trial_device(id) || excavation(id) || hive_id(id) || heart_id(id)) {
-            if ((result.fill && trial_device(id)) || capture) return {};
+        } else if (trial_device(id) || excavation(id) || hive_id(id) || heart_id(id) || editable(id)) {
+            if ((result.fill && (trial_device(id) || editable(id))) || capture) return {};
             auto value = storage_literal(token.substr(brace), bundle.protocol == 772);
             if (!value) return {};
             cell_data.emplace(std::move(*value));
@@ -361,7 +371,7 @@ std::optional<Placement> parse_placement(std::span<const std::string_view> args,
         };
         const auto spec = evidence::parse_state(name);
         if (!spec || (!programmable(spec->id) &&
-            !(bundle.rules->id == portal_rules && (trial_device(spec->id) || excavation(spec->id) || hive_id(spec->id) || heart_id(spec->id))) &&
+            !(bundle.rules->id == portal_rules && (editable(spec->id) || trial_device(spec->id) || excavation(spec->id) || hive_id(spec->id) || heart_id(spec->id))) &&
             std::ranges::find(defaults, spec->id) == std::end(defaults))) return {};
         const auto state = tables->state_id(spec->id, spec->properties);
         if (!state) return {};
@@ -371,6 +381,15 @@ std::optional<Placement> parse_placement(std::span<const std::string_view> args,
     }
     if (!block) return {};
     if (result.program && !gameplay::command_cell::mode(*block)) return {};
+    if (cell_data && gameplay::editor_cell::kind(*block) != gameplay::editor_cell::Kind::none) {
+        auto fields = read_editor_data(*cell_data, *block, bundle.protocol);
+        if (!fields) return {};
+        // The mode of the data decides about the block.
+        if (const auto* s = fields->structure()) result.state = gameplay::editor_cell::with_mode(s->mode).raw();
+        else result.state = block->raw();
+        result.editor = std::move(*fields);
+        return result;
+    }
     if (cell_data) {
         if (!gameplay::trial_cell::block(*block) && !gameplay::brushable(*block) && !gameplay::hive_block(*block) && !gameplay::heart_block(*block)) return {};
         const auto* codec = protocol::ComponentCodec::for_protocol(bundle.protocol);
@@ -1654,7 +1673,7 @@ Words command_words(std::string_view text) {
         // spaces inside the quoted command. Keep the source slice intact.
         if (end != text.npos) {
             const auto brace = text.substr(0, end).find('{');
-            if (brace != text.npos && programmable(text.substr(0, brace))) {
+            if (brace != text.npos && (programmable(text.substr(0, brace)) || editable(text.substr(0, brace)))) {
                 std::size_t depth = 0;
                 char quote{};
                 bool escaped{};
@@ -5422,7 +5441,7 @@ struct Plan {
             if (frame.capturing() && placement->device)
                 return std::unexpected("Stored placement cannot include trial device data.");
             // A spoken action needs the receipt for its answer.
-            const bool plain = !placement->treasure && !placement->device && (!placement->spawner || !placement->spawner->extended());
+            const bool plain = !placement->editor && !placement->treasure && !placement->device && (!placement->spawner || !placement->spawner->extended());
             if (frame.capturing() || ((source.spoken || source.block_source) && (top || fork) && plain)) return defer(*placement, frame, top, fork);
             auto a = frame.origin, b = frame.origin;
             if (!resolve(placement->from, frame, a) || !resolve(placement->to, frame, b))

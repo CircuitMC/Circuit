@@ -51,6 +51,7 @@ struct Live {
     std::size_t read{};
     int sequence{};
     std::string console{}; // what the console was told
+    bool operators{true};  // whether everyone has the rights of an operator, from the next restart on
 
     Live(const char* version, const char* jar, const DensityPack* pack = nullptr)
         : config(app::parse_config("player-rules=v15\nentity-namespace=6514614b-38ea-4024-b27d-e4754881f540\n"
@@ -70,9 +71,11 @@ struct Live {
         world = std::make_unique<app::World>(config, *data, mode);
         view::Sessions::Config options{4, 2, 1, 64, world->next_ticket(), [](const auto&) { return middle; }, 1};
         options.data = data;
+        options.template_file = [this](std::string_view name) { return world->template_file(name); };
         const auto menu = view::operator_menu(config.bundle(), 2, true, true, {.recipes = bool(data->recipe_book), .items = true,
             .give = true, .data = true, .player_data = true, .storage = true, .entity_data = true});
-        options.allow_local_commands = options.command_blocks = true;
+        options.allow_local_commands = operators;
+        options.command_blocks = true;
         options.command_help = menu.help;
         options.console_reply = [this](std::string_view text) { console += std::string(text) + "\n"; };
         sessions = std::make_unique<view::Sessions>(config.bundle(), options, world->commands());
@@ -96,6 +99,19 @@ struct Live {
         world->advance();
         sessions->publish(world->read_engine(), *out);
         out->flush();
+    }
+    // The clock stands still. A turn then runs what the players do and no tick,
+    // and tells whether it ran any command.
+    void freeze(bool on = true) { sessions->ticking({20, on, 0}, view::Sessions::TickNotice::none, *out); }
+    bool frozen_turn() {
+        sessions->process(*network, *out, world->read_engine(), {}, view::Sessions::Clock::time_point{});
+        sessions->prepare_frozen();
+        if (world->can_tick_frozen_players()) sessions->prepare_frozen_players(world->read_engine());
+        const auto group = world->apply_frozen(sessions->next_ticket());
+        if (group) sessions->commit_prefix(group->admitted, group->receipt);
+        sessions->publish(world->read_engine(), *out);
+        out->flush();
+        return group.has_value();
     }
     void input(Bytes packet) { network->receive(id, std::move(packet)); }
     void command(std::string_view text) { input(packets.play("chat_command").string(text, 32767).take()); }

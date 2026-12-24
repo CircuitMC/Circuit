@@ -1100,6 +1100,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         header.bossbars = gameplay::BossSnapshot(bossbars.image());
     if (wrote_storage || std::ranges::any_of(storage_updates, [](const auto& write) { return write.result.has_value(); }))
         header.command_storage = gameplay::StorageSnapshot(command_store.image());
+    header.templates = structure_library; // shares the entries
     publish();
     pending.reset();
     failed = false;

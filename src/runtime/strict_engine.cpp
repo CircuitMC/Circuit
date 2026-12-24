@@ -164,6 +164,10 @@ public:
         require_complete();
         return world_.boss_updates;
     }
+    contracts::editor::TemplateLibrary structure_templates() const override {
+        require_complete();
+        return world_.current.templates;
+    }
     gameplay::StorageSnapshot storage_snapshot() const override {
         require_complete();
         return world_.current.command_storage;

@@ -68,6 +68,7 @@ public:
     void interpreter(runtime::BlockInterpreter fn) { interpreter_ = std::move(fn); }
     void generator(gameplay::WorldGenerator::Handle value) { generator_ = std::move(value); }
     void entity_loader(gameplay::EntityLoader value) { load_entity_ = std::move(value); }
+    void template_host(gameplay::TemplateHost::Handle value) { template_host_ = std::move(value); }
     Oracle(const Oracle&) = delete;
     Oracle& operator=(const Oracle&) = delete;
 
@@ -242,6 +243,8 @@ private:
     runtime::BlockInterpreter interpreter_{};
     gameplay::WorldGenerator::Handle generator_{};
     gameplay::EntityLoader load_entity_{};
+    gameplay::TemplateHost::Handle template_host_{};
+    contracts::editor::TemplateLibrary templates_{};
     std::optional<std::uint8_t> default_game_mode_;
     bool spawn_monsters_{};
     gameplay::TraderSchedule traders_{};

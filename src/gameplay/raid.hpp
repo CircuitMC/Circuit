@@ -12,4 +12,7 @@ void tick(RuleContext&, const std::map<contracts::PlayerKey, Presence>* present 
 void attempt(RuleContext&, Raid&);
 void credit(RuleContext&, const Entity&, contracts::PlayerKey);
 void leave(Entity&);
+// Spawns a body from a saved structure. One that names a raid of this level
+// belongs to it again; without that raid it keeps only its wave.
+contracts::EntityId spawn_saved(RuleContext&, Entity);
 } // namespace circuit::gameplay::detail::raids

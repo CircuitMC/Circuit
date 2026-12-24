@@ -25,6 +25,8 @@
 #include "sign_data.hpp"
 #include "sensor_data.hpp"
 #include "command_data.hpp"
+#include "editor_data.hpp"
+#include <circuit/gameplay/editor_cell.hpp>
 #include "trial_data.hpp"
 #include "excavation_data.hpp"
 #include "hive_data.hpp"
@@ -1933,7 +1935,7 @@ public:
     }
 
     // One entity in its saved form, outside any world.
-    std::expected<gameplay::Entity, std::string> actor(Tag saved, contracts::DimensionId level, std::uint64_t now) {
+    std::expected<gameplay::Entity, std::string> actor(Tag saved, contracts::DimensionId level, std::uint64_t now, bool leave_raid) {
         const auto pos = numbers(saved, "Pos", 3);
         if (!pos) return std::unexpected("malformed entity position");
         const auto column = contracts::chunk_of(contracts::block_of({(*pos)[0], (*pos)[1], (*pos)[2]}));
@@ -1948,9 +1950,23 @@ public:
         input.root.set("Entities", std::move(list));
         if (auto ok = read_entities(input); !ok) return std::unexpected(ok.error());
         if (!report().unsupported.empty()) return std::unexpected("unsupported " + report().unsupported.begin()->first);
+        // A raider keeps the number of its raid for the rules. The record of a
+        // witch has no place for it, so a witch of a structure leaves her raid.
+        if (leave_raid) raiding_witches_.clear();
         if (entities_.size() != 1 || !passenger_links_.empty() || !raiding_witches_.empty())
             return std::unexpected("unsupported entity");
         return std::move(entities_.front());
+    }
+
+    // The contents of one block, outside any world.
+    std::expected<BlockEntity, std::string> contents(Tag saved, BlockState state) {
+        const BlockPos pos{};
+        for (const auto* key : {"x", "y", "z"}) saved.set(key, Tag::int_(0));
+        result_.state.level(dimension_).blocks.push_back({pos, state.raw()});
+        if (auto ok = read_block_entity(contracts::chunk_of(pos), saved, "structure"); !ok) return std::unexpected(ok.error());
+        if (!report().unsupported.empty()) return std::unexpected("unsupported " + report().unsupported.begin()->first);
+        if (block_entities_.size() != 1) return std::unexpected("no block contents");
+        return std::move(block_entities_.begin()->second);
     }
 
     std::expected<ImportResult, std::string> run(const fs::path& source) {
@@ -1983,6 +1999,7 @@ public:
             });
             if (!saved) return std::unexpected(saved.error());
             result_.state.command_storage = std::move(*saved);
+            read_template_files(bundle_, source, result_.state.templates, report().notes);
         }
         for (const auto& key : options_.reserved_players) players_.insert({key.hi, key.lo});
         if (options_.players) {
@@ -3194,6 +3211,17 @@ private:
                 return std::unexpected(where + ": duplicate spawner");
             ++report().block_entities;
             return {};
+        }
+        if (block && bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+            gameplay::editor_cell::kind(*block) != gameplay::editor_cell::Kind::none) {
+            if (auto record = read_editor_data(be, *block, bundle_.protocol, true)) {
+                out.kind = BlockType::other;
+                out.editor = std::move(*record);
+                if (!block_entities_.emplace(pos, std::move(out)).second)
+                    return std::unexpected(where + ": duplicate structure or jigsaw block");
+                ++report().block_entities;
+                return {};
+            }
         }
         if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
             (id == "minecraft:command_block" || (block && gameplay::command_cell::mode(*block)))) {
@@ -4821,6 +4849,17 @@ public:
         return list->items().front();
     }
 
+    // The contents of one block without its position.
+    std::expected<Tag, std::string> contents(BlockState state, const BlockEntity& be) {
+        blocks_.insert_or_assign(BlockPos{}, state);
+        const auto full = block_entity_tag({}, be);
+        if (!refused_.empty()) return std::unexpected("unsupported " + refused_.begin()->first);
+        auto out = Tag::compound();
+        for (std::size_t i = 0; i < full.keys().size(); ++i)
+            if (const auto& key = full.keys()[i]; key != "x" && key != "y" && key != "z" && key != "keepPacked") out.set(key, full.items()[i]);
+        return out;
+    }
+
     std::expected<ExportReport, std::string> run(const fs::path& target) {
         if (world_.default_game_mode && (*world_.default_game_mode > 3 || !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
             return std::unexpected("Anvil default game mode requires v15 and a value from 0 to 3");
@@ -5458,6 +5497,24 @@ private:
                     return write_file(file, *bytes);
                 }); !ok)
             return ok;
+        // Redstone saves structures under names that no file can have.
+        contracts::editor::TemplateLibrary written;
+        for (const auto& [name, entry] : world_.templates.entries()) {
+            const auto skipped = [&](std::string_view reason) {
+                report_.notes.push_back(std::format("structure {} was not written: {}", name.substr(0, 80), reason));
+            };
+            if (!written.writable(name)) {
+                skipped("no file can have this name beside the others");
+                continue;
+            }
+            const auto bytes = write_template_file(bundle_, *entry.value);
+            if (!bytes) {
+                skipped(bytes.error());
+                continue;
+            }
+            if (auto ok = store_template_bytes(dir, name, *bytes); !ok) return ok;
+            written.store(name, entry.value);
+        }
         if (!world_.scores.empty()) {
             auto root = Tag::compound();
             root.set("data", score_data::write_board(world_.scores.image(), bundle_.protocol == 772));
@@ -5808,6 +5865,11 @@ private:
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_program() ||
                 !gameplay::command_cell::mode(at(pos))) throw std::logic_error("invalid command block");
             return command_block_data(*be.program, bundle_.protocol, pos);
+        }
+        if (be.editor) {
+            if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_editor() ||
+                !gameplay::editor_cell::matches(at(pos), be.editor)) throw std::logic_error("invalid structure or jigsaw block");
+            return editor_data(be.editor, bundle_.protocol, pos);
         }
         if (be.trial) {
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
@@ -6653,13 +6715,41 @@ Tag default_block_entity(std::uint32_t state, std::string_view release) {
 std::expected<gameplay::Entity, std::string> read_entity(const contracts::VersionBundle& bundle,
                                                          const std::optional<protocol::ComponentContext>& components,
                                                          contracts::DimensionId level, Tag saved, std::uint64_t now,
-                                                         const std::function<std::optional<bool>(entity::Uuid)>& known_player) {
+                                                         const std::function<std::optional<bool>(entity::Uuid)>& known_player, bool leave_raid) {
     ImportOptions options;
     options.known_player = known_player;
     options.components = components;
     options.entity_namespace = entity::Uuid{1, 1};
     try {
-        return Importer(bundle, options).actor(std::move(saved), level, now);
+        return Importer(bundle, options).actor(std::move(saved), level, now, leave_raid);
+    } catch (const std::exception& e) {
+        return std::unexpected(std::string(e.what()));
+    }
+}
+
+std::expected<BlockEntity, std::string> read_block_data(const contracts::VersionBundle& bundle,
+                                                        const std::optional<protocol::ComponentContext>& components,
+                                                        BlockState state, Tag saved, const gameplay::GameData* loot) {
+    ImportOptions options;
+    options.components = components;
+    options.entity_namespace = entity::Uuid{1, 1};
+    options.loot_data = loot;
+    options.read_mob_spawners = true;
+    try {
+        return Importer(bundle, options).contents(std::move(saved), state);
+    } catch (const std::exception& e) {
+        return std::unexpected(std::string(e.what()));
+    }
+}
+
+std::expected<Tag, std::string> write_block_data(const contracts::VersionBundle& bundle,
+                                                 const std::optional<protocol::ComponentContext>& components,
+                                                 BlockState state, const BlockEntity& contents) {
+    WorldDump world;
+    ExportOptions options;
+    options.components = components;
+    try {
+        return Exporter(world, bundle, options, {}, nullptr).contents(state, contents);
     } catch (const std::exception& e) {
         return std::unexpected(std::string(e.what()));
     }

@@ -8,6 +8,7 @@
 #include <circuit/storage/world_directory.hpp>
 #include <array>
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -60,6 +61,8 @@ public:
         return baseline_ ? *baseline_ : *engine_;
     }
     [[nodiscard]] bool has_open_tick() const { return committed_ != 0; }
+    // The structure in a file of this world, or null.
+    [[nodiscard]] contracts::editor::TemplateHandle template_file(std::string_view name) const;
     [[nodiscard]] std::size_t pending_commands() const { return committed_ + staged_.size() + commands_.size(); }
     struct AppliedCommands {
         std::vector<contracts::Command> admitted;
@@ -130,6 +133,11 @@ private:
     server::GeneratorRevision revision_{};
     // Shared by every engine of this world, made with the first one.
     mutable gameplay::WorldGenerator::Handle generator_{};
+    mutable gameplay::TemplateHost::Handle template_host_{};
+    void keep_templates();
+    void note_saves(const std::vector<contracts::Command>&);
+    // The names of the save buttons pressed since the last tick, by admission.
+    std::map<std::uint64_t, std::string> saves_;
     std::string density_preset_;
     gameplay::Terrain::Handle terrain_;
     bool stored_biomes_{};

@@ -119,6 +119,21 @@ struct CommandBlock {
     std::uint8_t flags{};
     std::optional<std::int32_t> cart{};
 };
+// The window of a structure block, with the numbers brought into its limits,
+// or of a jigsaw block.
+struct EditorBlock {
+    WirePosition pos;
+    contracts::editor::Action action{};
+    contracts::editor::Record cell;
+    std::string refused_name; // a text that is no name; the cell's is empty then
+    // A joint that is neither "rollable" nor "aligned" leaves the old one.
+    bool keep_joint{};
+};
+struct JigsawGenerate {
+    WirePosition pos;
+    std::int32_t levels{};
+    bool keep_jigsaws{};
+};
 struct SignUpdate {
     WirePosition pos;
     bool front{};
@@ -282,7 +297,7 @@ using Intent = std::variant<intent::Move, intent::ConfirmTeleport, intent::Dig, 
                             intent::ClientCommand, intent::Wake, intent::Sprint, intent::ContainerButton, intent::SelectTrade, intent::SlotState, intent::RenameItem,
                             intent::AdvancementTab, intent::RecipeSeen, intent::RecipeBookSettings, intent::PlaceRecipe, intent::EditBook,
                             intent::SetBeacon, intent::ClientInformation, intent::Attack, intent::TeleportToEntity, intent::Swing,
-                            intent::Interact, intent::Glide, intent::SignUpdate, intent::CommandBlock,
+                            intent::Interact, intent::Glide, intent::SignUpdate, intent::CommandBlock, intent::EditorBlock, intent::JigsawGenerate,
                             intent::MoveVehicle, intent::PaddleBoat, intent::VehicleInventory, intent::MountJump>;
 
 // Told of a part of a packet that cannot be encoded, by its name. True lets

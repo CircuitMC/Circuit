@@ -25,6 +25,9 @@ constexpr std::size_t unit_bytes = 64;
 // share one log record of 64 MiB. The rest holds the fixed part of up to
 // 65536 commands, their short texts and the storage writes.
 constexpr std::size_t tick_payload = 24u << 20;
+// A structure from a file can alone be larger than that.
+constexpr std::size_t structure_payload = 40u << 20;
+static_assert(contracts::editor::Template::max_bytes + (8u << 20) <= structure_payload);
 // Component bytes sent in window contents per turn. A frame holds at most
 // 2 MiB, and random data takes tens of milliseconds per MiB to compress.
 constexpr std::size_t client_components = 1u << 20, shared_components = 2u << 20;
@@ -82,6 +85,14 @@ bool Sessions::chats_too_much(const Player& player) const {
 bool Sessions::reserve_payload(std::size_t bytes, std::size_t copies) {
     if (copies && bytes > remaining(payload_, tick_payload) / copies) return false;
     payload_ += bytes * copies;
+    return true;
+}
+
+bool Sessions::reserve_edit(const EditEditor& edit) {
+    const auto text = editor::encode(edit.cell).size() + edit.refused_name.size();
+    const auto file = edit.offered ? edit.offered->bytes() : 0;
+    if (text > remaining(payload_, tick_payload) || (file && text + file > remaining(payload_, structure_payload))) return false;
+    payload_ += text + file;
     return true;
 }
 

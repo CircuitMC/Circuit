@@ -16,6 +16,7 @@
 #include "command_error.hpp"
 #include "command_feedback.hpp"
 #include "../server/command_data.hpp"
+#include "../server/editor_data.hpp"
 #include "avatar.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/gameplay/adventure.hpp>
@@ -563,6 +564,17 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             return;
         }
         if (creative && dig->status != 0) return;
+        if (creative && permission(p) < 2 && bundle_.rules->id == portal_rules) {
+            // Only an operator takes these away. The others get the block
+            // back, together with its data unless it is a command block.
+            const auto cell = engine.block_entity(level, at);
+            if (cell && *cell && ((**cell).editor || (**cell).program)) {
+                correct(engine, out, id, at);
+                if ((**cell).editor) out.send(id, wire_.block_entity_data(dig->pos, server::editor_type((**cell).editor),
+                                                     server::editor_data((**cell).editor, bundle_.protocol)));
+                return;
+            }
+        }
         std::optional<gameplay::BlockState> mined;
         if (!creative) {
             mined = engine.block(level, at).value_or(gameplay::blocks::air());
@@ -620,6 +632,58 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             admit(std::move(edit), std::move(action));
         }
         return;
+    } else if (std::holds_alternative<input::EditorBlock>(intent) || std::holds_alternative<input::JigsawGenerate>(intent)) {
+        // Everyone but an operator in creative mode is ignored without an
+        // answer. The place of the block is not limited (structure_block).
+        if (permission(p) < 2 || !creative || !client.avatar || bundle_.rules->id != portal_rules ||
+            config_.chunk_projection != ChunkProjection::current) return;
+        EditEditor edit{.player = p.key()};
+        if (const auto* ask = std::get_if<input::JigsawGenerate>(&intent)) {
+            edit.pos = block(ask->pos);
+            edit.action = editor::Action::generate;
+            edit.levels = std::clamp(ask->levels, 0, EditEditor::max_levels);
+            edit.keep_jigsaws = ask->keep_jigsaws;
+        } else {
+            const auto& form = std::get<input::EditorBlock>(intent);
+            edit.pos = block(form.pos);
+            edit.action = form.action;
+            edit.cell = form.cell;
+            edit.refused_name = form.refused_name;
+        }
+        const auto cell = engine.block_entity(level, edit.pos);
+        if (!cell || !*cell || !(**cell).editor) return;
+        const auto& now = (**cell).editor;
+        const auto* s = edit.cell.structure();
+        const auto* j = edit.cell.jigsaw();
+        if ((s && !now.structure()) || (!s && !now.jigsaw())) return;
+        // The fields are saved as NBT strings, which hold less than a packet.
+        if (j && !protocol::nbt::encodable(j->final_state)) return;
+        if (j && std::get<input::EditorBlock>(intent).keep_joint) {
+            auto next = *j;
+            next.rollable = now.jigsaw()->rollable;
+            edit.cell = editor::Record(std::move(next));
+        } else if (s && edit.action == editor::Action::load && !s->name.empty() && config_.template_file &&
+                   !engine.structure_templates().find(s->name)) {
+            // Reading a file costs more than any other input. One that waits
+            // for the tick already serves the later presses.
+            auto offer = offers_.find(s->name);
+            if (offer == offers_.end()) {
+                if (offers_.size() >= max_offers) return;
+                offer = offers_.emplace(s->name, config_.template_file(s->name)).first;
+                if (offer->second) spend_work(client, 0, offer->second->bytes());
+            }
+            edit.offered = offer->second;
+        }
+        if (edit.valid()) {
+            if (!reserve_edit(edit)) {
+                if (s) offers_.erase(s->name);
+                return;
+            }
+            Action action{id};
+            if (s) action.editor_name = s->name.empty() ? edit.refused_name : s->name;
+            admit(std::move(edit), std::move(action));
+        }
+        return;
     } else if (const auto* text = std::get_if<input::SignUpdate>(&intent)) {
         // Distance expiry belongs to the sign's own tick. A valid lock
         // can still authorize submission while world ticks are frozen.
@@ -647,6 +711,19 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                 // neither a chunk field nor a broadcast on each pulse.
                 out.send(id, wire_.block_entity_data(use->pos, 23,
                     server::command_block_data(*(**cell).program, bundle_.protocol)));
+                correct(engine, out, id, at);
+                correct(engine, out, id, beside);
+                return;
+            }
+            if (cell && *cell && (**cell).editor) {
+                // The client opens the window of a jigsaw block from what it
+                // knows; a structure block is sent once more.
+                const auto* fields = &(**cell).editor;
+                if (prefix_)
+                    if (const auto edited = prefix_->editors.find({level, at}); edited != prefix_->editors.end()) fields = &edited->second;
+                if (fields->structure())
+                    out.send(id, wire_.block_entity_data(use->pos, server::editor_type(*fields),
+                                                         server::editor_data(*fields, bundle_.protocol)));
                 correct(engine, out, id, at);
                 correct(engine, out, id, beside);
                 return;
@@ -781,6 +858,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         if (!avatars())
             client.hit = Client::Hit{engine.time(), command.slot, client.items[command.slot].item,
                                      {at, face, command.cursor_x, command.cursor_y, command.cursor_z}};
+        // The rules read the stack when the use runs. It can differ from the one
+        // known here, so the permission travels with the command.
+        command.barred = bundle_.rules->id == portal_rules && creative && permission(p) < 2 && !command.restricted();
         admit(command, {id, {at, beside}});
         return;
     } else if (const auto* use = std::get_if<input::Use>(&intent)) {

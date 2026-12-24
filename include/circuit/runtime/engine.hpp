@@ -16,6 +16,7 @@
 #include <circuit/gameplay/scoreboard.hpp>
 #include <circuit/gameplay/placement.hpp>
 #include <circuit/gameplay/entity_loader.hpp>
+#include <circuit/gameplay/template_host.hpp>
 #include <circuit/gameplay/world_generator.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/gameplay/criterion.hpp>
@@ -90,6 +91,8 @@ struct EngineOptions {
     gameplay::WorldGenerator::Handle generator{};
     // Reads summon data. Without it such a command is refused.
     gameplay::EntityLoader load_entity{};
+    // Contents of saved structures, given to live execution and replay alike.
+    gameplay::TemplateHost::Handle templates{};
 };
 
 // Small, owned projection of the last completed tick for client updates.
@@ -335,6 +338,8 @@ struct CommandPrefix {
     // spawner's selection or the vault's public display.
     std::map<std::pair<contracts::DimensionId, contracts::BlockPos>, contracts::trial::Record> trials{};
     std::map<std::pair<contracts::DimensionId, contracts::BlockPos>, contracts::Brushable> excavations{};
+    // The fields of edited structure and jigsaw blocks.
+    std::map<std::pair<contracts::DimensionId, contracts::BlockPos>, contracts::editor::Record> editors{};
     bool operator==(const CommandPrefix&) const = default;
 };
 
@@ -400,6 +405,8 @@ public:
     [[nodiscard]] virtual gameplay::BossSnapshot boss_snapshot() const { return {}; }
     [[nodiscard]] virtual std::span<const BossUpdate> boss_updates() const { return {}; }
     [[nodiscard]] virtual gameplay::StorageSnapshot storage_snapshot() const { return {}; }
+    // The structures of the world; shares their data.
+    [[nodiscard]] virtual contracts::editor::TemplateLibrary structure_templates() const { return {}; }
     [[nodiscard]] virtual std::span<const StorageUpdate> storage_updates() const { return {}; }
     // For command suggestions: the random sequences used so far, and the
     // waiting functions with '#' before a tag, each in ascending order.

@@ -174,6 +174,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         requests.push_back({sender, std::string(root), std::move(*command)});
         return true;
     };
+    options.template_file = [&world](std::string_view name) { return world.template_file(name); };
     Sessions sessions(bundle, std::move(options), world.commands());
     sessions.restore(world.session_state());
     const auto publish_listing = [&] {

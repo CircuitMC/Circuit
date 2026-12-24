@@ -177,16 +177,29 @@ struct ImportResult {
 // then names the content kinds.
 // One entity outside any world, in the form of the entity files: its "Pos"
 // and "UUID" included. A field that Circuit cannot keep is an error. A
-// vehicle comes first in its group and is written with its passengers.
+// vehicle comes first in its group and is written with its passengers. A
+// witch of a raid is an error unless `leave_raid` takes her out of it.
 std::expected<gameplay::Entity, std::string> read_entity(const contracts::VersionBundle& bundle,
                                                          const std::optional<protocol::ComponentContext>& components,
                                                          contracts::DimensionId level, protocol::nbt::Tag saved,
                                                          std::uint64_t now = 0,
-                                                         const std::function<std::optional<bool>(entity::Uuid)>& known_player = {});
+                                                         const std::function<std::optional<bool>(entity::Uuid)>& known_player = {},
+                                                         bool leave_raid = false);
 std::expected<protocol::nbt::Tag, std::string> write_entity(const contracts::VersionBundle& bundle,
                                                             const std::optional<protocol::ComponentContext>& components,
                                                             contracts::DimensionId level,
                                                             const std::vector<const gameplay::Entity*>& group);
+
+
+// The contents of one block outside any world, in the form of the chunk files
+// without the position.
+std::expected<gameplay::BlockEntity, std::string> read_block_data(const contracts::VersionBundle& bundle,
+                                                                  const std::optional<protocol::ComponentContext>& components,
+                                                                  gameplay::BlockState state, protocol::nbt::Tag saved,
+                                                                  const gameplay::GameData* loot = nullptr);
+std::expected<protocol::nbt::Tag, std::string> write_block_data(const contracts::VersionBundle& bundle,
+                                                                const std::optional<protocol::ComponentContext>& components,
+                                                                gameplay::BlockState state, const gameplay::BlockEntity& contents);
 
 std::expected<ImportResult, std::string> import_world(const std::filesystem::path& source, const contracts::VersionBundle& bundle,
                                                       const ImportOptions& options = {});

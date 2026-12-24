@@ -5,6 +5,8 @@
 #include "hive.hpp"
 #include <circuit/gameplay/actor_action.hpp>
 #include "command_tick.hpp"
+#include "editor_tick.hpp"
+#include <circuit/gameplay/editor_cell.hpp>
 #include "trial_rules.hpp"
 #include "archaeology.hpp"
 #include "cat.hpp"
@@ -156,6 +158,8 @@ Plan plan(RuleContext& ctx, const contracts::SetBlock& c, bool* changed = nullpt
         };
     }
     if (c.program) return command_cell::place(ctx, c, *state, changed);
+    if (c.editor || (ctx.bundle().rules->id == contracts::portal_rules && editor_cell::kind(*state) != editor_cell::Kind::none))
+        return editor_cell::place(ctx, c, *state, changed);
     if (c.spawner) {
         if (c.spawner->mob == contracts::SpawnerMob::happy_ghast && ctx.bundle().protocol != 772)
             return std::unexpected(ErrorCode::unsupported);
@@ -338,6 +342,8 @@ Plan plan(RuleContext& ctx, const contracts::BindPlayerName& binding) {
 Plan plan(RuleContext& ctx, const contracts::ChangeBlockData& edit) {
     return command_cell::change(ctx, edit);
 }
+
+Plan plan(RuleContext& ctx, const contracts::EditEditor& edit) { return editor_cell::edit(ctx, edit); }
 
 Plan plan(RuleContext& ctx, const contracts::EditCommandBlock& edit) {
     return command_cell::edit(ctx, edit);
@@ -1047,10 +1053,13 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
     if (c.place_item && !plain_placement_matches(c.place_item, state))
         return std::unexpected(ErrorCode::not_usable);
     if (ctx.bundle().rules->id == contracts::portal_rules && (pot || banner || brushable(state) || hive_block(state) || heart_block(state) || jukebox_record(state) || bell::present(state) ||
-        is_campfire(state) || is_sign(state) || vibration::sensor(state) || vibration::shrieker(state) || catalyst::block(state) || conduit::block(state) || gateway::block(state) || command_cell::mode(state)) &&
+        is_campfire(state) || is_sign(state) || vibration::sensor(state) || vibration::shrieker(state) || catalyst::block(state) || conduit::block(state) || gateway::block(state) || command_cell::mode(state) ||
+        editor_cell::kind(state) != editor_cell::Kind::none) &&
         !ctx.available_block_entity_order())
         return std::unexpected(ErrorCode::counter_overflow);
     if (detail::has_collision(state) && (c.free & bit) == 0) return std::unexpected(ErrorCode::occupied);
+    if (c.barred && (editor_cell::kind(state) != editor_cell::Kind::none || command_cell::mode(state)))
+        return std::unexpected(ErrorCode::not_usable);
     // A tall flower needs room for its upper half, a bed for its head.
     const auto second = detail::second_part(state, target);
     if (second) {
@@ -1081,6 +1090,8 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         if (hive && ctx.block(target) == state) {
             if (auto* box = ctx.block_entity(target); box && box->hive) box->hive = hive;
         }
+        if (editor_cell::kind(state) == editor_cell::Kind::structure && ctx.block(target) == state)
+            editor_cell::placed_by(ctx, target, c.player);
         if (!vibration::dampens(state)) vibration::block(ctx, vibration::Event::block_place, target, c.player);
         if (ctx.bundle().rules->id == contracts::portal_rules)
             statistics::item(ctx, ctx.player(c.player), statistics::used, held.item);
@@ -2063,6 +2074,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
     if (auto ok = check_loaded(ctx, c.pos); !ok) return std::unexpected(ok.error());
     const auto s = ctx.block(c.pos);
     if (s.is_air() || s.is(BlockType::moving_piston) || s.is(BlockType::water) || is_lava(s)) return std::unexpected(ErrorCode::not_breakable);
+    if (c.survival && ctx.bundle().rules->id == contracts::portal_rules && editor_cell::kind(s) != editor_cell::Kind::none)
+        return std::unexpected(ErrorCode::not_breakable);
     const auto* inventory = ctx.peek_player(c.player);
     const auto tool = inventory ? inventory->slots[c.slot] : ItemStack{};
     if (inventory && inventory->avatar && inventory->avatar->game_mode == 2 &&

@@ -175,6 +175,24 @@ public:
         at_ += size;
         return true;
     }
+    bool read_editor(editor::Record& value) {
+        std::uint32_t size{};
+        if (!get(size) || size > in_.size() - at_) return false;
+        auto decoded = editor::decode(in_.subspan(at_, size));
+        if (!decoded) return false;
+        value = std::move(*decoded);
+        at_ += size;
+        return true;
+    }
+    bool read_template(editor::TemplateHandle& value) {
+        std::uint32_t size{};
+        if (!get(size) || size > in_.size() - at_) return false;
+        auto decoded = editor::decode_template(in_.subspan(at_, size));
+        if (!decoded) return false;
+        value = std::make_shared<const editor::Template>(std::move(*decoded));
+        at_ += size;
+        return true;
+    }
     bool trial_cell(trial::Record& value, bool vault) {
         std::uint32_t size{};
         if (!get(size) || size > trial::max_payload || size > in_.size() - at_) return false;
@@ -309,6 +327,9 @@ private:
 // A single byte through tag 254. Escape 255 introduces a little-endian
 // u16 tag, with no second representation for the old command bytes.
 std::uint16_t tag_of(const CommandBody& body) {
+    if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->editor) return 308;
+    if (contracts::holds_alternative<EditEditor>(body)) return 308;
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->barred) return 308;
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->plan) return 305;
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->heart) return 297;
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->hive) return 292;
@@ -1274,6 +1295,7 @@ void encode_command(Writer& w, const Command& c) {
         } else if constexpr (std::is_same_v<T, StoredPlacement>) {
             encode_placement(w, body);
         } else if constexpr (std::is_same_v<T, SetBlock>) {
+            if (body.editor) w.put(std::uint8_t{0});
             w.pos(body.pos);
             w.put(body.state);
             w.put(static_cast<std::uint8_t>(body.expected_generation.has_value()));
@@ -1281,6 +1303,11 @@ void encode_command(Writer& w, const Command& c) {
             if (body.spawner) encode_spawner(w, *body.spawner);
             if (body.plan) {
                 const auto payload = cage_plan::encode(body.plan);
+                w.put(static_cast<std::uint32_t>(payload.size()));
+                w.raw(payload);
+            }
+            if (body.editor) {
+                const auto payload = editor::encode(body.editor);
                 w.put(static_cast<std::uint32_t>(payload.size()));
                 w.raw(payload);
             }
@@ -1305,6 +1332,26 @@ void encode_command(Writer& w, const Command& c) {
                 const auto payload = trial::encode(body.trial);
                 w.put(static_cast<std::uint32_t>(payload.size()));
                 w.raw(payload);
+            }
+        } else if constexpr (std::is_same_v<T, EditEditor>) {
+            w.put(static_cast<std::uint8_t>(body.offered ? 2 : 1));
+            w.player(body.player);
+            w.pos(body.pos);
+            w.put(static_cast<std::uint8_t>(body.action));
+            if (body.action == editor::Action::generate) {
+                w.put(static_cast<std::uint32_t>(body.levels));
+                w.put(static_cast<std::uint8_t>(body.keep_jigsaws));
+            } else {
+                const auto payload = editor::encode(body.cell);
+                w.put(static_cast<std::uint32_t>(payload.size()));
+                w.raw(payload);
+                w.put(static_cast<std::uint32_t>(body.refused_name.size()));
+                w.raw(std::as_bytes(std::span(body.refused_name)));
+                if (body.offered) {
+                    const auto file = editor::encode(*body.offered);
+                    w.put(static_cast<std::uint32_t>(file.size()));
+                    w.raw(file);
+                }
             }
         } else if constexpr (std::is_same_v<T, BindPlayerName>) {
             w.player(body.player);
@@ -1735,6 +1782,7 @@ void encode_command(Writer& w, const Command& c) {
         } else if constexpr (std::is_same_v<T, RemoveTicket>) {
             w.put(body.ticket);
         } else if constexpr (std::is_same_v<T, PlayerUse>) {
+            if (body.barred) w.put(std::uint8_t{3});
             w.player(body.player);
             w.put(body.slot);
             w.pos(body.pos);
@@ -1749,7 +1797,9 @@ void encode_command(Writer& w, const Command& c) {
             w.put(std::bit_cast<std::uint32_t>(body.cursor_y));
             w.put(std::bit_cast<std::uint32_t>(body.cursor_z));
             w.put(std::bit_cast<std::uint32_t>(body.yaw));
-            if (body.restricted())
+            if (body.barred)
+                w.put(static_cast<std::uint8_t>((body.wear_stream ? 1 : 0) | (body.cooling ? 2 : 0) | (body.spared ? 4 : 0)));
+            else if (body.restricted())
                 w.put(static_cast<std::uint8_t>((body.wear_stream ? 1 : 0) | (body.cooling ? 2 : 0) |
                                                 (body.mount_bell_only || body.place_campfire_only ||
                                                  body.scaffold_inside || body.place_sign_only ? 4 : 0)));
@@ -2224,6 +2274,41 @@ bool decode_item_use(Reader& r, std::uint16_t tag, Command& c) {
     }
     c.body = b;
     return valid_player_extension(c.body, c.dimension);
+}
+
+// The common part of every use of a block. Tags before 24 lack the cursor,
+// tags before 25 the yaw.
+bool read_use(auto& r, PlayerUse& b, std::uint16_t tag) {
+    std::uint8_t face{}, horizontal{}, look{}, sneaking{}, survival{};
+    if (!r.player(b.player) || !r.get(b.slot) || !r.pos(b.pos) || !r.get(face) || !r.get(horizontal) || !r.get(look)
+        || !r.get(sneaking) || !r.get(survival) || !r.get(b.reach) || !r.get(b.free))
+        return false;
+    if (face > 5 || horizontal > 5 || look > 5 || sneaking > 1 || survival > 1 || b.reach > 3 || b.free > 3) return false;
+    if (tag >= 24) {
+        std::uint32_t x{}, y{}, z{};
+        if (!r.get(x) || !r.get(y) || !r.get(z)) return false;
+        b.cursor_x = std::bit_cast<float>(x);
+        b.cursor_y = std::bit_cast<float>(y);
+        b.cursor_z = std::bit_cast<float>(z);
+        for (const float v : {b.cursor_x, b.cursor_y, b.cursor_z})
+            if (!(v >= 0.0f && v <= 1.0f)) return false;
+    }
+    if (tag >= 25) {
+        std::uint32_t yaw{};
+        if (!r.get(yaw)) return false;
+        b.yaw = std::bit_cast<float>(yaw);
+        if (!(b.yaw >= -360.0f && b.yaw <= 360.0f)) return false;
+    }
+    b.face = static_cast<Direction>(face);
+    b.horizontal = static_cast<Direction>(horizontal);
+    b.look = static_cast<Direction>(look);
+    if (!is_horizontal(b.horizontal)) return false;
+    // Earlier uses have the yaw of their horizontal facing.
+    if (tag == 7 || tag == 24)
+        b.yaw = b.horizontal == Direction::south ? 0.0f : b.horizontal == Direction::west ? 90.0f : b.horizontal == Direction::north ? 180.0f : 270.0f;
+    b.sneaking = sneaking == 1;
+    b.survival = survival == 1;
+    return true;
 }
 
 bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
@@ -2793,7 +2878,39 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
         c.body = std::move(change);
         return valid_extension(c);
     }
-    case 0: case 62: case 81: case 125: case 169: case 176: case 177: case 255: case 292: case 297: case 305: {
+    case 0: case 62: case 81: case 125: case 169: case 176: case 177: case 255: case 292: case 297: case 305: case 308: {
+        // Tag 308 is shared: 0 places a block with its fields, 1 is an edit,
+        // 2 an edit with a template from a file and 3 a use of a block by a
+        // player who may not place blocks reserved for operators.
+        if (std::uint8_t form{}; tag == 308) {
+            if (!r.get(form) || form > 3) return false;
+            if (form == 3) {
+                PlayerUse use;
+                std::uint8_t flags{};
+                if (!read_use(r, use, 25) || !r.get(flags) || flags > 7) return false;
+                use.barred = true;
+                use.cooling = flags & 2;
+                use.spared = flags & 4;
+                if ((flags & 1) && !r.get(use.wear_stream.emplace())) return false;
+                c.body = use;
+                return valid_player_extension(c.body, c.dimension);
+            }
+            if (form) {
+                EditEditor edit;
+                std::uint8_t action{}, keep{};
+                std::uint32_t levels{}, size{};
+                if (!r.player(edit.player) || !r.pos(edit.pos) || !r.get(action)) return false;
+                edit.action = static_cast<editor::Action>(action);
+                if (edit.action == editor::Action::generate) {
+                    if (form != 1 || !r.get(levels) || !r.get(keep) || keep > 1) return false;
+                    edit.levels = static_cast<std::int32_t>(levels);
+                    edit.keep_jigsaws = keep != 0;
+                } else if (!r.read_editor(edit.cell) || !r.get(size) || size > 3 * editor::max_text ||
+                           !r.bytes(size, edit.refused_name) || (form == 2 && !r.read_template(edit.offered))) return false;
+                c.body = std::move(edit);
+                return valid_extension(c);
+            }
+        }
         SetBlock b;
         b.command_placement = tag != 0;
         std::uint8_t has{};
@@ -2817,6 +2934,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
             if (!next.get(target) || !decode_spawner(r, b.spawner.emplace(), target > std::to_underlying(AnimalSpecies::pig)) ||
                 !r.read_plan(b.plan)) return false;
         }
+        if (tag == 308 && !r.read_editor(b.editor)) return false;
         if (tag == 292 && !r.read_hive(b.hive)) return false;
         if (tag == 297) {
             auto& link = b.heart.edit();
@@ -2941,35 +3059,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
     case 6: { RemoveTicket b; if (!r.get(b.ticket)) return false; c.body = b; return true; }
     case 7: case 24: case 25: case 47: case 60: case 99: case 105: case 129: case 132: case 133: case 134: case 137: case 138: case 140: case 141: case 145: case 152: case 165: case 195: case 167: case 174: case 175: case 254: {
         PlayerUse b;
-        std::uint8_t face{}, horizontal{}, look{}, sneaking{}, survival{};
-        if (!r.player(b.player) || !r.get(b.slot) || !r.pos(b.pos) || !r.get(face) || !r.get(horizontal) || !r.get(look)
-            || !r.get(sneaking) || !r.get(survival) || !r.get(b.reach) || !r.get(b.free))
-            return false;
-        if (face > 5 || horizontal > 5 || look > 5 || sneaking > 1 || survival > 1 || b.reach > 3 || b.free > 3) return false;
-        if (tag >= 24) {
-            std::uint32_t x{}, y{}, z{};
-            if (!r.get(x) || !r.get(y) || !r.get(z)) return false;
-            b.cursor_x = std::bit_cast<float>(x);
-            b.cursor_y = std::bit_cast<float>(y);
-            b.cursor_z = std::bit_cast<float>(z);
-            for (const float v : {b.cursor_x, b.cursor_y, b.cursor_z})
-                if (!(v >= 0.0f && v <= 1.0f)) return false;
-        }
-        if (tag >= 25) {
-            std::uint32_t yaw{};
-            if (!r.get(yaw)) return false;
-            b.yaw = std::bit_cast<float>(yaw);
-            if (!(b.yaw >= -360.0f && b.yaw <= 360.0f)) return false;
-        }
-        b.face = static_cast<Direction>(face);
-        b.horizontal = static_cast<Direction>(horizontal);
-        b.look = static_cast<Direction>(look);
-        if (!is_horizontal(b.horizontal)) return false;
-        // Earlier uses have the yaw of their horizontal facing.
-        if (tag == 7 || tag == 24)
-            b.yaw = b.horizontal == Direction::south ? 0.0f : b.horizontal == Direction::west ? 90.0f : b.horizontal == Direction::north ? 180.0f : 270.0f;
-        b.sneaking = sneaking == 1;
-        b.survival = survival == 1;
+        if (!read_use(r, b, tag)) return false;
         b.spared = tag == 47;
         std::uint8_t stream = tag == 60;
         b.cooling = tag == 99;

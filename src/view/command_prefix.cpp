@@ -4,6 +4,7 @@
 #include <circuit/gameplay/plain_placement.hpp>
 #include "sign_prefix.hpp"
 #include <circuit/gameplay/campfire.hpp>
+#include <circuit/gameplay/editor_cell.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/contracts/trial_event.hpp>
 #include <circuit/gameplay/bell.hpp>
@@ -121,6 +122,10 @@ PlayerKey actor(const CommandBody& body, bool& used) {
     if (const auto* program = contracts::get_if<EditCommandBlock>(&body)) {
         used = true;
         return program->player;
+    }
+    if (const auto* edit = contracts::get_if<EditEditor>(&body)) {
+        used = true;
+        return edit->player;
     }
     if (const auto* edit = contracts::get_if<PlayerSignUpdate>(&body)) {
         used = true;
@@ -598,7 +603,7 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
     SignEdits signs;
     std::map<CommittedPrefix::Cell, CampfireChange> campfires;
     std::map<CommittedPrefix::Cell, bool> conduits;
-    std::map<CommittedPrefix::Cell, gameplay::BlockState> trials, excavations;
+    std::map<CommittedPrefix::Cell, gameplay::BlockState> trials, excavations, editors;
     std::span<const gameplay::Entity> bucket_spawns{receipt.fish_bucket_spawns};
     std::span<const gameplay::Entity> fishing{receipt.fishing_entities};
     std::span<const gameplay::Entity> cart_births{receipt.cart_births};
@@ -644,9 +649,12 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
             (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen login name");
         const auto* programmer = contracts::get_if<EditCommandBlock>(&command.body);
+        const auto* desk = contracts::get_if<EditEditor>(&command.body);
         const bool data_write = contracts::holds_alternative<ChangeBlockData>(command.body);
-        const bool programming = programmer || data_write || contracts::holds_alternative<BindPlayerName>(command.body);
-        if ((programmer || data_write) &&
+        const bool programming = programmer || desk || data_write || contracts::holds_alternative<BindPlayerName>(command.body);
+        if (desk && (desk->action == editor::Action::load || desk->action == editor::Action::generate))
+            throw std::logic_error("a structure placed in a frozen command");
+        if ((programmer || desk || data_write) &&
             (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen command block edit");
         const auto* edit = contracts::get_if<PlayerSignUpdate>(&command.body);
@@ -842,6 +850,24 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
                 if (const auto prior = blocks.find(key); prior != blocks.end() && prior->second.state != *state)
                     throw std::logic_error("frozen excavation changed without a block write");
                 excavations.insert_or_assign(key, *state);
+                blocks.insert_or_assign(key, runtime::ChangeFeed::Block{command.dimension, event.pos, *state});
+            }
+            if (event.kind == TraceKind::editor_answer) {
+                if (!applied || !desk || event.pos != desk->pos || PlayerKey{event.b, event.c} != desk->player ||
+                    !event.a || event.a > std::to_underlying(editor::Answer::scan_failure))
+                    throw std::logic_error("foreign answer of a frozen structure block");
+                notices.emplace_back(std::in_place_type<BlockUseNotice>, last, true, event);
+            }
+            if (event.kind == TraceKind::editor_update) {
+                const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(event.a));
+                if (!applied || (!desk && !placement && !data_write) || !state || event.a > UINT32_MAX ||
+                    gameplay::editor_cell::kind(*state) == gameplay::editor_cell::Kind::none ||
+                    !gameplay::in_world(bundle_.shape(command.dimension), event.pos))
+                    throw std::logic_error("foreign frozen edit of a structure block");
+                const CommittedPrefix::Cell key{command.dimension, event.pos};
+                if (const auto prior = blocks.find(key); prior != blocks.end() && prior->second.state != *state)
+                    throw std::logic_error("frozen structure block changed without a block write");
+                editors.insert_or_assign(key, *state);
                 blocks.insert_or_assign(key, runtime::ChangeFeed::Block{command.dimension, event.pos, *state});
             }
             if (event.kind == TraceKind::trial_update) {
@@ -1067,8 +1093,8 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
                 pending_shriek.reset();
                 shriek_sent = true;
             }
-            if ((placement || bucket || interaction || programmer) && event.kind == TraceKind::block_changed) {
-                if (programmer && !applied) throw std::logic_error("rejected frozen command block update");
+            if ((placement || bucket || interaction || programmer || desk) && event.kind == TraceKind::block_changed) {
+                if ((programmer || desk) && !applied) throw std::logic_error("rejected frozen command block update");
                 if ((placement && !may_feed) || event.b > UINT32_MAX || event.a > UINT32_MAX ||
                     !gameplay::in_world(bundle_.shape(command.dimension), event.pos))
                     throw std::logic_error("invalid frozen block change");
@@ -1092,6 +1118,9 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
                 if (bundle_.rules->id == portal_rules && gameplay::brushable(*state))
                     excavations.insert_or_assign(key, *state);
                 else excavations.erase(key);
+                if (bundle_.rules->id == portal_rules && gameplay::editor_cell::kind(*state) != gameplay::editor_cell::Kind::none)
+                    editors.insert_or_assign(key, *state);
+                else editors.erase(key);
                 if (bundle_.rules->id == portal_rules && name == "conduit") {
                     const auto previous = gameplay::BlockState::decode(static_cast<std::uint32_t>(event.a));
                     if (!previous || event.a > UINT32_MAX || event.b > UINT32_MAX)
@@ -1389,6 +1418,15 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
             notices.emplace_back(std::in_place_type<BlockUseNotice>, last, accepted);
             block_use_roots.insert(root);
         }
+        if (desk) {
+            const auto group = std::span{receipt.events}.subspan(start, index - start);
+            const bool accepted = group.front().kind == TraceKind::command_applied;
+            if (!accepted && group.size() != 1) throw std::logic_error("rejected frozen structure block edit had effects");
+            // The answer already carries the admission.
+            if (!accepted || std::ranges::none_of(group, [](const auto& e) { return e.kind == TraceKind::editor_answer; }))
+                notices.emplace_back(std::in_place_type<BlockUseNotice>, last, accepted);
+            block_use_roots.insert(root);
+        }
         if (edit || interaction) {
             auto& notice = std::get<BlockUseNotice>(
                 notices.emplace_back(std::in_place_type<BlockUseNotice>, last));
@@ -1580,6 +1618,12 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
         if (image == receipt.excavations.end() || !gameplay::brushable(state) || !image->second ||
             !image->second->valid(bundle_.protocol)) throw std::logic_error("inconsistent frozen excavation");
     }
+    if (editors.size() != receipt.editors.size()) throw std::logic_error("missing frozen structure block");
+    for (const auto& [cell, state] : editors) {
+        const auto image = receipt.editors.find(cell);
+        if (image == receipt.editors.end() || !gameplay::editor_cell::matches(state, image->second) || !image->second.valid())
+            throw std::logic_error("inconsistent frozen structure block");
+    }
     if (trials.size() != receipt.trials.size()) throw std::logic_error("missing frozen trial device");
     for (const auto& [cell, state] : trials) {
         const auto image = receipt.trials.find(cell);
@@ -1716,6 +1760,7 @@ void Sessions::store_prefix(std::span<const Command> admitted, const runtime::Co
         prefix_->campfires.erase(cell);
         prefix_->conduits.erase(cell);
         prefix_->trials.erase(cell);
+        prefix_->editors.erase(cell);
         prefix_->excavations.erase(cell);
         prefix_->signs.erase(cell);
         prefix_->banners.erase(cell);
@@ -1723,6 +1768,7 @@ void Sessions::store_prefix(std::span<const Command> admitted, const runtime::Co
     prefix_->cages.merge(images.cages);
     prefix_->conduits.insert(receipt.conduits.begin(), receipt.conduits.end());
     prefix_->trials.insert(receipt.trials.begin(), receipt.trials.end());
+    prefix_->editors.insert(receipt.editors.begin(), receipt.editors.end());
     prefix_->excavations.insert(receipt.excavations.begin(), receipt.excavations.end());
     prefix_->signs.insert(receipt.signs.begin(), receipt.signs.end());
     prefix_->banners.insert(receipt.banners.begin(), receipt.banners.end());

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/world_types.hpp>
 #include <set>
+#include <circuit/gameplay/editor_cell.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/spawner.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
@@ -194,6 +195,16 @@ bool BlockEntity::valid_program() const {
     return command_cell::valid_memory(*program) && *this == canonical;
 }
 
+bool BlockEntity::valid_editor() const {
+    if (!editor) return true;
+    BlockEntity canonical{};
+    canonical.kind = BlockType::other;
+    canonical.order = order;
+    canonical.editor = editor;
+    canonical.components = components;
+    return editor.valid() && *this == canonical;
+}
+
 bool BlockEntity::valid_trial() const {
     if (!trial) return true;
     if (!trial.valid()) return false;
@@ -316,7 +327,7 @@ bool LevelDump::valid_bound_inventories(bool detached, bool borrowed) const {
     std::map<BlockPos, const BlockEntity*> boxes;
     std::set<std::uint64_t> orders;
     for (const auto& [pos, be] : block_entities) {
-        if (!be.valid_heart() || !be.valid_hive() || !be.valid_treasure() || !be.valid_loot() || !be.valid_pot() || !be.valid_campfire() || !be.valid_sign() || !be.valid_sensor() || !be.valid_shrieker() || !be.valid_catalyst() || !be.valid_gateway() || !be.valid_trial() || !be.valid_conduit() || !be.valid_program()) return false;
+        if (!be.valid_editor() || !be.valid_heart() || !be.valid_hive() || !be.valid_treasure() || !be.valid_loot() || !be.valid_pot() || !be.valid_campfire() || !be.valid_sign() || !be.valid_sensor() || !be.valid_shrieker() || !be.valid_catalyst() || !be.valid_gateway() || !be.valid_trial() || !be.valid_conduit() || !be.valid_program()) return false;
         if (!be.bound_inventory() && !be.loot) continue;
         if (!be.valid_jukebox() || !contracts::within_border(pos) ||
             (!detached && be.order >= next_block_entity_order) ||
@@ -347,6 +358,8 @@ bool LevelDump::valid_bound_inventories(bool detached, bool borrowed) const {
             if (!conduit::block(*state)) return false;
         } else if (it->second->program) {
             if (!command_cell::mode(*state)) return false;
+        } else if (it->second->editor) {
+            if (!editor_cell::matches(*state, it->second->editor)) return false;
         } else if (it->second->gateway) {
             if (!gateway::block(*state)) return false;
         } else if (it->second->catalyst) {
@@ -1314,6 +1327,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
     if (a.scores != b.scores) return "global scoreboard";
     if (a.bossbars != b.bossbars) return "global boss bars";
     if (a.command_storage != b.command_storage) return "command storage";
+    if (!(a.templates == b.templates)) return "structure templates";
     if (a.game_rules != b.game_rules) {
         for (const auto& [name, value] : a.game_rules)
             if (!b.game_rules.contains(name) || b.game_rules.at(name) != value)
@@ -1779,6 +1793,12 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(cmd.name.hash()); h.add(cmd.output.hash());
                 h.add(cmd.track); h.add(cmd.remember); h.add(cmd.automatic);
                 h.add(cmd.powered); h.add(cmd.condition);
+            }
+            if (be.editor) {
+                h.add(UINT64_MAX); h.add(0x45444954);
+                const auto bytes = contracts::editor::encode(be.editor);
+                h.add(bytes.size());
+                for (auto byte : bytes) h.add(std::to_integer<std::uint8_t>(byte));
             }
             if (be.gateway) {
                 const auto& g = *be.gateway;
@@ -3130,6 +3150,15 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(id);
                 h.add(static_cast<std::uint32_t>(value));
             }
+        }
+    }
+    if (!d.templates.empty()) {
+        h.add(0x54656d706c617465ULL);
+        h.add(d.templates.entries().size());
+        for (const auto& [id, value] : d.templates.entries()) {
+            h.add(id.size());
+            for (unsigned char c : id) h.add(c);
+            h.add(value.hash);
         }
     }
     if (!d.command_storage.empty()) {
