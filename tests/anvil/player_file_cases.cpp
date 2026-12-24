@@ -402,15 +402,17 @@ CIRCUIT_TEST("Anvil Data.Player has a single explicit local identity and indepen
                 "only the configured key can supply an absent UUID");
         fs::copy_file(visitor, host);
         const auto conflict = anvil::import_world(target, items.bundle, in);
-        require(!conflict && conflict.error().contains("independent playerdata") && read(host) == read(visitor),
-                "an existing file must not be shadowed or modified");
+        require(conflict && conflict->state.players == state.players && conflict->report.losses.empty() &&
+                    std::ranges::any_of(conflict->report.notes, [](const auto& n) { return n.contains("level.dat holds the copy in use"); }) &&
+                    read(host) == read(visitor),
+                "the host is read from level.dat, and its file is not modified");
         out.players->local_player = PlayerKey{2, 2};
         require(!anvil::export_world(state, items.bundle, temp.root / "unknown", out) &&
                 !fs::exists(temp.root / "unknown"), "an unknown local player aborts the entire conversion");
     }
 }
 
-CIRCUIT_TEST("Anvil player files reject malformed input before substitution and never publish partial output") {
+CIRCUIT_TEST("Anvil player files name malformed input under substitution and never publish partial output") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         const Items items(game);
         auto state = home(items);
@@ -424,7 +426,9 @@ CIRCUIT_TEST("Anvil player files reject malformed input before substitution and 
         opts.unsupported = anvil::Unsupported::substitute;
         const auto decline = [&](Tag value, std::string_view why) {
             replace(file, value);
-            require(!anvil::import_world(target, items.bundle, opts), why);
+            const auto read = anvil::import_world(target, items.bundle, opts);
+            require(read && read->state.players.empty() && fixture::names(read->report, "player " + stem, "player"), why);
+            require(!anvil::import_world(target, items.bundle, input()), "the default imports nothing");
         };
         auto bad = original;
         bad.set("UUID", Tag::int_array({0, 1, 2, 3}));
@@ -437,7 +441,10 @@ CIRCUIT_TEST("Anvil player files reject malformed input before substitution and 
         decline(bad, "nonfinite health");
         bad = original;
         bad.set("RootVehicle", Tag::compound());
-        decline(bad, "unsupported data cannot become an empty mount");
+        replace(file, bad);
+        const auto walking = anvil::import_world(target, items.bundle, opts);
+        require(walking && walking->state.players.size() == 1 && walking->state.players[0].saved_boat.empty() &&
+                walking->report.unsupported.at("vehicle of a player") == 1, "a named vehicle and its player on foot");
         bad = original;
         auto stacks = *original.find("Inventory");
         auto duplicate = stacks.items().front();

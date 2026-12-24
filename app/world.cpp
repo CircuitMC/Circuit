@@ -1798,6 +1798,15 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     require(directory.checkpoint_columns({std::string(bundle.id), std::string(bundle.rules->id), imported->report.seed,
                                           std::move(imported->state), {{metadata, std::move(extra)}}},
                                          nullptr, std::move(profile)));
+    if (!imported->report.losses.empty()) {
+        // The world is complete without this list. It is for its operator.
+        const auto file = config.world / "import-losses.txt";
+        std::ofstream list(file, std::ios::binary);
+        for (const auto& loss : imported->report.losses) list << server::anvil::loss_text(loss) << '\n';
+        list.close();
+        imported->report.notes.push_back(list ? "Each change and omission is listed with its place in " + file.string()
+                                              : "Cannot write the list of changes to " + file.string());
+    }
     return std::move(imported->report);
 }
 } // namespace circuit::app

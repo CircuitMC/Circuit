@@ -58,7 +58,7 @@ void field(protocol::Writer& out, std::uint8_t type, std::string_view key) {
 }
 } // namespace
 
-std::expected<gameplay::StorageSnapshot, std::string> load(const fs::path& dir, std::int32_t version, Read read) {
+std::expected<gameplay::StorageSnapshot, std::string> load(const fs::path& dir, std::int32_t version, Read read, const Lost& lost) {
     std::error_code ec;
     if (!fs::exists(dir, ec) && !ec) return gameplay::StorageSnapshot{};
     std::set<std::string> files;
@@ -74,11 +74,18 @@ std::expected<gameplay::StorageSnapshot, std::string> load(const fs::path& dir, 
     gameplay::CommandStore store;
     for (const auto& file : files) {
         const auto space = file.substr(prefix.size(), file.size() - prefix.size() - suffix.size());
-        const auto context = "data/" + file + ": ";
-        if (!contracts::valid_storage_id(space + ":x")) return std::unexpected(context + "invalid namespace");
-        const auto raw = read(dir / file);
-        if (!raw) return std::unexpected(context + raw.error());
-        if (!record(*raw, version, space, store)) return std::unexpected(context + "invalid or unsupported command storage");
+        const auto before = store.image();
+        std::string why;
+        if (!contracts::valid_storage_id(space + ":x")) why = "invalid namespace";
+        else if (const auto raw = read(dir / file); !raw) why = raw.error();
+        else if (!record(*raw, version, space, store)) why = "invalid or unsupported command storage";
+        if (why.empty()) continue;
+        if (!lost) return std::unexpected("data/" + file + ": " + why);
+        lost("data/" + file, why);
+        // Not half of a namespace.
+        gameplay::CommandStore whole;
+        for (const auto& entry : before) static_cast<void>(whole.apply(entry));
+        store = std::move(whole);
     }
     return gameplay::StorageSnapshot(store.image());
 }

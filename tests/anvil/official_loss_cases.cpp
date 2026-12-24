@@ -1,0 +1,498 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// What an import cannot keep is named, and costs nothing beside it.
+#include "saved_world.hpp"
+#include "../../src/server/server_data.hpp"
+#include "../../src/server/anvil_losses.hpp"
+#include "../../src/server/storage_edit.hpp"
+#include <circuit/runtime/strict.hpp>
+#include <circuit/server/anvil.hpp>
+#include <circuit/storage/checkpoint.hpp>
+#include <chrono>
+#include <cstdlib>
+#include <format>
+#include <map>
+#include <optional>
+#include <fcntl.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+namespace {
+using namespace circuit::test;
+using circuit::contracts::BundleRegistry;
+using circuit::contracts::VersionBundle;
+using saved_world::Tag;
+using saved_world::TagType;
+namespace fs = std::filesystem;
+namespace server = circuit::server;
+namespace anvil = server::anvil;
+using Directory = column_fixture::Directory;
+constexpr circuit::entity::Uuid realm{42, 9};
+
+const VersionBundle& bundle_of(std::string_view release) {
+    return **BundleRegistry::select_for_replay("java-" + std::string(release), circuit::contracts::portal_rules);
+}
+
+std::map<std::string, circuit::protocol::Bytes> contents(const fs::path& root) {
+    std::map<std::string, circuit::protocol::Bytes> out;
+    for (const auto& entry : fs::recursive_directory_iterator(root))
+        if (entry.is_regular_file()) out.emplace(entry.path().lexically_relative(root).generic_string(), saved_world::bytes(entry.path()));
+    return out;
+}
+
+// The options of `--import-anvil --substitute`.
+anvil::ImportOptions options(const server::ServerData* data = nullptr) {
+    anvil::ImportOptions in;
+    in.unsupported = anvil::Unsupported::substitute;
+    in.read_flat_biome = in.read_empty_flat = in.read_void_platform = true;
+    in.read_tick_targets = in.read_passive_spawners = in.read_mob_spawners = true;
+    in.read_dimensions = in.read_structure_settings = true;
+    in.entity_namespace = realm;
+    if (data) {
+        in.players = anvil::PlayerFiles{data->recipe_book.get(), data->game.get()};
+        in.components = data->components;
+    }
+    return in;
+}
+
+CIRCUIT_TEST("a world of the official servers imports with a named list of losses") {
+    for (const auto& [world, release] : {std::pair{"1.21.4", "1.21.4"}, {"1.21.8", "1.21.8"}, {"1.21.4-opened-by-1.21.8", "1.21.8"}}) {
+        const auto* jar = official_jar(std::string_view(release) == "1.21.4" ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto& bundle = bundle_of(release);
+        const auto data = server::load_server_data(bundle, {jar, {}});
+        require(data.has_value(), data ? "" : data.error());
+        const auto source = saved_world::directory(world);
+        const auto before = contents(source);
+        const auto read = anvil::import_world(source, bundle, options(&*data));
+        require(read.has_value(), read ? "" : std::format("{}: {}", world, read.error()));
+        require(contents(source) == before, "the source is as it was");
+        std::map<std::string, std::size_t> counted;
+        std::string lines;
+        for (const auto& loss : read->report.losses) {
+            counted[loss.kind] += loss.count;
+            lines += anvil::loss_text(loss) + '\n';
+        }
+        require(counted == read->report.unsupported, "every counted loss has a place");
+        const auto golden = saved_world::directory(std::string(world) + ".losses.txt");
+        if (const char* out = std::getenv("CIRCUIT_LOSSES_OUT"); out && *out) {
+            saved_world::put(fs::path(out) / golden.filename(), std::as_bytes(std::span{lines}));
+            continue;
+        }
+        const auto expected = saved_world::bytes(golden);
+        const std::string_view wanted{reinterpret_cast<const char*>(expected.data()), expected.size()};
+        std::size_t at = 0;
+        while (at < lines.size() && at < wanted.size() && lines[at] == wanted[at]) ++at;
+        const auto start = lines.rfind('\n', at ? at - 1 : 0) + 1;
+        require(lines == wanted, std::format("{}: first difference: {}", world, lines.substr(start, 300)));
+    }
+}
+
+// Such a world goes on in the engine, survives a save and leaves again. What
+// an import kept is then all of Circuit's own.
+CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
+    for (const auto& [world, release] : {std::pair{"1.21.4", "1.21.4"}, {"1.21.8", "1.21.8"}, {"1.21.4-opened-by-1.21.8", "1.21.8"}}) {
+        const auto* jar = official_jar(std::string_view(release) == "1.21.4" ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto& bundle = bundle_of(release);
+        const auto data = server::load_server_data(bundle, {jar, {}});
+        require(data.has_value(), data ? "" : data.error());
+        auto read = anvil::import_world(saved_world::directory(world), bundle, options(&*data));
+        require(read.has_value(), read ? "" : read.error());
+        auto& state = read->state;
+        std::uint32_t number = 1000;
+        for (const auto pos : read->report.forced_chunks)
+            state.tickets.push_back({number++, pos, 0, circuit::contracts::TicketType::forced, 31, 0, {}});
+        circuit::runtime::EngineOptions run;
+        run.data = data->game;
+        run.store_number = server::storage_edit::assign;
+        run.chunk_lifecycle = circuit::runtime::ChunkLifecycle::live;
+        run.flat_layers = read->report.flat_layers;
+        int floor = bundle.world.min_y - 1;
+        for (const auto& layer : run.flat_layers) floor += layer.height;
+        run.overworld_spawn = {0, floor, 0};
+        const auto engine = circuit::runtime::server_engine_factory()(bundle, read->report.seed, run, &state);
+        const auto step = [&](const circuit::gameplay::WorldDump& now, std::string_view when) {
+            const circuit::storage::Checkpoint kept{std::string(bundle.id), std::string(bundle.rules->id), read->report.seed, now, {}};
+            require(circuit::storage::decode_checkpoint(circuit::storage::encode_checkpoint(kept)) == kept, when);
+            Directory out;
+            anvil::ExportOptions to;
+            to.seed = read->report.seed;
+            to.flat_layers = read->report.flat_layers;
+            to.floor_y = floor;
+            to.spawn = run.overworld_spawn;
+            to.structures = read->report.structures;
+            to.components = data->components;
+            to.expected_entity_namespace = realm;
+            to.write_dimensions = true;
+            to.forced_chunks = read->report.forced_chunks;
+            to.other_forced = read->report.other_forced;
+            to.players = anvil::PlayerFiles{data->recipe_book.get(), data->game.get()};
+            const auto target = out.root / "world";
+            const auto saved = anvil::export_world(now, bundle, target, to);
+            require(saved.has_value(), saved ? "" : std::format("{} {}: {}", world, when, saved.error()));
+            auto strict = options(&*data);
+            strict.unsupported = anvil::Unsupported::reject;
+            const auto back = anvil::import_world(target, bundle, strict);
+            require(back.has_value(), back ? "" : std::format("{} {}: {}", world, when, back.error()));
+            // The official servers do not save lightning.
+            for (const auto& level : now.levels)
+                require(std::cmp_equal(back->state.level(level.dimension).entities.size(),
+                                       std::ranges::count_if(level.entities, [](const auto& e) {
+                                           return e.kind != circuit::gameplay::EntityKind::lightning_bolt; })),
+                        std::format("{} {}: every entity of dimension {}", world, when, static_cast<int>(level.dimension)));
+        };
+        step(state, "as imported");
+        engine->advance({});
+        step(engine->dump(), "after a tick");
+    }
+}
+
+// ---- damage
+
+Tag object(std::initializer_list<std::pair<const char*, Tag>> fields) {
+    auto out = Tag::compound();
+    for (const auto& [key, value] : fields) out.set(key, value);
+    return out;
+}
+Tag list(TagType type, std::initializer_list<Tag> values) {
+    auto out = Tag::list(type);
+    for (const auto& value : values) out.push(value);
+    return out;
+}
+Tag s(std::string text) { return Tag::string(std::move(text)); }
+
+Tag at(double x, double y, double z) {
+    return list(TagType::double_, {Tag::double_(x), Tag::double_(y), Tag::double_(z)});
+}
+
+struct World {
+    Directory dir;
+    const VersionBundle& bundle;
+    fs::path root{dir.root / "world"};
+    explicit World(std::string_view release = "1.21.8") : bundle(bundle_of(release)) {
+        fs::create_directories(root / "region");
+        level({});
+    }
+    void level(std::initializer_list<std::pair<const char*, Tag>> fields) const {
+        auto data = object({{"DataVersion", Tag::int_(bundle.data_version)}, {"Time", Tag::long_(1000)}});
+        for (const auto& [key, value] : fields) data.set(key, value);
+        saved_world::save(root / "level.dat", object({{"Data", data}}));
+    }
+    Tag column() const { return column_fixture::basic(bundle.data_version); }
+    void entities(const std::vector<Tag>& records) const {
+        auto actors = Tag::list(TagType::compound);
+        for (const auto& record : records) actors.push(record);
+        auto root_tag = object({{"DataVersion", Tag::int_(bundle.data_version)}, {"Position", Tag::int_array({0, 0})},
+                                {"Entities", std::move(actors)}});
+        circuit::protocol::Writer data;
+        circuit::protocol::nbt::write_named(data, "", root_tag);
+        const auto length = static_cast<std::int32_t>(data.bytes().size() + 1);
+        const auto sectors = (length + 4 + 4095) / 4096;
+        require(sectors < 256, "one record of a region");
+        auto region = circuit::protocol::Writer{}.i32(0x200 | sectors).take();
+        region.resize(8192);
+        const auto record = circuit::protocol::Writer{}.i32(length).u8(3).raw(data.bytes()).take();
+        region.insert(region.end(), record.begin(), record.end());
+        region.resize(8192 + static_cast<std::size_t>(sectors) * 4096);
+        saved_world::put(root / "entities/r.0.0.mca", region);
+    }
+    anvil::ImportResult read() const {
+        auto result = anvil::import_world(root, bundle, options());
+        require(result.has_value(), result ? "" : result.error());
+        return std::move(*result);
+    }
+};
+
+std::string all(const anvil::ImportReport& report) {
+    std::string out;
+    for (const auto& loss : report.losses) out += anvil::loss_text(loss) + '\n';
+    return out;
+}
+void named(const anvil::ImportReport& report, std::string_view text) {
+    require(all(report).contains(text), std::format("expected \"{}\" in:\n{}", text, all(report)));
+}
+
+CIRCUIT_TEST("a cut off chunk record is named and the others are read") {
+    World w;
+    const auto file = w.root / "region/r.0.0.mca";
+    column_fixture::write(w.root, w.column());
+    auto region = saved_world::bytes(file);
+    // A second column whose place is far outside the file.
+    region[4 * 5 + 1] = std::byte{0x7f};
+    region[4 * 5 + 3] = std::byte{1};
+    saved_world::put(file, region);
+    const auto read = w.read();
+    require(read.report.chunks == 1, "the good column");
+    named(read.report, "minecraft:overworld chunk 5 0: damaged chunk (its place is outside the file)");
+
+    // The stream itself.
+    region = saved_world::bytes(file);
+    for (std::size_t i = 8192 + 40; i < 8192 + 60; ++i) region[i] = std::byte{0xff};
+    saved_world::put(file, region);
+    const auto broken = w.read();
+    require(broken.report.chunks == 0, "a damaged stream");
+    named(broken.report, "minecraft:overworld chunk 0 0: damaged chunk");
+
+    region.resize(3000);
+    saved_world::put(file, region);
+    require(w.read().report.chunks == 0, "a file cut in its header");
+}
+
+CIRCUIT_TEST("a damaged level.dat falls back to the save before") {
+    World w;
+    w.level({{"LevelName", s("Before")}});
+    fs::copy_file(w.root / "level.dat", w.root / "level.dat_old");
+    saved_world::put(w.root / "level.dat", std::vector<std::byte>(100));
+    const auto read = w.read();
+    require(read.report.level_name == "Before", "the older file");
+    named(read.report, "level.dat: newest level.dat (");
+    saved_world::put(w.root / "level.dat_old", std::vector<std::byte>(100));
+    require(!anvil::import_world(w.root, w.bundle, options()), "neither file");
+}
+
+CIRCUIT_TEST("a world that a running game holds is refused") {
+    World w;
+    const auto lock = w.root / "session.lock";
+    saved_world::put(lock, std::vector<std::byte>(3));
+    require(anvil::import_world(w.root, w.bundle, options()).has_value(), "a lock file that nobody holds");
+    int ready[2], done[2];
+    require(::pipe(ready) == 0 && ::pipe(done) == 0, "make pipes");
+    const auto child = ::fork();
+    require(child >= 0, "start the holder");
+    if (child == 0) {
+        ::close(done[1]);
+        const int fd = ::open(lock.c_str(), O_RDWR);
+        struct flock all{};
+        all.l_type = F_WRLCK;
+        all.l_whence = SEEK_SET;
+        char c = ::fcntl(fd, F_SETLK, &all) == 0 ? 'y' : 'n';
+        static_cast<void>(!::write(ready[1], &c, 1));
+        static_cast<void>(!::read(done[0], &c, 1));
+        ::_exit(0);
+    }
+    ::close(ready[1]);
+    ::close(done[0]);
+    char held{};
+    const bool heard = ::read(ready[0], &held, 1) == 1;
+    const auto refused = anvil::import_world(w.root, w.bundle, options());
+    ::close(done[1]);
+    ::close(ready[0]);
+    ::waitpid(child, nullptr, 0);
+    require(heard && held == 'y', "the holder took the lock");
+    require(!refused && refused.error().contains("open in another program"), "a held world");
+}
+
+CIRCUIT_TEST("a saved file that cannot be read costs itself only") {
+    World w;
+    column_fixture::write(w.root, w.column());
+    for (const auto* name : {"scoreboard", "random_sequences", "raids", "idcounts", "map_3", "chunks", "command_storage_demo"})
+        saved_world::put(w.root / "data" / (std::string(name) + ".dat"), std::vector<std::byte>(20));
+    saved_world::save(w.root / "data/map_4.dat", object({{"DataVersion", Tag::int_(w.bundle.data_version)},
+        {"data", object({{"dimension", s("minecraft:overworld")}, {"xCenter", Tag::int_(64)}, {"zCenter", Tag::int_(64)}})}}));
+    const auto read = w.read();
+    require(read.report.chunks == 1 && read.state.maps.size() == 1 && read.state.maps[0].id == 4, "the readable rest");
+    for (const auto* name : {"scoreboard", "random_sequences", "raids", "idcounts", "map_3", "chunks", "command_storage_demo"})
+        named(read.report, std::format("data/{}.dat: ", name));
+}
+
+CIRCUIT_TEST("settings without a counterpart are named") {
+    World w;
+    w.level({{"hardcore", Tag::boolean(true)}, {"DifficultyLocked", Tag::boolean(true)}, {"BorderSize", Tag::double_(500)},
+             {"GameRules", object({{"randomTickSpeed", s("many")}, {"keepInventory", s("true")}})},
+             {"DataPacks", object({{"Enabled", list(TagType::string, {s("vanilla"), s("file/arena")})},
+                                   {"Disabled", Tag::list(TagType::end)}})}});
+    const auto read = w.read();
+    for (const auto* text : {"level.dat: hardcore mode", "level.dat: locked difficulty", "level.dat: world border (BorderSize 500)",
+                             "level.dat: game rule randomTickSpeed ("})
+        named(read.report, text);
+    require(std::ranges::any_of(read.report.notes, [](const auto& note) { return note.contains("data pack file/arena"); }),
+            "a remark on the selected pack");
+    require(read.state.game_rules.contains("keepInventory"), "the valid rule");
+    auto strict = options();
+    strict.unsupported = anvil::Unsupported::reject;
+    const auto refused = anvil::import_world(w.root, w.bundle, strict);
+    require(!refused && refused.error().contains("level.dat: hardcore mode"), "the default refuses and names the place");
+}
+
+CIRCUIT_TEST("an unknown property, biome or section leaves the rest of the column") {
+    World w;
+    auto column = w.column();
+    const auto section = [](int y, Tag states, const char* biome) {
+        return object({{"Y", Tag::byte(static_cast<std::int8_t>(y))}, {"block_states", std::move(states)},
+                       {"biomes", object({{"palette", list(TagType::string, {s(biome)})}})}});
+    };
+    const auto palette = [](Tag state) { return object({{"palette", list(TagType::compound, {std::move(state)})}}); };
+    column.set("sections", list(TagType::compound, {
+        section(0, palette(object({{"Name", s("minecraft:oak_log")}, {"Properties", object({{"axis", s("x")}, {"glow", s("1")}})}})), "minecraft:plains"),
+        section(1, palette(object({{"Name", s("minecraft:stone")}})), "demo:moon"),
+        section(2, object({{"palette", s("nothing")}}), "minecraft:plains"),
+        section(3, palette(object({{"Name", s("demo:ruby")}})), "minecraft:plains")}));
+    column_fixture::write(w.root, column);
+    const auto read = w.read();
+    require(read.report.chunks == 1, "the column");
+    named(read.report, "minecraft:overworld block 0 0 0: block minecraft:oak_log x4096 (the first in its section; read as minecraft:oak_log[axis=x])");
+    named(read.report, "block demo:ruby x4096");
+    named(read.report, "minecraft:overworld chunk 0 0: biomes of a chunk (");
+}
+
+CIRCUIT_TEST("an unknown biome is plains and the others of its section stay") {
+    World w;
+    auto column = w.column();
+    auto sections = list(TagType::compound, {});
+    const auto shape = w.bundle.shape({});
+    const std::array<std::int64_t, 1> halves{static_cast<std::int64_t>(0xAAAAAAAAAAAAAAAAULL)};
+    for (int y = shape.min_y >> 4; y < (shape.min_y >> 4) + shape.sections(); ++y) {
+        auto biomes = object({{"palette", list(TagType::string, {s("demo:moon"), s("minecraft:desert")})}});
+        biomes.set("data", Tag::long_array({halves[0]}));
+        sections.push(object({{"Y", Tag::byte(static_cast<std::int8_t>(y))}, {"biomes", std::move(biomes)}}));
+    }
+    column.set("sections", std::move(sections));
+    column_fixture::write(w.root, column);
+    const auto read = w.read();
+    named(read.report, "minecraft:overworld chunk 0 0: biomes of a chunk (demo:moon; plains there)");
+    const auto& biomes = read.state.level({}).chunks.at(0).biomes;
+    std::map<std::string, std::size_t> cells;
+    for (const auto index : biomes.cells()) ++cells[biomes.palette()[index]];
+    const auto half = static_cast<std::size_t>(shape.sections()) * 32;
+    require(cells == std::map<std::string, std::size_t>{{"minecraft:desert", half}, {"minecraft:plains", half}}, "each cell alone");
+}
+
+CIRCUIT_TEST("a finished column of an older world is named at any stage") {
+    World w;
+    const auto lost = [&](std::initializer_list<std::pair<const char*, Tag>> fields, std::string_view text) {
+        auto column = w.column();
+        for (const auto& [key, value] : fields) column.set(key, value);
+        column_fixture::write(w.root, column);
+        const auto read = w.read();
+        require(read.report.chunks == 0, "not read");
+        named(read.report, text);
+    };
+    const auto lower = object({{"target_status", s("minecraft:full")}});
+    lost({{"Status", s("minecraft:structure_starts")}, {"below_zero_retrogen", lower}, {"DataVersion", Tag::int_(3465)}},
+         "minecraft:overworld chunk 0 0: chunk of DataVersion 3465 (finished in a lower world)");
+    lost({{"Status", s("minecraft:structure_starts")}, {"below_zero_retrogen", lower},
+          {"structures", object({{"starts", Tag::compound()}, {"References", Tag::compound()}})}},
+         "minecraft:overworld chunk 0 0: chunk below_zero_retrogen (finished in a lower world, stage minecraft:structure_starts");
+    lost({{"Status", s("full")}, {"DataVersion", Tag::int_(3465)}}, "minecraft:overworld chunk 0 0: chunk of DataVersion 3465");
+    auto short_name = w.column();
+    short_name.set("Status", s("full"));
+    column_fixture::write(w.root, short_name);
+    require(w.read().report.chunks == 1, "a stage without its namespace");
+}
+
+CIRCUIT_TEST("a mob with thousands of unknown fields is refused at once") {
+    World w;
+    auto column = w.column();
+    column_fixture::write(w.root, column);
+    auto cow = object({{"id", s("minecraft:cow")}, {"UUID", Tag::int_array({1, 2, 3, 4})}, {"Pos", at(1, 70, 1)}});
+    for (int i = 0; i < 10'000; ++i) cow.set(std::format("f{}", i), Tag::byte(1));
+    w.entities({cow});
+    const auto start = std::chrono::steady_clock::now();
+    const auto read = w.read();
+    require(read.report.entities == 0 && std::chrono::steady_clock::now() - start < std::chrono::seconds(10), "bounded tries");
+    named(read.report, "entity minecraft:cow");
+}
+
+CIRCUIT_TEST("a refusal shows three places of each kind") {
+    World w;
+    column_fixture::write(w.root, w.column());
+    std::vector<Tag> lost;
+    for (int i = 0; i < 20; ++i)
+        lost.push_back(object({{"id", s("demo:orb")}, {"UUID", Tag::int_array({1, 2, 3, 40 + i})}, {"Pos", at(1 + i % 8, 70, 1 + i / 8)}}));
+    w.entities(lost);
+    const auto read = w.read();
+    require(read.report.losses.size() == 20 && read.report.unsupported.at("entity demo:orb") == 20, "all are listed");
+    auto strict = options();
+    strict.unsupported = anvil::Unsupported::reject;
+    const auto refused = anvil::import_world(w.root, w.bundle, strict);
+    require(!refused && refused.error().contains("entity demo:orb (20)") && refused.error().contains("and 17 more places"),
+            refused ? "" : refused.error());
+}
+
+CIRCUIT_TEST("a long list of losses keeps the first places of every kind") {
+    anvil::LossList list(5);
+    for (int i = 0; i < 100; ++i)
+        for (const auto* kind : {"a", "b"}) list.add({std::to_string(i), kind, {}, {}, 2});
+    require(list.summary() == "\n  a (200)\n    0: a x2\n    1: a x2\n    2: a x2\n    and 97 more places"
+                              "\n  b (200)\n    0: b x2\n    1: b x2\n    2: b x2\n    and 97 more places", list.summary());
+    const auto kept = list.take();
+    std::map<std::string, std::size_t> counted;
+    for (const auto& loss : kept) counted[loss.kind] += loss.count;
+    require(kept.size() == 6 + 5 + 2 && counted == std::map<std::string, std::size_t>{{"a", 200}, {"b", 200}}, "all are counted");
+}
+
+CIRCUIT_TEST("mobs over a chunk that cannot be read are named") {
+    World w;
+    column_fixture::write(w.root, w.column());
+    auto region = saved_world::bytes(w.root / "region/r.0.0.mca");
+    for (std::size_t i = 8192 + 40; i < 8192 + 60; ++i) region[i] = std::byte{0xff};
+    saved_world::put(w.root / "region/r.0.0.mca", region);
+    w.entities({object({{"id", s("minecraft:cow")}, {"UUID", Tag::int_array({1, 2, 3, 4})}, {"Pos", at(1, 70, 1)}, {"CustomName", s("Rex")}})});
+    named(w.read().report, "minecraft:overworld at 1.0 70.0 1.0, minecraft:cow \"Rex\": entity minecraft:cow");
+}
+
+CIRCUIT_TEST("a chunk in the place of another is read there") {
+    World w;
+    auto column = w.column();
+    column.set("xPos", Tag::int_(7));
+    column_fixture::write(w.root, column);
+    const auto read = w.read();
+    require(read.report.chunks == 1, "the column");
+    named(read.report, "minecraft:overworld chunk 0 0: chunk stored in the place of another (saved as chunk 7 0)");
+}
+
+Tag dropped(std::optional<Tag> uuid, double x) {
+    auto out = object({{"id", s("minecraft:item")}, {"Pos", at(x, 70, 1)}, {"Motion", at(0, 0, 0)},
+                       {"Item", object({{"id", s("minecraft:stone")}, {"count", Tag::int_(1)}})}, {"Age", Tag::short_(0)},
+                       {"PickupDelay", Tag::short_(0)}, {"Health", Tag::short_(5)}});
+    if (uuid) out.set("UUID", *uuid);
+    return out;
+}
+
+CIRCUIT_TEST("entities without a usable identity get one") {
+    World w;
+    column_fixture::write(w.root, w.column());
+    const auto id = Tag::int_array({1, 2, 3, 4});
+    w.entities({dropped(id, 1), dropped(id, 2), dropped({}, 3), dropped(Tag::int_array({0, 0, 0, 0}), 4)});
+    const auto read = w.read();
+    // Of two with one UUID the official servers keep the first.
+    require(read.report.entities == 3, all(read.report));
+    named(read.report, "minecraft:overworld at 2.0 70.0 1.0, minecraft:item: entity identity (");
+    named(read.report, "at 3.0 70.0 1.0");
+    named(read.report, "at 4.0 70.0 1.0");
+    const auto again = w.read();
+    for (std::size_t i = 0; i < 3; ++i)
+        require(read.state.level({}).entities[i].uuid == again.state.level({}).entities[i].uuid, "the same identity in each import");
+}
+
+CIRCUIT_TEST("passengers without a seat stand beside their carrier") {
+    World w;
+    column_fixture::write(w.root, w.column());
+    auto carrier = dropped(Tag::int_array({1, 2, 3, 4}), 5);
+    carrier.set("Passengers", list(TagType::compound, {dropped(Tag::int_array({1, 2, 3, 5}), 5)}));
+    auto lost = object({{"id", s("minecraft:nothing")}, {"UUID", Tag::int_array({1, 2, 3, 6})}, {"Pos", at(8, 70, 8)},
+                        {"CustomName", s("Rex")}, {"Owner", Tag::int_array({1, 2, 3, 7})}});
+    lost.set("Passengers", list(TagType::compound, {dropped(Tag::int_array({1, 2, 3, 8}), 8)}));
+    w.entities({carrier, lost});
+    const auto read = w.read();
+    require(read.report.entities == 3, all(read.report));
+    named(read.report, "minecraft:overworld at 5.0 70.0 1.0, minecraft:item: entity passengers (set down beside minecraft:item)");
+    named(read.report, "minecraft:overworld at 8.0 70.0 8.0, minecraft:nothing \"Rex\", owner 00000001-0000-0002-0000-000300000007: "
+                       "entity minecraft:nothing");
+}
+
+CIRCUIT_TEST("an item keeps all but its unknown component") {
+    World w;
+    column_fixture::write(w.root, w.column());
+    auto stack = dropped(Tag::int_array({1, 2, 3, 4}), 5);
+    stack.set("Item", object({{"id", s("minecraft:stone")}, {"count", Tag::int_(500)},
+                              {"components", object({{"demo:glow", Tag::int_(1)}, {"minecraft:repair_cost", Tag::int_(3)}})}}));
+    w.entities({stack});
+    const auto read = w.read();
+    require(read.report.entities == 1, all(read.report));
+    const auto& item = read.state.level({}).entities[0].item().stack;
+    require(item.count == 1 && !item.components.empty(), "one stone with its repair cost");
+    named(read.report, "item component demo:glow");
+    named(read.report, "item count 500");
+}
+} // namespace

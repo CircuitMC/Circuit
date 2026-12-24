@@ -251,8 +251,7 @@ CIRCUIT_TEST("Anvil refuses partial fish and live-only timers before writing a r
             require(!strict && strict.error().contains("minecraft:pufferfish"), "reject the unsupported record");
             const auto loose = anvil::import_world(path, bundle, {.unsupported = anvil::Unsupported::substitute,
                                                                  .entity_namespace = fish_space});
-            require(loose && loose->report.unsupported.size() == 1 && loose->state.next_entity_id == 2 &&
-                    loose->state.overworld().entities == state.overworld().entities,
+            require(loose && fixture::names_only(*loose, "minecraft:pufferfish", state.overworld().entities),
                     "only the good neighbor is assigned a local identity");
         };
         bad("PuffState", Tag::int_(3));

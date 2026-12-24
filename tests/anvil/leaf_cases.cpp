@@ -217,7 +217,10 @@ CIRCUIT_TEST("Anvil leaf admission checks names before reserving the registry sl
             write_checks(path, bundle, oak.id, {invalid});
             for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
                 const auto bad = anvil::import_world(path, bundle, {.unsupported = policy});
-                require(!bad && bad.error().contains("scheduled leaf delay or priority"), "reject lossy timing");
+                if (policy == anvil::Unsupported::reject)
+                    require(!bad && bad.error().contains("scheduled leaf delay or priority"), "reject lossy timing");
+                else require(bad && bad->report.scheduled_ticks == 0 && bad->report.unsupported.at("scheduled tick") == 1,
+                             "name the lossy timing");
             }
         }
     }

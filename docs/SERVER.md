@@ -1894,11 +1894,11 @@ Select `--game-version java-1.21.4` for DataVersion 4189 or `--game-version java
 
 With `--player-rules=v15` and a world namespace, `--import-anvil` can activate configured spawners. This includes the Nether and the End when you import those dimensions. Choose `--activate-passive-spawners` for cows, white sheep, chickens and pigs, or `--activate-mob-spawners` for all eighteen supported species. If you supply both options, the broader choice applies. By default the imported block data stays opaque and the clock stays inactive.
 
-Activation requires a complete record without extra components. `--activate-passive-spawners` takes one unmodified species with one matching alternative of weight one. The broader option also takes several candidates with the fields listed under the `setblock` command. Unsupported or incomplete records stop the import even with substitution enabled. The selected species and remaining delay survive export. Finish pending block actions first. Living entities in the same world must separately meet the Anvil export requirements.
+Activation requires a complete record without extra components. `--activate-passive-spawners` takes one unmodified species with one matching alternative of weight one. The broader option also takes several candidates with the fields listed under the `setblock` command. Unsupported or incomplete records stop the default import. With substitution an empty spawner stands in their place. The selected species and remaining delay survive export. Finish pending block actions first. Living entities in the same world must separately meet the Anvil export requirements.
 
 With v15, Anvil import and export preserve the world default mode in `level.dat` (`Data.GameType`, an integer from 0 through 3). If no mode has been set, the server exports the configured `game-mode`. Starting play reapplies the server configuration. Recovering or exporting a stopped world does not start play. Personal modes belong to player records and are separate from this field.
 
-The importer reports unsupported content. Opting into `--substitute-unsupported` can replace blocks and discard unsupported entities or items. Review the report. Export covers a subset of saved state and leaves lighting and heightmaps for the game to compute. Keep the original world.
+The importer reports unsupported content. Opting into `--substitute-unsupported` can replace blocks and discard unsupported entities or items. The report counts them by kind, and `import-losses.txt` in the new world directory lists each with its position. Review both. Export covers a subset of saved state and leaves lighting and heightmaps for the game to compute. Keep the original world.
 
 An item that has no saved form does not stop an export. Circuit takes out the component that cannot be saved, first from the items inside the item and only then from the item itself, and writes the rest. Empty slots at the end of a container component are dropped. The report names every such item with its dimension, position and slot, its entity, or its player and slot, together with what was left out. Other state that cannot be represented still stops the export, and nothing is left behind.
 
@@ -1917,7 +1917,7 @@ For a single-player world with `Data.Player` in `level.dat`, supply `--local-pla
   --player-rules=v15 --entity-namespace "$world_uuid" --local-player "$player_uuid"
 ```
 
-Omit `--local-player` on export to produce separate multiplayer files for everyone. If the local key disagrees with the embedded UUID or has an independent player file on input, conversion stops. Unsupported player fields also stop conversion with `--substitute-unsupported`. Close open menus before export.
+Omit `--local-player` on export to produce separate multiplayer files for everyone. If the local key disagrees with the embedded UUID, conversion stops. An independent file of the local player is a second copy, and `level.dat` holds the one in use. Unsupported player fields stop the default conversion. With `--substitute-unsupported` such a player is left out and named. Close open menus before export.
 
 ### Player statistics
 
@@ -1927,7 +1927,7 @@ The server records play time, time since death and rest, departures and deaths. 
 
 Other sources include mining, crafting and furnace output, menu openings, item pickup and voluntary drops, selected tool and projectile uses, fishing, melee damage, kills and incoming damage. The damage counters use tenths of a health point. A lethal hit can contribute more than the remaining health. Coverage varies by action. Loading a counter preserves its value even when the server has no action that increments it.
 
-Import and export pair each `stats/<uuid>.json` file with its player UUID, including a local player. Use the same game version for both operations. Unknown counters and unpaired files stop conversion.
+Import and export pair each `stats/<uuid>.json` file with its player UUID, including a local player. Use the same game version for both operations. Unknown counters and unpaired files stop the default conversion. With `--substitute-unsupported` they are left out and named.
 
 ### Custom generator packs
 
