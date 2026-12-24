@@ -97,6 +97,19 @@ inline Disturbance trip(std::string_view name, Vec3 delta, std::optional<Dimensi
         });
     }};
 }
+// The move command, with every body as a target of its own.
+inline Disturbance moved(std::string_view name, Vec3 delta, std::optional<double> height = {}, unsigned ticks = 40) {
+    return {name, [=](const WorldDump& w, Out& out) {
+        bodies(w, [&](DimensionId level, const Entity& e) {
+            const auto at = block_of(e.position);
+            StoredPlacement body{at, at, 0, false, {}, {}};
+            body.return_only = true;
+            body.operation = MoveActors{Vec3{e.position.x + delta.x, height.value_or(e.position.y + delta.y), e.position.z + delta.z},
+                                        {BoundActor{e.id, e.uuid.high, e.uuid.low, level}}, {{-30.f, 20.f}}};
+            add(out, std::move(body), level);
+        });
+    }, {}, ticks};
+}
 } // namespace disturb
 
 inline const std::vector<Disturbance>& disturbances() {
@@ -104,6 +117,11 @@ inline const std::vector<Disturbance>& disturbances() {
     static const std::vector<Disturbance> all = [] {
         std::vector<Disturbance> out{
             {"nothing", [](const WorldDump&, Out&) {}, {}, 40},
+            moved("bodies moved a few blocks", {2, 1, -1}),
+            moved("bodies moved above the ceiling", {}, 400.),
+            moved("bodies moved far above the ceiling", {}, 4095.),
+            moved("bodies moved below the floor", {}, -70.),
+            moved("bodies moved into the void", {}, -200.),
             trip("players teleported out of the loaded columns", {4000, 0, 0}),
             trip("players teleported far away", {1000, 0, 1000}, {}, true),
             trip("players teleported a few blocks", {3, 1, 2}),

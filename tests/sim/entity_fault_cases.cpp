@@ -370,6 +370,26 @@ CIRCUIT_TEST("animals teleported out of the build limits leave a world that runs
     }
 }
 
+// An official world may hold a drop chance of -0. The two families of gear
+// record disagree about it.
+CIRCUIT_TEST("a piglin with a drop chance of minus zero can turn into a zombified piglin") {
+    for (auto game : games) {
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone())});
+        auto& m = put(state, EntityKind::piglin).mob();
+        m.persistent = true;
+        auto& profile = m.edit_equipped().profile;
+        profile.gear[0] = {items::golden_sword, 1};
+        profile.drop[0] = -0.f;
+        std::get<NetherData>(profile.data).overworld = 299;
+        f.open(state);
+        for (int i = 0; i < 3; ++i) state = f.saved_step();
+        const auto& all = state.level(level).entities;
+        require(std::ranges::contains(all, EntityKind::zombified_piglin, &Entity::kind) &&
+                !std::ranges::contains(all, EntityKind::piglin, &Entity::kind), "it has turned");
+    }
+}
+
 // Without game data nobody knows the effect on the tipped arrow of a stray
 // or a bogged. The arrow is left out; the death itself still has to work.
 CIRCUIT_TEST("archers that a player wounded die in lava without game data") {

@@ -58,7 +58,7 @@ Entity transformed(const Entity& old, bool legacy, LevelRandom& random) {
         for (std::size_t i = 0; i < gear.equipment.size(); ++i) {
             if (p.gear[i].empty()) continue;
             gear.equipment[i] = p.gear[i];
-            gear.drop_chances[i] = p.drop[i];
+            gear.drop_chances[i] = p.drop[i] + 0.f; // a stored -0 becomes 0
         }
         if (!z.loadout.set(std::move(gear)) || !next.set_projectile_tags(src.tags))
             throw std::logic_error("invalid converted piglin gear or tags");
