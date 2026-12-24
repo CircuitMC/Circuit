@@ -160,7 +160,7 @@ The client receives the command list for its permission level and can request su
 
 A command that reads entities waits when an earlier command of the same tick is still to run. It then answers one tick later, and what the sender types next stays behind it. A command that still finds no settled world after 20 ticks reports an error.
 
-The files in `tests/fixtures/commands` hold conversations with the official servers. A line that starts with `-` or `%-` is a known difference, and the test fails once the answer agrees. The largest groups are mounts other than those listed for `/ride`, names of teams, objectives and boss bars that contain selectors or scores, items, minecarts and armor stands as damage targets, `/summon` with most entity data, places in unloaded chunks, containers other than chests and barrels, and `execute summon`.
+The files in `tests/fixtures/commands` hold conversations with the official servers. A line that starts with `-` or `%-` is a known difference, and the test fails once the answer agrees. The largest groups are mounts other than those listed for `/ride`, names of teams, objectives and boss bars that contain selectors or scores, items, minecarts and armor stands as damage targets, `/summon` with most entity data, places in unloaded chunks, containers other than chests and barrels, `execute summon`, `execute positioned over`, and `execute on` with `passengers`, `vehicle`, `controller` or `leasher`.
 
 ### Conditions in local commands and functions
 

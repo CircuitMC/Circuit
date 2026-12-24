@@ -24,6 +24,9 @@ void both(const std::string& name, bool ranked = false) {
 
 CIRCUIT_TEST("tag answers, stores and refuses like the official servers") { both("tag"); }
 CIRCUIT_TEST("random draws the official sequences of a seed") { both("random"); }
+CIRCUIT_TEST("a modifier that can fork the source hides the failures behind it") { both("cond"); }
+CIRCUIT_TEST("a condition that nobody passes ends the command in silence") { both("empt"); }
+CIRCUIT_TEST("the last of two equal score filters counts") { both("dups"); }
 CIRCUIT_TEST("ride mounts, dismounts and refuses like the official servers") { both("ride"); }
 CIRCUIT_TEST("damage hurts players and mobs like the official servers") { both("damage"); }
 CIRCUIT_TEST("damage gives every damage type its official message") {
