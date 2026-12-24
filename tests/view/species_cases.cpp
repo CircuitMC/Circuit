@@ -7,6 +7,7 @@ namespace {
 using namespace circuit::test;
 using namespace circuit::test::scene;
 namespace mob_voice = circuit::contracts::mob_voice;
+namespace protocol = circuit::protocol;
 
 struct Packet {
     std::string_view name;
