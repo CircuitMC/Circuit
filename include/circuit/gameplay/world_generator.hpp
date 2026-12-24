@@ -57,8 +57,10 @@ struct GenerationError {
 
 struct JigsawRequest {
     std::string pool;   // start pool
-    std::string target; // name of the jigsaw block that is put at `pos`
-    std::int32_t depth{};
+    std::string target; // name of the jigsaw block that is put one block below `pos`
+    std::int32_t depth{}; // levels after the start piece; without any the request is refused
+    // The position of /place jigsaw. The generate button of a jigsaw block
+    // passes the neighbour in front of the block.
     contracts::BlockPos pos;
     bool keep_jigsaws{};
 };
