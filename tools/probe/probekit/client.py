@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""A scripted protocol client (client.cjs) and the player's actions that differ between versions."""
+import json
+import os
+import queue
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+from . import ProbeError
+
+SCRIPT = Path(__file__).with_name("client.cjs")
+# Large or periodic packets that no comparison wants; a probe asks for one of them with `want`.
+QUIET = ("map_chunk", "update_light", "light_update", "keep_alive", "chunk_batch_start", "chunk_batch_finished", "ping",
+         "bundle_delimiter", "unload_chunk", "update_view_position", "declare_commands", "registry_data", "tags",
+         "recipe_book_add", "declare_recipes", "advancements", "update_time", "set_ticking_state", "step_tick",
+         "player_info", "server_data", "level_chunk_with_light")
+NUMBERS = ("byte", "short", "int", "long", "float", "double", "string")
+
+
+def simple(value):
+    """The protocol library's typed NBT as plain JSON."""
+    if isinstance(value, list):
+        return [simple(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    if set(value) == {"type", "value"} and isinstance(value["type"], str):
+        kind, inner = value["type"], value["value"]
+        if kind == "compound":
+            return {key: simple(item) for key, item in inner.items()}
+        if kind == "list":
+            return [simple({"type": inner["type"], "value": item}) for item in inner["value"]]
+        if kind in NUMBERS or kind.endswith("Array"):
+            return inner
+    return {key: simple(item) for key, item in value.items()}
+
+
+class Client:
+    def __init__(self, server, name, modules, want=(), timeout=120):
+        if not modules:
+            raise ProbeError("a protocol client needs --modules or CIRCUIT_PROBE_NODE_MODULES")
+        self.server, self.name, self.at, self.sequence = server, name, 0, 0
+        self.record = server.directory / f"{name}-{len(list(server.directory.glob('*.packets')))}.packets"
+        start = {"host": "127.0.0.1", "port": server.port, "name": name, "record": str(self.record),
+                 "version": server.version.client_version, "loaded": server.version.can("player_loaded_packet"),
+                 "quiet": [packet for packet in QUIET if packet not in want]}
+        self.process = subprocess.Popen(["node", str(SCRIPT), json.dumps(start)], stdin=subprocess.PIPE,
+                                        stdout=subprocess.PIPE, text=True, bufsize=1, cwd=server.directory,
+                                        env={**os.environ, "NODE_PATH": str(modules)})
+        self.replies = queue.Queue()
+        threading.Thread(target=self._read, daemon=True).start()
+        joined = self._reply(timeout)
+        if joined.get("ok") != "joined":
+            self.process.kill()
+            self.process.wait()
+            raise ProbeError(f"client {name} did not join: {joined}")
+        self.entity = joined["entity"]
+
+    def _read(self):
+        for line in self.process.stdout:
+            self.replies.put(json.loads(line))
+        self.replies.put({"error": "the client has ended"})
+
+    def _reply(self, timeout=60):
+        try:
+            return self.replies.get(timeout=timeout)
+        except queue.Empty:
+            raise ProbeError(f"client {self.name} does not answer") from None
+
+    def request(self, **request):
+        try:
+            self.process.stdin.write(json.dumps(request) + "\n")
+            self.process.stdin.flush()
+        except BrokenPipeError:
+            raise ProbeError(f"client {self.name} has ended") from None
+        reply = self._reply()
+        if "error" in reply or reply["ok"] == "end":
+            raise ProbeError(f"client {self.name}: {reply}")
+        return reply
+
+    def send(self, packet, **params):
+        self.request(op="send", packet=packet, params=params)
+
+    def rows(self, timeout=300):
+        """[kind, packet, params] of everything up to now, including the effects of what this client sent."""
+        self.server.marks += 1
+        mark = f"probe-mark-{self.server.marks}-end"
+        self.server.mark_client(self, mark)
+        data = self.until(mark, timeout)
+        self.at += len(data)
+        rows = [json.loads(line)[1:] for line in data.splitlines()]
+        return [row for row in rows if "probe-mark-" not in json.dumps(row)]
+
+    def until(self, mark, timeout=300):
+        """The unread part of the record, up to and with the line that brought `mark` from the server."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            with open(self.record, "rb") as handle:
+                handle.seek(self.at)
+                data = handle.read()
+            for start, end in _lines(data):
+                if b'"rx"' in data[start:start + 24] and mark.encode() in data[start:end]:
+                    return data[:end + 1]
+            if b'"status","end"' in data:
+                raise ProbeError(f"client {self.name} was disconnected")
+            time.sleep(0.02)
+        raise ProbeError(f"client {self.name} never saw the marker")
+
+    def skip(self):
+        """Forgets what has arrived so far."""
+        self.at = self.record.stat().st_size
+
+    # Actions. Where versions differ, a form or capability of the description decides.
+    def click(self, window, slot, button=0, mode=0, state=0):
+        carried = {"itemCount": 0} if self.server.version.form("window_click_carried") == "item" else None
+        self.send("window_click", windowId=window, stateId=state, slot=slot, mouseButton=button, mode=mode,
+                  changedSlots=[], cursorItem=carried)
+
+    def close(self, window):
+        self.send("close_window", windowId=window)
+
+    def use_on(self, x, y, z, face=1, hand=0, cursor=(0.5, 0.5, 0.5)):
+        self.sequence += 1
+        self.send("block_place", hand=hand, location={"x": x, "y": y, "z": z}, direction=face, cursorX=cursor[0],
+                  cursorY=cursor[1], cursorZ=cursor[2], insideBlock=False, worldBorderHit=False,
+                  sequence=self.sequence)
+
+    def quit(self):
+        if self in self.server.clients:
+            self.server.clients.remove(self)
+        try:
+            self.process.stdin.write('{"op":"quit"}\n')
+            self.process.stdin.close()
+            self.process.wait(10)
+        except (BrokenPipeError, ValueError, subprocess.TimeoutExpired):
+            self.process.kill()
+            self.process.wait()
+
+
+def _lines(data):
+    start = 0
+    while (end := data.find(b"\n", start)) >= 0:
+        yield start, end
+        start = end + 1

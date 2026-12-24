@@ -1,0 +1,66 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "The beacon window: paying, valid and invalid choices, what is stored, consumed and sent",
+  "families": [
+    "V25"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [
+    "tick_command"
+  ],
+  "minutes": 5,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      31,
+      31
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false
+  },
+  "defaults": {
+    "cycle_ticks": 165,
+    "expiry_ticks": 400,
+    "case": {"pay": "diamond 3", "how": "right", "secondary": null},
+    "payments": {
+      "right": [{"slot": 28, "button": 0, "mode": 0}, {"slot": 0, "button": 1, "mode": 0}, {"slot": 28, "button": 0, "mode": 0}],
+      "left": [{"slot": 28, "button": 0, "mode": 0}, {"slot": 0, "button": 0, "mode": 0}, {"slot": 28, "button": 0, "mode": 0}],
+      "shift": [{"slot": 28, "button": 0, "mode": 1}]
+    }
+  },
+  "cases": [
+    {"name": "speed, level 1", "level": 1, "primary": "speed"},
+    {"name": "shift click a stack of three", "level": 1, "primary": "speed", "how": "shift"},
+    {"name": "shift click one", "level": 1, "primary": "speed", "pay": "diamond 1", "how": "shift"},
+    {"name": "left click a stack of three", "level": 1, "primary": "speed", "how": "left"},
+    {"name": "without payment", "level": 1, "primary": "speed", "pay": null},
+    {"name": "strength at level 1", "level": 1, "primary": "strength"},
+    {"name": "jump boost at level 2", "level": 2, "primary": "jump_boost"},
+    {"name": "regeneration as primary", "level": 4, "primary": "regeneration"},
+    {"name": "nothing", "level": 1, "primary": null},
+    {"name": "nothing over a set one", "level": 1, "primary": null, "beacon": "{primary_effect:\"minecraft:speed\"}"},
+    {"name": "speed twice at level 4", "level": 4, "primary": "speed", "secondary": "speed"},
+    {"name": "speed twice at level 1", "level": 1, "primary": "speed", "secondary": "speed"},
+    {"name": "speed and regeneration at level 4", "level": 4, "primary": "speed", "secondary": "regeneration"},
+    {"name": "speed and regeneration at level 3", "level": 3, "primary": "speed", "secondary": "regeneration"},
+    {"name": "speed and haste at level 4", "level": 4, "primary": "speed", "secondary": "haste"},
+    {"name": "regeneration only as secondary", "level": 4, "primary": null, "secondary": "regeneration"},
+    {"name": "nausea", "level": 4, "primary": "nausea"},
+    {"name": "nausea secondary", "level": 4, "primary": "speed", "secondary": "nausea"},
+    {"name": "level 0", "level": 0, "primary": "speed"},
+    {"name": "stick", "level": 1, "primary": "speed", "pay": "stick 2"},
+    {"name": "pay emerald", "level": 1, "primary": "haste", "pay": "emerald 2"},
+    {"name": "pay gold_ingot", "level": 1, "primary": "haste", "pay": "gold_ingot 2"},
+    {"name": "pay iron_ingot", "level": 1, "primary": "haste", "pay": "iron_ingot 2"},
+    {"name": "pay netherite_ingot", "level": 1, "primary": "haste", "pay": "netherite_ingot 2"},
+    {"name": "pay copper_ingot", "level": 1, "primary": "haste", "pay": "copper_ingot 2"}
+  ]
+}

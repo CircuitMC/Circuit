@@ -1,0 +1,70 @@
+{
+  "schema": "circuit-probe-version-1",
+  "version": "1.21.8",
+  "manifest": "java-1.21.8",
+  "protocol": 772,
+  "data_version": 4440,
+  "java_major": 21,
+  "pack_formats": {
+    "data": 81,
+    "resource": 64
+  },
+  "server_sha1": "6bce4ef400e4efaa63a13d5e6f6b500be969ef81",
+  "jar_variable": "CIRCUIT_VANILLA_JAR_1_21_8",
+  "client_version": "1.21.8",
+  "circuit_bundle": "java-1.21.8",
+  "feature_packs": [
+    "minecart_improvements",
+    "redstone_experiments",
+    "trade_rebalance"
+  ],
+  "paths": {
+    "report_generator": "net.minecraft.data.Main",
+    "registries": "reports/registries.json",
+    "command_storage": "data/command_storage_{namespace}.dat",
+    "language": "assets/minecraft/lang/en_us.json"
+  },
+  "forms": {
+    "text_component": "snbt",
+    "item": "components",
+    "window_click_carried": "optional_hash"
+  },
+  "names": {
+    "rule": {
+      "mob_spawning": "doMobSpawning",
+      "daylight_cycle": "doDaylightCycle",
+      "weather_cycle": "doWeatherCycle",
+      "random_tick_speed": "randomTickSpeed",
+      "spawn_chunk_radius": "spawnChunkRadius",
+      "mob_griefing": "mobGriefing",
+      "fire_tick": "doFireTick",
+      "tile_drops": "doTileDrops",
+      "mob_loot": "doMobLoot",
+      "patrol_spawning": "doPatrolSpawning",
+      "trader_spawning": "doTraderSpawning",
+      "insomnia": "doInsomnia",
+      "command_chain_length": "maxCommandChainLength",
+      "command_blocks_changed": "commandModificationBlockLimit"
+    },
+    "entity": {
+      "thrown_splash_potion": "minecraft:splash_potion",
+      "thrown_lingering_potion": "minecraft:lingering_potion"
+    },
+    "pack_folder": {
+      "function": "function",
+      "function_tag": "tags/function",
+      "predicate": "predicate",
+      "loot_table": "loot_table",
+      "item_modifier": "item_modifier"
+    }
+  },
+  "capabilities": {
+    "tick_command": true,
+    "inline_predicates": true,
+    "entity_component_predicates": true,
+    "split_potion_entities": true,
+    "happy_ghast": true,
+    "test_blocks": true,
+    "player_loaded_packet": true
+  }
+}

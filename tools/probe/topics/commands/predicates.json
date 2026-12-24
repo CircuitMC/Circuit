@@ -1,0 +1,108 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Loot conditions in `execute if predicate` without a player: every context-free type, locations, and states of five mobs",
+  "families": [
+    "V30",
+    "V31"
+  ],
+  "needs": [
+    "console"
+  ],
+  "requires": [
+    "inline_predicates"
+  ],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false
+  },
+  "defaults": {
+    "at": "positioned 0.5 -60 0.5"
+  },
+  "ask": [
+    "execute ${at} if predicate ${predicate}",
+    "execute ${at} unless predicate ${predicate}"
+  ],
+  "cases": [
+    {"name": "all_of none", "predicate": {"condition": "minecraft:all_of", "terms": []}},
+    {"name": "any_of none", "predicate": {"condition": "minecraft:any_of", "terms": []}},
+    {"name": "inverted", "predicate": {"condition": "minecraft:inverted", "term": {"condition": "minecraft:all_of", "terms": []}}},
+    {"name": "list predicate", "predicate": [{"condition": "minecraft:all_of", "terms": []}, {"condition": "minecraft:any_of", "terms": []}]},
+    {"name": "list empty", "predicate": []},
+    {"name": "random_chance 0", "predicate": {"condition": "minecraft:random_chance", "chance": 0}},
+    {"name": "random_chance 1", "predicate": {"condition": "minecraft:random_chance", "chance": 1}},
+    {"name": "value_check in", "predicate": {"condition": "minecraft:value_check", "value": 4, "range": {"min": 4, "max": 4}}},
+    {"name": "value_check int range", "predicate": {"condition": "minecraft:value_check", "value": 4, "range": 5}},
+    {"name": "value_check float value 4.6 vs 5", "predicate": {"condition": "minecraft:value_check", "value": 4.6, "range": 5}},
+    {"name": "value_check float value 4.4 vs 4", "predicate": {"condition": "minecraft:value_check", "value": 4.4, "range": 4}},
+    {"name": "value_check 2.5 vs 3", "predicate": {"condition": "minecraft:value_check", "value": 2.5, "range": 3}},
+    {"name": "time_check now", "setup": ["time set 50"], "predicate": {"condition": "minecraft:time_check", "value": {"min": 0, "max": 99}}},
+    {"name": "time_check beyond day", "setup": ["time set 24050"], "predicate": {"condition": "minecraft:time_check", "value": 24050}},
+    {"name": "time_check period", "predicate": {"condition": "minecraft:time_check", "value": 50, "period": 24000}},
+    {"name": "time_check period 0", "predicate": {"condition": "minecraft:time_check", "value": 50, "period": 0}},
+    {"name": "weather clear raining false", "setup": ["weather clear"], "advance": 150, "then": ["time set 6000"], "predicate": {"condition": "minecraft:weather_check", "raining": false}},
+    {"name": "weather rain", "setup": ["weather rain"], "advance": 150, "then": ["time set 6000"], "predicate": {"condition": "minecraft:weather_check", "raining": true, "thundering": false}},
+    {"name": "weather thunder", "setup": ["weather thunder"], "advance": 150, "then": ["time set 6000"], "predicate": {"condition": "minecraft:weather_check", "thundering": true}},
+    {"name": "weather none given", "setup": ["weather clear"], "advance": 150, "then": ["time set 6000"], "predicate": {"condition": "minecraft:weather_check"}},
+    {"name": "location block", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"block": {"blocks": "minecraft:stone"}}, "offsetY": -1}},
+    {"name": "location block tag", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"block": {"blocks": "#minecraft:base_stone_overworld"}}, "offsetY": -1}},
+    {"name": "location biome", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"biomes": "minecraft:plains"}, "offsetY": -1}},
+    {"name": "location biomes list", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"biomes": ["minecraft:desert", "minecraft:plains"]}, "offsetY": -1}},
+    {"name": "location dimension", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"dimension": "minecraft:overworld"}, "offsetY": -1}},
+    {"name": "location dimension other", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"dimension": "minecraft:the_nether"}, "offsetY": -1}},
+    {"name": "location light 15", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"light": {"light": {"min": 15}}}, "offsetY": -1}},
+    {"name": "location light 0", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"light": {"light": 0}}, "offsetY": -1}},
+    {"name": "location structures", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"structures": "minecraft:mineshaft"}, "offsetY": -1}},
+    {"name": "location smokey", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"smokey": true}, "offsetY": -1}},
+    {"name": "location smokey false", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"smokey": false}, "offsetY": -1}},
+    {"name": "location can_see_sky", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"can_see_sky": true}, "offsetY": -1}},
+    {"name": "location fluid", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"fluid": {"fluids": "minecraft:water"}}, "offsetY": -1}},
+    {"name": "location position", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"position": {"x": {"min": 0, "max": 1}, "y": -61}}, "offsetY": -1}},
+    {"name": "location empty", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {}, "offsetY": -1}},
+    {"name": "location offset y0", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"block": {"blocks": "minecraft:stone"}}}},
+    {"name": "location offsetX", "setup": ["?setblock 0 -61 0 stone", "time set 6000"], "predicate": {"condition": "minecraft:location_check", "predicate": {"position": {"x": {"min": 10}}}, "offsetX": 10}},
+    {"name": "location smokey by campfire", "setup": ["?setblock 0 -61 0 campfire"], "predicate": {"condition": "minecraft:location_check", "predicate": {"smokey": true}, "offsetY": 0}},
+    {"name": "location state", "setup": ["?setblock 0 -61 0 campfire"], "predicate": {"condition": "minecraft:location_check", "predicate": {"block": {"blocks": "minecraft:campfire", "state": {"lit": "true"}}}, "offsetY": -1}},
+    {"name": "location state range", "setup": ["?setblock 0 -61 0 campfire"], "predicate": {"condition": "minecraft:location_check", "predicate": {"block": {"state": {"signal_fire": {"min": "false", "max": "false"}}}}, "offsetY": -1}},
+    {"name": "location block nbt", "setup": ["?setblock 0 -61 0 campfire"], "predicate": {"condition": "minecraft:location_check", "predicate": {"block": {"nbt": "{CookingTimes:[I;0,0,0,0]}"}}, "offsetY": -1}},
+    {"name": "killed_by_player", "predicate": {"condition": "minecraft:killed_by_player"}},
+    {"name": "survives_explosion", "predicate": {"condition": "minecraft:survives_explosion"}},
+    {"name": "match_tool", "predicate": {"condition": "minecraft:match_tool", "predicate": {"items": "minecraft:stick"}}},
+    {"name": "damage_source_properties", "predicate": {"condition": "minecraft:damage_source_properties", "predicate": {}}},
+    {"name": "table_bonus", "predicate": {"condition": "minecraft:table_bonus", "enchantment": "minecraft:fortune", "chances": [1]}},
+    {"name": "block_state_property", "predicate": {"condition": "minecraft:block_state_property", "block": "minecraft:stone"}},
+    {"name": "enchantment_active_check", "predicate": {"condition": "minecraft:enchantment_active_check", "active": true}},
+    {"name": "random_chance_with_enchanted_bonus", "predicate": {"condition": "minecraft:random_chance_with_enchanted_bonus", "unenchanted_chance": 1, "enchanted_chance": 0, "enchantment": "minecraft:looting"}},
+    {"name": "reference missing", "predicate": {"condition": "minecraft:reference", "name": "t:nope"}},
+    {"name": "mob sheep 1", "setup": ["?kill @e", "?kill @e", "summon sheep 4 -60 4 {Color:3b,Sheared:0b}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type_specific": {"type": "minecraft:sheep", "sheared": false}}}},
+    {"name": "mob sheep 2", "setup": ["?kill @e", "?kill @e", "summon sheep 4 -60 4 {Color:3b,Sheared:0b}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type_specific": {"type": "minecraft:sheep", "sheared": true}}}},
+    {"name": "mob sheep 3", "setup": ["?kill @e", "?kill @e", "summon sheep 4 -60 4 {Color:3b,Sheared:0b}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type_specific": {"type": "minecraft:sheep"}}}},
+    {"name": "mob slime 1", "setup": ["?kill @e", "?kill @e", "summon slime 4 -60 4 {Size:1,NoAI:1b}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type_specific": {"type": "minecraft:slime", "size": 1}}}},
+    {"name": "mob slime 2", "setup": ["?kill @e", "?kill @e", "summon slime 4 -60 4 {Size:1,NoAI:1b}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type_specific": {"type": "minecraft:slime", "size": 2}}}},
+    {"name": "mob pillager 1", "setup": ["?kill @e", "?kill @e", "summon pillager 4 -60 4 {NoAI:1b,PatrolLeader:1b}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type_specific": {"type": "minecraft:raider", "is_captain": false}}}},
+    {"name": "mob pillager 2", "setup": ["?kill @e", "?kill @e", "summon pillager 4 -60 4 {NoAI:1b,PatrolLeader:1b}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type_specific": {"type": "minecraft:raider", "is_captain": true}}}},
+    {"name": "mob pillager 3", "setup": ["?kill @e", "?kill @e", "summon pillager 4 -60 4 {NoAI:1b,PatrolLeader:1b}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type_specific": {"type": "minecraft:raider", "has_raid": false}}}},
+    {"name": "mob pillager 4", "setup": ["?kill @e", "?kill @e", "summon pillager 4 -60 4 {NoAI:1b,PatrolLeader:1b}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type_specific": {"type": "minecraft:raider"}}}},
+    {"name": "mob baby pig on fire 1", "setup": ["?kill @e", "?kill @e", "summon pig 4 -60 4 {Age:-9999,Fire:1000,NoAI:1b,CustomName:${text:x}}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"flags": {"is_baby": true}}}},
+    {"name": "mob baby pig on fire 2", "setup": ["?kill @e", "?kill @e", "summon pig 4 -60 4 {Age:-9999,Fire:1000,NoAI:1b,CustomName:${text:x}}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"flags": {"is_on_fire": true}}}},
+    {"name": "mob baby pig on fire 3", "setup": ["?kill @e", "?kill @e", "summon pig 4 -60 4 {Age:-9999,Fire:1000,NoAI:1b,CustomName:${text:x}}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"flags": {"is_on_ground": true}}}},
+    {"name": "mob baby pig on fire 4", "requires": ["entity_component_predicates"], "setup": ["?kill @e", "?kill @e", "summon pig 4 -60 4 {Age:-9999,Fire:1000,NoAI:1b,CustomName:${text:x}}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"components": {"minecraft:custom_name": "x"}}}},
+    {"name": "mob baby pig on fire 5", "requires": ["entity_component_predicates"], "setup": ["?kill @e", "?kill @e", "summon pig 4 -60 4 {Age:-9999,Fire:1000,NoAI:1b,CustomName:${text:x}}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"components": {"minecraft:pig/variant": "minecraft:temperate"}}}},
+    {"name": "mob baby pig on fire 6", "requires": ["entity_component_predicates"], "setup": ["?kill @e", "?kill @e", "summon pig 4 -60 4 {Age:-9999,Fire:1000,NoAI:1b,CustomName:${text:x}}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"components": {"minecraft:pig/variant": "minecraft:cold"}}}},
+    {"name": "mob mounted pig 1", "setup": ["?kill @e", "?kill @e", "summon pig 4 -60 4 {NoAI:1b,Passengers:[{id:\"zombie\",Tags:[\"r\"],NoAI:1b}]}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"passenger": {"type": "minecraft:zombie"}}}},
+    {"name": "mob mounted pig 2", "setup": ["?kill @e", "?kill @e", "summon pig 4 -60 4 {NoAI:1b,Passengers:[{id:\"zombie\",Tags:[\"r\"],NoAI:1b}]}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"passenger": {"type": "minecraft:cow"}}}},
+    {"name": "mob mounted pig 3", "setup": ["?kill @e", "?kill @e", "summon pig 4 -60 4 {NoAI:1b,Passengers:[{id:\"zombie\",Tags:[\"r\"],NoAI:1b}]}", "tag @e[type=!zombie,type=!item,type=!experience_orb] add x"], "at": "as @e[tag=x,limit=1] at @s", "predicate": {"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"vehicle": {}}}}
+  ]
+}
