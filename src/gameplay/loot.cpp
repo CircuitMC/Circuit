@@ -79,6 +79,11 @@ bool test(const Condition& c, const BreakContext& ctx) {
     return false;
 }
 
+// Functions of a pack can multiply a count, and rolls repeat it. A table
+// that drops more than this resolves to no drops.
+constexpr long max_count = 1L << 20;
+constexpr std::size_t max_stacks = 4096;
+
 void apply(const std::vector<Function>& fs, long& count, const BreakContext& ctx) {
     for (const auto& f : fs) {
         if (!all(f.conditions, ctx)) continue;
@@ -109,6 +114,7 @@ void apply(const std::vector<Function>& fs, long& count, const BreakContext& ctx
                 if (random(ctx).next_float() < static_cast<float>(f.probability)) ++count;
             break;
         }
+        count = std::clamp(count, -max_count, max_count);
     }
 }
 
@@ -158,6 +164,7 @@ std::optional<std::vector<contracts::ItemStack>> drops(const Table& table, const
                     out.push_back(stack);
                 }
                 while (count > 0) {
+                    if (out.size() == max_stacks) return std::nullopt;
                     const long n = std::min(count, limit);
                     stack.count = static_cast<std::uint8_t>(n);
                     out.push_back(stack);

@@ -160,6 +160,8 @@ The server uses this converter for a selected experiment. A report alone cannot 
 
   Random numbers come from the table's random sequence (`random_sequence`), as on the official servers: one Xoroshiro128++ generator per sequence id, started from the world seed and the MD5 of the id when first used (minecraft.wiki "Random sequence"), and drawn in the order the table lists its parts. The sequences are world state: checkpoints keep them, and an Anvil import or export reads and writes `data/random_sequences.dat`.
 
+  Numbers far beyond any stack are refused too: more than 65,536 in a count, 1,024 rolls or a negative bonus parameter. A break that would still give more than 4,096 stacks drops nothing.
+
   A table with any other part is not used, and its block drops nothing; the report counts them by reason. With the official packs, 887 of the 952 block tables of 1.21.8 are used, and 879 of 944 in 1.21.4. The others copy components (`copy_components`, as shulker boxes and banners do) or block states (`copy_state`), or name dynamic contents. A compiled table whose roll chooses between weighted entries drops nothing either; no block table of either version has one. Other modeled blocks keep their fixed drops.
 - **Recipes:** every recipe is checked against the target version's format (minecraft.wiki "Recipe") and item registry:
   - crafting (shaped, shapeless, transmute and the special types);

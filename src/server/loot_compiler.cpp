@@ -60,6 +60,13 @@ private:
         if (a->kind() != Json::Kind::array) refuse(std::format("{} is not a list", key));
         return a->items();
     }
+    // A number that the rules convert to an integer. A pack may name any
+    // value; one far beyond every stack must not reach a conversion or a loop.
+    static constexpr double max_number = 1 << 16;
+    static double bounded(double value, std::string_view what, double limit = max_number) {
+        if (!(std::abs(value) <= limit)) refuse(std::format("{} out of range", what));
+        return value;
+    }
     // A number provider that must be constant.
     static double constant(const Json& j, std::string_view what) {
         if (j.kind() == Json::Kind::number) return j.as_number();
@@ -83,8 +90,8 @@ private:
                 const auto* max = j.find("max");
                 if (!min || !max) refuse(std::format("uniform {} without bounds", what));
                 n.kind = loot::Number::Kind::uniform;
-                n.min = constant(*min, what);
-                n.max = constant(*max, what);
+                n.min = bounded(constant(*min, what), what);
+                n.max = bounded(constant(*max, what), what);
                 return n;
             }
             if (type && *type == "minecraft:binomial") {
@@ -92,18 +99,18 @@ private:
                 const auto* p = j.find("p");
                 if (!trials || !p) refuse(std::format("binomial {} without n and p", what));
                 n.kind = loot::Number::Kind::binomial;
-                n.n = std::lround(constant(*trials, what));
+                n.n = std::lround(bounded(constant(*trials, what), what));
                 n.p = constant(*p, what);
                 return n;
             }
         }
-        n.value = constant(j, what);
+        n.value = bounded(constant(j, what), what);
         return n;
     }
 
     // A bound of a state property range: an integer, as a number or a string.
     static long bound(const Json& j) {
-        if (j.kind() == Json::Kind::number) return static_cast<long>(j.as_number());
+        if (j.kind() == Json::Kind::number) return static_cast<long>(bounded(j.as_number(), "block state property range"));
         long v{};
         const auto& text = j.kind() == Json::Kind::string ? j.as_string() : std::string{};
         const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), v);
@@ -116,7 +123,7 @@ private:
         if (!rolls) refuse("pool without rolls");
         if (const auto* bonus = j.find("bonus_rolls"); bonus && constant(*bonus, "bonus rolls") != 0.0) refuse("bonus rolls");
         loot::Pool p;
-        p.rolls = std::lround(constant(*rolls, "rolls"));
+        p.rolls = std::lround(bounded(constant(*rolls, "rolls"), "rolls", 1024));
         for (const auto& e : array(j, "entries")) p.entries.push_back(entry(e));
         p.conditions = conditions(j);
         p.functions = functions(j);
@@ -197,7 +204,7 @@ private:
             c.kind = loot::Condition::Kind::location;
             const auto offset = [&](std::string_view key) {
                 const auto* v = j.find(key);
-                return v ? static_cast<std::int32_t>(std::lround(v->as_number())) : 0;
+                return v ? static_cast<std::int32_t>(std::lround(bounded(v->as_number(), key, 1 << 20))) : 0;
             };
             c.dx = offset("offsetX");
             c.dy = offset("offsetY");
@@ -266,11 +273,12 @@ private:
                         if (!name || name->starts_with('#')) refuse("enchantment predicate without one enchantment");
                         loot::Condition::Enchantment want;
                         want.id = enchantment(*name);
+                        const auto level = [](const Json& j) { return static_cast<long>(bounded(j.as_number(), "enchantment level", INT32_MAX)); };
                         if (const auto* levels = e.find("levels")) {
-                            if (levels->kind() == Json::Kind::number) want.min = want.max = static_cast<long>(levels->as_number());
+                            if (levels->kind() == Json::Kind::number) want.min = want.max = level(*levels);
                             else {
-                                if (const auto* min = levels->find("min")) want.min = static_cast<long>(min->as_number());
-                                if (const auto* max = levels->find("max")) want.max = static_cast<long>(max->as_number());
+                                if (const auto* min = levels->find("min")) want.min = level(*min);
+                                if (const auto* max = levels->find("max")) want.max = level(*max);
                             }
                         }
                         c.enchantments.push_back(want);
@@ -314,10 +322,10 @@ private:
                 fn.kind = loot::Function::Kind::limit_count;
                 const auto* limit = f.find("limit");
                 if (!limit) refuse("limit_count without a limit");
-                if (limit->kind() == Json::Kind::number) fn.min = fn.max = static_cast<long>(limit->as_number());
+                if (limit->kind() == Json::Kind::number) fn.min = fn.max = static_cast<long>(bounded(limit->as_number(), "limit"));
                 else {
-                    if (const auto* min = limit->find("min")) fn.min = static_cast<long>(std::lround(constant(*min, "limit")));
-                    if (const auto* max = limit->find("max")) fn.max = static_cast<long>(std::lround(constant(*max, "limit")));
+                    if (const auto* min = limit->find("min")) fn.min = static_cast<long>(std::lround(bounded(constant(*min, "limit"), "limit")));
+                    if (const auto* max = limit->find("max")) fn.max = static_cast<long>(std::lround(bounded(constant(*max, "limit"), "limit")));
                 }
             } else if (*kind == "minecraft:explosion_decay") {
                 fn.kind = loot::Function::Kind::explosion_decay;
@@ -329,7 +337,9 @@ private:
                 const auto parameter = [&](std::string_view key) {
                     const auto* v = parameters ? parameters->find(key) : nullptr;
                     if (!v || v->kind() != Json::Kind::number) refuse(std::format("apply_bonus without {}", key));
-                    return v->as_number();
+                    // Drawn below bonusMultiplier * level + 1, so it cannot be negative.
+                    if (v->as_number() < 0) refuse(std::format("negative {}", key));
+                    return bounded(v->as_number(), key);
                 };
                 if (*formula == "minecraft:ore_drops") {
                     fn.kind = loot::Function::Kind::ore_bonus;
