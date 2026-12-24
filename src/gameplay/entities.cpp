@@ -226,7 +226,10 @@ Vec3 current(RuleContext& ctx, BlockPos p, BlockState water) {
 } // namespace
 
 namespace detail {
-InWater water_at(RuleContext& ctx, const physics::Aabb& entity) {
+namespace {
+// With `held`, water inside other blocks counts too: waterlogged ones, sea
+// plants and bubble columns (bamboo_support; items only). It has no current.
+InWater water_in(RuleContext& ctx, const physics::Aabb& entity, bool held) {
     const auto box = entity.deflate(0.001);
     const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
     InWater out;
@@ -238,6 +241,16 @@ InWater water_at(RuleContext& ctx, const physics::Aabb& entity) {
                 const contracts::BlockPos p{x, y, z};
                 if (!ctx.world().contains_y(p.y)) continue;
                 const auto s = ctx.block(p);
+                if (held && !s.is(BlockType::water) && holds_water_fluid(s)) {
+                    const auto above = ctx.block(p.relative(Direction::up));
+                    const bool full = above.is(BlockType::water) || holds_water_fluid(above);
+                    const double top = static_cast<double>(static_cast<float>(y) + (full ? 1.0f : 8.0f / 9.0f));
+                    if (top < box.min_y) continue;
+                    out.inside = true;
+                    out.depth = std::max(out.depth, top - box.min_y);
+                    ++count;
+                    continue;
+                }
                 if (!s.is(BlockType::water)) continue;
                 // The surface's height in single precision, as the target versions add it.
                 const double top = static_cast<double>(static_cast<float>(y) + fluid_height(s, ctx.block(p.relative(Direction::up))));
@@ -256,6 +269,9 @@ InWater water_at(RuleContext& ctx, const physics::Aabb& entity) {
     }
     return out;
 }
+} // namespace
+
+InWater water_at(RuleContext& ctx, const physics::Aabb& entity) { return water_in(ctx, entity, false); }
 
 namespace {
 bool is_soul_sand(BlockState s) {
@@ -519,7 +535,8 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     const bool lava = detail::in_lava(ctx, detail::entity_box(e), &lava_depth);
     const bool summoned = e.item().command_summon;
     const bool legacy_summon = summoned && ctx.bundle().protocol == 769;
-    const bool wet = water_at(ctx, detail::entity_box(e)).inside;
+    const bool held = ctx.bundle().rules->id == contracts::portal_rules;
+    const bool wet = detail::water_in(ctx, detail::entity_box(e), held).inside;
     // In a fire-to-water transfer 1.21.4 clears the burn first.
     if (wet && (!summoned || legacy_summon)) e.item().fire = 0;
     int burnt = 0;
@@ -545,7 +562,7 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     // floats up by 0.0005 a tick (while slower than 0.06) and loses 1% of its
     // horizontal speed, instead of falling; more than 0.1 deep in lava it
     // floats as slowly and loses 5% (entities_in_lava).
-    if (const auto water = water_at(ctx, detail::entity_box(e)); water.inside) {
+    if (const auto water = detail::water_in(ctx, detail::entity_box(e), held); water.inside) {
         e.fall_distance = 0.0; // water breaks the fall
         v = {v.x + water.push.x, v.y + water.push.y, v.z + water.push.z};
         if (water.depth > 0.1) {
@@ -575,12 +592,15 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
             detail::entity_fell(ctx, e, p, moved, e.on_ground);
             detail::honey_slide(ctx, p, v, item_size, item_size, e.on_ground);
         }
+        // A column over magma slows the rise by 0.03, before the drag
+        // (bamboo_support). Items in rising columns were not recorded.
+        if (held && detail::bubble_drags(ctx.block(contracts::block_of(p)))) v.y = std::max(-0.3, v.y - 0.03);
         float f = 0.98f;
         if (e.on_ground) f = slipperiness(ctx.block(contracts::block_of(Vec3{p.x, p.y - 0.5000001, p.z}))) * 0.98f;
         v = {v.x * static_cast<double>(f), v.y * 0.98, v.z * static_cast<double>(f)};
         if (e.on_ground && v.y < 0.0) v.y *= -0.5;
     }
-    const auto water_after = water_at(ctx, physics::box_at(p, item_size, item_size));
+    const auto water_after = detail::water_in(ctx, physics::box_at(p, item_size, item_size), held);
     if (water_after.inside)
         v = {v.x + water_after.push.x, v.y + water_after.push.y, v.z + water_after.push.z};
     e.velocity = v;
