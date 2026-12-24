@@ -421,7 +421,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return;
     }
     const Selecting selecting(selecting_, engine);
-    raise_guards(engine);
+    // Only a wound meets a shield. Any other command finds the queue as it is.
+    if (text.contains("damage") || text.contains("function")) raise_guards(engine);
     // The dispatcher checks the caller against the required root permission.
     // Use complete tokens and never interpret an arbitrary target as the sender.
     // The packet itself carries at most 32,767 UTF-16 units.

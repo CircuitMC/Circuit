@@ -114,7 +114,8 @@ std::optional<gameplay::PlayerInventory> Sessions::command_inventory(const Playe
             // next publication. A different player's motion cannot change them.
             return contracts::visit([&](const auto& action) {
                 using T = std::decay_t<decltype(action)>;
-                if constexpr (std::same_as<T, contracts::PlayerMove> || std::same_as<T, contracts::PlayerSneak>)
+                if constexpr (std::same_as<T, contracts::PlayerMove> || std::same_as<T, contracts::PlayerSneak> ||
+                              std::same_as<T, contracts::PlayerShield>)
                     return true;
                 if constexpr (std::same_as<T, contracts::PlayerAttack>)
                     if (action.target == player.key()) return false;
