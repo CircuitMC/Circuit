@@ -12,6 +12,7 @@
 #include <format>
 #include <functional>
 #include <iostream>
+#include <mutex>
 #include <source_location>
 #include <stdexcept>
 #include <string>
@@ -42,12 +43,39 @@ inline std::atomic<bool>& jar_missing() {
     static std::atomic<bool> missing{false};
     return missing;
 }
+// What note_fault() found in the running case: each text once, with its first place.
+struct Faults {
+    std::mutex mutex;
+    std::string subject; // see fault_subject()
+    std::vector<std::pair<std::string, std::string>> found;
+};
+inline Faults& faults() {
+    static Faults faults;
+    return faults;
+}
 // An environment variable that is set, not empty and not "0".
 inline bool enabled(const char* variable) {
     const char* value = std::getenv(variable);
     return value && *value && std::string_view(value) != "0";
 }
 } // namespace detail
+
+// Fails the running case when it ends, without changing its course. For
+// checks beside a case, whose result the case itself does not see.
+inline void note_fault(std::string text, std::string place) {
+    auto& faults = detail::faults();
+    std::lock_guard lock(faults.mutex);
+    if (!faults.subject.empty()) text = faults.subject + ": " + text;
+    if (std::ranges::find(faults.found, text, &std::pair<std::string, std::string>::first) == faults.found.end())
+        faults.found.emplace_back(std::move(text), std::move(place));
+}
+
+// What the case is doing, for the faults noted from here on.
+inline void fault_subject(std::string subject) {
+    auto& faults = detail::faults();
+    std::lock_guard lock(faults.mutex);
+    faults.subject = std::move(subject);
+}
 
 // CIRCUIT_REQUIRE_JARS=1: the checks that need an official server jar must run.
 inline bool jars_required() { return detail::enabled("CIRCUIT_REQUIRE_JARS"); }
@@ -155,22 +183,37 @@ public:
         int passed = 0, failed = 0, skipped = 0;
         for (const auto& c : cases) {
             detail::jar_missing().store(false);
+            detail::faults().found.clear();
+            detail::faults().subject.clear();
             const auto start = std::chrono::steady_clock::now();
+            const auto report = [&] {
+                const auto& found = detail::faults().found;
+                for (const auto& [text, place] : found)
+                    std::cerr << "FAIL " << name_ << "/" << c.name << ": " << text << " (first " << place << ")\n";
+                return !found.empty();
+            };
             try {
                 c.body();
+                if (report()) {
+                    ++failed;
+                    continue;
+                }
                 ++passed;
                 if (detail::jar_missing().load()) ++skipped;
                 if (times)
                     std::cout << std::format("  [{:.1f} s] {}\n",
                                              std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), c.name);
             } catch (const std::bad_expected_access<std::string>& e) {
+                report();
                 // The text of an unexpected refusal says more than what().
                 ++failed;
                 std::cerr << "FAIL " << name_ << "/" << c.name << ": unexpected error: " << e.error() << '\n';
             } catch (const std::exception& e) {
+                report();
                 ++failed;
                 std::cerr << "FAIL " << name_ << "/" << c.name << ": " << e.what() << '\n';
             } catch (...) {
+                report();
                 ++failed;
                 std::cerr << "FAIL " << name_ << "/" << c.name << ": an exception that is not a std::exception\n";
             }
