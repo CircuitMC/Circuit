@@ -61,7 +61,7 @@ void spawn_info(Writer& w, const Wire::JoinGame& j) {
 
 Bytes Wire::join_game(const JoinGame& j) const {
     Writer w;
-    w.i32(j.entity_id).boolean(false);           // hardcore
+    w.i32(j.entity_id).boolean(j.hardcore);
     if (j.dimensions.empty() || j.dimensions.size() > contracts::dimension_count ||
         std::ranges::find(j.dimensions, j.dimension) == j.dimensions.end())
         throw std::invalid_argument("login requires the current world in its dimension list");
@@ -216,10 +216,10 @@ Bytes Wire::server_data(std::string_view motd) const {
     return packet(id_->server_data, w);
 }
 
-Bytes Wire::initialize_border() const {
+Bytes Wire::initialize_border(std::int32_t limit) const {
     Writer w;
     w.f64(0).f64(0).f64(59'999'968).f64(59'999'968);
-    w.varlong(0).varint(29'999'984).varint(5).varint(15);
+    w.varlong(0).varint(limit).varint(5).varint(15);
     return packet(id_->initialize_border, w);
 }
 

@@ -217,9 +217,12 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         } else if (const auto* setting = contracts::get_if<contracts::SetCommandBlocks>(&body)) {
             header.command_blocks = setting->enabled;
             header.forced_modes = setting->force_modes;
+        } else if (const auto* host = contracts::get_if<contracts::SetHostRules>(&body)) {
+            header.host_rules = host->rules;
+            if (host->rules.hardcore) header.difficulty = contracts::max_difficulty;
         } else if (auto* d = contracts::get_if<contracts::SetDifficulty>(&body)) {
             if (d->difficulty > contracts::max_difficulty) result = invalid;
-            else header.difficulty = d->difficulty;
+            else if (!header.host_rules.hardcore) header.difficulty = d->difficulty;
         } else if (auto* w = contracts::get_if<contracts::SetWeather>(&body)) {
             if (static_cast<std::uint8_t>(w->kind) >= contracts::weather_kind_count || w->duration < 0) result = invalid;
             else gameplay::set_weather(header.weather, *w, weather);

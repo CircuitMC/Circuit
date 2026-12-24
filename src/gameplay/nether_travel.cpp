@@ -49,12 +49,15 @@ std::optional<NetherOpening> nether_opening(BlockPos at, const PortalReader& rea
     return best;
 }
 
-PortalSearch::PortalSearch(contracts::DimensionId destination, Vec3 position) {
+bool nether_closed(RuleContext& ctx) {
+    return ctx.dimension() == contracts::DimensionId::overworld && !ctx.host_rules().nether;
+}
+
+PortalSearch::PortalSearch(contracts::DimensionId destination, Vec3 position, std::int32_t limit) {
     const bool entering = destination == contracts::DimensionId::the_nether;
     const double scale = entering ? 0.125 : 8.;
     radius_ = entering ? 16 : 128;
-    const auto horizontal = [scale](double n) {
-        constexpr double bound = arrival_edge;
+    const auto horizontal = [scale, bound = double(std::min(arrival_edge, limit))](double n) {
         return static_cast<int>(std::floor(std::clamp(n * scale, -bound, bound - 1.)));
     };
     target_ = {horizontal(position.x), static_cast<int>(std::floor(position.y)), horizontal(position.z)};
@@ -99,13 +102,17 @@ NetherOpening build_nether_gate(RuleContext& ctx, BlockPos target, Direction alo
         const auto dy = std::int64_t{p.y} - target.y;
         return dx * dx + dz * dz + dy * dy;
     };
+    // Both feet of the opening stay within the largest world size.
+    const auto inside = [limit = ctx.host_rules().size](BlockPos p) {
+        return p.x >= -limit && p.x < limit && p.z >= -limit && p.z < limit;
+    };
     std::optional<BlockPos> open, narrow;
     // Visit concentric rings. Once the next ring cannot beat an open
     // site there is no need to read any more columns.
     const auto inspect = [&](int dx, int dz) {
         if (open && dx * dx + dz * dz >= distance(*open)) return;
         const int x = target.x + dx, z = target.z + dz;
-        if (!contracts::within_border(BlockPos{x, 0, z})) return;
+        if (!inside({x, 0, z}) || !inside(BlockPos{x, 0, z}.relative(along))) return;
         int clearance{};
         for (int y = ceiling; y >= shape.min_y; --y) {
             const BlockPos base{x, y + 1, z};

@@ -1333,6 +1333,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
     if (a.end_fight != b.end_fight) return "End fight";
     if (a.world_spawn != b.world_spawn) return "overworld spawn";
     if (a.command_blocks != b.command_blocks || a.forced_modes != b.forced_modes) return "command block setting";
+    if (a.host_rules != b.host_rules) return "server rules";
     if (a.difficulty != b.difficulty) return std::format("difficulty {} != {}", a.difficulty, b.difficulty);
     if (a.sequence_settings != b.sequence_settings) return "random sequence settings";
     if (a.weather != b.weather) {
@@ -1608,6 +1609,13 @@ std::uint64_t digest(const WorldDump& d) {
     h.add(d.difficulty);
     if (d.command_blocks) { h.add(UINT64_MAX); h.add(0x434d444f); }
     if (d.forced_modes) { h.add(UINT64_MAX); h.add(0x464d4f44); }
+    if (const auto& r = d.host_rules; r != contracts::HostRules{}) {
+        h.add(UINT64_MAX);
+        h.add(0x484f5354);
+        h.add((r.pvp ? 1U : 0U) | (r.nether ? 2U : 0U) | (r.hardcore ? 4U : 0U));
+        h.add(static_cast<std::uint32_t>(r.size));
+        h.add(static_cast<std::uint32_t>(r.chain));
+    }
     if (d.world_spawn) {
         h.add(UINT64_MAX);
         h.add(0x5350574e);

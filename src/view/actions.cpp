@@ -426,6 +426,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         return !pending && !p.awaiting_position && gameplay::in_world(bundle_.shape(level), pos) && reachable(p, pos) &&
                view_.columns().watching(id, {level, chunk_of(pos)});
     };
+    const auto guarded = [&](BlockPos pos) {
+        const auto guard = spawn_guard(p, engine);
+        return guard && guard->covers(pos);
+    };
     if (const auto* command = std::get_if<input::Command>(&intent)) {
         const auto level = permission(p);
         const std::string_view line = command->text;
@@ -554,7 +558,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const auto at = block(dig->pos);
         if (dig->status == 1) client.digging.reset();
         if (dig->status != 0 && dig->status != 2) return;
-        if (!allowed(at)) {
+        if (!allowed(at) || guarded(at)) {
             correct(engine, out, id, at);
             return;
         }
@@ -630,7 +634,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const bool valid = use->face >= 0 && use->face < 6;
         const auto face = valid ? static_cast<Direction>(use->face) : Direction::up;
         const auto beside = at.relative(face);
-        if (!valid || !allowed(at) || (use->hand != 0 && use->hand != 1)) {
+        if (!valid || !allowed(at) || (use->hand != 0 && use->hand != 1) || guarded(at)) {
             correct(engine, out, id, at);
             if (valid) correct(engine, out, id, beside);
             return;
@@ -811,7 +815,8 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             const bool extra = current && !fish && bundle_.protocol == 772 &&
                                gameplay::equipment::extra_on_use(client.tool(slot), data).has_value();
             const bool equip = extra || (current && !fish && gameplay::equipment::on_use(client.tool(slot), data));
-            admit(PlayerUseItem{p.key(), slot, eye(p), yaw, pitch, creative ? 5.0 : 4.5, !creative, {}, true, fish, extra},
+            admit(PlayerUseItem{p.key(), slot, eye(p), yaw, pitch, creative ? 5.0 : 4.5, !creative, {}, true, fish, extra,
+                                current && !extra ? spawn_guard(p, engine) : std::nullopt},
                   std::move(action));
             if (!equip) return;
 

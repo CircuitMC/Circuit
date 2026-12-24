@@ -326,6 +326,7 @@ private:
     std::uint8_t difficulty() override { return header.difficulty; }
     bool command_blocks() const override { return header.command_blocks; }
     bool force_game_mode() const override { return header.forced_modes; }
+    contracts::HostRules host_rules() const override { return header.host_rules; }
     contracts::ChunkPos world_spawn_column() const override { return contracts::chunk_of(shared_spawn()); }
     gameplay::command_cell::Reply run_command_block(BlockPos, const contracts::CommandMemory&, EntityId) override;
     Sky sky() override { return {header.day_time, darken, header.weather.rain_visible(), header.weather.thunder_visible()}; }

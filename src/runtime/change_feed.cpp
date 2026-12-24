@@ -54,7 +54,7 @@ bool detail::world_changed(const gameplay::WorldDump& before, const gameplay::Wo
         || before.end_fight != after.end_fight
         || before.default_game_mode != after.default_game_mode
         || before.world_spawn != after.world_spawn || before.command_blocks != after.command_blocks
-        || before.forced_modes != after.forced_modes
+        || before.forced_modes != after.forced_modes || before.host_rules != after.host_rules
         || before.game_rules != after.game_rules || before.tickets != after.tickets || before.players != after.players
         || before.scores != after.scores || before.bossbars != after.bossbars
         || before.command_storage != after.command_storage

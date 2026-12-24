@@ -38,7 +38,8 @@ inline constexpr int arrival_edge = contracts::world_border - 3 * 16;
 
 class PortalSearch {
 public:
-    PortalSearch(contracts::DimensionId destination, contracts::Vec3 position);
+    // The target stays within `limit` of the origin (HostRules::size).
+    PortalSearch(contracts::DimensionId destination, contracts::Vec3 position, std::int32_t limit = contracts::HostRules::max_size);
     [[nodiscard]] BlockPos target() const { return target_; }
     [[nodiscard]] int radius() const { return radius_; }
     void consider(BlockPos cell);
@@ -49,6 +50,9 @@ private:
     int radius_;
     std::optional<BlockPos> nearest_;
 };
+
+// Without the Nether a portal is still touched, but takes nobody there.
+[[nodiscard]] bool nether_closed(RuleContext& ctx);
 
 [[nodiscard]] NetherOpening build_nether_gate(RuleContext& ctx, BlockPos target, contracts::Direction along);
 // Map the center of the feet through both openings, preserving the

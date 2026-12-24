@@ -663,3 +663,11 @@ CIRCUIT_TEST("the connection reader applies the decompressed limit only after co
         require(!co_await net::read_packet(socket, decoder), "above the decompressed limit");
     }));
 }
+
+CIRCUIT_TEST("a server with its status disabled closes status requests in silence") {
+    loopback({.status = false}, [](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
+        auto socket = co_await pace::tcp::connect(endpoint);
+        co_await socket.write_all(handshake(772));
+        co_await expect_closed(socket);
+    });
+}

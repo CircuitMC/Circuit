@@ -16,6 +16,7 @@ struct RespawnLevel {
     float tick_rate{20};
     bool frozen{};
     std::uint32_t steps{};
+    std::int32_t portal_limit{29'999'984};
 };
 
 // The uninterrupted level update shared by a live respawn after death

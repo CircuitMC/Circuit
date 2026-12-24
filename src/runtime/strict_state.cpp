@@ -302,6 +302,8 @@ void StrictWorld::restore(const WorldDump& state) {
     if (state.forced_modes && !state.command_blocks) invalid("forced command modes");
     header.command_blocks = state.command_blocks;
     header.forced_modes = state.forced_modes;
+    if (!state.host_rules.valid() || (state.host_rules != contracts::HostRules{} && !extended_players)) invalid("server rules");
+    header.host_rules = state.host_rules;
     if (state.world_spawn && (!extended_players || !state.world_spawn->valid())) invalid("overworld spawn");
     header.world_spawn = state.world_spawn;
     header.default_game_mode = state.default_game_mode;

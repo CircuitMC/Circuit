@@ -98,12 +98,21 @@ public:
         std::function<void(std::string_view)> console_reply{};
         std::shared_ptr<const CommandHelp> command_help{};
         bool force_game_mode{};
+        // As given to the simulation (contracts::SetHostRules).
+        contracts::HostRules host_rules{};
         bool verified_only{};
         std::shared_ptr<const auth::ChatTrust> chat_trust{};
         bool secure_chat{};
         std::shared_ptr<server::access::Book> access{};
         bool enforce_whitelist{};
         std::uint8_t op_level{4};
+        // Operators in play read what the console changes.
+        bool broadcast_console{true};
+        // Percentage of every entity's tracking range.
+        std::int32_t broadcast_range{100};
+        // Only operators change or use blocks this close to the world spawn.
+        // Without any operator the area is open.
+        std::int32_t spawn_protection{};
         bool local_operators{};
         std::array<net::Frame, 5> permission_trees{};
         std::array<std::shared_ptr<const CommandHelp>, 5> permission_help{};
@@ -759,6 +768,8 @@ private:
     void transfer_command(Player*, std::string_view, net::Outbox&);
     void admin_command(Player*, std::string_view, net::Outbox&);
     [[nodiscard]] std::uint8_t permission(const Player&) const;
+    // The square in which this player may not change blocks, if there is one.
+    [[nodiscard]] std::optional<contracts::SpawnGuard> spawn_guard(const Player& player, const runtime::Engine& engine) const;
     void permission_update(const Player&, net::Outbox&, bool send_level) const;
     void waypoint_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&,
                           net::Outbox&);

@@ -95,11 +95,14 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
         (config_.force_game_mode && (!bundle.rules || bundle.rules->id != portal_rules ||
                                      config_.chunk_projection != ChunkProjection::current)) ||
         !valid_player_mode(config_.initial_game_mode, bundle.rules && bundle.rules->id == portal_rules) ||
-        config_.max_players < 1 || config_.view_distance < 2 ||
+        config_.max_players < 0 || config_.view_distance < 2 ||
         config_.view_distance > bundle.limits.max_ticket_radius ||
         config_.simulation_distance > bundle.limits.max_simulation_distance ||
         std::max(config_.view_distance, config_.simulation_distance) + 2 > bundle.limits.max_load_radius)
         throw std::invalid_argument("invalid session configuration");
+    if (config_.broadcast_range < 10 || config_.broadcast_range > 1000 || config_.spawn_protection < 0)
+        throw std::invalid_argument("invalid session range");
+    view_.broadcast_range(config_.broadcast_range);
     if (bundle.rules && bundle.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
         scores_.emplace(bundle.protocol, gameplay::Scoreboard::Image{});
     if (config_.presentation_fault) {
@@ -327,15 +330,19 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     const bool full = duplicate == online_.end() && players_.size() >= static_cast<std::size_t>(config_.max_players);
     if (config_.access) {
         const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-        if (auto reason = config_.access->rejection(*uuid, request.remote_address, full, now)) {
-            if (reason->size() > 16384) *reason = "Admission refused";
-            out.kick(id, *reason);
+        // The login read the same lists. Only a change since then gets here.
+        if (const auto why = config_.access->refusal(*uuid, request.remote_address, full, now)) {
+            out.kick(id, why->why == server::access::Denial::banned_player ? "translate:multiplayer.disconnect.banned" :
+                         why->why == server::access::Denial::banned_address ? "translate:multiplayer.disconnect.ip_banned" :
+                         "translate:" + std::string(why->key()));
             return;
         }
     } else if (full) {
-        out.kick(id, "The server is full");
+        out.kick(id, "translate:multiplayer.disconnect.server_full");
         return;
     }
+    if (config_.access)
+        config_.access->remember(*uuid, identity.name, std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
     const bool synchronize = engine && (avatars() || config_.data);
     const auto inventory = synchronize ? inventory_at(*engine, {uuid->high, uuid->low}) : std::nullopt;
     std::optional<gameplay::PlayerAvatar> saved;
@@ -366,7 +373,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     }
     if (duplicate != online_.end()) {
         const auto former = duplicate->second;
-        out.kick(former, "You logged in from another location");
+        out.kick(former, "translate:multiplayer.disconnect.duplicate_login");
         leave(former, out);
     }
     const auto previous = departures_.find(*uuid);
@@ -483,7 +490,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
             out.send(id, teleport);
             if (client.live_settings) out.send(id, server_data_);
             roster();
-            if (client.live_settings) out.send(id, wire_.initialize_border());
+            if (client.live_settings) out.send(id, wire_.initialize_border(config_.host_rules.size));
         } else out.send(id, shared_spawn);
         const auto sky = engine->globals();
         out.send(id, wire_.set_time(engine->time(), day_time_.value_or(sky.day_time), daylight_.value_or(sky.daylight_cycle)));
@@ -810,7 +817,7 @@ bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, 
     const auto base = block_of(a.spawn.value_or(p.position));
     const auto sky = engine.globals();
     send_respawn_level(wire_, p.id, {{base.x, base.y, base.z}, config_.spawn_angle, static_cast<std::int64_t>(engine.time()),
-                                     sky.day_time, sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps}, out);
+                                     sky.day_time, sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps, config_.host_rules.size}, out);
     if (p.dimension == level && sky.weather.rain_visible()) {
         out.send(p.id, wire_.game_event(1, 0));
         out.send(p.id, wire_.game_event(7, sky.weather.rain_level));
@@ -891,10 +898,13 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             p.held = avatar.held;
             out.send(id, wire_.set_held_slot(p.held));
         }
-        if (p.profile.game_mode != avatar.game_mode) publish_mode(p, avatar.game_mode, out);
         const auto* previous = c.avatar && c.avatar->previous ? &*c.avatar->previous : nullptr;
         const bool respawn = previous && (previous->living.dead || previous->awaiting_credits) &&
                              !avatar.living.dead && !avatar.awaiting_credits;
+        // In hardcore the respawn still names the old mode, and the
+        // spectator mode follows it.
+        const bool ghost = respawn && previous->living.dead && config_.host_rules.hardcore && avatar.game_mode == 3;
+        if (p.profile.game_mode != avatar.game_mode && !ghost) publish_mode(p, avatar.game_mode, out);
         if (c.transfer && c.transfer->destination != avatar.dimension) {
             // A preceding lethal command can invalidate the relocation.
             // Restore the original pair without exposing a false respawn.
@@ -1127,7 +1137,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                 const auto sky = engine.globals();
                 send_respawn_level(wire_, id, {{base.x, base.y, base.z}, config_.spawn_angle,
                                               static_cast<std::int64_t>(engine.time()), sky.day_time,
-                                              sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps}, out);
+                                              sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps, config_.host_rules.size}, out);
             } else {
                 out.send(id, spawn);
                 out.send(id, wire_.game_event(13, 0));
@@ -1135,6 +1145,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             send_settings(p, c.live_settings, out);
             // Respawn can discard the client chunk cache even at the same center.
             view_.resend_chunks(id);
+            if (ghost && p.profile.game_mode != avatar.game_mode) publish_mode(p, avatar.game_mode, out);
         }
         if (const auto from = std::exchange(c.avatar->fruit_origin, {})) {
             const auto particle = wire_.entity_event(p.number, 46);
@@ -1468,7 +1479,7 @@ void Sessions::pulse(net::Outbox& out) {
         }
     }
     for (auto id : expired) {
-        out.kick(id, "Timed out");
+        out.kick(id, "translate:disconnect.timeout");
         leave(id, out);
     }
 }

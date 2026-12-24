@@ -404,7 +404,10 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
             };
         }
     }
+    // The block or liquid that stops the view decides, not the cell that changes.
+    const auto guarded = [&](BlockPos p) { return c.guard && c.guard->covers(p); };
     const auto permitted = [&](BlockPos p) {
+        if (guarded(p)) return false;
         if (!inventory || !inventory->avatar || inventory->avatar->game_mode != 2) return true;
         return c.trace_view && adventure::can_place_on(ctx.bundle(), held, ctx.block(p), ctx.data());
     };
@@ -434,7 +437,7 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
         // Both protocols allow a glass bottle even without a placement
         // predicate. A bottle leaves the source and its water ticks alone.
         const auto water = fluid_on(ctx, c.eye, to, true);
-        if (!water || is_lava(ctx.block(*water))) return std::unexpected(ErrorCode::not_usable);
+        if (!water || guarded(*water) || is_lava(ctx.block(*water))) return std::unexpected(ErrorCode::not_usable);
         auto water_stack = water_bottle(ctx);
         if (!water_stack) return std::unexpected(ErrorCode::not_usable);
         return plan_collection(ctx, use, *water, contracts::ContainerUse::bottle_water, std::move(*water_stack));

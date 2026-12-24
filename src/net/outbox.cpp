@@ -178,6 +178,13 @@ void Output::disconnect(std::string_view reason) {
         if (!q.terminal) enqueue(q, frames, frames.front()->size(), true, false);
 }
 
+void Output::disconnect(ConnId id, std::string_view reason) {
+    const std::array frames{std::make_shared<const Bytes>(protocol::encode_frame(wire_.play_disconnect(reason), threshold_))};
+    std::lock_guard lock(mutex_);
+    const auto it = queues_.find(id);
+    if (!stopped_ && it != queues_.end() && !it->second.terminal) enqueue(it->second, frames, frames.front()->size(), true, false);
+}
+
 void Output::stop() {
     std::lock_guard lock(mutex_);
     stopped_ = true;

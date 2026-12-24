@@ -213,8 +213,8 @@ CIRCUIT_TEST("play sessions enforce capacity, replace a UUID and isolate malform
         const auto replacement = s.join(alice).peer->id();
         s.sessions.take(s.net, s.out, ignore);
         s.out.flush();
-        require(s.net.delivered(extra).kicked == "The server is full" && !s.sessions.find(extra) &&
-                s.net.delivered(a).kicked == "You logged in from another location" && !s.sessions.find(a) &&
+        require(s.net.delivered(extra).kicked == "translate:multiplayer.disconnect.server_full" && !s.sessions.find(extra) &&
+                s.net.delivered(a).kicked == "translate:multiplayer.disconnect.duplicate_login" && !s.sessions.find(a) &&
                 s.sessions.find(replacement)->ticket == 1004 && s.packet(b, 5) == s.wire.player_info_remove({alice.uuid}) &&
                 s.packet(b, 6) == s.wire.player_info_add({alice}), "duplicate replaces prior login even at capacity");
         auto bad = s.settings();

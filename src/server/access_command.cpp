@@ -34,8 +34,8 @@ Outcome policy(Book& book, std::string_view sub) {
         return {{{"commands.whitelist.list", {std::move(names)}, static_cast<std::int32_t>(known.size())}}};
     }
     if (sub == "reload") {
-        if (!book.reload(File::allowed)) return unavailable();
         Outcome result{{{"commands.whitelist.reloaded"}}};
+        if (const auto status = book.reload_whitelist(); !status) result.warning = "Failed to load white-list: " + status.error();
         result.recheck_whitelist = true;
         return result;
     }
@@ -71,16 +71,33 @@ Outcome detail::error(std::string key) {
     return {{{std::move(key), {}, {}, true}}};
 }
 
-std::vector<Subject> detail::subjects(const Lists& lists, const Context& context, std::string_view token) {
+std::vector<Subject> detail::subjects(const Book& book, const Context& context, std::string_view token,
+                                      std::optional<File> removed_from) {
     if (token.empty()) return {};
     if (token.starts_with('@')) return context.select ? context.select(token) : std::vector<Subject>{};
     const auto wanted = lower(token);
     const auto id = uuid(token);
+    const auto& lists = book.entries();
     const auto matches = [&](Uuid key, const std::string& name) { return key == id || lower(name) == wanted; };
+    // Two offline players can share a name but for its case.
+    for (const auto& player : context.players) if (player.name == token) return {player};
     for (const auto& player : context.players) if (matches(player.uuid, player.name)) return {player};
-    for (const auto& [key, entry] : lists.operators) if (matches(key, entry.name)) return {{key, entry.name}};
-    for (const auto& [key, name] : lists.allowed) if (matches(key, name)) return {{key, name}};
-    for (const auto& [key, entry] : lists.banned) if (matches(key, entry.name)) return {{key, entry.name}};
+    const auto listed = [&](File file) -> std::optional<Subject> {
+        const auto find = [&](const auto& entries, auto&& name) -> std::optional<Subject> {
+            std::optional<Subject> found;
+            for (const auto& [key, entry] : entries) {
+                if (!matches(key, name(entry))) continue;
+                if (!found || name(entry) == token) found = Subject{key, name(entry)};
+            }
+            return found;
+        };
+        if (file == File::operators) return find(lists.operators, [](const auto& e) -> const std::string& { return e.name; });
+        if (file == File::allowed) return find(lists.allowed, [](const auto& e) -> const std::string& { return e; });
+        return find(lists.banned, [](const auto& e) -> const std::string& { return e.name; });
+    };
+    if (removed_from) if (const auto found = listed(*removed_from)) return {*found};
+    if (const auto* seen = book.known(token, context.now)) return {{seen->uuid, seen->name}};
+    for (const auto file : {File::operators, File::allowed, File::banned}) if (const auto found = listed(file)) return {*found};
     if (!context.offline || !auth::valid_player_name(wanted)) return {};
     const auto generated = uuid(auth::offline_uuid(wanted));
     if (!generated) return {};
@@ -107,11 +124,12 @@ Outcome run(Book& book, const Context& context, std::string_view line) {
     if (!whitelist && root != "op" && root != "deop") return detail::sanctions(book, context, root, verb, line);
     const auto target = whitelist ? word(line) : verb;
     if (!line.empty() || target.empty()) return failure();
-    const auto subjects = detail::subjects(book.entries(), context, target);
+    const bool add = root == "op" || verb == "add";
+    const auto own = whitelist ? File::allowed : File::operators;
+    const auto subjects = detail::subjects(book, context, target, add ? std::nullopt : std::optional{own});
     if (subjects.empty()) return detail::error("argument.player.unknown");
     auto next = book.entries();
     Outcome result;
-    const bool add = root == "op" || verb == "add";
     const std::string prefix = whitelist ? "commands.whitelist." + std::string(verb) : "commands." + std::string(root);
     for (const auto& player : subjects) {
         if (whitelist) {
@@ -125,7 +143,7 @@ Outcome run(Book& book, const Context& context, std::string_view line) {
         result.replies.push_back({prefix + ".success", {label}});
     }
     if (result.replies.empty()) return detail::error(prefix + ".failed");
-    if (!book.commit(whitelist ? File::allowed : File::operators, std::move(next))) return unavailable();
+    if (!book.commit(own, std::move(next))) return unavailable();
     result.permissions_changed = !whitelist;
     result.recheck_whitelist = !add;
     return result;

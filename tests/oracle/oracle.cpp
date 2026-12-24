@@ -215,6 +215,7 @@ public:
     std::uint8_t difficulty() override { return o_.difficulty_; }
     bool command_blocks() const override { return o_.command_blocks_; }
     bool force_game_mode() const override { return o_.forced_modes_; }
+    contracts::HostRules host_rules() const override { return o_.host_rules_; }
     contracts::ChunkPos world_spawn_column() const override { return contracts::chunk_of(o_.shared_spawn()); }
     runtime::detail::BlockProgramState command_program() {
         return {*this, o_.interpreter_, o_.game_rules_, o_.day_time_, o_.weather_,
@@ -792,6 +793,8 @@ void Oracle::restore(const WorldDump& state) {
     command_blocks_ = state.command_blocks;
     if (state.forced_modes && !state.command_blocks) bad("forced command modes");
     forced_modes_ = state.forced_modes;
+    if (!state.host_rules.valid() || (state.host_rules != contracts::HostRules{} && !extended_players)) bad("server rules");
+    host_rules_ = state.host_rules;
     if (state.world_spawn && (!extended_players || !state.world_spawn->valid())) bad("overworld spawn");
     world_spawn_ = state.world_spawn;
     default_game_mode_ = state.default_game_mode;
@@ -1294,9 +1297,12 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
         } else if (const auto* setting = contracts::get_if<contracts::SetCommandBlocks>(&c.body)) {
             command_blocks_ = setting->enabled;
             forced_modes_ = setting->force_modes;
+        } else if (const auto* host = contracts::get_if<contracts::SetHostRules>(&c.body)) {
+            host_rules_ = host->rules;
+            if (host->rules.hardcore) difficulty_ = contracts::max_difficulty;
         } else if (const auto* set = contracts::get_if<contracts::SetDifficulty>(&c.body)) {
             if (set->difficulty > contracts::max_difficulty) ticket_result = std::unexpected(contracts::ErrorCode::invalid_argument);
-            else difficulty_ = set->difficulty;
+            else if (!host_rules_.hardcore) difficulty_ = set->difficulty;
         } else if (const auto* weather = contracts::get_if<contracts::SetWeather>(&c.body)) {
             if (static_cast<std::uint8_t>(weather->kind) >= contracts::weather_kind_count || weather->duration < 0)
                 ticket_result = std::unexpected(contracts::ErrorCode::invalid_argument);
@@ -2139,6 +2145,7 @@ WorldDump Oracle::dump() const {
     d.difficulty = difficulty_;
     d.command_blocks = command_blocks_;
     d.forced_modes = forced_modes_;
+    d.host_rules = host_rules_;
     d.world_spawn = world_spawn_;
     d.default_game_mode = default_game_mode_;
     d.spawn_monsters = spawn_monsters_;

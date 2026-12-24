@@ -41,6 +41,7 @@ public:
     void attach(std::shared_ptr<ConnectionPeer> peer, std::function<void(bool)> start);
     void detach(ConnId id);
     void disconnect(std::string_view reason);
+    void disconnect(ConnId id, std::string_view reason);
     void stop();
 
     struct Write {

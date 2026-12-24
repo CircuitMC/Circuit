@@ -140,8 +140,11 @@ using Kind = NeighborUpdater::Kind;
 
 void enqueue(RuleContext& ctx, NeighborUpdater::Entry entry) {
     auto& u = ctx.updater();
+    const auto chain = ctx.host_rules().chain;
+    const auto limit = chain == contracts::HostRules::default_chain ? ctx.bundle().limits.max_chained_neighbor_updates
+                     : chain < 0 ? UINT32_MAX : static_cast<std::uint32_t>(chain);
     if (u.running) {
-        if (u.count >= ctx.bundle().limits.max_chained_neighbor_updates) {
+        if (u.count >= limit) {
             // Version rule: entries beyond the limit are dropped; queued ones still run.
             if (!u.truncated) ctx.record(TraceKind::chain_truncated, entry.source, u.count);
             u.truncated = true;
@@ -149,6 +152,10 @@ void enqueue(RuleContext& ctx, NeighborUpdater::Entry entry) {
         }
         ++u.count;
         u.layer.push_back(entry);
+        return;
+    }
+    if (!limit) {
+        ctx.record(TraceKind::chain_truncated, entry.source, 0);
         return;
     }
     u.running = true;

@@ -223,6 +223,7 @@ public:
     virtual std::uint8_t difficulty() = 0;
     virtual bool command_blocks() const { return false; }
     virtual bool force_game_mode() const { return false; }
+    virtual contracts::HostRules host_rules() const { return {}; }
     virtual contracts::ChunkPos world_spawn_column() const { return {}; }
     virtual command_cell::Reply run_command_block(BlockPos, const contracts::CommandMemory&, EntityId = {}) { return {}; }
     // The overworld's day time, and the darkening of its sky (0-11) as its

@@ -8,7 +8,22 @@ The examples below use `--offline` for isolated tests. Keep verified and offline
 
 ### Access lists
 
-The console accepts `op`, `deop`, `kick`, `ban`, `ban-ip`, `banlist`, `pardon`, `pardon-ip`, `whitelist` and `setidletimeout`. Persistent servers keep `ops.json`, `whitelist.json`, `banned-players.json` and `banned-ips.json` in the Circuit world directory. Console changes to whitelist activation and the idle timeout are saved in `circuit-access.json`. Explicit properties take precedence at the next start. A server without a world directory keeps its lists in memory.
+The console accepts `op`, `deop`, `kick`, `ban`, `ban-ip`, `banlist`, `pardon`, `pardon-ip`, `whitelist` and `setidletimeout`. Its replies are the English texts of the official server log. Operators in play read what the console changed, unless `broadcast-console-to-ops=false` or the `sendCommandFeedback` game rule is off.
+
+`ops.json`, `whitelist.json`, `banned-players.json`, `banned-ips.json` and `usercache.json` have the official format, so they can be copied from and to an official server. They are in the server directory when Circuit runs with [`--properties`](#official-serverproperties) and in the Circuit world directory otherwise. The first start creates the missing ones. A server without either directory keeps its lists in memory. A server that moves to `--properties` does not read the lists in its world directory any more. It names those that still have entries at the start, so that you can move them. Edit the files only while the server is stopped. `whitelist.json` is the exception: `whitelist reload` reads it again.
+
+- Entries without a usable `uuid` (with dashes) or name are dropped at the next start. A missing operator `level` counts as 0, one above 4 as 4.
+- A broken `ops.json` or `whitelist.json` is reported and starts as an empty list. A broken operator file is replaced by an empty one. A broken ban list stops the start, because an empty one would admit the banned.
+- `whitelist reload` with a broken file reports the error in the log and leaves the whitelist empty.
+- `usercache.json` remembers the last 1,000 names for a month each, so that commands find players who are offline. Circuit writes it with each save and at every autosave interval, also after `save-off`. After a crash, a player who first joined since then is unknown until the next login. In offline mode a command takes an unknown name in lower case, as on the official server, so `ban Bob` then bans `bob` and not Bob. With verified logins a name that is neither there nor on a list is unknown: Circuit does not ask the account service for it.
+
+With `enforce-whitelist`, everyone in play who is not on the whitelist leaves after `whitelist on`, `whitelist reload`, a successful `whitelist remove` or a successful `deop`. As on the official server, this includes operators, and the last three do it even while the whitelist is off. At login an operator does pass without an entry.
+
+Player names are 1 to 16 letters, digits or underscores. An official server in offline mode also lets in names with other visible characters, which Circuit's commands and saves cannot hold.
+
+A refused login shows the same translated text as the official server. A ban counts before the whitelist, then come address bans and the player limit. Only operators with `bypassesPlayerLimit` in `ops.json` may join a full server.
+
+Without `--properties`, console changes to the whitelist switch and the idle timeout are saved in `circuit-access.json`. Explicit settings take precedence at the next start.
 
 Operator privileges use the verified player UUID. Offline UUIDs can receive operator privileges on loopback listeners only. In offline mode a name does not prove account ownership. Keep offline servers isolated.
 
@@ -711,7 +726,13 @@ game-rule.spawnChunkRadius=1
 | `bug-report-link` | Empty | HTTP(S) address shown in the client server links menu |
 | `accepts-transfers` | `false` | Allow inbound transfers through the regular login and admission checks |
 | `white-list` | Saved value or `false` | Require a listed UUID or operator at login |
-| `enforce-whitelist` | `false` | Remove connected players who lose their exemption or list entry |
+| `enforce-whitelist` | `false` | Remove connected players outside the [whitelist](#access-lists) |
+| `enable-status` | `true` | Answer requests of the server list |
+| `rate-limit` | `0` | Average packets per second above which a player is disconnected, zero disables the limit |
+| `hardcore`, `pvp`, `allow-nether` | `false`, `true`, `true` | [World rules](#official-serverproperties) of the operator, with v15. A saved world keeps its `hardcore`. |
+| `max-world-size`, `max-chained-neighbor-updates` | 29999984, 1000000 | Their limits, with v15 |
+| `spawn-protection` | `0` | Distance from the world spawn within which only operators change blocks |
+| `entity-broadcast-range-percentage` | `100` | Scale of the entity tracking distances, from 10 to 1000 |
 | `op-permission-level` | `4` | Level assigned by `op`, from 0 to 4 |
 | `player-idle-timeout` | Saved value or `0` | Disconnect inactive players after this many minutes, zero disables the limit |
 | `resource-pack` | Empty | Client resource pack URL offered at login |
@@ -722,6 +743,40 @@ game-rule.spawnChunkRadius=1
 | `builtin-pack` | Unset | One [built-in experiment](#built-in-experiments) from the matching official jar |
 | `vanilla-server-jar`, `data-pack` | Unset | Matching official jar followed by optional pack directories or zip files |
 | `biome-reports` | Unset | Directory containing the selected version's generated biome reports for named climate sources |
+
+### Official server.properties
+
+`--serve --properties <path>` reads an official `server.properties`. Its directory becomes the server directory, which holds the access lists and the world. `--config` and command-line options override it and supply what the official file cannot say, such as `game-version`, `player-rules`, `vanilla-server-jar` and `biome-reports`.
+
+```bash
+"$server" --serve --properties servers/home/server.properties --config home-extra.properties
+```
+
+As on the official server, a missing file is created with the defaults, and every start writes the file back with all keys in alphabetical order. Unknown keys stay, comments do not. Values that cannot be read get their default. While the server runs, only `whitelist on`, `whitelist off` and `setidletimeout` write the file. They replace changes made to it since the start.
+
+| Property | Effect in Circuit |
+| --- | --- |
+| `server-ip`, `server-port` | As officially. An empty address listens on all interfaces, unlike Circuit's own default. |
+| `level-name` | A directory below the server directory. An absolute path or one with `..` is refused. Use `--world` for a world elsewhere. |
+| `level-seed`, `level-type`, `generator-settings`, `generate-structures`, `spawn-monsters` | Used once for a new world. Every type but `flat` needs `player-rules=v15`, the official jar and the biome reports. `single_biome_surface` is refused. |
+| `max-players`, `online-mode`, `motd`, `gamemode`, `force-gamemode`, `difficulty`, `allow-flight`, `enable-command-block`, `accepts-transfers`, `enforce-secure-profile`, `hide-online-players`, `pause-when-empty-seconds`, `network-compression-threshold`, `bug-report-link` | As officially |
+| `view-distance`, `simulation-distance` | Limited to 2–32 and 1–8. The start reports a changed value. |
+| `white-list`, `enforce-whitelist`, `op-permission-level`, `player-idle-timeout`, `broadcast-console-to-ops` | See [Access lists](#access-lists) |
+| `enable-status` | `false` closes requests of the server list without an answer |
+| `rate-limit` | Packets per second, averaged over the last seconds. A player above it is disconnected, operators too. 0 is off. |
+| `spawn-protection` | Only operators change blocks this near to the world spawn in the overworld, at any height. The block or liquid in view decides, so water can still be poured into the square from a block outside it. It is off while there are no operators. |
+| `entity-broadcast-range-percentage` | Scales the distance at which entities are sent, up to the view distance |
+| `enable-query`, `query.port` | As officially |
+| `hardcore` | Decided when the world is created. The world stays hard, whatever the `difficulty` command says, and a player who dies respawns as a spectator |
+| `pvp` | `false` stops all damage that a player causes to a player |
+| `allow-nether` | `false` closes Nether portals in the overworld. Commands still reach the Nether. |
+| `max-world-size` | The farthest coordinate at which a Nether portal lets anyone out. It does not move the world border. |
+| `max-chained-neighbor-updates` | Neighbor updates one change may cause, a negative number removes the limit |
+| `resource-pack` and its companions | A usable offer is sent. Unusable parts are reported and left out. |
+
+These are kept in the file but have no effect yet: `enable-jmx-monitoring`, `enable-rcon` with its port and password, `function-permission-level`, `initial-disabled-packs`, `initial-enabled-packs`, `max-tick-time`, `prevent-proxy-connections`, `region-file-compression` and `text-filtering-config`. The start names each one that differs from its default. `broadcast-rcon-to-ops`, `log-ips`, `sync-chunk-writes` and `use-native-transport` have no counterpart in Circuit and are not reported.
+
+The file can hold passwords. Circuit creates it readable by its owner only and keeps the permissions of an existing file.
 
 ### Joining a world
 

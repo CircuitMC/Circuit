@@ -786,6 +786,10 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
         state.entity_namespace = config_.entity_namespace;
         state.spawn_monsters = config_.spawn_monsters.value_or(false);
         state.spawn_water_ambient = config_.spawn_water_ambient.value_or(false);
+        // Part of the first checkpoint: a crash before the first tick must
+        // not leave an ordinary world.
+        if (bundle_.rules->id == portal_rules) state.host_rules = config_.host_rules;
+        if (state.host_rules.hardcore) state.difficulty = contracts::max_difficulty;
         for (const auto& [name, value] : config_.rules)
             gameplay::set_game_rule(bundle_, state.game_rules, {name, value});
         bonus_chest_ = config_.bonus_chest.value_or(false);
@@ -1192,7 +1196,10 @@ void World::start() {
     // with no explicit override already uses the configured fallback.
     if (state.default_game_mode && *state.default_game_mode != config_.game_mode)
         enqueue(SetDefaultGameMode{config_.game_mode});
-    if (state.difficulty != config_.difficulty) enqueue(SetDifficulty{config_.difficulty});
+    // A world is born hardcore or not. The setting counts for a new one.
+    if (!creating_ && !config_.world.empty()) config_.host_rules.hardcore = state.host_rules.hardcore;
+    if (state.host_rules != config_.host_rules) enqueue(SetHostRules{config_.host_rules});
+    if (!config_.host_rules.hardcore && state.difficulty != config_.difficulty) enqueue(SetDifficulty{config_.difficulty});
     const bool force_modes = config_.command_blocks && config_.force_game_mode;
     if (state.command_blocks != config_.command_blocks || state.forced_modes != force_modes)
         enqueue(SetCommandBlocks{config_.command_blocks, force_modes});
