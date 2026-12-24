@@ -7,6 +7,7 @@
 #include <circuit/evidence/fixture_runner.hpp>
 #include <circuit/evidence/trace_format.hpp>
 #include <circuit/server/data_report.hpp>
+#include <circuit/storage/checkpoint.hpp>
 #include <charconv>
 #include <cmath>
 #include <exception>
@@ -26,12 +27,20 @@ namespace circuit::app {
 namespace {
 
 constexpr const char* usage = "usage: circuit-fixture [--vanilla-jar <jar>] [--data-pack <dir>]... [--experiment <name>]\n"
-                              "                       [--rules <id>|--live-rules] <command>\n"
+                              "                       [--rules <id>|--live-rules] [--restart-every <ticks>] <command>\n"
                               "  --check-fixture <file> [--check-fixture <file> ...]\n"
                               "  --record-fixture <skeleton> --output <file>\n"
                               "  --diff-fixtures <first> <second> [--tolerance <blocks>]\n"
                               "  --compatibility [--game-version java-1.21.8]\n"
                               "--workers is accepted and ignored: the oracle runs on one thread.\n";
+
+// A stop of the server and its next start: the world as its checkpoint keeps it.
+gameplay::WorldDump stored_and_read(const contracts::VersionBundle& bundle, std::uint64_t seed, gameplay::WorldDump state) {
+    const auto bytes = storage::encode_checkpoint({std::string(bundle.id), std::string(bundle.rules->id), seed, std::move(state), {}});
+    auto back = storage::decode_checkpoint(bytes);
+    if (!back) throw std::runtime_error("the checkpoint is refused: " + back.error());
+    return std::move(back->state);
+}
 
 std::string read_text(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
@@ -138,6 +147,7 @@ int fixtures(int argc, char** argv, const runtime::EngineFactory& engine) {
         std::vector<std::string> checks;
         std::string record, output, diff_first, diff_second, rules, experiment, game_version = "java-1.21.8";
         std::optional<double> tolerance;
+        evidence::FixtureRestarts restarts{0, stored_and_read};
         std::string command;
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i];
@@ -175,7 +185,13 @@ int fixtures(int argc, char** argv, const runtime::EngineFactory& engine) {
             else if (arg == "--experiment") experiment = value();
             else if (arg == "--rules") rules = value();
             else if (arg == "--live-rules") rules = contracts::portal_rules;
-            else if (arg == "--workers") value();
+            else if (arg == "--restart-every") {
+                const auto text = value();
+                const auto end = text.data() + text.size();
+                const auto result = std::from_chars(text.data(), end, restarts.every);
+                if (result.ec != std::errc{} || result.ptr != end || !restarts.every)
+                    throw std::invalid_argument("--restart-every needs a number of ticks");
+            } else if (arg == "--workers") value();
             else if (arg == "--help" || arg == "-h") {
                 if (argc != 2) throw std::invalid_argument("use --help alone");
                 std::cout << usage;
@@ -190,7 +206,7 @@ int fixtures(int argc, char** argv, const runtime::EngineFactory& engine) {
             options.store_number = server::storage_edit::assign;
             return engine(bundle, seed, options, state);
         };
-        const auto executor = evidence::engine_executor(configured, data_source(packs, experiment));
+        const auto executor = evidence::engine_executor(configured, data_source(packs, experiment), restarts);
         const evidence::FixtureOptions options{server::fixture_commands(), rules};
         if (!record.empty()) {
             if (output.empty()) throw std::invalid_argument("--record-fixture requires --output");

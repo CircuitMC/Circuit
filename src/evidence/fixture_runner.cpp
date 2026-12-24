@@ -20,10 +20,15 @@ using Outcome = FixtureReport::Outcome;
 namespace {
 class EngineExecutor final : public FixtureExecutor {
 public:
-    EngineExecutor(std::unique_ptr<runtime::Engine> engine, std::shared_ptr<const gameplay::GameData> data)
-        : data_(std::move(data)), engine_(std::move(engine)) {}
+    using Restart = std::function<std::unique_ptr<runtime::Engine>(gameplay::WorldDump)>;
+    EngineExecutor(std::unique_ptr<runtime::Engine> engine, std::shared_ptr<const gameplay::GameData> data, contracts::Tick every,
+                   Restart restart)
+        : data_(std::move(data)), engine_(std::move(engine)), every_(every), restart_(std::move(restart)) {}
     const gameplay::GameData* data() const override { return data_.get(); }
-    void advance(const std::vector<Command>& commands) override { engine_->advance(commands); }
+    void advance(const std::vector<Command>& commands) override {
+        if (every_ && ++ticks_ % every_ == 0) engine_ = restart_(engine_->dump());
+        engine_->advance(commands);
+    }
     const std::vector<contracts::TraceRecord>& trace() const override { return engine_->trace(); }
     // Fixtures run in the overworld (the runner refuses other dimensions).
     BlockState block(BlockPos pos) const override {
@@ -43,6 +48,8 @@ public:
 private:
     std::shared_ptr<const gameplay::GameData> data_;
     std::unique_ptr<runtime::Engine> engine_;
+    contracts::Tick every_{}, ticks_{};
+    Restart restart_;
 };
 
 struct MappedChange {
@@ -885,8 +892,8 @@ std::size_t stream_line(const StreamEvent& e) {
 }
 } // namespace
 
-ExecutorFactory engine_executor(runtime::EngineFactory engine, DataSource data) {
-    return [engine = std::move(engine), data = std::move(data)](const contracts::VersionBundle& bundle,
+ExecutorFactory engine_executor(runtime::EngineFactory engine, DataSource data, FixtureRestarts restarts) {
+    return [engine = std::move(engine), data = std::move(data), restarts = std::move(restarts)](const contracts::VersionBundle& bundle,
                                                                 std::uint64_t seed) -> std::unique_ptr<FixtureExecutor> {
         runtime::EngineOptions options;
         options.data = data ? data(bundle) : nullptr;
@@ -898,7 +905,11 @@ ExecutorFactory engine_executor(runtime::EngineFactory engine, DataSource data) 
         fresh.entity_namespace = entity::Uuid{0x636972637569742dULL, 0x66697874757265ULL};
         fresh.next_entity_id = 1;
         auto made = engine(bundle, seed, options, contracts::persistent_rules(bundle.rules->id) ? &fresh : nullptr);
-        return std::make_unique<EngineExecutor>(std::move(made), options.data);
+        const auto restart = [engine, bundle, seed, options, through = restarts.through](gameplay::WorldDump state) {
+            const auto back = through(bundle, seed, std::move(state));
+            return engine(bundle, seed, options, &back);
+        };
+        return std::make_unique<EngineExecutor>(std::move(made), options.data, restarts.through ? restarts.every : 0, restart);
     };
 }
 

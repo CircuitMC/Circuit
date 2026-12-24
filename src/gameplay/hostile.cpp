@@ -622,6 +622,8 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
             e.velocity.y *= .98;
             e.velocity.z *= .98;
         }
+        // Bats rise and fall slowly also without a mind (lift_kinds_a).
+        if (e.kind == EntityKind::bat) e.velocity.y *= .6;
         buoyancy(ctx, e, p, profile);
         return {};
     }

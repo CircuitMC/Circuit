@@ -46,7 +46,15 @@ using DataSource = std::function<std::shared_ptr<const gameplay::GameData>(const
 // Fixtures on any engine (runtime::Engine): the overworld's level random
 // starts from 0 and random sequences from the world seed 0, as on the
 // reference harness's worlds; `data` gives the data packs' data per bundle.
-ExecutorFactory engine_executor(runtime::EngineFactory engine, DataSource data = {});
+//
+// With `restarts` the world goes through its stored form before every
+// `every`-th tick and a new engine continues from what comes back, as after a
+// stop of the server: nothing a machine depends on may live only in memory.
+struct FixtureRestarts {
+    contracts::Tick every{};
+    std::function<gameplay::WorldDump(const contracts::VersionBundle& bundle, std::uint64_t seed, gameplay::WorldDump state)> through{};
+};
+ExecutorFactory engine_executor(runtime::EngineFactory engine, DataSource data = {}, FixtureRestarts restarts = {});
 
 struct FixtureReport {
     enum class Outcome : std::uint8_t {

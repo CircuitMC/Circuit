@@ -578,7 +578,11 @@ void run_minecart(RuleContext& ctx, EntityId id, Entity& e) {
     // Lava breaks it in the tick it reaches it (vehicles_in_fire); one with
     // TNT is lit instead. Fire does so over three ticks, which waits for a
     // record of a burning cart.
-    if (ctx.bundle().rules->id == contracts::portal_rules && in_lava(ctx, entity_box(*ctx.peek_entity(id))) &&
+    // The older release looks at the lava it stood in as the tick began
+    // (inside_blocks_a).
+    const auto stood = ctx.bundle().rules->lava == contracts::LavaContact::after_move ? p : start;
+    if (ctx.bundle().rules->id == contracts::portal_rules &&
+        in_lava(ctx, physics::box_at(stood, static_cast<double>(0.98f), static_cast<double>(0.7f))) &&
         cart::damage(ctx, id, 8.f, cart::Impact::fire) && !ctx.peek_entity(id)) return;
     const bool fast = after_move(ctx, id, start, yaw_before);
     if (ctx.bundle().rules->id == contracts::portal_rules) boats::rail_seat(ctx, id, activated, fast);

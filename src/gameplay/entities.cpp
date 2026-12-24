@@ -566,6 +566,16 @@ static bool orb_on_boat(const RuleContext& ctx, const Entity& mover, const Entit
     return mover.kind == EntityKind::experience_orb && other.kind == EntityKind::boat && live(ctx);
 }
 
+// A body that blocks do not stop still ends at the world's edge and at columns
+// that are not there.
+static Vec3 through(RuleContext& ctx, Vec3 from, Vec3 to) {
+    if (contracts::within_border(to)) {
+        const auto column = contracts::chunk_of(contracts::block_of(to));
+        if (column == contracts::chunk_of(contracts::block_of(from)) || ctx.chunk_generation(column)) return to;
+    }
+    return {from.x, to.y, from.z};
+}
+
 static bool is_bed(BlockState s) { return block_name(s).ends_with("_bed"); }
 
 bool vehicle_collides(const Entity& mover, const Entity& other) noexcept {
@@ -580,7 +590,7 @@ bool move_entity_by(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movem
                     Vec3* moved, std::optional<BlockPos> mover) {
     // An item on its way out of a block goes through them (arms_draw_back).
     if (self && self->kind == EntityKind::item && self->passing.on && live(ctx)) {
-        position = {position.x + movement.x, position.y + movement.y, position.z + movement.z};
+        position = through(ctx, position, {position.x + movement.x, position.y + movement.y, position.z + movement.z});
         if (moved) *moved = {};
         return self->on_ground;
     }
@@ -815,7 +825,7 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     if (moves) {
         Vec3 moved{};
         if (inside) {
-            p = {p.x + v.x, p.y + v.y, p.z + v.z};
+            p = detail::through(ctx, p, {p.x + v.x, p.y + v.y, p.z + v.z});
             moved = v;
         } else {
             e.on_ground = detail::move_entity(ctx, p, v, item_size, item_size, &e, &moved);
@@ -854,7 +864,11 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
                 damage += fire;
                 self->item().fire = std::max(self->item().fire, 160);
             }
-            if (!resistant && ctx.bundle().rules->lava == contracts::LavaContact::after_move && detail::in_lava(ctx, box)) {
+            // One rising out of lava still meets the lava of the cell it ends
+            // in on its way (inside_blocks_b).
+            auto swept = box;
+            if (live(ctx) && start.y < box.min_y) swept.min_y = std::max(start.y, std::floor(box.min_y));
+            if (!resistant && ctx.bundle().rules->lava == contracts::LavaContact::after_move && detail::in_lava(ctx, swept)) {
                 if (!detail::item_resists(ctx, self->item().stack, "minecraft:lava")) damage += 4;
                 self->item().fire = std::max(self->item().fire, 300);
             }
@@ -1253,6 +1267,9 @@ void run_animal(RuleContext& ctx, EntityId id, Entity& e) {
     current.animal().timers = next.after.timers;
     if (current.animal().player_credit) --current.animal().player_credit;
     current.own_random = next.after.random_state;
+    // The older release damps the speed a slime block gave it (push_slime_a, lift_kinds_a).
+    if (live(ctx) && ctx.bundle().protocol == 769 && current.velocity != Vec3{})
+        current.velocity = {current.velocity.x * .98, current.velocity.y * .98, current.velocity.z * .98};
     current.last_tick = ctx.now();
     ++current.tick_count;
 }

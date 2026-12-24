@@ -2,9 +2,11 @@
 // What the two official servers did with machines and with the bodies that
 // blocks push, carry, hold and hear, on the rules of the live server: every
 // trace of tests/fixtures/machines (1.21.8) and machines-1.21.4, in the oracle
-// and in the engine under test. The directories named after a built-in
-// experiment hold what the servers did with that experiment switched on. The traces of tests/fixtures/harness run on the
-// rule set of their recordings instead (content_tests.cpp).
+// and in the engine under test, there also stopped and started from its
+// checkpoint again and again. The directories named after a built-in experiment
+// hold what the servers did with that experiment switched on. The traces of
+// tests/fixtures/harness run on the rule set of their recordings instead
+// (content_tests.cpp).
 #include "../../src/server/fixture_commands.hpp"
 #include "../../src/server/server_data.hpp"
 #include "../oracle/fixture_executor.hpp"
@@ -14,6 +16,7 @@
 #include <circuit/contracts/version.hpp>
 #include <circuit/evidence/fixture_runner.hpp>
 #include <circuit/evidence/trace_format.hpp>
+#include <circuit/storage/checkpoint.hpp>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -25,6 +28,13 @@ using namespace circuit::test;
 std::string text(const std::filesystem::path& p) {
     std::ifstream in(p, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+gameplay::WorldDump stored_and_read(const contracts::VersionBundle& bundle, std::uint64_t seed, gameplay::WorldDump state) {
+    const auto bytes = storage::encode_checkpoint({std::string(bundle.id), std::string(bundle.rules->id), seed, std::move(state), {}});
+    auto back = storage::decode_checkpoint(bytes);
+    require(back.has_value(), back ? "" : "the checkpoint is refused: " + back.error());
+    return std::move(back->state);
 }
 
 void run_part(const char* variable, const char* bundle_id, const char* directory, std::size_t part, std::size_t parts = fixture_parts,
@@ -53,6 +63,7 @@ void run_part(const char* variable, const char* bundle_id, const char* directory
         passes(oracle::oracle_executor(packs), "oracle");
         EngineRun run;
         passes(evidence::engine_executor(run.factory(), packs), "engine");
+        passes(evidence::engine_executor(run.factory(), packs, {13, stored_and_read}), "engine, stopped and started every 13 ticks");
         run.finish(name);
     }
 }
