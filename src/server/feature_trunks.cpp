@@ -146,7 +146,10 @@ void upward(Growth& g) {
         i = std::max(0, i - b.length(g.rng) - 1);
         int count = b.count(g.rng);
         auto last = p;
-        for (; count > 0 && y + i < g.height; ++i, --count) {
+        // A branch climbs as many steps as the trunk is high, also past the
+        // trunk's top (place_mangrove_blocked).
+        const int base = g.view.plan.official ? 0 : y;
+        for (; count > 0 && base + i < g.height; ++i, --count) {
             if (!i) continue;
             p = p.relative(dir);
             const auto at = up(p, i);
