@@ -129,14 +129,13 @@ CIRCUIT_TEST("saplings, fungi and bone meal grow the official features (1.21.4)"
     compare_features("1.21.4", "java-1.21.4", "CIRCUIT_VANILLA_JAR_1_21_4");
 }
 
-// The features that `/place feature` made on the official server, one after
+// The features that `/place feature` made on the official servers, one after
 // another from the level's random state: the generator must leave the same
 // cells and take exactly as many draws. The distances of leaves, which settle
 // later, are not compared here (compare_features does).
-CIRCUIT_TEST("placed fungi, cherries and mangroves match the official ones cell by cell and draw by draw") {
-    const auto data = official("java-1.21.8", "CIRCUIT_VANILLA_JAR_1_21_8");
+void compare_placed(const std::string& release, const char* bundle_id, const char* variable) {
+    const auto data = official(bundle_id, variable);
     if (!data) return;
-    const std::string release = "1.21.8";
     const auto* mapping = evidence::ContentMapping::for_game_version(release);
     require(mapping, "the names of this release");
     const auto plain = [](std::string state) {
@@ -209,6 +208,13 @@ CIRCUIT_TEST("placed fungi, cherries and mangroves match the official ones cell 
     }
     require(failures.empty(), failures);
     require(placed >= 60, std::format("{} features placed", placed));
+}
+
+CIRCUIT_TEST("placed fungi, cherries and mangroves match the official ones cell by cell and draw by draw (1.21.8)") {
+    compare_placed("1.21.8", "java-1.21.8", "CIRCUIT_VANILLA_JAR_1_21_8");
+}
+CIRCUIT_TEST("placed fungi, cherries and mangroves match the official ones cell by cell and draw by draw (1.21.4)") {
+    compare_placed("1.21.4", "java-1.21.4", "CIRCUIT_VANILLA_JAR_1_21_4");
 }
 
 // A scene made here, not recorded: it passes when no tick fails, every fifth
