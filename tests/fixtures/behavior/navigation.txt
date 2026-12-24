@@ -4571,7 +4571,7 @@ try doors/oak_open piglin_brute 1200 far 8.3 yes yes
 try doors/trapdoor_top_low piglin_brute 1200 far 8.3 no no
 try doors/copper_closed/bed villager@night 1200 far 8.3 yes yes
 try doors/gate_closed/bed villager@night 1200 far 8.3 no no
-try doors/gate_open/bed villager@night 1200 far 8.3 yes yes
+try doors/gate_open/bed villager@night 1200 far 8.3 yes yes open:1.21.8
 try doors/iron_closed/bed villager@night 1200 far 8.3 no no
 try doors/oak_along_closed/bed villager@night 1200 far 8.3 yes yes
 try doors/oak_blocking_open/bed villager@night 1200 far 8.3 no no
@@ -4611,7 +4611,7 @@ try doors/oak_open vindicator_johnny 1200 far 8.3 yes yes
 try doors/trapdoor_top_low vindicator_johnny 1200 far 8.3 no no
 try doors/copper_closed wandering_trader 1200 far 8.3 no no
 try doors/gate_closed wandering_trader 1200 far 8.3 no no
-try doors/gate_open wandering_trader 1200 far 8.3 yes yes
+try doors/gate_open wandering_trader 1200 far 8.3 yes yes open:1.21.8
 try doors/iron_closed wandering_trader 1200 far 8.3 no no
 try doors/oak_along_closed wandering_trader 1200 far 8.3 no no
 try doors/oak_blocking_open wandering_trader 1200 far 8.3 no no
@@ -4648,7 +4648,7 @@ try doors/oak_blocking_open zombie_breaker@hard 1200 far 8.3 no no
 try doors/oak_closed_west zombie_breaker@hard 1200 far 8.3 ? no
 try doors/oak_open zombie_breaker@hard 1200 far 8.3 yes yes
 try doors/trapdoor_top_low zombie_breaker@hard 1200 far 8.3 no no
-try drops/stone/3 drop_chicken 600 low 3.2 yes yes
+try drops/stone/3 drop_chicken 600 low 3.2 yes yes open:1.21.4 open:1.21.8
 try drops/stone/4 drop_chicken 600 low 4.2 no no
 try drops/water/2 drop_chicken 600 low 2.2 yes yes
 try drops/water/3 drop_chicken 600 low 3.2 no no
@@ -4836,7 +4836,7 @@ try shapes/scaffold_up3/11 drowned 400 far 9.4 no no
 try shapes/step_low_ceiling/11 drowned 400 far 9.4 no no
 try shapes/zigzag/11 drowned 400 far 9.4 ? no
 try shapes/carpet_head_2000/11 husk 400 far 9.4 no no
-try shapes/climb3_ladder/11 husk 400 far 9.4 yes ?
+try shapes/climb3_ladder/11 husk 400 far 9.4 yes ? open:1.21.4
 try shapes/climb3_vine/11 husk 400 far 9.4 no no
 try shapes/diag_gap/11 husk 400 far 9.4 no no
 try shapes/gap_1/11 husk 400 far 9.4 no no
@@ -5038,7 +5038,7 @@ try shapes/lane_2_low2/7 strider 400 far 5.4 yes yes
 try shapes/lane_3/7 strider 400 far 5.4 yes yes
 try shapes/lane_3_low2/7 strider 400 far 5.4 yes yes
 try shapes/pane_half/7 strider 400 far 5.4 yes yes
-try shapes/pinch_posts/7 strider 400 far 5.4 yes yes
+try shapes/pinch_posts/7 strider 400 far 5.4 yes yes open:1.21.4
 try shapes/scaffold_up3/7 strider 400 far 5.4 no no
 try shapes/step_low_ceiling/7 strider 400 far 5.4 no no
 try shapes/zigzag/7 strider 400 far 5.4 yes yes
@@ -5080,7 +5080,7 @@ try shapes/gap_1/11 vindicator 400 far 9.4 no no
 try shapes/gap_1_carpet/11 vindicator 400 far 9.4 no no
 try shapes/gap_1_cobweb/11 vindicator 400 far 9.4 no no
 try shapes/gap_1_scaffold/11 vindicator 400 far 9.4 no no
-try shapes/gap_1_trapdoor_closed/11 vindicator 400 far 9.4 yes yes
+try shapes/gap_1_trapdoor_closed/11 vindicator 400 far 9.4 yes yes open:1.21.8
 try shapes/gap_1_trapdoor_open/11 vindicator 400 far 9.4 yes no
 try shapes/gap_2/11 vindicator 400 far 9.4 no no
 try shapes/gap_3/11 vindicator 400 far 9.4 no no
@@ -5120,7 +5120,7 @@ try shapes/head_1812_trapdoor/11 wither_skeleton 400 far 9.4 no no
 try shapes/head_2000_full/11 wither_skeleton 400 far 9.4 no no
 try shapes/head_2500_slab_top/11 wither_skeleton 400 far 9.4 no no
 try shapes/head_under_step/11 wither_skeleton 400 far 9.4 no no
-try shapes/lane_1/11 wither_skeleton 400 far 9.4 yes yes
+try shapes/lane_1/11 wither_skeleton 400 far 9.4 yes yes open:1.21.8
 try shapes/lane_1_low2/11 wither_skeleton 400 far 9.4 no no
 try shapes/lane_2/11 wither_skeleton 400 far 9.4 yes yes
 try shapes/lane_2_low2/11 wither_skeleton 400 far 9.4 no no
@@ -5484,7 +5484,7 @@ try steps/step_1750_stone_snow7/11 spider 800 far 9.4 yes ? open:1.21.4
 try steps/two_full/11 spider 800 far 9.4 yes yes open:1.21.4
 try steps/half_step_1_5/7 strider 800 far 5.4 yes yes open:1.21.4
 try steps/plateau_slab/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/plateau_snow5/7 strider 800 far 5.4 yes yes open:1.21.4
+try steps/plateau_snow5/7 strider 800 far 5.4 yes yes open:1.21.4 open:1.21.8
 try steps/plateau_soul_sand/7 strider 800 far 5.4 yes yes open:1.21.4
 try steps/slab_then_full/7 strider 800 far 5.4 yes yes open:1.21.4
 try steps/slab_then_full_slab/7 strider 800 far 5.4 yes yes open:1.21.4
@@ -5525,7 +5525,7 @@ try steps/plateau_soul_sand/7 turtle 800 far 5.4 yes yes open:1.21.4
 try steps/slab_then_full/7 turtle 800 far 5.4 yes yes open:1.21.4
 try steps/slab_then_full_slab/7 turtle 800 far 5.4 yes yes open:1.21.4
 try steps/stairs_up_down/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0000_snow1/7 turtle 800 far 5.4 yes yes open:1.21.4
+try steps/step_0000_snow1/7 turtle 800 far 5.4 yes yes open:1.21.4 open:1.21.8
 try steps/step_0125_snow2/7 turtle 800 far 5.4 yes yes open:1.21.4
 try steps/step_0187_trapdoor/7 turtle 800 far 5.4 yes yes open:1.21.4
 try steps/step_0250_snow3/7 turtle 800 far 5.4 yes yes open:1.21.4
@@ -5565,7 +5565,7 @@ try steps/step_0000_snow1/11 vindicator 800 far 9.4 yes yes open:1.21.4
 try steps/step_0125_snow2/11 vindicator 800 far 9.4 yes yes open:1.21.4
 try steps/step_0187_trapdoor/11 vindicator 800 far 9.4 yes yes open:1.21.4
 try steps/step_0250_snow3/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0375_daylight/11 vindicator 800 far 9.4 yes yes open:1.21.4
+try steps/step_0375_daylight/11 vindicator 800 far 9.4 yes yes open:1.21.4 open:1.21.8
 try steps/step_0375_snow4/11 vindicator 800 far 9.4 yes yes open:1.21.4
 try steps/step_0500_slab/11 vindicator 800 far 9.4 yes yes open:1.21.4
 try steps/step_0500_snow5/11 vindicator 800 far 9.4 yes yes open:1.21.4
@@ -5605,7 +5605,7 @@ try steps/step_0375_daylight/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
 try steps/step_0375_snow4/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
 try steps/step_0500_slab/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
 try steps/step_0500_snow5/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0562_stonecutter/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
+try steps/step_0562_stonecutter/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4 open:1.21.8
 try steps/step_0625_snow6/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
 try steps/step_0750_enchant/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
 try steps/step_0750_snow7/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
@@ -5645,7 +5645,7 @@ try steps/step_0562_stonecutter/11 wolf 800 far 9.4 yes yes open:1.21.4
 try steps/step_0625_snow6/11 wolf 800 far 9.4 yes yes open:1.21.4
 try steps/step_0750_enchant/11 wolf 800 far 9.4 yes yes open:1.21.4
 try steps/step_0750_snow7/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_0875_snow8/11 wolf 800 far 9.4 yes yes open:1.21.4
+try steps/step_0875_snow8/11 wolf 800 far 9.4 yes yes open:1.21.4 open:1.21.8
 try steps/step_0875_soul_sand/11 wolf 800 far 9.4 yes ? open:1.21.4
 try steps/step_0937_dirt_path/11 wolf 800 far 9.4 ? yes
 try steps/step_0937_honey/11 wolf 800 far 9.4 no no
@@ -5787,7 +5787,7 @@ try water/air_wall_hole/17 spider 600 reach 15.5 0 no no
 try water/air_wall_hole2/17 spider 600 reach 15.5 0 no no
 try water/air_wall_over/17 spider 600 reach 15.5 0 ? no
 try water/deep_bubble_up/17 spider 600 reach 15.5 3 no no
-try water/deep_target_above/17 spider 600 reach 15.5 6 yes yes
+try water/deep_target_above/17 spider 600 reach 15.5 6 yes yes open:1.21.4
 try water/deep_target_below/17 spider 600 reach 15.5 0 no no
 try water/deep_wall_hole/17 spider 600 reach 15.5 1 no no
 try water/deep_wall_hole2/17 spider 600 reach 15.5 1 no no
