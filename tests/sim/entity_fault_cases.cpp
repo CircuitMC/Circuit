@@ -370,6 +370,41 @@ CIRCUIT_TEST("animals teleported out of the build limits leave a world that runs
     }
 }
 
+// Observed on both releases: a frame, painting or knot goes to the block that
+// holds the point and faces as before. Exhibits go to the point itself. All
+// of them count as standing on the ground from then on.
+CIRCUIT_TEST("the move command takes frames, paintings and exhibits along") {
+    for (auto game : games)
+        for (auto kind : {EntityKind::item_frame, EntityKind::glow_item_frame, EntityKind::painting, EntityKind::interaction,
+                          EntityKind::marker, EntityKind::item_display, EntityKind::block_display, EntityKind::text_display})
+            for (const Vec3 goal : {Vec3{54.3, 66.3, 8.6}, Vec3{56.5, 400., 8.5}, Vec3{56.5, -100., 8.5}}) {
+        Field f(game);
+        auto state = f.step({place({56, 64, 7}, blocks::stone())});
+        auto& e = put(state, kind);
+        const auto id = e.id;
+        if (e.hanging()) {
+            e.wall().object.cell = {56, 64, 8};
+            e.wall().object.face = Direction::south;
+            e.position = e.wall().object.center(kind == EntityKind::painting);
+        }
+        const auto from = e.position;
+        const bool hangs = e.hanging();
+        const BoundActor who{id, e.uuid.high, e.uuid.low, level};
+        f.open(state);
+        StoredPlacement go{{56, 64, 8}, {56, 64, 8}, 0, false, {}, {}};
+        go.return_only = true;
+        go.operation = MoveActors{goal, {who}};
+        state = f.saved_step({go});
+        const auto* now = find(state, id);
+        const auto to = block_of(goal);
+        require(now && now->on_ground, std::format("a {} stays", entity_kind_name(kind)));
+        require(now->position == (hangs ? Vec3{from.x + (to.x - 56), from.y + (to.y - 64), from.z} : goal),
+                std::format("a {} at {} {} {}", entity_kind_name(kind), now->position.x, now->position.y, now->position.z));
+        for (int i = 0; i < 110; ++i) state = f.step();
+        require((find(state, id) == nullptr) == hangs, std::format("without a wall a {} falls", entity_kind_name(kind)));
+    }
+}
+
 // An official world may hold a drop chance of -0. The two families of gear
 // record disagree about it.
 CIRCUIT_TEST("a piglin with a drop chance of minus zero can turn into a zombified piglin") {
