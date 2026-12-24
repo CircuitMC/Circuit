@@ -17,7 +17,8 @@ struct ServerInput {
     std::uint64_t seed{7};
     runtime::EngineOptions options;
     gameplay::WorldDump world;
-    std::vector<contracts::Vec3> clients; // where each one joins, all in the first tick
+    std::vector<contracts::Vec3> clients; // where each one joins
+    std::size_t late{};                   // so many of the last ones join in the first measured tick
     std::uint8_t view{10}, simulation{8}, game_mode{};
     int warmup{400}, ticks{1000};
     // What the operator admits before the tick after `time`, to build the scene.

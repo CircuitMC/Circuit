@@ -18,6 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+MEASURES = ("cpu_mean", "cpu_p50", "cpu_p99")
 SAME = ("digest", "frames", "frame_bytes", "loaded", "entities", "ticks")
 
 
@@ -37,9 +38,7 @@ def run(binary, arguments, out, label):
 
 
 def ratios(a, b, arguments, groups, out, label, seen):
-    found = {"cpu_p50": [], "cpu_p99": []}
-    first = {"cpu_p50": [], "cpu_p99": []}
-    second = {"cpu_p50": [], "cpu_p99": []}
+    found, first, second = ({name: [] for name in MEASURES} for _ in range(3))
     for group in range(groups):
         runs = [run(binary, arguments, out, f"{label}.{group}.{i}") for i, binary in enumerate((a, b, b, a))]
         for r in runs:
@@ -80,7 +79,7 @@ def main():
         load = os.getloadavg()[0]
         control, _, _ = ratios(options.a, options.a, arguments, options.groups, out, f"{name}.AA", seen)
         change, a, b = ratios(options.a, options.b, arguments, options.groups, out, f"{name}.AB", seen)
-        for what in ("cpu_p50", "cpu_p99"):
+        for what in MEASURES:
             low, high = min(control[what]), max(control[what])
             middle = statistics.median(change[what])
             verdict = "faster" if max(change[what]) < low else "slower" if min(change[what]) > high else "not shown"

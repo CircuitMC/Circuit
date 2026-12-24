@@ -120,10 +120,11 @@ public:
 
     // `turn` counts from the first measured tick and is negative before it.
     void prepare(int turn) {
-        if (!engine->time())
-            for (std::size_t i = 0; i < input_.clients.size(); ++i) join(i);
+        const auto early = input_.clients.size() - input_.late;
+        if (!engine->time()) while (ids_.size() < early) join(ids_.size());
+        if (!turn) while (ids_.size() < input_.clients.size()) join(ids_.size());
         for (auto& body : input_.commands(engine->time())) queue_.admit(std::move(body)).value();
-        for (std::size_t i = 0; i < input_.clients.size(); ++i)
+        for (std::size_t i = 0; i < ids_.size(); ++i)
             if (const auto to = input_.move(i, turn)) {
                 protocol::Writer writer;
                 writer.varint(wire_.serverbound(protocol::State::play, "move_player_pos_rot"));
@@ -189,8 +190,9 @@ std::string distribution(std::string_view name, std::vector<std::int64_t> ns) {
     for (const auto sample : ns) raw += (raw.empty() ? "" : ",") + std::to_string(sample);
     std::ranges::sort(ns);
     const auto percentile = [&](std::size_t p) { return static_cast<double>(ns[(ns.size() * p + 99) / 100 - 1]) / 1e6; };
-    return std::format(" {0}_p50={1} {0}_p99={2} {0}_max={3} {0}_ns={4}", name, percentile(50), percentile(99),
-                       static_cast<double>(ns.back()) / 1e6, raw);
+    const auto total = static_cast<double>(std::accumulate(ns.begin(), ns.end(), std::int64_t{})) / 1e6;
+    return std::format(" {0}_mean={1} {0}_p50={2} {0}_p99={3} {0}_max={4} {0}_ns={5}", name, total / static_cast<double>(ns.size()),
+                       percentile(50), percentile(99), static_cast<double>(ns.back()) / 1e6, raw);
 }
 
 int number(std::string_view text) {

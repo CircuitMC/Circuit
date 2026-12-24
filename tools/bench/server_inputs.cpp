@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "server_inputs.hpp"
+#include "../../src/server/wire.hpp"
 #include <circuit/gameplay/block_registry.hpp>
+#include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/maps.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include <algorithm>
 #include <array>
@@ -113,9 +116,15 @@ void farm(ServerInput& input, int hoppers, int items) {
 
 ServerInput server_input(std::string_view name, const VersionBundle& bundle, std::optional<int> view) {
     auto input = base();
-    if (name == "client_terrain" || name == "client_terrain_walk") {
+    if (name == "client_terrain" || name == "client_terrain_walk" || name == "join_terrain") {
         input.options.terrain = hills(bundle, input.seed);
         input.clients = {{8.5, surface(8, 8) + 1., 8.5}};
+        if (name == "join_terrain") {
+            // The columns are there, so this is the cost of showing them.
+            input.clients.push_back(input.clients.front());
+            input.late = 1;
+            input.ticks = 40;
+        }
         input.commands = [lamp = named(bundle, "minecraft:glowstone")](Tick time) {
             auto out = time == 0 ? quiet() : Commands{};
             if (time == scene)
@@ -163,6 +172,79 @@ ServerInput server_input(std::string_view name, const VersionBundle& bundle, std
                     adult.persistent = true;
                     out.push_back(adult);
                 }
+            return out;
+        };
+    } else if (name == "dust200") {
+        // 200 lines of 15 dust on wool. Every line switches in every tick:
+        // 3000 changes of dust.
+        input = flat();
+        input.clients = {{-40.5, 0, 20.5}};
+        input.ticks = 200;
+        input.commands = [wool = named(bundle, "minecraft:white_wool")](Tick time) {
+            auto out = time == 0 ? quiet() : Commands{};
+            if (time < scene) return out;
+            for (int i = 0; i < 200; ++i) {
+                const BlockPos start{i % 4 * 18 - 32, 0, i / 4 * 2 - 30};
+                if (time == scene)
+                    for (int x = 1; x <= 15; ++x) {
+                        out.push_back(put({start.x + x, -1, start.z}, wool));
+                        out.push_back(put({start.x + x, 0, start.z}, gameplay::blocks::wire()));
+                    }
+                else out.push_back(put(start, time % 2 ? gameplay::blocks::redstone_block() : gameplay::blocks::air()));
+            }
+            return out;
+        };
+    } else if (name == "maps64") {
+        // A wall of 8 by 8 framed maps and 60 clients in front of it.
+        input = flat();
+        for (int i = 0; i < 60; ++i) input.clients.push_back({i % 10 * 1.5 - 3, 0, 6. + i / 10 * 1.5});
+        input.ticks = 200;
+        for (int i = 0; i < 64; ++i) {
+            auto& map = input.world.maps.emplace_back();
+            map.id = i;
+            map.locked = true;
+            for (std::size_t n = 0; n < map.colors.size(); ++n)
+                map.colors[n] = static_cast<std::uint8_t>(4 + cell(static_cast<int>(n % 128) / 4, i, static_cast<int>(n / 128) / 4) % 200);
+        }
+        input.world.last_map_id = 63;
+        const auto part = server::Wire(bundle.protocol).components().type_id("map_id").value();
+        input.commands = [part, protocol = bundle.protocol](Tick time) {
+            auto out = time == 0 ? quiet() : Commands{};
+            if (time != scene) return out;
+            for (int i = 0; i < 64; ++i) {
+                const BlockPos wall{i % 8, i / 8, 0};
+                out.push_back(put(wall, gameplay::blocks::stone()));
+                SummonEntity frame{"minecraft:item_frame", {wall.x + .5, double(wall.y), 1.}, {}};
+                auto& object = frame.hanging.emplace().object;
+                object.cell = {wall.x, wall.y, 1};
+                object.face = Direction::south;
+                object.item = {gameplay::items::filled_map, 1};
+                object.item.components = ComponentPatch::make(protocol, {{part, {static_cast<std::byte>(i)}}}, {}, {});
+                out.push_back(std::move(frame));
+            }
+            return out;
+        };
+    } else if (name == "zombies300") {
+        // Zombies at night without a player to follow or a villager in the
+        // world, and 700 items around them.
+        input = flat();
+        input.game_mode = 1;
+        input.clients = {{8.5, 0, 8.5}};
+        input.ticks = 400;
+        input.commands = [](Tick time) {
+            if (time == 0)
+                return Commands{SetGameRule{"doMobSpawning", 0}, SetGameRule{"doWeatherCycle", 0}, SetGameRule{"doDaylightCycle", 0},
+                                SetDayTime{18000}, SetDifficulty{2}};
+            Commands out;
+            if (time != scene) return out;
+            for (int i = 0; i < 300; ++i) {
+                SpawnZombie body;
+                body.position = {i % 20 * 3 - 21.5, 0, i / 20 * 4 - 21.5};
+                body.persistent = true;
+                out.push_back(std::move(body));
+            }
+            for (int i = 0; i < 700; ++i)
+                out.push_back(SpawnItem{{i % 35 * 1.7 - 21.2, 0, i / 35 * 3 - 20.2}, {}, {1, 64}, 32767, -32768});
             return out;
         };
     } else if (name == "spread60") {
