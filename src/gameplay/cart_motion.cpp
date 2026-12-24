@@ -106,7 +106,8 @@ Vec3 traction(const Entity& e, Vec3 v, contracts::FurnaceCart* motor, double cap
         if (force * force > 1.e-7) {
             if (speed(v) * speed(v) > .001) {
                 const auto dot = motor->push_x * v.x + motor->push_z * v.z;
-                const auto push = scale(v, dot == 0. ? 0. : std::copysign(force, dot) / speed(v));
+                const auto h = speed(v);
+                const auto push = scale({v.x / h, 0., v.z / h}, dot == 0. ? 0. : std::copysign(force, dot));
                 motor->push_x = push.x;
                 motor->push_y = 0.;
                 motor->push_z = push.z;
@@ -126,7 +127,7 @@ Vec3 traction(const Entity& e, Vec3 v, contracts::FurnaceCart* motor, double cap
         if (wet) v = scale(v, .95f);
     }
     const double h = speed(v);
-    return h > cap ? scale(v, cap / h) : v;
+    return h > cap ? scale({v.x / h, v.y / h, v.z / h}, cap) : v;
 }
 
 struct Dynamics {
@@ -269,7 +270,8 @@ void roll(RuleContext& ctx, Entity& e, Vec3& p, Vec3& v, contracts::FurnaceCart*
         if (run < 1.e-7) break;
         // The direction first, then the speed over the length that direction
         // came out with, and the step along it (exact in 157 of 157 steps on
-        // slopes, 247 in curves and 4750 on level track; the speed in all but 9).
+        // slopes, 247 in curves and 4750 on level track, the speed in all but 9;
+        // steps into another cell to the last bit).
         const Vec3 toward{d.x / distance, d.y / distance, d.z / distance};
         v = scale(toward, current / speed(toward));
         const double factor = incline ? diagonal : 1.;
@@ -277,6 +279,8 @@ void roll(RuleContext& ctx, Entity& e, Vec3& p, Vec3& v, contracts::FurnaceCart*
         Vec3 moved{};
         if (incline) {
             slope_step(ctx, e, track.support(), p, move, moved);
+            // It can come to stand on another cart below it (cart_trains).
+            e.on_ground = move.y < 0. && std::abs(moved.y - move.y) > lip;
         } else {
             auto unused = v;
             move_entity(ctx, p, unused, move, double(.98f), double(.7f), &e, &moved);
@@ -302,8 +306,9 @@ void roll(RuleContext& ctx, Entity& e, Vec3& p, Vec3& v, contracts::FurnaceCart*
         }
         face(car, moved);
         sample(path, car, p, v, std::min(length(moved), forces.cap));
-        // What stops it does not lengthen the rest of its way.
-        left -= length(move) / factor;
+        // What stops it does not lengthen the rest of its way, of which a
+        // slope takes a little more than its line is long.
+        left = left * factor * speed(toward) - (distance <= left * factor ? run : speed(move));
     } while (left > lip);
     if (!path.empty()) ctx.cart_path(e.id, std::move(path));
 }
