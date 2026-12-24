@@ -61,10 +61,22 @@ struct BlockEffects {
 // block, the schedule or a player started them. The official servers limit
 // every start by itself (maxCommandChainLength), which bounds no tick.
 struct FunctionBudget {
-    static constexpr std::size_t visits_per_step = 64, bytes_per_step = 1024;
-    std::size_t steps{65536}; // lines, with a share for selectors and storage reads
+    static constexpr std::size_t visits_per_step = 64, bytes_per_step = 1024, allowance = 65536;
+    std::size_t steps{allowance}; // lines, with a share for selectors and storage reads
+    // The call that takes the last step still has the lines of one official
+    // call, so that a function which schedules itself again gets there.
+    std::size_t rest{allowance};
+    // No other call may start.
     [[nodiscard]] bool empty() const noexcept { return !steps; }
-    void take(std::size_t n) noexcept { steps -= n < steps ? n : steps; }
+    // The running call must stop.
+    [[nodiscard]] bool spent() const noexcept { return !left(); }
+    [[nodiscard]] std::size_t left() const noexcept { return steps + rest; }
+    void take(std::size_t n) noexcept {
+        const auto now = n < steps ? n : steps;
+        steps -= now;
+        n -= now;
+        rest -= n < rest ? n : rest;
+    }
 };
 
 // Synchronous, borrowed for one block command. Reads and effects take

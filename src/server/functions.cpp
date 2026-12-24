@@ -5617,7 +5617,7 @@ std::expected<CommandReport, std::string> Functions::run(const Start& start, con
     const auto chain = gameplay::game_rule_value(bundle, source.rules, "maxCommandChainLength");
     const auto limit = gameplay::game_rule_value(bundle, source.rules, "commandModificationBlockLimit");
     Plan plan{source, queue, index.programs, index.ids, index.models, limit, source.day_time,
-              std::min({max_steps, static_cast<std::size_t>(std::max(1, chain)), source.work ? source.work->steps + 1 : max_steps})};
+              std::min({max_steps, static_cast<std::size_t>(std::max(1, chain)), source.work ? source.work->left() + 1 : max_steps})};
     plan.root = root;
     plan.called = called;
     Invocation invocation;

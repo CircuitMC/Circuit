@@ -405,7 +405,7 @@ struct Script {
     std::optional<Exit> run(const Lines& body, const CallFrame* start) {
         for (const auto& line : body) {
             if (!steps) break;
-            if (cut = source.work.empty(); cut) break;
+            if (cut = source.work.spent(); cut) break;
             --steps;
             source.work.take(1);
             const auto words = command_words(line);
@@ -482,8 +482,9 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     auto& script = from.script ? *from.script : fresh;
     // Functions of this tick have done all they may. Whoever started this one
     // reads it; for the schedule, operators do from time to time.
-    const auto exhausted = [&](std::int32_t successes) {
-        const auto message = Tag::string("Too many function commands in this tick. The rest did not run.");
+    const auto exhausted = [&](std::int32_t successes, bool started = true) {
+        const auto message = Tag::string(started ? "Too many function commands in this tick. The rest did not run." :
+                                                   "Too many function commands in this tick. This function did not run.");
         if (source.server) {
             if (world.now() % 100 == 0 && rule("sendCommandFeedback"))
                 (void)source.effects.send({.broadcast = true, .operators = true, .packet = wire().system_chat(message)});
@@ -494,7 +495,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         return finish(successes);
     };
     const bool metered = from.script || command.contains("function");
-    if (metered && !from.script && source.work.empty()) return exhausted(0);
+    if (metered && !from.script && source.work.empty()) return exhausted(0, false);
     ScheduledReads engine(world);
     CommandQueue queue;
     const Roster roster(world);
@@ -583,6 +584,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         return view::player_data_source(*inv, inv->avatar->held, true, field, tables, wire());
     };
     caller.read_entity = [&](const gameplay::Entity& actor, std::string_view field) -> Field {
+        if (metered) source.work.take(1); // the whole saved form is written for it
         const auto* mapping = evidence::ContentMapping::for_game_version(world.bundle().schema.content_release);
         if (!mapping) return {};
         if (!codecs.palette) codecs.palette.emplace(tables, *mapping);
@@ -635,7 +637,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     auto planned = data.functions.execute(command, caller, queue);
     if (!planned) {
         using namespace view::command_feedback;
-        if (metered && source.work.empty()) {
+        if (metered && source.work.spent()) {
             script.cut = true;
             if (!from.script) return exhausted(0);
         }
