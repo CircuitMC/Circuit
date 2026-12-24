@@ -100,7 +100,7 @@ void afflict(RuleContext& ctx, EntityId id) {
     static const auto wither = effects::id("wither").value();
     LivingState list;
     list.effects = e->animal_effects();
-    if (living::give(list, wither, {0, 200})) (void)e->set_animal_effects(std::move(list.effects));
+    if (living::give(list, wither, {0, 200})) (void)e->set_splash_effects(std::move(list.effects));
 }
 
 void strike(RuleContext& ctx, Entity& source, const Entity& prey, float base) {

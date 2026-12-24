@@ -90,7 +90,7 @@ constexpr std::array paces{Pace{zombie, false, 20}, Pace{spider, false, 20}, Pac
                            Pace{piglin, false, 21}, Pace{piglin_brute, false, 21}, Pace{ravager, false, 29}};
 
 void grow_young(Entity& e) {
-    std::get<NetherData>(e.mob().edit_equipped().profile.data).baby = true;
+    e.mob().edit_equipped().profile.age = -24000;
 }
 
 CIRCUIT_TEST("two hits on a player who stands still are as far apart as on both official servers") {
@@ -238,6 +238,11 @@ CIRCUIT_TEST("each undead attacks the creatures it attacked on both official ser
 CIRCUIT_TEST("an archer and a drowned with a trident attack a creature from a distance") {
     for (const auto game : games) for (const auto kind : {skeleton, stray, bogged, drowned}) {
         Scene scene(game);
+        // Strays and bogged shoot the arrows of the data pack.
+        auto data = std::make_shared<GameData>();
+        data->stray_arrow = data->bogged_arrow = {items::arrow, 1, 0,
+            ComponentPatch::make(scene.bundle.protocol, {{0, {std::byte{10}, std::byte{0}}}}, {}, {})};
+        scene.options.data = data;
         auto state = scene.step();
         auto& archer = put(state, kind, {feet.x - 4., feet.y, feet.z});
         hold(archer, kind == drowned ? items::trident : items::bow);
@@ -314,6 +319,10 @@ CIRCUIT_TEST("the other monsters turn on whatever hurt them, except on those the
         if (pair.hunter == pillager) actor.mob().edit_equipped().profile.gear[0] = {items::crossbow, 1};
         if (pair.hunter == piglin || pair.hunter == hoglin)
             std::get<NetherData>(actor.mob().edit_equipped().profile.data).immune = true;
+        if (pair.hunter == slime) {
+            actor.mob().slime.size = 2;
+            actor.mob().health = 4.f;
+        }
         const auto hunter = actor.id;
         const auto culprit = neighbor(state, pair.other, false, {feet.x + 4., feet.y, feet.z}).id;
         scene.open(state);
@@ -426,7 +435,8 @@ CIRCUIT_TEST("a thrown snowball is answered like a blow") {
         const auto thrower = put(state, snow_golem, feet).id;
         scene.open(state);
         bool turned{};
-        for (int i = 0; i < 80 && !turned; ++i) {
+        // Some balls fly past a target as small as an endermite.
+        for (int i = 0; i < 300 && !turned; ++i) {
             state = scene.step();
             turned = activity(body(state, target)).victim == body(state, thrower).uuid;
         }
@@ -551,6 +561,8 @@ CIRCUIT_TEST("with universalAnger a creature whose enemy dies turns on another p
         // Whether the anger ends without this rule is up to the other one.
         if (!universal && forgiving) continue;
         for (const auto kind : {zombified_piglin, wolf, bee, iron_golem, polar_bear, enderman}) {
+            // A bear forgets a dead player already, whatever forgiveDeadPlayers says.
+            if (!universal && kind == polar_bear) continue;
             Scene scene(game);
             scene.step({SetGameRule{"universalAnger", universal}, SetGameRule{"forgiveDeadPlayers", forgiving},
                         PlayerPresence{other, {feet.x, feet.y, feet.z + 6.}}, PlayerMode{other, 0}});

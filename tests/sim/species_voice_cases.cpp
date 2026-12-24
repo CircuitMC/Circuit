@@ -101,10 +101,11 @@ CIRCUIT_TEST("each kind makes its own sound with the recorded pause, volume and 
             for (std::size_t i = 0; i < found->second.size(); ++i) {
                 const auto& [tick, cue] = found->second[i];
                 const auto& sound = mob_voice::sounds[std::to_underlying(cue.voice)];
-                // A wolf without an owner also pants.
-                require(sound.name == kind->sound || (kind->kind == wolf && sound.name == "wolf.pant"),
+                // A wolf without an owner also pants, a fox at night also screeches.
+                require(sound.name == kind->sound || (kind->kind == wolf && sound.name == "wolf.pant") ||
+                        (kind->kind == fox && sound.name == "fox.screech"),
                         std::format("{} says {}", name, sound.name));
-                require(sound.volume == kind->volume && sound.hostile == kind->hostile && cue.pitch >= .8f && cue.pitch <= 1.2f,
+                require(sound.volume == (sound.name == "fox.screech" ? 2.f : kind->volume) && sound.hostile == kind->hostile && cue.pitch >= .8f && cue.pitch <= 1.2f,
                         std::format("volume, category and pitch of {}", name));
                 if (i) require(tick - found->second[i - 1].tick >= kind->pause + 2,
                                std::format("{} is quiet for {} ticks", name, kind->pause));
