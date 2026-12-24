@@ -390,7 +390,7 @@ bool live(const RuleContext& ctx) { return ctx.bundle().rules->id == contracts::
 
 // The arm of a retracting base: its head comes back into the base's cell
 // from the next one (arms_draw_back, push_head, carry_honey).
-std::optional<Move> arm_of(RuleContext& ctx, BlockPos pos, const Move& move) {
+std::optional<Move> arm_of(RuleContext& ctx, const Move& move) {
     if (move.moves || !is_piston(move.carried.type()) || !live(ctx)) return std::nullopt;
     // Of the base it carries, also where that was swapped in the meantime and
     // faces another way than the arm moves: sand lands on it, and it passes
@@ -525,7 +525,7 @@ void push_entities(RuleContext& ctx, BlockPos pos) {
     if (!move->moves) {
         // A retracting base moves what its arm meets, then pushes out what
         // its own cell holds.
-        move = arm_of(ctx, pos, *move);
+        move = arm_of(ctx, *move);
         if (!move) return;
     }
     const auto boxes = boxes_at(ctx, pos, *move);
@@ -593,7 +593,7 @@ void carry_stuck(RuleContext& ctx, BlockPos pos) {
 bool moves_along(RuleContext& ctx, BlockPos mover, BlockPos other) {
     if (mover == other) return true;
     const auto by = move_of(ctx, mover), it = move_of(ctx, other);
-    return by && it && it->progress < 1.0 && by->dir == it->dir && (it->moves || arm_of(ctx, other, *it));
+    return by && it && it->progress < 1.0 && by->dir == it->dir && (it->moves || arm_of(ctx, *it));
 }
 
 std::span<const registry::Box> boxes_struck(RuleContext& ctx, BlockPos pos, BlockState s, std::vector<registry::Box>& room) {
@@ -609,7 +609,7 @@ std::vector<registry::Box> moving_block_boxes(RuleContext& ctx, BlockPos pos, bo
         for (const auto& b : boxes_at(ctx, pos, part))
             out.push_back({b.min_x - pos.x, b.min_y - pos.y, b.min_z - pos.z, b.max_x - pos.x, b.max_y - pos.y, b.max_z - pos.z});
     };
-    if (const auto arm = arm_of(ctx, pos, *move)) {
+    if (const auto arm = arm_of(ctx, *move)) {
         auto base = *move;
         base.carried = base.carried.with_flag(true);
         add(base);

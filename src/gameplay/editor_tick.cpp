@@ -220,7 +220,7 @@ std::optional<Template> collect(RuleContext& ctx, BlockPos low, BlockPos size, b
             if (fresh) palette.push_back(state.raw());
             Template::Cell c{static_cast<std::uint16_t>(at.x), static_cast<std::uint16_t>(at.y), static_cast<std::uint16_t>(at.z), it->second, 0};
             if (g == 2 && host) {
-                static const BlockEntity plain{BlockType::other};
+                static const BlockEntity plain{.kind = BlockType::other, .slots = {}};
                 const auto* live = ctx.peek_block_entity({low.x + at.x, low.y + at.y, low.z + at.z});
                 auto blob = host->save(state, live ? *live : plain);
                 if (!blob.empty()) {
