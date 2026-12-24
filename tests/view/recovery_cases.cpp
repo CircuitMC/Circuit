@@ -484,6 +484,41 @@ CIRCUIT_TEST("a frozen world shows the state after a receipt that cannot be chec
     }
 }
 
+CIRCUIT_TEST("a sign written in a frozen world is shown after its receipt was refused") {
+    constexpr BlockPos base{0, 0, 2}, at{0, 1, 2};
+    for (auto version : releases) {
+        int reports{};
+        Scene h(version, 0, [&](std::string_view) { ++reports; });
+        h.tick({h.cell(base, "stone"), SetPlayerSlot{player, hotbar_first, {items::oak_sign, 1}}});
+        h.input(h.play("use_item_on").varint(0).position({base.x, base.y, base.z}).varint(1)
+                    .f32(.5f).f32(1).f32(.5f).boolean(false).boolean(false).varint(1).take());
+        h.tick();
+        const auto placed = h.engine->block_entity(level, at);
+        require(placed && *placed && (*placed)->sign, "a sign");
+        h.drain();
+        Frozen world(h);
+        h.input(h.play("sign_update").position({at.x, at.y, at.z}).boolean(true).string("spoken", 384)
+                    .string("", 384).string("", 384).string("", 384).take());
+        h.sessions.process(h.network, h.out, *world.still);
+        const auto commands = h.queue.drain();
+        auto receipt = h.engine->apply_command_prefix(commands);
+        require(receipt.signs.size() == 1 && std::ranges::count(receipt.events, TraceKind::sign_text, &TraceRecord::kind) == 1,
+                "the sign is written");
+        ++receipt.first_root;
+        h.sessions.commit_prefix(commands, receipt);
+        h.sessions.publish(*world.still, h.out);
+        h.out.flush();
+        const auto tiles = h.selected({h.packet("block_entity_data")});
+        const auto holds = [](const Bytes& frame, std::string_view text) {
+            return !std::ranges::search(frame, text, {}, [](std::byte b) { return std::to_integer<char>(b); }).empty();
+        };
+        require(reports == 1 && tiles.size() == 1 && holds(tiles.front(), "spoken"),
+                std::format("the text of the refused receipt: {} reports, {} tiles", reports, tiles.size()));
+        world.thaw();
+        for (int i = 0; i < 25; ++i) h.tick();
+    }
+}
+
 // Leaves something out of a receipt or changes one of its records.
 template <class Pick> std::string damage(runtime::CommandPrefix& receipt, Pick pick) {
     const std::vector<std::pair<const char*, std::function<void()>>> parts{

@@ -1164,8 +1164,14 @@ void Sessions::publish_messages(const runtime::BlockEffects& commands, net::Outb
 void Sessions::prefix_shown() {
     prefix_->pending = false;
     prefix_->notices.clear();
+    prefix_->verdicts.clear();
     prefix_->snapshot.changed.clear();
     prefix_->updates.clear();
+}
+
+// What the clients of a group wait for, when its notices did not end it.
+void Sessions::settle_prefix() {
+    for (const auto& verdict : prefix_->verdicts) settle(verdict);
 }
 
 void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
@@ -1175,16 +1181,22 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
     bundles_ = &bundles;
     const auto done = std::unique_ptr<recovery::Bundles*, void (*)(recovery::Bundles**)>(
         &bundles_, [](recovery::Bundles** current) { *current = nullptr; });
+    const bool standing = published_ == engine.time();
     try {
         present(recovery::Reads(engine), bundles, observe);
     } catch (const recovery::EngineFailure& failure) {
         std::rethrow_exception(failure.cause);
     } catch (const std::exception& fault) {
-        // Only the group that was shown last can fail while the world stands
-        // still. The next publication shows the state after it.
-        if (published_ != engine.time() || !ticking_.frozen || !prefix_ || !recover(fault, "a frozen publication")) throw;
+        // The world stands still. The next publication shows the state after
+        // the group of commands that failed here, if there was one.
+        if (!standing || !recover(fault, "a frozen publication")) throw;
         for (const auto& [id, _] : clients_) stale(id);
-        prefix_shown();
+        if (prefix_) {
+            // The changes of this group may have been taken but not sent.
+            stale_blocks(engine);
+            settle_prefix();
+            prefix_shown();
+        }
         end_turn();
     }
 }
@@ -1328,6 +1340,7 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (prefix_ && prefix_->pending) {
                 std::size_t staged{};
                 std::vector<EntityView::BirthUpdate> items;
+                bool lost = false;
                 for (const auto& notice : prefix_->notices) try {
                     if (const auto* animal = std::get_if<AnimalNotice>(&notice)) {
                         if (animal->dyer) dye_sound({level, animal->target}, *animal->dyer, out, staged);
@@ -1410,7 +1423,9 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
                 } catch (const std::exception& e) {
                     if (!recover(e, "a frozen action")) throw;
                     for (const auto& [id, _] : clients_) stale(id);
+                    lost = true;
                 }
+                if (lost) settle_prefix();
                 view_.finish_births(items, out);
                 frozen_vitals(out);
             }

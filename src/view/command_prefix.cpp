@@ -1653,6 +1653,14 @@ Sessions::PrefixImages Sessions::bare_prefix(const runtime::CommandPrefix& recei
             const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(e.b));
             if (state && *state != gameplay::BlockState::unloaded_sentinel())
                 images.blocks.insert_or_assign({e.dimension, e.pos}, runtime::ChangeFeed::Block{e.dimension, e.pos, *state});
+        } else if (e.kind == TraceKind::sign_text || e.kind == TraceKind::brush_update ||
+                   e.kind == TraceKind::trial_update || e.kind == TraceKind::campfire_slot) {
+            // The block stays and its client data changes. The upper half of
+            // the record of a sign names the side.
+            const auto raw = e.kind == TraceKind::campfire_slot ? e.c : e.a;
+            const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(raw));
+            if (state && *state != gameplay::BlockState::unloaded_sentinel())
+                images.blocks.try_emplace({e.dimension, e.pos}, runtime::ChangeFeed::Block{e.dimension, e.pos, *state});
         }
     }
     return images;
@@ -1667,6 +1675,8 @@ void Sessions::store_prefix(std::span<const Command> admitted, const runtime::Co
     prefix_->last = receipt.events.back();
     prefix_->pending = true;
     prefix_->notices = std::move(images.notices);
+    for (const auto& event : receipt.events)
+        if (event.kind == TraceKind::command_applied || event.kind == TraceKind::command_rejected) prefix_->verdicts.push_back(event);
     prefix_->snapshot.spawned.merge(images.spawned);
     prefix_->spin_roots.merge(images.spin_roots);
     prefix_->fish_roots.merge(images.fish_roots);

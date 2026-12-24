@@ -74,24 +74,69 @@ CIRCUIT_TEST("blocks hurt every kind of entity") {
 
 CIRCUIT_TEST("creatures turn into others, silent, riding and named") {
     sweep(1, [](Matrix& m) {
-        const std::vector<std::pair<std::string, std::string>> changes{
-            {"piglin", "TimeInOverworld:299"}, {"piglin_brute", "TimeInOverworld:299"}, {"hoglin", "TimeInOverworld:299"},
-            {"zombie", "DrownedConversionTime:2"}, {"husk", "DrownedConversionTime:2"}, {"skeleton", "StrayConversionTime:2"},
-            {"zombie_villager", "ConversionTime:2"}, {"pig", ""}, {"villager", ""}, {"mooshroom", ""}, {"creeper", ""}};
-        for (const auto& [kind, change] : changes) for (const std::string extra : {"", "Silent:1b", "CustomName:\"A\""})
-            for (const std::string mount : {"", "oak_boat", "minecart", "camel"}) {
+        struct Change {
+            std::string kind, tag;
+            EntityKind into;
+        };
+        // The timers leave enough turns to mount first. The last three keep
+        // their kind in the lightning.
+        const std::vector<Change> changes{
+            {"piglin", "TimeInOverworld:270", EntityKind::zombified_piglin}, {"piglin_brute", "TimeInOverworld:270", EntityKind::zombified_piglin},
+            {"hoglin", "TimeInOverworld:270", EntityKind::zoglin}, {"zombie", "", EntityKind::drowned}, {"husk", "", EntityKind::zombie},
+            {"skeleton", "", EntityKind::stray}, {"zombie_villager", "ConversionTime:30", EntityKind::villager},
+            {"pig", "", EntityKind::zombified_piglin}, {"villager", "", EntityKind::villager}, {"mooshroom", "", EntityKind::mooshroom},
+            {"creeper", "", EntityKind::creeper}};
+        const std::vector<std::string> extras{"", "Silent:1b", "CustomName:\"A\""};
+        std::size_t turn = m.version == releases[0] ? 0 : 1;
+        for (const auto& [kind, change, into] : changes) for (std::size_t i = 0; i < (full() ? extras.size() : 1); ++i)
+            for (const std::string mount : {"", "oak_boat", "bamboo_raft", "minecart"}) {
+                const auto& extra = extras[turn++ % extras.size()];
+                // The rules seat nothing in a boat that is wider than it.
+                if (kind == "hoglin" && mount != "" && mount != "minecart") continue;
                 const auto what = std::format("{} {{{}}} {} on {}", kind, change, extra, mount);
+                const auto expect = [&](bool ok, std::string_view text) {
+                    if (!ok) m.failures[std::format("{}: {}", m.version, text)].insert(what);
+                };
                 const auto tag = change + (change.empty() || extra.empty() ? "" : ",") + extra;
-                std::vector<std::string> first{ground, std::format("summon {} 5.5 0 5.5 {{{}}}", kind, tag)};
-                if (kind == "zombie" || kind == "husk") first.push_back("fill 4 0 4 6 2 6 water");
-                if (kind == "skeleton") first.push_back("fill 5 0 5 5 1 5 powder_snow");
-                if (!mount.empty()) first.push_back(birth(mount));
-                const auto n = m.run(what, first, 0);
-                if (full() && n && *n != static_cast<int>(first.size())) std::cout << m.version << " refused a part of " << what << '\n';
-                if (!mount.empty()) m.run(what, {std::format("ride @e[type={},limit=1] mount @e[type={},limit=1]", kind, mount)}, 0);
-                if (change.empty()) m.run(what, {"summon lightning_bolt 5.5 0 5.5"}, 0);
-                m.run(what, {"say wait"}, 12);
-                m.run(what, {clean, clear}, 0);
+                // Not every creature takes every tag yet.
+                const auto plain = std::format("summon {} 5.5 0 5.5", kind);
+                m.run(what, {ground}, 0);
+                if (!m.run(what, {tag.empty() ? plain : std::format("{} {{{}}}", plain, tag)}, 0).value_or(0)) {
+                    if (full()) std::cout << m.version << " refused the tag of " << what << '\n';
+                    expect(change.empty() && m.run(what, {plain}, 0).value_or(0) == 1, "no creature");
+                }
+                std::vector<std::string> rest;
+                if (kind == "zombie" || kind == "husk") rest.push_back("fill 4 0 4 6 2 6 water");
+                if (kind == "skeleton") rest.push_back("fill 5 0 5 5 1 5 powder_snow");
+                if (!mount.empty()) {
+                    rest.push_back(birth(mount));
+                    rest.push_back(std::format("ride @e[type={},limit=1] mount @e[type={},limit=1]", kind, mount));
+                }
+                m.run(what, rest, 0);
+                const auto seated = [&] {
+                    for (const auto& boat : m.h->bodies(mount == "minecart" ? EntityKind::minecart : EntityKind::boat))
+                        for (const auto& seat : boat.vehicle_ride().read().seats) if (seat.creature.value) return true;
+                    return false;
+                };
+                // A creature can board by itself before the command.
+                expect(mount.empty() || seated(), "nobody mounts");
+                // No command sets the clocks of these.
+                m.h->rewrite([&](WorldDump& state) {
+                    for (auto& l : state.levels) for (auto& e : l.entities) {
+                        if (e.kind == EntityKind::zombie || e.kind == EntityKind::husk) {
+                            e.zombie().in_water_time = 600;
+                            e.zombie().conversion_time = 2;
+                        } else if (e.kind == EntityKind::skeleton) {
+                            e.skeleton().in_snow_time = 140;
+                            e.skeleton().conversion_time = 2;
+                        }
+                    }
+                });
+                if (change.empty() && kind != "zombie" && kind != "husk" && kind != "skeleton")
+                    m.run(what, {"summon lightning_bolt 5.5 0 5.5"}, 0);
+                m.run(what, {"say wait"}, change.empty() ? 4 : 32);
+                expect(!m.h->bodies(into).empty(), "nothing turns");
+                m.run(what, {clean, clear}, 24); // until the dead are gone
             }
     });
 }
@@ -103,13 +148,13 @@ CIRCUIT_TEST("a pig in a vehicle that lightning turns and a breeze hit by a wind
             m.run(vehicle, {std::format("ride @e[type=pig,limit=1] mount @e[type={},limit=1]", vehicle)}, 0);
             m.run(vehicle, {"summon lightning_bolt 5.5 0 5.5"}, 4);
             require(!m.h->bodies(EntityKind::zombified_piglin).empty(), "the pig turns in " + vehicle);
-            m.run(vehicle, {clean, clear}, 0);
+            m.run(vehicle, {clean, clear}, 24);
         }
         for (const std::string shot : {"wind_charge", "breeze_wind_charge"}) {
             m.run(shot, {ground, "summon breeze 5.5 0 5.5 {NoAI:1b}", "summon " + shot + " 5.5 5 5.5 {Motion:[0.0,-1.0,0.0]}"}, 12);
             const auto hurt = m.h->bodies(EntityKind::breeze);
             require(hurt.size() == 1 && (shot != "wind_charge" || hurt.front().mob().health < 30), "the breeze is hurt by a " + shot);
-            m.run(shot, {clean}, 0);
+            m.run(shot, {clean}, 24);
         }
     });
 }
