@@ -61,10 +61,14 @@ inline bool jars_required() { return detail::enabled("CIRCUIT_REQUIRE_JARS"); }
 inline const char* official_jar(const char* variable) {
     if (const char* jar = std::getenv(variable); jar && *jar) return jar;
     if (jars_required())
-        throw std::runtime_error(std::format("{} is not set, and CIRCUIT_REQUIRE_JARS requires the official server jars", variable));
+        throw std::runtime_error(std::format("{} is not set, and CIRCUIT_REQUIRE_JARS requires the official server jars and reports", variable));
     detail::jar_missing().store(true);
     return nullptr;
 }
+
+// The same for the reports directory of an official data generator
+// (CIRCUIT_BIOME_REPORTS_1_21_8, CIRCUIT_BIOME_REPORTS_1_21_4).
+inline const char* official_reports(const char* variable) { return official_jar(variable); }
 
 // Registers a case before main() runs; see CIRCUIT_TEST.
 struct Registration {

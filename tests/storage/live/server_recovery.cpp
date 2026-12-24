@@ -1490,14 +1490,11 @@ CIRCUIT_TEST("built-in pack selection and deferred startup cannot publish an unv
             fs.read_file(c.world / "manifest").value() == initial, "a new or different selection cannot replace an existing world");
 }
 
-CIRCUIT_TEST("compact natural worlds bind one built-in experiment before regenerating the first column") {
-    for (bool recent : {false, true}) {
-        const auto* reports = std::getenv(recent ? "CIRCUIT_BIOME_REPORTS_1_21_8" : "CIRCUIT_BIOME_REPORTS_1_21_4");
+void natural_experiments(bool recent) {
+    {
+        const auto* reports = official_reports(recent ? "CIRCUIT_BIOME_REPORTS_1_21_8" : "CIRCUIT_BIOME_REPORTS_1_21_4");
         const auto* jar = official_jar(recent ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
-        if (!reports || !*reports || !jar) {
-            std::cerr << "Natural experiment recovery requires official biome reports and jar\n";
-            continue;
-        }
+        if (!reports || !jar) return;
         for (const std::string name : {"minecart_improvements", "redstone_experiments", "trade_rebalance"}) {
             Temp temp;
             auto c = app::parse_config(std::string("entity-namespace=") + ns +
@@ -1543,6 +1540,12 @@ CIRCUIT_TEST("compact natural worlds bind one built-in experiment before regener
                     "level features and noise preset must agree on reimport");
         }
     }
+}
+CIRCUIT_TEST("compact natural worlds of 1.21.4 bind one built-in experiment before regenerating the first column") {
+    natural_experiments(false);
+}
+CIRCUIT_TEST("compact natural worlds of 1.21.8 bind one built-in experiment before regenerating the first column") {
+    natural_experiments(true);
 }
 
 CIRCUIT_TEST("built-in packs persist the generator, stack and release across replay, fallback and Anvil conversion") {
