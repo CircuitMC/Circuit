@@ -244,4 +244,33 @@ CIRCUIT_TEST("a spawner minecart and a trial spawner raise farm animals in the N
         }
     }
 }
+
+CIRCUIT_TEST("a hook in a player waits while the player stands in a column that is not loaded") {
+    constexpr PlayerKey angler{17, 20}, target{94, 24};
+    constexpr Vec3 feet{5.5, 64, 2.5}, far{4000.5, 64, 6.5};
+    for (auto game : games) {
+        Host h(game, DimensionId::overworld);
+        constexpr PlayerFishing cast{angler, 36, 0, 0, 15};
+        h.step({ticket(2, {}, 1), place({5, 63, 2}, blocks::stone()), place({5, 63, 6}, blocks::stone()),
+                PlayerPresence{angler, feet}, PlayerMode{angler, 0}, SetPlayerSlot{angler, 36, {items::fishing_rod, 1}},
+                PlayerPresence{target, {5.5, 64, 6.5}}, PlayerMode{target, 0}});
+        auto state = h.step({cast});
+        const auto line = [&]() -> const Entity* { return born(state, DimensionId::overworld, EntityKind::fishing_bobber); };
+        for (int i = 0; i < 8 && line() && line()->fishing().state != FishingState::hooked; ++i) state = h.step();
+        require(line() && line()->fishing().target_player == target && line()->fishing().state == FishingState::hooked,
+                "the hook sits in the player");
+        const auto held = line()->position;
+        state = h.step({PlayerTransport{target, PlayerTransport::Mode::teleport, far}});
+        for (int i = 0; i < 3; ++i) {
+            require(line() && line()->position == held && line()->fishing().target_player == target, "the hook waits");
+            h.save(state);
+            state = h.step();
+        }
+        // The column arrives. The hook joins its target, which is now out
+        // of reach of the rod.
+        state = h.step({ticket(3, chunk_of(block_of(far)), 1)});
+        for (int i = 0; i < 4; ++i) state = h.step();
+        require(!line(), "the line breaks over the distance");
+    }
+}
 } // namespace
