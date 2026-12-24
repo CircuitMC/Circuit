@@ -76,6 +76,9 @@ public:
     // after prepare_tick. This consumes at most one complete group.
     [[nodiscard]] std::optional<AppliedCommands> apply_teleports(std::uint64_t next_ticket, bool operator_commands = false);
     void advance();
+    // Set once a call above threw from inside the simulation: the tick, the
+    // unit at fault and the error. The input is in the log already.
+    [[nodiscard]] const std::optional<std::string>& fault() const noexcept { return fault_; }
     // Call once after a live tick. Only the exact scheduled boundary
     // publishes a checkpoint. Earlier column writes are advisory.
     using ForcedSaves = std::array<bool, contracts::dimension_count>;
@@ -103,7 +106,9 @@ private:
     std::expected<gameplay::StructureProgram::Handle, std::string> recover_structures(const storage::Checkpoint&);
     void update_metadata(std::uint64_t next_ticket);
     void restore(storage::Recovery& recovery, bool play);
-    void replay(const storage::Recovery& recovery);
+    void replay(const storage::Recovery& recovery, bool play);
+    std::vector<std::pair<contracts::CommandBody, contracts::DimensionId>> startup_commands(const gameplay::WorldDump& state);
+    template <class Run> auto execute(Run run);
     void select_structures(std::string_view fingerprint);
     runtime::EngineOptions options() const;
     std::optional<storage::FlatColumns> column_template() const;
@@ -157,6 +162,7 @@ private:
         std::string reason;
     };
     std::optional<Rejected> rejected_;
+    std::optional<std::string> fault_;
 };
 
 [[nodiscard]] std::shared_ptr<const server::ServerData> load_world_data(const Config& config);

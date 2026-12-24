@@ -2,6 +2,7 @@
 #include "../src/server/block_interpreter.hpp"
 #include "../src/server/world_generator.hpp"
 #include "world.hpp"
+#include "fault_repair.hpp"
 #include "../src/server/anvil_experiment.hpp"
 #include "../src/server/anvil_density.hpp"
 #include "../src/server/biome_zoom.hpp"
@@ -1082,7 +1083,7 @@ void World::restore(storage::Recovery& recovery, bool play) {
         (fingerprint != "none" || !config_.packs.packs.empty()))
         throw std::runtime_error("flat structures require their original data packs");
     if (play || !recovery.inputs.empty()) select_structures(fingerprint);
-    replay(recovery);
+    replay(recovery, play);
     // A version 4 checkpoint may precede its startup cleanup. A replayed
     // first tick consumes it just as an uninterrupted one does.
     if (lifecycle_ == runtime::ChunkLifecycle::live && engine_->time() != recovery.checkpoint.state.time) typed_ = true;
@@ -1096,18 +1097,52 @@ void World::restore(storage::Recovery& recovery, bool play) {
     commands_ = CommandQueue(command_capacity, admission);
 }
 
+// The commands of the first live tick after a recovery. Connections do not
+// survive it. Durable tickets stay, including those created after the last
+// checkpoint and only present in the log.
+std::vector<std::pair<CommandBody, DimensionId>> World::startup_commands(const gameplay::WorldDump& state) {
+    std::vector<std::pair<CommandBody, DimensionId>> out;
+    const auto enqueue = [&](CommandBody body, DimensionId level = overworld) { out.emplace_back(std::move(body), level); };
+    for (const auto& t : state.tickets)
+        if (!retained_on_startup(t, typed_)) enqueue(RemoveTicket{t.id}, t.dimension);
+    for (const auto& level : state.levels)
+        for (const auto& p : level.presences) enqueue(PlayerPresence{p.player, {}, false, false}, level.dimension);
+    enqueue(LevelsStarted{});
+    // Reapply the dedicated server configuration after recovery. A world
+    // with no explicit override already uses the configured fallback.
+    if (state.default_game_mode && *state.default_game_mode != config_.game_mode)
+        enqueue(SetDefaultGameMode{config_.game_mode});
+    // A world is born hardcore or not. The setting counts for a new one.
+    if (!creating_ && !config_.world.empty()) config_.host_rules.hardcore = state.host_rules.hardcore;
+    if (state.host_rules != config_.host_rules) enqueue(SetHostRules{config_.host_rules});
+    if (!config_.host_rules.hardcore && state.difficulty != config_.difficulty) enqueue(SetDifficulty{config_.difficulty});
+    const bool force_modes = config_.command_blocks && config_.force_game_mode;
+    if (state.command_blocks != config_.command_blocks || state.forced_modes != force_modes)
+        enqueue(SetCommandBlocks{config_.command_blocks, force_modes});
+    const auto home = state.world_spawn ? state.world_spawn->position : spawn_;
+    if (const auto start = start_ticket(bundle_, home, gameplay::game_rule_value(bundle_, state.game_rules, "spawnChunkRadius")))
+        enqueue(*start);
+    return out;
+}
+
 // The live server logs each input before executing it. If the engine throws,
 // the log ends with that input, and replaying it would stop every restart at
 // the same point. Set aside such an input, but only on proof: it is the last
 // record, it fails again in a fresh engine with the same error, and the state
-// before it can still advance. Anything else is reported as it is: a failure
-// in front of later records is a replay divergence, and exhausted memory or
-// an operating system error says nothing about the input.
-void World::replay(const storage::Recovery& recovery) {
+// before it can still advance. A state that cannot advance without input
+// loses the units that the engine names, one by one, until it can. All other
+// failures are reported as they are: one in front of later records is a
+// replay divergence, and exhausted memory or an operating system error says
+// nothing about the world.
+void World::replay(const storage::Recovery& recovery, bool play) {
     const auto start = [&](const gameplay::WorldDump& state) {
         return runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
     };
-    const auto attempt = [](runtime::Engine& engine, const std::vector<Command>& commands) -> std::optional<std::string> {
+    struct Fault {
+        std::string error;
+        runtime::FaultUnit unit;
+    };
+    const auto attempt = [](runtime::Engine& engine, const std::vector<Command>& commands) -> std::optional<Fault> {
         try {
             engine.advance(commands);
             return std::nullopt;
@@ -1116,7 +1151,8 @@ void World::replay(const storage::Recovery& recovery) {
         } catch (const std::system_error&) {
             throw;
         } catch (const std::exception& e) {
-            return e.what();
+            const auto* unit = engine.fault_unit();
+            return Fault{e.what(), unit ? *unit : runtime::FaultUnit{}};
         }
     };
     const auto& inputs = recovery.inputs;
@@ -1125,30 +1161,86 @@ void World::replay(const storage::Recovery& recovery) {
         const auto fault = attempt(*engine_, inputs[i].commands);
         if (!fault) continue;
         const auto tick = inputs[i].tick;
+        const auto& commands = inputs[i].commands;
         if (i + 1 != inputs.size())
             throw std::runtime_error(std::format("replay fails at tick {}, but the log continues to tick {}: {}", tick,
-                                                 inputs.back().tick, *fault));
+                                                 inputs.back().tick, fault->error));
         // A failed engine is unusable. Return to the last good tick.
         engine_ = start(recovery.checkpoint.state);
         for (std::size_t j = 0; j < i; ++j) engine_->advance(inputs[j].commands);
-        auto good = engine_->dump();
-        const auto again = attempt(*start(good), inputs[i].commands);
-        if (again != fault)
-            throw std::runtime_error(std::format("replay of tick {} failed once, but not in the same way again: {}", tick, *fault));
-        if (const auto idle = attempt(*start(good), {}))
-            throw std::runtime_error(std::format("the world cannot advance past tick {} even without input: {}", tick - 1, *idle));
+        const auto good = engine_->dump();
+        const auto again = attempt(*start(good), commands);
+        if (!again || again->error != fault->error)
+            throw std::runtime_error(std::format("replay of tick {} failed once, but not in the same way again: {}", tick, fault->error));
+
+        auto state = good;
+        std::string actions;
+        // Takes out one unit, or explains the refusal. No file has changed.
+        const auto repair = [&](const Fault& cause, std::string_view when) {
+            const auto what = faults::describe(cause.unit, &state, bundle_);
+            const auto refuse = [&](std::string_view why) {
+                throw std::runtime_error(std::format("the world cannot advance past tick {} even {}: {}, in {}. Nothing was removed: {}",
+                                                     state.time, when, cause.error, what, why));
+            };
+            constexpr unsigned most = 16;
+            if (!config_.contain_faults) refuse("on-fault is set to stop");
+            if (std::ranges::count(actions, '\n') >= most) refuse(std::format("{} units have failed already", most));
+            const auto gone = faults::remove(state, cause.unit, bundle_);
+            if (!gone) refuse(gone.error());
+            actions += std::format("FAULT tick {}: {}: {}. Repair: {}.\n", tick, what, cause.error, *gone);
+        };
+        const auto startup = [&](const gameplay::WorldDump& at) {
+            auto admission = commands.empty() ? 0 : commands.back().admission;
+            std::vector<Command> batch;
+            for (auto& [body, level] : startup_commands(at)) batch.push_back({++admission, std::move(body), level});
+            return batch;
+        };
+        // A replayed first tick has done the cleanup of an old checkpoint.
+        const auto cleaned = [&](std::uint64_t time) {
+            if (lifecycle_ == runtime::ChunkLifecycle::live && time != recovery.checkpoint.state.time) typed_ = true;
+        };
+        cleaned(state.time);
+        // An export needs no further tick and shows the last good one.
+        if (play)
+            while (const auto idle = attempt(*start(state), {})) {
+                // The turns of players, spawning and random ticks need the
+                // connections that every restart ends. Without them the
+                // world may advance as it is.
+                std::optional<Fault> cause = idle;
+                if (!faults::stored(cause->unit)) cause = attempt(*start(state), startup(state));
+                if (!cause) break;
+                repair(*cause, "without input");
+            }
+        const bool repaired = !actions.empty();
+        if (repaired) engine_ = start(state);
+
         // Clients may have seen the effect of earlier prefixes of this
         // tick. Close the tick with those alone if they can be executed.
-        std::size_t kept = recovery.last_joined;
-        const std::vector<Command> prefix(inputs[i].commands.begin(), inputs[i].commands.begin() + static_cast<std::ptrdiff_t>(kept));
-        if (kept && attempt(*start(good), prefix)) kept = 0;
-        if (kept) engine_->advance(prefix);
-        rejected_ = Rejected{{std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed, std::move(good), extras_},
+        // After a repair the whole input may run as well.
+        std::size_t kept = 0;
+        for (const auto count : {repaired ? commands.size() : 0, recovery.last_joined}) {
+            const std::vector<Command> part(commands.begin(), commands.begin() + static_cast<std::ptrdiff_t>(count));
+            if ((!count && !(repaired && commands.empty())) || attempt(*start(state), part)) continue;
+            engine_->advance(part);
+            kept = count;
+            break;
+        }
+        // The next live tick runs these commands. If they failed there, each
+        // restart would set aside another input and stop again.
+        if (play && lifecycle_ == runtime::ChunkLifecycle::live) {
+            state = engine_->dump();
+            cleaned(state.time);
+            const auto removed = actions.size();
+            while (const auto cause = attempt(*start(state), startup(state))) repair(*cause, "after a restart");
+            if (actions.size() != removed) engine_ = start(state);
+        }
+        rejected_ = Rejected{{std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed, good, extras_},
                              inputs[i], engine_->time(),
-                             std::format("The simulation cannot execute the last logged input, tick {}: {}\n"
+                             std::format("The simulation cannot execute the last logged input, tick {}: {}, in {}\n{}"
                                          "Withdrawn: {} of its {} commands. The world continues from tick {}.\n",
-                                         tick, *fault, inputs[i].commands.size() - kept, inputs[i].commands.size(), engine_->time())};
-        std::cerr << "world recovery: " << rejected_->reason;
+                                         tick, fault->error, faults::describe(fault->unit, &good, bundle_), actions,
+                                         commands.size() - kept, commands.size(), engine_->time())};
+        std::cerr << actions << "world recovery: " << rejected_->reason;
     }
 }
 
@@ -1177,36 +1269,15 @@ void World::start() {
         lifecycle_ = runtime::ChunkLifecycle::live;
         engine_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
     }
-    auto enqueue = [&](CommandBody body, DimensionId level = overworld) {
-        if (!commands_.admit(std::move(body), level)) throw std::runtime_error("cannot initialize server commands");
-    };
-    // Connections do not survive recovery. Keep durable tickets, including
-    // those created after the last checkpoint and only present in the log.
-    for (const auto& t : state.tickets) {
-        if (!retained_on_startup(t, typed_)) enqueue(RemoveTicket{t.id}, t.dimension);
-        else if (t.id >= ticket_) {
+    for (const auto& t : state.tickets)
+        if (retained_on_startup(t, typed_) && t.id >= ticket_) {
             if (t.id >= INT32_MAX) throw std::overflow_error("ticket numbers exhausted");
             ticket_ = t.id + 1;
         }
-    }
-    for (const auto& level : state.levels)
-        for (const auto& p : level.presences) enqueue(PlayerPresence{p.player, {}, false, false}, level.dimension);
-    enqueue(LevelsStarted{});
-    // Reapply the dedicated server configuration after recovery. A world
-    // with no explicit override already uses the configured fallback.
-    if (state.default_game_mode && *state.default_game_mode != config_.game_mode)
-        enqueue(SetDefaultGameMode{config_.game_mode});
-    // A world is born hardcore or not. The setting counts for a new one.
-    if (!creating_ && !config_.world.empty()) config_.host_rules.hardcore = state.host_rules.hardcore;
-    if (state.host_rules != config_.host_rules) enqueue(SetHostRules{config_.host_rules});
-    if (!config_.host_rules.hardcore && state.difficulty != config_.difficulty) enqueue(SetDifficulty{config_.difficulty});
-    const bool force_modes = config_.command_blocks && config_.force_game_mode;
-    if (state.command_blocks != config_.command_blocks || state.forced_modes != force_modes)
-        enqueue(SetCommandBlocks{config_.command_blocks, force_modes});
+    for (auto& [body, level] : startup_commands(state))
+        if (!commands_.admit(std::move(body), level)) throw std::runtime_error("cannot initialize server commands");
     spawn_chunk_radius_ = gameplay::game_rule_value(bundle_, state.game_rules, "spawnChunkRadius");
-    const auto home = shared_home_ ? shared_home_->position : spawn_;
-    start_column_ = chunk_of(home);
-    if (const auto start = start_ticket(bundle_, home, spawn_chunk_radius_)) enqueue(*start);
+    start_column_ = chunk_of(state.world_spawn ? state.world_spawn->position : spawn_);
     // Only publish after validating every startup command and counter.
     // A second generation on upgrade leaves a live fallback for the first
     // WAL segment written with the new lifecycle.
@@ -1439,6 +1510,19 @@ std::optional<World::AppliedCommands> World::apply_teleports(std::uint64_t next_
     return apply_staged(next_ticket, false);
 }
 
+// Notes what the engine was running when it threw. The exception goes on as
+// it is: this world object is of no further use.
+template <class Run> auto World::execute(Run run) {
+    try {
+        return run();
+    } catch (const std::exception& e) {
+        const auto* unit = engine_->fault_unit();
+        fault_ = std::format("tick {}: {}: {}", engine_->time() + 1,
+                             unit ? faults::describe(*unit, nullptr, bundle_) : "work that is not known", e.what());
+        throw;
+    }
+}
+
 World::AppliedCommands World::apply_staged(std::uint64_t next_ticket, bool frozen) {
 
     if (directory_ && commands_.next_admission() > INT64_MAX) throw std::overflow_error("admission exhausted");
@@ -1460,7 +1544,7 @@ World::AppliedCommands World::apply_staged(std::uint64_t next_ticket, bool froze
         } else if (directory_) require(directory_->append_prefix(input));
     } else if (directory_) require(directory_->append_prefix(input));
 
-    auto receipt = engine_->apply_command_prefix(input.commands);
+    auto receipt = execute([&] { return engine_->apply_command_prefix(input.commands); });
     if (receipt.first_root != committed_ || receipt.target != input.tick)
         throw std::logic_error("command prefix order changed");
     committed_ += input.commands.size();
@@ -1507,7 +1591,7 @@ void World::advance() {
         if (commands_.next_admission() > INT64_MAX) throw std::overflow_error("admission exhausted");
         require(directory_->append(input, has_open_tick() || input.tick % config_.sync == 0));
     }
-    engine_->advance(input.commands);
+    execute([&] { engine_->advance(input.commands); });
     baseline_.reset();
     committed_ = 0;
     deferred_ = false;
