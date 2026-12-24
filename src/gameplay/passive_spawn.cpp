@@ -12,6 +12,8 @@
 #include <circuit/gameplay/rules.hpp>
 #include <algorithm>
 #include <array>
+#include <stdexcept>
+#include <tuple>
 
 namespace circuit::gameplay::animal {
 namespace {
@@ -203,16 +205,45 @@ void place_passive(RuleContext& ctx, SpawnSite site, bool cage, bool baby) {
     if (!cage && site.species != Species::sheep && ctx.bundle().protocol == 772)
         p.variant = climate_variant(ctx.biome_at(contracts::block_of(site.feet)));
     p.activity.yaw = 360.F * ctx.random_float();
-    if (baby) p.timers.age = -24000;
     if (body.kind == EntityKind::chicken) p.timers.egg_lay_time = 6000 + ctx.random_int(6000);
+    if (baby) {
+        // No walking adult profile admits a negative age: the young start
+        // with the state of a birth.
+        AnimalTraits traits;
+        traits.mobile = true;
+        traits.yaw = p.activity.yaw;
+        p.activity.origin = BreedOrigin::born;
+        p.activity.yaw = 0.f;
+        p.timers.age = -24000;
+        if (!body.set_animal_traits(traits)) throw std::logic_error("invalid young animal");
+    }
     const auto id = ctx.spawn_entity(body);
     detail::record_spawn(ctx, id, *ctx.peek_entity(id));
 }
 
 namespace {
-void restart(RuleContext& ctx, BlockPos pos, contracts::PassiveSpawner& cage, EntityId cart) {
+void draw_candidate(RuleContext& ctx, contracts::PassiveSpawner& cage, contracts::cage::Record* plan) {
+    if (!plan || !*plan || (*plan)->potentials.empty()) return;
+    const auto& rows = (*plan)->potentials;
+    std::int64_t total{};
+    for (const auto& row : rows) total += row.weight;
+    auto at = static_cast<std::int64_t>(ctx.random_int(static_cast<std::int32_t>(total)));
+    auto row = rows.begin();
+    while (at >= row->weight) at -= (row++)->weight;
+    if (row->data == (*plan)->current) return;
+    auto next = **plan;
+    next.current = row->data;
+    if (!set_spawner_target(cage, next.current.creature.id)) throw std::logic_error("unknown spawner candidate");
+    *plan = contracts::cage::Record(std::move(next));
+}
+
+void restart(RuleContext& ctx, BlockPos pos, contracts::PassiveSpawner& cage, EntityId cart,
+             contracts::cage::Record* plan = nullptr) {
     const auto span = cage.max_delay - cage.min_delay;
     cage.delay = static_cast<std::int16_t>(cage.min_delay + (span ? ctx.random_int(span) : 0));
+    // Recorded on both official servers (spawnerA): every pulse draws the
+    // creature of the next one by weight.
+    draw_candidate(ctx, cage, plan);
     if (cart.value) {
         ctx.record(TraceKind::cart_spawner_reset, pos, cart.value);
         return;
@@ -232,18 +263,33 @@ double cage_axis(RuleContext& ctx, int cell, int range) {
 }
 } // namespace
 
-static void cycle(RuleContext& ctx, BlockPos pos, contracts::PassiveSpawner& cage, EntityId cart) {
+namespace {
+// Light levels of a candidate replace the ground and light it needs otherwise.
+bool lit_site(RuleContext& ctx, SpawnSite site, std::span<const physics::Aabb> occupied, const contracts::cage::LightRule& rule) {
+    const auto cell = block_of(site.feet);
+    if (!contracts::within_border(site.feet) || !ctx.world().contains_y(cell.y) || !ctx.chunk_generation(chunk_of(cell)) ||
+        !ctx.spawn_light_ready(chunk_of(cell))) return false;
+    const auto box = adult_box(site);
+    return spawning::spawn_space(ctx, box, false) &&
+           std::ranges::none_of(occupied, [&](const auto& other) { return box.intersects(other); }) &&
+           rule.admits(ctx.block_light(cell), ctx.sky_light(cell));
+}
+} // namespace
+
+static void cycle(RuleContext& ctx, BlockPos pos, contracts::PassiveSpawner& cage, EntityId cart,
+                  contracts::cage::Record* plan = nullptr) {
     const Vec3 center{pos.x + .5, pos.y + .5, pos.z + .5};
-    if (cage.delay == -1) restart(ctx, pos, cage, cart);
+    if (cage.delay == -1) restart(ctx, pos, cage, cart, plan);
     if (cage.delay > 0) {
         --cage.delay;
         return;
     }
 
     if (cart.value && !cage.code()) {
-        restart(ctx, pos, cage, cart);
+        restart(ctx, pos, cage, cart, plan);
         return;
     }
+    if (plan && *plan && !(*plan)->drawn()) draw_candidate(ctx, cage, plan);
     const int range = cage.spawn_range;
     const auto zone = physics::box_at({center.x, double(pos.y), center.z}, 1., 1.).inflate(range, range, range);
     // Include loaded bodies straddling the edge, then test their actual
@@ -270,7 +316,7 @@ static void cycle(RuleContext& ctx, BlockPos pos, contracts::PassiveSpawner& cag
                 body->undead_family() ? body->undead().health > 0 :
                 body->has_ground_body() ? body->hostile_mob().health > 0 : body->endermite().health > 0;
             if (alive && ++nearby >= cage.nearby) {
-                restart(ctx, pos, cage, cart);
+                restart(ctx, pos, cage, cart, plan);
                 return;
             }
         }
@@ -283,25 +329,30 @@ static void cycle(RuleContext& ctx, BlockPos pos, contracts::PassiveSpawner& cag
     }
 
     bool placed{};
+    const auto chosen = plan ? *plan : contracts::cage::Record{};
+    const auto* candidate = chosen ? &chosen->current : nullptr;
     for (int i = 0; i < cage.count && nearby < cage.nearby; ++i) {
-        const auto x = cage_axis(ctx, pos.x, range);
-        const double y = pos.y + ctx.random_int(3) - 1;
-        const auto z = cage_axis(ctx, pos.z, range);
+        auto x = cage_axis(ctx, pos.x, range);
+        double y = pos.y + ctx.random_int(3) - 1;
+        auto z = cage_axis(ctx, pos.z, range);
+        if (candidate && candidate->creature.position) std::tie(x, y, z) = std::tie(candidate->creature.position->x,
+            candidate->creature.position->y, candidate->creature.position->z);
         if (cage.extended()) {
-            if (!place_caged_mob(ctx, kind, {x, y, z}, occupied)) continue;
+            if (!place_caged_mob(ctx, kind, {x, y, z}, occupied, candidate)) continue;
         } else {
             const SpawnSite site{cage.species, 0, {x, y, z}};
-            if (!grass_site(ctx, site, occupied)) continue;
+            if (candidate && candidate->light ? !lit_site(ctx, site, occupied, *candidate->light)
+                                              : !grass_site(ctx, site, occupied)) continue;
             if (!ctx.can_spawn_linked(1)) break;
             occupied.push_back(adult_box(site));
-            place_passive(ctx, site, true);
+            place_passive(ctx, site, true, candidate && candidate->creature.baby);
         }
         ctx.record(TraceKind::level_event, pos, 2004);
         ++nearby;
         placed = true;
     }
     // A failed placement at zero retries on the next active tick.
-    if (placed) restart(ctx, pos, cage, cart);
+    if (placed) restart(ctx, pos, cage, cart, plan);
 }
 
 void tick_spawner(RuleContext& ctx, BlockPos pos) {
@@ -310,7 +361,8 @@ void tick_spawner(RuleContext& ctx, BlockPos pos) {
     if (!current || !current->spawner) return;
     const Vec3 center{pos.x + .5, pos.y + .5, pos.z + .5};
     if (!ctx.nearest_player(center, current->spawner->activation_range)) return;
-    cycle(ctx, pos, *ctx.block_entity(pos)->spawner, {});
+    auto* box = ctx.block_entity(pos);
+    cycle(ctx, pos, *box->spawner, {}, &box->plan);
 }
 
 void tick_cart_spawner(RuleContext& ctx, EntityId id) {

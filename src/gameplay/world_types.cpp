@@ -2,6 +2,7 @@
 #include <circuit/gameplay/world_types.hpp>
 #include <set>
 #include <circuit/gameplay/ground_mob.hpp>
+#include <circuit/gameplay/spawner.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/contracts/command_storage.hpp>
 #include "cow_breeding.hpp"
@@ -365,13 +366,32 @@ bool LevelDump::valid_bound_inventories(bool detached, bool borrowed) const {
     return std::ranges::none_of(boxes, [](const auto& entry) { return entry.second; });
 }
 
+bool spawner_supports(const contracts::trial::Spawn& spawn) noexcept {
+    const auto kind = spawner_kind(spawn.id);
+    if (!kind) return false;
+    const Entity body{*kind};
+    const bool animal = animal_species(*kind).has_value();
+    if ((spawn.size && !body.slime_family()) || (spawn.baby && !body.zombie_family() && !animal) ||
+        (!spawn.equipment.empty() && !body.undead_family())) return false;
+    // The walking animals and the endermite have no such switches.
+    return (!animal && *kind != EntityKind::endermite) ||
+           (!spawn.no_ai && !spawn.no_gravity && !spawn.persistent && !spawn.silent);
+}
+
 bool BlockEntity::valid_spawner() const {
-    if (!spawner) return true;
+    if (!spawner) return !plan;
     BlockEntity canonical{};
     canonical.kind = BlockType::other;
     canonical.order = order;
     canonical.spawner = spawner;
-    return spawner->valid() && *this == canonical;
+    canonical.plan = plan;
+    if (!spawner->valid() || *this != canonical) return false;
+    if (!plan) return true;
+    if (!plan->valid()) return false;
+    // Before the first draw the target is that of the first candidate.
+    const auto& target = plan->drawn() ? plan->current.creature : plan->potentials.front().data.creature;
+    return (spawner_kind(*spawner) == spawner_kind(target.id) && spawner_supports(target) &&
+                     std::ranges::all_of(plan->potentials, [](const auto& row) { return spawner_supports(row.data.creature); }));
 }
 
 bool LevelDump::valid_spawners(bool detached, bool borrowed) const {
@@ -1871,6 +1891,11 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(static_cast<std::uint16_t>(cage.delay));
                 h.add(cage.min_delay); h.add(cage.max_delay); h.add(cage.count);
                 h.add(cage.nearby); h.add(cage.activation_range); h.add(cage.spawn_range);
+                if (be.plan) {
+                    const auto bytes = contracts::cage::encode(be.plan);
+                    h.add(0x706c616eULL); h.add(bytes.size());
+                    for (auto byte : bytes) h.add(std::to_integer<std::uint8_t>(byte));
+                }
             }
             for (const auto& s : be.slots) { h.add(contracts::pack_stack(s)); h.add(s.components.hash()); }
         }

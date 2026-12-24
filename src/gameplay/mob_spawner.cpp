@@ -4,6 +4,7 @@
 #include "fish_spawn.hpp"
 #include "internal.hpp"
 #include "monster_habitat.hpp"
+#include "trial_creature.hpp"
 #include "zombie.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/fish.hpp>
@@ -26,6 +27,10 @@ bool fish_site(RuleContext& ctx, EntityKind kind, BlockPos p) {
     return ctx.world().contains_y(p.y - 1) && ctx.world().contains_y(p.y + 1) &&
            detail::holds_water_fluid(ctx.block(p.relative(down))) &&
            detail::holds_water_fluid(ctx.block(p)) && ctx.block(p.relative(up)).is(BlockType::water);
+}
+
+bool lit(RuleContext& ctx, const contracts::cage::LightRule& rule, BlockPos p) {
+    return ctx.spawn_light_ready(contracts::chunk_of(p)) && rule.admits(ctx.block_light(p), ctx.sky_light(p));
 }
 
 bool hostile_site(RuleContext& ctx, EntityKind kind, BlockPos p) {
@@ -65,7 +70,8 @@ bool cat_ground(RuleContext& ctx, BlockPos feet) {
     return block && registry::game_name(*block) == "grass_block" && ctx.light(feet) >= 9;
 }
 
-bool place_caged_mob(RuleContext& ctx, EntityKind kind, Vec3 feet, std::vector<physics::Aabb>& occupied) {
+bool place_caged_mob(RuleContext& ctx, EntityKind kind, Vec3 feet, std::vector<physics::Aabb>& occupied,
+                     const contracts::cage::Candidate* candidate) {
     const auto cell = contracts::block_of(feet);
     if (!contracts::within_border(cell) || !ctx.world().contains_y(cell.y) ||
         !ctx.chunk_generation(contracts::chunk_of(cell))) return false;
@@ -75,13 +81,30 @@ bool place_caged_mob(RuleContext& ctx, EntityKind kind, Vec3 feet, std::vector<p
     const bool guard = kind == EntityKind::iron_golem;
     // Reserve the largest salmon before consuming the variation draw.
     if (kind == EntityKind::salmon) actor.fish().variant = 2;
+    // A creature with data of its own appears with it alone. Only one named
+    // without any gets the random traits of its kind.
+    const auto* own = candidate ? &candidate->creature : nullptr;
+    const bool plain = !own || (!own->position && !own->size && !own->baby && !own->no_ai && !own->no_gravity &&
+                                !own->persistent && !own->silent);
+    if (own && own->baby) actor.zombie().baby = true;
+    if (own && own->size) {
+        auto& slime = actor.mob().slime;
+        slime.size = static_cast<std::uint8_t>(*own->size + 1);
+        actor.mob().health = slime.maximum();
+    }
     const auto box = detail::entity_box(actor);
     if (!spawning::spawn_space(ctx, box, aquatic || guard || kind == EntityKind::drowned) ||
         std::ranges::any_of(occupied, [&](const auto& other) { return box.intersects(other); }))
         return false;
     // A golem needs a supporting floor, even in a cage. Both releases
     // allow a shallow layer of water over it and accept Peaceful daylight.
-    if (guard || kind == EntityKind::villager || equine(kind) || kind == EntityKind::camel) {
+    const bool anywhere = kind == EntityKind::armor_stand || kind == EntityKind::allay || kind == EntityKind::villager ||
+                          kind == EntityKind::cat || guard || aquatic || equine(kind) || kind == EntityKind::camel;
+    if (candidate && candidate->light) {
+        // Light levels of its own take the place of these rules. Peaceful
+        // still keeps monsters out.
+        if ((!anywhere && !ctx.difficulty()) || !lit(ctx, *candidate->light, cell)) return false;
+    } else if (guard || kind == EntityKind::villager || equine(kind) || kind == EntityKind::camel) {
         const auto below = cell.relative(contracts::Direction::down);
         if (!ctx.world().contains_y(below.y) || !detail::face_sturdy(ctx.block(below), contracts::Direction::up))
             return false;
@@ -91,7 +114,19 @@ bool place_caged_mob(RuleContext& ctx, EntityKind kind, Vec3 feet, std::vector<p
                (aquatic ? !fish_site(ctx, kind, cell) : !hostile_site(ctx, kind, cell))) return false;
     if (!ctx.can_spawn_linked(1)) return false;
     const auto yaw = 360.f * ctx.random_float();
-    if (aquatic) {
+    if (!plain) {
+        const auto setup = [&](auto& m) {
+            m.persistent = own->persistent;
+            m.no_ai = own->no_ai;
+            m.no_gravity = own->no_gravity;
+            m.silent = own->silent;
+            m.yaw = m.head_yaw = yaw;
+        };
+        if (aquatic) setup(actor.fish());
+        else if (kind == EntityKind::endermite) actor.endermite().yaw = actor.endermite().head_yaw = yaw;
+        else if (actor.has_ground_body()) setup(actor.hostile_mob());
+        else setup(actor.undead());
+    } else if (aquatic) {
         detail::prepare_fish(ctx, actor, UINT32_MAX);
         actor.fish().yaw = actor.fish().head_yaw = yaw;
     } else if (kind == EntityKind::endermite) {
@@ -107,6 +142,7 @@ bool place_caged_mob(RuleContext& ctx, EntityKind kind, Vec3 feet, std::vector<p
         detail::prepare_undead(ctx, actor);
         actor.undead().yaw = actor.undead().head_yaw = yaw;
     }
+    if (own && !detail::trial_rules::gear(ctx, actor, *own)) return false;
     const auto id = ctx.spawn_entity(actor);
     detail::record_spawn(ctx, id, *ctx.peek_entity(id));
     occupied.push_back(detail::entity_box(actor));

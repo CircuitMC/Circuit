@@ -16,6 +16,11 @@ using TrialWriteItem = std::function<std::optional<protocol::nbt::Tag>(const con
     const contracts::VersionBundle&, const protocol::nbt::Tag&, gameplay::BlockState, const TrialReadItem&);
 [[nodiscard]] std::optional<contracts::trial::Config> read_trial_config(const protocol::nbt::Tag&);
 
+// SpawnData and SpawnPotentials of an ordinary spawner. A single plain
+// creature leaves the plan empty; without SpawnData the first pulse draws.
+[[nodiscard]] bool read_spawner_plan(const protocol::nbt::Tag&, contracts::PassiveSpawner&, contracts::cage::Record&);
+[[nodiscard]] protocol::nbt::Tag spawner_candidate(const contracts::cage::Candidate&);
+
 // A data query has the saved record, without the phase used for display.
 [[nodiscard]] std::optional<protocol::nbt::Tag> save_trial_cell(
     const contracts::trial::Record&, const TrialWriteItem&);

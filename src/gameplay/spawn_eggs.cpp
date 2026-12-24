@@ -289,7 +289,7 @@ contracts::Vec3 landing(RuleContext& ctx, EntityKind kind, BlockPos target, bool
 Plan retarget(RuleContext& ctx, Hand hand, BlockPos pos) {
     const auto* cage = ctx.peek_block_entity(pos);
     if (ctx.dimension() != contracts::DimensionId::overworld ||
-        !cage || !cage->spawner || !cage->spawner->valid())
+        !cage || !cage->spawner || !cage->spawner->valid() || cage->plan) // what an egg leaves of a plan is not recorded
         return std::unexpected(ErrorCode::not_usable);
     auto next = *cage->spawner;
     if (!set_spawner_target(next, hand.kind)) return std::unexpected(ErrorCode::not_usable);

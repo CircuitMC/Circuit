@@ -144,6 +144,8 @@ struct BlockEntity {
     // An active spawner has structured state only. Never interpret an
     // opaque block entity from a previous history as this profile.
     std::optional<contracts::PassiveSpawner> spawner{};
+    // The candidates of a spawner with more than one plain creature.
+    contracts::cage::Record plan{};
     [[nodiscard]] bool valid_spawner() const;
     // Jukeboxes use one slot. An engaged clock distinguishes the
     // structured form from retained data on a legacy registry block.
@@ -181,8 +183,9 @@ struct BlockEntity {
     [[nodiscard]] bool valid_hive() const;
     contracts::Brushable treasure{};
     [[nodiscard]] bool valid_treasure() const;
-    [[nodiscard]] bool bound_inventory() const noexcept { return heart || hive || treasure || trial || conduit || jukebox_ticks || pot_sherds || campfire || sign || sensor || shrieker || catalyst || gateway || program; }
+    [[nodiscard]] bool bound_inventory() const noexcept { return plan || heart || hive || treasure || trial || conduit || jukebox_ticks || pot_sherds || campfire || sign || sensor || shrieker || catalyst || gateway || program; }
     [[nodiscard]] bool bound_protocol(std::int32_t protocol) const {
+        if (plan && !plan->fits(protocol)) return false;
         if (heart && !heart->valid()) return false;
         if (hive && !hive->valid()) return false;
         if (treasure && !treasure->valid(protocol)) return false;

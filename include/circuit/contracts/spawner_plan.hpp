@@ -27,7 +27,7 @@ struct Candidate {
 };
 
 struct Plan {
-    Candidate current;                                 // of the next pulse
+    Candidate current;                                 // of the next pulse; without an id, still to be drawn
     std::vector<trial::Entry<Candidate>> potentials{}; // drawn from after each; none keeps the current one
     [[nodiscard]] bool valid() const noexcept;
     // Whether the version has all of the creatures.
@@ -35,6 +35,7 @@ struct Plan {
         const auto known = [&](const Candidate& c) { return protocol == 772 || c.creature.id != "minecraft:happy_ghast"; };
         return known(current) && std::ranges::all_of(potentials, [&](const auto& row) { return known(row.data); });
     }
+    [[nodiscard]] bool drawn() const noexcept { return !current.creature.id.empty(); }
     bool operator==(const Plan&) const = default;
 };
 

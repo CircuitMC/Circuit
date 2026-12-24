@@ -152,6 +152,14 @@ Plan plan(RuleContext& ctx, const contracts::SetBlock& c, bool* changed = nullpt
         if (c.spawner->mob == contracts::SpawnerMob::happy_ghast && ctx.bundle().protocol != 772)
             return std::unexpected(ErrorCode::unsupported);
         if (!is_passive_spawner(*state)) return std::unexpected(ErrorCode::invalid_block_state);
+        if (c.plan) {
+            BlockEntity test{};
+            test.kind = BlockType::other;
+            test.spawner = c.spawner;
+            test.plan = c.plan;
+            if (!test.valid_spawner() || !test.bound_protocol(ctx.bundle().protocol))
+                return std::unexpected(ErrorCode::unsupported);
+        }
         const bool same = ctx.block(c.pos) == *state;
         // The older operator command cannot replace a cage profile
         // without also replacing its block.
@@ -161,12 +169,13 @@ Plan plan(RuleContext& ctx, const contracts::SetBlock& c, bool* changed = nullpt
         // remove the legacy block first if its contents may be discarded.
         if (prior && !prior->spawner) return std::unexpected(ErrorCode::unsupported);
         if (!prior && !ctx.available_block_entity_order()) return std::unexpected(ErrorCode::counter_overflow);
-        if (prior && prior->spawner == c.spawner) return [] {};
-        return [&ctx, pos = c.pos, s = *state, same, create = !prior, cage = *c.spawner, changed] {
+        if (prior && prior->spawner == c.spawner && prior->plan == c.plan) return [] {};
+        return [&ctx, pos = c.pos, s = *state, same, create = !prior, cage = *c.spawner, plan = c.plan, changed] {
             if (!same) set_block(ctx, pos, s);
             if (ctx.block(pos) != s) return;
             if (create) ctx.create_block_entity(pos, BlockType::other);
             ctx.block_entity(pos)->spawner = cage;
+            ctx.block_entity(pos)->plan = plan;
             if (changed) *changed = true;
             if (same) ctx.record(TraceKind::spawner_reset, pos, 1, 2);
         };
