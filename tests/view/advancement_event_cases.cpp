@@ -102,7 +102,7 @@ CIRCUIT_TEST("a target hit by a player's projectile fires with its signal") {
         t->teleport("tp @s 4.5 0 0.5");
         t->run("setblock 0 1 6 target");
         const auto shoot = [&](std::string_view type, std::string_view owner) {
-            t->run(std::format("summon {} 0.5 1.5 3 {{Motion:[0.0d,0.0d,1.0d],NoGravity:1b{}}}", type, owner));
+            t->run(std::format("summon {} 0.5 1.5 3 {{Motion:[0.0d,0.0d,3.0d]{}}}", type, owner));
             t->ticks(30);
         };
         shoot("arrow", "");
@@ -128,7 +128,7 @@ CIRCUIT_TEST("thrown items fire for who picks them up") {
         own("minecraft:stick", {.5, 0, .5});
         t->ticks(60);
         require(!t->has("mine"), "an own throw");
-        t->run("summon zombie 6 0 6 {NoAI:1b,Silent:1b}");
+        t->run("summon zombie 6 0 6");
         t->run(R"(summon item 0.5 0 0.5 {Item:{id:"minecraft:stick",count:1},PickupDelay:32767})");
         t->run("data modify entity @e[type=item,limit=1] Thrower set from entity @e[type=zombie,limit=1] UUID");
         t->run("data modify entity @e[type=item,limit=1] PickupDelay set value 0s");
@@ -152,10 +152,10 @@ CIRCUIT_TEST("a cured villager and a bolt of lightning fire for the players they
     for (auto version : versions) {
         auto t = Trial::open(version, probes);
         if (!t) continue;
-        t->run("summon zombie_villager 3 0 3 {NoAI:1b,ConversionTime:10}");
+        t->run("summon zombie_villager 3 0 3 {ConversionTime:10}");
         t->ticks(30);
         require(!t->has("cured"), "nobody cured this one");
-        t->run(std::string("summon zombie_villager 3 0 5 {NoAI:1b,ConversionTime:10,ConversionPlayer:") + alice + "}");
+        t->run(std::string("summon zombie_villager 3 0 5 {ConversionTime:10,ConversionPlayer:") + alice + "}");
         t->ticks(30);
         require(t->has("cured"), "the healer is told");
         t->run("gamerule doFireTick false");
@@ -266,11 +266,11 @@ CIRCUIT_TEST("a kill counts beside a catalyst up to its hearing") {
         if (!t) continue;
         for (const auto& [x, near] : {std::pair{8, false}, std::pair{7, true}}) {
             t->run(std::format("setblock {} -1 0 sculk_catalyst", x));
-            t->run("summon pig 0.5 0 2.5 {NoAI:1b}");
+            t->run("summon pig 0.5 0 2.5");
             t->run("kill @e[type=pig]");
             t->ticks(25);
             require(!t->has("pig"), "nobody killed it");
-            t->run("summon pig 0.5 0 2.5 {NoAI:1b}");
+            t->run("summon pig 0.5 0 2.5");
             t->run("damage @e[type=pig,limit=1] 100 minecraft:player_attack by @s");
             t->ticks(1);
             require(t->has("pig") == near && t->has("blow") == near, "seven blocks, not eight");
@@ -340,7 +340,7 @@ CIRCUIT_TEST("a raid tells who brought it and who won it") {
 
         // The last wave is dead. The bell somebody meets at is the village.
         seed->run("setblock 4 0 4 bell[facing=south]");
-        seed->run("summon villager 6 0 6 {NoAI:1b,Silent:1b}");
+        seed->run("summon villager 6 0 6");
         state = seed->h->engine->dump();
         for (auto& e : state.level(level).entities)
             if (e.kind == EntityKind::villager) e.edit_resident().meeting = contracts::VillageSite{level, {4, 0, 4}};
@@ -366,7 +366,7 @@ CIRCUIT_TEST("a trident with Channeling names those its lightning struck") {
         if (!seed) continue;
         seed->run("gamerule doFireTick false");
         seed->run("gamerule doWeatherCycle false");
-        seed->run("summon cow 0.5 0 5.5 {NoAI:1b,Silent:1b}");
+        seed->run("summon cow 0.5 0 5.5");
         seed->run("item replace entity @s weapon.mainhand with minecraft:trident" + std::string(
             seed->h->bundle.protocol == 772 ? "[enchantments={channeling:1}]" : "[enchantments={levels:{channeling:1}}]"));
         for (bool storm : {false, true}) {
@@ -427,7 +427,7 @@ CIRCUIT_TEST("shears take the armor off a horse before its saddle and fire their
     });
     auto t = Trial::open("java-1.21.8", probes);
     if (!t) return;
-    t->run(R"(summon horse 1 0 3 {NoAI:1b,Tame:1b,equipment:{saddle:{id:"minecraft:saddle",count:1},body:{id:"minecraft:iron_horse_armor",count:1}}})");
+    t->run(R"(summon horse 1 0 3 {Tame:1b,equipment:{saddle:{id:"minecraft:saddle",count:1},body:{id:"minecraft:iron_horse_armor",count:1}}})");
     t->run("item replace entity @s weapon.mainhand with minecraft:shears");
     const auto spawned = t->h->selected({t->h->packet("add_entity")});
     require(!spawned.empty(), "the horse is seen");
