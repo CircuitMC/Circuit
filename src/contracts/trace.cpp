@@ -506,6 +506,8 @@ std::string_view kind_name(TraceKind kind) {
     case TraceKind::ominous_item_launch: return "ominous_item_launch";
     case TraceKind::block_executed: return "block_executed";
     case TraceKind::command_edited: return "command_edited";
+    case TraceKind::editor_update: return "editor_update";
+    case TraceKind::editor_answer: return "editor_answer";
     case TraceKind::cart_executed: return "cart_executed";
     case TraceKind::cart_edited: return "cart_edited";
     case TraceKind::boat_board: return "boat_board";

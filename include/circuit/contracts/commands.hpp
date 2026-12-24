@@ -23,6 +23,8 @@
 #include <circuit/contracts/stored_placement.hpp>
 #include <circuit/contracts/bossbar.hpp>
 #include <circuit/contracts/command_storage.hpp>
+#include <circuit/contracts/editor_cell.hpp>
+#include <circuit/contracts/structure_record.hpp>
 #include <circuit/contracts/knowledge.hpp>
 #include <circuit/contracts/one_of.hpp>
 #include <circuit/contracts/projectile.hpp>
@@ -62,6 +64,7 @@ struct SetBlock {
     apiary::Record hive{}; // Extended tag 292.
     HeartRecord heart{}; // Extended tag 297.
     cage_plan::Record plan{}; // Extended tag 305, only with a spawner.
+    editor::Record editor{}; // Extended tag 308.
     bool operator==(const SetBlock&) const = default;
 };
 // Interaction with a block, as a player's use: toggles a lever, cycles a
@@ -1021,6 +1024,40 @@ struct EditCommandBlock {
     bool operator==(const EditCommandBlock&) const = default;
 };
 
+// What an operator sent from the window of a structure block or a jigsaw
+// block. The host has checked the permission; the simulation checks the
+// block. Extended tag 308.
+struct EditEditor {
+    static constexpr std::int32_t max_levels = 256; // Circuit capacity of one generation
+    PlayerKey player{};
+    BlockPos pos{};
+    editor::Action action{};
+    editor::Record cell{}; // the fields of the window; none for `generate`
+    // `generate`: the levels asked for and whether jigsaw blocks remain.
+    std::int32_t levels{};
+    bool keep_jigsaws{};
+    // The text that was no name, for the answer to the player.
+    std::string refused_name{};
+    // `load`: the template of this name in the files of the world, when the
+    // host found one that the library does not hold.
+    editor::TemplateHandle offered{};
+    [[nodiscard]] bool valid() const {
+        if (player == PlayerKey{} || !within_border(pos) || pos.y < -4096 || pos.y >= 4096 || action > editor::Action::generate ||
+            !utf16_length(refused_name, editor::max_text)) return false;
+        if (action == editor::Action::generate)
+            return !cell && !offered && refused_name.empty() && levels <= max_levels;
+        if (!cell || !cell.valid() || levels || keep_jigsaws) return false;
+        if (cell.jigsaw()) return action == editor::Action::update && !offered && refused_name.empty();
+        if (!refused_name.empty() && !cell.structure()->name.empty()) return false;
+        return !offered || (action == editor::Action::load && !cell.structure()->name.empty() && offered->valid());
+    }
+    bool operator==(const EditEditor& o) const {
+        return player == o.player && pos == o.pos && action == o.action && cell == o.cell && levels == o.levels &&
+            keep_jigsaws == o.keep_jigsaws && refused_name == o.refused_name &&
+            (offered == o.offered || (offered && o.offered && *offered == *o.offered));
+    }
+};
+
 struct SetDifficulty {
     std::uint8_t difficulty{};
     bool operator==(const SetDifficulty&) const = default;
@@ -1576,7 +1613,7 @@ struct CommandKinds : Alternatives<SetBlock, UseBlock, InsertItem, SpawnItem, Re
                                    PlayerGive, PlayerAttackAnimal, PlayerSnowball, PlayerEgg, PlayerBottle, PlayerPearl, CommandStorage,
                                    PlayerSplash, SpawnZombie, PlayerCrossbow, PlayerTrident, PlayerSpinTick, SpawnSkeleton, SpawnFish, PlayerFrozenTick,
                                    PlayerGlide, PlayerBoost, SpawnCreeper, PlayerIgniteCreeper, StoredPlacement, PlayerFishing, SpawnSpider,
-                                   SpawnGroundMob, ResolveLoot, PlayerStatistic, LootGrant, PlayerSignUpdate, PlayerHorn, PlayerCart, SetCommandBlocks, EditCommandBlock, BindPlayerName, ChangeBlockData, PlayerWindCharge, PlayerLingering, PlayerTransport, SetWorldSpawn, PlayerBoat, SpawnResident, PlayerVisit, PlayerMerchant, PlayerMount, WaypointChange> {};
+                                   SpawnGroundMob, ResolveLoot, PlayerStatistic, LootGrant, PlayerSignUpdate, PlayerHorn, PlayerCart, SetCommandBlocks, EditCommandBlock, BindPlayerName, ChangeBlockData, PlayerWindCharge, PlayerLingering, PlayerTransport, SetWorldSpawn, PlayerBoat, SpawnResident, PlayerVisit, PlayerMerchant, PlayerMount, WaypointChange, EditEditor> {};
 using CommandBody = OneOf<CommandKinds>;
 extern template class OneOf<CommandKinds>; // commands.cpp
 
@@ -1605,6 +1642,7 @@ struct Command {
     if (contracts::holds_alternative<BindPlayerName>(body)) return true;
     if (contracts::holds_alternative<ChangeBlockData>(body)) return true;
     if (contracts::holds_alternative<WaypointChange>(body)) return true;
+    if (contracts::holds_alternative<EditEditor>(body)) return true;
     if (contracts::holds_alternative<PlayerHorn>(body)) return true;
     if (contracts::holds_alternative<ResolveLoot>(body) || contracts::holds_alternative<PlayerStatistic>(body)) return true;
     if (contracts::holds_alternative<PlayerFishing>(body)) return true;
@@ -1624,7 +1662,7 @@ struct Command {
     if (const auto* key = contracts::get_if<PlayerSneak>(&body)) return !key->held;
     if (const auto* item = contracts::get_if<InsertItem>(&body)) return item->replace;
     if (const auto* item = contracts::get_if<SpawnItem>(&body)) return item->command_summon || item->no_gravity;
-    if (const auto* set = contracts::get_if<SetBlock>(&body)) return set->command_placement || set->spawner || set->program || set->trial || set->treasure || set->hive || set->heart;
+    if (const auto* set = contracts::get_if<SetBlock>(&body)) return set->command_placement || set->spawner || set->program || set->trial || set->treasure || set->hive || set->heart || set->editor;
     if (const auto* click = contracts::get_if<ContainerClick>(&body)) return click->cart.value || click->bundle_index != -1;
     if (const auto* drop = contracts::get_if<DropItem>(&body)) return drop->bundle_index != -1;
     if (const auto* eat = contracts::get_if<ConsumeItem>(&body)) return eat->resolved;
@@ -1669,6 +1707,7 @@ struct Command {
     if (const auto* edit = contracts::get_if<EditCommandBlock>(&body)) return level && edit->valid();
     if (const auto* edit = contracts::get_if<ChangeBlockData>(&body)) return level && edit->valid();
     if (const auto* edit = contracts::get_if<WaypointChange>(&body)) return level && edit->valid();
+    if (const auto* edit = contracts::get_if<EditEditor>(&body)) return level && edit->valid();
     if (const auto* sign = contracts::get_if<PlayerSignUpdate>(&body)) return level && sign->valid();
     if (const auto* horn = contracts::get_if<PlayerHorn>(&body)) return level && horn->valid();
     if (const auto* stat = contracts::get_if<PlayerStatistic>(&body)) return level && stat->valid();
@@ -1918,6 +1957,8 @@ struct Command {
     if (const auto* mine = contracts::get_if<PlayerBreak>(&body); mine && mine->wear_stream)
         return level && !mine->spared;
     if (const auto* set = contracts::get_if<SetBlock>(&body)) {
+        if (set->editor) return level && set->command_placement && !set->spawner && !set->program && !set->trial &&
+            !set->treasure && !set->hive && !set->heart && !set->plan && set->editor.valid();
         if (set->plan) return level && set->command_placement && set->spawner && set->spawner->valid() && !set->program &&
             !set->trial && !set->treasure && !set->hive && !set->heart && set->plan->valid();
         if (set->heart) return level && set->command_placement && !set->spawner && !set->program &&
@@ -1951,6 +1992,7 @@ struct Command {
         rules != portal_rules) return false;
     if (contracts::holds_alternative<BindPlayerName>(command.body) && rules != portal_rules) return false;
     if (contracts::holds_alternative<ChangeBlockData>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<EditEditor>(command.body) && rules != portal_rules) return false;
     if (contracts::holds_alternative<WaypointChange>(command.body) && (rules != portal_rules || (!bundle_id.empty() && bundle_id != "java-1.21.8"))) return false;
     if (contracts::holds_alternative<PlayerTransport>(command.body) && rules != portal_rules) return false;
     if (contracts::holds_alternative<SetWorldSpawn>(command.body) && rules != portal_rules) return false;
@@ -1961,7 +2003,7 @@ struct Command {
     if (contracts::holds_alternative<ResolveLoot>(command.body) && rules != portal_rules) return false;
     if (const auto* item = contracts::get_if<InsertItem>(&command.body); item && item->replace && rules != portal_rules)
         return false;
-    if (const auto* set = contracts::get_if<SetBlock>(&command.body); set && (set->spawner || set->program || set->trial || set->treasure || set->hive || set->heart)) {
+    if (const auto* set = contracts::get_if<SetBlock>(&command.body); set && (set->spawner || set->program || set->trial || set->treasure || set->hive || set->heart || set->editor)) {
         if (rules != portal_rules) return false;
         if (set->spawner && set->spawner->mob == SpawnerMob::happy_ghast &&
             !bundle_id.empty() && bundle_id != "java-1.21.8") return false;

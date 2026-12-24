@@ -838,6 +838,12 @@ enum class TraceKind : std::uint16_t {
     block_executed = 256,
     // Command block editor. a is the state and b/c identify the player.
     command_edited = 257,
+    // Fields of a structure block or a jigsaw block that watchers must see.
+    // a is the block state.
+    editor_update = 740,
+    // Answer of a structure block to the player who pressed a button. a is
+    // the editor::Answer and b/c identify the player.
+    editor_answer = 741,
     // (entity id, successes, execution enabled) at the command cart.
     cart_executed = 340,
     // (entity id, editor UUID high, low) after a permitted edit.
