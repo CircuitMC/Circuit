@@ -67,17 +67,28 @@ struct Scene {
     WorldDump with_player(std::uint8_t mode = 0) { return step({PlayerPresence{player, feet}, PlayerMode{player, mode}}); }
 };
 
-inline Entity& put(WorldDump& state, EntityKind kind, Vec3 at, std::int64_t seed = 4411) {
+// A creature that hangs in the air. One that is `still` has no AI.
+inline Entity& put(WorldDump& state, EntityKind kind, Vec3 at, std::int64_t seed = 4411, bool still = false) {
     auto& e = state.level(level).entities.emplace_back(kind);
     e.position = at;
     e.assign_spawn_id({state.next_entity_id++});
     e.uuid = {21, e.id.value};
     e.seeded = true;
     e.own_random = LevelRandom(seed).state();
-    const auto rest = [](auto& body) { body.persistent = body.no_gravity = true; };
+    const auto rest = [&](auto& body) {
+        body.persistent = body.no_gravity = true;
+        body.no_ai = still;
+    };
     if (e.undead_family()) rest(e.undead());
-    else if (e.kind == EntityKind::endermite) e.endermite().traits.persistent = e.endermite().traits.no_gravity = true;
+    else if (e.fish_family()) rest(e.fish());
+    else if (e.kind == EntityKind::endermite) rest(e.endermite().traits);
     else if (e.has_ground_body()) rest(e.hostile_mob());
+    else if (animal_species(e.kind)) {
+        auto& a = e.animal();
+        a.no_gravity = true;
+        a.timers.no_ai = still;
+        if (e.kind == EntityKind::chicken) a.timers.egg_lay_time = 6000;
+    }
     return e;
 }
 

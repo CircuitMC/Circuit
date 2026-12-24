@@ -301,6 +301,7 @@ bool detail::visible(contracts::TraceKind kind) {
     case chunk_loaded: case chunk_unloaded: case chunk_level_changed:
     case explosion: case player_experience_changed: case level_event:
     case recipe_used: case recipe_ghost: case sound_played: case beacon_effects: case player_level_reached: case command_wound:
+    case mob_voice:
         return true;
     // Keep command block diagnostics in the trace. The persistent
     // block entity image is collected independently of visibility.

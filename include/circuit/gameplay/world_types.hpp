@@ -408,6 +408,9 @@ struct EntityHeader {
     std::optional<BlockPos> gateway_cell{};
     std::uint16_t gateway_wait{};
     PortalContactKind contact_kind{};
+    // The tick from which the sound of its kind grows likelier with every
+    // tick (voices.hpp). Zero until the first turn after a birth or a load.
+    Tick voice{};
     [[nodiscard]] bool in_transit() const noexcept { return gateway_cell.has_value() || gateway_wait; }
     [[nodiscard]] bool valid_transit() const noexcept {
         if (contact_kind > PortalContactKind::gateway || (contact_kind != PortalContactKind::unrecorded && !gateway_cell)) return false;
@@ -742,11 +745,16 @@ struct HostileActivity {
     std::uint16_t idle_ticks{};
     std::uint8_t attack_delay{}, unseen{}, search_delay{}, waypoint{};
     std::uint16_t arrow_fire{};
+    // A creature in place of the player: a UUID, never a reusable run id.
+    // Ground creatures keep theirs in GroundMobPayload instead.
+    entity::Uuid victim{};
+    [[nodiscard]] bool hunting() const noexcept { return target != contracts::PlayerKey{} || victim != entity::Uuid{}; }
     [[nodiscard]] bool valid(float maximum, std::uint8_t hurt_time, std::uint8_t pace = 20) const noexcept {
         return last_hit >= 0.f && last_hit <= maximum && !std::signbit(last_hit) &&
                (!last_hit || hurt_time) && idle_ticks <= 601 && attack_delay <= pace &&
                unseen <= 60 && search_delay <= 10 && waypoint <= 9 && arrow_fire <= max_creature_fire &&
-               (target != contracts::PlayerKey{} || (!unseen && !waypoint));
+               (hunting() || (!unseen && !waypoint)) &&
+               (target == contracts::PlayerKey{} || victim == entity::Uuid{});
     }
     bool operator==(const HostileActivity&) const = default;
 };

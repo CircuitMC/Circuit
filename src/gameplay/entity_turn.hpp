@@ -11,6 +11,7 @@
 #include "mount.hpp"
 #include "leash.hpp"
 #include "entity_travel.hpp"
+#include "voices.hpp"
 
 namespace circuit::gameplay::animal {
 void check_cauldron(RuleContext&, contracts::EntityId, contracts::Vec3 opening);
@@ -112,6 +113,7 @@ inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn
     const auto* e = ctx.peek_entity(id);
     if (!e || e->last_tick == ctx.now()) return;
     const auto start = e->position;
+    voices::speak(ctx, id);
     run_actor_turn(ctx, id, turn);
     travel::close_turn(ctx, id, start);
 }

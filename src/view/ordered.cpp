@@ -18,6 +18,7 @@
 #include "../server/server_data.hpp"
 #include "village_label.hpp"
 #include "ignition.hpp"
+#include "mob_voices.hpp"
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include "avatar.hpp"
@@ -3548,6 +3549,22 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     e.kind == bat_takeoff ? .8f : 1.f, static_cast<std::int64_t>(sound_seed_++),
                     e.kind == bat_takeoff ? server::Wire::SoundCategory::ambient : server::Wire::SoundCategory::neutral)));
             }
+            break;
+        }
+        case mob_voice: {
+            if (!current_projection) break;
+            const auto cue = contracts::mob_voice::decode(e.pos, e.b, e.c);
+            const auto holder = cue ? voice_holder(bundle_.protocol, *cue) : 0;
+            if (!holder || !e.a || e.key.phase != Phase::entities)
+                throw std::logic_error("invalid creature voice");
+            const auto& sound = contracts::mob_voice::sounds[std::to_underlying(cue->voice)];
+            const Vec3 at{cue->x8 / 8., cue->y8 / 8., cue->z8 / 8.};
+            // Louder sounds carry sixteen blocks further for each unit.
+            const auto listeners = nearby(at, 16 * std::max(1.f, sound.volume), e.dimension);
+            if (!listeners.empty())
+                out.send(listeners, out.share(wire_.consume_sound(protocol::Writer{}.varint(holder).bytes(), at,
+                    sound.volume, cue->pitch, static_cast<std::int64_t>(sound_seed_++),
+                    sound.hostile ? server::Wire::SoundCategory::hostile : server::Wire::SoundCategory::neutral)));
             break;
         }
         case wolf_shake: case wolf_stop_shaking:

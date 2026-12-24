@@ -934,6 +934,9 @@ enum class TraceKind : std::uint16_t {
     // type (gameplay::Harm) and from bit 8 the attacking entity's ID, b/c =
     // the UUID of the attacker or zero.
     command_wound = 721,
+    // A creature makes the sound of its kind at the start of its turn. pos =
+    // its feet, a = creature, b/c = mob_voice::place and mob_voice::tone.
+    mob_voice = 722,
 };
 
 // In the low word of animal_arrow_sound.c only a magic or environment
