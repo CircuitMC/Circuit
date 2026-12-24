@@ -471,7 +471,8 @@ void advance_injury(Entity& body, bool exposed) {
             wound.landed = false; // The lethal source is now the void.
             wound.death_time = 1;
         }
-        apply_health(body, hp, hp <= 0 ? 0.f : body.animal_last_hit());
+        // The wound of a body that keeps its feet records the hit itself.
+        apply_health(body, hp, body.animal().fixed_profile() ? 4.f : hp <= 0 ? 0.f : body.animal_last_hit());
     }
     if (wound.hurt_time) --wound.hurt_time;
 }
@@ -537,7 +538,7 @@ void move_calf(RuleContext& ctx, Entity& body) {
     body.velocity.y = (body.velocity.y - (body.animal().no_gravity ? 0. : 0.08)) * 0.98F;
     if (body.kind == EntityKind::chicken && !body.on_ground && body.velocity.y < 0) body.velocity.y *= 0.6;
     // Without a known column at its new place it stays where it was.
-    if (contracts::within_border(body.position) && valid_animal_height(body, ctx.world()) &&
+    if (contracts::within_border(body.position) && restorable_height(body.position.y, ctx.world()) &&
         ctx.chunk_generation(contracts::chunk_of(contracts::block_of(body.position)))) return;
     body.position = start;
     body.velocity = {};
@@ -1521,11 +1522,15 @@ bool hit_splash_animal(RuleContext& ctx, const Entity& potion, EntityId id, int 
     return hit_projectile(ctx, potion, id, potion.position, static_cast<float>(damage), owner, nullptr);
 }
 
+bool in_void(const RuleContext& ctx, const Entity& body) {
+    return body.position.y < static_cast<double>(ctx.world().min_y) - 64;
+}
+
 std::expected<void, CowError>
 advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contracts::Tick started) {
     const auto* previous = ctx.peek_entity(id);
     if (!previous || !eligible_record(*previous, previous->kind) || previous->last_tick >= ctx.now() || started >= ctx.now() ||
-        !valid_animal_height(*previous, ctx.world())) return std::unexpected(CowError::invalid);
+        !restorable_height(previous->position.y, ctx.world())) return std::unexpected(CowError::invalid);
     auto self = *previous;
     const auto start = self.position;
     auto& brain = self.animal().activity;
@@ -1539,9 +1544,9 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
     if (brain.origin == BreedOrigin::born || brain.walking() || self.animal().fixed_motion() ||
         self.animal_traits().held_motion ||
         self.animal().timers.arrow_fire ||
-        !self.animal_effects().empty()) {
+        !self.animal_effects().empty() || in_void(ctx, self)) {
         auto& wound = self.animal().injury;
-        advance_injury(self, start.y < static_cast<double>(ctx.world().min_y) - 64);
+        advance_injury(self, in_void(ctx, self));
         if (wound.death_time == 20) {
             const bool impact = wound.landed || wound.arrow_damage;
             const auto reason = impact ? RemovalReason::hurt : RemovalReason::fell_out_of_world;

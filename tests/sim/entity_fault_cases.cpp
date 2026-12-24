@@ -329,6 +329,47 @@ CIRCUIT_TEST("a piston does not move an area effect cloud") {
     }
 }
 
+// Observed on both releases with NoAI, NoGravity, both and neither: animals
+// stay where a command puts them, unhurt down to 64 blocks below the floor.
+// Farther down the void takes 4 points at once and then every ten ticks.
+CIRCUIT_TEST("animals teleported out of the build limits leave a world that runs and reopens") {
+    using animal::BreedOrigin;
+    for (auto game : games)
+        for (auto kind : {EntityKind::cow, EntityKind::pig, EntityKind::sheep, EntityKind::chicken})
+            for (auto origin : {BreedOrigin::stationary, BreedOrigin::born, BreedOrigin::walking_flock})
+                for (const bool floating : {false, true}) for (const double y : {330., 4000., -70., -100., -200.}) {
+        const bool fixed = origin == BreedOrigin::stationary;
+        fault_subject(std::format("a {}{} of origin {} at {} on {}", floating ? "floating " : "", entity_kind_name(kind),
+                                  int(origin), y, game));
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone())});
+        const auto id = put(state, kind).id;
+        auto& e = state.level(level).entities.back();
+        auto& body = e.animal();
+        body.timers.no_ai = fixed;
+        body.no_gravity = floating;
+        if (kind == EntityKind::chicken) body.timers.egg_lay_time = 6400;
+        if (origin == BreedOrigin::born) body.timers.age = -800;
+        body.activity.origin = origin == BreedOrigin::walking_flock && kind == EntityKind::cow ? BreedOrigin::mobile : origin;
+        require(e.set_animal_traits({.mobile = !fixed, .held_motion = fixed && !floating, .floating = !fixed && floating}), "a loaded body");
+        const auto full = e.animal_health();
+        const BoundActor cow{id, e.uuid.high, e.uuid.low, level};
+        f.open(state);
+        StoredPlacement go{{56, 64, 8}, {56, 64, 8}, 0, false, {}, {}};
+        go.return_only = true;
+        go.operation = MoveActors{Vec3{56.5, y, 8.5}, {cow}};
+        try {
+            state = f.step({go});
+            const auto* moved = find(state, id);
+            if (!moved || std::abs(moved->position.y - y) > 1.) note_fault("the command did not move it", "");
+            state = f.step();
+            const auto* now = find(state, id);
+            if (!now || now->animal_health() != (y < -128 ? full - 4 : full)) note_fault("another health", "");
+            for (int i = 0; i < 40; ++i) state = f.step();
+        } catch (const std::exception& error) { note_fault(error.what(), "in a tick"); }
+    }
+}
+
 // Without game data nobody knows the effect on the tipped arrow of a stray
 // or a bogged. The arrow is left out; the death itself still has to work.
 CIRCUIT_TEST("archers that a player wounded die in lava without game data") {

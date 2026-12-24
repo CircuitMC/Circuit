@@ -62,7 +62,7 @@ bool write(Tag& out, const Entity& e, const VersionBundle& bundle, DimensionId l
     if (!gameplay::equipped_kind(e.kind) || !e.matches_kind() || !e.id.value || !e.seeded ||
         e.uuid == entity::Uuid{} || e.returns || e.contact.present() || e.frozen_ticks < 0 ||
         gameplay::entity_payload_fault(e) || !e.supports_animal_name(bundle) || !e.supports_animal_attacker(bundle) ||
-        !within_border(e.position) || !gameplay::valid_creature_height(e, bundle.shape(level)) ||
+        !within_border(e.position) || !gameplay::restorable_height(e.position.y, bundle.shape(level)) ||
         e.fall_distance > 131072. + bundle.shape(level).height + 4096. ||
         (bundle.protocol == 769 && e.fall_distance != static_cast<float>(e.fall_distance))) return false;
     const auto& m = e.mob();

@@ -376,7 +376,7 @@ bool supported(const Entity& e, const VersionBundle& bundle, contracts::Dimensio
         !e.supports_animal_traits(bundle) || !e.supports_animal_variant(bundle) ||
         !e.supports_animal_attacker(bundle) ||
         !e.supports_animal_effect_profile(bundle) ||
-        !contracts::within_border(e.position) || !gameplay::valid_creature_height(e, bundle.shape(level)) ||
+        !contracts::within_border(e.position) || !gameplay::restorable_height(e.position.y, bundle.shape(level)) ||
         !e.id.value || e.uuid == entity::Uuid{} || gameplay::entity_payload_fault(e)) return false;
     if (e.fall_distance > 131072. + bundle.shape(level).height + 4096. ||
         (bundle.protocol == 769 && e.fall_distance != static_cast<float>(e.fall_distance))) return false;

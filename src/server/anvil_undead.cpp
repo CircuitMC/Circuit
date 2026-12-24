@@ -138,7 +138,7 @@ bool compatible(const Entity& e, const VersionBundle& bundle, DimensionId level)
     return e.undead_family() && !e.village_family() && e.matches_kind() && e.supports_zombie(bundle) &&
            e.supports_skeleton(bundle) && e.supports_animal_attacker(bundle) && e.supports_animal_name(bundle) &&
            e.id.value && e.seeded && e.uuid != entity::Uuid{} && !e.returns && !gameplay::entity_payload_fault(e) &&
-           within_border(e.position) && gameplay::valid_creature_height(e, bundle.shape(level)) &&
+           within_border(e.position) && gameplay::restorable_height(e.position.y, bundle.shape(level)) &&
            std::in_range<std::int16_t>(e.air) && !e.contact.present() && e.frozen_ticks >= 0 &&
            e.fall_distance <= 131072. + bundle.shape(level).height + 4096. &&
            (bundle.protocol != 769 || e.fall_distance == static_cast<float>(e.fall_distance)) &&
