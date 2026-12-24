@@ -248,4 +248,40 @@ CIRCUIT_TEST("slimes and magma cubes split wherever they finish dying") {
             for (int i = 0; i < 3; ++i) f.saved_step();
         }
 }
+
+CIRCUIT_TEST("a calf and a grown animal fly over the build limit and come back") {
+    for (auto game : games) for (bool grown : {false, true}) {
+        Field f(game);
+        auto state = f.step();
+        auto& actor = cow(state, {56.5, 319.5, 8.5}, grown ? 6000 : -24000,
+                          grown ? animal::CowOrigin::walking_born : animal::CowOrigin::born);
+        actor.velocity.y = 1.;
+        const auto id = actor.id;
+        f.open(state);
+        double top{};
+        for (int i = 0; i < 60; ++i) {
+            state = i < 30 ? f.saved_step() : f.step();
+            const auto* now = find(state, id);
+            require(now != nullptr, "still in the world");
+            top = std::max(top, now->position.y);
+        }
+        require(top > 324. && find(state, id)->position.y < 300., "a full arc through the ceiling");
+    }
+}
+
+CIRCUIT_TEST("an animal in full flight stops at the edge of the loaded columns") {
+    for (auto game : games) {
+        Field f(game);
+        auto state = f.step();
+        auto& calf = cow(state, {56.5, 100., 8.5}, -24000);
+        calf.velocity = {60., .5, 0.};
+        const auto id = calf.id;
+        f.open(state);
+        for (int i = 0; i < 4; ++i) {
+            state = f.saved_step();
+            const auto* now = find(state, id);
+            require(now && now->position.x > 56.5 && now->position.x < 112. && !now->velocity.x, "no turn in an unknown column");
+        }
+    }
+}
 } // namespace

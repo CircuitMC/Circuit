@@ -2217,7 +2217,10 @@ CIRCUIT_TEST("eggs and chicken descendants require their actual host in checkpoi
             require(refused, "cannot demote this history");
         };
         verify(102);
+        // A thrown chick flies above the ceiling, as on both official servers.
         actor.position.y = 256;
+        verify(102);
+        actor.position.y = 4352;
         require(!saving_format(c), "top is exclusive");
         actor.position.y = 255.875;
         verify(102);
