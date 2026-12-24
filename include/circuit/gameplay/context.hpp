@@ -5,6 +5,7 @@
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/biome_population.hpp>
 #include <circuit/gameplay/biomes.hpp>
+#include <circuit/gameplay/entity_loader.hpp>
 #include <circuit/gameplay/function_schedule.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/structures.hpp>
@@ -146,6 +147,8 @@ public:
     // Places features, jigsaws and structures of the data packs in a live level
     // (world_generator.hpp). Null in a world without that service.
     [[nodiscard]] virtual const WorldGenerator* generator() const noexcept { return nullptr; }
+    // Reads summon data (entity_loader.hpp). Null without that service.
+    [[nodiscard]] virtual const EntityLoader* entity_loader() const noexcept { return nullptr; }
     // Every biome cell of a loaded column, whether stored or generated.
     // Replacing them keeps the column's blocks, light and entities.
     [[nodiscard]] virtual std::optional<ColumnBiomes> column_biomes(ChunkPos) const { return {}; }
@@ -334,11 +337,19 @@ public:
     virtual EntityId spawn_entity(const Entity& prototype) = 0;
     // Moving an existing actor into or out of a private record must never
     // release its UUID, forget its scores or allocate a second identity.
+    // Whether an entity may take this UUID, and a birth that keeps the one of
+    // its prototype.
+    [[nodiscard]] virtual bool can_claim(entity::Uuid) const { return false; }
+    virtual EntityId claim_entity(const Entity&) { throw std::logic_error("claims unavailable"); }
     [[nodiscard]] virtual bool can_transfer(unsigned) const { return false; }
     virtual void park_entity(EntityId) { throw std::logic_error("parking unavailable"); }
     virtual EntityId resume_entity(const Entity&) { throw std::logic_error("return unavailable"); }
     // Precondition: the destination chunk is loaded.
     virtual void relocate_entity(EntityId id, Vec3 position) = 0;
+    // Moves an entity of the current level, with everything that rides it,
+    // into another one. Precondition: it rides nothing itself, and the
+    // destination chunk is loaded there.
+    virtual void transfer_entity(EntityId, contracts::DimensionId, Vec3) { throw std::logic_error("transfer unavailable"); }
     virtual void remove_entity(EntityId id) = 0;
 
     // Reserve the column reached by a flying pearl in this level.

@@ -67,6 +67,7 @@ public:
     ~Oracle();
     void interpreter(runtime::BlockInterpreter fn) { interpreter_ = std::move(fn); }
     void generator(gameplay::WorldGenerator::Handle value) { generator_ = std::move(value); }
+    void entity_loader(gameplay::EntityLoader value) { load_entity_ = std::move(value); }
     Oracle(const Oracle&) = delete;
     Oracle& operator=(const Oracle&) = delete;
 
@@ -198,6 +199,8 @@ private:
     void accept_end_arrivals();
     std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals_;
     void change_level(contracts::DimensionId from, contracts::EntityId id, bool& spawn_held);
+    [[nodiscard]] Party take_party(contracts::DimensionId from, contracts::EntityId id);
+    void transfer(contracts::DimensionId from, contracts::EntityId id, contracts::DimensionId to, contracts::Vec3 place);
     void settle_party(contracts::DimensionId level, Party& party, float turned);
     void find_portal(contracts::DimensionId level, gameplay::detail::PortalSearch& search);
     void accept_nether_arrivals();
@@ -236,6 +239,7 @@ private:
     float shared_yaw() const noexcept { return world_spawn_ ? world_spawn_->angle : overworld_spawn_angle_; }
     runtime::BlockInterpreter interpreter_{};
     gameplay::WorldGenerator::Handle generator_{};
+    gameplay::EntityLoader load_entity_{};
     std::optional<std::uint8_t> default_game_mode_;
     bool spawn_monsters_{};
     gameplay::TraderSchedule traders_{};

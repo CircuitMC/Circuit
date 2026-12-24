@@ -149,6 +149,7 @@ public:
     gameplay::StorageWriter store_number{};
     BlockInterpreter block_interpreter{};
     gameplay::WorldGenerator::Handle world_generator{};
+    gameplay::EntityLoader load_entity{};
     const gameplay::StructurePrograms structure_programs;
     gameplay::PlacementBudget placement_budget{};
     FunctionBudget function_budget{};
@@ -285,6 +286,7 @@ private:
     void accept_nether_arrivals();
     void publish_traveller(std::unique_ptr<Entity> item);
     [[nodiscard]] Party take_party(EntityId id);
+    void transfer_entity(EntityId id, contracts::DimensionId to, contracts::Vec3 at) override;
     void publish_party(Party party, float turned);
     void change_level(EntityId id, bool& return_ready);
     void tick_block_entities();
@@ -292,6 +294,12 @@ private:
     Tick now() const override;
     std::string_view biome_at(BlockPos pos) const override;
     const gameplay::WorldGenerator* generator() const noexcept override { return world_generator.get(); }
+    const gameplay::EntityLoader* entity_loader() const noexcept override { return load_entity ? &load_entity : nullptr; }
+    bool can_claim(entity::Uuid uuid) const override { return identities && identities->can_claim(uuid); }
+    EntityId claim_entity(const Entity& prototype) override {
+        identities->claim(prototype.uuid);
+        return enter_entity(prototype, true);
+    }
     std::optional<gameplay::ColumnBiomes> column_biomes(ChunkPos pos) const override;
     void replace_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) override;
     BlockState load_block(BlockPos pos) override;

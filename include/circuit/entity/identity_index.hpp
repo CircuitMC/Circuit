@@ -49,6 +49,11 @@ public:
     // Call birth() in order with no other identity changes in between.
     [[nodiscard]] bool can_birth(contracts::EntityId first, unsigned count) const;
     [[nodiscard]] Uuid birth(contracts::EntityId id);
+    // A birth with a UUID chosen by its command.
+    [[nodiscard]] bool can_claim(Uuid uuid) const {
+        return uuid != Uuid{} && !entity_occupied(uuid) && !player_reserved(uuid);
+    }
+    void claim(Uuid uuid) { entities_.insert(uuid); }
     void remove(Uuid uuid);
 
 private:

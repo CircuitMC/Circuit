@@ -150,6 +150,12 @@ public:
     }
     std::int32_t overworld_sea_level() const noexcept override { return o_.overworld_sea_level(); }
     const gameplay::WorldGenerator* generator() const noexcept override { return o_.generator_.get(); }
+    const gameplay::EntityLoader* entity_loader() const noexcept override { return o_.load_entity_ ? &o_.load_entity_ : nullptr; }
+    bool can_claim(entity::Uuid uuid) const override { return o_.identities_ && o_.identities_->can_claim(uuid); }
+    EntityId claim_entity(const Entity& prototype) override {
+        o_.identities_->claim(prototype.uuid);
+        return enter_entity(prototype, true);
+    }
     std::string_view biome_at(BlockPos pos) const override {
         return o_.biome_at(dimension(), pos);
     }
@@ -455,6 +461,9 @@ public:
     }
     void disable_guard(contracts::PlayerKey key) override {
         if (o_.batch_) o_.batch_->poses.disable_guard(key);
+    }
+    void transfer_entity(EntityId id, contracts::DimensionId to, contracts::Vec3 at) override {
+        o_.transfer(dimension(), id, to, at);
     }
     bool transport_player(const contracts::PlayerTransport& move, contracts::DimensionId target) override {
         if (!o_.batch_ || o_.block_effects_.transports.size() >= 4096 ||
@@ -1987,19 +1996,10 @@ void Oracle::run_entities(DimensionId level) {
     }
 }
 
-void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
+Oracle::Party Oracle::take_party(DimensionId from, EntityId id) {
     namespace travel = gameplay::detail::travel;
     auto& source = at(from);
     const auto& lead = source.entities.at(id);
-    // An item remembers the kind of its portal. For the others the block
-    // at the contact tells it.
-    bool via_nether = false;
-    if (lead.kind == EntityKind::item) via_nether = lead.item().portal.nether_entry.has_value();
-    else via_nether = travel::route(*ctx_, lead) == travel::Route::nether;
-    const bool outbound = from == DimensionId::overworld;
-    if (outbound && !via_nether && end_arrivals_.empty())
-        gameplay::detail::request_end_platform(tickets_, time_, bundle_.limits);
-    if (lead.kind != EntityKind::item) gameplay::detail::leads::depart(*ctx_, id);
     std::vector<EntityId> members{id};
     if (lead.kind != EntityKind::item)
         for (const auto rider : travel::riders(lead)) members.push_back(rider);
@@ -2016,6 +2016,33 @@ void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
                      static_cast<std::uint64_t>(RemovalReason::changed_dimension), 0);
         party.push_back(std::move(node.mapped()));
     }
+    return party;
+}
+
+void Oracle::transfer(DimensionId from, EntityId id, DimensionId to, Vec3 place) {
+    gameplay::detail::leads::depart(*ctx_, id);
+    auto party = take_party(from, id);
+    party.front().position = place;
+    ctx_->use_level(to);
+    at(to).last_active = time_;
+    settle_party(to, party, 0);
+    ctx_->use_level(from);
+}
+
+void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
+    namespace travel = gameplay::detail::travel;
+    auto& source = at(from);
+    const auto& lead = source.entities.at(id);
+    // An item remembers the kind of its portal. For the others the block
+    // at the contact tells it.
+    bool via_nether = false;
+    if (lead.kind == EntityKind::item) via_nether = lead.item().portal.nether_entry.has_value();
+    else via_nether = travel::route(*ctx_, lead) == travel::Route::nether;
+    const bool outbound = from == DimensionId::overworld;
+    if (outbound && !via_nether && end_arrivals_.empty())
+        gameplay::detail::request_end_platform(tickets_, time_, bundle_.limits);
+    if (lead.kind != EntityKind::item) gameplay::detail::leads::depart(*ctx_, id);
+    auto party = take_party(from, id);
     if (outbound && !via_nether) {
         end_arrivals_.push_back(std::move(party));
         return;

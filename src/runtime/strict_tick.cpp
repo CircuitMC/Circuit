@@ -660,6 +660,17 @@ void StrictWorld::publish_party(Party party, float turned) {
         }
 }
 
+void StrictWorld::transfer_entity(EntityId id, DimensionId to, contracts::Vec3 at) {
+    const auto source = dimension();
+    gameplay::detail::leads::depart(*this, id);
+    auto party = take_party(id);
+    party.front()->position = at;
+    enter(to);
+    active().last_active = header.time;
+    publish_party(std::move(party), 0);
+    enter(source);
+}
+
 void StrictWorld::change_level(EntityId id, bool& return_ready) {
     const auto source = dimension();
     const auto& body = *active().find(id);
