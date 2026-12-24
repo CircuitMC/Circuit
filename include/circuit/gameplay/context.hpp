@@ -319,6 +319,8 @@ public:
         const auto* e = find_shooter(owner);
         return e && arrow_shooter(*e) ? e : nullptr;
     }
+    // Whatever creature or projectile owner still has this identity.
+    [[nodiscard]] const Entity* find_actor(circuit::entity::Uuid owner) { return find_shooter(owner); }
     [[nodiscard]] const Entity* find_skeleton(circuit::entity::Uuid owner) {
         const auto* e = find_shooter(owner);
         return e && e->skeleton_family() ? e : nullptr;

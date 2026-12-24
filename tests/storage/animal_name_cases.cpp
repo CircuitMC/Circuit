@@ -2364,6 +2364,33 @@ CIRCUIT_TEST("a raider keeps the pause between its shots under marker 301, and r
     }
 }
 
+CIRCUIT_TEST("primed TNT keeps who lit it under marker 314, and records without it still open") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto cp = snapshot(version, EntityKind::endermite);
+        auto& level = cp.state.level(ow);
+        auto& e = level.entities.front();
+        e.set_kind(EntityKind::primed_tnt);
+        e.tnt().fuse = 37;
+        const auto plain = storage::encode_checkpoint(cp), column = encode_column(level, 55);
+        require(storage::decode_checkpoint(plain) == cp && decode_column(column, home, 55) == level, "the earlier layout");
+        const auto before = digest(cp.state);
+        e.tnt().lit_by = {41, 58};
+        const auto full = storage::encode_checkpoint(cp);
+        auto row = encode_column(level, 55);
+        require(full.at(10) == std::byte{1} && full.at(11) == std::byte{58} && full.at(15) == plain.at(11) &&
+                row.size() == column.size() + 20 && row.at(11) == std::byte{58}, "a marker and one UUID");
+        require(storage::decode_checkpoint(full) == cp && decode_column(row, home, 55) == level && digest(cp.state) != before,
+                "the name outlives a restart");
+        row.erase(row.begin() + 8, row.begin() + 12);
+        require(!decode_column(row, home, 55), "a name needs its marker");
+        cp.rules_id = player_rules;
+        require(!saving_format(cp), "the name belongs to v15");
+        cp.rules_id = portal_rules;
+        e.tnt().lit_by = {};
+        require(storage::encode_checkpoint(cp) == plain, "without a name the bytes stay as they were");
+    }
+}
+
 CIRCUIT_TEST("native happy ghasts keep four ordered seats, flight state and a release boundary") {
     namespace riding = circuit::gameplay::detail::mounts;
     namespace boats = circuit::gameplay::detail::boats;

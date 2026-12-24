@@ -1689,7 +1689,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     }
     if (!c.sneaking && (!off_hand || live) && fire_item && detail::is_tnt(clicked))
         return [&ctx, c, spend_fire_item, charge = *fire_item] {
-            if (detail::prime_used(ctx, c.pos)) spend_fire_item(charge);
+            if (detail::prime_used(ctx, c.pos, {c.player.hi, c.player.lo})) spend_fire_item(charge);
         };
     if (!off_hand && !(c.sneaking && holding)) {
         // A composter gives its bone meal when ready; below that it takes a
@@ -1789,6 +1789,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     if (live) {
         if (!held.empty() && held.item == items::scaffolding) return scaffold::place(ctx, c, *inventory, clicked);
         if (!held.empty() && held.item == items::end_crystal) return detail::plan_end_crystal(ctx, c, clicked);
+        if (!held.empty() && held.item == items::armor_stand) return detail::stand::place(ctx, c, clicked);
         if (!held.empty() && spawn_egg_kind(held.item)) return detail::plan_spawn_egg(ctx, c, clicked);
         if (!held.empty() && held.item == items::firework_rocket) return detail::plan_rocket(ctx, c);
         if (!held.empty() && held.item == items::powder_snow_bucket) return detail::plan_powder_snow(ctx, c, clicked);
