@@ -179,7 +179,9 @@ void Sessions::maps(const runtime::Engine& engine, net::Outbox& out) {
             }
         }
         // A decoration on a stack is inserted once by its NBT key. It
-        // remains on the map when a plain copy takes the stack's place.
+        // remains on the map when a plain copy takes the stack's place, so
+        // clients could add them without end. Every viewer is sent all.
+        constexpr std::size_t max_pins = 4096;
         if (projects(map->dimension)) {
             for (const auto& pin : map->banners) {
                 if (auto mark = gameplay::positioned_marker(*map, 10 + pin.dye, pin.pos.x + .5, pin.pos.z + .5, 180.f)) {
@@ -190,9 +192,13 @@ void Sessions::maps(const runtime::Engine& engine, net::Outbox& out) {
             }
         }
         auto& chart = chart_marks_[n];
+        std::vector<ComponentPatch> shown;
         for (const auto* patch : audience.decorations) {
-            if (*patch == chart.last) continue;
+            if (std::ranges::contains(shown, *patch)) continue;
+            shown.push_back(*patch);
+            if (chart.pins.size() >= max_pins || std::ranges::contains(chart.read, *patch)) continue;
             for (const auto& item : codec.map_points(*patch)) {
+                if (chart.pins.size() >= max_pins) break;
                 const auto type = gameplay::decoration_type(item.type);
                 if (!type || chart.pins.contains(item.key)) continue;
                 auto pin = gameplay::positioned_marker(*map, *type, item.x, item.z, item.rotation);
@@ -202,8 +208,8 @@ void Sessions::maps(const runtime::Engine& engine, net::Outbox& out) {
                     live.emplace_back(item.key, *pin);
                 }
             }
-            chart.last = *patch;
         }
+        chart.read = std::move(shown);
         std::map<MapKey, std::size_t> positions;
         for (std::size_t i = 0; i < live.size(); ++i) positions.emplace(live[i].first, i);
         std::erase_if(chart.entries, [&](const auto& entry) {

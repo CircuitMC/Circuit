@@ -546,6 +546,7 @@ private:
         // client shows the bare item until a later turn sends them.
         std::set<int> postponed{};
         struct Turn { std::size_t work{}, shown{}; } turn{};
+        std::uint32_t chatter{}; // what recent chat and commands add up to
         std::map<int, contracts::ItemStack> hidden_slots{};
         std::size_t grid_resends{};
         std::int32_t next_window{1};
@@ -660,6 +661,8 @@ private:
     // Bounds on one connection's share of a turn, see limits.cpp.
     [[nodiscard]] std::size_t work_allowance(const Client&) const;
     void spend_work(Client&, std::size_t work, std::size_t bytes);
+    void count_chat(net::ConnId id);
+    [[nodiscard]] bool chats_too_much(const Player& player) const;
     // Room for component or text payloads in the next tick's log record.
     [[nodiscard]] bool reserve_payload(std::size_t bytes, std::size_t copies = 1);
     [[nodiscard]] bool may_show(Client&, std::size_t bytes);
@@ -780,7 +783,7 @@ private:
     struct ChartMarks {
         std::vector<std::pair<MapKey, gameplay::MapMarker>> entries;
         std::set<std::string> pins;
-        contracts::ComponentPatch last;
+        std::vector<contracts::ComponentPatch> read; // of the items that are there now
     };
     std::map<int, ChartMarks> chart_marks_;
     void maps(const runtime::Engine&, net::Outbox&);

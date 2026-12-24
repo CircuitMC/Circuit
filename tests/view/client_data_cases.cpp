@@ -388,5 +388,103 @@ CIRCUIT_TEST("the longest cooldown group a client may name starts its timer") {
         }
     }
 }
+
+// The components of a filled map: its number and `count` marks of its own.
+Bytes marked_map(const Live& s, int slot, int first, int count) {
+    const auto& codec = *protocol::ComponentCodec::for_protocol(s.config.bundle().protocol);
+    auto marks = Tag::compound();
+    for (int i = first; i < first + count; ++i) {
+        auto mark = Tag::compound();
+        mark.set("type", Tag::string("minecraft:red_marker"));
+        mark.set("x", Tag::double_(8));
+        mark.set("z", Tag::double_(8));
+        mark.set("rotation", Tag::float_(0));
+        marks.set("m" + std::to_string(i), std::move(mark));
+    }
+    auto w = s.packets.play("set_creative_mode_slot");
+    w.i16(static_cast<std::int16_t>(slot)).varint(1).varint(s.packets.item(items::filled_map)).varint(2).varint(0);
+    const auto part = [&](std::string_view name, const Bytes& value) {
+        w.varint(codec.type_id(name).value());
+        if (codec.protocol() >= 770) w.varint(static_cast<std::int32_t>(value.size()));
+        w.raw(value);
+    };
+    part("map_id", protocol::Writer().varint(0).take());
+    part("map_decorations", network_form(marks));
+    return w.take();
+}
+
+CIRCUIT_TEST("marks that clients put on map items stay within a limit for the map") {
+    for (auto version : releases) {
+        const auto* jar = jar_of(version);
+        if (!jar) continue;
+        Live s(version, jar);
+        s.turn({SetPlayerSlot{player, 36, {items::map, 1}}});
+        s.input(s.packets.play("set_carried_item").i16(0).take());
+        s.input(s.packets.play("use_item").varint(0).varint(++s.sequence).f32(0).f32(-90).take());
+        s.turn();
+        s.turn();
+        require(s.world->read_engine().map(0), "a map: " + s.replies());
+        std::size_t from{};
+        std::int32_t most = 0;
+        for (int i = 0; i < 6; ++i) {
+            s.input(marked_map(s, 37 + i % 3, i * 1000, 1000));
+            s.turn();
+            require(!s.slot(37 + i % 3).empty(), "the item is taken");
+            s.turn();
+            for (const auto& p : s.selected(s.id, from, "map_item_data")) {
+                protocol::Reader in(p);
+                (void)in.varint();
+                (void)in.varint();
+                (void)in.raw(2);
+                if (in.boolean().value()) most = std::max(most, in.varint().value());
+            }
+            require(i != 0 || most >= 1000, "marks of an ordinary amount are shown");
+        }
+        require(most <= 4200, "marks on one map: " + std::to_string(most));
+    }
+}
+
+CIRCUIT_TEST("one player keeps a bounded number of cooldown timers") {
+    for (auto version : releases) {
+        const auto* jar = jar_of(version);
+        if (!jar) continue;
+        Live s(version, jar);
+        s.input(s.packets.play("set_carried_item").i16(0).take());
+        std::size_t from{};
+        s.selected(s.id, from, "cooldown");
+        std::size_t timers = 0;
+        const auto fire = [&](int group) {
+            protocol::Writer w;
+            w.f32(1000).boolean(true).string("lab:g" + std::to_string(group));
+            s.take(36, kind("snowball"), "use_cooldown", w.take());
+            s.input(s.packets.play("use_item").varint(0).varint(++s.sequence).f32(0).f32(-90).take());
+            s.turn();
+            timers += s.selected(s.id, from, "cooldown").size();
+        };
+        for (int i = 0; i < 10; ++i) fire(i);
+        s.turn();
+        timers += s.selected(s.id, from, "cooldown").size();
+        require(timers == 10, "each group starts its timer, not " + std::to_string(timers));
+        for (int i = 10; i < 300; ++i) fire(i);
+        s.turn();
+        timers += s.selected(s.id, from, "cooldown").size();
+        require(timers == 256, "timers of one player: " + std::to_string(timers));
+        require(s.here(), "the player stays");
+    }
+}
+
+CIRCUIT_TEST("a console transfer to a host that is no text is refused") {
+    for (auto version : releases) {
+        Live s(version, nullptr);
+        for (const std::string& host : {std::string("\"\xff\""), std::string("\"a\xc3\""), '"' + std::string(40'000, 'a') + '"'}) {
+            s.console.clear();
+            s.sessions->console_transfer("transfer " + host + " 25565 Alice", *s.out);
+            require(s.console == "Invalid transfer arguments\n", "the console is told: " + s.console.substr(0, 200));
+        }
+        s.console.clear();
+        s.sessions->console_transfer("transfer \"\xc3\xa4.example\" 25565 Alice", *s.out);
+        require(s.console.starts_with("Transferring Alice"), "other text is a host: " + s.console);
+    }
+}
 } // namespace
 } // namespace circuit::test
