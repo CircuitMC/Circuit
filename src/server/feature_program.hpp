@@ -142,6 +142,8 @@ public:
     [[nodiscard]] bool active(const Mask& mask);
     bool put(Site site, Slot slot, std::uint16_t detail = 0);
     bool stamp(Site site, Slot slot);
+    // What another source has already written; no change of this one.
+    void underlay(Site site, Slot changed) { slot(site) = changed; }
     bool install(Site site, Slot slot, gameplay::BlockEntity value);
     void resident(gameplay::Entity actor);
     Edits finish() { return std::move(changes_); }

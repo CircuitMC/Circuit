@@ -2523,7 +2523,7 @@ CIRCUIT_TEST("a world keeps the generator revision it was created with, and one 
             change(saved.extras.at("circuit:server"));
             dir.checkpoint_columns(std::move(saved)).value();
         };
-        const auto prefix = protocol::Writer().varint(300).varint(1).take();
+        const auto prefix = protocol::Writer().varint(300).varint(static_cast<std::int32_t>(GeneratorRevision::latest)).take();
         {
             World w(c, World::Open::play);
             require(visit(w, 0) == grown(GeneratorRevision::official, 0), "a new world of a pack follows the official output");

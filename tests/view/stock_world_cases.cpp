@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/density_preset.hpp"
 #include "../../src/server/server_data.hpp"
+#include "../../src/server/world_generator.hpp"
 #include "../support/density_pack.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/block_registry.hpp>
@@ -99,6 +100,38 @@ void same_layers(const gameplay::Terrain& field, ChunkPos at, int bottom, const 
         require((found[{layer.y, layer.kind}]) == layer.cells, what + ": layer " + std::to_string(layer.y));
 }
 
+// /place jigsaw minecraft:ancient_city/city_center minecraft:city_anchor 7 8 200 8
+// in the official 1.21.8 world of this seed, twice with the same layout. Only
+// the sculk differs between the two, and with it the blocks that it replaces.
+void placed_city(const VersionBundle& bundle, const data::DataPacks& packs, const gameplay::Terrain::Handle& world) {
+    const auto service = server::world_generator(bundle, packs, world, 20261223);
+    const gameplay::GenerationWindow open{[](ChunkPos) { return true; }, [](BlockPos) { return gameplay::blocks::air(); },
+                                          [](BlockPos) { return std::string_view("minecraft:plains"); }, 0};
+    gameplay::LevelRandom random(1);
+    const auto placed = service->jigsaw(DimensionId::overworld,
+        {"minecraft:ancient_city/city_center", "minecraft:city_anchor", 7, {8, 200, 8}}, open, random);
+    require(placed.has_value(), placed ? "" : placed.error().message);
+    BlockPos low{INT32_MAX, INT32_MAX, INT32_MAX}, high{INT32_MIN, INT32_MIN, INT32_MIN};
+    std::map<std::string_view, int> count;
+    int seam = 0;
+    for (const auto& [p, state, object] : placed->blocks) {
+        const auto name = registry::game_name(*registry::block_of(gameplay::physics::registry_state_of(state).value()));
+        if (name == "air" || name == "cave_air") continue;
+        ++count[name];
+        low = {std::min(low.x, p.x), std::min(low.y, p.y), std::min(low.z, p.z)};
+        high = {std::max(high.x, p.x), std::max(high.y, p.y), std::max(high.z, p.z)};
+        // The floor of the barracks that cross from one column into the next.
+        if (p.x == 31 && p.y == 177 && p.z >= -60 && p.z <= -51) ++seam;
+    }
+    require(low == BlockPos{-103, 175, -116} && high == BlockPos{132, 205, 132}, "the extent of the placed city");
+    for (const auto& [name, expected] : std::initializer_list<std::pair<std::string_view, int>>{
+             {"gray_wool", 8323}, {"deepslate_tile_stairs", 2305}, {"chiseled_deepslate", 1301}, {"deepslate_brick_stairs", 535},
+             {"polished_basalt", 274}, {"dark_oak_planks", 226}, {"soul_lantern", 145}, {"white_candle", 126}, {"packed_ice", 124},
+             {"reinforced_deepslate", 56}, {"redstone_wire", 45}, {"chest", 30}, {"redstone_lamp", 23}, {"comparator", 9}})
+        require(count[name] == expected, "the placed city: " + std::string(name) + " " + std::to_string(count[name]));
+    require(seam == 10, "sculk of the next column leaves the floor in place");
+}
+
 // The presets of the official jar with every feature and structure of their
 // data packs, none left out. The seed is one of the recorded official worlds.
 void stock(std::string_view preset, bool older) {
@@ -110,7 +143,7 @@ void stock(std::string_view preset, bool older) {
     const auto data = server::load_server_data(bundle, {jar, {}, reports});
     require(data.has_value(), data ? "" : data.error());
     const auto world = server::read_spatial_preset(bundle, *data->packs, std::string(preset), 20261223, true,
-                                                   gameplay::ClimateTies::column, true);
+                                                   gameplay::ClimateTies::column, true, server::GeneratorRevision::latest);
     require(world.has_value(), world ? "" : std::string(preset) + " of " + std::string(bundle.id) + ": " + world.error());
     const std::map<DimensionId, std::string_view> ground{{DimensionId::overworld, "deepslate"},
         {DimensionId::the_nether, "netherrack"}, {DimensionId::the_end, "end_stone"}};
@@ -131,6 +164,7 @@ void stock(std::string_view preset, bool older) {
     require(start && start->pieces.size() == village.pieces && start->pieces.front().box.low == village.low &&
             start->pieces.front().box.high == village.high, "the recorded village of " + std::string(preset));
     if (preset != "minecraft:normal") return;
+    if (!older) placed_city(bundle, *data->packs, *world);
     const auto& [root, layers] = older ? earlier : newer;
     const auto* field = (*world)->select(DimensionId::overworld);
     const auto palette = field->palette();
@@ -183,7 +217,7 @@ CIRCUIT_TEST("an external pack changes one feature of the default preset and lea
         const auto data = server::load_server_data(bundle, {jar, std::move(extra), reports});
         require(data.has_value(), data ? "" : data.error());
         const auto world = server::read_spatial_preset(bundle, *data->packs, "minecraft:normal", 20261223, true,
-                                                       gameplay::ClimateTies::column, true);
+                                                       gameplay::ClimateTies::column, true, server::GeneratorRevision::latest);
         require(world.has_value(), world ? "" : world.error());
         return *world;
     };

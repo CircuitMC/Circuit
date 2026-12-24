@@ -229,8 +229,34 @@ public:
         for (const auto& slot : table.slots) names_.emplace_back("minecraft:" + std::string(slot.name));
     }
 
+    // The four columns whose writes are applied before those of this source. A
+    // feature in a piece on the border would otherwise take their pieces for
+    // open ground and overwrite them.
+    void show_earlier(Window& w, unsigned stage) const {
+        for (const auto [x,z] : {std::pair{-1,-1},{0,-1},{1,-1},{-1,0}}) {
+            const contracts::ChunkPos pos{w.source.x + x,w.source.z + z};
+            if (!w.inside({pos.x * 16,w.plan.shape.min_y,pos.z * 16})) continue;
+            auto slices = plan_(pos);
+            if (slices.empty()) continue;
+            Window other(w.plan,pos);
+            build(other,slices,stage,false);
+            const auto base = contracts::chunk_origin(pos,w.plan.shape.min_y);
+            const auto edits = other.finish();
+            for (const auto& change : edits[4])
+                w.underlay({base.x + change.cell % 16,base.y + change.cell / 256,base.z + change.cell / 16 % 16},change.state);
+        }
+    }
+
     bool place(Window& w, unsigned stage) const {
         auto slices = plan_(w.source);
+        if (w.plan.biomes.revised && std::ranges::any_of(slices,[&](const auto& slice) {
+                return !slice.piece.element->settlement->feature.empty() && chunk_of(slice.piece.origin) == w.source;
+            })) show_earlier(w,stage);
+        build(w,slices,stage,true);
+        return !slices.empty();
+    }
+
+    void build(Window& w, SettlementSlices& slices, unsigned stage, bool features) const {
         std::ranges::sort(slices, {}, &SettlementSlice::ordinal);
         auto rest = std::span(slices);
         std::size_t budget = 4u << 20;
@@ -245,20 +271,19 @@ public:
                 const auto& piece = slice.piece;
                 const auto& element = *piece.element->settlement;
                 if (!element.feature.empty()) {
-                    if (chunk_of(piece.origin) == w.source)
+                    if (features && chunk_of(piece.origin) == w.source)
                         (void)placed_.at(element.feature)(w,piece.origin,stream);
                     continue;
                 }
                 unsigned index{};
                 for (const auto& part : element.parts) {
                     apply(w,slice,part,stream,budget);
-                    if (!part.source->residents.empty())
+                    if (features && !part.source->residents.empty())
                         populate_settlement(version_,w,slice,part,index,level_,stage);
                     ++index;
                 }
             }
         }
-        return !slices.empty();
     }
 };
 } // namespace

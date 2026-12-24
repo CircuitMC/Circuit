@@ -906,6 +906,32 @@ CIRCUIT_TEST("sculk generation starts with a converted floor, four exposed veins
     }
 }
 
+CIRCUIT_TEST("extra shriekers stand on the floor of a sculk patch, anywhere in a square of five by five") {
+    // 45 of the 48 shriekers in two official ancient cities stand at the height
+    // of their patch, one in the middle, 15 beside it and 27 two cells away.
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(game, contracts::portal_rules);
+        Features f;
+        f.files[f.shape] = R"({"type":"minecraft:y_clamped_gradient","from_y":188,"to_y":189,"from_value":1,"to_value":-1})";
+        f.place(4, "patch", R"({"type":"minecraft:sculk_patch","config":{"charge_count":1,"amount_per_charge":1,
+            "growth_rounds":0,"spread_rounds":1,"catalyst_chance":0,"extra_rare_growths":32,"spread_attempts":1}})",
+            R"([{"type":"minecraft:fixed_placement","positions":[[8,189,8]]}])");
+        f.finish();
+        f.save();
+        const auto packs = data::DataPacks::load(b, {{}, {f.root}}, {}).value();
+        const auto t = server::read_spatial_preset(b, packs, "lab:hollow", 1271313, true, gameplay::ClimateTies::column,
+                                                   false, server::GeneratorRevision::latest).value();
+        const auto cells = t->column({});
+        int count = 0, corners = 0;
+        for (const auto& [p, box] : t->initial_blocks({}, cells)) {
+            require(box.shrieker && p.y == 189 && std::abs(p.x - 8) <= 2 && std::abs(p.z - 8) <= 2, "beside the patch");
+            ++count;
+            corners += std::abs(p.x - 8) == 2 && std::abs(p.z - 8) == 2;
+        }
+        require(count >= 14 && corners >= 2, "32 even draws leave few of the 25 cells empty: " + std::to_string(count));
+    }
+}
+
 CIRCUIT_TEST("an isolated long sculk spread stops exactly fifteen horizontal cells away") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         const auto& b = **contracts::BundleRegistry::select_for_replay(game, contracts::portal_rules);
