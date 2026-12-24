@@ -221,8 +221,11 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
         (spider && *before > (animal_arrow_event::is_cave_spider(flags) ? 12.f : 16.f)) ||
         // A rocket at exactly five blocks can deliver a zero-damage hit.
         (snow && *before - *after > 3.00001f) ||
-        // The shell of a rolled armadillo can take the whole wound.
-        (thrown || resisted ? *after != *before : !fireworks && ground != GroundSpecies::armadillo && *after == *before) ||
+        // The shell of a rolled armadillo or the armor of a wolf can take the
+        // whole wound, and the excess over a protected one can be too small
+        // for the health to show.
+        (thrown || resisted ? *after != *before : !fireworks && !guarded && ground != GroundSpecies::armadillo &&
+                                                  ground != GroundSpecies::wolf && *after == *before) ||
         death != (*after == 0))
         throw std::logic_error("invalid arrow wound");
     const auto environmental = [&] {
