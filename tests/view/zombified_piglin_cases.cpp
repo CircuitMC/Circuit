@@ -50,7 +50,7 @@ CIRCUIT_TEST("zombified piglin summons separate natural swords from explicit equ
         h.command("summon zombified_piglin 1 0 4");
         h.command("summon minecraft:zombified_piglin 2 0 4 {}");
         h.command("execute in the_nether run summon zombified_piglin 3 40 4 {NoAI:1b,IsBaby:1b}");
-        h.command("execute in the_nether run summon zombified_piglin 3 -5 4 {NoAI:1b}");
+        h.command("execute in the_nether run summon zombified_piglin 3 -140000 4 {NoAI:1b}");
         h.tick();
         const auto state = h.engine->dump();
         const auto& here_bodies = state.overworld().entities;

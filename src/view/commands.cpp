@@ -29,6 +29,7 @@
 #include "../server/entity_target.hpp"
 #include "../server/item_predicate.hpp"
 #include "../server/command_geometry.hpp"
+#include <circuit/gameplay/rules.hpp>
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -50,7 +51,7 @@ std::expected<SummonEntity, std::string_view> summon_bolt(const VersionBundle& b
     if (!literal.empty() && literal != "{}") return std::unexpected("command.unknown.argument");
     const auto point = summon_arguments::position(coordinates, origin);
     if (!point) return std::unexpected("command.unknown.argument");
-    if (!within_border(*point) || !bundle.shape(world).contains_position_y(point->y))
+    if (!within_border(*point) || !gameplay::entity_level(bundle, bundle.shape(world), point->y))
         return std::unexpected("commands.summon.invalidPosition");
     return SummonEntity{"minecraft:lightning_bolt", *point, {}};
 }
@@ -557,7 +558,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     // Data that the rules for one kind cannot read is an operation.
     const bool loaded_summon = operations && args.size() >= 2 && root == "summon" && avatars() && bundle_.rules->id == portal_rules &&
         config_.chunk_projection == ChunkProjection::current &&
-        server::prepare_summon(bundle_, wire_, text.substr(args[0].data() - text.data()), execution_world, origin).data;
+        (args[1].ends_with("player") || args[1].ends_with("fishing_bobber") ||
+         server::prepare_summon(bundle_, wire_, text.substr(args[0].data() - text.data()), execution_world, origin).data);
     if (!loaded_summon && args.size() >= 2 && args[0] == "summon" && avatars() && bundle_.rules->id == portal_rules &&
         config_.chunk_projection == ChunkProjection::current) {
         const auto projectile = gameplay::summoned_throw(args[1], bundle_.protocol);
@@ -587,7 +589,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             const auto point = std::span{args}.subspan(2, std::min<std::size_t>(3, args.size() - 2));
             const auto admit = [&](auto actor) {
                 if (!actor) return reject(actor.error());
-                if (!engine.block(execution_world, block_of(actor->position))) return reject("commands.summon.failed");
+                if (!engine.block(execution_world, summon_arguments::column(bundle_.shape(execution_world), actor->position))) return reject("commands.summon.failed");
                 const auto admission = commands_.admit(std::move(*actor), execution_world);
                 if (!admission) return reject("commands.summon.failed");
                 track_summon(*admission, sender.id);

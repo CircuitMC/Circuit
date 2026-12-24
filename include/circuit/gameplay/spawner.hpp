@@ -65,4 +65,12 @@ static_assert(spawner_kinds.back() == EntityKind::creaking);
     return false;
 }
 
+[[nodiscard]] constexpr std::optional<EntityKind> spawner_kind(std::string_view id) noexcept {
+    for (auto kind : spawner_kinds) if (entity_kind_name(kind) == id) return kind;
+    return {};
+}
+
+// Whether a spawner can create this candidate with all of its data.
+[[nodiscard]] bool spawner_supports(const contracts::trial::Spawn&) noexcept;
+
 } // namespace circuit::gameplay

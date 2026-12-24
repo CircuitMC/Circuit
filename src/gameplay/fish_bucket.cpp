@@ -51,7 +51,7 @@ std::optional<Exchange> exchange(RuleContext& ctx, Collection use, ItemStack out
     if (use.slot != selected && use.slot != contracts::offhand_slot) return {};
     const bool overflow = use.survival && inv->slots[use.slot].count > 1 && !player_has_room(*inv, output, selected);
     const Vec3 origin{use.eye.x, use.eye.y - .3f, use.eye.z};
-    if (overflow && (!ctx.world().contains_position_y(origin.y) ||
+    if (overflow && (!entity_level(ctx, origin.y) ||
                      !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(origin))))) return {};
     return Exchange{use, selected, origin, a.yaw, a.pitch, std::move(output), overflow};
 }

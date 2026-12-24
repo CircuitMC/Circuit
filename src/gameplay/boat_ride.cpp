@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "internal.hpp"
 #include "mount.hpp"
 #include "cart_motion.hpp"
 #include "boat.hpp"
@@ -160,7 +161,7 @@ void unseat(RuleContext& ctx, Entity& boat, std::size_t i, bool dismount) {
         ctx.bind_vehicle(seat.creature, {});
         if (dismount && boat.kind == EntityKind::minecart) {
             const auto feet = rail_exit(ctx, boat);
-            if (const auto* passenger = ctx.peek_entity(seat.creature); passenger && ctx.world().contains_position_y(feet.y)) {
+            if (const auto* passenger = ctx.peek_entity(seat.creature); passenger && entity_level(ctx, feet.y)) {
                 const auto src = chunk_of(block_of(passenger->position)), dst = chunk_of(block_of(feet));
                 if (src != dst) ctx.record(TraceKind::entity_changed_chunk, block_of(feet), seat.creature.value,
                                            pack_chunk(src), pack_chunk(dst));
@@ -380,9 +381,11 @@ void follow(RuleContext& ctx, EntityId passenger) {
     if (horseman ? !mounts::adult(*hull) || !mounts::valid_jockey(*hull, *body) :
                     !can_sit(*body, hull->kind == EntityKind::minecart)) return removed(ctx, passenger);
     const auto from = chunk_of(block_of(body->position));
-    const auto feet = seat_of(*hull, *body);
+    auto feet = seat_of(*hull, *body);
+    // A seat at the edge of the saved range is no reason to lose its passenger.
+    if (ctx.bundle().rules->id == portal_rules) feet.y = entity_height(ctx.world(), feet.y);
+    else if (!ctx.world().contains_position_y(feet.y)) return removed(ctx, passenger);
     const auto cell = block_of(feet);
-    if (!ctx.world().contains_position_y(feet.y)) return removed(ctx, passenger);
     const auto to = chunk_of(cell);
     if (from != to) ctx.record(TraceKind::entity_changed_chunk, cell, passenger.value, pack_chunk(from), pack_chunk(to));
     body->velocity = {};

@@ -5,9 +5,7 @@
 #include "../../src/server/entity_defaults.hpp"
 #include "../../src/server/snbt.hpp"
 #include <circuit/server/anvil.hpp>
-#include <chrono>
 #include <format>
-#include <iostream>
 
 namespace {
 using namespace circuit::test;
@@ -24,12 +22,17 @@ Tag complete(std::string_view kind, std::string_view data, int protocol) {
     return tag;
 }
 
-CIRCUIT_TEST("measure entity data") {
+// Kinds that Circuit does not read from the save format yet. A summon with
+// data that their own rules do not know is refused.
+constexpr std::string_view unread =
+    " area_effect_cloud cave_spider creeper enderman eye_of_ender iron_golem item leash_knot lightning_bolt magma_cube silverfish slime"
+    " spider warden";
+
+CIRCUIT_TEST("summoned kinds load their default data and write it back") {
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
         std::string_view all = bundle.protocol == 772 ? host::saved_772 : host::saved_769;
-        const auto from = std::chrono::steady_clock::now();
-        int n = 0, good = 0;
+        std::string refused, changed;
         while (!all.empty()) {
             const auto line = all.substr(0, all.find('\n'));
             all.remove_prefix(line.size() + 1);
@@ -37,23 +40,20 @@ CIRCUIT_TEST("measure entity data") {
             const auto kind = line.substr(0, line.find(' '));
             const auto tag = complete(kind, "{Tags:[\"x\"]}", bundle.protocol);
             const auto body = host::anvil::read_entity(bundle, {}, DimensionId::overworld, tag);
-            ++n;
-            if (!body) { std::cout << "DEF " << version << " " << kind << ": " << body.error() << "\n";
-                for (const auto& skip : tag.keys()) {
-                    auto less = Tag::compound();
-                    for (std::size_t i = 0; i < tag.keys().size(); ++i) if (tag.keys()[i] != skip) less.set(tag.keys()[i], tag.items()[i]);
-                    if (host::anvil::read_entity(bundle, {}, DimensionId::overworld, less)) std::cout << "  without " << skip << "\n";
-                }
+            const auto back = body ? host::anvil::write_entity(bundle, {}, DimensionId::overworld, {&*body}) : std::unexpected(body.error());
+            if (!back) {
+                refused += std::format(" {}", kind);
                 continue;
             }
-            const auto back = host::anvil::write_entity(bundle, {}, DimensionId::overworld, {&*body});
-            if (!back) { std::cout << "OUT " << version << " " << kind << ": " << back.error() << "\n"; continue; }
-            ++good;
-            for (const auto& key : tag.keys()) if (const auto* got = back->find(key); !got || !(*got == *tag.find(key)))
-                std::cout << "DIFF " << version << " " << kind << " " << key << (got ? "" : " absent") << "\n";
+            const auto given = circuit::protocol::nbt::canonical(tag), got = circuit::protocol::nbt::canonical(*back);
+            for (const auto& key : given.keys())
+                if (const auto* value = got.find(key); !value || !(*value == *given.find(key)))
+                    changed += std::format(" {}.{}{}", kind, key, value ? "" : "?");
         }
-        std::cout << "SUM " << version << " " << good << "/" << n << " in "
-                  << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count() << " ms\n";
+        std::string expected(unread);
+        if (bundle.protocol == 769) expected.insert(expected.find(" enderman"), " end_crystal");
+        require(refused == expected, std::format("{}: refused{}", version, refused));
+        require(changed.empty(), std::format("{}: changed{}", version, changed));
     }
 }
 } // namespace

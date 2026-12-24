@@ -459,9 +459,22 @@ public:
     float random_float() { return draw([](LevelRandom& r) { return r.next_float(); }); }
     std::int32_t random_int(std::int32_t bound) { return draw([&](LevelRandom& r) { return r.next_int(bound); }); }
     bool random_boolean() { return draw([](LevelRandom& r) { return r.next_boolean(); }); }
+    // Runs f with a sequence of its own in place of the level's: what a new
+    // column is born with depends on its place, not on what ran before. Such
+    // draws are not draws of the level.
+    template <class F>
+    void with_random(LevelRandom source, F&& f) {
+        struct Lease {
+            LevelRandom*& slot;
+            LevelRandom* before;
+            ~Lease() { slot = before; }
+        } lease{borrowed_, borrowed_};
+        borrowed_ = &source;
+        std::forward<F>(f)();
+    }
     // A command can preview yields and resource limits without recording
     // a draw. Only its accepted effect advances the stream via random_draws.
-    [[nodiscard]] LevelRandom preview_level_random() { return level_random(); }
+    [[nodiscard]] LevelRandom preview_level_random() { return borrowed_ ? *borrowed_ : level_random(); }
     // Several draws recorded as one use (an explosion's rays, its shuffle).
     template <class F>
     std::invoke_result_t<F, LevelRandom&> random_draws(F&& f) {
@@ -547,6 +560,7 @@ protected:
 private:
     template <class F>
     std::invoke_result_t<F, LevelRandom&> draw(F&& f) {
+        if (borrowed_) return f(*borrowed_);
         auto& random = level_random();
         const auto before = random.draws();
         const auto value = f(random);
@@ -561,6 +575,7 @@ private:
     };
 
     Cursor cursor_;
+    LevelRandom* borrowed_{};
     const contracts::VersionBundle* bundle_;
     const GameData* data_;
     const contracts::WorldShape* shape_;

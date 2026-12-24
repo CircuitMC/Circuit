@@ -2100,7 +2100,7 @@ CIRCUIT_TEST("a flying pearl holds new columns in its own level and lets old tic
                 require(count(current.x) == 1 && count(100) == (i < 42) && count(101) == (i >= 2 && i < 43),
                         "hold the destination while the source expires");
                 if (i == 1) require(live[0].expires == start + 42, "first column deadline");
-                if (i == 2) require(shot.ender_pearl().ticket_delay == 39 && live.size() == 2,
+                if (i == 2) require(shot.ender_pearl().ticket_delay == 40 && live.size() == 2,
                                     "renew immediately on a boundary");
             }
         }
@@ -2119,6 +2119,27 @@ CIRCUIT_TEST("a stationary pearl renews on its fortieth turn even after checkpoi
             const auto tickets = pearl_tickets(state);
             require(tickets.size() == 1 && tickets[0].expires == start + (i < 40 ? 42 : 81) &&
                     live.ender_pearl().ticket_delay == 39 - (i - 1) % 39, "one owner renewal deadline");
+        }
+    }
+}
+
+CIRCUIT_TEST("a pearl that entered another column renews there a turn later than one at rest") {
+    // Both official servers (recording pearlA): the hold of a column a pearl
+    // flew into lasted 81 ticks after the first renewal, 120 after the second.
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Range range(game);
+        auto state = range.step({PlayerPresence{{17, 20}, {1.5, 64, 1.5}}});
+        pearl(state, level, {15.8, 200.25, .5}, {.3, 0, 0});
+        const auto start = state.time;
+        for (int i = 1; i <= 41; ++i) {
+            if (i == 1 || i == 2 || i == 41) range.open(state);
+            state = range.step();
+            const auto& live = state.level(level).entities.at(0);
+            require(chunk_of(block_of(live.position)) == ChunkPos{1, 0}, "it stays in the second column");
+            const auto tickets = pearl_tickets(state);
+            const auto held = std::ranges::find(tickets, ChunkPos{1, 0}, &Ticket::center);
+            require(held != tickets.end() && held->expires == start + (i < 41 ? 42 : 82) &&
+                    live.ender_pearl().ticket_delay == (i < 41 ? 41 - i : 39), "the first renewal after 40 turns");
         }
     }
 }

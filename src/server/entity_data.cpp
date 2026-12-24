@@ -2,8 +2,11 @@
 #include "entity_data.hpp"
 #include "entity_defaults.hpp"
 #include "server_data.hpp"
-#include <circuit/server/anvil.hpp>
+#include "enderman_data.hpp"
+#include "item_text.hpp"
 #include "snbt.hpp"
+#include <circuit/contracts/hanging.hpp>
+#include <circuit/server/anvil.hpp>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -145,6 +148,9 @@ std::optional<Tag> saved_entity(std::string_view type, const Tag& data, int prot
             if (auto value = fit(key, *normal, given)) out.set(std::string(key), std::move(*value));
             continue;
         }
+        // 1.21.4 keeps equipment in lists of its own and does not know these.
+        if (protocol == 769 && (key == "equipment" || key == "drop_chances")) continue;
+        if (key == "Tags" && given.type() != TagType::list) continue;
         const auto extra = std::ranges::find(extras, key, &Extra::name);
         if (extra == std::end(extras)) continue;
         if (extra->type == any) out.set(std::string(key), given);
@@ -155,6 +161,53 @@ std::optional<Tag> saved_entity(std::string_view type, const Tag& data, int prot
 
 namespace {
 constexpr std::size_t max_party = 64;
+
+Tag without(const Tag& from, std::string_view field) {
+    auto out = Tag::compound();
+    for (std::size_t i = 0; i < from.keys().size(); ++i)
+        if (from.keys()[i] != field) out.set(from.keys()[i], from.items()[i]);
+    return out;
+}
+
+// What hangs on a wall takes its place and its turn from the block and the
+// face. False for a painting that does not exist.
+bool hang(Tag& saved, const Tag& given, contracts::Vec3 at, std::int32_t protocol) {
+    using enum contracts::Direction;
+    const bool art = saved.find("id")->text() == "minecraft:painting";
+    contracts::WallObject object;
+    object.cell = contracts::block_of(at);
+    const auto face = saved.find(art ? "facing" : "Facing")->integer();
+    constexpr contracts::Direction sides[]{south, west, north, east}, all[]{down, up, north, south, west, east};
+    if (face < 0 || face >= (art ? 4 : 6)) return false;
+    object.face = art ? sides[face] : all[face];
+    if (art) {
+        const auto* variant = saved.find("variant");
+        const auto index = variant->type() == TagType::string ? contracts::painting_index(variant->text(), protocol) : std::nullopt;
+        if (!index) return false;
+        object.variant = *index;
+    }
+    if (protocol == 769) {
+        std::int32_t* const parts[]{&object.cell.x, &object.cell.y, &object.cell.z};
+        const std::string names[]{"TileX", "TileY", "TileZ"};
+        for (std::size_t i = 0; i < 3; ++i) {
+            if (const auto* own = given.find(names[i]); own && numeric(*own))
+                *parts[i] = static_cast<std::int32_t>(as(TagType::int_, *own).integer());
+            saved.set(names[i], Tag::int_(*parts[i]));
+        }
+    } else {
+        if (const auto* own = given.find("block_pos"); own && own->type() == TagType::int_array && own->array().size() == 3)
+            object.cell = {static_cast<std::int32_t>(own->array()[0]), static_cast<std::int32_t>(own->array()[1]),
+                           static_cast<std::int32_t>(own->array()[2])};
+        saved.set("block_pos", Tag::int_array({object.cell.x, object.cell.y, object.cell.z}));
+    }
+    auto pos = Tag::list(TagType::double_), turn = Tag::list(TagType::float_);
+    const auto center = object.center(art);
+    for (const auto part : {center.x, center.y, center.z}) pos.push(Tag::double_(part));
+    for (const auto part : {object.yaw(), object.pitch()}) turn.push(Tag::float_(part));
+    saved.set("Pos", std::move(pos));
+    saved.set("Rotation", std::move(turn));
+    return true;
+}
 
 struct Loader {
     const contracts::VersionBundle& bundle;
@@ -174,6 +227,22 @@ struct Loader {
             const auto* stack = saved->find("Item");
             if (!stack || stack->type() != TagType::compound) return {};
         }
+        const auto* codec = protocol::ComponentCodec::for_protocol(bundle.protocol);
+        const auto name = codec ? codec->type_id("minecraft:custom_name") : std::nullopt;
+        for (const auto field : {"CustomName", "text"}) {
+            // A text that cannot be read leaves the field as it was.
+            const auto* text = data.find(field);
+            if (!text || !name || item_metadata::text_value(*codec, *name, *text, components)) continue;
+            const auto base = saved_entity(kind, Tag::compound(), bundle.protocol);
+            if (const auto* normal = base->find(field)) saved->set(field, *normal);
+            else saved = without(*saved, field);
+        }
+        if (id == "minecraft:falling_block")
+            if (const auto* block = saved->find("BlockState"); block && !enderman_data::carried(bundle.schema.content_release, *block)) {
+                auto sand = Tag::compound(); // recorded for a block without a name
+                sand.set("Name", Tag::string("minecraft:sand"));
+                saved->set("BlockState", std::move(sand));
+            }
         if (id == "minecraft:chicken" && !data.find("EggLayTime"))
             saved->set("EggLayTime", Tag::int_(6000 + origin.draw(6000)));
         if (id == "minecraft:armadillo" && !data.find("scute_time"))
@@ -181,6 +250,8 @@ struct Loader {
         auto pos = Tag::list(TagType::double_);
         for (const auto part : {at.x, at.y, at.z}) pos.push(Tag::double_(part));
         saved->set("Pos", std::move(pos));
+        if ((id.ends_with("item_frame") || id == "minecraft:painting") && !hang(*saved, data, at, bundle.protocol))
+            return std::unexpected(unsupported);
         const auto* chosen = data.find("UUID");
         const bool named = chosen && chosen->type() == TagType::int_array && chosen->array().size() == 4;
         if (!named) saved->set("UUID", Tag::int_array({0, 0, 0, static_cast<std::int32_t>(party.size() + 1)}));

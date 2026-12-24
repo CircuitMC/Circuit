@@ -164,3 +164,60 @@
 < {translate:"commands.item.entity.set.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"},{color:"white",hoverEvent:{action:"show_item",contents:{count:7,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]}]}
 > data get entity @e[tag=z,limit=1] HandItems
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"7"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:dirt"},{"":"\""},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:shield"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
+> item replace entity @e[tag=z] horse.0 with dirt
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]},{"":500}]}],text:""}
+> item replace entity @e[tag=z] horse.14 with dirt
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]},{"":514}]}],text:""}
+> item replace entity @e[tag=z] horse.chest with dirt
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]},{"":499}]}],text:""}
+> item replace entity @e[tag=z] villager.0 with dirt
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]},{"":300}]}],text:""}
+> item replace entity @e[tag=z] villager.7 with dirt
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]},{"":307}]}],text:""}
+> item replace entity @e[tag=z] contents with dirt
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]},{"":0}]}],text:""}
+> item replace entity @e[tag=z] armor.body with dirt
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]},{"":105}]}],text:""}
+> item replace entity @e[tag=z] horse.saddle with dirt
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]},{"":400}]}],text:""}
+> item replace entity @e[tag=z] saddle with dirt
+< {color:"red",extra:[{translate:"slot.unknown",with:["saddle"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/item replace entity @e[tag=z] saddle with dirt"},color:"gray",extra:[{"":"..."},{"":"=z] saddle"},{color:"red",text:" with dirt",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> item replace entity @s horse.0 with dirt
+< {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]}]}
+> item replace entity @s horse.chest with dirt
+< {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]}]}
+> item replace entity @s villager.7 with dirt
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]},{"":307}]}],text:""}
+> item replace entity @s contents with dirt
+< {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]}]}
+> item replace entity @s armor.body with dirt
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]},{"":105}]}],text:""}
+> item replace entity @e[tag=v] armor.head with saddle
+< {translate:"commands.item.entity.set.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.villager.none"},type:"minecraft:villager"}},insertion:U,translate:"entity.minecraft.villager.none"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:saddle"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.saddle"}],text:""}]}]}
+> item replace entity @e[tag=v] weapon with saddle
+< {translate:"commands.item.entity.set.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.villager.none"},type:"minecraft:villager"}},insertion:U,translate:"entity.minecraft.villager.none"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:saddle"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.saddle"}],text:""}]}]}
+> item replace entity @e[tag=d] armor.body with saddle
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:saddle"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.saddle"}],text:""}]},{"":105}]}],text:""}
+> item replace entity @e[tag=d] horse.saddle with saddle
+< {translate:"commands.item.entity.set.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.donkey"},type:"minecraft:donkey"}},insertion:U,translate:"entity.minecraft.donkey"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:saddle"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.saddle"}],text:""}]}]}
+> item replace entity @e[tag=d] saddle with saddle
+< {color:"red",extra:[{translate:"slot.unknown",with:["saddle"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/item replace entity @e[tag=d] saddle with saddle"},color:"gray",extra:[{"":"..."},{"":"=d] saddle"},{color:"red",text:" with saddle",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> item replace entity @e[tag=x] armor.body with saddle
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:saddle"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.saddle"}],text:""}]},{"":105}]}],text:""}
+> item replace entity @e[tag=x] horse.saddle with saddle
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:saddle"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.saddle"}],text:""}]},{"":400}]}],text:""}
+> item replace entity @e[tag=x] saddle with saddle
+< {color:"red",extra:[{translate:"slot.unknown",with:["saddle"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/item replace entity @e[tag=x] saddle with saddle"},color:"gray",extra:[{"":"..."},{"":"=x] saddle"},{color:"red",text:" with saddle",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> item replace entity @e[tag=x] armor.head with saddle
+< {translate:"commands.item.entity.set.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.fox"},type:"minecraft:fox"}},insertion:U,translate:"entity.minecraft.fox"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:saddle"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.saddle"}],text:""}]}]}
+> item replace entity @e[tag=s] armor.body with saddle
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:saddle"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.saddle"}],text:""}]},{"":105}]}],text:""}
+> item replace entity @e[tag=s] contents with saddle
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:saddle"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.saddle"}],text:""}]},{"":0}]}],text:""}
+> item replace entity @e[tag=f] weapon with saddle
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:saddle"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.saddle"}],text:""}]},{"":98}]}],text:""}
+> item replace entity @e[tag=g] container.1 with saddle
+< {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:saddle"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.saddle"}],text:""}]},{"":1}]}],text:""}

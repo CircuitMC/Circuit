@@ -294,6 +294,8 @@ struct SourceBudget {
 
 struct ExternalBudget {
     SourceBudget programs, tags, structure_tags, structures{4096, 16u << 20};
+    // All other resources of the packs together.
+    SourceBudget resources{1u << 18, 256u << 20};
 };
 
 std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const contracts::VersionBundle& bundle,
@@ -304,7 +306,7 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
     if (!zip) return std::unexpected(std::format("{}: {}", path.string(), zip.error()));
     const auto* meta = zip->find("pack.mcmeta");
     if (!meta) return std::unexpected(std::format("{}: no pack.mcmeta", path.string()));
-    const auto meta_text = zip->read(*meta);
+    const auto meta_text = zip->read(*meta, 1u << 20);
     if (!meta_text) return std::unexpected(meta_text.error());
     PackFiles out;
     const auto layers = check_meta(text_of(*meta_text), bundle, path.string(), out.filter);
@@ -335,6 +337,8 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
             if (structure_tag_file(key) && !budget.structure_tags.charge(e->size))
                 return std::unexpected("structure tag source budget exceeded");
             if (structure && !budget.structures.charge(e->size)) return std::unexpected("structure source budget exceeded");
+            if (!function && !tag && !structure && !structure_tag_file(key) && !budget.resources.charge(e->size))
+                return std::unexpected("resource budget exceeded");
             const auto limit = structure ? structure_limit : (function || tag || structure_tag_file(key) ? 1u << 20 : 16u << 20);
             auto content = zip->read(*e, limit);
             if (!content) return std::unexpected(content.error());
@@ -382,6 +386,8 @@ std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const
                 if (structure_tag_file(key) && !budget.structure_tags.charge(content->size()))
                     return std::unexpected("structure tag source budget exceeded");
                 if (structure && !budget.structures.charge(content->size())) return std::unexpected("structure source budget exceeded");
+                if (!function && !tag && !structure && !structure_tag_file(key) && !budget.resources.charge(content->size()))
+                    return std::unexpected("resource budget exceeded");
                 out.files.emplace(std::move(key), text_of(*content));
             }
         }
@@ -712,7 +718,9 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
     const auto* structures = out.resources("worldgen/structure");
     // Check both active recursion and the depth of already resolved inputs.
     // Charge duplicate nested traversals too, even when the result is tiny.
-    constexpr std::size_t max_resource_depth = 32;
+    // Tags of other registries only need a bound that the stack can hold.
+    constexpr std::size_t max_resource_depth = 32, max_tag_depth = 512;
+    bool too_deep{};
     std::function<std::expected<const std::vector<std::string>*, std::string>(const std::pair<std::string, std::string>&)> resolve;
     resolve = [&](const std::pair<std::string, std::string>& key) -> std::expected<const std::vector<std::string>*, std::string> {
         if (const auto it = resolved.find(key); it != resolved.end()) return &it->second;
@@ -724,7 +732,8 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
         const auto* resources = key.first == "function" ? functions : key.first == "dialog" ? dialogs : structures;
         auto& limit = key.first == "function" ? function_limit : key.first == "dialog" ? dialog_limit : structure_tag_limit;
         std::size_t depth = 1;
-        if (local && resolving.size() > max_resource_depth)
+        too_deep = resolving.size() > (local ? max_resource_depth : max_tag_depth);
+        if (too_deep)
             return std::unexpected(std::format("{} tag #{} exceeds nesting depth", key.first, key.second));
         std::set<std::string> entries;
         std::vector<std::string> ordered;
@@ -738,7 +747,7 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                 if (!sub) {
                     // Optional references may omit a missing tag. They must
                     // not conceal a cycle, malformed target or budget error.
-                    if (v.required || (local && raw_tags.contains(sub_key))) return std::unexpected(sub.error());
+                    if (v.required || too_deep || (local && raw_tags.contains(sub_key))) return std::unexpected(sub.error());
                     continue;
                 }
                 const auto& nested = in_order.at(sub_key);

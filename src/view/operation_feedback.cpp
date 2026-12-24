@@ -77,7 +77,9 @@ struct Replies {
         if (labels.success) return *labels.success;
         if (done()) {
             auto kind = Tag::compound();
-            kind.set("translate", Tag::string("entity." + op.kind.substr(0, op.kind.find(':')) + '.' + op.kind.substr(op.kind.find(':') + 1)));
+            // A dropped item without a stack is named after it all the same.
+            if (op.kind == "minecraft:item") kind.set("translate", Tag::string("block.minecraft.air"));
+            else kind.set("translate", Tag::string("entity." + op.kind.substr(0, op.kind.find(':')) + '.' + op.kind.substr(op.kind.find(':') + 1)));
             return say("commands.summon.success", {std::move(kind)});
         }
         if (fault() == OperationFault::uuid) return refuse("commands.summon.failed.uuid");

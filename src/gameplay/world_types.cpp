@@ -2,6 +2,7 @@
 #include <circuit/gameplay/world_types.hpp>
 #include <set>
 #include <circuit/gameplay/ground_mob.hpp>
+#include <circuit/gameplay/spawner.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/contracts/command_storage.hpp>
 #include "cow_breeding.hpp"
@@ -365,13 +366,32 @@ bool LevelDump::valid_bound_inventories(bool detached, bool borrowed) const {
     return std::ranges::none_of(boxes, [](const auto& entry) { return entry.second; });
 }
 
+bool spawner_supports(const contracts::trial::Spawn& spawn) noexcept {
+    const auto kind = spawner_kind(spawn.id);
+    if (!kind) return false;
+    const Entity body{*kind};
+    const bool animal = animal_species(*kind).has_value();
+    if ((spawn.size && !body.slime_family()) || (spawn.baby && !body.zombie_family() && !animal) ||
+        (!spawn.equipment.empty() && !body.undead_family())) return false;
+    // The walking animals and the endermite have no such switches.
+    return (!animal && *kind != EntityKind::endermite) ||
+           (!spawn.no_ai && !spawn.no_gravity && !spawn.persistent && !spawn.silent);
+}
+
 bool BlockEntity::valid_spawner() const {
-    if (!spawner) return true;
+    if (!spawner) return !plan;
     BlockEntity canonical{};
     canonical.kind = BlockType::other;
     canonical.order = order;
     canonical.spawner = spawner;
-    return spawner->valid() && *this == canonical;
+    canonical.plan = plan;
+    if (!spawner->valid() || *this != canonical) return false;
+    if (!plan) return true;
+    if (!plan->valid()) return false;
+    // Before the first draw the target is that of the first candidate.
+    const auto& target = plan->drawn() ? plan->current.creature : plan->potentials.front().data.creature;
+    return (spawner_kind(*spawner) == spawner_kind(target.id) && spawner_supports(target) &&
+                     std::ranges::all_of(plan->potentials, [](const auto& row) { return spawner_supports(row.data.creature); }));
 }
 
 bool LevelDump::valid_spawners(bool detached, bool borrowed) const {
@@ -1304,6 +1324,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
     if (a.traders != b.traders) return "wandering trader schedule";
     if (a.schedule != b.schedule) return "scheduled functions";
     if (a.insomnia_delay != b.insomnia_delay) return "insomnia countdown";
+    if (a.siege != b.siege) return "zombie siege";
     if (a.patrol_delay != b.patrol_delay) return "patrol countdown";
     if (a.raids != b.raids) return "raids";
     if (a.spawn_water_ambient != b.spawn_water_ambient) return "water ambient spawning";
@@ -1607,6 +1628,9 @@ std::uint64_t digest(const WorldDump& d) {
         h.add(t.delay); h.add(t.chance); h.add(t.interval); h.add(t.last.high); h.add(t.last.low);
     }
     if (d.insomnia_delay) { h.add(0x696e736f6d6e6961ULL); h.add(d.insomnia_delay); }
+    if (const auto& s = d.siege; s != SiegeState{}) {
+        h.add(0x7369656765ULL); h.add(s.spot); h.add(s.left); h.add(s.delay); h.add(std::to_underlying(s.stage));
+    }
     if (!d.raids.empty()) {
         h.add(0x7261696473ULL);
         const auto key = [&](contracts::PlayerKey k) { h.add(k.hi); h.add(k.lo); };
@@ -1867,6 +1891,11 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(static_cast<std::uint16_t>(cage.delay));
                 h.add(cage.min_delay); h.add(cage.max_delay); h.add(cage.count);
                 h.add(cage.nearby); h.add(cage.activation_range); h.add(cage.spawn_range);
+                if (be.plan) {
+                    const auto bytes = contracts::cage_plan::encode(be.plan);
+                    h.add(0x706c616eULL); h.add(bytes.size());
+                    for (auto byte : bytes) h.add(std::to_integer<std::uint8_t>(byte));
+                }
             }
             for (const auto& s : be.slots) { h.add(contracts::pack_stack(s)); h.add(s.components.hash()); }
         }
@@ -2564,6 +2593,7 @@ std::uint64_t digest(const WorldDump& d) {
             if (e.in_transit()) {
                 h.add(UINT64_MAX); h.add(0x47415454); h.add(e.gateway_wait);
                 if (e.gateway_cell) h.add(*e.gateway_cell);
+                if (e.contact_kind != PortalContactKind::unrecorded) h.add(std::to_underlying(e.contact_kind));
             }
             if (fields.cart_input) {
                 h.add(0x436172744b657973ULL); h.add(fields.cart_input);
@@ -5763,7 +5793,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     case EntityKind::ender_pearl:
     case EntityKind::experience_bottle: {
         const bool pearl = e.kind == EntityKind::ender_pearl;
-        if (pearl && e.ender_pearl().ticket_delay > EnderPearlPayload::renew_after)
+        if (pearl && e.ender_pearl().ticket_delay > EnderPearlPayload::renew_after_entry)
             return "player pearl ticket";
         const auto& shot = pearl ? e.ender_pearl().thrown : e.experience_bottle().thrown;
         if (!shot || !shot->valid_origin() || (pearl && shot->ownerless && e.ender_pearl().ticket_delay) ||

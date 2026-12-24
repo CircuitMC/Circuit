@@ -196,14 +196,15 @@ private:
     using Party = std::vector<gameplay::Entity>;
     std::vector<Party> end_arrivals_;
     void run_entities(contracts::DimensionId level);
-    void accept_end_arrivals();
+    void accept_end_arrivals(std::vector<gameplay::Presence>& waiting);
     std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals_;
     void change_level(contracts::DimensionId from, contracts::EntityId id, bool& spawn_held);
     [[nodiscard]] Party take_party(contracts::DimensionId from, contracts::EntityId id);
     void transfer(contracts::DimensionId from, contracts::EntityId id, contracts::DimensionId to, contracts::Vec3 place);
-    void settle_party(contracts::DimensionId level, Party& party, float turned);
+    // Where the avatars have not had their turn yet, the seated players wait.
+    void settle_party(contracts::DimensionId level, Party& party, float turned, std::vector<gameplay::Presence>* waiting = nullptr);
     void find_portal(contracts::DimensionId level, gameplay::detail::PortalSearch& search);
-    void accept_nether_arrivals();
+    void accept_nether_arrivals(std::vector<gameplay::Presence>& waiting);
     void run_block_entities(contracts::DimensionId level);
     Level& at(contracts::DimensionId level) { return levels_[static_cast<std::size_t>(level)]; }
 
@@ -246,6 +247,7 @@ private:
     gameplay::FunctionSchedule schedule_{};
     std::vector<contracts::RunCommand> running_{};
     std::uint16_t insomnia_delay_{};
+    gameplay::SiegeState siege_{};
     std::uint16_t patrol_delay_{};
     gameplay::RaidState raids_{};
     bool spawn_water_ambient_{};

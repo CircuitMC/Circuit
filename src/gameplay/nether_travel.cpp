@@ -54,13 +54,14 @@ PortalSearch::PortalSearch(contracts::DimensionId destination, Vec3 position) {
     const double scale = entering ? 0.125 : 8.;
     radius_ = entering ? 16 : 128;
     const auto horizontal = [scale](double n) {
-        constexpr double bound = 29'999'984.;
+        constexpr double bound = arrival_edge;
         return static_cast<int>(std::floor(std::clamp(n * scale, -bound, bound - 1.)));
     };
     target_ = {horizontal(position.x), static_cast<int>(std::floor(position.y)), horizontal(position.z)};
 }
 
 void PortalSearch::consider(BlockPos p) {
+    if (!arrival_fits(p)) return;
     if (std::abs(p.x - target_.x) > radius_ || std::abs(p.z - target_.z) > radius_) return;
     const auto key = [this](BlockPos a) {
         const auto dx = a.x - target_.x, dz = a.z - target_.z;
@@ -161,7 +162,11 @@ Vec3 gate_position(Vec3 p, double width, double height, std::optional<NetherOpen
         // A body that fills the opening comes out in its middle, or on its floor.
         if (from->width > width) across = std::clamp((offset - width / 2) / (from->width - width), 0., 1.);
         if (from->height > height) above = std::clamp((p.y - corner.y) / (from->height - height), 0., 1.);
-        depth = along == Direction::east ? z : x;
+        // A fast body can be past the opening, and both official servers keep
+        // that distance. One moved further away since it touched the portal
+        // has to land in the columns the arrival ticket loads.
+        constexpr double reach = 32.;
+        depth = std::clamp(along == Direction::east ? z : x, -reach, reach);
     }
     const auto u = across * (to.width - width) + width / 2;
     const auto v = above * (to.height - height);

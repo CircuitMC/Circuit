@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "mount.hpp"
 #include "world_operation.hpp"
 #include <circuit/gameplay/actor_items.hpp>
 #include <circuit/gameplay/equipment.hpp>
+#include <circuit/gameplay/items.hpp>
 
 // `item replace` for entities that are not players.
 namespace circuit::gameplay {
@@ -19,9 +21,39 @@ const CartRecord* cargo(const Entity& e) {
     if (e.kind == EntityKind::minecart) return &e.minecart().load;
     return e.kind == EntityKind::boat ? &e.boat().load : nullptr;
 }
+// The single stack that a display or a frame shows.
+const ItemStack* shown(const Entity& e) {
+    if (e.kind == EntityKind::item_display) return &e.exhibit().object.item;
+    return e.kind == EntityKind::item_frame || e.kind == EntityKind::glow_item_frame ? &e.wall().object.item : nullptr;
+}
+std::string_view name_of(const ItemStack& stack) {
+    const auto* info = items::info(stack.item);
+    return info ? std::string_view(info->name) : std::string_view{};
+}
+// Recorded: the body of a horse takes horse armor, and the bodies of zombies,
+// foxes, donkeys and armor stands nothing.
+SlotChange body_takes(const Entity& e, const ItemStack& stack) {
+    if (e.kind == EntityKind::horse)
+        return stack.empty() || name_of(stack).ends_with("_horse_armor") ? SlotChange::done : SlotChange::refused;
+    if (e.kind == EntityKind::wolf || llama_kind(e.kind) || undead_horse(e.kind) || e.kind == EntityKind::happy_ghast)
+        return SlotChange::unsupported;
+    return SlotChange::refused;
+}
 } // namespace
 
 std::optional<ItemStack> actor_item(const Entity& e, int slot) {
+    if (const auto* item = shown(e)) return slot ? std::nullopt : std::optional(*item);
+    if (slot >= 300 && slot < 308 && e.village_family()) {
+        const auto& held = e.resident().inventory;
+        const auto i = static_cast<std::size_t>(slot - 300);
+        return i < held.size() ? held[i] : ItemStack{};
+    }
+    if (slot >= 499 && pack_kind(e.kind)) {
+        const auto& load = e.mob().equipped().profile.inventory;
+        if (slot == 499) return load.empty() ? ItemStack{} : ItemStack{items::chest, 1};
+        const auto i = static_cast<std::size_t>(slot - 500);
+        return i < load.size() ? std::optional(load[i]) : std::nullopt;
+    }
     if (e.kind == EntityKind::item) return slot ? std::nullopt : std::optional(e.item().stack);
     if (const auto* load = cargo(e)) {
         if (slot < 0 || !*load || std::cmp_greater_equal(slot, (*load)->slots.size()) || (*load)->loot) return {};
@@ -42,6 +74,41 @@ SlotChange set_actor_item(Entity& e, int slot, const ItemStack& stack, std::int3
         e.item().stack = stack;
         return entity_payload_fault(e) ? unsupported : done;
     }
+    if (shown(e)) {
+        if (slot) return refused;
+        if (e.kind == EntityKind::item_display) e.exhibit().object.item = stack;
+        else {
+            // Recorded: a frame keeps one of the stack. The marks of frames on
+            // a map are not kept here.
+            if (name_of(stack) == "minecraft:filled_map" || name_of(*shown(e)) == "minecraft:filled_map") return unsupported;
+            auto& frame = e.wall().object;
+            frame.item = stack;
+            if (!stack.empty()) frame.item.count = 1;
+        }
+        return entity_payload_fault(e) ? unsupported : done;
+    }
+    if (slot >= 300 && slot < 308 && e.village_family()) {
+        // Villagers keep what they carry without gaps.
+        auto& held = e.edit_resident().inventory;
+        const auto i = static_cast<std::size_t>(slot - 300);
+        if (i < held.size() && stack.empty()) held.erase(held.begin() + static_cast<std::ptrdiff_t>(i));
+        else if (i < held.size()) held[i] = stack;
+        else if (!stack.empty()) held.push_back(stack);
+        return entity_payload_fault(e) ? unsupported : done;
+    }
+    if (slot >= 499 && pack_kind(e.kind)) {
+        auto& load = e.mob().edit_equipped().profile.inventory;
+        if (slot == 499) {
+            if (load.empty() && stack.item == items::chest && !stack.empty()) load.resize(detail::mounts::columns(e) * 3);
+            else if (!load.empty() && stack.empty()) load.clear();
+            else return refused;
+        } else {
+            const auto i = static_cast<std::size_t>(slot - 500);
+            if (i >= load.size()) return refused;
+            load[i] = stack;
+        }
+        return entity_payload_fault(e) ? unsupported : done;
+    }
     if (const auto* load = cargo(e)) {
         if (slot < 0 || !*load || std::cmp_greater_equal(slot, (*load)->slots.size())) return refused;
         if ((*load)->loot) return unsupported;
@@ -53,7 +120,14 @@ SlotChange set_actor_item(Entity& e, int slot, const ItemStack& stack, std::int3
         return entity_payload_fault(e) ? unsupported : done;
     }
     const auto gear = gear_of(slot);
-    if (!gear) return slot >= 300 ? unsupported : refused;
+    if (!gear) return refused;
+    if (slot == 105)
+        if (const auto takes = body_takes(e, stack); takes != done) return takes;
+    if (*gear == 7) {
+        if (!stack.empty() && name_of(stack) != "minecraft:saddle") return refused;
+        if (protocol == 769 && !equine(e.kind)) return refused;
+        if (llama_kind(e.kind)) return refused;
+    }
     // Recorded: feet, legs and chest take only what is worn there, the head
     // and the hands anything. 1.21.4 has no body or saddle on most mobs.
     if (slot >= 100 && slot <= 102 && !stack.empty()) {
