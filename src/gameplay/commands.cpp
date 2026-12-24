@@ -1101,7 +1101,11 @@ Result<AnimalContact> animal_contact(RuleContext& ctx, const auto& c, const Avat
         return std::unexpected(ErrorCode::not_usable);
     const bool adult_cow = animal->kind == EntityKind::cow && animal->animal().timers.age >= 0;
     if (requested == AnimalAction::milk && !adult_cow) return std::unexpected(ErrorCode::not_usable);
-    if (auto ok = check_loaded(ctx, contracts::block_of(animal->position)); !ok) return std::unexpected(ok.error());
+    // A creature above or below the blocks of the level can be used as well.
+    if (!contracts::within_border(animal->position) ||
+        (ctx.bundle().rules->id != contracts::portal_rules && !ctx.world().contains_position_y(animal->position.y)))
+        return std::unexpected(ErrorCode::out_of_bounds);
+    if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(animal->position)))) return std::unexpected(ErrorCode::unloaded_chunk);
     const auto box = detail::entity_box(*animal);
     const auto* inv = ctx.peek_player(c.player);
     if (!inv || !inv->avatar) return std::unexpected(ErrorCode::not_usable);
@@ -2494,11 +2498,12 @@ Plan plan(RuleContext& ctx, const contracts::WearHeld& c) {
 Plan plan(RuleContext& ctx, const contracts::LoseExperience& c) {
     const auto* inv = ctx.peek_player(c.player);
     const auto amount = inv && c.drops ? static_cast<std::int32_t>(std::min<std::int64_t>(std::int64_t{inv->xp_level} * 7, contracts::max_death_experience)) : 0;
-    const bool in_world = contracts::within_border(c.at) && ctx.world().contains_position_y(c.at.y)
-                          && ctx.chunk_generation(contracts::chunk_of(contracts::block_of(c.at))).has_value();
-    return [&ctx, c, amount, in_world] {
+    const bool loaded = contracts::within_border(c.at) && ctx.chunk_generation(contracts::chunk_of(contracts::block_of(c.at))).has_value() &&
+                        (ctx.bundle().rules->id == contracts::portal_rules || ctx.world().contains_position_y(c.at.y));
+    const Vec3 at{c.at.x, entity_height(ctx.world(), c.at.y), c.at.z};
+    return [&ctx, c, amount, loaded, at] {
         if (!ctx.peek_player(c.player)) return; // nothing to lose
-        if (amount > 0 && in_world) detail::award_experience(ctx, c.at, amount);
+        if (amount > 0 && loaded) detail::award_experience(ctx, at, amount);
         auto& player = ctx.player(c.player);
         const auto before = player.xp_total;
         player.xp_level = 0;

@@ -365,6 +365,7 @@ void StrictWorld::relocate_entity(EntityId id, contracts::Vec3 position) {
         lv.update_activity(to);
     }
     lv.store.touch(to);
+    position.y = gameplay::entity_height(world(), position.y, e->rocket_ascent());
     gameplay::detail::order_mob(lv.players, lv.section_occupants(), *e, position);
     e->position = position;
 }

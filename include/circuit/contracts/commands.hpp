@@ -897,7 +897,7 @@ struct CloseContainer {
 // enchantment that makes them vanish (the curse of vanishing), which are
 // gone. The crafting grids and the carried stack stay for the window's close
 // when the body goes (`CloseContainer` with `drop`; client/ench_curses).
-// Items dropped where no entity can exist, such as below the world, are lost.
+// Before v15, items dropped outside the build limits are lost.
 struct PlayerDeath {
     PlayerKey player;
     Vec3 position;

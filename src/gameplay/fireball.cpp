@@ -306,7 +306,9 @@ void run_fireball(RuleContext& ctx, EntityId id, Entity& e) {
         projectile::remove(ctx, id, at, RemovalReason::despawned);
         return;
     }
-    if (!contracts::within_border(to) || !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(to)))) {
+    // Without gravity it never comes back from beyond the entity heights.
+    if (!contracts::within_border(to) || !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(to))) ||
+        to.y != entity_height(ctx.world(), to.y)) {
         projectile::remove(ctx, id, from, RemovalReason::unloaded);
         return;
     }

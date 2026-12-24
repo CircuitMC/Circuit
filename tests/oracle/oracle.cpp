@@ -402,6 +402,7 @@ public:
         if (lv().level(contracts::chunk_of(contracts::block_of(position))) == ChunkLevel::unloaded)
             throw std::logic_error("oracle: relocation into an unloaded chunk");
         auto& e = lv().entities.at(id);
+        position.y = gameplay::entity_height(world(), position.y, e.rocket_ascent());
         gameplay::detail::order_mob(lv().presences, lv().section_occupants(), e, position);
         e.position = position;
     }
