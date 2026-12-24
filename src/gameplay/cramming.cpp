@@ -33,11 +33,13 @@ bool crammed(RuleContext& ctx, const physics::Aabb& box, EntityId self, PlayerKe
     };
     std::size_t met{};
     for (const auto other : bodies) {
+        if (met >= needed) break; // a crowd costs each member only so much
         if (other == self) continue;
         const auto* e = ctx.peek_entity(other);
         if (e && entity_box(*e).intersects(box) && takes_room(ctx, *e) && collides(e->uuid)) ++met;
     }
     for (const auto& p : people) {
+        if (met >= needed) break;
         if (p.player == player || p.spectator) continue;
         const auto* inv = ctx.peek_player(p.player);
         if (inv && inv->avatar && !inv->avatar->living.dead && physics::box_at(p.position, 0.6, 1.8).intersects(box) &&
