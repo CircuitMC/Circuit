@@ -5,6 +5,7 @@
 #include "fish_hit.hpp"
 #include "cow_breeding.hpp"
 #include <circuit/contracts/game_mode.hpp>
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/player.hpp>
 #include "internal.hpp"
@@ -231,7 +232,7 @@ void move_fish(RuleContext& ctx, EntityId id, InWater water) {
     Vec3 moved{};
     e.on_ground = move_entity(ctx, p, v, size.width, size.height, &e, &moved);
     if (e.on_ground || water.inside) e.fall_distance = 0;
-    else if (moved.y < 0) e.fall_distance += static_cast<float>(-moved.y);
+    else if (moved.y < 0) e.fall_distance = longer_fall(e.fall_distance, static_cast<float>(-moved.y));
     if (water.inside) e.velocity = {v.x * .9, v.y * .9 - .005, v.z * .9};
     else e.velocity = {v.x * .91f, (v.y - (f.no_gravity ? 0. : .08)) * .98f, v.z * .91f};
     if (p == e.position) return;

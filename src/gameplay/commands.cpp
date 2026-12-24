@@ -674,8 +674,6 @@ Plan plan(RuleContext& ctx, const contracts::SpawnAnimal& c) {
         if (ctx.bundle().rules->id != contracts::portal_rules || !ctx.final_ids() ||
             !contracts::valid_player_extension(c, ctx.dimension()))
             return std::unexpected(ErrorCode::invalid_argument);
-        if (mobile && !animal::can_place_mobile_animal(ctx, c.position, c.species))
-            return std::unexpected(ErrorCode::not_usable);
         if (!ctx.can_spawn_linked(1)) return std::unexpected(ErrorCode::not_usable);
     }
     auto variant = c.variant;

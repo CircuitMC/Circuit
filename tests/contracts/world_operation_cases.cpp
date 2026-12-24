@@ -25,7 +25,11 @@ std::vector<WorldOperation> samples() {
             ScheduleFunction{"t:say", true, 20, true}, ClearSchedule{"t:say", false},
             MoveActors{Vec3{1.5, -60, -2.5}, {pig(4), pig(5)}, {{-90, 45}, {0, -90}}},
             FillBlocks{{1, 2, 3}, {4, 5, 6}, 9, FillBlocks::Mode::hollow, false, false, true, *StateFilter::of(states)},
-            RunCommand{"function d:me", {7, 8}}};
+            RunCommand{"function d:me", {7, 8}},
+            SummonData{"minecraft:pig", {1.5, 60, -2.5}, std::string("\x0a\0", 2)},
+            SetActorItem{{pig(4), pig(5)}, 98, {5, 3, 1}},
+            // A second form of the eleventh.
+            MoveActors{Vec3{1.5, 60, -2.5}, {pig(4)}, {}, DimensionId::the_nether}};
 }
 
 StoredPlacement framed(WorldOperation op) {
@@ -38,11 +42,12 @@ StoredPlacement framed(WorldOperation op) {
 
 CIRCUIT_TEST("world operations keep their published ids and read back exactly") {
     const auto all = samples();
-    require(all.size() == 13, "one sample per published id");
+    require(all.size() == 16, "one sample per published id, and a second MoveActors");
     for (std::size_t i = 0; i < all.size(); ++i) {
         std::vector<std::byte> bytes;
         write_operation(bytes, all[i]);
-        require(bytes.front() == static_cast<std::byte>(i + 1) && operation_id(all[i]) == static_cast<WorldOperationId>(i + 1),
+        const auto id = i < 15 ? i + 1 : std::size_t{11};
+        require(bytes.front() == static_cast<std::byte>(id) && operation_id(all[i]) == static_cast<WorldOperationId>(id),
                 "operation ids are fixed");
         std::size_t used{};
         const auto size = bytes.size();
@@ -116,6 +121,18 @@ CIRCUIT_TEST("an operation at each limit is admitted and readable, one past it i
     check(MoveActors{Vec3{}, {user()}}, false);
     check(MoveActors{Vec3{0, 4097, 0}, {pig(1)}}, false);
     check(MoveActors{Vec3{}, {pig(1)}, {{360, 0}}}, false);
+    check(MoveActors{Vec3{}, {pig(1)}, {}, DimensionId::the_end}, true);
+    check(MoveActors{Vec3{}, {pig(1)}, {}, DimensionId::overworld}, false); // where it is already
+    check(MoveActors{{}, {pig(1)}, {{0, 0}}, DimensionId::the_end}, false);
+    check(SummonData{"minecraft:pig", {}, std::string(max_summon_data, 'x')}, true);
+    check(SummonData{"minecraft:pig", {}, std::string(max_summon_data + 1, 'x')}, false);
+    check(SummonData{"minecraft:pig", {}, {}}, false);
+    check(SummonData{"minecraft:pig", {0, 4097, 0}, "x"}, false);
+    check(SummonData{"Pig", {}, "x"}, false);
+    check(SetActorItem{{pig(1)}, 98, {}}, true);
+    check(SetActorItem{{pig(1)}, 98, {5, 100}}, false);
+    check(SetActorItem{{pig(1)}, 601, {}}, false);
+    check(SetActorItem{{user()}, 98, {}}, false);
     check(MoveActors{Vec3{}, {pig(1)}, {{0, 90}, {0, 90}}}, false);
     check(FillBlocks{{}, {}, 0, FillBlocks::Mode::keep, true}, true);
     check(FillBlocks{{}, {1, 0, 0}, 0, FillBlocks::Mode::keep, true}, false);

@@ -193,6 +193,7 @@ struct CommandSource {
     // block or command cart supplies a custom fallback name.
     std::function<const Wire&()> message_wire{};
     const contracts::CommandMemory* message_author{};
+    runtime::FunctionBudget* work{}; // of the functions of this tick; null for a single command
 };
 
 namespace text { struct Source; }

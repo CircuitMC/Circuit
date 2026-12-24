@@ -63,7 +63,7 @@ struct Dispatch {
     RuleContext& ctx;
     Scoreboard& scores;
     const Source& source;
-    const PlacementBudget& budget;
+    PlacementBudget& budget;
     Planned operator()(const EditTags& a) const { return edit_tags(ctx, a); }
     Planned operator()(const RandomAction& a) const { return random(ctx, a); }
     Planned operator()(const ScheduleFunction& a) const { return schedule(ctx, a, source); }
@@ -73,15 +73,17 @@ struct Dispatch {
     Planned operator()(const EnchantAction& a) const { return enchant(ctx, a); }
     Planned operator()(const CloneAction& a) const { return clone(ctx, a, budget); }
     Planned operator()(const FillBiome& a) const { return fill_biome(ctx, a); }
-    Planned operator()(const SpreadPlayers& a) const { return spread_players(ctx, a, scores); }
+    Planned operator()(const SpreadPlayers& a) const { return spread_players(ctx, a, scores, budget.search); }
     Planned operator()(const DamageAction& a) const { return damage(ctx, a); }
+    Planned operator()(const SummonData& a) const { return summon(ctx, a); }
+    Planned operator()(const SetActorItem& a) const { return replace_item(ctx, a); }
     Planned operator()(const MoveActors& a) const { return move(ctx, a); }
     Planned operator()(const FillBlocks& a) const { return fill_blocks(ctx, a, budget); }
 };
 } // namespace
 
 Planned plan(RuleContext& ctx, const WorldOperation& op, Scoreboard& scores, const Source& source,
-             const PlacementBudget& budget) {
+             PlacementBudget& budget) {
     auto result = std::visit(Dispatch{ctx, scores, source, budget}, op);
     // The number of cells is known only here, unlike that of actors.
     if (result && result->work > budget.cells) return std::unexpected(PlacementStatus::capacity);

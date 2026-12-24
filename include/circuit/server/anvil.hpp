@@ -74,6 +74,9 @@ struct ImportOptions {
     // What item components may refer to: the registries the server will send
     // (with data packs, enchantments too). Absent: the bundle's public set.
     std::optional<protocol::ComponentContext> components{};
+    // Whether a UUID is one of a player, of another entity, or unknown. Without
+    // it a projectile's pickup mode tells the two kinds of owner apart.
+    std::function<std::optional<bool>(entity::Uuid)> known_player{};
     // Opt in to persistent identities for the supported overworld. The
     // namespace belongs to the destination world and is supplied separately
     // from Anvil. Each source entry must have a unique nonzero UUID.
@@ -156,6 +159,19 @@ struct ImportResult {
 // Reads the world at `source`. Fails for a world of another DataVersion, a
 // malformed file, or (with the reject policy) unsupported content; the error
 // then names the content kinds.
+// One entity outside any world, in the form of the entity files: its "Pos"
+// and "UUID" included. A field that Circuit cannot keep is an error. A
+// vehicle comes first in its group and is written with its passengers.
+std::expected<gameplay::Entity, std::string> read_entity(const contracts::VersionBundle& bundle,
+                                                         const std::optional<protocol::ComponentContext>& components,
+                                                         contracts::DimensionId level, protocol::nbt::Tag saved,
+                                                         std::uint64_t now = 0,
+                                                         const std::function<std::optional<bool>(entity::Uuid)>& known_player = {});
+std::expected<protocol::nbt::Tag, std::string> write_entity(const contracts::VersionBundle& bundle,
+                                                            const std::optional<protocol::ComponentContext>& components,
+                                                            contracts::DimensionId level,
+                                                            const std::vector<const gameplay::Entity*>& group);
+
 std::expected<ImportResult, std::string> import_world(const std::filesystem::path& source, const contracts::VersionBundle& bundle,
                                                       const ImportOptions& options = {});
 

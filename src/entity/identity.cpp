@@ -307,6 +307,13 @@ bool IdentityIndex::admit(const contracts::CommandBody& body) {
     }, body);
 }
 
+bool IdentityIndex::can_refer(const gameplay::Entity& entity) const {
+    References refs;
+    refs.add(entity);
+    return std::ranges::all_of(refs.players, [&](Uuid u) { return known_player(u) == true; }) &&
+           std::ranges::all_of(refs.mobs, [&](Uuid u) { return known_player(u) == false; });
+}
+
 bool IdentityIndex::can_birth(contracts::EntityId first, unsigned count) const {
     std::array<Uuid, 100> chosen{};
     if (!count || count > chosen.size() || !first.value || first.value > UINT64_MAX - count) return false;

@@ -11,6 +11,7 @@
 #include "raid.hpp"
 #include "splash.hpp"
 #include "cart.hpp"
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/actor_action.hpp>
 #include <circuit/gameplay/player.hpp>
 #include "catalyst.hpp"
@@ -530,7 +531,7 @@ void move_calf(RuleContext& ctx, Entity& body) {
     body.on_ground = detail::move_entity(ctx, body.position, body.velocity, movement, size.width, size.height, nullptr, &moved);
     if (body.on_ground) body.fall_distance = 0;
     else if (moved.y < 0) {
-        body.fall_distance += static_cast<float>(-moved.y);
+        body.fall_distance = longer_fall(body.fall_distance, static_cast<float>(-moved.y));
         if (ctx.bundle().rules->falls == contracts::FallDistance::before_landing)
             body.fall_distance = static_cast<float>(body.fall_distance);
     }
@@ -1686,7 +1687,7 @@ void apply_motion(RuleContext& ctx, Entity& body, const CowMotion& move) {
     body.on_ground = move.grounded;
     if (body.on_ground) body.fall_distance = 0;
     else if (drop > 0) {
-        body.fall_distance += static_cast<float>(drop);
+        body.fall_distance = longer_fall(body.fall_distance, static_cast<float>(drop));
         if (ctx.bundle().rules->falls == contracts::FallDistance::before_landing)
             body.fall_distance = static_cast<float>(body.fall_distance);
     }

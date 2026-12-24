@@ -28,9 +28,7 @@ struct EntityTurn {
 
 [[nodiscard]] inline bool active_in_level(const Entity& e, std::string_view rules,
                                           contracts::DimensionId level, bool habitat) noexcept {
-    if (e.kind == EntityKind::pig &&
-        (rules != contracts::portal_rules || (level != contracts::DimensionId::overworld && !e.has_breeding_activity())))
-        return false;
+    if (e.kind == EntityKind::pig && rules != contracts::portal_rules) return false;
     if (!e.has_breeding_activity()) return e.has_active_kind(rules);
     if (!habitat && e.animal().activity.wild()) return false;
     return rules == contracts::portal_rules && breeding_host(e.kind, e.animal().activity.origin, level);

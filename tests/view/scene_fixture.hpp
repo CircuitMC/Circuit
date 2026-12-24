@@ -2,6 +2,7 @@
 #pragma once
 #include "../../src/protocol/sound_tables.hpp"
 #include "../../src/server/block_interpreter.hpp"
+#include "../../src/server/entity_data.hpp"
 #include "../../src/server/functions.hpp"
 #include "../../src/server/storage_edit.hpp"
 #include "avatar_fixture.hpp"
@@ -21,6 +22,7 @@ inline std::unique_ptr<runtime::Engine> programmed(const VersionBundle& bundle, 
     static const server::ServerData none{};
     auto with = options;
     with.block_interpreter = server::command_interpreter(none);
+    with.load_entity = server::entity_loader(none);
     with.store_number = server::storage_edit::assign;
     return runtime::server_engine_factory()(bundle, seed, with, state);
 }

@@ -150,8 +150,10 @@ public:
     gameplay::StorageWriter store_number{};
     BlockInterpreter block_interpreter{};
     gameplay::WorldGenerator::Handle world_generator{};
+    gameplay::EntityLoader load_entity{};
     const gameplay::StructurePrograms structure_programs;
     gameplay::PlacementBudget placement_budget{};
+    FunctionBudget function_budget{};
     std::vector<PlacementUpdate> placement_updates;
     // The world and level headers at both ends of the last tick, or at its
     // start while one is open. They leave out what the columns, inventories
@@ -285,6 +287,7 @@ private:
     void accept_nether_arrivals(std::vector<Presence>& later);
     void publish_traveller(std::unique_ptr<Entity> item);
     [[nodiscard]] Party take_party(EntityId id);
+    void transfer_entity(EntityId id, contracts::DimensionId to, contracts::Vec3 at) override;
     // The seated players of a party that arrives in a level whose avatars
     // are still to take their turn go to `later`. They had theirs at home.
     void publish_party(Party party, float turned, std::vector<Presence>* later = nullptr);
@@ -294,6 +297,14 @@ private:
     Tick now() const override;
     std::string_view biome_at(BlockPos pos) const override;
     const gameplay::WorldGenerator* generator() const noexcept override { return world_generator.get(); }
+    const gameplay::EntityLoader* entity_loader() const noexcept override { return load_entity ? &load_entity : nullptr; }
+    bool can_claim(entity::Uuid uuid) const override { return identities && identities->can_claim(uuid); }
+    std::optional<bool> known_player(entity::Uuid uuid) const override { return identities ? identities->known_player(uuid) : std::nullopt; }
+    bool can_refer(const Entity& e) const override { return identities && identities->can_refer(e); }
+    EntityId claim_entity(const Entity& prototype) override {
+        identities->claim(prototype.uuid);
+        return enter_entity(prototype, true);
+    }
     std::optional<gameplay::ColumnBiomes> column_biomes(ChunkPos pos) const override;
     void replace_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) override;
     BlockState load_block(BlockPos pos) override;

@@ -5,6 +5,7 @@
 #include "fall.hpp"
 #include "player_internal.hpp"
 #include <circuit/contracts/game_mode.hpp>
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include "internal.hpp"
@@ -467,7 +468,7 @@ Plan ride(RuleContext& ctx, const PlayerMount& c) {
         }
         const auto drop = std::max(0., p.y - c.position.y);
         if (drop && (!c.data || ctx.bundle().rules->falls == FallDistance::with_landing)) {
-            body.fall_distance += static_cast<float>(drop);
+            body.fall_distance = longer_fall(body.fall_distance, static_cast<float>(drop));
             if (ctx.bundle().protocol == 769) body.fall_distance = static_cast<float>(body.fall_distance);
         }
         if (p.y < c.position.y || body.kind == EntityKind::happy_ghast ||

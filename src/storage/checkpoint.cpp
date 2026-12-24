@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/animal_bounds.hpp>
+#include <circuit/gameplay/entity_host.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/contracts/equipment_record.hpp>
 #include <circuit/gameplay/decorated_pot.hpp>
@@ -26,6 +27,7 @@
 #include <circuit/protocol/framing.hpp>
 #include <circuit/protocol/nbt.hpp>
 #include <circuit/storage/checkpoint.hpp>
+#include <circuit/storage/entity_components.hpp>
 #include <set>
 #include <unordered_map>
 #include <utility>
@@ -1252,7 +1254,8 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e, contra
         format.mob_arrows |= e.arrow().shot && e.arrow().shot->mob;
         format.launch_data |= e.arrow().shot && e.arrow().shot->ownerless && e.arrow_damage() != 2.0;
     } else if (gameplay::animal_species(e.kind)) {
-        format.animal_levels |= e.has_breeding_activity() && level != contracts::DimensionId::overworld;
+        format.animal_levels |= (e.has_breeding_activity() || e.kind == gameplay::EntityKind::pig) &&
+            level != contracts::DimensionId::overworld;
         const auto& activity = e.animal().activity;
         if (e.kind == gameplay::EntityKind::pig) {
             format.pigs = true;
@@ -1719,71 +1722,12 @@ Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat e
     return {};
 }
 
-// Standalone columns have no world header. Check their local identity and
-// source constraints here, then verify uniqueness and ownership on assembly.
-bool valid_portal_item(const gameplay::Entity& e, contracts::DimensionId level) {
-    if (!e.id.value || e.uuid == entity::Uuid{}) return false;
-    if (!e.has_item_portal_state()) return true;
-    return !gameplay::entity_payload_fault(e) && e.item().portal.accepts(level);
-}
-
-bool valid_gravity_item(const gameplay::Entity& e) {
-    return e.id.value && e.uuid != entity::Uuid{} &&
-        (!e.gravity_free_item() || (gameplay::valid_velocity(e.velocity) && !gameplay::entity_payload_fault(e)));
-}
-
-// The tick loop can use the stored star count without a protocol decoder.
-// Recompute it on both storage boundaries to prevent an edited count from
-// giving a plain rocket damage or hiding a malformed explosion list.
-bool valid_rocket_charge(const gameplay::FireworkRocketPayload& r) {
-    const auto& patch = r.projectile.components;
-    if (patch.empty()) return !r.explosions;
-    const auto* codec = protocol::ComponentCodec::for_protocol(patch.protocol());
-    if (!codec) return false;
-    const auto type = codec->type_id("fireworks");
-    if (!type) return false;
-    for (const auto& field : patch.added()) {
-        if (field.type != *type) continue;
-        const auto value = codec->to_save(*type, field.value, {});
-        if (!value) return false;
-        const auto* list = value->find("explosions");
-        return (list ? list->items().size() : 0) == r.explosions;
-    }
-    return !r.explosions;
-}
-
-bool valid_arrow_data(const gameplay::Entity& e) {
-    const auto& shot = e.arrow().shot;
-    if (!shot) return true;
-    const auto& patch = shot->copies_data ? shot->projectile.components : e.arrow_data();
-    if (patch.empty()) return !shot->copies_data;
-    const auto* codec = protocol::ComponentCodec::for_protocol(patch.protocol());
-    if (!gameplay::PlayerArrow::has_data(patch) || !codec || codec->type_id("custom_data") != 0) return false;
-    const auto& entry = patch.added().front();
-    return codec->canonical_value(entry.type, entry.value, {}) == entry.value;
-}
-
 bool valid_moving_record(const gameplay::Entity& e) {
-    return e.id.value && e.uuid != entity::Uuid{} && contracts::within_border(e.position) &&
-           gameplay::valid_velocity(e.velocity) && e.own_random >> 48 == 0 &&
-           (e.seeded || e.own_random == 0) && !gameplay::entity_payload_fault(e) &&
-           (e.kind != gameplay::EntityKind::arrow || valid_arrow_data(e)) &&
+    return gameplay::moving_record(e) && (e.kind != gameplay::EntityKind::arrow || valid_arrow_data(e)) &&
            (e.kind != gameplay::EntityKind::firework_rocket || valid_rocket_charge(e.rocket()));
 }
 
 // Check before splitting and after assembly. Hosts must exist even when unloaded.
-// Display text is an opaque custom_name component in the release that
-// created it. Never flatten formatted names or transcode them through
-// plain text on a column boundary.
-bool canonical_name(const contracts::ComponentPatch& text) {
-    if (text.empty()) return true;
-    const auto* codec = protocol::ComponentCodec::for_protocol(text.protocol());
-    if (!codec || codec->type_id("custom_name") != gameplay::AnimalName::custom_name ||
-        text.added().size() != 1 || text.added().front().type != gameplay::AnimalName::custom_name) return false;
-    const auto& field = text.added().front();
-    return codec->canonical_value(field.type, field.value, {}) == field.value;
-}
-
 using SnapshotSections = std::span<const std::vector<ColumnSections>>;
 Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
     const auto bundle = contracts::BundleRegistry::select_for_replay(c.bundle_id, c.rules_id);
@@ -1859,137 +1803,14 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
                 return std::unexpected(be.loot ? "missing loot chest block" : be.spawner ? "missing spawner block" : be.bound_inventory() ? "missing bound inventory block" : "missing hopper block");
         }
         for (const auto& e : level.entities) {
-            if (!e.supports_cart(**bundle)) return std::unexpected("invalid minecart release");
-            if (!e.supports_animal_name(**bundle) || !canonical_name(e.animal_name()))
-                return std::unexpected("invalid animal name or release");
-            if (!e.supports_animal_traits(**bundle)) return std::unexpected("invalid animal traits release");
-            if (!e.supports_animal_effect_profile(**bundle)) return std::unexpected("invalid animal effect profile release");
-            if (!e.supports_leash(**bundle, shape)) return std::unexpected("invalid leash anchor or release");
-            if (!e.supports_animal_attacker(**bundle)) return std::unexpected("invalid animal attacker release");
-            if (!e.supports_ominous_item(**bundle)) return std::unexpected("invalid ominous item history");
-            if (!e.supports_hanging(**bundle)) return std::unexpected("invalid hanging entity history");
-            if (!e.supports_exhibit(**bundle)) return std::unexpected("invalid exhibit history");
-            if (!e.supports_eye(**bundle)) return std::unexpected("invalid eye history");
-            if (e.kind == gameplay::EntityKind::endermite || e.kind == gameplay::EntityKind::creeper ||
-                e.kind == gameplay::EntityKind::fishing_bobber ||
-                e.kind == gameplay::EntityKind::area_effect_cloud ||
-                e.kind == gameplay::EntityKind::evoker_fangs || e.hanging() || e.exhibition() || e.kind == gameplay::EntityKind::eye_of_ender ||
-                e.kind == gameplay::EntityKind::ominous_item_spawner ||
-                e.undead_family() || e.fish_family() || e.spider_family() || e.uses_mob_payload()) {
-                if (!e.supports_splash(**bundle) || !e.supports_breeze(**bundle) || !e.supports_equipped(**bundle) ||
-                    !e.supports_hut_resident(**bundle) ||
-                    !e.supports_village(**bundle) ||
-                    !e.supports_fire_mob(**bundle) || !e.supports_enderman(**bundle) || !e.supports_endermite(**bundle) || !e.supports_zombie(**bundle) ||
-                    !e.supports_skeleton(**bundle) || !e.supports_fish(**bundle) ||
-                    !e.seeded || !valid_moving_record(e) ||
-                    e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0 ||
-                    e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time)) {
-                    if (e.kind == gameplay::EntityKind::fishing_bobber) return std::unexpected("invalid fishing history");
-                    if (e.kind == gameplay::EntityKind::area_effect_cloud) return std::unexpected("invalid cloud history");
-                    if (e.kind == gameplay::EntityKind::creeper) return std::unexpected("invalid creeper history");
-                    if (e.uses_mob_payload()) return std::unexpected("invalid ground mob history");
-                    if (e.spider_family()) return std::unexpected("invalid spider history");
-                    if (e.fish_family()) return std::unexpected("invalid fish history");
-                    if (e.skeleton_family()) return std::unexpected("invalid skeleton history");
-                    return std::unexpected(e.zombie_family() ? "invalid zombie history" : "invalid endermite history");
-                }
-                required.insert(chunk_of(contracts::block_of(e.position)));
-                continue;
-            }
-            if (e.directional_projectile()) {
-                if (!e.seeded || !valid_moving_record(e) || !e.supports_fireball(**bundle) ||
-                    e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0 ||
-                    e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time))
-                    return std::unexpected("invalid fireball history");
-                required.insert(chunk_of(contracts::block_of(e.position)));
-                continue;
-            }
-            if (e.kind == gameplay::EntityKind::ender_dragon) {
-                if (!e.seeded || !valid_moving_record(e) || !e.dragon().valid() ||
-                    e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0 ||
-                    e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time))
-                    return std::unexpected("invalid dragon history");
-                required.insert(chunk_of(contracts::block_of(e.position)));
-                continue;
-            }
-            if (e.kind == gameplay::EntityKind::end_crystal) {
-                if (!e.seeded || !valid_moving_record(e) || !e.crystal().valid() ||
-                    e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0 ||
-                    e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time))
-                    return std::unexpected("invalid End crystal history");
-                required.insert(chunk_of(contracts::block_of(e.position)));
-                continue;
-            }
-            if (e.kind == gameplay::EntityKind::lightning_bolt) {
-                if (!e.seeded || !valid_moving_record(e) || e.velocity != contracts::Vec3{} ||
-                    e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0 ||
-                    e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time) ||
-                    (e.tick_count && e.lightning().life == 2))
-                    return std::unexpected("invalid lightning history");
-                continue;
-            }
-            if (e.kind == gameplay::EntityKind::egg || e.kind == gameplay::EntityKind::experience_bottle ||
-                e.kind == gameplay::EntityKind::ender_pearl || e.kind == gameplay::EntityKind::splash ||
-                e.kind == gameplay::EntityKind::firework_rocket || e.kind == gameplay::EntityKind::trident) {
-                if (!e.seeded || !e.supports_egg(**bundle) || !e.supports_bottle(**bundle) ||
-                    !e.supports_pearl(**bundle) || !e.supports_splash(**bundle) || !e.supports_rocket(**bundle) ||
-                    !e.supports_trident(**bundle) || !valid_moving_record(e) ||
-                    e.position.y < shape.min_y - 131072.0 ||
-                    e.position.y >= shape.min_y + shape.height + 4096.0 + e.rocket_ascent() ||
-                    e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time))
-                    return std::unexpected("invalid player projectile history");
-                continue;
-            }
-            if (!e.supports_locator(**bundle)) return std::unexpected("invalid entity locator");
-            if (!e.supports_animal_variant(**bundle)) return std::unexpected("invalid farm animal variant");
-            const bool thrown = e.kind == gameplay::EntityKind::snowball && e.snowball().thrown;
-            if (thrown || (e.kind == gameplay::EntityKind::arrow && e.arrow().shot)) {
-                if (!e.supports_snowball(**bundle)) return std::unexpected("invalid snowball history");
-                if (!e.supports_crossbow(**bundle, c.state.next_entity_id)) return std::unexpected("invalid crossbow history");
-                const auto& patch = thrown ? e.snowball().thrown->projectile.components :
-                                             e.arrow().shot->projectile.components;
-                if ((!patch.empty() && patch.protocol() != (*bundle)->protocol) ||
-                    c.rules_id != contracts::portal_rules || !valid_moving_record(e) ||
-                    e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0 ||
-                    e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time))
-                    return std::unexpected(thrown ? "invalid player snowball history" : "invalid player arrow history");
-                continue;
-            }
-            const bool hosted = gameplay::animal_species(e.kind) || e.command_summoned_item() || e.has_item_portal_state() || e.item_owner() || e.item_thrower();
-            if (!hosted && !e.gravity_free_item()) continue;
-            if (e.item_thrower() && c.rules_id != contracts::portal_rules)
-                return std::unexpected("item thrower requires v15");
-            if (e.item_owner() && c.rules_id != contracts::portal_rules)
-                return std::unexpected("item recipient requires v15");
-            if (e.gravity_free_item() && !gameplay::valid_velocity(e.velocity))
-                return std::unexpected("invalid item gravity state");
-            if (e.kind == gameplay::EntityKind::sheep && e.animal().wool_color && c.rules_id != contracts::portal_rules)
-                return std::unexpected("a colored sheep requires v15");
-            if (e.kind == gameplay::EntityKind::sheep && e.animal().sheared && c.rules_id != contracts::portal_rules)
-                return std::unexpected("a sheared sheep requires v15");
-            if ((e.has_breeding_activity() || e.kind == gameplay::EntityKind::pig) &&
-                (c.rules_id != contracts::portal_rules ||
-                 !gameplay::breeding_host(e.kind, e.animal().activity.origin, level.dimension)))
-                return std::unexpected("breeding animal outside supported history");
-            if (e.has_breeding_activity() && e.animal().activity.walking() && shape.min_y != gameplay::walking_floor(level.dimension))
-                return std::unexpected("unsupported walking cow floor");
-            if (e.has_item_portal_state() && e.item().portal.needs_nether(level.dimension) && c.rules_id != contracts::portal_rules)
-                return std::unexpected("Nether item requires a matching rule set");
-            if (e.has_item_portal_state() && e.item().portal.returning && c.rules_id != contracts::portal_rules)
-                return std::unexpected("item return requires a matching rule set");
-            if (e.has_item_portal_state() && !valid_portal_item(e, level.dimension))
-                return std::unexpected("invalid item portal state");
-            if (!e.supports_item_origin(**bundle))
-                return std::unexpected(e.gravity_free_item() ? "unsupported item gravity" : "command item on another release");
-            if (const auto fault = gameplay::entity_payload_fault(e)) return std::unexpected(std::string(*fault));
-            if (!contracts::within_border(e.position) ||
-                (e.kind == gameplay::EntityKind::item
-                    ? e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0
-                    : !gameplay::valid_animal_height(e, **bundle, shape)))
-                return std::unexpected("invalid hosted entity position");
-            if (e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time))
-                return std::unexpected("invalid hosted entity tick");
-            if (hosted) required.insert(chunk_of(contracts::block_of(e.position)));
+            const gameplay::HostScope scope{**bundle, level.dimension, c.state.time, c.state.next_entity_id};
+            bool needs_column{};
+            if (const auto fault = gameplay::saved_fault(e, scope, needs_column)) return std::unexpected(std::string(*fault));
+            if (!canonical_name(e.animal_name())) return std::unexpected("invalid animal name or release");
+            if (e.kind == gameplay::EntityKind::arrow && !valid_arrow_data(e)) return std::unexpected("invalid player arrow history");
+            if (e.kind == gameplay::EntityKind::firework_rocket && !valid_rocket_charge(e.rocket()))
+                return std::unexpected("invalid player projectile history");
+            if (needs_column) required.insert(chunk_of(contracts::block_of(e.position)));
         }
         for (const auto& chunk : level.chunks) {
             if (required.empty()) break;
@@ -2876,7 +2697,7 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
                 ((!format.animal_levels && l.dimension != contracts::DimensionId::overworld) ||
                  !gameplay::breeding_host(e.kind, fields.animal->activity.origin, l.dimension)))
                 throw std::invalid_argument("invalid animal host");
-            if (pig && (!format.pigs || (l.dimension != contracts::DimensionId::overworld && !e.has_breeding_activity())))
+            if (pig && (!format.pigs || (l.dimension != contracts::DimensionId::overworld && !format.animal_levels)))
                 throw std::invalid_argument("invalid pig encoding");
             if (!format.animals || !format.valid() || gameplay::entity_payload_fault(e))
                 throw std::invalid_argument("invalid stationary animal encoding");
@@ -5983,7 +5804,7 @@ bool decode_entity_list(BodyReader& b, gameplay::LevelDump& s, std::size_t limit
                 a.origin = static_cast<gameplay::animal::BreedOrigin>(origin);
                 if (a.from_spawner() && !b.spawners) return false;
                 if (a.wild() && !b.wild) return false;
-                if (pig && !origin && s.dimension != contracts::DimensionId::overworld) return false;
+                if (pig && !b.animal_levels && s.dimension != contracts::DimensionId::overworld) return false;
                 if (origin) {
                     bool has_target{};
                     if ((!b.animal_levels && s.dimension != contracts::DimensionId::overworld) ||

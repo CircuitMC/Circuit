@@ -11,6 +11,10 @@ namespace circuit::view {
 [[nodiscard]] protocol::nbt::Tag loot_success(std::uint32_t count, const contracts::ItemStack& single,
     const protocol::ContentTables& tables, const server::Wire& wire);
 
+// The bracketed name of a stack, as the item command shows it.
+[[nodiscard]] protocol::nbt::Tag stack_label(const contracts::ItemStack&, bool modern,
+    const protocol::ContentTables&, const server::Wire*);
+
 // Token views and spans borrow their caller's command and word list.
 struct Replacement {
     server::ItemSlot destination;

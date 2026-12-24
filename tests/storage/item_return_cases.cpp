@@ -242,6 +242,12 @@ CIRCUIT_TEST("a pending Nether crossing saves the contacted cell in either sourc
         try { (void)encode_header(c, original); }
         catch (const std::invalid_argument&) { refused = true; }
         require(refused, "cannot discard an entry using the older layout");
+        // A command can move the item away before its next turn; both official
+        // servers still let it go through (netherC, `moved`).
+        p.nether_entry->x = 1000;
+        require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c &&
+                decode_column(encode_column(l, 55), key, 55) == l, "a contact far from the item is kept");
+        p.nether_entry->x = 1;
         for (auto first : {8, 12}) {
             auto altered = encoded;
             altered.erase(altered.begin() + first, altered.begin() + first + 4);
@@ -259,6 +265,7 @@ CIRCUIT_TEST("a pending Nether crossing saves the contacted cell in either sourc
         reject([](auto&, auto& state) { state.cooldown = 300; });
         reject([](auto&, auto& state) { state.pending = true; });
         reject([](auto&, auto& state) { state.returning = true; });
+        reject([](auto&, auto& state) { state.nether_entry->x = 30'000'000; });
         // A command can move the item away from the cell it touched, and it
         // still goes through (recorded on both official servers).
         auto apart = c;

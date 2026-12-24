@@ -6,6 +6,9 @@
 #include <algorithm>
 #include <bit>
 #include <format>
+#include <functional>
+#include <map>
+#include <mutex>
 #include <stdexcept>
 
 namespace circuit::server {
@@ -25,6 +28,15 @@ BlockPalette::BlockPalette(const protocol::ContentTables& tables, const evidence
             throw std::runtime_error(std::format("server: two states map to {}", mapping.notation(state)));
         to_wire_.emplace(state.raw(), *id);
     });
+}
+
+std::shared_ptr<const BlockPalette> BlockPalette::shared(const protocol::ContentTables& tables, const evidence::ContentMapping& mapping) {
+    static std::mutex guard;
+    static std::map<std::string, std::shared_ptr<const BlockPalette>, std::less<>> made;
+    const std::scoped_lock lock(guard);
+    auto& palette = made[std::string(mapping.game_version())];
+    if (!palette) palette = std::make_shared<const BlockPalette>(tables, mapping);
+    return palette;
 }
 
 std::int32_t BlockPalette::wire(BlockState state) const {

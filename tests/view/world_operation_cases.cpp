@@ -13,7 +13,27 @@
 
 namespace circuit::test::exchange {
 namespace {
-// The second version runs even when the first one differs.
+// The world is written to a checkpoint, read back and opened. Both worlds
+// then run on without input and must keep equal hashes.
+void reopen(const Server& server, int ticks = 0) {
+    const auto image = [&](const WorldDump& state) {
+        return storage::encode_checkpoint({std::string(server.bundle.id), std::string(portal_rules), 1, state, {}});
+    };
+    const auto state = server.engine->dump();
+    const auto back = storage::decode_checkpoint(image(state));
+    require(back.has_value(), back ? "" : "unreadable checkpoint: " + back.error());
+    const auto opened = runtime::server_engine_factory()(server.bundle, 1, server.options, &back->state);
+    require(opened->dump() == state, "the same world");
+    for (int i = 0; i < ticks; ++i) {
+        server.engine->advance({});
+        opened->advance({});
+        require(storage::sha256_hex(image(server.engine->dump())) == storage::sha256_hex(image(opened->dump())),
+                std::format("equal hashes after {} ticks", i + 1));
+    }
+}
+
+// The second version runs even when the first one differs. Every
+// conversation ends with a world that can be saved.
 void both(const std::string& name, bool ranked = false, const std::string& pack = "pack") {
     std::string failures;
     for (const bool modern : {false, true}) {
@@ -22,7 +42,15 @@ void both(const std::string& name, bool ranked = false, const std::string& pack 
         const std::string version = modern ? "1.21.8" : "1.21.4";
         try {
             Server server(("java-" + version).c_str(), data, ranked ? ranks() : nullptr);
-            replay(server, name + "-" + version);
+            const auto keep = [&](auto step) {
+                try {
+                    step();
+                } catch (const std::exception& error) {
+                    failures += std::string(failures.empty() ? "" : "\n") + error.what();
+                }
+            };
+            keep([&] { replay(server, name + "-" + version); });
+            keep([&] { reopen(server, 3); });
         } catch (const std::exception& error) {
             failures += std::string(failures.empty() ? "" : "\n") + error.what();
         }
@@ -38,17 +66,6 @@ template <class Check> void on_both(Check check) {
         Server server(modern ? "java-1.21.8" : "java-1.21.4", data);
         check(server, modern);
     }
-}
-
-// The world is written to a checkpoint, read back and opened.
-void reopen(const Server& server) {
-    const auto state = server.engine->dump();
-    const storage::Checkpoint saved{std::string(server.bundle.id), std::string(portal_rules), 1, state, {}};
-    const auto back = storage::decode_checkpoint(storage::encode_checkpoint(saved));
-    require(back.has_value(), back ? "" : "unreadable checkpoint: " + back.error());
-    runtime::EngineOptions options;
-    options.overworld_floor_y = -61;
-    require(runtime::server_engine_factory()(server.bundle, 1, options, &back->state)->dump() == state, "the same world");
 }
 
 std::string joined(const std::vector<std::string>& lines) {
@@ -103,6 +120,11 @@ CIRCUIT_TEST("clone copies and refuses like the official servers") { both("clone
 CIRCUIT_TEST("clone updates its target like the official servers") { both("clone2"); }
 CIRCUIT_TEST("setblock and fill take every state, mode and filter like the official servers") { both("blocks", true); }
 CIRCUIT_TEST("tp and rotate move entities like the official servers") { both("move"); }
+CIRCUIT_TEST("tp moves entities between dimensions like the official servers") { both("tpdim"); }
+CIRCUIT_TEST("summon reads the data of an entity like the official servers") { both("sdata"); }
+CIRCUIT_TEST("summon and tp admit what the official servers do") { both("adm"); }
+CIRCUIT_TEST("tp moves a vehicle and its rider named together like the official servers") { both("party"); }
+CIRCUIT_TEST("item replace changes entities like the official servers") { both("irep"); }
 CIRCUIT_TEST("fillbiome fills cells and refuses like the official servers") { both("fillbiome"); }
 CIRCUIT_TEST("spreadplayers places targets like the official servers") { both("spread"); }
 CIRCUIT_TEST("spreadplayers picks the official ground") { both("spread2"); }

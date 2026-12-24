@@ -65,6 +65,28 @@ struct Replies {
         }
     }
     Tag operator()(const RunCommand&) const { return common(); }
+    // The label of the stack follows the name of a lone target.
+    Tag operator()(const SetActorItem& op) const {
+        if (done())
+            return value().integer() == 1 ? say("commands.item.entity.set.success.single", {name(), name(1)})
+                                          : say("commands.item.entity.set.success.multiple", {value(), name(1)});
+        return fault() == OperationFault::unchanged ?
+            refuse("commands.item.target.no_changed.known_item", {name(1), Tag::int_(op.slot)}) : common();
+    }
+    Tag operator()(const SummonData& op) const {
+        if (labels.success) return *labels.success;
+        if (done()) {
+            auto kind = Tag::compound();
+            // A dropped item without a stack is named after it all the same.
+            if (op.kind == "minecraft:item") kind.set("translate", Tag::string("block.minecraft.air"));
+            else kind.set("translate", Tag::string("entity." + op.kind.substr(0, op.kind.find(':')) + '.' + op.kind.substr(op.kind.find(':') + 1)));
+            return say("commands.summon.success", {std::move(kind)});
+        }
+        if (fault() == OperationFault::uuid) return refuse("commands.summon.failed.uuid");
+        if (fault() == OperationFault::unloaded) return refuse("commands.summon.failed");
+        if (fault() == OperationFault::unsupported) return protocol::nbt::colored_text("Not supported in the data of this entity", "red");
+        return common();
+    }
     Tag operator()(const ScheduleFunction& op) const {
         if (done())
             return say(op.tag ? "commands.schedule.created.tag" : "commands.schedule.created.function",
@@ -229,6 +251,7 @@ OperationLabels operation_labels(const WorldOperation& op, std::string typed, co
     if (const auto* tags = std::get_if<EditTags>(&op)) only(tags->targets);
     else if (const auto* enchant = std::get_if<EnchantAction>(&op)) only(enchant->targets);
     else if (const auto* damage = std::get_if<DamageAction>(&op)) add(damage->target);
+    else if (const auto* item = std::get_if<SetActorItem>(&op)) add(item->targets.front());
     else if (const auto* ride = std::get_if<RideAction>(&op)) {
         add(ride->rider);
         if (ride->vehicle) add(*ride->vehicle);

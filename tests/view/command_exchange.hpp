@@ -4,6 +4,7 @@
 #include "../storage/memory_fs.hpp"
 #include "../../src/server/access.hpp"
 #include "../../src/server/block_interpreter.hpp"
+#include "../../src/server/entity_data.hpp"
 #include "../../src/server/server_data.hpp"
 #include "../../src/server/snbt.hpp"
 #include "../../src/server/storage_edit.hpp"
@@ -186,6 +187,7 @@ struct Server {
     const VersionBundle& bundle;
     CommandQueue queue;
     std::unique_ptr<runtime::Engine> engine;
+    runtime::EngineOptions options;
     avatar::TickSessions sessions;
     server::Wire wire;
     MemoryNetwork network;
@@ -228,11 +230,11 @@ struct Server {
         WorldDump initial{};
         initial.next_entity_id = 1;
         initial.entity_namespace = avatar::ns;
-        runtime::EngineOptions options;
         options.overworld_floor_y = -61;
         if (data) {
             options.data = data->game;
             options.block_interpreter = server::command_interpreter(*data);
+            options.load_entity = server::entity_loader(*data);
         }
         options.store_number = server::storage_edit::assign;
         engine = runtime::server_engine_factory()(bundle, 1, options, &initial);
