@@ -162,7 +162,7 @@ CIRCUIT_TEST("writing server properties keeps the permissions, unknown keys and 
 CIRCUIT_TEST("bad resource pack and link properties are left out one by one") {
     const Directory at;
     at.put("resource-pack=http\\://127.0.0.1\\:1/a.zip\nresource-pack-id=xyz\nresource-pack-sha1=xyz\nresource-pack-prompt={bad\n"
-           "bug-report-link=ftp\\://x.y/\nrequire-resource-pack=true\n");
+           "bug-report-link=ftp\\://x.y/\nrequire-resource-pack=true\nsimulation-distance=8\n");
     app::PropertiesFile file(at.file());
     const auto offer = file.config().client_pack.resolve();
     require(offer && offer->url == "http://127.0.0.1:1/a.zip" && offer->required && offer->sha1.empty() && !offer->prompt,
