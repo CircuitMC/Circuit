@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "falling.hpp"
 #include "block_jobs.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/rules.hpp>
@@ -36,7 +37,7 @@ BlockJob block_job(BlockState s, bool current) {
     if (is_cauldron(s)) return BlockJob::cauldron;
     if (is_growing_plant(s) &&
         registry::game_name(*registry::block_of(s.registry_state())).ends_with("eyeblossom")) return BlockJob::eyeblossom;
-    if (falls(s) || (current && brushable(s))) return BlockJob::falling;
+    if (falls(s) || (current && (brushable(s) || dragon_egg(s)))) return BlockJob::falling;
     return BlockJob::none;
 }
 

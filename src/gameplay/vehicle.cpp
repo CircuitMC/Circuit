@@ -348,7 +348,8 @@ void along_rail(RuleContext& ctx, Entity& e, Vec3& v, Vec3& p, BlockPos pos, Blo
     } else {
         const auto drag = occupied ? .997 : .96;
         v = {v.x * drag, v.y * 0.0, v.z * drag};
-        if (in_water) v = {v.x * 0.95, v.y * 0.95, v.z * 0.95};
+        // In single precision (cart_courses).
+        if (in_water) v = {v.x * .95f, v.y * .95f, v.z * .95f};
     }
     if (const auto end = on_track(ctx, p); end && start) {
         const double gain = (start->y - end->y) * 0.05;

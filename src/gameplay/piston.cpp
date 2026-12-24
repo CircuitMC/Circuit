@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include "boat.hpp"
+#include "sensor.hpp"
 #include "wall_mount.hpp"
 #include <map>
 #include <circuit/gameplay/physics.hpp>
@@ -333,6 +334,7 @@ void run_piston_event(RuleContext& ctx, const BlockEvent& event, BlockState s) {
             return;
         }
         (void)ctx.random_float();
+        vibration::block(ctx, vibration::Event::block_activate, event.pos);
     } else if (event.event == piston_event::retract) {
         if (ctx.bundle().rules->id == contracts::portal_rules) {
             if (powered) {
@@ -346,6 +348,7 @@ void run_piston_event(RuleContext& ctx, const BlockEvent& event, BlockState s) {
             retract(ctx, event.pos, s, s.with_flag(false), false);
         }
         (void)ctx.random_float();
+        vibration::block(ctx, vibration::Event::block_deactivate, event.pos);
     }
 }
 

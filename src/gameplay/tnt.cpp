@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include "block_path.hpp"
+#include "sensor.hpp"
 #include <cmath>
 #include <numbers>
 #include <optional>
@@ -52,6 +53,7 @@ void prime(RuleContext& ctx, BlockPos pos) {
     e.tnt().fuse = redstone_fuse;
     const auto id = ctx.spawn_entity(e);
     record_spawn(ctx, id, e);
+    vibration::block(ctx, vibration::Event::prime_fuse, pos);
     set_block(ctx, pos, blocks::air());
 }
 } // namespace

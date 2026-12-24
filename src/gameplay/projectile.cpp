@@ -440,6 +440,7 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
     const auto hit = first_block(ctx, start, to, RayPurpose::projectile);
     if (launch)
         vibration::Projectile{e.uuid, shot->player_owner(), shot->mob_owner()}.launch(ctx, hit ? hit->at : to);
+    else if (!shot && e.tick_count == 1) vibration::Projectile{e.uuid, {}, {}}.launch(ctx, hit ? hit->at : to); // sensor_sources
     const auto result = impacts(ctx, id, e, hit ? hit->fraction : 1.0, to);
     if (result == Flight::removed) return;
     auto& live = *ctx.entity(id);

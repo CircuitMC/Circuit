@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "falling.hpp"
 #include "explorer_chart.hpp"
 #include "pale_heart.hpp"
 #include "hive.hpp"
@@ -256,7 +257,11 @@ void destroy(RuleContext& ctx, BlockPos pos, void (*drop)(RuleContext&, BlockPos
 } // namespace
 
 void destroy_block(RuleContext& ctx, BlockPos pos) {
+    const auto gone = ctx.block(pos);
     destroy(ctx, pos, [](RuleContext& level, BlockPos at, BlockState s) { drop_items(level, at, s); });
+    // A torch that loses its support is heard (sensor_sources).
+    if (!gone.is_air() && !gone.is_unloaded() && !vibration::dampens(gone))
+        vibration::block(ctx, vibration::Event::block_destroy, pos);
 }
 
 void destroy_by_command(RuleContext& ctx, BlockPos pos) { destroy(ctx, pos, drop_without_tool); }
@@ -329,7 +334,7 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
         else if (*d == Direction::down && ctx.bundle().rules->id == contracts::portal_rules && is_campfire(s))
             camp::adjust(ctx, target, s);
         else if (is_bubble_column(s) || is_bubble_base(s)) bubble_shape_update(ctx, target, s, *d);
-        else if (falls(s) || (ctx.bundle().rules->id == contracts::portal_rules && brushable(s)))
+        else if (falls(s) || (ctx.bundle().rules->id == contracts::portal_rules && (brushable(s) || dragon_egg(s))))
             schedule_fall(ctx, target);
         else if (is_connector(s)) connector_shape_update(ctx, target, s, *d);
         else if (is_stairs(s)) stairs_shape_update(ctx, target, s, *d);
@@ -424,7 +429,7 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
         if (is_lava(state)) lava_changed(ctx, pos, state);
         else if (is_bubble_base(state)) schedule(ctx, TickList::block, pos, state.type(), 20, 0);
         else if (falls(state) || (ctx.bundle().rules->id == contracts::portal_rules &&
-                                  brushable(state) && !same_block(state, previous))) schedule_fall(ctx, pos);
+                                  ((brushable(state) && !same_block(state, previous)) || dragon_egg(state)))) schedule_fall(ctx, pos);
         // TNT placed or moved in where redstone reaches it is primed.
         else if (is_tnt(state) && !is_tnt(previous)) check_tnt(ctx, pos);
         else if (is_fire(state) || is_soul_fire(state)) fire_placed(ctx, pos, state, previous);

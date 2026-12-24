@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "entity_travel.hpp"
+#include "falling.hpp"
 #include "internal.hpp"
 #include "scaffolding.hpp"
 #include <circuit/gameplay/items.hpp>
@@ -29,7 +30,7 @@ constexpr double gravity = 0.04;
 constexpr double size = static_cast<double>(0.98f);
 constexpr std::uint16_t drop_delay = 10;
 
-enum class Gravity : std::uint8_t { none, falls, concrete_powder, anvil };
+enum class Gravity : std::uint8_t { none, falls, concrete_powder, anvil, egg };
 
 // Per registry block: whether it falls, and whether it can be replaced.
 struct Kinds {
@@ -55,6 +56,7 @@ const Kinds& kinds() {
             if (name == "sand" || name == "red_sand" || name == "gravel") out.gravity[b] = Gravity::falls;
             if (name.ends_with("_concrete_powder")) out.gravity[b] = Gravity::concrete_powder;
             if (name == "anvil" || name == "chipped_anvil" || name == "damaged_anvil") out.gravity[b] = Gravity::anvil;
+            if (name == "dragon_egg") out.gravity[b] = Gravity::egg;
             for (const auto r : replaced)
                 if (name == r) out.replaceable[b] = true;
         }
@@ -106,13 +108,20 @@ BlockState dusted(BlockState s, std::uint8_t stage) {
     return BlockState::registered(registry::state_of(*block, values).value());
 }
 
-bool falls(BlockState s) { return gravity_of(s) != Gravity::none; }
+bool falls(BlockState s) {
+    const auto kind = gravity_of(s);
+    return kind != Gravity::none && kind != Gravity::egg;
+}
+bool dragon_egg(BlockState s) { return gravity_of(s) == Gravity::egg; }
 
-void schedule_fall(RuleContext& ctx, BlockPos pos) { schedule(ctx, TickList::block, pos, BlockType::other, 2, 0); }
+void schedule_fall(RuleContext& ctx, BlockPos pos) {
+    schedule(ctx, TickList::block, pos, BlockType::other, dragon_egg(ctx.block(pos)) ? 5 : 2, 0);
+}
 
 void tick_falling_block(RuleContext& ctx, BlockPos pos, BlockState s) {
     const bool fragile = ctx.bundle().rules->id == contracts::portal_rules && brushable(s);
-    if ((!fragile && !falls(s)) || pos.y < ctx.world().min_y) return;
+    const bool egg = ctx.bundle().rules->id == contracts::portal_rules && dragon_egg(s);
+    if ((!fragile && !egg && !falls(s)) || pos.y < ctx.world().min_y) return;
     if (fragile) {
         // A partial excavation also needs to check its support. Keep the
         // two-tick gravity cadence even during a long brush cooldown.
