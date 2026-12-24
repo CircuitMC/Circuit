@@ -3,6 +3,7 @@
 // Advancements of one criterion as probes: which fired is read from the
 // player's own record. Named after what they ask.
 #include "avatar_fixture.hpp"
+#include "../../src/view/command_help.hpp"
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -28,6 +29,20 @@ struct Probes {
     }
 };
 
+// A host whose player may use every command. Without the menu it takes none
+// of the commands that arrived after the first ones.
+inline std::unique_ptr<Host> full_host(const char* version, std::shared_ptr<const server::ServerData> data, const WorldDump* state = nullptr) {
+    view::ExtraCommands all;
+    all.effects = all.spawnpoint = all.recipes = all.spectate = all.attributes = all.items = all.clear = true;
+    all.default_mode = all.give = all.block_source = all.block_target = all.data = all.player_data = true;
+    all.storage = all.entity_data = all.advancements = all.loot = all.locate = all.teams = all.criteria = true;
+    all.operations = true;
+    const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+    return std::make_unique<Host>(version, portal_rules, state, 0, true, std::move(data), false, 2, true,
+                                  runtime::server_engine_factory(), std::numeric_limits<std::size_t>::max(),
+                                  view::ChunkProjection::current, view::operator_menu(bundle, 2, true, true, all).help);
+}
+
 struct Trial {
     std::unique_ptr<Host> h;
     int teleports{1}, clicks{};
@@ -38,7 +53,7 @@ struct Trial {
         const auto jar = official_jar(bundle.protocol == 772 ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
         if (!jar) return {};
         const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {probes.root}}).value());
-        Trial t{std::make_unique<Host>(version, portal_rules, state, 0, true, data, false, 2, true)};
+        Trial t{full_host(version, data, state)};
         t.h->join();
         t.ticks(3);
         return t;

@@ -1058,6 +1058,13 @@ void World::restore(storage::Recovery& recovery, bool play) {
     if (fingerprint != data_->fingerprint()) {
         if (!config_.builtin_pack.empty()) throw std::runtime_error("saved experiment requires the original data packs");
         if (!recovery.inputs.empty()) throw std::runtime_error("replaying the world log requires the original data packs");
+        // An open window's choice is saved as a position in a list the
+        // packs decide: a recipe or, for a loom, a pattern. The names behind
+        // other saved numbers are the same with every pack. A server that
+        // stops closes its windows first.
+        for (const auto& player : recovery.checkpoint.state.players)
+            if (player.table_recipe >= 0 || player.cutter_recipe >= 0 || player.loom_pattern >= 0)
+                throw std::runtime_error("a saved open window requires the original data packs");
     }
     check_items(server::Wire(bundle_.protocol, data_->components), recovery, data_->game.get());
     // A client using a minimal registry cannot switch layouts later.
