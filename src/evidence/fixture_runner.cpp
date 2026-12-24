@@ -755,8 +755,14 @@ public:
     // removed during their own tick or later.
     std::optional<EntityOrder> order(Tick tick, Tick circuit_tick, const std::vector<gameplay::Entity>& live) const {
         std::vector<std::uint64_t> ids;
+        // What a boat or a cart carries has no turn of its own.
+        std::set<std::uint64_t> riders;
         for (const auto& e : live)
-            if (handles_.contains(e.id.value) && !removed_.contains(e.id.value) && e.last_tick == circuit_tick) ids.push_back(e.id.value);
+            if (e.is_vehicle())
+                for (const auto& seat : e.vehicle_ride().read().seats)
+                    if (seat.creature.value) riders.insert(seat.creature.value);
+        for (const auto& e : live)
+            if (!riders.contains(e.id.value) && handles_.contains(e.id.value) && !removed_.contains(e.id.value) && e.last_tick == circuit_tick) ids.push_back(e.id.value);
         // Removed after the entity phase, or in it by its own root (the
         // entity's id) or a later one: it ticked first. Removed by an earlier
         // entity's root (merged into it), it did not tick.

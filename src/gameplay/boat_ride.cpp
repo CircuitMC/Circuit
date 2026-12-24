@@ -7,6 +7,7 @@
 #include "sensor.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/player.hpp>
+#include <circuit/gameplay/sky.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -36,6 +37,23 @@ contracts::Vec3 rail_passenger(const Entity& cart, EntityKind kind) {
 }
 
 namespace {
+// Where a boat holds a creature: a chest leaves room only further ahead, and
+// two sit one behind the other, animals a little ahead of others (boat_seats).
+contracts::Vec3 boat_passenger(const Entity& boat, contracts::EntityId passenger, bool animal) {
+    const auto& seats = boat.vehicle_ride().read().seats;
+    float ahead = boat.boat().chest() ? .15f : 0.f;
+    if (seats[1].occupied()) {
+        ahead = seats[0].creature == passenger ? .2f : -.6f;
+        if (animal) ahead += .2f;
+    }
+    auto feet = boat.position;
+    feet.y += boat.boat().raft() ? .5 : .1875;
+    const auto angle = -boat.boat().yaw * (std::numbers::pi_v<float> / 180.f);
+    feet.x += ahead * static_cast<double>(table_sin(angle));
+    feet.z += ahead * static_cast<double>(table_cos(angle));
+    return feet;
+}
+
 Vec3 rider_feet(const Entity& boat) {
     auto feet = boat.position;
     feet.y -= boat.kind == EntityKind::boat && boat.boat().raft() ? .1 : .4125;
@@ -309,7 +327,7 @@ void follow(RuleContext& ctx, EntityId passenger) {
     const auto from = chunk_of(block_of(body->position));
     auto feet = horseman ? mounts::jockey_seat(*hull) : hull->position;
     if (hull->kind == EntityKind::minecart) feet = rail_passenger(*hull, body->kind);
-    else if (!horseman) feet.y += hull->boat().raft() ? .5 : .1875;
+    else if (!horseman) feet = boat_passenger(*hull, passenger, animal_species(body->kind).has_value());
     const auto cell = block_of(feet);
     if (!ctx.world().contains_position_y(feet.y)) return removed(ctx, passenger);
     const auto to = chunk_of(cell);
@@ -487,7 +505,7 @@ void rail_seat(RuleContext& ctx, EntityId id, bool eject, bool fast) {
     if (eject || (!cart::improved(ctx) && !fast)) return;
     const auto area = entity_box(*body).inflate(.2, 0., .2);
     const auto pos = block_of(body->position);
-    for (auto rider : entities_in_section_order(ctx, entities_intersecting(ctx, area))) {
+    for (auto rider : all_in_section_order(ctx, entities_intersecting(ctx, area))) {
         if (rider == id || ctx.vehicle_of(rider).value) continue;
         const auto* other = ctx.peek_entity(rider);
         if (!other || !rides_rails(*other)) continue;

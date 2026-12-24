@@ -1913,7 +1913,7 @@ void Oracle::run_entities(DimensionId level) {
     std::uint64_t slot{};
     bool return_ready = false;
     for (const auto id : ids) {
-        const gameplay::detail::EntityTurn turn{slot++, started_};
+        const gameplay::detail::EntityTurn turn{slot++, started_, ids};
         ctx_->begin_root(Phase::entities, id.value);
         auto it = lv.entities.find(id);
         if (it == lv.entities.end() || !gameplay::detail::transferring_item(*ctx_, it->second)) {

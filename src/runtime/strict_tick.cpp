@@ -613,7 +613,7 @@ void StrictWorld::tick_entities() {
                 continue;
             }
         }
-        gameplay::detail::run_entity_turn(*this, id, {slot, header.started});
+        gameplay::detail::run_entity_turn(*this, id, {slot, header.started, order});
     }
 }
 

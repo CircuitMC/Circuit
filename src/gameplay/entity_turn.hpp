@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "footsteps.hpp"
+#include <algorithm>
 #include <bit>
 #include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/rules.hpp>
+#include <span>
 #include "animal_attacker.hpp"
 #include "animal_environment.hpp"
 #include "animal_resistance.hpp"
@@ -23,6 +25,8 @@ namespace circuit::gameplay::detail {
 struct EntityTurn {
     std::uint64_t slot;
     contracts::Tick started;
+    // The whole opening list, in which a rider finds its own slot.
+    std::span<const contracts::EntityId> opening{};
 };
 
 [[nodiscard]] inline bool active_in_level(const Entity& e, std::string_view rules,
@@ -37,7 +41,7 @@ struct EntityTurn {
 
 void run_breeding_turn(RuleContext&, contracts::EntityId, EntityTurn);
 
-inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
+inline void run_one_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         footsteps::mob_step(ctx, id);
         if (const auto* e = ctx.peek_entity(id); e && e->leash() && !e->returns && e->last_tick != ctx.now())
@@ -103,6 +107,27 @@ inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn
         }
     }
     run_entity(ctx, id);
+}
+
+// What a boat or a cart carries has its turn right after it, also in the tick
+// it is taken, and none of its own (boat_seats, full_carts_meet).
+inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
+    if (ctx.bundle().rules->id != contracts::portal_rules) return run_one_turn(ctx, id, turn);
+    if (const auto seat = ctx.vehicle_of(id); seat.value)
+        if (const auto* hull = ctx.peek_entity(seat); hull && hull->is_vehicle()) return;
+    run_one_turn(ctx, id, turn);
+    const auto* hull = ctx.peek_entity(id);
+    if (!hull || !hull->is_vehicle()) return;
+    const auto seats = hull->vehicle_ride().read().seats;
+    for (const auto& seat : seats) {
+        const auto rider = seat.creature;
+        if (!rider.value) continue;
+        const auto* body = ctx.peek_entity(rider);
+        if (!body || body->last_tick == ctx.now() || ctx.vehicle_of(rider) != id) continue;
+        if (const auto at = std::ranges::lower_bound(turn.opening, rider); at != turn.opening.end() && *at == rider)
+            turn.slot = static_cast<std::uint64_t>(at - turn.opening.begin());
+        run_one_turn(ctx, rider, turn);
+    }
 }
 
 } // namespace circuit::gameplay::detail
