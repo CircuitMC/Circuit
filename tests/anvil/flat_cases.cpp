@@ -535,7 +535,8 @@ CIRCUIT_TEST("level.dat keeps the world border and what is left of its move") {
             level.set("BorderCenterX", Tag::double_(4e7));
             level.set("BorderSize", Tag::double_(0.1));
             level.set("BorderSizeLerpTarget", Tag::double_(0));
-            level.set("BorderDamagePerBlock", Tag::double_(-1)).set("BorderSafeZone", Tag::double_(-2));
+            level.set("BorderDamagePerBlock", Tag::double_(-1));
+            level.set("BorderSafeZone", Tag::double_(-2));
         }).value().state.border;
         require(odd.x == 29999984 && odd.size() == 0.1 && !odd.moving() && odd.damage == -1 && odd.buffer == -2, "as both servers load them");
         const auto negative = read([](Tag& level) { level.set("BorderSize", Tag::double_(-50)); });
