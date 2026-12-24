@@ -146,19 +146,22 @@ CIRCUIT_TEST("a pack's loot table replaces what a killed mob drops, and an encha
                                   ItemStack{gameplay::items::by_name("minecraft:diamond_sword").value(), 1}}});
             const auto count = [&] {
                 std::pair<int, int> n{};
-                for (const auto& e : h.engine->dump().level(level).entities) {
+                const auto world = h.engine->dump(); // outlives the loop
+                for (const auto& e : world.level(level).entities) {
                     if (e.kind == EntityKind::item) (e.item().stack.item == gameplay::items::by_name("minecraft:diamond") ? n.first : n.second) += e.item().stack.count;
                 }
                 return n;
             };
-            for (const auto& e : h.engine->dump().level(level).entities)
+            const auto before = h.engine->dump();
+            for (const auto& e : before.level(level).entities)
                 if (gameplay::entity_kind_name(e.kind) == "minecraft:" + std::string(kind))
                     h.tick({contracts::PlayerAttackAnimal{.player = player, .target = e.id, .charge_ticks = 40}});
             const auto [diamonds, others] = count();
             if (std::string_view(kind) == "pig") require(!diamonds && others, "a table of the game");
             else require(diamonds == 3 && !others, "three of the pack's and nothing of the game's");
             int points = 0;
-            for (const auto& e : h.engine->dump().level(level).entities)
+            const auto after = h.engine->dump();
+            for (const auto& e : after.level(level).entities)
                 if (e.kind == EntityKind::experience_orb) points += e.orb().experience * e.orb().orbs;
             require(enchanted ? points > 70 && points <= 75 : points > 0 && points <= 5, "seventy points more");
         }

@@ -5310,8 +5310,11 @@ bool Entity::supports_hanging(const contracts::VersionBundle& bundle) const noex
         (bundle.protocol != 769 && bundle.protocol != 772) || !wall().valid(kind)) return false;
     const auto& d = wall().object;
     const bool art = kind == EntityKind::painting;
-    if ((art && d.variant == 14 && bundle.protocol == 769) || velocity != Vec3{} ||
-        position != d.center(art) || !contracts::within_border(position)) return false;
+    // Moving slime gives even a fixed frame its speed, which moves nothing
+    // and stays (hanging_moves).
+    const auto pushed = [](double v) { return v == 0. || v == 1. || v == -1.; };
+    if ((art && d.variant == 14 && bundle.protocol == 769) ||
+        !pushed(velocity.x) || !pushed(velocity.y) || !pushed(velocity.z) || position != d.center(art) || !contracts::within_border(position)) return false;
     const auto& item = d.item;
     return item.empty() || (items::valid(item.item) && items::valid_damage(item) &&
            item.count <= items::max_stack(item) && (item.components.empty() || item.components.protocol() == bundle.protocol));

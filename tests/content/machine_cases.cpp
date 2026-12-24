@@ -52,7 +52,8 @@ void run_part(const char* variable, const char* bundle_id, const char* directory
     const evidence::FixtureOptions options{server::fixture_commands(), contracts::portal_rules};
     const auto all = sorted_entries({std::filesystem::path(CIRCUIT_SOURCE_DIR) / "tests/fixtures" / directory});
     require(!all.empty(), std::format("no traces in {}", directory));
-    for (const auto& entry : part_of(all, part, parts)) {
+    std::string failures; // of every trace, not only of the first
+    for (const auto& entry : part_of(all, part, parts)) try {
         const auto trace = evidence::parse_fixture(text(entry.path()));
         require(trace.has_value(), entry.path().string());
         const auto name = std::format("{}/{}", directory, entry.path().filename().string());
@@ -64,8 +65,11 @@ void run_part(const char* variable, const char* bundle_id, const char* directory
         EngineRun run;
         passes(evidence::engine_executor(run.factory(), packs), "engine");
         passes(evidence::engine_executor(run.factory(), packs, {13, stored_and_read}), "engine, stopped and started every 13 ticks");
-        run.finish(name);
+        run.finish_recovery(name); // the live rules name their entities, so every world starts from a state
+    } catch (const std::exception& e) {
+        failures += std::format("\n{}: {}", entry.path().filename().string(), e.what());
     }
+    require(failures.empty(), failures);
 }
 
 CIRCUIT_TEST("machines run as on the official 1.21.8 server, part 1") { run_part("CIRCUIT_VANILLA_JAR_1_21_8", "java-1.21.8", "machines", 0); }

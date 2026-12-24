@@ -1977,15 +1977,16 @@ void Oracle::run_tick_list(DimensionId level, TickList list, std::uint64_t root)
     lv.ticks[l] = std::move(rest);
     const auto phase = list == TickList::block ? Phase::block_ticks : Phase::fluid_ticks;
     // A drained block tick still counts as scheduled until it runs; a drained
-    // fluid tick, or one of a block without rules of its own, does not
-    // (lava_flow, leaves_decay). A tick scheduled for the same block while
-    // the drained one waits is pending on its own and stays so.
+    // fluid tick, or one of a block without rules of its own or of an
+    // observer, does not (lava_flow, leaves_decay, wire_watchers). A tick
+    // scheduled for the same block while the drained one waits is pending on
+    // its own and stays so.
     for (const auto& t : due) {
         auto entry = lv.tick_index[l].find({t.pos, t.block});
         if (entry == lv.tick_index[l].end() || !entry->second.erase(t.registry_target))
             throw std::logic_error("oracle: missing scheduled target");
         if (entry->second.empty()) lv.tick_index[l].erase(entry);
-        if (list == TickList::block && t.block != BlockType::other) lv.drained.insert({t.pos, t.block});
+        if (list == TickList::block && gameplay::drained_tick_counts(bundle_.rules->id, t.block)) lv.drained.insert({t.pos, t.block});
     }
     for (std::size_t i = 0; i < due.size(); ++i) {
         if (list == TickList::block) lv.drained.erase({due[i].pos, due[i].block});

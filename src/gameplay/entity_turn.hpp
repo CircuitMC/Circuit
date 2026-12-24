@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "boat.hpp"
 #include "cramming.hpp"
 #include "footsteps.hpp"
 #include "grudge.hpp"
@@ -123,6 +124,10 @@ inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn
     share_anger(ctx, id);
     run_actor_turn(ctx, id, turn);
     travel::close_turn(ctx, id, start);
+    // A rider ends its turn in its seat, also a still one whose turn moves
+    // nothing: whoever sat down beside it has moved that seat (boat_kinds).
+    if (const auto hull = ctx.vehicle_of(id); hull.value)
+        if (const auto* carrier = ctx.peek_entity(hull); carrier && carrier->is_vehicle()) boats::follow(ctx, id);
 }
 
 } // namespace circuit::gameplay::detail

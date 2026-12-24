@@ -181,7 +181,9 @@ CIRCUIT_TEST("a creature keeps its seat beyond the build limits") {
             horse->mob().edit_equipped().jockey = archer->id;
             archer->position = circuit::gameplay::detail::mounts::jockey_seat(*horse);
         });
-        else order(h, std::format("ride @e[type={},limit=1] mount @e[type={},limit=1]", c.rider_name, c.hull_name));
+        // The boat takes a creature within it by itself (boat_kinds).
+        else if (c.hull != boat || !h.bodies(boat).at(0).vehicle_ride().read().seats[0].creature.value)
+            order(h, std::format("ride @e[type={},limit=1] mount @e[type={},limit=1]", c.rider_name, c.hull_name));
         for (int i = 0; i < 40; ++i) {
             h.tick();
             if (i % 13 == 0) reopen(h);
