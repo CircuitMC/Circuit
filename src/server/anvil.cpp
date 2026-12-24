@@ -711,17 +711,20 @@ public:
     // The stack as it can be saved and read back within `levels` of nesting.
     // Components without a lossless saved form are taken out, first from the
     // items inside it and only then from the stack. `lost` names each change.
+    // A stack of another version, or whose damage contradicts its components,
+    // is a fault of the state, not of one item: it comes back as it is, and
+    // stops the export.
     contracts::ItemStack mend(const contracts::ItemStack& s, nested::Cursor cursor, std::size_t levels,
                               std::vector<std::string>& lost) const {
         const bool loose = cursor.loose_count;
         const auto parts = gameplay::items::split_damage(s);
-        std::string why = "item component minecraft:damage with an invalid value";
-        if (parts)
-            if (auto back = reload(s.item, s.count, parts->rest, parts->damage, cursor, levels, why)) {
-                if (*back != s) lost.push_back("a value that reads back differently");
-                return *back;
-            }
-        const auto& source = parts ? parts->rest : s.components;
+        const auto& source = s.components;
+        if (!parts || (!source.empty() && source.protocol() != codec_->protocol())) return s;
+        std::string why;
+        if (auto back = reload(s.item, s.count, parts->rest, parts->damage, cursor, levels, why)) {
+            if (*back != s) lost.push_back("a value that reads back differently");
+            return *back;
+        }
         cursor.loose_count = true;
         contracts::ItemStack kept{s.item, s.count};
         std::vector<contracts::ComponentPatch::Added> added;
@@ -742,35 +745,33 @@ public:
             return back.has_value();
         };
         const auto drop = [&](std::string_view key) { lost.push_back(std::format("minecraft:{} ({})", key, why)); };
-        if (source.empty() || source.protocol() == codec_->protocol()) {
-            for (const auto type : source.removed()) {
-                removed.push_back(type);
-                if (attempt()) continue;
-                drop(std::format("{} removal", codec_->type_name(type)));
-                removed.pop_back();
-            }
-            for (const auto& part : source.added()) {
-                const auto key = codec_->type_name(part.type);
-                added.push_back(part);
-                if (attempt()) continue;
-                if (const auto layout = nested::layout(key)) {
-                    std::vector<std::string> inner;
-                    if (auto bytes = mend_nested(*layout, part.value, cursor, levels, inner)) {
-                        added.back().value = std::move(*bytes);
-                        if (attempt()) {
-                            for (const auto& entry : inner) lost.push_back(std::format("minecraft:{}: {}", key, entry));
-                            continue;
-                        }
+        for (const auto type : parts->rest.removed()) {
+            removed.push_back(type);
+            if (attempt()) continue;
+            drop(std::format("{} removal", codec_->type_name(type)));
+            removed.pop_back();
+        }
+        for (const auto& part : parts->rest.added()) {
+            const auto key = codec_->type_name(part.type);
+            added.push_back(part);
+            if (attempt()) continue;
+            if (const auto layout = nested::layout(key)) {
+                std::vector<std::string> inner;
+                if (auto bytes = mend_nested(*layout, part.value, cursor, levels, inner)) {
+                    added.back().value = std::move(*bytes);
+                    if (attempt()) {
+                        for (const auto& entry : inner) lost.push_back(std::format("minecraft:{}: {}", key, entry));
+                        continue;
                     }
                 }
-                drop(key);
-                added.pop_back();
             }
-        } else lost.push_back("all components (of a different protocol)");
-        if (parts && parts->damage) {
+            drop(key);
+            added.pop_back();
+        }
+        if (parts->damage) {
             damage = parts->damage;
             if (!attempt()) drop("damage");
-        } else if (!parts) lost.push_back("minecraft:damage (invalid value)");
+        }
         if (const auto most = gameplay::items::max_stack(kept); !loose && kept.count > most) {
             lost.push_back(std::format("{} of {} items (the stack limit is {})", kept.count - most, kept.count, most));
             kept.count = static_cast<std::uint8_t>(most);
@@ -788,12 +789,8 @@ public:
             else return true;
             return false;
         };
-        if (source.empty() || saves(source)) return source;
+        if (source.empty() || source.protocol() != codec_->protocol() || saves(source)) return source;
         contracts::ComponentPatch kept;
-        if (source.protocol() != codec_->protocol()) {
-            lost.push_back("all components (of a different protocol)");
-            return kept;
-        }
         std::vector<contracts::ComponentPatch::Added> added;
         const std::vector<std::uint16_t> removed(source.removed().begin(), source.removed().end());
         const auto attempt = [&] {

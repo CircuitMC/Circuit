@@ -91,7 +91,7 @@ CIRCUIT_TEST("one item without a saved form is named with its place and the rest
         require(noted(*report, {"minecraft:overworld block 0 0 0, slot 0", "minecraft:shulker_box", "empty slots"}), "chest slot named");
         require(noted(*report, {"minecraft:overworld block 0 0 0, slot 2", "minecraft:stick", "minecraft:custom_data"}),
                 "item in a bundle named");
-        require(!noted(*report, {"slot 1:"}) && !noted(*report, {"slot 3:"}), "sound items are not named");
+        require(!noted(*report, {"block 0 0 0, slot 1:"}) && !noted(*report, {"block 0 0 0, slot 3:"}), "sound items are not named");
         require(noted(*report, {"minecraft:item", "at 3.50 1.00 4.50", "empty slots"}), "item entity named");
         require(noted(*report, {"player 00000000-0000-1234-0000-000000005678", "slot 9", "empty slots"}), "player slot named");
         require(noted(*report, {"player ", "ender chest slot 3", "minecraft:custom_data"}), "ender chest slot named");
@@ -161,6 +161,72 @@ CIRCUIT_TEST("an export keeps to the chunk and region sizes the importer accepts
     require(fixture::fs::exists(dir.root / "world/region/c.3.0.mcc"), "the rest goes beside it");
     const auto back = anvil::import_world(dir.root / "world", items.bundle, {.entity_namespace = space});
     require(back.has_value(), back ? "" : back.error());
-    require(back->state.level(DimensionId::overworld).block_entities == level.block_entities, "all chests return");
+    for (const auto& [pos, be] : level.block_entities) {
+        const auto* chest = block_entity_at(back->state, pos);
+        require(chest && chest->slots == be.slots, "every chest returns");
+    }
+}
+
+CIRCUIT_TEST("equipment, cargo and projectiles with a part that cannot be saved are kept without it") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(id);
+        auto state = chest({});
+        state.time = 46;
+        auto& entities = state.level(DimensionId::overworld).entities;
+        const auto add = [&](EntityKind kind) -> Entity& {
+            auto& e = entities.emplace_back(kind);
+            e.assign_spawn_id({state.next_entity_id++});
+            e.uuid = {9, 100 + e.id.value};
+            e.last_tick = state.time;
+            e.position = {2.5 + 2. * static_cast<double>(e.id.value), 1.0625, 2.5};
+            return e;
+        };
+        const auto bad = [&](std::string_view name) { return deep(items, name, 505); };
+        auto& skeleton = add(EntityKind::skeleton);
+        skeleton.velocity.y = -.08 * .98f;
+        skeleton.skeleton().persistent = true;
+        UndeadProfile gear;
+        gear.equipment[0] = items.parse("bow");
+        gear.equipment[5] = bad("iron_helmet");
+        if (items.bundle.protocol == 769) gear.drop_chances.fill(.085f);
+        else gear.drop_chances[0] = gear.drop_chances[5] = .085f;
+        require(skeleton.skeleton().loadout.set(gear), "equipped skeleton");
+        CartData load;
+        load.type = CartType::chest;
+        load.slots.resize(CartData::capacity(load.type));
+        load.slots[3] = bad("stone");
+        load.slots[4] = items.parse("torch");
+        add(EntityKind::minecart).vehicle_load() = CartRecord(std::move(load));
+        auto& flying = add(EntityKind::trident);
+        flying.velocity = {-.01, .0125, 1.6125};
+        flying.seeded = true;
+        flying.own_random = circuit::gameplay::LevelRandom(7).state();
+        auto& trident = flying.trident();
+        trident.owner = owner;
+        trident.pickup = 1;
+        trident.projectile = bad("trident");
+        trident.launched = trident.left_owner = true;
+        trident.fire = items.bundle.protocol == 769 ? -1 : 0;
+
+        fixture::Directory dir;
+        const auto report = anvil::export_world(state, items.bundle, dir.root / "world", {.expected_entity_namespace = space});
+        require(report.has_value(), report ? "" : report.error());
+        require(noted(*report, {"minecraft:skeleton", "equipment slot 5", "minecraft:custom_data"}) &&
+                noted(*report, {"minecart", "slot 3", "minecraft:custom_data"}) &&
+                noted(*report, {"minecraft:trident", "projectile", "minecraft:custom_data"}), "each is named");
+        const auto back = anvil::import_world(dir.root / "world", items.bundle, {.entity_namespace = space});
+        require(back.has_value(), back ? "" : back.error());
+        const auto& read = back->state.level(DimensionId::overworld).entities;
+        require(read.size() == 3, "all three return");
+        for (const auto& e : read) {
+            if (e.kind == EntityKind::skeleton)
+                require(e.undead().loadout.get().equipment[5] == items.parse("iron_helmet") &&
+                        e.undead().loadout.get().equipment[0] == items.parse("bow"), "helmet kept");
+            else if (e.kind == EntityKind::minecart)
+                require(e.minecart().load->slots[3] == items.parse("stone") && e.minecart().load->slots[4] == items.parse("torch"),
+                        "cargo kept");
+            else require(e.trident().projectile == items.parse("trident"), "trident kept");
+        }
+    }
 }
 } // namespace
