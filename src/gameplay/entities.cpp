@@ -462,7 +462,7 @@ bool move_entity(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement
     if (moved) *moved = made;
     if (self && live(ctx) && lifted_on_the_way(*self))
         lift_in_columns(ctx, self->kind == EntityKind::minecart ? position : start, position, velocity, width, height, true);
-    if (landed && self && live(ctx))
+    if (landed && self && live(ctx) && made != Vec3{})
         if (const auto on = ground_cell(ctx, physics::box_at(position, width, height), position, made, true, 1.0e-5);
             ctx.world().contains_y(on.y) && vibration::sensor(ctx.block(on))) vibration::stepped(ctx, on, *self, position);
     // Honey and soul sand slow what moves in or on them: the block at its
@@ -996,7 +996,9 @@ void run_orb(RuleContext& ctx, EntityId id, Entity& e) {
     auto p = e.position;
     // Inside a block it does not fall on 1.21.8 (OrbMotion::settling).
     const auto box = detail::entity_box(e);
-    const bool inside = inside_blocks(ctx, box);
+    // Of a boat it is enough to touch it, as when it rests on one
+    // (boats_over_items).
+    const bool inside = inside_blocks(ctx, box) || inside_boat(ctx, box.inflate(2.0e-7, 2.0e-7, 2.0e-7));
     if (live(ctx) && e.fall_distance > 0. && water_at(ctx, box).inside) e.fall_distance = 0.;
     if (eye_in_water(ctx, p)) {
         constexpr double drag = 0.99f, rise = 0.0005f;
@@ -1181,7 +1183,8 @@ std::vector<EntityId> entities_intersecting(RuleContext& ctx, const physics::Aab
     // handles the additional reach of slimes before the box check.
     const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
     const BlockPos low{cell(area.min_x) - 1, cell(area.min_y) - 2, cell(area.min_z) - 1};
-    const BlockPos high{cell(area.max_x) + 1, cell(area.max_y), cell(area.max_z) + 1};
+    // A wind charge's box starts 0.15 below its position (carry_honey_b).
+    const BlockPos high{cell(area.max_x) + 1, cell(area.max_y + .15), cell(area.max_z) + 1};
     std::vector<EntityId> out;
     for (const auto id : body_candidates(ctx, low, high))
         if (const auto* e = ctx.peek_entity(id); e && entity_box(*e).intersects(area)) out.push_back(id);

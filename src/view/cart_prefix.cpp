@@ -489,11 +489,11 @@ void Sessions::check_carts(const runtime::CommandPrefix& receipt, const CartUpda
                     if (!creatures.insert(key).second) invalid_cart();
                     dropped.erase(key);
                     const auto it = receipt.passengers.find(key);
-                    auto feet = body.position;
                     if (it == receipt.passengers.end()) invalid_cart();
-                    if (rail) feet = gameplay::detail::boats::rail_passenger(body, it->second.kind);
-                    else feet.y += body.boat().raft() ? .5 : .1875;
-                    if (it->second.position != feet) invalid_cart();
+                    // Over the middle where the column of its seat is not there.
+                    const auto feet = gameplay::detail::boats::seat_of(body, it->second);
+                    if (it->second.position != feet &&
+                        it->second.position != Vec3{body.position.x, feet.y, body.position.z}) invalid_cart();
                 }
             }
             for (const auto& [key, aboard] : check.aboard)

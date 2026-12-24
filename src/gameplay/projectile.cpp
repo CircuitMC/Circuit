@@ -82,11 +82,17 @@ void remove(RuleContext& ctx, EntityId id, Vec3 at, RemovalReason reason) {
 // Whether any block's collision shape meets the box.
 bool touches_blocks(RuleContext& ctx, const physics::Aabb& box) {
     std::vector<registry::Box> room;
-    for (auto x = static_cast<std::int32_t>(std::floor(box.min_x)); x <= static_cast<std::int32_t>(std::floor(box.max_x)); ++x)
-        for (auto y = static_cast<std::int32_t>(std::floor(box.min_y)); y <= static_cast<std::int32_t>(std::floor(box.max_y)); ++y)
-            for (auto z = static_cast<std::int32_t>(std::floor(box.min_z)); z <= static_cast<std::int32_t>(std::floor(box.max_z)); ++z) {
+    // What moves in a neighboring cell can still reach into these
+    // (carry_honey_b).
+    const int far = ctx.bundle().rules->id == contracts::portal_rules ? 1 : 0;
+    const auto low = contracts::block_of({box.min_x, box.min_y, box.min_z}), high = contracts::block_of({box.max_x, box.max_y, box.max_z});
+    for (auto x = low.x - far; x <= high.x + far; ++x)
+        for (auto y = low.y - far; y <= high.y + far; ++y)
+            for (auto z = low.z - far; z <= high.z + far; ++z) {
                 if (!ctx.world().contains_y(y)) continue;
                 const auto s = ctx.block({x, y, z});
+                const bool beside = x < low.x || x > high.x || y < low.y || y > high.y || z < low.z || z > high.z;
+                if (beside && !s.is(BlockType::moving_piston)) continue;
                 if (s.is_unloaded()) return true;
                 for (const auto& b : boxes_struck(ctx, {x, y, z}, s, room))
                     if (physics::Aabb{x + b.min_x, y + b.min_y, z + b.min_z, x + b.max_x, y + b.max_y, z + b.max_z}.intersects(box)) return true;
@@ -629,6 +635,7 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
     auto& thrown = throwable_data(e);
     const auto caster = e.throwable_caster();
     const bool mob = caster != entity::Uuid{};
+    if (!thrown && e.tick_count == 1) vibration::Projectile{e.uuid, {}, {}}.launch(ctx, hit ? hit->at : to); // sensor_works
     if (thrown) {
         const bool tracked = mob || (splash && e.splash().lingering);
         if ((thrown->ownerless || tracked) ? !thrown->launched : e.tick_count == 1)

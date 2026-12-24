@@ -173,10 +173,14 @@ void push_other(RuleContext& ctx, EntityId id, EntityId other_id) {
     const double scale = std::min(1.0, 1.0 / d);
     dx = dx * scale * static_cast<double>(0.05f);
     dz = dz * scale * static_cast<double>(0.05f);
+    // What carries somebody pushes but is not pushed (boat_seats).
+    const auto carries = [&](const Entity& e) {
+        return ctx.bundle().rules->id == contracts::portal_rules && e.is_vehicle() && e.vehicle_ride().read().seats[0].occupied();
+    };
     auto* me = ctx.entity(id);
-    me->velocity = {me->velocity.x - dx, me->velocity.y, me->velocity.z - dz};
+    if (!carries(*me)) me->velocity = {me->velocity.x - dx, me->velocity.y, me->velocity.z - dz};
     auto* them = ctx.entity(other_id);
-    them->velocity = {them->velocity.x + dx, them->velocity.y, them->velocity.z + dz};
+    if (!carries(*them)) them->velocity = {them->velocity.x + dx, them->velocity.y, them->velocity.z + dz};
 }
 
 // A boat pushes the boats and minecarts its box (0.2 wider on each side,

@@ -39,15 +39,16 @@ contracts::Vec3 rail_passenger(const Entity& cart, EntityKind kind) {
 namespace {
 // Where a boat holds a creature: a chest leaves room only further ahead, and
 // two sit one behind the other, animals a little ahead of others (boat_seats).
-contracts::Vec3 boat_passenger(const Entity& boat, contracts::EntityId passenger, bool animal) {
+contracts::Vec3 boat_passenger(const Entity& boat, contracts::EntityId passenger, EntityKind kind) {
     const auto& seats = boat.vehicle_ride().read().seats;
     float ahead = boat.boat().chest() ? .15f : 0.f;
     if (seats[1].occupied()) {
         ahead = seats[0].creature == passenger ? .2f : -.6f;
-        if (animal) ahead += .2f;
+        if (animal_species(kind)) ahead += .2f;
     }
     auto feet = boat.position;
     feet.y += boat.boat().raft() ? .5 : .1875;
+    if (kind == EntityKind::allay) feet.y += .04f; // own_kinds_in_boats
     const auto angle = -boat.boat().yaw * (std::numbers::pi_v<float> / 180.f);
     feet.x += ahead * static_cast<double>(table_sin(angle));
     feet.z += ahead * static_cast<double>(table_cos(angle));
@@ -68,6 +69,7 @@ bool can_sit(const Entity& passenger, bool rail = false) {
     if (mounts::rideable(passenger.kind) && mounts::passengers(passenger)[0] != PlayerKey{}) return false;
     if (animal_species(passenger.kind) || passenger.kind == EntityKind::endermite || passenger.undead_family())
         return true;
+    if (passenger.fish_family()) return rail;
     if (!passenger.has_ground_body() || passenger.kind == EntityKind::warden) return false;
     const auto box = entity_box(passenger);
     return rail || box.max_x - box.min_x < 1.375;
@@ -78,14 +80,16 @@ bool can_carry(const Entity& passenger, bool rail = false) {
     if (animal_species(passenger.kind)) return !passenger.animal().injury.dead(passenger.kind);
     if (passenger.kind == EntityKind::endermite) return passenger.endermite().health > 0;
     if (passenger.undead_family()) return passenger.undead().health > 0;
+    if (passenger.fish_family()) return passenger.fish().health > 0;
     return passenger.hostile_mob().health > 0;
 }
 
 // What a vehicle takes along by itself. Armor stands, bats and shulkers stay
-// behind, golems on rails too (kinds_stop_carts, boats_meet).
+// behind, golems on rails too (kinds_stop_carts, boats_meet), and tadpoles and
+// fish in boats (own_kinds_in_boats).
 bool can_board(const Entity& passenger, bool rail = false) {
     return passenger.kind != EntityKind::armor_stand && passenger.kind != EntityKind::bat && passenger.kind != EntityKind::shulker &&
-           !(rail && passenger.kind == EntityKind::iron_golem) && can_carry(passenger, rail);
+           !(rail && passenger.kind == EntityKind::iron_golem) && !(!rail && passenger.kind == EntityKind::tadpole) && can_carry(passenger, rail);
 }
 
 bool fits(RuleContext& ctx, const physics::Aabb& box) {
@@ -383,7 +387,7 @@ Vec3 player_seat(const Entity& hull) {
 Vec3 seat_of(const Entity& hull, const Entity& rider) {
     if (hull.jockey() == rider.id) return mounts::jockey_seat(hull);
     if (hull.kind == EntityKind::minecart) return rail_passenger(hull, rider.kind);
-    return boat_passenger(hull, rider.id, animal_species(rider.kind).has_value());
+    return boat_passenger(hull, rider.id, rider.kind);
 }
 
 void follow(RuleContext& ctx, EntityId passenger) {
@@ -408,6 +412,8 @@ void follow(RuleContext& ctx, EntityId passenger) {
     body->velocity = {};
     if (horseman && body->skeleton_family() && !body->skeleton().no_ai && !body->skeleton().no_gravity)
         body->velocity.y = -.08 * .98f;
+    if ((body->kind == EntityKind::squid || body->kind == EntityKind::glow_squid) && body->mob().no_ai && !body->mob().no_gravity)
+        body->velocity.y = -.08 * .98f; // own_kinds_in_carts
     body->on_ground = false;
     body->fall_distance = 0;
     if (body->position != feet) ctx.relocate_entity(passenger, feet);

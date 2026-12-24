@@ -89,7 +89,8 @@ void consider(RuleContext& ctx, BlockPos at, const Signal& signal, BlockPos orig
 void stepped(RuleContext& ctx, BlockPos at, const Entity& source, Vec3 feet) {
     if (source.kind == EntityKind::warden || !sensor(ctx.block(at)) || read(ctx.block(at)).stage != Stage::inactive) return;
     const auto* be = ctx.peek_block_entity(at);
-    if (!be || !be->sensor || (be->sensor->pending && be->sensor->pending->delay)) return;
+    if (!be || !be->sensor || (be->sensor->pending &&
+        (be->sensor->pending->delay || be->sensor->pending->tick != ctx.now()))) return;
     const auto dx = at.x + .5 - feet.x, dy = at.y + .5 - feet.y, dz = at.z + .5 - feet.z;
     auto next = *be->sensor;
     next.pending = Pending{{Event::step, feet, source.uuid}, static_cast<float>(std::sqrt(dx * dx + dy * dy + dz * dz)), ctx.now()};

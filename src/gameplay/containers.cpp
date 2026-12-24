@@ -4,6 +4,7 @@
 #include "cart.hpp"
 #include <circuit/gameplay/bonus_chest.hpp>
 #include "jukebox_use.hpp"
+#include "sensor.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -217,7 +218,9 @@ bool compost_one(RuleContext& ctx, const Inventory& from, BlockPos composter, Di
             const auto before = source;
             take_one(source);
             ctx.record(TraceKind::inventory_changed, from.parts[i], j, pack_stack(before), pack_stack(source));
+            const auto level = ctx.block(composter).level();
             compost(ctx, composter, before);
+            if (ctx.block(composter).level() != level) vibration::block(ctx, vibration::Event::block_change, composter); // sensor_works
             from.changed(ctx);
             return true;
         }
