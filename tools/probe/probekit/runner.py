@@ -69,30 +69,44 @@ def describe(probe, version, kind):
             "tool": tool_revision()}
 
 
+@contextmanager
+def one_run(path):
+    """Two runs that write the same recording would destroy each other's rows, so the second one stops.
+    The lock ends with the process that holds it; the small file next to the recording stays."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path.with_name(f".{path.stem}.lock"), "w", encoding="utf-8") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ProbeError(f"another run is recording {path}") from None
+        yield
+
+
 def run_apart(probe, version, kind, settings):
     """`run` in a process of its own: should the interpreter crash, that is one failed run and not the
     end of the batch, and an older recording does not survive in its place."""
-    sys.stdout.flush()
-    child = os.fork()
-    if child == 0:
-        status = 1
-        try:
-            run(probe, version, kind, settings)
-            status = 0
-        finally:
-            sys.stdout.flush()
-            sys.stderr.flush()
-            os._exit(status)
-    try:
-        status = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
-    except BaseException:
-        os.kill(child, signal.SIGTERM)
-        os.waitpid(child, 0)
-        raise
     path = location(settings.recordings, kind, version, probe)
-    if status:
-        recording.Writer(path, describe(probe, version, kind)).close(f"the tool ended with status {status}")
-    return recording.read(path)
+    with one_run(path):
+        sys.stdout.flush()
+        child = os.fork()
+        if child == 0:
+            status = 1
+            try:
+                run(probe, version, kind, settings)
+                status = 0
+            finally:
+                sys.stdout.flush()
+                sys.stderr.flush()
+                os._exit(status)
+        try:
+            status = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+        except BaseException:
+            os.kill(child, signal.SIGTERM)
+            os.waitpid(child, 0)
+            raise
+        if status:
+            recording.Writer(path, describe(probe, version, kind)).close(f"the tool ended with status {status}")
+        return recording.read(path)
 
 
 def run(probe, version, kind, settings):

@@ -343,6 +343,16 @@ def run(context):
         (self.work / "crash").touch()
         self.assertIn("status -11", runner.run_apart(crash, version, "official", settings).failure)
 
+    def test_two_runs_of_one_recording(self):
+        version, settings = self.fake()
+        probe = self.probe({}, "def run(context):\n    context.case('a', lambda: 1)\n")
+        path = runner.location(settings.recordings, "official", version, probe)
+        with runner.one_run(path):
+            with self.assertRaisesRegex(ProbeError, "another run"):
+                runner.run_apart(probe, version, "official", settings)
+            self.assertFalse(path.exists())
+        self.assertIsNone(runner.run_apart(probe, version, "official", settings).failure)
+
     def test_whole_probe_not_applicable(self):
         version, settings = self.fake()
         settings.jars.clear()   # nothing has to be started to know this
