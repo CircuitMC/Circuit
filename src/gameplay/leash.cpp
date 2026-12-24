@@ -357,8 +357,10 @@ void duplicate(RuleContext& ctx, Vec3 at) { drop_lead(ctx, at); }
 
 void let_go(RuleContext& ctx, const Entity& holder) {
     if (ctx.bundle().rules->id != portal_rules) return;
+    const auto group = attached(ctx, holder.position, holder.uuid);
+    if (group.empty()) return;
     const bool drop = ctx.game_rule("doEntityDrops") != 0;
-    for (const auto held : attached(ctx, holder.position, holder.uuid)) {
+    for (const auto held : group) {
         if (!drop) {
             detach(ctx, held, false);
             continue;
