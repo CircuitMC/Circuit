@@ -2122,7 +2122,7 @@ void Oracle::renew_party(Party& party, std::size_t index) {
     gameplay::detail::travel::renew(party[index], EntityId{next_entity_id_++}, bundle_);
 }
 
-Oracle::Party Oracle::take_party(DimensionId from, EntityId id, gameplay::Context::Renamed* renamed) {
+Oracle::Party Oracle::take_party(DimensionId from, EntityId id, gameplay::RuleContext::Renamed* renamed) {
     namespace travel = gameplay::detail::travel;
     auto& source = at(from);
     const auto& lead = source.entities.at(id);
@@ -2149,9 +2149,9 @@ Oracle::Party Oracle::take_party(DimensionId from, EntityId id, gameplay::Contex
     return party;
 }
 
-gameplay::Context::Renamed Oracle::transfer(DimensionId from, EntityId id, DimensionId to, Vec3 place) {
+gameplay::RuleContext::Renamed Oracle::transfer(DimensionId from, EntityId id, DimensionId to, Vec3 place) {
     gameplay::detail::leads::depart(*ctx_, id);
-    gameplay::Context::Renamed renamed;
+    gameplay::RuleContext::Renamed renamed;
     auto party = take_party(from, id, &renamed);
     party.front().position = place;
     ctx_->use_level(to);

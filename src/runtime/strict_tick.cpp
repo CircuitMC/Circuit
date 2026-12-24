@@ -703,7 +703,7 @@ void StrictWorld::publish_party(Party party, float turned, std::vector<Presence>
         }
 }
 
-gameplay::Context::Renamed StrictWorld::transfer_entity(EntityId id, DimensionId to, contracts::Vec3 at) {
+gameplay::RuleContext::Renamed StrictWorld::transfer_entity(EntityId id, DimensionId to, contracts::Vec3 at) {
     const auto source = dimension();
     gameplay::detail::leads::depart(*this, id);
     Renamed renamed;

@@ -204,8 +204,8 @@ private:
     void accept_end_arrivals(std::vector<gameplay::Presence>& waiting);
     std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals_;
     void change_level(contracts::DimensionId from, contracts::EntityId id, bool& spawn_held);
-    [[nodiscard]] Party take_party(contracts::DimensionId from, contracts::EntityId id, gameplay::Context::Renamed* renamed = nullptr);
-    gameplay::Context::Renamed transfer(contracts::DimensionId from, contracts::EntityId id, contracts::DimensionId to, contracts::Vec3 place);
+    [[nodiscard]] Party take_party(contracts::DimensionId from, contracts::EntityId id, gameplay::RuleContext::Renamed* renamed = nullptr);
+    gameplay::RuleContext::Renamed transfer(contracts::DimensionId from, contracts::EntityId id, contracts::DimensionId to, contracts::Vec3 place);
     // Where the avatars have not had their turn yet, the seated players wait.
     void settle_party(contracts::DimensionId level, Party& party, float turned, std::vector<gameplay::Presence>* waiting = nullptr);
     void find_portal(contracts::DimensionId level, gameplay::detail::PortalSearch& search);
