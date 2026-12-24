@@ -108,8 +108,9 @@ void put(RuleContext& ctx, BlockPos pos, BlockState next) {
 // cells per distance, nearest first. A leaf that sits in two sets is written
 // twice, and the later, higher number stays. All of the 2,861 numbers written
 // in ten recorded trees come out in the same order. Leaves of other trees
-// inside the box around this one are numbered with it.
-void number_leaves(RuleContext& ctx, std::span<const GrownBlock> tree) {
+// inside the box around this one are numbered with it. Returns the cells it
+// went through, this tree's logs and the other tree's included.
+std::set<std::array<int, 3>> number_leaves(RuleContext& ctx, std::span<const GrownBlock> tree) {
     constexpr int reach = 7;
     std::array<Cells, reach> sets;
     BlockPos low = tree.front().pos, high = low;
@@ -142,6 +143,7 @@ void number_leaves(RuleContext& ctx, std::span<const GrownBlock> tree) {
             distance = std::min(distance, step);
         }
     }
+    return done;
 }
 
 // Makes the feature at `pos` after `cleared` went, or puts those back.
@@ -155,6 +157,30 @@ bool make(RuleContext& ctx, std::string_view id, BlockPos pos, std::span<const B
     for (std::size_t i = 0; i < cleared.size(); ++i) set_block_quiet(ctx, cleared[i], before[i]);
     return false;
 }
+// The outer faces of a tree and of the leaves numbered with it, each as the
+// cell inside and the one beside it: scans along z, y and then x, their rows by x and y, z and x, and y and z.
+// Seven recorded trees woke their leaves in this order (tree_random_*,
+// tree_jungle_four).
+std::vector<std::pair<BlockPos, BlockPos>> outer_faces(const std::vector<GrownBlock>& blocks, std::set<std::array<int, 3>> shape) {
+    for (const auto& b : blocks) shape.insert({b.pos.x, b.pos.y, b.pos.z});
+    std::vector<std::pair<BlockPos, BlockPos>> out;
+    for (const auto& [outer, inner, along] : {std::array{0, 1, 2}, std::array{2, 0, 1}, std::array{1, 2, 0}}) {
+        std::vector<std::array<int, 3>> rows;
+        for (const auto& c : shape) rows.push_back({c[outer], c[inner], c[along]});
+        std::ranges::sort(rows);
+        for (const auto& row : rows)
+            for (const int step : {-1, 1}) {
+                std::array<int, 3> in{}, beside{};
+                in[outer] = beside[outer] = row[0];
+                in[inner] = beside[inner] = row[1];
+                in[along] = row[2];
+                beside[along] = row[2] + step;
+                if (!shape.contains(beside)) out.push_back({{in[0], in[1], in[2]}, {beside[0], beside[1], beside[2]}});
+            }
+    }
+    return out;
+}
+
 } // namespace
 
 bool grow_feature(RuleContext& ctx, std::string_view id, BlockPos pos, bool tree) {
@@ -185,20 +211,15 @@ bool grow_feature(RuleContext& ctx, std::string_view id, BlockPos pos, bool tree
         }
     }
     if (!tree || made->blocks.empty()) return true;
-    number_leaves(ctx, made->blocks);
-    std::set<std::array<int, 3>> shape;
-    for (const auto& b : made->blocks) shape.insert({b.pos.x, b.pos.y, b.pos.z});
-    for (const auto& b : made->blocks)
-        for (const auto d : contracts::all_directions) {
-            const auto beside = b.pos.relative(d);
-            if (shape.contains({beside.x, beside.y, beside.z})) continue;
-            notify_shape(ctx, b.pos, beside);
-            // What a tree takes the hold from goes without drops (a poppy in
-            // tree_flower_reach).
-            ctx.updater().dropless = beside;
-            notify_shape(ctx, beside, b.pos);
-            ctx.updater().dropless.reset();
-        }
+    auto numbered = number_leaves(ctx, made->blocks);
+    for (const auto& [inside, beside] : outer_faces(made->blocks, std::move(numbered))) {
+        notify_shape(ctx, inside, beside);
+        // What a tree takes the hold from goes without drops (a poppy in
+        // tree_flower_reach).
+        ctx.updater().dropless = beside;
+        notify_shape(ctx, beside, inside);
+        ctx.updater().dropless.reset();
+    }
     return true;
 }
 

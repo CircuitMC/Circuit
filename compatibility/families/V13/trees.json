@@ -17,8 +17,6 @@
   ],
   "deviations": [
     "scaffolding's distance is not seen by leaves",
-    "1.21.4's decay and its saplings in random ticks are not compared (its random ticks run only near players, and the harness has none)",
-    "the leaves of a grown tree settle their distances in block ticks whose order is not the official one; the settled distances are compared",
-    "huge mushrooms beside small flowers were not recorded"
+    "1.21.4's decay and its saplings in random ticks are not compared (its random ticks run only near players, and the harness has none)"
   ]
 }

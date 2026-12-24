@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "feature_trees.hpp"
 #include <circuit/gameplay/block_registry.hpp>
+#include <set>
 
 namespace circuit::server::features {
 namespace {
@@ -76,15 +77,25 @@ Action mushroom(const Compiler& c, const Json& data, bool red) {
             options[mask] = slot;
         }
     }
-    return [red, r, stem = std::move(stem), cap = std::move(cap), variants = std::move(variants)]
-           (Window& view, Site p, Stream& random) {
+    // What a cap grows over (tree_mushroom_blocks, on both official servers):
+    // a tag of the 1.21.8 data pack; before it, all but opaque full blocks.
+    std::set<std::string_view> over;
+    const auto* tag = c.plan.official ? c.packs.tag("block", "minecraft:replaceable_by_mushrooms") : nullptr;
+    if (tag)
+        for (const auto& name : *tag)
+            if (const auto block = gameplay::registry::find_block(c.plan.release, name)) over.insert(gameplay::registry::game_name(*block));
+    return [red, r, official = c.plan.official, tagged = tag != nullptr, over = std::move(over), stem = std::move(stem), cap = std::move(cap),
+            variants = std::move(variants)](Window& view, Site p, Stream& random) {
         int h = 4 + random.below(3);
         if (!random.below(12)) h *= 2;
         if (!view.inside(up(p, -1)) || !view.inside(up(p, h + 1))) return false;
         auto base = view.at(up(p, -1)).name;
         if (!soil(base) && !base.ends_with("_nylium")) return false;
         for (int y = 0; y <= h; ++y) {
-            const int margin = y < (red ? h - 3 : h) ? 0 : r;
+            // Beside the stem, a brown mushroom needs room from its fifth
+            // layer up, however high its cap, and a red one none
+            // (tree_mushroom_brown_clear, tree_mushroom_red_clear).
+            const int margin = official ? (red || y < 4 ? 0 : r) : y < (red ? h - 3 : h) ? 0 : r;
             for (int x = -margin; x <= margin; ++x)
                 for (int z = -margin; z <= margin; ++z) {
                     auto q = shift(p, x, y, z);
@@ -99,6 +110,10 @@ Action mushroom(const Compiler& c, const Json& data, bool red) {
                     if (red ? y < h && edge_x == edge_z : edge_x && edge_z) continue;
                     auto q = shift(p, x, y, z);
                     auto v = cap(random, q);
+                    if (official) {
+                        const auto& old = view.at(q);
+                        if (!old.air && !(tagged ? over.contains(old.name) : !gameplay::registry::block(*gameplay::registry::block_of(old.raw)).opaque)) continue;
+                    }
                     if (auto it = variants.find(v); it != variants.end()) {
                         const int reach_x = red || edge_z ? r - 1 : r;
                         const int reach_z = red || edge_x ? r - 1 : r;
