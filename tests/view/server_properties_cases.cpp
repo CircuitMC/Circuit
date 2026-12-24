@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../app/server_properties.hpp"
+#include "../../app/world.hpp"
 #include "../support/check.hpp"
 #include <fstream>
 #include <iterator>
@@ -87,7 +88,7 @@ CIRCUIT_TEST("a server properties file sets the server directory, the world belo
     const Directory at;
     at.put("server-ip=\nserver-port=25960\nlevel-name=a b\nonline-mode=false\nmax-players=0\nenable-status=1\nwhite-list=true\n"
            "player-idle-timeout=7\ngamemode=1\ndifficulty=3\nmotd=\nspawn-protection=5\nrate-limit=50\n"
-           "entity-broadcast-range-percentage=50\nsimulation-distance=32\npvp=false\nrcon.password=hidden word\n");
+           "entity-broadcast-range-percentage=50\nsimulation-distance=32\npvp=false\nmax-tick-time=1000\nrcon.password=hidden word\n");
     app::PropertiesFile file(at.file());
     const auto c = file.config();
     require(c.world == at.path / "a b" && c.server_directory == at.path && c.address == "0.0.0.0" && c.port == 25960, "places");
@@ -102,6 +103,27 @@ CIRCUIT_TEST("a server properties file sets the server directory, the world belo
     const auto merged = app::parse_config("white-list=false\nmotd=other\nport=1\n", c);
     require(merged.whitelist == false && merged.motd == "other" && merged.port == 1 && merged.idle_minutes == 7, "Circuit settings win");
     require(fails([&] { (void)app::parse_config("white-list=false\nwhite-list=true\n", c); }), "but only once");
+}
+
+CIRCUIT_TEST("a new hardcore world is one from its first checkpoint") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Directory at;
+        auto c = app::parse_config("entity-namespace=943a61b5-c51a-4eec-b651-41277233ebff\nplayer-rules=v15\nhardcore=true\n"
+                                   "pvp=false\nlevel-seed=4\n");
+        c.version = version;
+        c.world = at.path / "world";
+        const auto stored = [&] {
+            app::World world(c, app::World::Open::existing);
+            const auto state = world.engine().dump();
+            return state.time == 0 && state.host_rules == contracts::HostRules{.hardcore = true, .pvp = false} && state.difficulty == 3;
+        };
+        { app::World world(c, app::World::Open::play); } // killed before its first tick
+        require(stored(), "the first checkpoint holds the rules");
+        c.host_rules.hardcore = false;
+        { app::World world(c, app::World::Open::play); world.advance(); }
+        app::World world(c, app::World::Open::existing);
+        require(world.engine().dump().host_rules.hardcore, "the setting cannot soften it later");
+    }
 }
 
 CIRCUIT_TEST("a server properties file cannot place the world outside the server directory") {

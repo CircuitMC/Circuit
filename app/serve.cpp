@@ -67,7 +67,14 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
                           return properties->save(whitelist, minutes);
                       } : server::access::Settings::Sink{}});
     if (properties) for (const auto& note : properties->notes()) std::cerr << note << '\n';
-    for (const auto& warning : access->warnings()) std::cerr << warning << '\n';
+    auto warn = [&access, shown = std::size_t{}] mutable {
+        for (; shown < access->warnings().size(); ++shown) std::cerr << access->warnings()[shown] << '\n';
+    };
+    warn();
+    if (properties && !config.world.empty() && config.world.lexically_normal() != access_root.lexically_normal())
+        for (const auto& name : server::access::occupied(access_disk, config.world))
+            std::cerr << "Ignoring " << (config.world / name).string() << ": the access lists of this server are in " << access_root.string()
+                      << ". Move the entries there if they still apply.\n";
     access->configure(config.whitelist, config.idle_minutes);
     listener.access = access;
     listener.data = world.loaded_data();
@@ -83,6 +90,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     const auto difficulty = world.host_rules().hardcore ? contracts::max_difficulty : config.difficulty;
     // Only a started world may share its directory with these files.
     access->settle();
+    warn();
     if (properties) if (const auto status = properties->save(); !status) std::cerr << status.error() << '\n';
     auto& engine = world.engine();
     const auto menu_for = [&](std::uint8_t level) {
@@ -208,8 +216,8 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         if (const auto status = access->save_names(); !status) std::cerr << status.error() << '\n';
     };
     const auto checkpoint = [&] {
-        save_names();
         world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.forced_chunk_saves());
+        save_names();
     };
     Console console(read_console ? STDIN_FILENO : -1);
     TickControl control;
@@ -482,6 +490,8 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
                 delayed_replies.clear();
                 std::cout << "Saved at tick " << engine.time() << std::endl;
             } else if (saving) world.save_if_due(sessions.next_ticket(), sessions.forced_chunk_saves());
+            // Commands find offline players by this file, also after a crash.
+            if (engine.time() % config.autosave == 0) save_names();
         } else if (control.frozen()) {
             sessions.prepare_frozen();
             if (world.can_tick_frozen_players()) sessions.prepare_frozen_players(world.read_engine());
@@ -523,8 +533,8 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     if (sessions.size() || inbox.pending()) throw std::logic_error("undrained play sessions after shutdown");
     publish_listing();
     if (world.pending_commands()) advance();
-    save_names();
     world.save(sessions.next_ticket(), World::SavePoint::shutdown, sessions.forced_chunk_saves());
+    save_names();
     std::cout << "Stopped at tick " << engine.time() << std::endl;
 }
 

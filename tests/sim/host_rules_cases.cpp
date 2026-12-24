@@ -17,10 +17,9 @@ const PlayerAvatar& body(const WorldDump& state, PlayerKey key) {
     return *it->avatar;
 }
 SetHostRules rules(HostRules r) { return {r}; }
-// Alice at one end, Bob two blocks away, on a stone floor.
+// Alice at one end, Bob two blocks away, on the stone floor of the fixture.
 std::vector<CommandBody> duel() {
     std::vector<CommandBody> out{SetGameRule{"randomTickSpeed", 0}, SetDifficulty{2}};
-    for (int x = 2; x <= 13; ++x) for (int z = 2; z <= 13; ++z) out.push_back(place({x, 63, z}, blocks::stone()));
     for (auto [key, z] : {std::pair{alice, 4.5}, std::pair{bob, 6.5}}) {
         out.push_back(PlayerPresence{key, {8.5, 64, z}});
         out.push_back(PlayerMode{key, 0});
@@ -76,7 +75,6 @@ CIRCUIT_TEST("the limit of chained neighbor updates cuts one change short") {
         const auto power = [&](std::int32_t limit) {
             Host w(game, top);
             std::vector<CommandBody> line{rules({.chain = limit})};
-            for (int z = 2; z <= 14; ++z) line.push_back(place({4, 63, z}, blocks::stone()));
             for (int z = 2; z <= 14; ++z) line.push_back(place({4, 64, z}, w.part("redstone_wire")));
             w.saved_step(std::move(line));
             const auto state = w.saved_step({place({4, 64, 1}, w.part("redstone_block"))});
@@ -96,7 +94,6 @@ CIRCUIT_TEST("a line of redstone keeps the recorded powers when small limits cut
         for (const auto& [limit, expected] : {std::pair{0, Powers{}}, {1, Powers{}}, {2, Powers{}}, {14, Powers{11, 12, 0, 0}}, {-5, Powers{}}}) {
             Host w(game, top);
             std::vector<CommandBody> line;
-            for (int z = 2; z <= 14; ++z) line.push_back(place({4, 63, z}, blocks::stone()));
             for (int z = 2; z <= 14; ++z) line.push_back(place({4, 64, z}, w.part("redstone_wire")));
             line.insert(line.begin(), rules({.chain = limit}));
             w.saved_step(std::move(line));
@@ -128,6 +125,25 @@ CIRCUIT_TEST("a hardcore world stays hard and returns the dead as spectators") {
     }
 }
 
+CIRCUIT_TEST("a bucket near the spawn is judged by the block in view, not by the cell it fills") {
+    // Recorded with a radius of 4: a face at the edge, seen from either side.
+    for (auto game : games) for (const auto item : {items::water_bucket, items::lava_bucket, items::cod_bucket}) {
+        for (const bool inside : {false, true}) {
+            Host w(game, top);
+            const BlockPos wall{inside ? 4 : 5, 65, 8}, cell{inside ? 5 : 4, 65, 8};
+            const Vec3 feet{inside ? 7.5 : 2.5, 64, 8.5};
+            std::vector<CommandBody> scene{SetGameRule{"randomTickSpeed", 0}, place(wall, blocks::stone()), PlayerPresence{bob, feet},
+                                           PlayerMode{bob, 0}, SetPlayerSlot{bob, 36, {item, 1}}};
+            w.saved_step(std::move(scene));
+            PlayerUseItem use{bob, 36, {feet.x, 65.62, feet.z}, inside ? 90.f : -90.f, 0, 4.5, true, {}, true, item == items::cod_bucket};
+            use.guard = SpawnGuard{0, 8, 4};
+            const auto after = w.saved_step({use});
+            require(w.strict->block(top, cell)->is_air() == inside, "the wall in view decides");
+            require((after.players.front().slots[36].item == item) == inside, "a refusal keeps the bucket full");
+        }
+    }
+}
+
 CIRCUIT_TEST("the rules of the operator have one record and reject what no server uses") {
     TickInput tick{1, {{1, SetHostRules{{.hardcore = true, .pvp = false, .nether = false, .size = 50, .chain = -1}}, top}}};
     const auto bytes = encode_tick_input(tick);
@@ -138,6 +154,17 @@ CIRCUIT_TEST("the rules of the operator have one record and reject what no serve
     require(!encode_tick_input(tick, {}), "nor larger than the largest");
     tick.commands.front() = {1, SetHostRules{}, DimensionId::the_end};
     require(!encode_tick_input(tick, {}), "a setting of the whole world");
+    PlayerUseItem use{bob, 36, {.5, 65.62, .5}, 0, 90, 4.5, true, {}, true, true};
+    use.guard = SpawnGuard{-7, 8, 16};
+    tick.commands.front() = {1, use, top};
+    require(decode_tick_input(encode_tick_input(tick)) == tick, "a guarded use shares the tag");
+    for (auto change : {+[](PlayerUseItem& u) { u.guard->radius = 0; }, +[](PlayerUseItem& u) { u.trace_view = u.fish_bucket = false; },
+                        +[](PlayerUseItem& u) { u.fish_bucket = false; u.extra = true; }}) {
+        auto wrong = use;
+        change(wrong);
+        tick.commands.front().body = wrong;
+        require(!encode_tick_input(tick, {}), "no square, no view or worn equipment");
+    }
     require(!Host("java-1.21.8", top, player_rules).strict->dump().host_rules.hardcore, "older rule sets keep their state");
 }
 } // namespace

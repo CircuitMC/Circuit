@@ -89,6 +89,10 @@ private:
     }
 };
 
+// Tag 309 begins with the hardcore flag of the server rules, or with this
+// before an item use that the spawn protection binds.
+constexpr std::uint8_t guarded_use = 2;
+
 class Reader {
 public:
     // `components`: whether stacks carry data components (format 5 and later);
@@ -528,7 +532,7 @@ std::uint16_t tag_of(const CommandBody& body) {
     if (contracts::holds_alternative<SummonEntity>(body)) return 23;
     if (contracts::holds_alternative<PlayerUse>(body)) return 25;
     if (const auto* use = contracts::get_if<PlayerUseItem>(&body))
-        return use->extra ? 128 : use->fish_bucket ? 116 : use->trace_view ? 67 : 26;
+        return use->guard ? 309 : use->extra ? 128 : use->fish_bucket ? 116 : use->trace_view ? 67 : 26;
     if (contracts::holds_alternative<SetDifficulty>(body)) return 27;
     if (const auto* spawn = contracts::get_if<SpawnItem>(&body); spawn && (spawn->pickup_delay != 0 || spawn->age != 0)) return 22;
     if (contracts::holds_alternative<SetGameRule>(body)) return 19;
@@ -1754,6 +1758,13 @@ void encode_command(Writer& w, const Command& c) {
             if (body.place_item) w.put(body.place_item);
             if (body.cart_item != CartItem::standard) w.put(std::to_underlying(body.cart_item));
         } else if constexpr (std::is_same_v<T, PlayerUseItem>) {
+            if (body.guard) {
+                w.put(guarded_use);
+                w.put(static_cast<std::uint8_t>(body.fish_bucket));
+                w.put(body.guard->x);
+                w.put(body.guard->z);
+                w.put(body.guard->radius);
+            }
             w.player(body.player);
             w.put(body.slot);
             w.vec(body.eye);
@@ -2172,6 +2183,47 @@ bool decode_undead(Reader& r, Command& c, std::uint16_t tag, Body body) {
     }
     c.body = std::move(body);
     return valid_extension(c);
+}
+
+bool decode_item_use(Reader& r, std::uint16_t tag, Command& c) {
+    PlayerUseItem b;
+    b.trace_view = tag != 26;
+    b.fish_bucket = tag == 116;
+    if (tag == 309) {
+        std::uint8_t fish{};
+        auto& guard = b.guard.emplace();
+        if (!r.get(fish) || fish > 1 || !r.get(guard.x) || !r.get(guard.z) || !r.get(guard.radius)) return false;
+        b.fish_bucket = fish != 0;
+    }
+    b.extra = tag == 128;
+    std::uint32_t yaw{}, pitch{};
+    std::uint64_t reach{};
+    std::uint8_t survival{}, hit{};
+    if (!r.player(b.player) || !r.get(b.slot) || !r.vec(b.eye) || !r.get(yaw) || !r.get(pitch) || !r.get(reach) || !r.get(survival)
+        || !r.get(hit))
+        return false;
+    b.yaw = std::bit_cast<float>(yaw);
+    b.pitch = std::bit_cast<float>(pitch);
+    b.reach = std::bit_cast<double>(reach);
+    if (!(b.yaw >= -360.0f && b.yaw <= 360.0f) || !(b.pitch >= -90.0f && b.pitch <= 90.0f) || !(b.reach >= 0.0 && b.reach <= 64.0)
+        || survival > 1 || hit > 1)
+        return false;
+    b.survival = survival == 1;
+    if (hit == 1) {
+        BlockHit h;
+        std::uint8_t face{};
+        std::uint32_t x{}, y{}, z{};
+        if (!r.pos(h.pos) || !r.get(face) || face > 5 || !r.get(x) || !r.get(y) || !r.get(z)) return false;
+        h.face = static_cast<Direction>(face);
+        h.cursor_x = std::bit_cast<float>(x);
+        h.cursor_y = std::bit_cast<float>(y);
+        h.cursor_z = std::bit_cast<float>(z);
+        for (const float v : {h.cursor_x, h.cursor_y, h.cursor_z})
+            if (!(v >= 0.0f && v <= 1.0f)) return false;
+        b.hit = h;
+    }
+    c.body = b;
+    return valid_player_extension(c.body, c.dimension);
 }
 
 bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
@@ -2694,9 +2746,12 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
         return valid_extension(c);
     }
     case 309: {
+        // Server rules, or an item use near the spawn: the first byte tells.
         std::uint8_t hardcore{}, pvp{}, nether{};
         contracts::HostRules rules;
-        if (!r.get(hardcore) || hardcore > 1 || !r.get(pvp) || pvp > 1 || !r.get(nether) || nether > 1 || !r.get(rules.size) || !r.get(rules.chain)) return false;
+        if (!r.get(hardcore)) return false;
+        if (hardcore == guarded_use) return decode_item_use(r, tag, c);
+        if (hardcore > 1 || !r.get(pvp) || pvp > 1 || !r.get(nether) || nether > 1 || !r.get(rules.size) || !r.get(rules.chain)) return false;
         rules.hardcore = hardcore != 0;
         rules.pvp = pvp != 0;
         rules.nether = nether != 0;
@@ -2955,40 +3010,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
         c.body = b;
         return (!b.cooling && !b.restricted()) || valid_player_extension(c.body, c.dimension);
     }
-    case 26: case 67: case 116: case 128: {
-        PlayerUseItem b;
-        b.trace_view = tag != 26;
-        b.fish_bucket = tag == 116;
-        b.extra = tag == 128;
-        std::uint32_t yaw{}, pitch{};
-        std::uint64_t reach{};
-        std::uint8_t survival{}, hit{};
-        if (!r.player(b.player) || !r.get(b.slot) || !r.vec(b.eye) || !r.get(yaw) || !r.get(pitch) || !r.get(reach) || !r.get(survival)
-            || !r.get(hit))
-            return false;
-        b.yaw = std::bit_cast<float>(yaw);
-        b.pitch = std::bit_cast<float>(pitch);
-        b.reach = std::bit_cast<double>(reach);
-        if (!(b.yaw >= -360.0f && b.yaw <= 360.0f) || !(b.pitch >= -90.0f && b.pitch <= 90.0f) || !(b.reach >= 0.0 && b.reach <= 64.0)
-            || survival > 1 || hit > 1)
-            return false;
-        b.survival = survival == 1;
-        if (hit == 1) {
-            BlockHit h;
-            std::uint8_t face{};
-            std::uint32_t x{}, y{}, z{};
-            if (!r.pos(h.pos) || !r.get(face) || face > 5 || !r.get(x) || !r.get(y) || !r.get(z)) return false;
-            h.face = static_cast<Direction>(face);
-            h.cursor_x = std::bit_cast<float>(x);
-            h.cursor_y = std::bit_cast<float>(y);
-            h.cursor_z = std::bit_cast<float>(z);
-            for (const float v : {h.cursor_x, h.cursor_y, h.cursor_z})
-                if (!(v >= 0.0f && v <= 1.0f)) return false;
-            b.hit = h;
-        }
-        c.body = b;
-        return valid_player_extension(c.body, c.dimension);
-    }
+    case 26: case 67: case 116: case 128: return decode_item_use(r, tag, c);
     case 8: case 46: case 61: {
         PlayerBreak b;
         std::uint8_t survival{};
