@@ -5,7 +5,6 @@
 #include <circuit/gameplay/entity_clock.hpp>
 #include <algorithm>
 #include <cmath>
-#include <format>
 #include <fstream>
 #include <sstream>
 
@@ -354,10 +353,13 @@ CIRCUIT_TEST("a boat takes both its riders along and they have no cooldown of th
         for (auto id : {51, 52}) {
             const auto* rider = find(state, to, id);
             // Two riders sit before and behind the middle (boat_kinds); the boat looks
-            // along z. Behind it is another column, so that rider arrives in the middle.
-            const double ahead = id == 51 ? .2f : 0.;
-            require(rider->position == Vec3{hull->position.x, hull->position.y + .1875, hull->position.z + ahead} &&
-                    !rider->gateway_wait, "on the seat without a cooldown");
+            // along z. One whose seat is over a column that is not there sits in the middle.
+            const double ahead = id == 51 ? .2f : -.6f;
+            auto feet = Vec3{hull->position.x, hull->position.y + .1875, hull->position.z + ahead};
+            if (std::ranges::none_of(state.level(to).chunks, [&](const auto& c) {
+                    return c.pos == chunk_of(block_of(feet)) && c.level != ChunkLevel::unloaded;
+                })) feet.z = hull->position.z;
+            require(rider->position == feet && !rider->gateway_wait, "on the seat without a cooldown");
         }
         trial.open(state);
         trial.advance({});
