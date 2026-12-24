@@ -103,7 +103,7 @@ void sweep(Source from, DimensionId level) {
                     // A trial first warms up.
                     const int patience = from == Source::trial ? 90 : 8;
                     for (int i = 0; i < patience && !(born = seen()); ++i) state = g.step({near});
-                    for (int i = 0; i < 37 && born; ++i) state = g.step({near});
+                    for (int i = 0; i < 45 && born; ++i) state = g.step({near});
                 } catch (const std::exception& e) {
                     // The server does not admit such a command. A world that
                     // already holds the source is another matter.

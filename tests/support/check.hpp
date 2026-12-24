@@ -70,11 +70,17 @@ inline void note_fault(std::string text, std::string place) {
         faults.found.emplace_back(std::move(text), std::move(place));
 }
 
-// What the case is doing, for the faults noted from here on.
-inline void fault_subject(std::string subject) {
+// What the case is doing, for the faults noted from here on. Returns what
+// it was doing before.
+inline std::string fault_subject(std::string subject) {
     auto& faults = detail::faults();
     std::lock_guard lock(faults.mutex);
-    faults.subject = std::move(subject);
+    return std::exchange(faults.subject, std::move(subject));
+}
+inline std::string fault_subject() {
+    auto& faults = detail::faults();
+    std::lock_guard lock(faults.mutex);
+    return faults.subject;
 }
 
 // CIRCUIT_REQUIRE_JARS=1: the checks that need an official server jar must run.

@@ -55,7 +55,11 @@ public:
                std::uint64_t seed, const EngineOptions& options)
         : engine_(std::move(engine)), make_(std::move(make)), bundle_(bundle), options_(options), seed_(seed), codec_(codec) {}
     ~SavedTicks() override {
-        if (disturbed() && codec_ && ticks_ && ticks_ % disturbed() && alive_ && event_.empty()) disturb();
+        if (!(disturbed() && codec_ && ticks_ && ticks_ % disturbed() && alive_ && event_.empty())) return;
+        // The case may already be busy with its next subject.
+        const auto later = test::fault_subject(subject_);
+        disturb();
+        test::fault_subject(later);
     }
     // This engine runs the copy that `name` happens to.
     void meets(std::string name) { event_ = std::move(name); }
@@ -200,6 +204,7 @@ private:
     std::uint64_t seed_, ticks_{};
     bool codec_, alive_{true};
     std::string event_{}; // what a disturbed copy met
+    std::string subject_{test::fault_subject()};
 };
 
 EngineFactory checked(EngineFactory make, bool codec) {
