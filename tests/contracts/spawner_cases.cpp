@@ -36,8 +36,14 @@ CIRCUIT_TEST("spawner inputs are separate from raw and ordinary operator setbloc
             require(!decode_tick_input(changed), "invalid payload");
         };
         rejects(20, 62);
-        rejects(21, static_cast<unsigned>(DimensionId::the_nether));
-        rejects(21, static_cast<unsigned>(DimensionId::the_end));
+        for (const auto level : {DimensionId::the_nether, DimensionId::the_end}) {
+            auto other = tick;
+            other.commands.front().dimension = level;
+            const auto moved = encode_tick_input(other);
+            require(moved.at(21) == static_cast<std::byte>(level) && decode_tick_input(moved) == other,
+                    "a cage in any dimension");
+        }
+        rejects(21, 3);
         rejects(plain.size(), 0);
         rejects(plain.size(), 5);
         rejects(plain.size() + 1, 254);
@@ -60,7 +66,7 @@ CIRCUIT_TEST("single-species spawner work is bounded before consuming an admissi
     CommandQueue queue;
     SetBlock set{{0, 0, 0}, 1, std::nullopt, true};
     set.spawner = PassiveSpawner{AnimalSpecies::cow, 32767, 1, 32767, 16, 64, 32, 8};
-    require(set.spawner->valid() && !queue.admit(set, DimensionId::the_nether), "only in the overworld");
+    require(set.spawner->valid() && !queue.admit(set, static_cast<DimensionId>(3)), "only in a known dimension");
     set.command_placement = false;
     require(!queue.admit(set), "not a raw write");
     set.command_placement = true;
@@ -70,7 +76,8 @@ CIRCUIT_TEST("single-species spawner work is bounded before consuming an admissi
         (*invalid.spawner).*field = 0;
         require(!queue.admit(invalid) && !encode_tick_input(TickInput{1, {{1, invalid}}}, {}), "positive bounds");
     }
-    require(queue.admit(set).value() == 1, "first valid cage");
+    require(queue.admit(set).value() == 1 && queue.admit(set, DimensionId::the_nether).value() == 2 &&
+            queue.admit(set, DimensionId::the_end).value() == 3, "valid cages in each dimension");
 }
 
 constexpr unsigned last_mob = std::to_underlying(SpawnerMob::creaking);
@@ -124,7 +131,7 @@ CIRCUIT_TEST("spawner mob tag 125 preserves the old cage layout and rejects mism
         require(!decode_tick_input(bytes), "unallocated and old targets cannot use tag 125");
     }
     CommandQueue queue;
-    require(!queue.admit(set, DimensionId::the_nether), "only the overworld host is supported");
+    require(queue.admit(set, DimensionId::the_nether).has_value(), "a mob cage in the Nether");
     StoredPlacement stored{{}, {}, 1741, false, set.spawner, {{false, std::vector<ScoreKey>{{"A", "B"}}}}};
     require(!queue.admit(stored), "stored and conditional placements keep their passive-only field");
     set.spawner->species = AnimalSpecies::pig;

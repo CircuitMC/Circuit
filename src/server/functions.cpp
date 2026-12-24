@@ -1523,7 +1523,7 @@ bool enqueue_placement(std::span<const std::string_view> args, BlockPos origin, 
     if (!valid_dimension(static_cast<std::uint8_t>(level)) ||
         (level != DimensionId::overworld && (!bundle.rules || bundle.rules->id != portal_rules))) return false;
     const auto op = parse_placement(args, bundle);
-    if (!op || (op->spawner && level != DimensionId::overworld)) return false;
+    if (!op) return false;
     const auto box = op->resolve(origin, bundle.shape(level));
     return box && box->enqueue(queue, bundle.rules && has_player_rules(bundle.rules->id), level);
 }
@@ -4534,8 +4534,6 @@ struct Plan {
         } else if (const auto* placement = std::get_if<Placement>(&step.action)) {
             if (frame.uncertain & (placement->from.relative_axes() | placement->to.relative_axes()))
                 return std::unexpected("Wait for the player's accepted position.");
-            if (placement->spawner && frame.level != DimensionId::overworld)
-                return std::unexpected("Configured spawners require the overworld.");
             if (frame.capturing() && placement->spawner && placement->spawner->extended())
                 return std::unexpected("Stored placements support only passive spawners.");
             if (frame.capturing() && placement->treasure)
