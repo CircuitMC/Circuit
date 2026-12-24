@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <utility>
 
 namespace circuit::server::anvil {
 namespace {
@@ -80,6 +81,58 @@ std::string standing(const Tag& actor) {
     std::string out;
     for (const auto& n : pos->items()) out += std::format("{}{:.1f}", out.empty() ? "" : " ", n.real());
     return out;
+}
+
+void LossList::add(ImportLoss loss) {
+    const auto n = loss.count;
+    auto& kind = kinds_[loss.kind];
+    kind.count += n;
+    loss.count = 1;
+    if (last_ == loss) {
+        if (last_kept_) kept_.back().count += n;
+        else kind.unlisted += n;
+        return;
+    }
+    ++kind.places;
+    last_ = loss;
+    const bool early = kind.first.size() < first_places;
+    last_kept_ = early || more_ > 0;
+    if (!last_kept_) {
+        kind.unlisted += n;
+        ++kind.unlisted_places;
+        return;
+    }
+    if (early) kind.first.push_back(kept_.size());
+    else --more_;
+    loss.count = n;
+    kept_.push_back(std::move(loss));
+}
+
+std::string LossList::summary() const {
+    constexpr std::size_t most = 200;
+    std::string out;
+    std::size_t shown = 0;
+    for (const auto& [name, kind] : kinds_) {
+        if (shown++ == most) {
+            out += std::format("\n  and {} more kinds", kinds_.size() - most);
+            break;
+        }
+        out += std::format("\n  {} ({})", name, kind.count);
+        std::size_t places = 0;
+        for (const auto index : kind.first)
+            if (!kept_[index].place.empty()) out += "\n    " + loss_text(kept_[index]), ++places;
+        if (places && kind.places > places) out += std::format("\n    and {} more places", kind.places - places);
+    }
+    return out;
+}
+
+std::vector<ImportLoss> LossList::take() {
+    for (const auto& [name, kind] : kinds_)
+        if (kind.unlisted)
+            kept_.push_back({{}, name, std::format("in {} more places that are not listed", kind.unlisted_places), {}, kind.unlisted});
+    kinds_.clear();
+    last_.reset();
+    return std::exchange(kept_, {});
 }
 
 } // namespace circuit::server::anvil

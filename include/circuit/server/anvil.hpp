@@ -141,7 +141,8 @@ struct ImportReport {
     // minecraft:pig", ...) and count. With the reject policy a non-empty map
     // means the import failed.
     std::map<std::string, std::size_t> unsupported;
-    // The same content, one entry for each place, in reading order.
+    // The same content, one entry for each place, in reading order. Of a great
+    // many places the last are only counted, in an entry without a place.
     std::vector<ImportLoss> losses;
     std::vector<std::string> notes; // data that is ignored or regenerated
     // A supported feature-free flat generator, if found in level.dat.

@@ -1369,7 +1369,7 @@ std::expected<void, std::string> read_flat_layers(const Tag& gen, const contract
 // Different local palette orders can encode the same biome volume.
 std::expected<gameplay::ColumnBiomes, std::string> import_biomes(
     const contracts::VersionBundle& bundle, contracts::DimensionId dim, ChunkPos pos, const Tag* sections,
-    std::string_view fallback, const gameplay::BiomeField::Handle& source) {
+    std::string_view fallback, const gameplay::BiomeField::Handle& source, std::set<std::string_view>* unknown = nullptr) {
     const auto shape = bundle.shape(dim);
     const auto count = static_cast<std::size_t>(shape.sections());
     if (!sections || sections->element() != TagType::compound || sections->items().size() < count ||
@@ -1402,9 +1402,14 @@ std::expected<gameplay::ColumnBiomes, std::string> import_biomes(
         std::array<std::string_view, 64> names{};
         for (std::size_t i = 0; i < values.size(); ++i) {
             names[i] = values[i].text();
-            if (!known_biome(bundle, names[i]) || std::find(names.begin(), names.begin() + i, names[i]) != names.begin() + i)
+            const bool known = known_biome(bundle, names[i]);
+            if ((!known && !unknown) || std::find(names.begin(), names.begin() + i, names[i]) != names.begin() + i)
                 return std::unexpected("unknown or repeated biome in section palette");
+            if (!known) unknown->insert(names[i]);
         }
+        if (unknown)
+            for (auto& name : std::span(names).first(values.size()))
+                if (unknown->contains(name)) name = plains;
         auto dest = std::span(cells).subspan(static_cast<std::size_t>(index - 1) * 64, 64);
         if (values.size() == 1) {
             if (data->keys().size() != 1) return std::unexpected("unexpected singleton biome data");
@@ -1958,6 +1963,11 @@ public:
             if (!saved) return std::unexpected(saved.error());
             result_.state.command_storage = std::move(*saved);
         }
+        for (const auto& key : options_.reserved_players) players_.insert({key.hi, key.lo});
+        if (options_.players) {
+            for (const auto& key : players::identities(source)) players_.insert({key.hi, key.lo});
+            if (const auto& local = options_.players->local_player) players_.insert({local->hi, local->lo});
+        }
         // Animal construction needs the same nonzero logical ID that
         // finish_level will assign to each accepted record.
         result_.state.next_entity_id = 1;
@@ -1984,6 +1994,8 @@ public:
             if (!options_.read_dimensions && std::ranges::any_of(*loaded, [](const auto& p) {
                     return p.avatar->dimension != contracts::DimensionId::overworld;
                 })) return std::unexpected("player outside the overworld requires dimension import");
+            for (auto& player : *loaded)
+                if (auto ok = settle_carried(player); !ok) return std::unexpected(ok.error());
             report().players = loaded->size();
             result_.state.players = std::move(*loaded);
         } else if (fs::exists(source / "playerdata") || fs::exists(source / "advancements") || fs::exists(source / "stats")) {
@@ -2005,18 +2017,10 @@ public:
         }
         if (created_block_entities_ > 0) note(std::format("{} block entities were missing and were created empty", created_block_entities_));
         if (!report().unsupported.empty() && options_.unsupported == Unsupported::reject) {
-            std::string list;
-            for (const auto& [kind, count] : report().unsupported) {
-                list += std::format("\n  {} ({})", kind, count);
-                constexpr std::size_t shown = 3;
-                std::size_t places = 0;
-                for (const auto& loss : report().losses)
-                    if (loss.kind == kind && !loss.place.empty() && places++ < shown) list += "\n    " + loss_text(loss);
-                if (places > shown) list += std::format("\n    and {} more places", places - shown);
-            }
             return std::unexpected("the world contains content Circuit does not support; nothing was imported. "
-                                   "Import with the substitution policy to replace or drop it:" + list);
+                                   "Import with the substitution policy to replace or drop it:" + losses_.summary());
         }
+        report().losses = losses_.take();
         finish();
         if (options_.entity_namespace) {
             result_.state.entity_namespace = options_.entity_namespace;
@@ -2057,18 +2061,7 @@ private:
             return;
         }
         report().unsupported[kind] += n;
-        auto& losses = report().losses;
-        ImportLoss loss{place_, kind, detail, name_, n};
-        if (!losses.empty()) {
-            auto& last = losses.back();
-            loss.count = last.count;
-            if (last == loss) {
-                last.count += n;
-                return;
-            }
-            loss.count = n;
-        }
-        losses.push_back(std::move(loss));
+        losses_.add({place_, kind, detail, name_, n});
     }
     // One file beside the terrain. The official servers start without what
     // such a file holds when they cannot read it.
@@ -2847,17 +2840,31 @@ private:
             unsupported("chunk stored in the place of another", 1,
                         x && z ? std::format("saved as chunk {} {}", *x, *z) : "saved without a position");
         const auto status = text(root, "Status");
-        const bool full = status == "minecraft:full";
-        if (!known_status(status.value_or(""))) {
-            unsupported("chunk of an unknown status", 1, status.value_or("none"));
-            return {};
-        }
-        if (full && ++counted_chunks_ > options_.max_chunks) return stop(std::format("more than {} chunks", options_.max_chunks));
+        const bool full = status == "minecraft:full" || status == "full";
         const auto version = integer(root, "DataVersion");
+        if (full && ++counted_chunks_ > options_.max_chunks) return stop(std::format("more than {} chunks", options_.max_chunks));
+        // A column from before 1.18 was finished in a lower world. The official
+        // servers set its stage back, keep its blocks and complete what is below.
+        const bool raised = !full && root.find("below_zero_retrogen");
         if (version != bundle_.data_version) {
             // Chunks the game has not loaded since an upgrade keep their old version.
-            if (full) unsupported(std::format("chunk of DataVersion {}", version ? std::to_string(*version) : "none"));
+            const auto kind = std::format("chunk of DataVersion {}", version ? std::to_string(*version) : "none");
+            const auto* old = child(root, "Level", TagType::compound);
+            const auto stage = old ? text(*old, "Status") : status;
+            if (full) unsupported(kind);
+            else if (raised) unsupported(kind, 1, "finished in a lower world");
+            else if (!stage || !known_status(*stage)) unsupported(kind, 1, stage ? "stage " + *stage : "no stage");
+            else if (*stage == "full" || *stage == "minecraft:full") unsupported(kind);
             else ++proto_chunks_;
+            return {};
+        }
+        if (raised) {
+            if (external_) return std::unexpected(where + ": legacy terrain blending in a custom generator");
+            unsupported("chunk below_zero_retrogen", 1, std::format("finished in a lower world, stage {}; its blocks are left out", status.value_or("none")));
+            return {};
+        }
+        if (!known_status(status.value_or(""))) {
+            unsupported("chunk of an unknown status", 1, status.value_or("none"));
             return {};
         }
         gameplay::ColumnStructures saved;
@@ -2980,9 +2987,11 @@ private:
             if (!parsed && !external_) {
                 // The official servers read a biome they do not know as plains.
                 const auto why = parsed.error();
-                const auto mended = known_biomes(sections);
-                parsed = import_biomes(bundle_, dimension_, c.pos, &mended, fallback, field);
-                unsupported("biomes of a chunk", 1, why + (parsed ? "; plains there" : "; the biomes of the generator there"));
+                std::set<std::string_view> unknown;
+                parsed = import_biomes(bundle_, dimension_, c.pos, sections, fallback, field, &unknown);
+                if (parsed)
+                    for (const auto name : unknown) unsupported("biomes of a chunk", 1, std::format("{}; plains there", name));
+                else unsupported("biomes of a chunk", 1, why + "; the biomes of the generator there");
                 if (!parsed) parsed = gameplay::ColumnBiomes{};
             }
             if (!parsed) return std::unexpected(where + ": " + parsed.error());
@@ -3028,41 +3037,6 @@ private:
                                             "carvers", "features", "initialize_light", "light", "spawn", "full"};
         return std::ranges::find(stages, name) != std::end(stages);
     }
-    // The sections with plains for each biome the release does not have.
-    Tag known_biomes(const Tag* sections) const {
-        auto out = Tag::list(sections ? sections->element() : TagType::end);
-        for (const auto& section : sections ? sections->items() : std::vector<Tag>{}) {
-            auto copy = section;
-            const auto* data = child(section, "biomes", TagType::compound);
-            const auto* palette = data ? child(*data, "palette", TagType::list) : nullptr;
-            if (palette && palette->element() == TagType::string) {
-                auto cells = *data;
-                auto names = Tag::list(TagType::string);
-                bool all = true;
-                for (const auto& name : palette->items()) all = all && known_biome(bundle_, name.text());
-                // A palette names each biome once. Read the cells of the whole
-                // section as plains when plains would stand there twice.
-                std::size_t strange = 0;
-                for (const auto& name : palette->items()) {
-                    const bool known = known_biome(bundle_, name.text());
-                    strange += !known || name.text() == plains;
-                    names.push(known ? name : Tag::string(std::string(plains)));
-                }
-                if (strange > 1) {
-                    names = Tag::list(TagType::string);
-                    names.push(Tag::string(std::string(plains)));
-                    cells = Tag::compound();
-                }
-                if (!all) {
-                    cells.set("palette", std::move(names));
-                    copy.set("biomes", std::move(cells));
-                }
-            }
-            out.push(std::move(copy));
-        }
-        return out;
-    }
-
     std::expected<void, std::string> read_section(ChunkPos chunk, const Tag& s, const std::string& where) {
         const auto* states = child(s, "block_states", TagType::compound);
         if (!states) return {}; // light-only sections above and below the world
@@ -3764,14 +3738,56 @@ private:
         return {};
     }
 
+    // An entity record, and the one that carries it.
+    struct Record {
+        const Tag* tag{};
+        std::optional<entity::Uuid> carrier{};
+    };
+    // Who holds an identity. A level has it once; a player's shoulder has none.
+    struct Origin {
+        std::string place;
+        std::optional<contracts::DimensionId> level{};
+    };
+    std::expected<entity::Uuid, std::string> new_identity(const std::string& origin) {
+        const auto fresh = entity::birth_identity(*options_.entity_namespace, contracts::EntityId{++renamed_}, [&](entity::Uuid key) {
+            return origins_.contains(key) || players_.contains(key);
+        });
+        if (!fresh) return std::unexpected(fresh.error());
+        origins_.emplace(fresh->uuid, Origin{origin, dimension_});
+        return fresh->uuid;
+    }
+    // What a player carries stays with them, and has to differ from the rest.
+    std::expected<void, std::string> settle_carried(gameplay::PlayerInventory& player) {
+        const auto owner = "player " + contracts::uuid_text(player.player.hi, player.player.lo);
+        const At at(*this, owner);
+        const auto settle = [&](entity::Uuid& uuid, const char* what) -> std::expected<void, std::string> {
+            if (uuid != entity::Uuid{} && !players_.contains(uuid) &&
+                origins_.emplace(uuid, Origin{owner, std::nullopt}).second) return {};
+            const auto fresh = new_identity(owner);
+            if (!fresh) return std::unexpected(fresh.error());
+            uuid = *fresh;
+            unsupported("entity identity", 1, std::format("{} with a UUID in use; a new one was given", what));
+            return {};
+        };
+        for (auto& bird : player.shoulders)
+            if (auto ok = settle(bird.uuid, "a parrot on a shoulder"); !ok) return ok;
+        for (auto& pearl : player.pearls)
+            if (auto ok = settle(pearl.uuid, "a thrown pearl"); !ok) return ok;
+        return {};
+    }
+
+    // The records of the Overworld wait in the same lists for finish_level.
     // A refused vehicle leaves nothing behind for the next player.
     std::expected<void, std::string> read_vehicle(gameplay::PlayerInventory& player, const Tag& root) {
-        const auto before = origins_;
+        auto bodies = std::exchange(entities_, {});
+        auto links = std::exchange(passenger_links_, {});
+        claimed_.emplace();
         auto ok = read_root_boat(player, root);
-        if (ok) return ok;
-        origins_ = before;
-        entities_.clear();
-        passenger_links_.clear();
+        entities_ = std::move(bodies);
+        passenger_links_ = std::move(links);
+        if (!ok)
+            for (const auto& uuid : *claimed_) origins_.erase(uuid);
+        claimed_.reset();
         return ok;
     }
 
@@ -3849,10 +3865,11 @@ private:
         // Passenger NBT is nested under the hull. Read it through the
         // same strict actor codecs and resolve seats only after filtering.
         std::deque<Tag> changed; // records read with a correction
-        std::vector<const Tag*> entries;
-        for (const auto& raw : list->items()) entries.push_back(&raw);
+        std::vector<Record> entries;
+        for (const auto& raw : list->items()) entries.push_back({&raw});
         for (std::size_t i = 0; i < entries.size(); ++i) {
-            const auto* raw = entries[i];
+            const auto* raw = entries[i].tag;
+            const auto carrier = entries[i].carrier;
             const auto id = text(*raw, "id").value_or("without an id");
             const auto name = subject(*raw);
             const At at(*this, in_level("at " + standing(*raw)), id + (name.empty() ? "" : " " + name));
@@ -3866,17 +3883,29 @@ private:
                 // filtering content or assigning fresh logical ids.
                 const auto origin = std::format("chunk ({},{}) entry {}", c.pos.x, c.pos.z, i);
                 std::string why;
+                bool second = false;
                 if (!uuid) why = origin + ": missing or malformed UUID";
                 else if (*uuid == entity::Uuid{}) why = origin + ": zero UUID";
-                else if (const auto [it, inserted] = origins_.emplace(*uuid, origin); !inserted)
-                    why = std::format("duplicate UUID in {} and {}", it->second, origin);
+                else if (players_.contains(*uuid)) why = origin + ": the UUID of a player";
+                else if (const auto [it, inserted] = origins_.emplace(*uuid, Origin{origin, dimension_}); !inserted) {
+                    why = std::format("duplicate UUID in {} and {}", it->second.place, origin);
+                    second = it->second.level == dimension_;
+                } else if (claimed_) claimed_->push_back(*uuid);
+                if (!why.empty() && attachment) return std::unexpected(why);
+                if (second) {
+                    // The official servers add one entity of a UUID to a level.
+                    // Those that it carries come without it.
+                    unsupported("entity identity", 1, why + "; the second is left out");
+                    if (const auto* riders = child(*raw, "Passengers", TagType::list); riders && !riders->items().empty()) {
+                        for (const auto& rider : riders->items()) entries.push_back({&rider});
+                        unsupported("entity passengers", riders->items().size(), "set down beside " + id);
+                    }
+                    continue;
+                }
                 if (!why.empty()) {
-                    if (attachment) return std::unexpected(why);
-                    const auto fresh = entity::birth_identity(*options_.entity_namespace, contracts::EntityId{++renamed_},
-                                                              [&](entity::Uuid key) { return origins_.contains(key); });
+                    const auto fresh = new_identity(origin);
                     if (!fresh) return stop(fresh.error());
-                    uuid = fresh->uuid;
-                    origins_.emplace(*uuid, origin);
+                    uuid = *fresh;
                     changed.push_back(*raw);
                     const auto word = [](std::uint64_t v) { return static_cast<std::int32_t>(static_cast<std::uint32_t>(v)); };
                     changed.back().set("UUID", Tag::int_array({word(uuid->high >> 32), word(uuid->high), word(uuid->low >> 32), word(uuid->low)}));
@@ -3884,7 +3913,10 @@ private:
                     unsupported("entity identity", 1, why + "; a new one was given");
                 }
             }
+            const auto body = entities_.size();
             if (auto ok = keep_entity(c, *raw, uuid, attachment, absent, entries, changed); !ok) return ok;
+            // Linked by the identity that the rider has here.
+            if (carrier && entities_.size() > body) passenger_links_.emplace_back(*carrier, entities_[body].uuid);
         }
         return {};
     }
@@ -3909,17 +3941,16 @@ private:
     // Read one actor. When its codec refuses the record, read it again without
     // what is known to be in the way, and name that.
     std::expected<void, std::string> keep_entity(const StoredChunk& c, const Tag& source, std::optional<entity::Uuid> uuid,
-                                                 bool attachment, bool absent, std::vector<const Tag*>& entries,
+                                                 bool attachment, bool absent, std::vector<Record>& entries,
                                                  std::deque<Tag>& changed) {
         const auto attempt = [&](const Tag& record, std::vector<ImportLoss>& found, std::string& why) {
-            const auto bodies = entities_.size(), links = passenger_links_.size(), waiting = entries.size();
+            const auto bodies = entities_.size(), waiting = entries.size();
             auto* outer = std::exchange(trial_, &found);
             auto ok = read_entity(c, record, uuid, attachment, absent, entries);
             trial_ = outer;
             if (ok && entities_.size() > bodies) return true;
             if (!ok) why = ok.error();
             entities_.erase(entities_.begin() + static_cast<std::ptrdiff_t>(bodies), entities_.end());
-            passenger_links_.resize(links);
             entries.resize(waiting);
             if (uuid) raiding_witches_.erase(*uuid);
             return false;
@@ -3962,7 +3993,7 @@ private:
         // Passengers without a seat here stand where they were saved.
         const auto unseat = [&] {
             if (!carries) return;
-            for (const auto& rider : riders->items()) entries.push_back(&rider);
+            for (const auto& rider : riders->items()) entries.push_back({&rider});
             unsupported("entity passengers", riders->items().size(), "set down beside " + (id.empty() ? "the carrier" : id));
         };
         if (kept) {
@@ -4005,9 +4036,12 @@ private:
             }
             record = *clean;
         }
+        // Each try copies and reads the whole record. A mob of the releases
+        // has fewer than 80 fields.
+        constexpr std::size_t most_fields = 128;
         const bool living = livestock::kind(id) || fish::kind(id) || hostile_living::kind(id) || village::kind(id) ||
                             undead::kind(id) || equipped::kind(id);
-        if (living && imported_.contains(c.pos))
+        if (living && imported_.contains(c.pos) && record.keys().size() <= most_fields)
             for (const auto& field : record.keys()) {
                 // Whose it is and what it carries are not details to drop.
                 if (field == "id" || field == "UUID" || field == "Pos" || field == "Owner") continue;
@@ -4031,7 +4065,7 @@ private:
     }
 
     std::expected<void, std::string> read_entity(const StoredChunk& c, const Tag& raw, std::optional<entity::Uuid> uuid,
-                                                 bool attachment, bool absent, std::vector<const Tag*>& entries) {
+                                                 bool attachment, bool absent, std::vector<Record>& entries) {
         {
             gameplay::Entity out;
             if (options_.entity_namespace) out.uuid = *uuid;
@@ -4134,7 +4168,8 @@ private:
             const auto equipped_type = equipped::kind(id);
             if (const auto species = equipped_type ? equipped_type : resident ? resident : corpse ? corpse : monster ? monster :
                                      aquatic ? aquatic : livestock::kind(id)) {
-                std::string_view cause = "name, namespace or unloaded terrain";
+                std::string_view cause = !attachment && !imported_.contains(c.pos) ? "its chunk is not in the imported world" :
+                                                                                     "name or namespace";
                 // Account for the entire unsupported actor exactly once.
                 // Filtering an earlier record must not skip the next ID.
                 if (options_.entity_namespace && (attachment || imported_.contains(c.pos))) {
@@ -4223,10 +4258,7 @@ private:
                             unsupported("unsupported leash on " + id);
                             return {};
                         }
-                        if (passenger) {
-                            passenger_links_.emplace_back(out.uuid, *rider_uuid);
-                            entries.push_back(passenger);
-                        }
+                        if (passenger) entries.push_back({passenger, out.uuid});
                         animal->gateway_wait = out.gateway_wait;
                         animal->last_tick = time_;
                         entities_.push_back(std::move(*animal));
@@ -4474,8 +4506,7 @@ private:
                         (!livestock::kind(type) && !hostile_living::kind(type) && !village::kind(type) &&
                          !undead::kind(type) && !equipped::kind(type)))
                         return std::unexpected("unsupported boat passenger");
-                    passenger_links_.emplace_back(out.uuid, *identity);
-                    entries.push_back(&passenger);
+                    entries.push_back({&passenger, out.uuid});
                 }
             }
             out.on_ground = integer(e, "OnGround").value_or(0) != 0;
@@ -4710,12 +4741,18 @@ private:
     std::vector<gameplay::Entity> entities_;
     std::vector<std::pair<entity::Uuid, entity::Uuid>> passenger_links_;
     std::map<entity::Uuid, std::pair<std::int32_t, std::int32_t>> raiding_witches_;
-    std::map<entity::Uuid, std::string> origins_;
+    std::map<entity::Uuid, Origin> origins_;
+    std::set<entity::Uuid> players_; // known before the first entity is read
+    std::optional<std::vector<entity::Uuid>> claimed_; // by the vehicle being read
     std::set<std::tuple<int, BlockPos, BlockType, std::uint32_t>> tick_keys_;
     std::uint64_t next_suborder_{};
     std::size_t counted_chunks_{}, proto_chunks_{}, approximated_{}, created_block_entities_{};
     std::size_t stored_proto_{}, pending_room_{gameplay::PendingStructureColumn::max_total};
     std::string place_, name_; // see At
+    // A refusal shows the first places only. The list of an import that goes
+    // on takes some 60 MB at most.
+    static constexpr std::size_t listed_places = 200'000;
+    LossList losses_{options_.unsupported == Unsupported::reject ? 0 : listed_places};
     std::vector<ImportLoss>* trial_{}; // where a reading that may be repeated reports
     std::uint64_t renamed_{};
     bool stopped_{};
@@ -5101,7 +5138,8 @@ private:
                     return std::unexpected("Anvil cannot preserve player arrow state");
                 continue;
             }
-            if (!entity.projectile_tags().values().empty())
+            // Plain tags of items, vehicles and the like are written with the entity.
+            if (gameplay::has_separate_tag_slot(entity.kind) && !entity.projectile_tags().values().empty())
                 return std::unexpected("Anvil cannot preserve tags on a legacy projectile");
             if (entity.kind == gameplay::EntityKind::boat && (entity.boat().extended() || entity.vehicle_ride().read().active())) {
                 if (!world_.entity_namespace || !entity.supports_cart(bundle_) || !entity.has_active_kind(contracts::portal_rules) ||

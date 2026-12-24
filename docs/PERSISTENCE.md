@@ -1073,25 +1073,29 @@ Import reads the source world and never writes to it. It creates a new world dir
 
 The selected game version determines the block palette, item table, component codec and DataVersion throughout the conversion. Java Edition 1.21.4 uses 4189 and 1.21.8 uses 4440. Both read and write the overworld. The level must match the selected version. With the default policy, chunks and saved data from a different release fail import too.
 
-**What an import cannot keep.** With `--substitute-unsupported` a record that cannot be read costs itself and nothing beside it. The report names each one with its dimension and position, its custom name and its owner where the record has them, and the reason. `ImportReport::losses` holds the list, and the server writes it to `import-losses.txt` in the new world directory. The default policy imports nothing and shows the same places in its message. Where the official servers read past such damage, Circuit does the same:
+**What an import cannot keep.** With `--substitute-unsupported` a record that cannot be read costs itself and nothing beside it. The report names each one with its dimension and position, its custom name and its owner where the record has them, and the reason. `ImportReport::losses` holds the list, and the server writes it to `import-losses.txt` in the new world directory. The default policy imports nothing. Its message counts every kind and shows the first three places of each. The written list holds up to 200,000 places besides those; a kind with more ends with a line that counts the rest. Where the official servers read past such damage, Circuit does the same:
 
 | Damage | Result |
 | --- | --- |
 | `level.dat` cannot be read | `level.dat_old` is read |
-| A player file cannot be read | Its `.dat_old` file is read; without one the player is left out |
-| Advancements or statistics of a player cannot be read | The player is kept without them |
+| A player file cannot be read, or only its `.dat_old` file is there | The `.dat_old` file is read; without one the player is left out |
+| An advancement or criterion of a player is unknown or malformed | The player keeps the others |
+| The advancement or statistics file of a player cannot be read | The player is kept without it |
 | A chunk record is cut off, compressed in an unknown way or not valid NBT | The chunk is left out, and is generated again |
 | A chunk stored in the place of another | It is read at that place |
-| An unknown biome | Plains |
+| A chunk of another release, or one finished in the lower world before 1.18 and not yet completed (`below_zero_retrogen`) | The chunk is left out, and is generated again |
+| An unknown biome | Plains in its cells; the other biomes of the section are kept |
 | An unknown property or property value of a known block | The default value; the other properties are kept |
 | An unknown item component, or an item count outside 1 to 99 | The item without the component, or one item |
-| An entity without a UUID, or with the UUID of another entity | A new UUID, the same in every import into the same namespace |
+| A second entity with the same UUID in one dimension | It is left out. Those that it carries stand at their places |
+| An entity without a UUID, with the UUID of a player, or with one used in another dimension | A new UUID, the same in every import into the same namespace |
+| A parrot on a shoulder or a saved pearl with a UUID in use | A new UUID |
 | Passengers without a seat in Circuit | They stand beside the carrier |
 | A block entity that cannot be read | An empty one of its kind |
 | A file under `data` that cannot be read | The world starts without its contents |
 | Styles and actions in scoreboard and boss bar texts | The plain text |
 
-A mob whose record holds one unknown field is kept without that field. World border settings, `hardcore` and `DifficultyLocked` in `level.dat` are named, and are not applied. A data pack that the world selects is a remark in the output: select it in the server configuration too. A source that a running game still holds, size limits, an unreadable `level.dat` without a usable `level.dat_old`, a level from another release and a generator that needs an explicit selection still stop every import.
+A mob whose record holds one unknown field is kept without that field, unless the record has more than 128 fields. Mobs over a chunk that cannot be read are left out, and named: Circuit cannot hold them until their chunk is generated, as the official servers do. World border settings, `hardcore` and `DifficultyLocked` in `level.dat` are named, and are not applied. A data pack that the world selects is a remark in the output: select it in the server configuration too. A source that a running game still holds, size limits, an unreadable `level.dat` without a usable `level.dat_old`, a level from another release and a generator that needs an explicit selection still stop every import.
 
 **Other dimensions.** Import checks the Nether (`DIM-1`) and the End (`DIM1`) separately. Any nonempty region file in `region`, `entities` or `poi` counts as evidence of that dimension, even in the absence of terrain. The check uses the file name and size and does not decode the contents. A saved forced chunk also counts. Default import refuses these dimensions. Explicit substitution omits them and reports each affected dimension once. Missing directories and zero-byte region files alone have no effect. Failure to inspect a directory or a matching region file stops either import policy.
 

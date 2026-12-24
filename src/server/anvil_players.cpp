@@ -19,7 +19,7 @@ using Inventory = gameplay::PlayerInventory;
 using Files = std::map<std::string, fs::path>;
 
 std::expected<Files, std::string> names(const fs::path& directory, std::string_view expected, std::size_t max, const Lost& lost) {
-    Files paths;
+    Files paths, before;
     const auto status = fs::symlink_status(directory);
     if (!fs::exists(status)) return paths;
     if (!fs::is_directory(status)) return std::unexpected("expected real directory " + directory.string());
@@ -34,15 +34,23 @@ std::expected<Files, std::string> names(const fs::path& directory, std::string_v
             if (auto ok = strange("unexpected link or non-file"); !ok) return std::unexpected(ok.error());
             continue;
         }
-        if (expected == ".dat" && path.extension() == ".dat_old") continue;
-        if (path.extension() != expected || path.stem().string().size() != 36) {
+        const bool old = expected == ".dat" && path.extension() == ".dat_old";
+        if ((!old && path.extension() != expected) || path.stem().string().size() != 36) {
             if (auto ok = strange("unrecognized player file"); !ok) return std::unexpected(ok.error());
+            continue;
+        }
+        if (old) {
+            before.emplace(path.stem().string(), path);
             continue;
         }
         if (paths.size() >= max) return std::unexpected("player file count limit exceeded");
         if (!paths.emplace(path.stem().string(), path).second)
             return std::unexpected("duplicate player file " + path.string());
     }
+    // The official servers move an unreadable file aside. Until the player is
+    // saved again, the copy of the save before is all there is.
+    paths.merge(before);
+    if (paths.size() > max) return std::unexpected("player file count limit exceeded");
     return paths;
 }
 
@@ -54,6 +62,7 @@ std::expected<Inventory, std::string> one(std::string_view id, std::span<const s
                                          std::optional<std::string_view> progress, const contracts::VersionBundle& bundle,
                                          const PlayerFiles& options, const Items& items, bool embedded, const ReadRoot& read_root, gameplay::RaidState* raids,
                                          const Lost& lost) {
+    const auto place = "player " + std::string(id);
     protocol::Reader reader(bytes);
     std::string root_name;
     auto tag = protocol::nbt::read_named(reader, root_name,
@@ -85,21 +94,44 @@ std::expected<Inventory, std::string> one(std::string_view id, std::span<const s
             gameplay::living::amplifier(player->avatar->living, 34))
             raids->marks.push_back({player->player, pos, player->avatar->dimension});
     }
-    if (vehicle) {
-        if (auto ok = read_root(*player, *vehicle); !ok) {
-            if (!lost) return std::unexpected(ok.error());
-            lost("player " + std::string(id), "vehicle of a player", ok.error());
-            player->saved_boat.clear();
-        }
-    }
     if (perched && !read_shoulders(*player, *tag, bundle, items))
         return std::unexpected("invalid or unsupported shoulder data");
     if (auto ok = read_inventory(*player, *tag, bundle, items); !ok) return std::unexpected(ok.error());
-    if (auto ok = read_progress(*player, tag->find("recipeBook"), progress, bundle, options); !ok)
+    const auto omitted = [&](const std::string& advancement, const std::string& why) {
+        lost(place, "advancements of a player", (advancement.empty() ? "" : advancement + ": ") + why);
+    };
+    if (auto ok = read_progress(*player, tag->find("recipeBook"), progress, bundle, options, lost ? Omitted{omitted} : Omitted{}); !ok)
         return std::unexpected(ok.error());
+    // Last: the vehicle claims identities in the world, and nothing after it
+    // can refuse the player.
+    if (vehicle) {
+        if (auto ok = read_root(*player, *vehicle); !ok) {
+            if (!lost) return std::unexpected(ok.error());
+            lost(place, "vehicle of a player", ok.error());
+            player->saved_boat.clear();
+        }
+    }
     return player;
 }
 } // namespace
+
+std::vector<contracts::PlayerKey> identities(const fs::path& world) {
+    std::vector<contracts::PlayerKey> keys;
+    std::error_code ec;
+    for (fs::directory_iterator it(world / "playerdata", ec), end; !ec && it != end; it.increment(ec)) {
+        const auto stem = it->path().stem().string();
+        contracts::PlayerKey key;
+        std::size_t digits = 0;
+        for (const char c : stem) {
+            const auto digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+            if (digit < 0 || digits == 32) continue;
+            auto& half = digits++ < 16 ? key.hi : key.lo;
+            half = half << 4 | static_cast<unsigned>(digit);
+        }
+        if (name(key) == stem) keys.push_back(key);
+    }
+    return keys;
+}
 
 std::expected<std::vector<Inventory>, std::string>
 load(const fs::path& world, const contracts::VersionBundle& bundle, const PlayerFiles& options,
@@ -195,13 +227,6 @@ load(const fs::path& world, const contracts::VersionBundle& bundle, const Player
         const auto marks = raids ? raids->marks.size() : 0;
         auto decoded = one(id, *bytes, progress, bundle, options, items, path.empty(), read_root, raids, lost);
         if (!decoded && raids) raids->marks.resize(marks);
-        if (!decoded && lost && progress) {
-            // Not the whole player for its advancements.
-            auto plain = one(id, *bytes, {}, bundle, options, items, path.empty(), read_root, raids, lost);
-            if (plain) lost("player " + id, "advancements of a player", decoded.error());
-            else if (raids) raids->marks.resize(marks);
-            if (plain) decoded = std::move(plain);
-        }
         if (!decoded) return std::unexpected("player " + id + ": " + decoded.error());
         auto counts = beside(*stats, "statistics");
         if (!counts) return std::unexpected(counts.error());
@@ -214,13 +239,18 @@ load(const fs::path& world, const contracts::VersionBundle& bundle, const Player
         return decoded;
     };
     for (const auto& [id, path] : *data) {
+        const bool alone = path.extension() == ".dat_old";
         auto player = read_one(id, path);
+        if (player && alone) {
+            if (!lost) return std::unexpected("only the older file of player " + id);
+            lost("player " + id, "newest save of a player", "no such file; the save before it was read");
+        }
         if (!player && lost && !over) {
             // The official servers turn to the copy of the save before.
             const auto why = player.error();
             auto old = path;
             old.replace_extension(".dat_old");
-            if (!path.empty() && fs::is_regular_file(fs::symlink_status(old))) player = read_one(id, old);
+            if (!path.empty() && !alone && fs::is_regular_file(fs::symlink_status(old))) player = read_one(id, old);
             if (!player && over) return std::unexpected(player.error());
             lost("player " + id, player ? "newest save of a player" : "player", player ? why + "; the save before it was read" : why);
             if (!player) continue;
