@@ -293,6 +293,15 @@ public:
     }
     // Predict starts without loading columns or consuming references.
     [[nodiscard]] virtual std::expected<std::vector<std::string>, std::string> predict(ChunkPos) const = 0;
+    // The member of one set that starts here, if it is a wanted one. A search
+    // asks this at every site, so a source answers without the other sets.
+    using Wanted = std::function<bool(std::string_view)>;
+    [[nodiscard]] virtual std::expected<std::optional<std::string>, std::string> predict_member(
+        ChunkPos pos, std::size_t set, const Wanted& wanted) const;
+
+    // Sites without a saved column that one map may ask for. Nothing is
+    // found beyond them, as beyond the furthest region.
+    static constexpr std::size_t map_sites = 1u << 14;
 };
 
 using StructurePrograms = std::array<StructureProgram::Handle, contracts::dimension_count>;

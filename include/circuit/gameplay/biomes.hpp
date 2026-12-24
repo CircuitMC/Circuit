@@ -3,6 +3,7 @@
 #include <circuit/contracts/ids.hpp>
 #include <circuit/contracts/version.hpp>
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <expected>
 #include <functional>
@@ -28,18 +29,23 @@ public:
     using Sample = std::function<Cells(contracts::ChunkPos)>;
     // A point query may decline when a tied cell needs column history.
     using Point = std::function<std::optional<std::uint8_t>(contracts::BlockPos)>;
+    // A bound on the biomes at any height of one column of cells. It may name
+    // too many and declines when the source cannot tell without the cells.
+    using Slots = std::bitset<256>;
+    using Tower = std::function<std::optional<Slots>(int x, int z)>;
     using Handle = std::shared_ptr<const BiomeField>;
 
     // The caller resolves every name against the selected release.
     [[nodiscard]] static std::expected<Handle, std::string> create(
         const contracts::VersionBundle& bundle, std::uint64_t seed, std::span<const std::string> names, Sample sample,
-        ClimateTies ties = ClimateTies::declaration, Point point = {});
+        ClimateTies ties = ClimateTies::declaration, Point point = {}, Tower tower = {});
     [[nodiscard]] bool matches(const contracts::VersionBundle& bundle, std::uint64_t seed) const noexcept;
     [[nodiscard]] std::span<const std::string> palette() const noexcept { return names_; }
     [[nodiscard]] std::string_view release() const noexcept { return version_; }
     [[nodiscard]] ClimateTies climate_ties() const noexcept { return ties_; }
     [[nodiscard]] Cells column(contracts::ChunkPos pos) const;
     [[nodiscard]] std::uint8_t cell(contracts::ChunkPos pos, std::size_t index) const;
+    [[nodiscard]] std::optional<Slots> tower(int x, int z) const { return tower_ ? tower_(x, z) : std::nullopt; }
     // A missing dimension keeps its own vanilla fallback. Do not use the
     // primary field at the same coordinates in a different dimension.
     [[nodiscard]] static Handle select(const Handle& root, contracts::DimensionId level) noexcept {
@@ -58,6 +64,7 @@ private:
     std::vector<std::string> names_;
     Sample sample_;
     Point point_;
+    Tower tower_;
     ClimateTies ties_{};
 };
 
