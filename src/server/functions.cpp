@@ -3182,6 +3182,9 @@ struct Plan {
             return mob_origin(frame, ref.dimension, leash->holder);
         }
         if (relation == Relation::target) {
+            const auto creature = e.undead_family() ? e.undead().activity.victim :
+                                  e.kind == endermite ? e.endermite().activity.victim : entity::Uuid{};
+            if (creature != entity::Uuid{}) return mob_origin(frame, ref.dimension, creature);
             if (e.undead_family()) player = e.undead().activity.target;
             else if (e.has_ground_body()) {
                 if (e.uses_mob_payload() && e.mob().victim != entity::Uuid{})

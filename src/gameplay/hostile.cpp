@@ -127,6 +127,7 @@ void alert_piglins(RuleContext& ctx, const Entity& source, double follow) {
         auto& ally = *ctx.entity(id);
         begin_anger(ally, player);
         ally.zombie().activity.target = player;
+        ally.zombie().activity.victim = {};
     }
 }
 
@@ -188,12 +189,11 @@ std::optional<Aim> aim_at(RuleContext& ctx, const Entity& actor, Vec3 target, do
 
 // A held spear starts a ranged attack even at point-blank distance.
 // The projectile carries a copy of the hand, including its durability.
-void throw_trident(RuleContext& ctx, Entity& actor, const Presence& target) {
+void throw_trident(RuleContext& ctx, Entity& actor, Vec3 target, double height) {
     const auto& z = actor.drowned();
     auto random = own_random(actor);
     LevelRandom flight(random.next_long());
-    const auto aim = aim_at(ctx, actor, target.position,
-                            player::body({}, ctx.player_pose(target.player)).max_y, z.eyes(), flight);
+    const auto aim = aim_at(ctx, actor, target, height, z.eyes(), flight);
     if (!aim) return;
     const auto feet = actor.position;
     Entity spear(EntityKind::trident);
@@ -259,8 +259,7 @@ void shoot(RuleContext& ctx, Entity& actor, Vec3 target, double height, const It
     if (!silent) projectile_sound(ctx, illusion ? TraceKind::illusioner_shoot : TraceKind::skeleton_shoot, id, feet, pitch);
 }
 
-bool strafe(RuleContext& ctx, Entity& e, Vec3& speed, const Presence& target) {
-    const auto delta = target.position;
+bool strafe(RuleContext& ctx, Entity& e, Vec3& speed, Vec3 delta) {
     const double dx = delta.x - e.position.x, dz = delta.z - e.position.z;
     const auto distance = std::hypot(dx, dz);
     if (distance < 1.e-4 || std::hypot(distance, delta.y - e.position.y) > 15.) return false;
@@ -325,6 +324,14 @@ bool spider_leap(Entity& e, Vec3 goal, Vec3& speed) {
     return true;
 }
 
+// Whether a ranged undead stays where it can aim, and moves it sideways.
+bool keep_distance(RuleContext& ctx, Entity& e, Vec3& speed, Vec3 target) {
+    if (e.skeleton_family()) return e.skeleton().sight_ticks == 20 && strafe(ctx, e, speed, target);
+    const auto p = e.position;
+    return e.kind == EntityKind::drowned && e.drowned().sight_ticks == 5 &&
+           std::hypot(target.x - p.x, target.y - p.y, target.z - p.z) <= 10.;
+}
+
 void pursue_player(RuleContext& ctx, Entity& e, Vec3& speed, HostileProfile profile, bool wet) {
     const auto m = controls(e);
     auto& a = m.activity;
@@ -336,7 +343,7 @@ void pursue_player(RuleContext& ctx, Entity& e, Vec3& speed, HostileProfile prof
         return;
     }
     if (!wet && e.spider_family() && spider_leap(e, target->position, speed)) return;
-    if (e.skeleton_family() && e.skeleton().sight_ticks == 20 && strafe(ctx, e, speed, *target)) {
+    if (e.skeleton_family() && e.skeleton().sight_ticks == 20 && strafe(ctx, e, speed, target->position)) {
         a.waypoint = 0;
         return;
     }
@@ -399,6 +406,61 @@ bool keep_animal(RuleContext& ctx, Entity& e, HostileProfile profile) {
     return keep_hostile(ctx, e, e.hostile_mob().activity, profile, nearest);
 }
 
+void face(Entity& e, Vec3 eyes, Vec3 at) {
+    const auto m = controls(e);
+    const double dx = at.x - eyes.x, dz = at.z - eyes.z;
+    m.head_yaw = arrow_angle(dx, dz) - 90.f;
+    m.pitch = std::clamp(-arrow_angle(std::hypot(dx, dz), at.y - eyes.y), -30.f, 30.f);
+}
+
+bool aim_weapon(RuleContext& ctx, Entity& e, Vec3 at, double height) {
+    if (e.skeleton_family()) {
+        auto& s = e.skeleton();
+        const auto& hands = s.loadout.get().equipment;
+        const auto& bow = hands[0].item == items::bow ? hands[0] : hands[1];
+        if (bow.item != items::bow) return false;
+        if (s.sight_ticks < 20) ++s.sight_ticks;
+        if (s.shot_delay && --s.shot_delay) return true;
+        if (s.draw < 20) ++s.draw;
+        else {
+            s.draw = 0;
+            const bool hard = ctx.difficulty() == 3;
+            s.shot_delay = e.kind == EntityKind::bogged ? (hard ? 50 : 70) : (hard ? 20 : 40);
+            shoot(ctx, e, at, height, bow);
+        }
+        return true;
+    }
+    if (e.kind != EntityKind::drowned || e.drowned().loadout.get().equipment[0].item != items::trident) return false;
+    auto& z = e.drowned();
+    if (z.sight_ticks < 5) ++z.sight_ticks;
+    if (!z.throw_delay) z.throw_delay = 40;
+    else if (!--z.throw_delay) {
+        z.throw_delay = 40;
+        throw_trident(ctx, e, at, height);
+    }
+    return true;
+}
+
+void lose_aim(Entity& e) {
+    if (e.skeleton_family()) {
+        auto& s = e.skeleton();
+        s.sight_ticks = 0;
+        if (s.shot_delay) --s.shot_delay;
+        if (s.draw && s.draw < 20) ++s.draw;
+    } else if (e.kind == EntityKind::drowned) {
+        auto& z = e.drowned();
+        z.sight_ticks = 0;
+        if (z.throw_delay) --z.throw_delay;
+    }
+}
+
+void lower_weapon(Entity& e) {
+    if (e.skeleton_family()) {
+        auto& s = e.skeleton();
+        s.draw = s.shot_delay = s.sight_ticks = 0;
+    } else if (e.kind == EntityKind::drowned) e.drowned().throw_delay = e.drowned().sight_ticks = 0;
+}
+
 bool sense_hostile(RuleContext& ctx, Entity& e, HostileProfile profile) {
     if (e.kind == EntityKind::iron_golem) village::protect(ctx, e);
     const auto m = controls(e);
@@ -435,7 +497,7 @@ bool sense_hostile(RuleContext& ctx, Entity& e, HostileProfile profile) {
         if (e.kind == EntityKind::ghast && a.target == contracts::PlayerKey{} &&
             std::abs(p.position.y - e.position.y) > 4.) continue;
         if (neutral && p.player != e.piglin().angry_at) continue;
-        if (e.uses_mob_payload() && e.mob().victim != entity::Uuid{}) continue;
+        if (a.victim != entity::Uuid{} || (e.uses_mob_payload() && e.mob().victim != entity::Uuid{})) continue;
         if (e.kind == EntityKind::iron_golem && (!ctx.difficulty() || e.mob().player_created ||
                                                  p.player != e.mob().angry_at)) continue;
         if (distance > best || (a.target != contracts::PlayerKey{} && p.player != a.target)) continue;
@@ -475,16 +537,13 @@ bool sense_hostile(RuleContext& ctx, Entity& e, HostileProfile profile) {
         if (!engaged && guard.anger_time && !--guard.anger_time) guard.angry_at = {};
     }
     if (neutral && !profile.no_ai) advance_anger(ctx, e, profile.follow, focus && (seen || a.unseen < 60));
+    if (a.victim != entity::Uuid{}) return true; // targets::hunt runs its clocks.
     if (focus && e.spider_family() && a.target != contracts::PlayerKey{} && lose_interest(ctx, e))
         focus.reset();
     if (!focus || (!seen && a.unseen == 60)) {
         a.target = {};
         a.unseen = a.waypoint = a.search_delay = 0;
-        if (e.kind == EntityKind::drowned) e.drowned().throw_delay = e.drowned().sight_ticks = 0;
-        if (e.skeleton_family()) {
-            auto& s = e.skeleton();
-            s.draw = s.shot_delay = s.sight_ticks = 0;
-        }
+        lower_weapon(e);
         return true;
     }
     if (a.target == contracts::PlayerKey{}) {
@@ -508,24 +567,12 @@ bool sense_hostile(RuleContext& ctx, Entity& e, HostileProfile profile) {
     if (!seen) {
         ++a.unseen;
         if (raid_actor(e.kind)) raiders::lost_target(e);
-        if (e.skeleton_family()) {
-            auto& s = e.skeleton();
-            s.sight_ticks = 0;
-            if (s.shot_delay) --s.shot_delay;
-            if (s.draw && s.draw < 20) ++s.draw;
-        }
-        if (e.kind == EntityKind::drowned) {
-            auto& z = e.drowned();
-            z.sight_ticks = 0;
-            if (z.throw_delay) --z.throw_delay;
-        }
+        lose_aim(e);
         return true;
     }
     a.unseen = 0;
     const auto to = eye(*focus);
-    const double dx = to.x - start.x, dz = to.z - start.z;
-    m.head_yaw = detail::arrow_angle(dx, dz) - 90.f;
-    m.pitch = std::clamp(-detail::arrow_angle(std::hypot(dx, dz), to.y - start.y), -30.f, 30.f);
+    face(e, start, to);
     if (e.fire_mob() || e.kind == EntityKind::witch || e.kind == EntityKind::breeze) return true; // Independent ranged attack clocks.
     if (raid_actor(e.kind) &&
         raiders::ranged(ctx, e, focus->position, player::body({}, ctx.player_pose(focus->player)).max_y))
@@ -535,35 +582,8 @@ bool sense_hostile(RuleContext& ctx, Entity& e, HostileProfile profile) {
         return true;
     if (e.slime_family()) return true; // Contact, not the pursuit goal, attacks.
     if (e.kind == EntityKind::creeper) return true; // Count down in place of a melee strike.
-    if (e.skeleton_family()) {
-        auto& s = e.skeleton();
-        const auto& hands = s.loadout.get().equipment;
-        const auto& bow = hands[0].item == items::bow ? hands[0] : hands[1];
-        if (bow.item == items::bow) {
-            if (s.sight_ticks < 20) ++s.sight_ticks;
-            if (s.shot_delay && --s.shot_delay) return true;
-            if (s.draw < 20) ++s.draw;
-            else {
-                s.draw = 0;
-                const bool hard = ctx.difficulty() == 3;
-                s.shot_delay = e.kind == EntityKind::bogged ? (hard ? 50 : 70) : (hard ? 20 : 40);
-                // The new arrow can move the entity array.
-                shoot(ctx, e, focus->position, player::body({}, ctx.player_pose(focus->player)).max_y, bow);
-            }
-            return true;
-        }
-    }
-    if (e.kind == EntityKind::drowned && e.drowned().loadout.get().equipment[0].item == items::trident) {
-        auto& z = e.drowned();
-        if (z.sight_ticks < 5) ++z.sight_ticks;
-        if (!z.throw_delay) z.throw_delay = 40;
-        else if (!--z.throw_delay) {
-            z.throw_delay = 40;
-            // This can add a body, invalidating the current reference.
-            throw_trident(ctx, e, *focus);
-        }
-        return true;
-    }
+    // The new projectile can move the entity array.
+    if (aim_weapon(ctx, e, focus->position, player::body({}, ctx.player_pose(focus->player)).max_y)) return true;
     // With the player at X=1.5, both releases hit at 2.8282856634137614
     // and miss at the next double. Expand each horizontal face after
     // applying the observed single-precision widths of both bodies.
@@ -723,6 +743,8 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
             const bool lava = e.kind == EntityKind::magma_cube && in_lava(ctx, entity_box(e));
             steer_slime(ctx, e, profile.speed, v, water.inside || lava, pursuing || prey || in_reach);
         }
+    } else if (walking && prey && m.activity.victim != entity::Uuid{} && keep_distance(ctx, e, v, *prey)) {
+        // An archer aims at a creature as it does at a player.
     } else if (walking && prey) {
         // A non-player target can move before the next step. Replan and
         // never retain an edge in the player-target waypoint field.

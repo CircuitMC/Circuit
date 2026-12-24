@@ -3,6 +3,7 @@
 #include "zombie.hpp"
 #include "animal_environment.hpp"
 #include "animal_impact.hpp"
+#include "creature_targets.hpp"
 #include "internal.hpp"
 #include "zombie_combat.hpp"
 #include "zombie_loot.hpp"
@@ -58,6 +59,8 @@ bool hit_zombie(RuleContext& ctx, const Entity& target, const Entity& projectile
             player->avatar->dimension == ctx.dimension() && !player->avatar->living.dead) {
             provoke_undead(body, owner);
         }
+    } else if (owner == contracts::PlayerKey{} && !blast.radial) {
+        targets::provoke(body, projectile);
     }
     if (z.activity.arrow_fire) animal::note_ignition(body);
     if (!valid_velocity(body.velocity) || entity_payload_fault(body)) return false;

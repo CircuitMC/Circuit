@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "animal_environment.hpp"
 #include "animal_resistance.hpp"
+#include "creature_targets.hpp"
 #include "player_internal.hpp"
 #include "statistics.hpp"
 #include "zombie_combat.hpp"
@@ -139,6 +140,8 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         animal::wound(ctx, id, wound, amount);
         auto* live = ctx.entity(id);
         if (!live) return;
+        if (const auto* culprit = source.body.value ? ctx.peek_entity(source.body) : nullptr)
+            detail::targets::provoke(*live, *culprit);
         if (fresh && source.from) shove(*live, *source.from);
         const PlayerKey killer{source.actor.id.high, source.actor.id.low};
         if (!source.actor.human || !ctx.presence_of(killer) || before <= 0) return;

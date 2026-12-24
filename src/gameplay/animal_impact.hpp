@@ -30,10 +30,15 @@ inline bool magic_impact(const Entity& source) noexcept {
            player->avatar->dimension == ctx.dimension();
 }
 
+// A body that strikes, bites or stings by itself. A creeper only explodes.
+inline bool living_source(const Entity& e) noexcept {
+    return e.uses_mob_payload() || e.undead_family() || e.spider_family() || e.kind == EntityKind::endermite;
+}
+
 // The blast pushes radially, even after a horizontally travelling
 // rocket crosses the target and comes to rest on its far side.
 inline contracts::Vec3 impact_direction(const Entity& projectile, Entity& target, bool fresh) noexcept {
-    if (projectile.uses_mob_payload())
+    if (living_source(projectile))
         return {target.position.x - projectile.position.x, 0., target.position.z - projectile.position.z};
     if (projectile.kind == EntityKind::evoker_fangs && projectile.fangs().owner == entity::Uuid{}) return {};
     if (projectile.kind != EntityKind::firework_rocket && projectile.kind != EntityKind::evoker_fangs)
@@ -118,7 +123,7 @@ inline void record_mob_or_projectile(RuleContext& ctx, const Entity& target, con
         record_fireball_source(ctx, source, impact, blast.radial);
         return;
     }
-    if (source.uses_mob_payload() || source.undead_family()) {
+    if (living_source(source)) {
         ctx.record(TraceKind::mob_melee_source, contracts::block_of(target.position), source.id.value,
                    target.id.value, sonic_impact(source));
         return;

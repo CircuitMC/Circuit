@@ -5,6 +5,7 @@
 #include "zombie.hpp"
 #include "village_command.hpp"
 #include "village_life.hpp"
+#include "creature_targets.hpp"
 #include "zombie_combat.hpp"
 #include "zombie_loot.hpp"
 #include "animal_environment.hpp"
@@ -351,15 +352,15 @@ void run_undead(RuleContext& ctx, EntityId id, Entity& initial) {
         remove(RemovalReason::despawned);
         return;
     }
+    std::optional<contracts::Vec3> prey;
+    if (alive) prey = targets::hunt(ctx, *ctx.entity(id), profile);
     if (alive) {
         auto& current = *ctx.entity(id);
         auto& active = current.undead();
         const bool ready = archer || current.zombie().throw_delay ||
                            (!active.activity.unseen && active.activity.attack_delay < 10);
-        active.aggressive = active.activity.target != contracts::PlayerKey{} && ready;
+        active.aggressive = active.activity.hunting() && ready;
     }
-    std::optional<contracts::Vec3> prey;
-    if (alive && !archer && !piglin) prey = village::hunt(ctx, *ctx.entity(id), profile.follow, profile.attack);
     // A skeleton horse carries its archer. Sensing and firing still run
     // above, while the horse owns locomotion, falls and pressure plates.
     if (archer) {

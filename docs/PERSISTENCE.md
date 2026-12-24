@@ -984,7 +984,11 @@ Marker 299 selects the zombie siege of the night: the spot, the attempts to come
 
 Marker 301 selects the pause between the shots of pillagers and illusioners: one byte of ticks (up to 40) for each of them, at the place where a piglin always has it. A world saved before the marker opens without a pause.
 
-All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 301, 299, 298, 297, 295, 294.
+Marker 306 selects the creature that an undead, a spider, a creeper or an endermite is after in place of a player: a flag for each of them, followed by the UUID of the target when there is one. Such a creature never has a player and a creature as targets together. The other hostile creatures always had their target in their own record.
+
+Marker 307 selects the clock of the sounds creatures make by themselves: for every entity the tick from which the chance of a sound grows, as a variable-length integer, or zero while the clock has not started. A world saved before the marker opens with clocks that start on the next turn. Per entity the clock comes before the target of marker 306.
+
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 307, 306, 301, 299, 298, 297, 295, 294.
 
 Replay tag 303 records one world operation: an id byte from the list in `include/circuit/contracts/world_operation.hpp`, its arguments and the destinations of `execute store`. It holds inputs only. A clone or a biome fill records its corners and filters, never the copied blocks, and random draws come from the engine's sequences. Readers refuse an unknown id and any rule set before v15.
 

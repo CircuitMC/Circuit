@@ -269,6 +269,7 @@ bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
         remember_attacker(body, owner, ctx.bundle());
         if (body.spider_family() && c.health && !c.no_ai) {
             c.activity.target = owner;
+            c.activity.victim = {};
             c.activity.unseen = c.activity.search_delay = c.activity.waypoint = 0;
         }
     }
