@@ -379,12 +379,12 @@ bool live(const RuleContext& ctx) { return ctx.bundle().rules->id == contracts::
 // from the next one (arms_draw_back, push_head, carry_honey).
 std::optional<Move> arm_of(RuleContext& ctx, BlockPos pos, const Move& move) {
     if (move.moves || !is_piston(move.carried.type()) || !live(ctx)) return std::nullopt;
-    // Along the way it moves, which a base swapped in the meantime does not
-    // face (bedrock_swap_more: sand lands on the arm).
-    const auto facing = contracts::opposite(move.dir);
-    const auto head = BlockState::of(BlockType::piston_head).with_facing(facing).with_flag(move.carried.is(BlockType::sticky_piston))
+    // Of the base it carries, also where that was swapped in the meantime and
+    // faces another way than the arm moves: sand lands on it, and it passes
+    // over an item that lies lower (bedrock_swap_more).
+    const auto head = BlockState::of(BlockType::piston_head).with_facing(move.carried.facing()).with_flag(move.carried.is(BlockType::sticky_piston))
                           .with_level(move.progress >= 1.0 ? 1 : 0);
-    return Move{head, contracts::opposite(facing), false, move.progress, true};
+    return Move{head, move.dir, false, move.progress, true};
 }
 
 std::vector<physics::Aabb> boxes_at(RuleContext& ctx, BlockPos pos, const Move& move) {
