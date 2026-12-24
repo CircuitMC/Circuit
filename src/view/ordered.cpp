@@ -715,6 +715,13 @@ void Sessions::mount_event(const TraceRecord& e, const runtime::Engine& engine,
         legacy ? sound.legacy : sound.modern, pitch, static_cast<std::int64_t>(sound_seed_++),
         e.kind == lead_cut ? server::Wire::SoundCategory::player : server::Wire::SoundCategory::neutral)));
 }
+namespace {
+// A command runs for a player, in a command block or in a command minecart.
+bool programmed(const TraceRecord& e) {
+    return e.key.phase == Phase::commands || e.key.phase == Phase::block_ticks || e.key.phase == Phase::entities;
+}
+} // namespace
+
 void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots,
                        std::span<const PistonAction> pistons, const CageUpdates& cages,
                        const EntityView::Shooter& shooter, std::vector<EntityView::ShotUpdate>& volley,
@@ -1680,7 +1687,11 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     throw std::logic_error("frozen projectile appearance changed");
                 break;
             }
-            if (current_projection && e.kind == entity_spawned && e.key.phase == Phase::block_ticks) {
+            // Command blocks summon in the same phase, without the sound of a launch.
+            const bool machine = e.key.phase == Phase::block_ticks && i + 3 < events.size() &&
+                events[i + 3].key.root == e.key.root && events[i + 3].kind == level_event &&
+                (events[i + 3].a == 1002 || events[i + 3].a == 1018 || events[i + 3].a == 1051);
+            if (current_projection && e.kind == entity_spawned && machine) {
                 const bool arrow = entity->kind == EntityKind::arrow && entity->arrow().shot &&
                                    entity->arrow().shot->ownerless;
                 const auto* thrown = player_throw(*entity);
@@ -2161,7 +2172,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case spawner_reset: {
             if (!current_projection) break;
             if (e.a != 1 || e.c || (e.b == 0 ? e.key.phase != Phase::block_entities :
-                e.b == 1 ? e.key.phase != Phase::block_events : e.b != 2 || e.key.phase != Phase::commands))
+                e.b == 1 ? e.key.phase != Phase::block_events : e.b != 2 || !programmed(e)))
                 throw std::logic_error("misplaced spawner action");
             if (e.b == 1) {
                 // A queued action fires in the next event phase. Its
@@ -2332,7 +2343,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case brush_update: {
             if (!current_projection) break;
             const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(e.a));
-            if (e.key.phase != Phase::commands || !gameplay::in_world(bundle_.shape(e.dimension), e.pos) ||
+            if (!programmed(e) || !gameplay::in_world(bundle_.shape(e.dimension), e.pos) ||
                 e.b || e.c || e.a > UINT32_MAX || !state || !gameplay::brushable(*state))
                 throw std::logic_error("invalid brush update");
             break;
@@ -2340,7 +2351,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case trial_update: {
             if (!current_projection) break;
             const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(e.a));
-            if ((e.key.phase != Phase::commands && e.key.phase != Phase::block_entities) ||
+            if ((!programmed(e) && e.key.phase != Phase::block_entities) ||
                 !gameplay::in_world(bundle_.shape(e.dimension), e.pos) || e.b || e.c || e.a > UINT32_MAX ||
                 !state || !gameplay::trial_cell::block(*state))
                 throw std::logic_error("invalid trial update");
