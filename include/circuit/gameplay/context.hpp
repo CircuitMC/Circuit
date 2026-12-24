@@ -494,6 +494,9 @@ public:
     [[nodiscard]] virtual Sequences sequences() noexcept { return {}; }
     // The functions waiting for a game time, or null without that state.
     [[nodiscard]] virtual FunctionSchedule* function_schedule() noexcept { return nullptr; }
+    // The players' commands that run line by line after this tick's inputs,
+    // or null without an interpreter. Empty again when the tick ends.
+    [[nodiscard]] virtual std::vector<contracts::RunCommand>* running_commands() noexcept { return nullptr; }
 
 protected:
     // A candidate in the current dimension, including temporarily

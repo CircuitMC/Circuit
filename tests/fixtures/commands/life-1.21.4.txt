@@ -387,17 +387,17 @@
 ~ kill @e[type=!player]
 . 25
 ~ kill @e[type=!player]
-- summon cow 3 -60 3
+> summon cow 3 -60 3
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
-- tag @n[type=cow,x=3,y=-60,z=3] add rider
+> tag @n[type=cow,x=3,y=-60,z=3] add rider
 < {translate:"commands.tag.add.success.single",with:[{"":"rider"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
 > summon minecart 3 -60 3
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
 > tag @n[type=minecart,x=3,y=-60,z=3] add cart
 < {translate:"commands.tag.add.success.single",with:[{"":"cart"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
-- ride @e[type=cow,limit=1] mount @e[type=minecart,limit=1]
+> ride @e[type=cow,limit=1] mount @e[type=minecart,limit=1]
 < {translate:"commands.ride.mount.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
-- tag @e[type=cow] list
+> tag @e[type=cow] list
 < {translate:"commands.tag.list.single.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{"":1},{color:"green",text:"rider"}]}
 > tag @e[type=minecart] list
 < {translate:"commands.tag.list.single.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{"":1},{color:"green",text:"cart"}]}
@@ -445,7 +445,7 @@
 < {translate:"commands.random.sample.success",with:[I;20]}
 * random reset * 5 true false
 < {translate:"commands.random.reset.all.success",with:[I;16]}
-- data get entity @e[type=cow,limit=1,tag=rider] Tags
+> data get entity @e[type=cow,limit=1,tag=rider] Tags
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"rider"},{"":"\""},{"":"]"}],text:""}]}
 > tag @s remove keep
 < {translate:"commands.tag.remove.success.single",with:[{"":"keep"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
