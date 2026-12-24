@@ -495,7 +495,11 @@ CIRCUIT_TEST("Anvil void columns keep edits and require the selected biome even 
         for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
             const auto result = anvil::import_world(conflict, bundle,
                 {.unsupported = policy, .read_flat_biome = true, .read_empty_flat = true});
-            require(!result && result.error().contains("biome"), "the saved air column contradicts the preset");
+            if (policy == anvil::Unsupported::reject)
+                require(!result && result.error().contains("biome"), "the saved air column contradicts the preset");
+            else require(result && result->report.chunks == 1 && result->report.losses.size() == 1 &&
+                         result->report.losses[0].place == "minecraft:overworld chunk 0 0" &&
+                         result->report.losses[0].kind == "biomes of a chunk", "the contradiction is named");
         }
     }
 }
