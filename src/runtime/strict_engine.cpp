@@ -424,6 +424,12 @@ public:
         return out;
     }
 
+    std::optional<std::uint32_t> generation(ChunkKey key) const override {
+        require_complete();
+        const auto value = world_.level(key.dimension).store.generation(key.pos);
+        return value ? std::optional(value->value) : std::nullopt;
+    }
+
     bool entity_occupied(entity::Uuid uuid) const override { return world_.entity_occupied(uuid); }
 
 private:

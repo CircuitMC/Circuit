@@ -102,6 +102,10 @@ struct Globals {
 // Net differences in final state, independent of ordered effects and
 // checkpoint bookkeeping. Each list is in ascending (level, position or
 // id) order and names each thing once.
+//
+// The inhabited time of a column grows in every tick near a player. A
+// column in which nothing else changed is not in `chunks`: no light, client
+// or activity follows from its age. PersistenceChanges names it.
 struct ChangeFeed {
     struct Block {
         contracts::DimensionId level{};
@@ -112,7 +116,7 @@ struct ChangeFeed {
     std::vector<Block> blocks; // positions whose state at the end of the tick differs from the start
     std::vector<std::pair<contracts::DimensionId, contracts::BlockPos>> block_entities; // created, removed or changed
     std::vector<std::pair<contracts::DimensionId, contracts::EntityId>> entities;       // added, removed or changed
-    std::vector<std::pair<contracts::DimensionId, contracts::ChunkPos>> chunks;         // whose chunk record changed
+    std::vector<std::pair<contracts::DimensionId, contracts::ChunkPos>> chunks;         // whose chunk record changed, see above
     // The world's own state changed: day time, weather, difficulty, game
     // rules, tickets, player inventories or maps.
     bool world{};
@@ -434,6 +438,11 @@ public:
     // Final state plus the light sample described above. Missing or saved
     // columns have no snapshot.
     [[nodiscard]] virtual std::optional<ColumnSnapshot> column(contracts::ChunkKey key) const = 0;
+    // The generation of that snapshot, and whether there is one.
+    [[nodiscard]] virtual std::optional<std::uint32_t> generation(contracts::ChunkKey key) const {
+        const auto image = column(key);
+        return image ? std::optional(image->generation) : std::nullopt;
+    }
 
     // Motion at the start of the last tick, before any commands, including
     // stored columns. A saved piston can retract as soon as its column loads.

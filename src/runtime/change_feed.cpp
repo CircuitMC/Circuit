@@ -332,14 +332,20 @@ ChangeFeed changes_between(const gameplay::WorldDump& before, const gameplay::Wo
             if (now) feed.blocks.push_back({level, now->first, *gameplay::BlockState::decode(now->second)});
             else feed.blocks.push_back({level, old->first, gameplay::blocks::air()});
         });
-        const auto collect = [level]<class T>(const std::vector<T>& left, const std::vector<T>& right, auto key, auto& output) {
+        const auto collect = [level]<class T, class Equal = std::equal_to<>>(const std::vector<T>& left, const std::vector<T>& right,
+                                                                            auto key, auto& output, Equal equal = {}) {
             diff_sorted(left, right, key, [&](const T* old, const T* now) {
                 output.emplace_back(level, key(now ? *now : *old));
-            });
+            }, equal);
         };
         collect(a.block_entities, b.block_entities, by_pos, feed.block_entities);
         collect(a.entities, b.entities, by_id, feed.entities);
-        collect(a.chunks, b.chunks, by_chunk, feed.chunks);
+        collect(a.chunks, b.chunks, by_chunk, feed.chunks, [](const LevelDump::Chunk& old, const LevelDump::Chunk& now) {
+            if (old.inhabited_time == now.inhabited_time) return old == now;
+            auto aged = old;
+            aged.inhabited_time = now.inhabited_time;
+            return aged == now;
+        });
     }
     feed.world = detail::world_changed(before, after);
     return feed;

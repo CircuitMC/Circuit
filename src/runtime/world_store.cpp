@@ -907,7 +907,6 @@ void ColumnStore::publish(Tick now, Published& out) {
     for (const auto pos : inhabited_) {
         if (modified_.contains(pos)) continue;
         images_.at(pos).record.inhabited_time = columns_.at(pos).record.inhabited_time;
-        feed.chunks.emplace_back(dimension_, pos);
         out.dirty.columns.push_back({dimension_, pos});
         ++out.work.columns;
     }
@@ -984,6 +983,12 @@ void ColumnStore::compare(ChunkPos pos, Tick now, Published& out) {
     if (column) {
         auto record = column->record;
         if (record.resumes <= now) record.resumes = 0;
+        // Age alone is saved, but nothing that reads the start of the tick
+        // or the feed depends on it.
+        if (image.exists && record.inhabited_time != image.record.inhabited_time) {
+            image.record.inhabited_time = record.inhabited_time;
+            dirty = true;
+        }
         if (!image.exists || record != image.record) {
             out.feed.chunks.emplace_back(dimension_, pos);
             image.exists = visible = dirty = true;
