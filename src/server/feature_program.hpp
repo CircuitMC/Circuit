@@ -5,6 +5,7 @@
 #include <circuit/gameplay/decoration_random.hpp>
 #include <circuit/gameplay/growth.hpp>
 #include <circuit/gameplay/terrain.hpp>
+#include <circuit/gameplay/world_generator.hpp>
 #include <array>
 #include <bitset>
 #include <functional>
@@ -117,7 +118,7 @@ class Window {
     static constexpr int allowance = 1 << 20;
     int remaining_{allowance};
     // A live world: cells come one by one from the caller.
-    std::function<Slot(Site)> live_;
+    std::function<Slot(Site)> live_, live_biome_;
     std::map<std::array<int, 3>, Slot> touched_;
     Slot& slot(Site site);
     int tile(Chunk pos) const;
@@ -130,8 +131,8 @@ public:
     Window(const Program& program, Chunk center) : plan(program), source(center) {}
     Window(const Program& program, Chunk center, Terrain::Cells initial);
     // `live` may extend the program's materials, whose storage must not move.
-    Window(const Program& program, Chunk center, std::function<Slot(Site)> live)
-        : live_(std::move(live)), plan(program), source(center) {}
+    Window(const Program& program, Chunk center, std::function<Slot(Site)> live, std::function<Slot(Site)> biome = {})
+        : live_(std::move(live)), live_biome_(std::move(biome)), plan(program), source(center) {}
     void consume();
     [[nodiscard]] bool inside(Site site) const;
     [[nodiscard]] Slot get(Site site);
@@ -237,6 +238,12 @@ struct Compiler {
 // std::invalid_argument when the packs lack it or Circuit cannot place it.
 [[nodiscard]] gameplay::Growth compile_growth(const contracts::VersionBundle&, const data::DataPacks&,
                                               const std::string& id);
+// The same for any configured feature and all that it leaves. `shape` holds
+// the blocks that the generator of the level fills.
+using LiveFeature = std::function<gameplay::WorldGenerator::Result(
+    Site, const gameplay::GenerationWindow&, gameplay::LevelRandom&)>;
+[[nodiscard]] LiveFeature compile_live_feature(const contracts::VersionBundle&, const data::DataPacks&, const std::string& id,
+                                               contracts::WorldShape shape, contracts::WorldShape generated, const BiomeMap&);
 [[nodiscard]] Terrain::Handle apply_features(const contracts::VersionBundle&, Terrain::Handle, Program);
 // `cached` is `source`, the undecorated terrain, with a column cache.
 struct Undecorated { Terrain::Handle source, cached; };

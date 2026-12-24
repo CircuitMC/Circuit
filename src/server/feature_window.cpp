@@ -261,6 +261,7 @@ int Window::surface(const Terrain::Cells& data, int column, Surface surface) con
 }
 
 Slot Window::biome(Site pos) {
+    if (live_biome_) return live_biome_(pos);
     if (!plan.biomes.field) return 0;
     const auto chunk = contracts::chunk_of(pos);
     const int index = tile(chunk);
