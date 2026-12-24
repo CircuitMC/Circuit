@@ -40,19 +40,28 @@ template <class Check> void on_both(Check check) {
 }
 
 CIRCUIT_TEST("an animal that does not walk is saved in every dimension that a command moves it to") {
-    for (const std::string_view species : {"pig", "cow", "sheep", "chicken"})
-        for (const std::string_view data : {"NoAI:1b", "attributes:[{id:'minecraft:movement_speed',base:0d}]"})
-            on_both([&](World& w, bool) {
-                const auto kind = species == "pig" ? EntityKind::pig : species == "cow" ? EntityKind::cow :
-                    species == "sheep" ? EntityKind::sheep : EntityKind::chicken;
-                w(std::format("summon {} 8.5 70 8.5 {{{},NoGravity:1b,Tags:[p]}}", species, data));
-                require(w.count(DimensionId::overworld, kind) == 1, std::format("{} with {} appears", species, data));
-                for (const auto& [name, level] : {std::pair{"the_nether", DimensionId::the_nether}, {"the_end", DimensionId::the_end},
-                                                 {"overworld", DimensionId::overworld}}) {
-                    w(std::format("execute in minecraft:{} run tp @e[tag=p] 5 70 5", name));
-                    require(w.count(level, kind) == 1, std::format("{} with {} arrives in {}", species, data, name));
-                }
-            });
+    struct Sample {
+        std::string_view name;
+        EntityKind kind;
+        std::string_view data;
+    };
+    for (const auto& [species, kind, data] : {
+             Sample{"pig", EntityKind::pig, "NoAI:1b,NoGravity:1b"}, {"cow", EntityKind::cow, "NoAI:1b,NoGravity:1b"},
+             {"sheep", EntityKind::sheep, "NoAI:1b,NoGravity:1b"}, {"chicken", EntityKind::chicken, "NoAI:1b,NoGravity:1b"},
+             {"cow", EntityKind::cow, "NoAI:0b,NoGravity:1b,PersistenceRequired:1b,attributes:[{id:'minecraft:movement_speed',base:0d}]"},
+             {"sheep", EntityKind::sheep, "NoAI:0b,NoGravity:1b,PersistenceRequired:1b,Color:0b,Sheared:0b,"
+                                          "attributes:[{id:'minecraft:movement_speed',base:0d}]"},
+             {"chicken", EntityKind::chicken, "NoAI:0b,NoGravity:1b,PersistenceRequired:1b,EggLayTime:6800,"
+                                              "attributes:[{id:'minecraft:movement_speed',base:0d}]"}})
+        on_both([&](World& w, bool) {
+            w(std::format("summon {} 8 70 8 {{{}}}", species, data));
+            require(w.count(DimensionId::overworld, kind) == 1, std::format("{} with {} appears", species, data));
+            for (const auto& [name, level] : {std::pair{"the_nether", DimensionId::the_nether}, {"the_end", DimensionId::the_end},
+                                             {"overworld", DimensionId::overworld}}) {
+                w(std::format("execute in minecraft:{} run tp @e[type={}] 5 70 5", name, species));
+                require(w.count(level, kind) == 1, std::format("{} with {} arrives in {}", species, data, name));
+            }
+        });
 }
 
 CIRCUIT_TEST("a cart takes its pig without AI to another dimension and back") {

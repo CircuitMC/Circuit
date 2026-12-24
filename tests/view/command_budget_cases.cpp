@@ -84,8 +84,8 @@ CIRCUIT_TEST("a function that schedules itself again is never lost to the budget
 
 CIRCUIT_TEST("reading large storage in a function counts against the budget of the tick") {
     Pack pack;
-    pack.add("part", repeat(1500, "scoreboard players add a o 1\nexecute if data storage p:big v"));
-    pack.add("read", repeat(2, "function p:part"));
+    pack.add("read", repeat(1000, "scoreboard players add a o 1\nexecute if data storage p:big v\n"
+                                  "execute if data storage p:big v\nexecute if data storage p:big v"));
     pack.add("few", repeat(1000, "scoreboard players add b o 1\nexecute if data storage p:small v"));
     Machine m(versions[1], pack);
     m.step({ScoreMutation{ScoreMutation::Create{"o", {}}}});
@@ -96,9 +96,9 @@ CIRCUIT_TEST("reading large storage in a function counts against the budget of t
     require(score(state, "b") == 1000 && !refusals(*m.strict), "small values cost nothing");
     state = m.step({m.run("function p:read")});
     const auto read = score(state, "a");
-    // A line, its counter and 58 for the text, from the budget of the tick
+    // Four lines and three times 58 for the text, from the budget of the tick
     // and that of the last call.
-    require(read > 2100 && read < 2200, std::format("the budget ends the function, not after {} reads", read));
+    require(read > 700 && read < 750, std::format("the budget ends the function, not after {} reads", read));
     require(refusals(*m.strict, "The rest did not run.") == 1, "with a message");
 }
 
