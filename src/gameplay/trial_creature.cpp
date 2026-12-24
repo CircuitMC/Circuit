@@ -7,6 +7,7 @@
 #include "monster_habitat.hpp"
 #include "passive_spawn.hpp"
 #include "zombie.hpp"
+#include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/spawner.hpp>
@@ -84,12 +85,22 @@ bool initialize(RuleContext& ctx, Entity& e, const Spawn& spawn, const std::vect
         if (spawn.no_ai || spawn.no_gravity || spawn.silent || !animal::grass_site(ctx, {*species, 0, e.position}, others))
             return false;
         auto& p = e.animal();
-        p.activity.origin = e.kind == EntityKind::cow ? animal::BreedOrigin::cage_cow : animal::BreedOrigin::cage_flock;
-        p.activity.yaw = 360.f * ctx.random_float();
-        if (spawn.baby) p.timers.age = -24000;
+        const auto yaw = 360.f * ctx.random_float();
         if (e.kind == EntityKind::chicken) p.timers.egg_lay_time = 6000 + ctx.random_int(6000);
-        if (!e.set_animal_name({}, false, true)) return false;
-        return true;
+        if (spawn.baby) {
+            // Like the child of a configured egg, it starts with the state
+            // of a birth. No walking adult profile admits a negative age.
+            p.activity.origin = animal::BreedOrigin::born;
+            p.timers.age = -24000;
+            AnimalTraits traits;
+            traits.mobile = true;
+            traits.yaw = yaw;
+            return e.set_animal_traits(traits);
+        }
+        p.activity.origin = local_origin(e.kind, ctx.dimension(), e.kind == EntityKind::cow ? animal::BreedOrigin::cage_cow
+                                                                                         : animal::BreedOrigin::cage_flock);
+        p.activity.yaw = yaw;
+        return true; // every animal persists unless its traits say otherwise
     }
     if (e.fish_family() && !(holds_water_fluid(ctx.block(cell)) && holds_water_fluid(ctx.block(cell.relative(Direction::down))) &&
                              ctx.block(cell.relative(Direction::up)).is(BlockType::water))) return false;

@@ -2,7 +2,7 @@
 #include "team_command.hpp"
 #include "functions.hpp"
 #include "command_target.hpp"
-#include "entity_target.hpp"
+#include "entity_selector.hpp"
 #include "anvil_scores.hpp"
 #include "../view/title.hpp"
 #include <circuit/protocol/content.hpp>
@@ -36,7 +36,7 @@ std::optional<TeamLine> parse_team(std::span<const std::string_view> args, const
         if (line.target.starts_with('@')) {
             const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
             if (!valid_player_selector(line.target, true) &&
-                (!tables || !validate_entity_target(line.target, *tables, true, true, true))) return {};
+                (!tables || selector::check(line.target, *tables, true))) return {};
         } else if (line.target != "*" && !valid_score_holder(line.target)) return {};
         return line;
     }

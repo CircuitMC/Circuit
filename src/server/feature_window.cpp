@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "feature_program.hpp"
+#include "generation_guard.hpp"
 #include "feature_trees.hpp"
 #include "biome_zoom.hpp"
 #include "density_json.hpp"
@@ -104,6 +105,28 @@ int Window::tile(Chunk pos) const {
 
 void Window::consume() {
     if (--remaining_ < 0) throw std::invalid_argument("decoration exceeded its per-source operation limit");
+}
+
+Window::Mark Window::begin() {
+    remaining_ = allowance;
+    Mark mark{{}, changes_.objects.size(), changes_.residents.size()};
+    for (std::size_t i = 0; i < mark.changes.size(); ++i) mark.changes[i] = changes_[static_cast<int>(i)].size();
+    return mark;
+}
+
+void Window::undo(const Mark& mark) {
+    for (int i = 0; i < 9; ++i) {
+        auto& changes = changes_[i];
+        const auto kept = mark.changes[static_cast<std::size_t>(i)];
+        if (changes.size() == kept) continue;
+        changes.resize(kept);
+        // The remaining changes hold every write since the ground.
+        auto& cells = tiles_[static_cast<std::size_t>(i)].cells;
+        cells = plan.ground->column({source.x + i % 3 - 1, source.z + i / 3 - 1});
+        for (const auto& change : changes) cells[static_cast<std::size_t>(change.cell)] = change.state;
+    }
+    changes_.objects.resize(mark.objects);
+    changes_.residents.resize(mark.residents);
 }
 
 int Window::cell(Site site) const {
@@ -261,6 +284,7 @@ class Pass {
     mutable std::array<Cached, 64> cache_{};
     mutable std::mutex mutex_;
     Program plan_;
+    SkipLog log_;
 
     std::shared_ptr<const Edits> proposals(Chunk src) const {
         auto& item = cache_[(src.x & 7) + 8 * (src.z & 7)];
@@ -272,7 +296,14 @@ class Pass {
         for (const auto& entry : plan_.placements) {
             if (!window.active(entry.active)) continue;
             Stream rng{gameplay::decoration::stream(plan_.seed, plan_.factors, src.x, src.z, entry.step, entry.index)};
-            entry.action(window, contracts::chunk_origin(src, plan_.shape.min_y), rng);
+            const auto mark = window.begin();
+            try {
+                entry.action(window, contracts::chunk_origin(src, plan_.shape.min_y), rng);
+            } catch (const std::invalid_argument& e) {
+                // One feature of a pack asks for more than a column may cost.
+                log_(entry.name.empty() ? "a structure pass" : "feature " + entry.name, src, e.what());
+                window.undo(mark);
+            }
         }
         auto result = std::make_shared<const Edits>(window.finish());
         const std::lock_guard lock(mutex_);
@@ -469,7 +500,7 @@ Terrain::Handle apply_features(const contracts::VersionBundle& bundle, Terrain::
     if (objects) boxes = [pass](Chunk p, Terrain::BlockEntities& out) { pass->objects(p, out); };
     Terrain::InitialFluids updates;
     if (springs) updates = [pass](Chunk p, Terrain::FluidUpdates& out) { pass->fluids(p, out); };
-    return Terrain::with_features(bundle, std::move(ground), std::move(states),
+    return guarded_features(bundle, std::move(ground), std::move(states),
                                   [pass](Chunk p) { return pass->column(p); }, std::move(updates), std::move(boxes), std::move(actors));
 }
 Terrain::Handle decorate(const contracts::VersionBundle& bundle, const data::DataPacks& packs, Terrain::Handle ground,
@@ -488,7 +519,7 @@ Terrain::Handle decorate(const contracts::VersionBundle& bundle, const data::Dat
         for (auto& entry : feature_order(lists[step])) {
             auto selected = compiler.resource("worldgen/placed_feature", entry.id);
             auto action = compiler.placed(selected, entry.biomes);
-            plan.placements.push_back({step, index++, entry.biomes, std::move(action)});
+            plan.placements.push_back({step, index++, entry.biomes, std::move(action), entry.id});
         }
     }
     return apply_features(bundle,std::move(ground),std::move(plan));

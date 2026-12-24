@@ -6,6 +6,8 @@
 #include <circuit/contracts/container_use.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/contracts/tool_use.hpp>
+#include "data_command.hpp"
+#include "player_label.hpp"
 #include "team_text.hpp"
 #include "sessions.hpp"
 #include "../server/server_data.hpp"
@@ -21,24 +23,14 @@ using Sound = server::Wire::PlayerSound;
 } // namespace
 
 Tag Sessions::display_name(const Player& p, bool modern) const {
-    const auto& profile = p.profile;
-    const auto* team = scores_ ? scores_->board().team_for(profile.name) : nullptr;
-    if (!team) return command_feedback::display_player(profile.uuid, profile.name, modern);
-    auto style = Tag::compound();
-    team_text::color(style, *team);
-    std::vector<Tag> parts;
-    if (!team->prefix.text.empty()) parts.push_back(server::styled_literal(team->prefix));
-    parts.push_back(Tag::string(profile.name));
-    if (!team->suffix.text.empty()) parts.push_back(server::styled_literal(team->suffix));
-    auto wrapped = message_text::expanded("", std::move(parts));
-    style.set("extra", *wrapped.find("extra"));
-    return command_feedback::display_player(profile.uuid, profile.name, modern, &style);
+    return player_label(scores_ ? &scores_->board() : nullptr, p.profile.uuid, p.profile.name, modern);
 }
 
 namespace {
 Sound pain(Harm harm) {
     switch (harm) {
-    case Harm::in_fire: case Harm::soul_fire: case Harm::on_fire: case Harm::lava: case Harm::hot_floor:
+    case Harm::in_fire: case Harm::soul_fire: case Harm::on_fire: case Harm::lava: case Harm::hot_floor: case Harm::campfire:
+    case Harm::bare_fireball: case Harm::bare_unattributed_fireball:
         return Sound::hurt_on_fire;
     case Harm::drown: return Sound::hurt_drown;
     case Harm::freeze: return Sound::hurt_freeze;
@@ -336,6 +328,36 @@ void Sessions::combat_damage(const Player& p, net::Outbox& out, bool living_sour
     if (combat.hurt(living_source)) out.send(p.id, wire_.combat_enter());
 }
 
+Sessions::CommandWound Sessions::wound_of(const runtime::Engine& engine, const TraceRecord& e) const {
+    if ((e.a & 255) >= gameplay::harm_count) throw std::logic_error("invalid command wound");
+    CommandWound wound{e.key.root, static_cast<Harm>(e.a & 255)};
+    if (const EntityId id{e.a >> 8}; id.value) {
+        for (std::uint8_t i = 0; i < dimension_count && !wound.attacker; ++i)
+            if (const auto body = engine.entity(static_cast<DimensionId>(i), id); body && body->uuid == entity::Uuid{e.b, e.c}) {
+                wound.attacker = data_entity_name(*body, tables_);
+                if (wound.attacker && scores_)
+                    wound.attacker = entity_label(&scores_->board(), {e.b, e.c}, std::move(*wound.attacker));
+            }
+    } else if (const auto who = online_.find({e.b, e.c}); who != online_.end())
+        wound.attacker = display_name(players_.at(who->second), bundle_.protocol == 772);
+    return wound;
+}
+
+// Deaths are announced before the events are read in order.
+void Sessions::read_wounds(const runtime::Engine& engine) {
+    named_wounds_.clear();
+    std::optional<CommandWound> last;
+    for (const auto& e : engine.events()) {
+        if (last && (e.key.phase != Phase::commands || e.key.root != last->root)) last.reset();
+        if (e.kind == TraceKind::command_wound) last = wound_of(engine, e);
+        if (e.kind != TraceKind::player_hurt) continue;
+        const auto who = online_.find({e.a, e.b});
+        if (who == online_.end()) continue;
+        named_wounds_.erase(who->second);
+        if (last && static_cast<Harm>(e.c & 255) == last->type) named_wounds_.emplace(who->second, *last);
+    }
+}
+
 void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player* attacker, net::Outbox& out,
                             std::optional<protocol::Uuid> source, std::optional<gameplay::EntityKind> source_kind, bool owned_fang) {
     const bool splash = owned_fang || source_kind == gameplay::EntityKind::splash || source_kind == gameplay::EntityKind::witch ||
@@ -344,12 +366,21 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
         "fall", "outOfWorld", "starve", "genericKill", "magic", "wither", "inFire", "inFire", "onFire",
         "lava", "hotFloor", "drown", "inWall", "cactus", "freeze", "sweetBerryBush", "player", "thorns",
         "badRespawnPoint.message", "arrow", "fall", "mob", "fireworks", "trident", "lightningBolt", "flyIntoWall",
-        "explosion.player", "explosion", "sonic_boom", "fireball", "onFire", "indirectMagic", "wind_charge", "mob", "witherSkull", "mob", "indirectMagic"};
+        "explosion.player", "explosion", "sonic_boom", "fireball", "onFire", "indirectMagic", "wind_charge", "mob", "witherSkull", "mob", "indirectMagic",
+        "generic", "cramming", "inFire", "outsideBorder", "dryout", "stalagmite", "anvil", "fallingBlock", "fallingStalactite",
+        "sting", "thrown", "mace_smash",
+        "arrow", "badRespawnPoint.message", "dragonBreath", "fall", "explosion", "fireball", "fireworks",
+        "indirectMagic", "mob", "mob", "mob", "player", "explosion.player", "sonic_boom", "mob", "thorns", "trident",
+        "onFire", "mob", "witherSkull"};
     static_assert(std::size(keys) == gameplay::harm_count);
     const bool modern = bundle_.protocol >= 772;
     auto with = Tag::list(protocol::nbt::TagType::compound);
     with.push(display_name(p, modern));
-    if (attacker) with.push(display_name(*attacker, modern));
+    // A command names any attacker for any type.
+    const auto wound = named_wounds_.find(p.id);
+    const bool named = wound != named_wounds_.end() && wound->second.type == harm && wound->second.attacker;
+    if (named) with.push(*wound->second.attacker);
+    else if (attacker) with.push(display_name(*attacker, modern));
     const bool crystal = source_kind == gameplay::EntityKind::end_crystal;
     const bool cart = source_kind == gameplay::EntityKind::minecart;
     const bool ball = harm == Harm::wither_skull || harm == Harm::mob_projectile || harm == Harm::spit || harm == Harm::wind_charge || harm == Harm::fireball || harm == Harm::unattributed_fireball ||
@@ -362,8 +393,8 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
     const bool mob_arrow = harm == Harm::arrow && (source_kind == EntityKind::skeleton || source_kind == EntityKind::stray ||
                                                     source_kind == EntityKind::bogged || source_kind == EntityKind::arrow ||
                                                     source_kind == EntityKind::pillager || source_kind == EntityKind::illusioner);
-    if (harm == Harm::mob_attack || harm == Harm::sonic_boom || harm == Harm::guardian_ray ||
-        (harm == Harm::thorns && !attacker && source_kind) || creeper || ((splash || fireworks || trident || mob_arrow || ball) && !attacker)) {
+    if (!named && (harm == Harm::mob_attack || harm == Harm::sonic_boom || harm == Harm::guardian_ray ||
+        (harm == Harm::thorns && !attacker && source_kind) || creeper || ((splash || fireworks || trident || mob_arrow || ball) && !attacker))) {
         const auto name_id = source_kind == gameplay::EntityKind::trident ? "trident" :
             creeper ? "creeper" :
             fireworks ? "firework_rocket" :
@@ -463,7 +494,7 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
         mob.set("translate", Tag::string(translation));
         with.push(std::move(mob));
     }
-    if (harm == Harm::bad_respawn_point) {
+    if (harm == Harm::bad_respawn_point || harm == Harm::bare_bad_respawn_point) {
         auto hover = Tag::compound();
         hover.set("action", Tag::string("show_text"));
         hover.set(modern ? "value" : "contents", Tag::string("MCPE-28723"));

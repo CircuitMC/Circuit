@@ -2,8 +2,11 @@
 #include "../gameplay/block_ray.hpp"
 #include "../gameplay/arrow_target.hpp"
 #include "sessions.hpp"
+#include <set>
+#include "command_echo.hpp"
 #include "../server/access_command.hpp"
 #include <circuit/gameplay/block_registry.hpp>
+#include <circuit/protocol/nbt_text.hpp>
 #include <circuit/gameplay/campfire.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/gameplay/spawn_eggs.hpp>
@@ -249,8 +252,58 @@ void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::
     actions_.emplace(*admission, std::move(action));
 }
 
+void Sessions::settle_births(const runtime::Engine& engine) {
+    const bool still = prefix_ || (ticking_.frozen && !ticking_.steps);
+    for (auto& command : waiting_commands_) {
+        if (!command.rest || !command.born.empty()) continue;
+        // A frozen world completes no tick, so nobody learns who was born.
+        if (still) {
+            if (++command.turns > max_waiting_turns) command.born.resize(command.births.size());
+            continue;
+        }
+        if (settled_admission_ <= command.births.back()) continue;
+        const auto& events = engine.events();
+        for (const auto admission : command.births) {
+            auto& target = command.born.emplace_back();
+            const auto found = std::ranges::find_if(events, [&](const auto& e) { return e.kind == TraceKind::command_applied && e.a == admission; });
+            if (found == events.end() || std::next(found) == events.end() || std::next(found)->kind != TraceKind::entity_spawned) continue;
+            const auto& birth = *std::next(found);
+            if (const auto body = engine.entity(birth.dimension, {birth.a})) target = server::EntityTarget{birth.dimension, body->id, body->uuid};
+        }
+    }
+}
+
+void Sessions::resume_commands(const runtime::Engine& engine, net::Outbox& out) {
+    settle_births(engine);
+    // One for each sender: the reply of a command can follow the tick, and
+    // the next one must not answer before it.
+    std::set<net::ConnId> served;
+    for (auto& command : std::exchange(waiting_commands_, {})) {
+        const auto sender = players_.find(command.sender);
+        if (sender == players_.end()) continue;
+        if (!served.insert(command.sender).second) {
+            waiting_commands_.push_back(std::move(command));
+            continue;
+        }
+        if (command.rest && command.born.empty()) {
+            waiting_commands_.push_back(std::move(command));
+            continue;
+        }
+        const std::string_view line = command.text;
+        if (permission(sender->second) < server::access::required(line.substr(0, line.find(' ')))) continue;
+        resuming_ = command.turns;
+        auto told = echo(command.sender, out);
+        suspended_ = command.rest ? &command : nullptr;
+        local_command(sender->second, command.text, told, engine);
+        suspended_ = nullptr;
+        resuming_.reset();
+    }
+}
+
 std::uint64_t Sessions::process(net::Inbox& inbox, net::Outbox& out, const runtime::Engine& engine,
                                 const Dispatch& fallback, Clock::time_point now) {
+    const Selecting selecting(selecting_, engine);
+    resume_commands(engine, out);
     const auto cutoff = consume(inbox, out, [&](std::uint64_t arrival, const Player& p, const server::Intent& intent) {
         handle(arrival, players_.at(p.id), intent, out, engine, fallback);
     }, now, &engine);
@@ -377,8 +430,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const auto level = permission(p);
         const std::string_view line = command->text;
         const auto need = server::access::required(line.substr(0, line.find(' ')));
-        if ((config_.allow_local_commands || config_.access) && level >= need)
-            return local_command(p, line, out, engine);
+        if ((config_.allow_local_commands || config_.access) && level >= need) {
+            auto told = echo(p.id, out);
+            return local_command(p, line, told, engine);
+        }
         // The disabled command isn't visible to the sender. Report an
         // unknown root before resolving any target or reading a component.
         const std::string_view text = command->text;
@@ -548,6 +603,12 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             if (!body || body->kind != gameplay::EntityKind::minecart ||
                 body->minecart().load.type() != gameplay::CartType::command) return;
             edit.cart = target->second;
+        }
+        // The packet carries 32,767 UTF-16 units, but the block's data is an
+        // NBT string (docs/SERVER.md).
+        if (!protocol::nbt::encodable(edit.command)) {
+            out.send(id, wire_.system_chat(protocol::nbt::colored_text("The command is too long to be saved", "red")));
+            return;
         }
         if (edit.valid()) {
             Action action{id};

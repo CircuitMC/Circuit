@@ -3,6 +3,7 @@
 #include "container_use.hpp"
 #include "internal.hpp"
 #include "item_wear.hpp"
+#include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -64,7 +65,7 @@ std::optional<Entity> shorn(const Entity& actor, DimensionId level, std::uint64_
     stock.timers.no_ai = m.no_ai;
     stock.no_gravity = m.no_gravity;
     if (!m.no_ai) {
-        stock.activity.origin = level == DimensionId::overworld ? animal::BreedOrigin::mobile : animal::BreedOrigin::egg_cow;
+        stock.activity.origin = local_origin(body.kind, level, animal::BreedOrigin::mobile);
         stock.activity.yaw = m.yaw;
     }
     AnimalTraits traits;
@@ -78,6 +79,7 @@ std::optional<Entity> shorn(const Entity& actor, DimensionId level, std::uint64_
     if (!body.set_animal_traits(traits)) return {};
     if (actor.animal_display().present() && !body.set_animal_name(actor.animal_name(), actor.animal_name_visible())) return {};
     if (!actor.animal_effects().empty() && !body.set_splash_effects(actor.animal_effects())) return {};
+    if (!body.set_tags(actor.tags())) return {};
     keep_random(body, LevelRandom{own_random(actor).next_long()});
     if (entity_payload_fault(body)) return {};
     return body;

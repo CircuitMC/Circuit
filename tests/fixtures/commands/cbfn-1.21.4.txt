@@ -1,0 +1,153 @@
+# cbfn, Java 1.21.4, official server, 2026-12-23
+# "@" lines answer with the game time of the recording.
+# "-" lines are known to answer differently here (docs/SERVER.md).
+> tp @s 0.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> scoreboard objectives add q dummy
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"q"},text:"q"}]}]}
+> setblock 0 -60 10 command_block{Command:"function t:say",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,10]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.scheduled.single",with:["t:say"]}]}
+< "one"
+. 6
+> data get block 0 -60 10 SuccessCount
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":10},{extra:[{color:"gold",text:"0"}],text:""}]}
+> data get block 0 -60 10 LastOutput
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":10},{extra:[{"":"'"},{color:"green",text:"{\"text\":\"[21:12:37] \",\"extra\":[{\"translate\":\"commands.function.scheduled.single\",\"with\":[\"t:say\"]}]}"},{"":"'"}],text:""}]}
+> setblock 0 -60 12 command_block{Command:"function t:fail",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,12]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.scheduled.single",with:["t:fail"]}]}
+< D:undefined:"hi":"@"
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.result",with:[{"":"t:fail"},{"":0}]}]}
+. 6
+> data get block 0 -60 12 SuccessCount
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":12},{extra:[{color:"gold",text:"0"}],text:""}]}
+> data get block 0 -60 12 LastOutput
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":12},{extra:[{"":"'"},{color:"green",text:"{\"text\":\"[21:12:38] \",\"extra\":[{\"translate\":\"commands.function.result\",\"with\":[\"t:fail\",0]}]}"},{"":"'"}],text:""}]}
+> setblock 0 -60 14 command_block{Command:"function t:nest",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,14]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.scheduled.single",with:["t:nest"]}]}
+< D:undefined:"outer":"@"
+< "one"
+< "in"
+< D:undefined:"end":"@"
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.result",with:[{"":"t:nest"},{"":5}]}]}
+. 6
+> data get block 0 -60 14 SuccessCount
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":14},{extra:[{color:"gold",text:"1"}],text:""}]}
+> data get block 0 -60 14 LastOutput
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":14},{extra:[{"":"'"},{color:"green",text:"{\"text\":\"[21:12:38] \",\"extra\":[{\"translate\":\"commands.function.result\",\"with\":[\"t:nest\",5]}]}"},{"":"'"}],text:""}]}
+> setblock 0 -60 16 command_block{Command:"function #t:tag",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,16]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.scheduled.multiple",with:[{extra:[{"":"t:say"},{color:"gray",text:", "},{"":"t:say2"}],text:""}]}]}
+< "one"
+< "two"
+. 6
+> data get block 0 -60 16 SuccessCount
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":16},{extra:[{color:"gold",text:"0"}],text:""}]}
+> data get block 0 -60 16 LastOutput
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":16},{extra:[{"":"'"},{color:"green",text:"{\"text\":\"[21:12:39] \",\"extra\":[{\"translate\":\"commands.function.scheduled.multiple\",\"with\":[{\"text\":\"\",\"extra\":[\"t:say\",{\"text\":\", \",\"color\":\"gray\"},\"t:say2\"]}]}]}"},{"":"'"}],text:""}]}
+> setblock 0 -60 18 command_block{Command:"function t:note",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,18]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.scheduled.single",with:["t:note"]}]}
+. 6
+> data get block 0 -60 18 SuccessCount
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":18},{extra:[{color:"gold",text:"0"}],text:""}]}
+> data get block 0 -60 18 LastOutput
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":18},{extra:[{"":"'"},{color:"green",text:"{\"text\":\"[21:12:39] \",\"extra\":[{\"translate\":\"commands.function.scheduled.single\",\"with\":[\"t:note\"]}]}"},{"":"'"}],text:""}]}
+> setblock 0 -60 20 command_block{Command:"function t:who",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,20]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.scheduled.single",with:["t:who"]}]}
+< "nobody"
+< "[0.5d,-59.5d,20.5d]"
+. 6
+> data get block 0 -60 20 SuccessCount
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":20},{extra:[{color:"gold",text:"0"}],text:""}]}
+> data get block 0 -60 20 LastOutput
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":20},{extra:[{"":"'"},{color:"green",text:"{\"text\":\"[21:12:40] \",\"extra\":[{\"translate\":\"commands.function.scheduled.single\",\"with\":[\"t:who\"]}]}"},{"":"'"}],text:""}]}
+> setblock 0 -60 22 command_block{Command:"function t:many",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,22]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.scheduled.single",with:["t:many"]}]}
+< "156"
+< "155"
+< "one"
+< "two"
+. 6
+> data get block 0 -60 22 SuccessCount
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":22},{extra:[{color:"gold",text:"0"}],text:""}]}
+> data get block 0 -60 22 LastOutput
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":22},{extra:[{"":"'"},{color:"green",text:"{\"text\":\"[21:12:40] \",\"extra\":[{\"translate\":\"commands.function.scheduled.single\",\"with\":[\"t:many\"]}]}"},{"":"'"}],text:""}]}
+> setblock 0 -60 24 command_block{Command:"function t:mac",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,24]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.scheduled.single",with:["t:mac"]}]}
+. 6
+> data get block 0 -60 24 SuccessCount
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":24},{extra:[{color:"gold",text:"0"}],text:""}]}
+> data get block 0 -60 24 LastOutput
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":24},{extra:[{"":"'"},{color:"green",text:"{\"text\":\"[21:12:41] \",\"extra\":[{\"text\":\"\",\"extra\":[{\"translate\":\"commands.function.instantiationFailure\",\"with\":[\"t:mac\",{\"translate\":\"commands.function.error.missing_arguments\",\"with\":[\"t:mac\"]}]}],\"color\":\"red\"}]}"},{"":"'"}],text:""}]}
+> setblock 0 -60 26 command_block{Command:"function t:nope",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,26]}
+. 6
+> data get block 0 -60 26 SuccessCount
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":26},{extra:[{color:"gold",text:"0"}],text:""}]}
+> data get block 0 -60 26 LastOutput
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":26},{extra:[{"":"'"},{color:"green",text:"{\"text\":\"[21:12:41] \",\"extra\":[{\"text\":\"\",\"extra\":[{\"translate\":\"arguments.function.unknown\",\"with\":[\"t:nope\"]}],\"color\":\"red\"}]}"},{"":"'"}],text:""}]}
+@ schedule function t:nest 1t
+< {translate:"commands.schedule.created.function",with:[{"":"t:nest"},{"":1},{"":185L}]}
+< D:undefined:"outer":"Server"
+< "one"
+< "in"
+< D:undefined:"end":"Server"
+. 5
+@ schedule function t:fail 1t
+< {translate:"commands.schedule.created.function",with:[{"":"t:fail"},{"":1},{"":191L}]}
+< D:undefined:"hi":"Server"
+. 5
+@ schedule function #t:tag 1t
+< {translate:"commands.schedule.created.tag",with:[{"":"t:tag"},{"":1},{"":197L}]}
+< "one"
+< "two"
+. 5
+- setblock 0 -60 28 command_block{Command:"execute as @a run function t:nest",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,28]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{translate:"commands.function.scheduled.single",with:["t:nest"]}]}
+< D:undefined:"outer":{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}
+< "one"
+< "in"
+< D:undefined:"end":{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{translate:"commands.function.result",with:[{"":"t:nest"},{"":5}]}]}
+. 6
+> data get block 0 -60 28 SuccessCount
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":28},{extra:[{color:"gold",text:"1"}],text:""}]}
+> data get block 0 -60 28 LastOutput
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":28},{extra:[{"":"'"},{color:"green",text:"{\"text\":\"[21:12:43] \",\"extra\":[{\"translate\":\"commands.function.result\",\"with\":[\"t:nest\",5]}]}"},{"":"'"}],text:""}]}
+> setblock 0 -60 30 command_block{Command:"execute store result score r q run function t:nest",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,30]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.scheduled.single",with:["t:nest"]}]}
+< D:undefined:"outer":"@"
+< "one"
+< "in"
+< D:undefined:"end":"@"
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.result",with:[{"":"t:nest"},{"":5}]}]}
+. 6
+> data get block 0 -60 30 SuccessCount
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":30},{extra:[{color:"gold",text:"1"}],text:""}]}
+> data get block 0 -60 30 LastOutput
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":30},{extra:[{"":"'"},{color:"green",text:"{\"text\":\"[21:12:43] \",\"extra\":[{\"translate\":\"commands.function.result\",\"with\":[\"t:nest\",5]}]}"},{"":"'"}],text:""}]}
+> setblock 0 -60 32 command_block{Command:"return 3",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,32]}
+. 6
+> data get block 0 -60 32 SuccessCount
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":32},{extra:[{color:"gold",text:"1"}],text:""}]}
+> data get block 0 -60 32 LastOutput
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["LastOutput"]}],text:""}
+> setblock 0 -60 34 command_block{Command:"function #t:tag",auto:1b}
+< {translate:"commands.setblock.success",with:[I;0,-60,34]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.scheduled.multiple",with:[{extra:[{"":"t:say"},{color:"gray",text:", "},{"":"t:say2"}],text:""}]}]}
+< "one"
+< "two"
+. 6
+> data get block 0 -60 34 SuccessCount
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":34},{extra:[{color:"gold",text:"0"}],text:""}]}
+> data get block 0 -60 34 LastOutput
+< {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":34},{extra:[{"":"'"},{color:"green",text:"{\"text\":\"[21:12:44] \",\"extra\":[{\"translate\":\"commands.function.scheduled.multiple\",\"with\":[{\"text\":\"\",\"extra\":[\"t:say\",{\"text\":\", \",\"color\":\"gray\"},\"t:say2\"]}]}]}"},{"":"'"}],text:""}]}

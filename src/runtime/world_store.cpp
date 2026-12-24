@@ -298,6 +298,12 @@ bool ColumnStore::inhabit(ChunkPos pos) {
     return true;
 }
 
+void ColumnStore::set_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) {
+    if (!biomes.accepts(dimension_)) throw std::invalid_argument("biomes for another dimension");
+    touch(pos);
+    columns_.at(pos).record.biomes = std::move(biomes);
+}
+
 const LevelDump::Chunk* ColumnStore::record(ChunkPos pos) const {
     visit(pos);
     const auto it = columns_.find(pos);

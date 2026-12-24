@@ -6,6 +6,7 @@
 #include "fish_spawn.hpp"
 #include "zombie.hpp"
 #include "village_command.hpp"
+#include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/creature_egg.hpp>
 #include "passive_spawn.hpp"
 #include <circuit/contracts/game_mode.hpp>
@@ -241,8 +242,7 @@ Plan place_entity(RuleContext& ctx, Hand hand, contracts::Vec3 feet) {
             // persistence. Other dimensions retain the local egg origins.
             using enum animal::BreedOrigin;
             const bool cow = hand.kind == EntityKind::cow;
-            stock.activity.origin = ctx.dimension() == contracts::DimensionId::overworld
-                ? (cow ? mobile : walking_flock) : (cow ? egg_cow : egg_flock);
+            stock.activity.origin = local_origin(hand.kind, ctx.dimension(), cow ? mobile : walking_flock);
             stock.activity.yaw = yaw;
             if (hand.kind == EntityKind::sheep) stock.wool_color = animal::coat(ctx.random_int(animal::coat_draws), climate);
             else stock.variant = climate;

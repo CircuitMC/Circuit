@@ -16,6 +16,7 @@ public:
     [[nodiscard]] gameplay::StorageResult apply(const contracts::CommandStorage& write,
                                                const std::optional<contracts::StorageValue>& live = {});
     [[nodiscard]] std::optional<protocol::nbt::Tag> read(std::string_view id) const;
+    [[nodiscard]] std::vector<std::string> names() const;
 
 private:
     gameplay::CommandStore values_;

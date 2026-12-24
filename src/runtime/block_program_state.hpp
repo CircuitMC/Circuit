@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/runtime/engine.hpp>
 #include <circuit/gameplay/context.hpp>
+#include <circuit/gameplay/actor_action.hpp>
 #include <circuit/gameplay/avatars.hpp>
 
 namespace circuit::runtime::detail {
@@ -31,6 +32,10 @@ struct BlockProgramState {
     gameplay::AttackHands& hands;
     [[nodiscard]] gameplay::command_cell::Reply run(contracts::BlockPos pos, const contracts::CommandMemory& memory,
                                                     contracts::EntityId vehicle);
+    // One entry of the function schedule, due now.
+    void run_function(contracts::BlockPos spawn, const gameplay::FunctionSchedule::Entry&);
+    // A player's command, line by line. Nothing happens without the player.
+    void run_command(const contracts::RunCommand&);
 private:
     [[nodiscard]] BlockSource::Result apply(const contracts::Command&);
 };

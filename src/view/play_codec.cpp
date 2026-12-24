@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../server/exhibit_data.hpp"
+#include <circuit/protocol/nbt_text.hpp>
 #include <circuit/contracts/decorated_pot.hpp>
 #include <circuit/contracts/tripwire.hpp>
 #include <limits>
@@ -15,6 +16,7 @@
 #include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/item_ids.hpp>
 #include <circuit/protocol/content.hpp>
+#include <circuit/protocol/framing.hpp>
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -178,7 +180,7 @@ Bytes Wire::set_health(float health, std::int32_t food, float saturation) const 
 }
 Bytes Wire::set_held_slot(std::int32_t slot) const { return packet(id_->set_held_slot, Writer().varint(slot)); }
 Bytes Wire::spawn_position(WirePosition pos, float angle) const {
-    return packet(id_->spawn_position, Writer().position(pos).f32(angle));
+    return packet(id_->spawn_position, Writer().position(protocol::folded(pos)).f32(angle));
 }
 
 Bytes Wire::server_data(std::string_view motd) const {
@@ -251,6 +253,7 @@ Bytes Wire::chunk_batch_finished(std::int32_t count) const {
     return w.take();
 }
 void Wire::begin_chunk(Writer& out) const { out.varint(id_->level_chunk); }
+void Wire::begin_biomes(Writer& out) const { out.varint(id_->chunk_biomes); }
 void Wire::begin_light(Writer& out, std::int32_t x, std::int32_t z) const {
     out.varint(id_->light_update).varint(x).varint(z);
 }
@@ -347,9 +350,41 @@ Bytes Wire::keep_alive(std::int64_t id) const {
     keep_alive(w, id);
     return w.take();
 }
+namespace {
+// The literal parts of a component until they reach 256 bytes.
+void literal_text(const nbt::Tag& text, std::string& out) {
+    if (out.size() >= 256) return;
+    if (text.type() == nbt::TagType::string) out += text.text();
+    else if (text.type() == nbt::TagType::list)
+        for (const auto& item : text.items()) literal_text(item, out);
+    else for (const auto key : {"", "text", "with", "extra"})
+        if (const auto* part = text.find(key)) literal_text(*part, out);
+}
+} // namespace
+
+void write_shown(Writer& w, const nbt::Tag& text) {
+    if (nbt::encodable(text)) {
+        Writer whole;
+        nbt::write_network(whole, text);
+        // Leave room for the packet's other fields.
+        if (whole.size() + 64 <= protocol::FrameLimits{}.max_frame) return void(w.raw(whole.bytes()));
+    }
+    // Official servers send the start of a message they cannot encode.
+    // They also spell out its translated parts, which have no text here.
+    std::string start;
+    literal_text(text, start);
+    auto list = nbt::Tag::list(nbt::TagType::compound);
+    list.push(nbt::colored_text(std::string(nbt::encodable_prefix(start, 256)), "yellow"));
+    auto notice = nbt::Tag::compound();
+    notice.set("translate", nbt::Tag::string("multiplayer.message_not_delivered"));
+    notice.set("with", std::move(list));
+    notice.set("color", nbt::Tag::string("red"));
+    nbt::write_network(w, notice);
+}
+
 Bytes Wire::system_chat(const nbt::Tag& text, bool overlay) const {
     Writer w;
-    nbt::write_network(w, text);
+    write_shown(w, text);
     w.boolean(overlay);
     return packet(id_->system_chat, w);
 }
@@ -463,7 +498,7 @@ Bytes Wire::command_chat(CommandChat kind, const nbt::Tag& text, const nbt::Tag&
     if ((kind == CommandChat::outgoing || kind == CommandChat::team_incoming ||
          kind == CommandChat::team_outgoing) != bool(target)) throw std::invalid_argument("command chat recipient");
     Writer w;
-    nbt::write_network(w, text);
+    write_shown(w, text);
     // Each holder is one more than the entry in the synchronized chat registry.
     w.varint(bound_chat_type(kind));
     nbt::write_network(w, sender);
@@ -500,7 +535,13 @@ Bytes Wire::player_info_game_mode(Uuid player, std::int32_t game_mode) const {
     return packet(id_->player_info_update, w);
 }
 Bytes Wire::set_camera(std::int32_t entity) const { return packet(id_->set_camera, Writer().varint(entity)); }
-Bytes Wire::cooldown(std::string_view group, std::int32_t ticks) const { return packet(id_->cooldown, Writer().string(group).varint(ticks)); }
+Bytes Wire::cooldown(std::string_view group, std::int32_t ticks) const {
+    // An item may name a group without a namespace, and the full name of the
+    // longest one is no protocol string. The short form means the same.
+    constexpr std::string_view standard = "minecraft:";
+    if (group.size() > 32767 && group.starts_with(standard)) group.remove_prefix(standard.size());
+    return packet(id_->cooldown, Writer().string(group).varint(ticks));
+}
 Bytes Wire::set_equipment(std::int32_t entity, std::span<const std::pair<std::uint8_t, WireStack>> slots) const {
     Writer w;
     w.varint(entity);
@@ -744,7 +785,7 @@ Bytes Wire::wall_metadata(std::int32_t id, std::optional<std::uint8_t> flags, bo
 
 Bytes Wire::fireball_metadata(std::int32_t id, std::optional<std::uint8_t> flags, bool silent,
                               bool no_gravity, const std::optional<WireStack>& item, bool dangerous) const {
-    if (id <= 0 || (flags && (*flags & ~65)) || (item && item->count != 1) ||
+    if (id <= 0 || (flags && (*flags & ~65)) || (item && item->count < 1) ||
         (item && dangerous) || (!dangerous && !item && !flags && !silent && !no_gravity))
         throw std::invalid_argument("invalid fireball metadata");
     Writer w;
@@ -1756,10 +1797,17 @@ Bytes Wire::entity_motion(std::int32_t entity_id, Vec3 velocity) const {
     const auto part = [](double v) { return static_cast<std::int16_t>(std::clamp(v, -3.9, 3.9) * 8000.0); };
     return packet(id_->set_entity_motion, Writer().varint(entity_id).i16(part(velocity.x)).i16(part(velocity.y)).i16(part(velocity.z)));
 }
+void write_client_data(Writer& out, const nbt::Tag& tag) {
+    Writer data;
+    nbt::write_network(data, tag);
+    if (data.bytes().size() <= max_block_client_data) out.raw(data.bytes());
+    else nbt::write_network(out, nbt::Tag::compound());
+}
+
 void Wire::block_entity_data(Writer& w, WirePosition at, std::int32_t type, const protocol::nbt::Tag& tag) const {
     w.varint(id_->block_entity_data);
     w.position(at).varint(type);
-    nbt::write_network(w, tag);
+    write_client_data(w, tag);
 }
 Bytes Wire::block_entity_data(WirePosition at, std::int32_t type, const protocol::nbt::Tag& tag) const {
     Writer w;

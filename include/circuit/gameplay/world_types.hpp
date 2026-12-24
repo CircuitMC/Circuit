@@ -44,6 +44,8 @@
 #include <circuit/gameplay/cow_activity.hpp>
 #include <circuit/gameplay/block.hpp>
 #include <circuit/gameplay/biomes.hpp>
+#include <circuit/gameplay/entity_tags.hpp>
+#include <circuit/gameplay/function_schedule.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/maps.hpp>
 #include <circuit/gameplay/random_sequence.hpp>
@@ -409,6 +411,9 @@ struct EntityHeader {
     }
     FootstepState footsteps{};
     ActorState<contracts::LocatorSettings> locator{};
+    // Command tags of a kind whose payload has no list of its own. Always
+    // empty for the other kinds: Entity::tags() reads whichever applies.
+    EntityTags labels{};
     bool operator==(const EntityHeader&) const = default;
 };
 
@@ -603,24 +608,6 @@ struct ExperienceBottlePayload {
     bool in_water{}; // at the end of the preceding turn
     bool operator==(const ExperienceBottlePayload&) const = default;
 };
-// Preserve the stored order of unique command tags. Copies of a moving
-// entity can share the strings until its tag list changes.
-class EntityTags {
-public:
-    static constexpr std::size_t max_count = contracts::max_projectile_tags;
-    static constexpr std::size_t max_bytes = contracts::max_projectile_tag_bytes;
-    static constexpr std::size_t max_string = contracts::max_projectile_tag_string;
-    [[nodiscard]] static std::optional<EntityTags> make(std::vector<std::string> names);
-    [[nodiscard]] std::span<const std::string> values() const noexcept {
-        return data_ ? std::span<const std::string>(*data_) : std::span<const std::string>{};
-    }
-    bool operator==(const EntityTags& other) const noexcept {
-        return data_ == other.data_ || std::ranges::equal(values(), other.values());
-    }
-private:
-    std::shared_ptr<const std::vector<std::string>> data_;
-};
-
 // Projectiles and infected residents share the optional tag section in
 // the entity record. Tridents store tags in their own payload under 131.
 [[nodiscard]] constexpr bool ordinary_undead_tags(EntityKind kind) noexcept {
@@ -1896,6 +1883,12 @@ struct Entity : EntityHeader {
         return kind == EntityKind::boat || animal_species(kind) || kind == EntityKind::endermite ||
                undead_family() || fish_family() || (has_ground_body() && kind != EntityKind::armor_stand);
     }
+    // The command tags of any kind of entity, wherever they are kept.
+    [[nodiscard]] const EntityTags& tags() const noexcept;
+    [[nodiscard]] bool set_tags(EntityTags);
+    [[nodiscard]] bool own_tag_slot() const noexcept;
+    // The same list, except that kinds with a list in their payload other
+    // than the projectile section read as untagged.
     [[nodiscard]] const EntityTags& projectile_tags() const noexcept;
     [[nodiscard]] bool set_projectile_tags(EntityTags);
     // After a tipped arrow fades, the actor can retain its custom data
@@ -2730,6 +2723,7 @@ struct WorldDump {
     // monster attempts and consume no random draws on their behalf.
     bool spawn_monsters{};
     TraderSchedule traders{};
+    FunctionSchedule schedule{};
     std::uint16_t insomnia_delay{};
     std::uint16_t patrol_delay{};
     RaidState raids{};

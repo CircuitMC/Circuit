@@ -16,7 +16,7 @@ struct Wire::Ids {
     std::int32_t update_advancements, select_advancements_tab, sb_seen_advancements;
     std::int32_t command_suggestions, sb_command_suggestion;
     std::int32_t login, set_health, game_event, player_abilities, set_held_slot, spawn_position, set_time, chunk_center,
-        chunk_batch_start, chunk_batch_finished, level_chunk, light_update, forget_chunk, block_update, block_event, level_event, block_changed_ack,
+        chunk_batch_start, chunk_batch_finished, level_chunk, light_update, chunk_biomes, forget_chunk, block_update, block_event, level_event, block_changed_ack,
         player_position, move_vehicle, set_entity_link, set_passengers, player_rotation, player_look_at, keep_alive, system_chat, player_chat, player_info_update, player_info_remove, add_entity,
         set_entity_data, remove_entities, entity_position_sync, rotate_head, container_set_content, disconnect, take_item_entity,
         horse_screen, open_screen, container_close, container_set_slot, container_set_data, set_cursor_item, set_player_inventory, respawn, combat_kill, damage_event, sb_container_click,
@@ -36,5 +36,8 @@ struct Wire::Ids {
         sb_chat_command_signed, sb_chat, sb_player_input, sb_move_vehicle, sb_paddle_boat, sb_player_abilities, sb_player_loaded, sb_client_command, sb_player_command,
         sb_recipe_book_seen_recipe, sb_recipe_book_change_settings, sb_place_recipe, sb_edit_book, sb_sign_update, sb_command_block, sb_command_minecart, open_sign_editor;
 };
+
+// A text that commands made. One that no packet can hold becomes a notice.
+void write_shown(protocol::Writer&, const protocol::nbt::Tag&);
 
 } // namespace circuit::server

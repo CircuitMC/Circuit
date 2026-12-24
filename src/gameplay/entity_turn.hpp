@@ -12,6 +12,7 @@
 #include "plate_internal.hpp"
 #include "mount.hpp"
 #include "leash.hpp"
+#include "entity_travel.hpp"
 
 namespace circuit::gameplay::animal {
 void check_cauldron(RuleContext&, contracts::EntityId, contracts::Vec3 opening);
@@ -41,7 +42,7 @@ struct EntityTurn {
 
 void run_breeding_turn(RuleContext&, contracts::EntityId, EntityTurn);
 
-inline void run_one_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
+inline void run_actor_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         footsteps::mob_step(ctx, id);
         if (const auto* e = ctx.peek_entity(id); e && e->leash() && !e->returns && e->last_tick != ctx.now())
@@ -109,25 +110,37 @@ inline void run_one_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn tu
     run_entity(ctx, id);
 }
 
+inline void run_travelling_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
+    travel::open_turn(ctx, id);
+    const auto* e = ctx.peek_entity(id);
+    if (!e || e->last_tick == ctx.now()) return;
+    const auto start = e->position;
+    run_actor_turn(ctx, id, turn);
+    travel::close_turn(ctx, id, start);
+}
+
 // What a boat or a cart carries has its turn right after it, also in the tick
 // it is taken, and none of its own (boat_seats, full_carts_meet).
 inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
-    if (ctx.bundle().rules->id != contracts::portal_rules) return run_one_turn(ctx, id, turn);
+    if (ctx.bundle().rules->id != contracts::portal_rules) return run_actor_turn(ctx, id, turn);
     if (const auto seat = ctx.vehicle_of(id); seat.value)
         if (const auto* hull = ctx.peek_entity(seat); hull && hull->is_vehicle()) return;
-    run_one_turn(ctx, id, turn);
+    run_travelling_turn(ctx, id, turn);
     const auto* hull = ctx.peek_entity(id);
     if (!hull || !hull->is_vehicle()) return;
     const auto seats = hull->vehicle_ride().read().seats;
     for (const auto& seat : seats) {
         const auto rider = seat.creature;
-        if (!rider.value) continue;
-        const auto* body = ctx.peek_entity(rider);
+        const auto* body = rider.value ? ctx.peek_entity(rider) : nullptr;
         if (!body || body->last_tick == ctx.now() || ctx.vehicle_of(rider) != id) continue;
         if (const auto at = std::ranges::lower_bound(turn.opening, rider); at != turn.opening.end() && *at == rider)
             turn.slot = static_cast<std::uint64_t>(at - turn.opening.begin());
-        run_one_turn(ctx, rider, turn);
+        run_travelling_turn(ctx, rider, turn);
     }
+    // Another rider moves the seat of the first, also when that one has had its turn.
+    for (const auto& seat : seats)
+        if (seat.creature.value && ctx.peek_entity(seat.creature) && ctx.vehicle_of(seat.creature) == id)
+            boats::follow(ctx, seat.creature);
 }
 
 } // namespace circuit::gameplay::detail

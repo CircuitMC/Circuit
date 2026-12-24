@@ -185,24 +185,24 @@ void Sessions::attribute_command(Player& sender, std::string_view text, std::spa
     key("commands.attribute.modifier.value.get.success", std::move(result));
 }
 
-void Sessions::attribute_matches(Player& sender, const server::Wire::Completion& input, const runtime::Engine& engine,
+bool Sessions::attribute_matches(Player& sender, const server::Wire::Completion& input, const runtime::Engine& engine,
                                  net::Outbox& out) {
-    const auto empty = [&] { out.send(sender.id, wire_.suggestions(input.transaction, 0, 0, {})); };
+    const auto empty = [&] { out.send(sender.id, wire_.suggestions(input.transaction, 0, 0, {})); return true; };
     if (permission(sender) < 2 || !current_roster(sender) || illegal_chat_text(input.text) ||
         std::ranges::any_of(input.text, [](unsigned char c) { return c >= 128; })) return empty();
     std::string_view line = input.text;
     if (line.starts_with('/')) line.remove_prefix(1);
     const auto cursor = line.rfind(' ');
-    if (cursor == line.npos) return empty();
+    if (cursor == line.npos) return false;
     const auto words = server::command_words(line.substr(0, cursor));
-    if (words.size() != 6 || words[3] != "modifier" || words[4] != "value" || words[5] != "get") return empty();
+    if (words.size() != 6 || words[3] != "modifier" || words[4] != "value" || words[5] != "get") return false;
     if (words[1].starts_with('@') && !server::valid_player_selector(words[1], false)) {
         const auto hints = server::player_target_hints(words[1]);
         if (hints.options.empty()) return empty();
         const auto start = static_cast<std::int32_t>(words[1].data() - input.text.data() + hints.start);
         out.send(sender.id, wire_.suggestions(input.transaction, start, static_cast<int>(input.text.size()) - start,
                                             hints.options));
-        return;
+        return true;
     }
     const auto property = attr::by_name(words[2]);
     if (!property) return empty();
@@ -228,5 +228,6 @@ void Sessions::attribute_matches(Player& sender, const server::Wire::Completion&
     // All matched tokens are ASCII, so their byte and UTF-16 lengths agree.
     out.send(sender.id, wire_.suggestions(input.transaction, static_cast<int>(input.text.size() - token.size()),
                                         static_cast<int>(token.size()), options));
+    return true;
 }
 } // namespace circuit::view

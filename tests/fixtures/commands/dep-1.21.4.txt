@@ -1,0 +1,72 @@
+# dep, Java 1.21.4, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
+> tp @s 0.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> scoreboard objectives add S dummy
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"S"},text:"S"}]}]}
+> function d:dep
+< {translate:"commands.function.scheduled.single",with:["d:dep"]}
+> scoreboard players get n S
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"n"},{"":11},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"S"},text:"S"}]}]}
+> function d:me
+< {translate:"commands.function.scheduled.single",with:["d:me"]}
+< "tagged"
+< {translate:"commands.function.result",with:[{"":"d:me"},{"":7}]}
+> scoreboard players get m S
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"m"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"S"},text:"S"}]}]}
+> execute as @a run function d:me
+< {translate:"commands.function.scheduled.single",with:["d:me"]}
+< "tagged"
+< {translate:"commands.function.result",with:[{"":"d:me"},{"":7}]}
+> scoreboard players get m S
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"m"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"S"},text:"S"}]}]}
+> function d:each
+< {translate:"commands.function.scheduled.single",with:["d:each"]}
+< D:undefined:"marked":{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}
+< D:undefined:"marked":{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}
+> scoreboard players get c S
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"c"},{"":102},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"S"},text:"S"}]}]}
+> execute if block 5 -57 3 stone
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 7 -57 3 stone
+< {translate:"commands.execute.conditional.pass"}
+> function d:born
+< {translate:"commands.function.scheduled.single",with:["d:born"]}
+< D:undefined:"marked":{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}
+> scoreboard players get b S
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"b"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"S"},text:"S"}]}]}
+> scoreboard players get c S
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"c"},{"":103},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"S"},text:"S"}]}]}
+> function d:fails
+< {translate:"commands.function.scheduled.single",with:["d:fails"]}
+> scoreboard players get f S
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"f"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"S"},text:"S"}]}]}
+> summon cow 3.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
+> summon cow 5.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
+> execute as @e[type=cow] run function d:me
+< {translate:"commands.function.scheduled.single",with:["d:me"]}
+< {translate:"commands.function.scheduled.single",with:["d:me"]}
+< "tagged"
+< {translate:"commands.function.result",with:[{"":"d:me"},{"":7}]}
+< "tagged"
+< {translate:"commands.function.result",with:[{"":"d:me"},{"":7}]}
+> execute as @e[type=cow] at @s run function d:mark
+< {translate:"commands.function.scheduled.single",with:["d:mark"]}
+< {translate:"commands.function.scheduled.single",with:["d:mark"]}
+< D:undefined:"marked":{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}
+< D:undefined:"marked":{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}
+- execute as @e[type=cow] at @s run function d:mark
+< {translate:"commands.function.scheduled.single",with:["d:mark"]}
+< {translate:"commands.function.scheduled.single",with:["d:mark"]}
+< {translate:"commands.function.result",with:[{"":"d:mark"},{"":0}]}
+< {translate:"commands.function.result",with:[{"":"d:mark"},{"":0}]}
+> scoreboard players get c S
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"c"},{"":105},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"S"},text:"S"}]}]}
+> gamerule sendCommandFeedback false
+> function d:dep
+> gamerule sendCommandFeedback true
+< {translate:"commands.gamerule.set",with:["sendCommandFeedback","true"]}
+> scoreboard players get n S
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"n"},{"":22},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"S"},text:"S"}]}]}

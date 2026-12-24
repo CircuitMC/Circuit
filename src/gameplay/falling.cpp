@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "entity_travel.hpp"
 #include "internal.hpp"
 #include "scaffolding.hpp"
 #include <circuit/gameplay/items.hpp>
@@ -210,6 +211,8 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     if (const auto* landed = ctx.peek_entity(id); landed->on_ground && ctx.bundle().rules->id == contracts::portal_rules)
         entity_inside(ctx, *landed);
     auto* self = ctx.entity(id);
+    // A portal takes it before it slows down or lands.
+    if (travel::leaving(ctx, *self, start, p)) return;
     const auto remove = [&](RemovalReason reason) {
         ctx.record(TraceKind::entity_removed, cell, id.value, static_cast<std::uint64_t>(reason));
         ctx.remove_entity(id);

@@ -21,6 +21,7 @@
 #include "enderman.hpp"
 #include "creeper_hit.hpp"
 #include "cart.hpp"
+#include "entity_travel.hpp"
 #include "internal.hpp"
 #include "precipitation.hpp"
 #include <circuit/gameplay/physics.hpp>
@@ -495,12 +496,15 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
         dripleaf_hit(ctx, hit->block);
         return;
     }
-    const double drag = in_water ? static_cast<double>(0.6f) : static_cast<double>(0.99f);
-    if (ctx.bundle().rules->id == contracts::portal_rules) {
-        lift_in_columns(ctx, start, to, live.velocity, .5, .5, false);
-        (void)slide_on_honey(ctx, live, start, to, live.velocity, .5, .5, false);
+    // A shot that a portal takes away keeps the speed it arrived with.
+    if (!travel::leaving(ctx, live, start, to)) {
+        const double drag = in_water ? static_cast<double>(0.6f) : static_cast<double>(0.99f);
+        if (ctx.bundle().rules->id == contracts::portal_rules) {
+            lift_in_columns(ctx, start, to, live.velocity, .5, .5, false);
+            (void)slide_on_honey(ctx, live, start, to, live.velocity, .5, .5, false);
+        }
+        live.velocity = {live.velocity.x * drag, live.velocity.y * drag - arrow_gravity, live.velocity.z * drag};
     }
-    live.velocity = {live.velocity.x * drag, live.velocity.y * drag - arrow_gravity, live.velocity.z * drag};
     burn(to);
     // Water it ends the tick in puts it out.
     if (live.arrow().fire > 0 && water_at(ctx, physics::box_at(to, 0.5, 0.5)).inside) live.arrow().fire = 0;

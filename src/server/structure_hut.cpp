@@ -37,9 +37,11 @@ void settle_hut(Piece& hut, const Sites& sites) {
             ++count;
         }
     if (count != 63) bad("invalid swamp hut footprint");
-    const int y = total / count;
+    // A pack can raise the ground to the top of the world. The hut then
+    // stands as high as it fits.
     const auto shape = sites.terrain()->shape();
-    if (!shape.contains_y(y) || !shape.contains_y(y+6)) bad("swamp hut outside build height");
+    if (shape.height < 7) bad("swamp hut outside build height");
+    const int y = std::clamp(total / count, shape.min_y, shape.min_y + shape.height - 7);
     hut.origin.y = hut.box.low.y = y;
     hut.box.high.y = y + 6;
     hut.occupied = true;

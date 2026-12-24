@@ -42,6 +42,7 @@ void destroy_block(RuleContext& ctx, BlockPos pos);
 void update_front(RuleContext& ctx, BlockPos pos, Direction output, std::optional<BlockState> cause = std::nullopt);
 // Reactions to a state set at `pos` (every change, `previous` was there before)
 // and to the removal of a block of another type.
+void create_contents(RuleContext& ctx, BlockPos pos, BlockState written);
 void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState previous);
 void on_removed(RuleContext& ctx, BlockPos pos, BlockState previous);
 void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, BlockState cause);
@@ -246,6 +247,9 @@ void run_piston_event(RuleContext& ctx, const BlockEvent& event, BlockState stat
 // (nothing for blocks that need a tool when none is given), `by_entity` when
 // a player or an explosion's entity broke it (loot tables that need one).
 void drop_items(RuleContext& ctx, BlockPos pos, BlockState destroyed, ItemStack tool = {}, bool by_entity = false);
+// What a command breaks: stone gives its cobblestone, as in an explosion.
+void drop_without_tool(RuleContext& ctx, BlockPos pos, BlockState destroyed);
+void destroy_by_command(RuleContext& ctx, BlockPos pos);
 // The stacks a block drops (loot tables roll from their random sequences):
 // what `tool` harvests, or, when it `exploded`, what it drops without a tool.
 std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState destroyed, const ItemStack& tool, bool exploded,
