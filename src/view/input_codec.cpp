@@ -325,6 +325,70 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         if (*mode < 0 || *mode > 2 || *flags > 7) return std::optional<Intent>{}; // no such settings
         return done(intent::CommandBlock{*pos, *mode, std::move(*command), *flags});
     }
+    if (id == i.sb_structure_block) {
+        namespace editor = contracts::editor;
+        TRY(pos, r.position());
+        TRY(action, r.varint());
+        TRY(mode, r.varint());
+        if (*action < 0 || *action > 3 || *mode < 0 || *mode > 3) return std::unexpected(CodecError::malformed);
+        TRY(name, r.string(32767));
+        std::array<std::int32_t, 6> box{};
+        for (std::size_t n = 0; n < 6; ++n) {
+            TRY(value, r.i8());
+            box[n] = std::clamp<std::int32_t>(*value, n < 3 ? -editor::max_offset : 0, n < 3 ? editor::max_offset : editor::max_side);
+        }
+        TRY(mirror, r.varint());
+        TRY(rotation, r.varint());
+        if (*mirror < 0 || *mirror > 2 || *rotation < 0 || *rotation > 3) return std::unexpected(CodecError::malformed);
+        TRY(metadata, r.string(128));
+        TRY(integrity, r.f32());
+        TRY(seed, r.varlong());
+        TRY(flags, r.u8());
+        intent::EditorBlock edit{*pos, static_cast<editor::Action>(*action), {}, {}, false};
+        editor::Structure s;
+        s.name = name->empty() ? "" : editor::resource_name(*name).value_or("");
+        if (s.name.empty()) edit.refused_name = std::move(*name);
+        s.metadata = std::move(*metadata);
+        s.offset = {box[0], box[1], box[2]};
+        s.size = {box[3], box[4], box[5]};
+        s.mode = static_cast<editor::Mode>(*mode);
+        s.mirror = static_cast<editor::Mirror>(*mirror);
+        s.rotation = static_cast<editor::Rotation>(*rotation);
+        s.integrity = std::isnan(*integrity) ? *integrity : std::clamp(*integrity, 0.0f, 1.0f);
+        s.seed = *seed;
+        s.ignore_entities = *flags & 1;
+        s.show_air = *flags & 2;
+        s.show_box = *flags & 4;
+        s.strict = *flags & 8;
+        edit.cell = editor::Record(std::move(s));
+        return done(std::move(edit));
+    }
+    if (id == i.sb_jigsaw_block) {
+        namespace editor = contracts::editor;
+        TRY(pos, r.position());
+        editor::Jigsaw j;
+        for (auto* field : {&j.name, &j.target, &j.pool}) {
+            TRY(text, r.string(32767));
+            auto full = editor::resource_name(*text);
+            if (!full) return std::unexpected(CodecError::malformed);
+            *field = std::move(*full);
+        }
+        TRY(state, r.string(32767));
+        TRY(joint, r.string(32767));
+        TRY(selection, r.varint());
+        TRY(placement, r.varint());
+        j.final_state = std::move(*state);
+        j.rollable = *joint == "rollable";
+        j.selection = *selection;
+        j.placement = *placement;
+        return done(intent::EditorBlock{*pos, editor::Action::update, editor::Record(std::move(j)), {}, *joint != "rollable" && *joint != "aligned"});
+    }
+    if (id == i.sb_jigsaw_generate) {
+        TRY(pos, r.position());
+        TRY(levels, r.varint());
+        TRY(keep, r.boolean());
+        return done(intent::JigsawGenerate{*pos, *levels, *keep});
+    }
     if (id == i.sb_sign_update) {
         TRY(pos, r.position());
         TRY(front, r.boolean());

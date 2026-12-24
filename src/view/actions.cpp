@@ -16,6 +16,7 @@
 #include "command_error.hpp"
 #include "command_feedback.hpp"
 #include "../server/command_data.hpp"
+#include "../server/editor_data.hpp"
 #include "avatar.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/gameplay/adventure.hpp>
@@ -559,6 +560,17 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             return;
         }
         if (creative && dig->status != 0) return;
+        if (creative && permission(p) < 2 && bundle_.rules->id == portal_rules) {
+            // Only an operator takes these away. The others get the block
+            // back together with its data.
+            const auto cell = engine.block_entity(level, at);
+            if (cell && *cell && (**cell).editor) {
+                correct(engine, out, id, at);
+                out.send(id, wire_.block_entity_data(dig->pos, server::editor_type((**cell).editor),
+                                                     server::editor_data((**cell).editor, bundle_.protocol)));
+                return;
+            }
+        }
         std::optional<gameplay::BlockState> mined;
         if (!creative) {
             mined = engine.block(level, at).value_or(gameplay::blocks::air());
@@ -616,6 +628,44 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             admit(std::move(edit), std::move(action));
         }
         return;
+    } else if (std::holds_alternative<input::EditorBlock>(intent) || std::holds_alternative<input::JigsawGenerate>(intent)) {
+        // Everyone but an operator in creative mode is ignored without an
+        // answer. The place of the block is not limited (structure_block).
+        if (permission(p) < 2 || !creative || !client.avatar || bundle_.rules->id != portal_rules ||
+            config_.chunk_projection != ChunkProjection::current) return;
+        EditEditor edit{.player = p.key()};
+        if (const auto* ask = std::get_if<input::JigsawGenerate>(&intent)) {
+            edit.pos = block(ask->pos);
+            edit.action = editor::Action::generate;
+            edit.levels = std::clamp(ask->levels, 0, EditEditor::max_levels);
+            edit.keep_jigsaws = ask->keep_jigsaws;
+        } else {
+            const auto& form = std::get<input::EditorBlock>(intent);
+            edit.pos = block(form.pos);
+            edit.action = form.action;
+            edit.cell = form.cell;
+            edit.refused_name = form.refused_name;
+        }
+        const auto cell = engine.block_entity(level, edit.pos);
+        if (!cell || !*cell || !(**cell).editor) return;
+        const auto& now = (**cell).editor;
+        const auto* s = edit.cell.structure();
+        const auto* j = edit.cell.jigsaw();
+        if ((s && !now.structure()) || (!s && !now.jigsaw())) return;
+        // The fields are saved as NBT strings, which hold less than a packet.
+        if (j && !protocol::nbt::encodable(j->final_state)) return;
+        if (j && std::get<input::EditorBlock>(intent).keep_joint) {
+            auto next = *j;
+            next.rollable = now.jigsaw()->rollable;
+            edit.cell = editor::Record(std::move(next));
+        } else if (s && edit.action == editor::Action::load && !s->name.empty() && config_.template_file)
+            edit.offered = config_.template_file(s->name);
+        if (edit.valid()) {
+            Action action{id};
+            if (s) action.editor_name = s->name.empty() ? edit.refused_name : s->name;
+            admit(std::move(edit), std::move(action));
+        }
+        return;
     } else if (const auto* text = std::get_if<input::SignUpdate>(&intent)) {
         // Distance expiry belongs to the sign's own tick. A valid lock
         // can still authorize submission while world ticks are frozen.
@@ -647,6 +697,16 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                 correct(engine, out, id, beside);
                 return;
             }
+            if (cell && *cell && (**cell).editor) {
+                // The client opens the window of a jigsaw block from what it
+                // knows; a structure block is sent once more.
+                if ((**cell).editor.structure())
+                    out.send(id, wire_.block_entity_data(use->pos, server::editor_type((**cell).editor),
+                                                         server::editor_data((**cell).editor, bundle_.protocol)));
+                correct(engine, out, id, at);
+                correct(engine, out, id, beside);
+                return;
+            }
         }
         const auto free = [&](BlockPos b) {
             for (auto other : nearby({b.x + 0.5, b.y + 0.5, b.z + 0.5}, 3.0, p.dimension)) {
@@ -668,6 +728,12 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         PlayerUse command{p.key(), use->hand ? offhand_slot : hand, at, face, front, look, p.sneaking, !creative,
                           mask(true, allowed(beside)), mask(free(at), free(beside)), cursor(use->cursor_x),
                           cursor(use->cursor_y), cursor(use->cursor_z), yaw};
+        if (bundle_.rules->id == portal_rules && (permission(p) < 2 || !creative)) {
+            // Others may use the clicked block with such an item, but not place it.
+            const auto& stack = client.tool(command.slot);
+            const auto* item = stack.empty() ? nullptr : gameplay::items::info(stack.item);
+            if (item && (item->name == "minecraft:structure_block" || item->name == "minecraft:jigsaw")) command.free = 0;
+        }
         if (client.avatar && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
             const auto& stack = client.tool(command.slot);
             command.cooling = client.avatar->cooling(stack);

@@ -88,6 +88,9 @@ public:
         // Exempt connections from the floating check without granting flight.
         bool allow_flight{};
         bool command_blocks{};
+        // The structure in a file of the world, by its full name. The host
+        // reads nothing outside the directory of such files.
+        std::function<contracts::editor::TemplateHandle(std::string_view)> template_file{};
         // Set only for the local operator interface. Never sent on login.
         std::optional<std::int64_t> local_seed{};
         // Supply even an empty description for current server sessions.
@@ -446,6 +449,7 @@ private:
     void mode_frames(const Player&, std::uint8_t mode, std::uint8_t flags, net::Outbox&);
     void publish_world_spawn(const contracts::SetWorldSpawn&, net::Outbox&);
     void publish_messages(const runtime::BlockEffects&, net::Outbox&);
+    void answer_editor(net::ConnId, contracts::editor::Answer, const std::string& name, net::Outbox&);
     std::uint8_t publish_mode(Player&, std::uint8_t mode, net::Outbox&, bool deferred = false);
     void packet(net::InboundEvent&, net::Outbox&, const Dispatch&, const runtime::Engine*);
     void play_packet(net::InboundEvent&, net::Outbox&, const Dispatch&, const runtime::Engine*);
@@ -667,6 +671,7 @@ private:
         std::optional<contracts::LootGrant::Mode> loot_reply{};
         std::optional<contracts::BlockPos> loot_at{};
         std::optional<std::string> command_edit{};
+        std::string editor_name{}; // of a structure block, for the answer
         contracts::EntityId cart{};
         contracts::EntityId boat_move{};
     };

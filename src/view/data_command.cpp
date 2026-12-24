@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../server/editor_data.hpp"
 #include "data_command.hpp"
 #include "../server/anvil_locator.hpp"
 #include "../server/anvil_tags.hpp"
@@ -293,6 +294,7 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
     if (box.conduit) return server::conduit_data(*box.conduit, wire.protocol(), pos);
     if (box.gateway) return server::gateway_data(*box.gateway, wire.protocol(), pos);
     if (box.program) return server::command_block_data(*box.program, wire.protocol(), pos);
+    if (box.editor) return server::editor_data(box.editor, wire.protocol(), pos);
     if (box.kind == gameplay::BlockType::comparator) {
         auto root = Tag::compound();
         root.set("id", Tag::string("minecraft:comparator"));

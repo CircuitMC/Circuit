@@ -35,6 +35,7 @@ struct Wire::Ids {
         sb_player_action, sb_use_item_on, sb_use_item, sb_set_carried_item, sb_set_creative_slot, sb_chat_command,
         sb_chat_command_signed, sb_chat, sb_player_input, sb_move_vehicle, sb_paddle_boat, sb_player_abilities, sb_player_loaded, sb_client_command, sb_player_command,
         sb_recipe_book_seen_recipe, sb_recipe_book_change_settings, sb_place_recipe, sb_edit_book, sb_sign_update, sb_command_block, sb_command_minecart, open_sign_editor;
+    std::int32_t sb_structure_block, sb_jigsaw_block, sb_jigsaw_generate;
 };
 
 // A text that commands made. One that no packet can hold becomes a notice.
