@@ -11,6 +11,7 @@ struct VesselChange {
     ItemStack output;
 };
 
+std::optional<VesselChange> bottled_mud(RuleContext&, const ItemStack&, BlockState);
 std::optional<VesselChange> vessel_change(RuleContext&, const contracts::PlayerUse&, const ItemStack&, BlockState);
 ItemStack exchange_vessel(RuleContext&, PlayerInventory&, const contracts::PlayerUse&, const VesselChange&);
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/decorated_pot.hpp>
 // Crafters, as both official servers run them (checked against their
 // traces; minecraft.wiki "Crafter").
 //
@@ -20,6 +21,7 @@
 // or holds fewer of it, so that they fill the grid evenly. A comparator
 // reads the slots that hold something or are disabled.
 #include "internal.hpp"
+#include <circuit/gameplay/jukebox.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <array>
 #include <vector>
@@ -39,7 +41,9 @@ void set_crafter(RuleContext& ctx, BlockPos pos, BlockState now) {
 // The result, or what is left of it, through the front.
 void deliver(RuleContext& ctx, BlockPos pos, Direction front, ItemStack stack) {
     const auto there = pos.relative(front);
-    if (is_container(ctx.block(there).type())) stack = insert_stack(ctx, there, stack, contracts::opposite(front));
+    if (is_container(ctx.block(there).type()) ||
+        (ctx.bundle().rules->id == contracts::portal_rules && (jukebox_record(ctx.block(there)) || is_decorated_pot(ctx.block(there)))))
+        stack = insert_stack(ctx, there, stack, contracts::opposite(front));
     // A composter below takes one item of it; the rest goes out (composter_inputs2).
     if (ctx.block(there).is(BlockType::composter) && compost_through(ctx, there, contracts::opposite(front), stack))
         if (--stack.count == 0) stack = {};

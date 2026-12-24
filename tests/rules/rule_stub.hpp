@@ -37,7 +37,11 @@ public:
     void remove_block_entity(BlockPos) override { unused(); }
     std::vector<EntityId> entities_in_cell(BlockPos) override { unused(); }
     std::vector<EntityId> entities_in_cells(BlockPos, BlockPos) override { unused(); }
+    std::vector<EntityId> warden_listeners(BlockPos, BlockPos) override { return {}; }
+    void disable_guard(contracts::PlayerKey) override {}
     const Entity* peek_entity(EntityId) override { unused(); }
+    EntityId fishing_line(contracts::PlayerKey) override { unused(); }
+    EntityId shooter_id(circuit::entity::Uuid) override { unused(); }
     Entity* entity(EntityId) override { unused(); }
     EntityId spawn_entity(const Entity&) override { unused(); }
     void relocate_entity(EntityId, Vec3) override { unused(); }
@@ -53,6 +57,7 @@ public:
     std::int32_t player_pose(contracts::PlayerKey) const override { unused(); }
     void remove_dead_player(contracts::PlayerKey) override { unused(); }
     std::optional<std::int32_t> column_top(std::int32_t, std::int32_t) override { unused(); }
+    std::vector<BlockPos> lightning_rods(ChunkPos, ChunkPos) const override { unused(); }
     std::uint32_t record(TraceKind, BlockPos, std::uint64_t, std::uint64_t, std::uint64_t) override { unused(); }
     RandomSequence& random_sequence(const std::string&, const SequenceIdHash&) override { unused(); }
 

@@ -2,6 +2,7 @@
 #include "session_fixture.hpp"
 #include "../support/check.hpp"
 #include <openssl/evp.h>
+#include <circuit/auth/crypto.hpp>
 #include <openssl/pem.h>
 #include <openssl/x509v3.h>
 #include <pace/runtime/task_group.hpp>
@@ -113,6 +114,34 @@ void sessions(Test test) {
     });
 }
 } // namespace
+
+CIRCUIT_TEST("online profiles require a complete HTTPS certificate directory and reuse it across logins") {
+    const auto issuer = auth::RsaKeyPair::generate(2048);
+    const auto& der = issuer.public_der();
+    std::string encoded(4 * ((der.size() + 2) / 3) + 1, '\0');
+    const auto n = EVP_EncodeBlock(reinterpret_cast<unsigned char*>(encoded.data()),
+        reinterpret_cast<const unsigned char*>(der.data()), static_cast<int>(der.size()));
+    require(n > 0, "encode synthetic issuer");
+    encoded.resize(n);
+    const auto directory = R"({"playerCertificateKeys":[{"publicKey":")" + encoded + R"("}]})";
+    sessions([&](SessionServer& server, pace::task_group& group) -> pace::task<void> {
+        const auto trust = std::make_shared<auth::ChatTrust>();
+        const auto verify = net::session_verifier(server.options(), trust, server.options());
+        for (int i = 0; i < 3; ++i) {
+            auto pending = group.spawn(verify(login));
+            const auto original = co_await server.reply(SessionServer::ok(SessionServer::profile));
+            require(original.starts_with("GET /session/minecraft/hasJoined?"), "fresh identity check");
+            if (i < 2) {
+                const auto request = co_await server.reply(SessionServer::ok(i == 0 ? "{}" : directory));
+                require(request.starts_with("GET /publickeys HTTP/1.1\r\n") && !request.contains("claimed"),
+                        "directory endpoint carries no player parameters");
+            }
+            const auto result = co_await std::move(pending);
+            require(result.has_value() == (i != 0) && trust->fresh(auth::ChatTrust::Clock::now()) == (i != 0),
+                    "unusable key response never admits a profile");
+        }
+    });
+}
 
 CIRCUIT_TEST("HTTPS session resolves localhost and reads fragmented chunked and close-delimited answers") {
     sessions([](SessionServer& server, pace::task_group& group) -> pace::task<void> {

@@ -3,6 +3,7 @@
 #include "../server/wire.hpp"
 #include "item_cooldown.hpp"
 #include <circuit/gameplay/item_ids.hpp>
+#include <circuit/gameplay/food.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <circuit/gameplay/player.hpp>
 #include <bitset>
@@ -27,6 +28,25 @@ struct AvatarView {
         std::int32_t ticks, left;
         bool shield, with_components{};
         std::optional<std::uint64_t> admission{};
+        // A modified use keeps the selected sound and duration until the
+        // command settles. Ordinary stacks retain the static food table.
+        std::shared_ptr<const gameplay::food::Use> meal{};
+        bool bag{};
+        struct Crossbow {
+            std::uint8_t quick;
+            bool loaded{};
+        };
+        std::optional<Crossbow> crossbow{};
+        [[nodiscard]] bool timed() const noexcept {
+            return bag || crossbow.has_value() || instrument() || trident() || brush();
+        }
+        std::int32_t last_brush{};
+        [[nodiscard]] bool brush() const noexcept {
+            return stack.item == gameplay::items::brush && !meal;
+        }
+        [[nodiscard]] bool trident() const noexcept {
+            return stack.item == gameplay::items::trident && !meal;
+        }
         [[nodiscard]] bool instrument() const noexcept {
             return stack.item == gameplay::items::spyglass || stack.item == gameplay::items::goat_horn;
         }
@@ -34,6 +54,24 @@ struct AvatarView {
     std::vector<contracts::PlayerEffect> effect_commands;
     std::vector<protocol::Bytes> effect_feedback, kill_feedback, beacon_sounds;
     std::optional<Use> use;
+    struct CrossbowInput {
+        std::uint64_t admission{};
+        bool fire{};
+    };
+    std::optional<CrossbowInput> crossbow_pending;
+    std::optional<std::uint64_t> trident_pending;
+    std::optional<std::uint64_t> spin_pending;
+    // The spinning bit changes on release. Body rotation starts one turn later.
+    std::uint8_t spin_turns{};
+    std::uint32_t death_turns{}; // death screen ticks not yet counted by the rules
+    // Even a denied takeoff repeats the actor flags. Keep each transition
+    // until the living update so a double press is visible in order.
+    struct GlideReply {
+        bool active;
+        bool pose{};
+    };
+    std::vector<GlideReply> glide_replies;
+    bool spin_started{};
     std::optional<contracts::Vec3> spawn;
     std::optional<contracts::Tick> swing;
     std::optional<std::uint8_t> released;
@@ -81,17 +119,43 @@ struct AvatarView {
 
     using EffectMask = std::bitset<gameplay::effects::count>;
     EffectMask splash_shown;
+    struct Protection {
+        struct Jump {
+            contracts::Vec3 destination;
+            bool accepted;
+        };
+        using Step = std::variant<protocol::Bytes, gameplay::food::PlaySound, Jump>;
+        contracts::Vec3 origin;
+        std::vector<Step> steps;
+    };
+    std::map<contracts::OrderKey, Protection> protection;
     struct TickEvents {
+        struct Rescue {
+            contracts::OrderKey key;
+            std::size_t injuries;
+            std::optional<contracts::OrderKey> ordered{};
+            bool linked{};
+        };
+        std::vector<Rescue> rescues;
+        void link_rescue(contracts::OrderKey key, bool ordered) {
+            if (rescues.empty()) return;
+            auto& last = rescues.back();
+            if (last.linked || last.key.tick != key.tick || last.key.phase != key.phase ||
+                last.key.level != key.level || last.key.root != key.root) return;
+            last.linked = true;
+            last.injuries = injuries.size();
+            if (ordered) last.ordered = key;
+        }
         struct Injury {
             std::uint64_t flags;
             contracts::BlockPos cell;
             bool cauldron{};
         };
         std::vector<Injury> injuries;
-        std::bitset<contracts::player_slots> placed;
+        std::bitset<contracts::player_slots> placed, dispensed;
         EffectMask splash;
         std::uint16_t ordered_breaks{}; // Hotbar or offhand breaks published by the action.
-        bool attacked{}, lethal{}, wear{}, emptied{}, hand_swap{}, sprint_hit{}, relocated{}, pearled{};
+        bool attacked{}, lethal{}, wear{}, emptied{}, hand_swap{}, sprint_hit{}, relocated{}, pearled{}, gateway_jump{};
         bool extinguish_feedback{};
     } events;
     bool returning{}, hold_health{}, pending_death{};
@@ -104,10 +168,10 @@ struct AvatarView {
         return cooldowns.blocks(stack) || (fruit_cooldown && fruit_cooldown->ticks > 0 &&
                                             fruit_cooldown->group == ItemCooldown::key(stack));
     }
-    bool instrument_dirty{};
-    void cancel_instrument() {
+    bool hand_dirty{};
+    void release_hand() {
         released = use->slot == contracts::offhand_slot ? 2 : 0;
-        instrument_dirty = true;
+        hand_dirty = true;
         use.reset();
     }
     bool flying{};
@@ -123,6 +187,11 @@ struct AvatarView {
     std::optional<contracts::Tick> waiting_for_spawn;
     std::optional<std::pair<contracts::Vec3, contracts::Vec3>> fruit;
     std::optional<contracts::Vec3> fruit_origin;
+    std::shared_ptr<const gameplay::food::Use> fruit_meal;
+    std::vector<std::uint8_t> finished_effects;
+    // A lethal drink can show its remainder once before the death menu
+    // closes. The next full inventory comes from the simulation.
+    std::optional<std::pair<std::uint8_t, contracts::ItemStack>> death_remainder;
     std::vector<gameplay::attributes::Instance> changed, next_attributes;
     // Respawn metadata follows the position and command tree. Environmental
     // impacts publish their velocity with the following metadata update.
@@ -171,7 +240,9 @@ struct AvatarView {
     std::optional<gameplay::PlayerAvatar> previous;
     gameplay::player::Attributes attributes{};
     std::array<contracts::ItemStack, gameplay::equipment::slot_count> equipment{};
+    std::array<contracts::ItemStack, contracts::extra_equipment_slots> extra_equipment{};
     server::Wire::PlayerData data{};
+    std::array<std::array<std::uint64_t, 2>, 2> shoulder_ids{};
 };
 
 } // namespace circuit::view

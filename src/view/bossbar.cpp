@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "bossbar.hpp"
+#include "../server/styled_literal.hpp"
 #include "command_feedback.hpp"
 #include "title.hpp"
 #include <algorithm>
@@ -47,18 +48,7 @@ std::expected<BossTitle, CommandError> name(std::string_view input, std::size_t 
     return title;
 }
 
-Tag component(const BossTitle& name) {
-    if (name.color.empty() && !name.present) return Tag::string(name.text);
-    auto tag = Tag::compound();
-    if (!name.color.empty()) tag.set("color", Tag::string(name.color));
-    const auto style = [&](Attribute attr) {
-        if (name.present & attr.bit) tag.set(attr.key, Tag::boolean((name.enabled & attr.bit) != 0));
-    };
-    style(attributes[0]); // Underlining precedes the text in a literal component.
-    tag.set("text", Tag::string(name.text));
-    for (const auto& attr : std::span(attributes).subspan(1)) style(attr);
-    return tag;
-}
+Tag component(const BossTitle& name) { return server::styled_literal(name); }
 
 protocol::Bytes add(const Wire& wire, protocol::Uuid id, const BossBar& bar) {
     return wire.boss_add(id, component(bar.name), bar.progress(), static_cast<Wire::BossColor>(bar.color),

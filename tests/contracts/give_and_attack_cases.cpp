@@ -7,6 +7,27 @@ namespace {
 using namespace circuit::contracts;
 using circuit::test::require;
 
+CIRCUIT_TEST("loot inputs preserve table order, address and distinct recipients under v15") {
+    using enum LootGrant::Mode;
+    const PlayerKey p{7, 4};
+    CommandQueue queue;
+    for (auto grant : {LootGrant{p, {"demo:a", "demo:a"}}, LootGrant{p, {"demo:a"}, give, {p, {9, 8}}},
+                       LootGrant{p, {"demo:b"}, spawn, {}, {-4.5, 8, 0.25}},
+                       LootGrant{p, {"demo:c"}, insert, {}, {9, 41, -31}}})
+        require(queue.admit(grant).has_value(), "valid delivery");
+    for (auto bad : {LootGrant{p, {}}, LootGrant{p, {"demo:INVALID"}}, LootGrant{p, {"demo:c"}, give, {}},
+                     LootGrant{p, {"demo:c"}, give, {p, p}}, LootGrant{p, {"demo:a"}, reward, {p}},
+                     LootGrant{p, {"demo:b", "demo:a"}, spawn}, LootGrant{p, {"demo:a"}, insert, {}, {30000000, 0, 0}}})
+        require(!queue.admit(bad), "malformed loot input");
+    TickInput tick{1, queue.drain()};
+    const auto bytes = encode_tick_input(tick);
+    require(bytes.at(20) == std::byte{143} && decode_tick_input(bytes) == tick, "replay identity");
+    for (std::size_t n = 0; n < bytes.size(); ++n)
+        require(!decode_tick_input(std::span(bytes).first(n)), "reject truncation");
+    require(supports_extensions(tick.commands, portal_rules) && !supports_extensions(tick.commands, player_rules),
+            "versioned command");
+}
+
 void verify(CommandBody body, std::byte tag) {
     CommandQueue queue;
     require(!queue.admit(body, static_cast<DimensionId>(255)) && queue.admit(body) == 1, "dimension");

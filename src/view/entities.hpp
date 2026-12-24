@@ -2,6 +2,8 @@
 #pragma once
 #include "watchers.hpp"
 #include <circuit/gameplay/animal_motion.hpp>
+#include <circuit/gameplay/damage.hpp>
+#include <circuit/gameplay/trident.hpp>
 #include <array>
 #include <memory>
 
@@ -20,7 +22,8 @@ public:
                const std::vector<server::RegistryEntries>* standard = nullptr,
                ChunkProjection projection = ChunkProjection::current,
                std::string_view flat_biome = default_flat_biome, bool void_preset = false,
-               gameplay::BiomeField::Handle biomes = {}, bool stored_biomes = false);
+               gameplay::BiomeField::Handle biomes = {}, bool stored_biomes = false,
+               const gameplay::GameData* data = nullptr);
 
     // The configured cap is a horizontal radius in blocks. Items in
     // current player worlds also respect the effective view radius.
@@ -50,15 +53,24 @@ public:
     // publication, after the current player visibility pass.
     using Shooter = std::function<std::optional<std::int32_t>(net::ConnId, contracts::PlayerKey)>;
     // The public engine still reflects the preceding tick while commands
-    // are committed under a frozen clock. Keep final colors for snapshots
-    // and revisit only viewers of animals changed since the last delivery.
-    struct FrozenCoats {
+    // are committed under a frozen clock. Keep the latest coats and
+    // newborn entity images so a later subscriber sees the same objects.
+    struct FrozenContact {
+        float health{};
+        contracts::Vec3 velocity{};
+    };
+    struct FrozenEntities {
+        std::map<Target, gameplay::Entity> spawned;
+        std::set<Target> captured;
+        std::set<Target> ignited;
+        std::map<Target, gameplay::Entity> carts;
         std::map<Target, std::uint8_t> colors;
+        std::map<Target, FrozenContact> contacts;
         std::vector<Target> changed;
     };
     void publish(const runtime::Engine& engine, net::Outbox& out, const Blocks& blocks = {},
                  const std::function<void()>& events = {}, bool paused_after_tick = false,
-                 const Shooter& shooter = {}, const FrozenCoats* coats = nullptr);
+                 const Shooter& shooter = {}, const FrozenEntities* frozen = nullptr);
     [[nodiscard]] const ChunkWatchers& columns() const { return chunks_; }
     [[nodiscard]] std::vector<contracts::EntityId> visible(net::ConnId id) const;
     std::int32_t allocate(net::ConnId id);
@@ -72,25 +84,48 @@ public:
         bool grounded;
         protocol::Bytes metadata;
         bool hatch{};
+        protocol::Bytes attributes{};
+        std::array<std::int16_t, 3> offset{};
+        bool metadata_only{};
+    };
+    struct ShotUpdate {
+        Target target;
+        std::vector<BirthUpdate> rockets{};
     };
     void splash_effect(Target target, contracts::Tick due);
     void defer_fire_flag(Target target, contracts::Tick tick, bool previously_burning);
     void finish_shot(Target target, net::Outbox& out) const;
-    void burst_throw(Target target, net::Outbox& out, std::size_t& staged) const;
+    void fishing_motion(std::span<const contracts::TraceRecord>, net::Outbox&, std::size_t& staged);
+    void cart_hit(Target, float, net::Outbox&, std::size_t& staged);
+    void cart_primed(Target, net::Outbox&, std::size_t& staged) const;
+    void burst_throw(Target target, net::Outbox& out, std::size_t& staged, std::int8_t status = 3) const;
     void fade_shot(Target target, net::Outbox& out, std::size_t& staged);
     void finish_births(std::vector<BirthUpdate>& updates, net::Outbox& out);
+    // Conversion inherits one frame of the old burn flag. The new
+    // entity starts with a clear fire timer, including on disk.
+    struct Conversion { bool burning{}; };
     // A load or a returning viewer receives a complete current snapshot.
     void announce(contracts::DimensionId dimension, const gameplay::Entity& entity, net::Outbox& out,
                   bool born = true, std::vector<BirthUpdate>* family = nullptr, const gameplay::Entity* reward = nullptr,
-                  const Shooter& shooter = {}, float first_head = 0);
+                  const Shooter& shooter = {}, std::optional<float> offspring_head = {},
+                  std::optional<Conversion> conversion = {});
     // Drop all references now. Return the collector's old network ID
     // for later publication only if the item was still visible.
     using Removal = std::pair<net::ConnId, std::int32_t>;
     [[nodiscard]] std::optional<Removal> retire(Target target, net::Outbox& out, std::optional<net::ConnId> deferred);
     void stack(Target target, std::uint64_t packed, net::Outbox& out);
+    // Preserve only the retiring crystal's viewer-specific network IDs
+    // until the matching explosion packet closes the synchronous blast.
+    void begin_crystal(const contracts::TraceRecord& source);
+    [[nodiscard]] bool crystal_source(const contracts::TraceRecord& source) const;
+    [[nodiscard]] int crystal_number(net::ConnId id) const;
+    void finish_crystal() { crystal_.reset(); }
+    [[nodiscard]] entity::Uuid creeper_identity(net::ConnId, Target) const;
+    void ignite_creeper(Target, net::Outbox&, std::size_t& staged);
     void animal_event(Target target, net::Outbox& out, std::size_t& staged, std::int8_t status,
                       std::optional<std::int32_t> damage_type = {}) const;
     void animal_animation(Target, std::uint8_t animation, net::Outbox&) const;
+    [[nodiscard]] float fish_height(net::ConnId, Target, contracts::FishSpecies) const;
     void animal_hit(Target, const contracts::TraceRecord* direct, contracts::Tick, bool guarded, std::int32_t type,
                     const Shooter&, net::Outbox&, std::size_t& staged,
                     std::optional<contracts::Vec3> melee_velocity = {}, bool thrown = false);
@@ -102,16 +137,69 @@ public:
 
     // Look up only currently visible non-player entities. A subsequent
     // interaction still needs the game's reach and permission checks.
+    [[nodiscard]] std::optional<contracts::BlockPos> knot(net::ConnId viewer, std::int32_t number) const;
+    [[nodiscard]] bool obstructs_brush(net::ConnId, const runtime::Engine&, contracts::Vec3 origin,
+                                       contracts::Vec3 delta) const;
+    [[nodiscard]] bool holding_lead(net::ConnId, contracts::PlayerKey) const;
     [[nodiscard]] std::optional<Target> resolve(net::ConnId id, std::int32_t network_id) const;
+    // Visit visible filled frames once per audience member, without a
+    // second scan over mobs, dropped items or loaded columns.
+    using FrameVisitor = std::function<void(net::ConnId, Target, contracts::BlockPos, contracts::Direction,
+                                            const contracts::ItemStack&)>;
+    void map_frames(const FrameVisitor&) const;
+
+    struct Transmitter {
+        protocol::Uuid uuid{};
+        std::string holder;
+        contracts::Vec3 position{};
+        contracts::LocatorSettings settings{};
+        std::uint64_t revision{};
+    };
+    void watch_transmitters(const runtime::Engine&, bool active);
+    void refresh_transmitter(Target, std::uint64_t admission);
+    [[nodiscard]] const auto& transmitters() const { return transmitters_.value(); }
+    [[nodiscard]] std::optional<std::pair<Target, std::uint8_t>>
+        resolve_dragon(net::ConnId id, std::int32_t network_id) const;
     [[nodiscard]] std::optional<std::int32_t> network_id(net::ConnId id, Target target) const;
 
 private:
-    enum class AnimalState : std::uint8_t { none, awaiting_speed, current };
+    void update_transmitter(Target, const gameplay::Entity*);
+    std::optional<std::map<Target, Transmitter>> transmitters_;
+    enum class AnimalState : std::uint8_t { none, awaiting_speed, loaded_speed, current };
+    struct PetDisplay {
+        std::optional<contracts::PlayerKey> owner{};
+        std::uint8_t collar{14}, variant{1}, flags{}, motion{};
+        bool kitten{};
+    };
+    struct VillageDisplay {
+        contracts::VillagerData data{};
+        std::optional<contracts::BlockPos> bed{};
+        std::uint8_t refusal{};
+        bool child{}, curing{};
+    };
     // Track velocities only for visible animals that move under gravity or walk.
+    struct GearDisplay {
+        server::Wire::EquippedData metadata{};
+        std::array<contracts::ItemStack, contracts::gear_size> slots{};
+    };
     struct Walk {
         contracts::Vec3 sent{};
         float yaw{}, head{}, pitch{};
         contracts::Tick tick{};
+        gameplay::UndeadLoadout gear{};
+        std::uint8_t mob_flags{}, using_item{}, fish_size{};
+        std::int8_t swell_direction{-1};
+        bool creeper{}, powered{}, ignited{}, climbing{};
+        std::uint32_t carried{};
+        bool stared{};
+        std::uint8_t mob_pose{}, warden_anger{};
+        bool charging{};
+        gameplay::WitchDrink drink{};
+        std::unique_ptr<PetDisplay> pet{};
+        std::unique_ptr<VillageDisplay> village{};
+        std::unique_ptr<GearDisplay> equipped{};
+        bool gear_active{}, converting{}, sheared{}, angry_speed{}, flash_on_first_turn{};
+        entity::Uuid identity{};
     };
     // Only wounded animals or animals with ongoing effects need this
     // presentation state. The equipment, timers and health remain authoritative.
@@ -123,24 +211,57 @@ private:
         std::unique_ptr<protocol::Bytes> hatch_repeat{};
         std::vector<gameplay::effects::Particle> particles;
         gameplay::AnimalMotionEffects motion{};
+        std::uint32_t motion_tick{};
+        std::int32_t frozen{};
         std::int32_t count{};
         std::uint8_t flags{};
         bool ambient{}, direct{}, fresh{}, hit{}, thrown{}, refresh_effects{};
-        void track_effects(const std::vector<gameplay::effects::Effect>&, bool fire, server::Wire::PlayerData&);
+        void track_effects(const std::vector<gameplay::effects::Effect>&, bool fire, server::Wire::PlayerData&,
+                           bool glowing = false);
     };
     struct Flight;
+    struct DragonImage {
+        contracts::Vec3 velocity;
+        float yaw{}, pitch{};
+        gameplay::DragonPhase phase{};
+        bool dying{}, silent{}, disabled{};
+        entity::Uuid identity{};
+    };
     struct Candidate {
+        entity::Uuid identity{};
         std::int32_t number{};
         float animal_health{};
+        std::uint16_t pig_boost{};
         contracts::Vec3 position{};
         contracts::ItemStack stack{};
         std::int32_t value{};
-        bool visible{}, grounded{};
+        bool visible{}, grounded{}, cloud_waiting{};
+        std::int32_t air{gameplay::damage::max_air};
         std::uint8_t coat{};
         AnimalState animal{};
+        std::unique_ptr<gameplay::AnimalName> name{};
         std::unique_ptr<Wound> wound{};
         std::unique_ptr<Walk> walk{};
         std::unique_ptr<Flight> flight{};
+        std::unique_ptr<gameplay::CrystalPayload> crystal{};
+        std::unique_ptr<DragonImage> dragon{};
+    };
+    struct Mount {
+        std::array<gameplay::BoatSeat, 4> seats{};
+        std::array<std::int32_t, 4> sent{};
+        std::size_t count{};
+    };
+    struct Link {
+        entity::Uuid holder{};
+        std::optional<contracts::BlockPos> fence{};
+        contracts::EntityId resolved{};
+        std::int32_t sent{};
+        bool large{};
+    };
+    struct WitherBar {
+        protocol::Uuid key{};
+        float progress{};
+        contracts::ComponentPatch title{};
     };
     struct Observer {
         net::ConnId id;
@@ -150,6 +271,11 @@ private:
         std::uint8_t held_item_distance{};
         std::map<contracts::EntityId, Candidate> candidates{};
         std::map<std::int32_t, contracts::EntityId> visible{};
+        std::map<contracts::EntityId, Mount> mounts{};
+        std::map<Target, WitherBar> withers{};
+        std::map<contracts::EntityId, Link> links{};
+        std::map<contracts::BlockPos, std::int32_t> knots{};
+        std::set<contracts::EntityId> quad{};
     };
     using Slot = std::pair<std::uint16_t, std::uint32_t>;
     static Slot slot(net::ConnId id) { return {id.reactor, id.slot}; }
@@ -157,12 +283,30 @@ private:
     [[nodiscard]] bool in_range(const Camera& camera, const gameplay::Entity& entity) const;
     void unsubscribe(net::ConnId id, Target target);
     void clear(Observer& observer);
-    std::int32_t number_for(Observer& observer, Target target);
-    void display_endermite(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&, bool, std::vector<BirthUpdate>*);
+    using Lookup = std::function<const std::optional<gameplay::Entity>&(Target)>;
+    void leashes(Observer&, net::Outbox&, const Shooter&, const Lookup&);
+    std::int32_t number_for(Observer& observer, Target target, unsigned parts = 0);
+    [[nodiscard]] static std::int32_t projectile_owner(const Observer&, entity::Uuid, contracts::PlayerKey, const Shooter&);
+    void undead_gear(net::ConnId, int number, Walk&, const gameplay::Entity&, net::Outbox&, bool initial);
+    void equipped_gear(net::ConnId, int number, Walk&, const gameplay::Entity&, net::Outbox&,
+                       const server::Wire::EquippedData&);
+    void display_cart(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&,
+                      std::span<const gameplay::CartStep>);
+    void display_boat(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&);
+    void passengers(Observer&, net::Outbox&, const Shooter&) const;
+    void display_crystal(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&, bool, std::vector<BirthUpdate>*);
+    void display_dragon(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&, bool, std::vector<BirthUpdate>*);
+    void display_fireball(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&, bool,
+                          std::vector<BirthUpdate>*, const Shooter&);
+    void display_cloud(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&, bool, std::vector<BirthUpdate>*);
+    void wither_bar(Observer&, const gameplay::Entity&, net::Outbox&);
+    void display_living(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&, bool, std::vector<BirthUpdate>*,
+                         std::optional<Conversion> = {}, const Shooter& = {});
     void display(Observer& observer, Candidate& candidate, const gameplay::Entity& entity,
                  net::Outbox& out, bool born = false, const contracts::Vec3* mate = nullptr,
                  std::vector<BirthUpdate>* family = nullptr, bool defer_updates = false,
-                 const Shooter& shooter = {}, float first_head = 0);
+                 const Shooter& shooter = {}, std::optional<float> offspring_head = {},
+                 std::span<const gameplay::CartStep> path = {});
 
     // A tracked shot has one update interval shared by all viewers. Keep
     // each viewer's last transmitted velocity and flags separately.
@@ -171,7 +315,20 @@ private:
         float yaw{}, pitch{};
         bool burning{}, critical{}, stuck{};
         std::optional<std::int32_t> color{};
+        std::uint8_t pierce{}, loyalty{}, paddles{};
+        bool returning{}, glint{}, biting{}, cart_reversed{}, cart_lit{};
+        contracts::CommandRecord program{};
     };
+    struct DrawRelease {
+        net::ConnId viewer;
+        Target target;
+        std::int32_t number;
+    };
+    std::vector<DrawRelease> releases_;
+    void finish_shot(net::ConnId, const Candidate&, net::Outbox&) const;
+    void shot_motion(net::ConnId, Candidate&, const gameplay::Entity&, float yaw, float pitch, net::Outbox&) const;
+    void display_line(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&, bool, const Shooter&);
+    void display_trident(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&, bool, const Shooter&);
     void display_arrow(Observer& observer, Candidate& candidate, const gameplay::Entity& entity,
                        net::Outbox& out, bool born, const Shooter& shooter);
     // A thrown item shares its previous completed movement across viewers.
@@ -181,10 +338,13 @@ private:
         float yaw{}, pitch{};
         bool grounded{};
         std::uint64_t start{};
+        std::uint8_t interval{};
     };
     std::map<Target, ThrownItemView> throws_;
-    void display_throw(Observer&, Candidate&, const gameplay::Entity&, const gameplay::SnowballThrow&,
+    template<class Projectile>
+    void display_throw(Observer&, Candidate&, const gameplay::Entity&, const Projectile&,
                        net::Outbox&, bool born, std::vector<BirthUpdate>*, const Shooter&);
+    void move_throw(net::ConnId, Candidate&, const ThrownItemView&, net::Outbox&);
     void move_throws(net::Outbox&);
     void forget_projectile(Target target);
     static constexpr std::size_t arrow_interval = 20;
@@ -202,12 +362,13 @@ private:
         protocol::Bytes primary;
         protocol::Bytes motion{}, precursor{};
         bool lead_motion{true};
+        protocol::Bytes attributes{};
     };
     struct InitialSpeed {
         net::ConnId viewer;
         Target target;
         std::int32_t number;
-        float speed;
+        double speed;
     };
 
     ChunkWatchers chunks_;
@@ -217,11 +378,18 @@ private:
     std::optional<server::BlockPalette> falling_blocks_;
     std::uint32_t first_, shared_last_{};
     bool item_tracking_limits_, portal_view_;
+    const gameplay::GameData* data_;
+    struct CrystalBlast {
+        contracts::TraceRecord origin;
+        std::map<net::ConnId, std::int32_t> viewers{};
+    };
+    std::optional<CrystalBlast> crystal_{};
     std::map<Target, std::int32_t> shared_numbers_;
     std::map<Slot, Observer> observers_;
     // Also track out-of-range candidates in sent columns. A camera change
     // can reveal them even with no engine changes and no new chunk data.
     std::map<Target, std::set<net::ConnId>> subscribers_;
+    std::map<Target, std::pair<contracts::BlockPos, contracts::Direction>> frames_;
     std::map<Target, std::int32_t> pending_orb_values_;
     struct Embedded {
         std::int32_t count{};

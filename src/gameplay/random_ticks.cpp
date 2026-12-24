@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "storm.hpp"
+#include "precipitation.hpp"
 #include <algorithm>
 #include <array>
 #include <optional>
@@ -132,18 +134,19 @@ std::vector<ChunkPos> random_tick_order(std::vector<ChunkPos> chunks) {
 
 // One chunk's random ticks (both official servers, 1.21.8; random_ticks): with
 // randomTickSpeed n, n precipitation checks, each a nextInt(48) of the level
-// random that advances the position generator when it is 0 (snow and ice
-// forming, cauldrons filling and lightning are not modeled), then n picks in
+// random that advances the position generator when it is 0 (freezing, snow
+// and cauldron checks, precipitation.cpp), then n picks in
 // each section that holds blocks taking random ticks or water, from the
 // bottom up: the generator's next value v gives x = v >> 2 & 15,
 // z = v >> 10 & 15 and y = v >> 18 & 15 in the section, and the block there
 // takes its random tick when it is one that takes them (crops_growth,
 // stems_growth, grass_spread; crops.cpp, grass.cpp, farmland.cpp).
 void run_random_ticks(RuleContext& ctx, ChunkPos chunk, std::int32_t sections) {
+    if (thunderstorm(ctx)) detail::try_lightning(ctx, chunk);
     const auto speed = ctx.game_rule("randomTickSpeed");
     if (speed <= 0) return;
     for (std::int32_t k = 0; k < speed; ++k)
-        if (ctx.random_int(48) == 0) (void)ctx.random_tick_pick();
+        if (ctx.random_int(48) == 0) detail::climate::check(ctx, chunk, ctx.random_tick_pick());
     for (std::int32_t section = 0; section < sections; ++section) {
         // Whether the section takes them is read as its turn comes: a block
         // grown into it from the one below counts at once (bamboo_growth).
@@ -156,6 +159,7 @@ void run_random_ticks(RuleContext& ctx, ChunkPos chunk, std::int32_t sections) {
             const auto s = ctx.block(pos);
             if (!takes_random_ticks(s)) continue;
             if (detail::is_crop(s)) detail::crop_random_tick(ctx, pos, s);
+            else if (detail::is_dried_ghast(s)) detail::dried_ghast_random_tick(ctx, pos, s);
             else if (detail::is_stem(s)) detail::stem_random_tick(ctx, pos, s);
             else if (detail::is_spreading_dirt(s)) detail::spreading_dirt_random_tick(ctx, pos, s);
             else if (detail::is_nylium(s)) detail::nylium_random_tick(ctx, pos, s);

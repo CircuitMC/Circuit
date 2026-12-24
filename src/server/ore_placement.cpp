@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "ore_deposits.hpp"
+#include "biome_source.hpp"
+#include "biome_zoom.hpp"
 #include <circuit/gameplay/decoration_random.hpp>
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
 #include <bitset>
 #include <cmath>
 #include <numbers>
+#include <optional>
 #include <unordered_map>
 
 namespace circuit::server {
@@ -124,6 +127,7 @@ struct Window {
     const Terrain::Sample& sample;
     contracts::WorldShape shape;
     contracts::ChunkPos pos;
+    std::uint8_t cave_air;
     // The target, an overlapping origin, that origin's earlier
     // neighbours, then their projection and one block for exposure.
     static constexpr int radius = 3;
@@ -140,7 +144,7 @@ struct Window {
     [[nodiscard]] int offset(int x, int y, int z) const {
         return 256 * (y - shape.min_y) + 16 * ((z + margin) % 16) + (x + margin) % 16;
     }
-    [[nodiscard]] std::uint8_t at(int x, int y, int z) {
+    [[nodiscard]] Terrain::MaterialId at(int x, int y, int z) {
         if (!shape.contains_y(y)) return 0;
         const int a = (x + margin) / 16;
         const int b = (z + margin) / 16;
@@ -153,8 +157,36 @@ struct Window {
         return column[offset(x, y, z)];
     }
     [[nodiscard]] bool exposed(int x, int y, int z) {
-        return !at(x - 1, y, z) || !at(x + 1, y, z) || !at(x, y - 1, z) ||
-               !at(x, y + 1, z) || !at(x, y, z - 1) || !at(x, y, z + 1);
+        const auto air = [this](Terrain::MaterialId id) { return !id || id == cave_air; };
+        return air(at(x - 1, y, z)) || air(at(x + 1, y, z)) || air(at(x, y - 1, z)) ||
+               air(at(x, y + 1, z)) || air(at(x, y, z - 1)) || air(at(x, y, z + 1));
+    }
+};
+
+// A placement without a biome modifier can start anywhere in a source
+// column if its feature occurs in the source's surrounding biome palette.
+// Keep the membership cache local to this request, including replay sources.
+struct Sources {
+    using Slots = std::bitset<256>;
+    const BiomeMap& map;
+    contracts::ChunkPos centre;
+    static constexpr int extent = Window::radius, width = Window::width;
+    std::array<std::optional<Slots>, width * width> slots{};
+
+    bool includes(int x, int z, const Slots& eligible) {
+        for (int dz = z - 1; dz <= z + 1; ++dz) {
+            for (int dx = x - 1; dx <= x + 1; ++dx) {
+                const contracts::ChunkPos p{centre.x + dx, centre.z + dz};
+                if (!inside(p)) continue;
+                auto& list = slots.at((dz + extent) * width + dx + extent);
+                if (!list) {
+                    list.emplace();
+                    for (auto id : map.field->column(p)) list->set(id);
+                }
+                if ((*list & eligible).any()) return true;
+            }
+        }
+        return false;
     }
 };
 
@@ -164,9 +196,12 @@ struct Underground {
     std::uint64_t seed;
     std::array<std::uint64_t, 2> weights;
     std::vector<OreDeposit> deposits;
+    BiomeMap biomes;
+    std::int64_t hashed_seed;
+    std::uint8_t cave_air;
 
     Terrain::Cells operator()(contracts::ChunkPos pos) const {
-        Window base{sample, shape, pos};
+        Window base{sample, shape, pos, cave_air};
         auto result = sample(pos);
         // Rejecting an exposed cell probabilistically consumes a draw on
         // matching targets only. Replay complete attempts in that case.
@@ -175,13 +210,17 @@ struct Underground {
         });
         if (replay || std::ranges::any_of(deposits, [](const auto& d) { return d.discard > 0.f; }))
             base.cells[Window::centre] = result;
-        std::unordered_map<int, std::uint8_t> local;
+        std::unordered_map<int, Terrain::MaterialId> local;
+        Sources sources{biomes, pos};
         const auto propose = [&](int dx, int dz, bool emit) {
             const contracts::ChunkPos origin{pos.x + dx, pos.z + dz};
             if (!inside(origin)) return;
+            gameplay::BiomeField::Cells window;
 
             for (unsigned i = 0; i < deposits.size(); ++i) {
                 const auto& deposit = deposits[i];
+                const bool restricted = deposit.eligible.any();
+                if (restricted && !deposit.biome_filter && !sources.includes(dx, dz, deposit.eligible)) continue;
                 auto stream = gameplay::decoration::stream(seed, weights, origin.x, origin.z, 6, i);
                 const auto visit = [&](int x, int y, int z) {
                     if (!shape.contains_y(y)) return;
@@ -208,6 +247,11 @@ struct Underground {
                     const int x = 16 * dx + (deposit.square ? static_cast<int>(draw(stream, 16)) : 0);
                     const int z = 16 * dz + (deposit.square ? static_cast<int>(draw(stream, 16)) : 0);
                     const int y = height(stream, deposit);
+                    if (restricted && deposit.biome_filter) {
+                        if (window.empty()) window = biomes.window(origin);
+                        const auto slot = block_biome(origin, shape, hashed_seed, window, x - 16 * dx, y, z - 16 * dz);
+                        if (!deposit.eligible.test(slot)) continue;
+                    }
                     if (deposit.scattered) scatter(stream, x, y, z, deposit.size, visit);
                     else cluster(stream, x, y, z, deposit.size, visit);
                 }
@@ -230,10 +274,19 @@ struct Underground {
 
 } // namespace
 
+void deposit_shape(gameplay::RandomSequence& source, contracts::BlockPos p, int size, bool scattered,
+                   const std::function<void(int, int, int)>& visit) {
+    if (size < 0 || size > 64) throw std::invalid_argument("invalid ore size");
+    if (scattered) scatter(source, p.x, p.y, p.z, size, visit);
+    else cluster(source, p.x, p.y, p.z, size, visit);
+}
+
 gameplay::Terrain::Sample place_ores(gameplay::Terrain::Sample substrate, contracts::WorldShape shape,
-                                     std::uint64_t seed, std::vector<OreDeposit> deposits) {
+                                     std::uint64_t seed, std::vector<OreDeposit> deposits, const BiomeMap& biomes,
+                                     std::uint8_t cave_air) {
     if (deposits.empty()) return substrate;
-    return Underground{std::move(substrate), shape, seed, gameplay::decoration::weights(seed), std::move(deposits)};
+    return Underground{std::move(substrate), shape, seed, gameplay::decoration::weights(seed),
+                       std::move(deposits), biomes, hashed_world_seed(seed), cave_air};
 }
 
 } // namespace circuit::server

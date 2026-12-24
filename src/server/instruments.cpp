@@ -130,6 +130,21 @@ void bind_instruments(gameplay::GameData& game, const data::DataPacks& packs, co
         instruments.ids.emplace(static_cast<std::int32_t>(*id), *entry);
         instruments.names.emplace(name, std::move(*entry));
     }
+    for (unsigned loud : {0u,1u}) {
+        const auto tag = loud ? "minecraft:screaming_goat_horns" : "minecraft:regular_goat_horns";
+        const auto* names = packs.tag("instrument",tag);
+        if (!names) continue;
+        for (const auto& name : *names) {
+            if (!instruments.names.contains(name)) continue;
+            if (codec.protocol() == 772 && name == "minecraft:ponder_goat_horn") {
+                game.goat_horns[loud].emplace_back();
+                continue;
+            }
+            auto bytes = codec.from_save(*type,Tag::string(name),context);
+            if (!bytes) continue;
+            game.goat_horns[loud].push_back(ComponentPatch::make(codec.protocol(),{{*type,std::move(*bytes)}},{},{}));
+        }
+    }
     game.instrument_of = std::move(instruments);
 }
 

@@ -36,6 +36,11 @@ struct ComponentContext {
     // Command arguments require a known tag. Saved predicates may name a
     // missing tag and wait for a pack that defines it again.
     std::function<bool(std::string_view)> has_block_tag{};
+    // Checks NBT in components from a client beyond its structure: a text
+    // component (`component` is empty then) or the value of the component of
+    // that name. Returns the value to keep; nothing refuses the component.
+    // Records are read without it, so that a world always opens.
+    std::function<std::optional<nbt::Tag>(std::string_view component, const nbt::Tag& value)> admit{};
 };
 
 // A stack's damage and its other components, as read from the wire.
@@ -140,9 +145,12 @@ public:
         std::vector<ItemEffect> effects;
         std::optional<std::string> custom_name; // Optional translation key suffix.
     };
-    // Complete, canonical potion contents for projectiles. Missing contents
-    // are empty. Unknown IDs, hidden layers or nonpositive durations fail.
-    [[nodiscard]] std::optional<PotionContents> potion_contents_of(const contracts::ComponentPatch& patch) const;
+    enum class PotionUse { projectile, drink };
+    // Missing contents are empty. Both uses require known IDs and reject
+    // hidden levels in the resulting stack. Only drinking and a potion
+    // cloud accept a signed duration, including zero and -1 (infinite).
+    [[nodiscard]] std::optional<PotionContents> potion_contents_of(const contracts::ComponentPatch& patch,
+        PotionUse use = PotionUse::projectile) const;
     [[nodiscard]] std::vector<ItemEffect> stew_effects_of(const contracts::ComponentPatch& patch) const;
     // `base` with the potion of its potion contents set to `potion`, their
     // color, effects and name and its other components kept.
@@ -213,9 +221,12 @@ public:
     // holding `stacks` (trailing empty slots left out; all empty: no container
     // component), the items mapped by `wire_of`. A caller with access to
     // item defaults can join and split exceptional raw damage values.
-    // Bundles use the same stack encoding in both releases. Their ordered
-    // list has no empty slots. Removing the component disables the item.
-    enum class StackList { container, bundle };
+    // Bundles and crossbows hold ordered lists without empty slots. A
+    // removed bundle cannot be used. A removed charge can be replaced.
+    enum class StackList { container, bundle, charged_projectiles };
+    // Total stack budget for a saved patch. Only a charge list can use
+    // the entire budget at one level. Other lists retain the 256 slot cap.
+    static constexpr std::size_t max_nested_stacks = 4096;
     using JoinDamage = bool (*)(contracts::ItemStack&, std::int32_t, std::optional<std::int32_t>) noexcept;
     using SplitDamage = std::optional<WirePatch> (*)(const contracts::ItemStack&) noexcept;
     [[nodiscard]] std::expected<std::vector<contracts::ItemStack>, std::string> container_of(
@@ -229,6 +240,15 @@ public:
     // A component holding one VarInt (map_id, map_post_processing): its value
     // (nullopt when absent), and `base` with it set, or removed (nullopt).
     [[nodiscard]] std::optional<std::int32_t> varint_of(const contracts::ComponentPatch& patch, std::string_view component) const;
+    struct MapPoint {
+        std::string key, type;
+        double x{}, z{};
+        float rotation{};
+        bool operator==(const MapPoint&) const = default;
+    };
+    [[nodiscard]] std::vector<MapPoint> map_points(const contracts::ComponentPatch&) const;
+    [[nodiscard]] std::optional<contracts::ComponentPatch> explorer_map(std::int32_t id, std::int32_t color,
+        std::string_view label, contracts::BlockPos site, std::string_view decoration, const ComponentContext&) const;
     [[nodiscard]] std::expected<contracts::ComponentPatch, std::string> with_varint(const contracts::ComponentPatch& base,
                                                                                   std::string_view component,
                                                                                   std::optional<std::int32_t> value,

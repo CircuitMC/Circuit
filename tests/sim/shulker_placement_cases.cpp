@@ -93,4 +93,69 @@ CIRCUIT_TEST("shulker placement keeps the last slot and permits empty trailing s
         place_box(version, Projection::absent, true, player_rules);
     }
 }
+
+CIRCUIT_TEST("container placement uses the destination capacity and rejects unsupported payloads before consumption") {
+    constexpr PlayerKey owner{112, 51};
+    constexpr BlockPos floor{2, 1, 3}, target{2, 2, 3};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        for (auto item : {items::chest, items::trapped_chest, items::barrel, items::hopper, items::dropper,
+                          items::dispenser, items::by_name("minecraft:shulker_box").value()}) {
+            const auto capacity = item == items::hopper ? 5u : (item == items::dropper || item == items::dispenser) ? 9u : 27u;
+            auto data = std::make_shared<GameData>();
+            const auto named_item = named(item, 1, "Outer", 0, bundle.protocol);
+            const ItemStack apple{items::apple, 3};
+            const auto field = static_cast<std::uint16_t>(bundle.protocol == 769 ? 49 : 51);
+            auto input = named_item;
+            input.components = ComponentPatch::make(bundle.protocol, {named_item.components.added().front(), {field, {std::byte{10}, std::byte{0}}}}, {}, {});
+            data->with_container = [](const ComponentPatch& patch, std::span<const ItemStack>) { return std::optional{patch}; };
+            rt::EngineOptions options;
+            options.data = data;
+            WorldDump state;
+            state.entity_namespace = circuit::entity::Uuid{41, 67};
+            state.next_entity_id = 1;
+            auto strict = rt::strict_engine_factory()(bundle, 41, options, &state);
+            auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 41, options, &state);
+            Admissions admit;
+            const auto step = [&](std::vector<CommandBody> commands) {
+                const auto actions = admit(std::move(commands));
+                strict->advance(actions);
+                oracle->advance(actions);
+                auto now = strict->dump();
+                require(now == oracle->dump() && strict->trace() == oracle->trace() && strict->events() == oracle->events() &&
+                        strict->changes() == oracle->changes() && strict->persistence() == oracle->persistence(),
+                        "same container placement effects");
+                return now;
+            };
+            step({ticket(1, {}, 0)});
+            step({place(floor, blocks::stone()), place({1, 1, 3}, blocks::stone()),
+                  PlayerPresence{owner, {1.5, 2, 3.5}}, PlayerMode{owner, 0}, SetPlayerSlot{owner, 36, input}});
+            const PlayerUse use{owner, 36, floor, Direction::up, Direction::north, Direction::north, false, true, 3, 3};
+            for (int attempt = 0; attempt < 4; ++attempt) {
+                data->container_of = [=](const ComponentPatch&) -> std::optional<std::vector<ItemStack>> {
+                    std::vector<ItemStack> slots(capacity + (attempt == 2));
+                    slots.back() = apple;
+                    return slots;
+                };
+                if (attempt) data->placed_container = [=](const ComponentPatch& patch) -> std::optional<ComponentPatch> {
+                    if (attempt == 1 || patch != input.components) return {};
+                    return named_item.components;
+                };
+                const auto now = step({use});
+                const auto* be = block_entity_at(now, target);
+                const auto& hand = now.players.front().slots[36];
+                if (attempt < 3) {
+                    require(hand == input && !be && state_at(now, target).is_air() &&
+                            of_kind(strict->trace(), TraceKind::command_rejected).size() == 1, "all or nothing");
+                    continue;
+                }
+                require(hand.empty() && be && be->components == named_item.components && be->slots.size() == capacity &&
+                        be->slots.back() == apple, "filled to the last slot once, no embedded placement tag");
+                strict = rt::strict_engine_factory()(bundle, 41, options, &now);
+                oracle = circuit::oracle::oracle_engine_factory()(bundle, 41, options, &now);
+                require(strict->dump() == now && oracle->dump() == now, "cold recovery retains the projected inventory");
+            }
+        }
+    }
+}
 } // namespace

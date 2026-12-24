@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "animal_summon.hpp"
 #include "summon_arguments.hpp"
+#include "../server/wire.hpp"
+#include "../server/item_argument.hpp"
+#include "../server/nested_argument.hpp"
+#include <circuit/gameplay/items.hpp>
+#include <circuit/protocol/content.hpp>
 #include <circuit/contracts/commands.hpp>
 
 namespace circuit::view {
@@ -48,23 +53,64 @@ bool zero_speed(std::string_view value) {
     return id && base;
 }
 
-// Only the exact zero-speed override can contain nested data.
+// Find the end of one compound without treating quoted braces or
+// commas inside a component as additional entity fields.
+std::size_t compound_end(std::string_view text) {
+    char quote{};
+    unsigned depth{};
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const auto c = text[i];
+        if (quote) {
+            if (c == '\\') ++i;
+            else if (c == quote) quote = 0;
+        } else if (c == '\'' || c == '"') quote = c;
+        else if (c == '{') ++depth;
+        else if (c == '}' && depth && !--depth) return i;
+    }
+    return text.npos;
+}
+
+bool saddle_field(PigOptions& ride, bool equipment, std::string_view literal, const server::Wire* wire) {
+    using protocol::nbt::TagType;
+    const auto record = server::storage_literal(literal, true);
+    if (!record || record->type() != TagType::compound || record->keys().size() != 1) return false;
+    const auto* value = record->find("saddle");
+    if (!value) return false;
+    if (!equipment) {
+        if (value->type() != TagType::float_) return false;
+        ride.drop = static_cast<float>(value->real());
+        return ride.drop >= 0.f && ride.drop <= 2.f;
+    }
+    if (!wire || wire->protocol() != 772 || value->type() != TagType::compound) return false;
+    const auto* tables = protocol::ContentTables::for_protocol(772);
+    if (!tables) return false;
+    server::nested_argument::Components reader{*tables, wire->components(), wire->component_context()};
+    const auto item = reader.stack(*value);
+    if (!item || item->item != gameplay::items::saddle || item->count != 1 || item->damage) return false;
+    ride.saddled = true;
+    ride.components = item->components;
+    return true;
+}
+
+
 // Unknown fields and repeated names are rejected, even for equal values.
-bool attributes(SpawnAnimal& spawn, const VersionBundle& bundle, std::string_view data) {
+bool attributes(SpawnAnimal& spawn, const VersionBundle& bundle, std::string_view data, const server::Wire* wire) {
     if (!data.starts_with('{') || !data.ends_with('}')) return false;
     data = data.substr(1, data.size() - 2);
     const bool sheep = spawn.species == AnimalSpecies::sheep;
     const bool pig = spawn.species == AnimalSpecies::pig;
     if (pig && (!bundle.rules || bundle.rules->id != portal_rules)) return false;
     std::optional<bool> no_ai, no_gravity;
-    bool persistent{}, age{}, forced_age{}, love{}, color{}, sheared{}, variant{}, saddle{};
+    bool persistent{}, age{}, forced_age{}, love{}, color{}, sheared{}, variant{}, saddle{}, silent{}, chance{};
+    PigOptions ride;
     for (;;) {
         const auto colon = data.find(':');
         if (colon == data.npos) return false;
         const auto name = trim(data.substr(0, colon));
         data.remove_prefix(colon + 1);
         const bool speed = name == "attributes";
-        const auto end = speed ? data.find(']') : 0;
+        const bool gear = pig && bundle.protocol == 772 && (name == "equipment" || name == "drop_chances");
+        const auto end = speed ? data.find(']') : gear ? compound_end(data) : 0;
         if (end == data.npos) return false;
         const auto comma = data.find(',', end);
         const auto value = trim(data.substr(0, comma));
@@ -90,7 +136,17 @@ bool attributes(SpawnAnimal& spawn, const VersionBundle& bundle, std::string_vie
             spawn.wool_color = static_cast<std::uint8_t>(dye);
             color = true;
         } else if (sheep && name == "Sheared" && !sheared && value == "0b") sheared = true;
-        else if (pig && bundle.protocol == 769 && name == "Saddle" && !saddle && value == "0b") saddle = true;
+        else if (pig && bundle.protocol == 769 && name == "Saddle" && !saddle && (value == "0b" || value == "1b")) {
+            saddle = true;
+            ride.saddled = value == "1b";
+        } else if (pig && name == "Silent" && !silent && (value == "0b" || value == "1b")) {
+            silent = true;
+            ride.silent = value == "1b";
+        } else if (gear) {
+            auto& seen = name == "equipment" ? saddle : chance;
+            if (seen || !saddle_field(ride, name == "equipment", value, wire)) return false;
+            seen = true;
+        }
         else if (bundle.protocol == 772 && !sheep && name == "variant" && !variant) {
             if (value == R"("minecraft:temperate")") spawn.variant = AnimalVariant::temperate;
             else if (!bundle.rules || bundle.rules->id != portal_rules) return false;
@@ -101,6 +157,14 @@ bool attributes(SpawnAnimal& spawn, const VersionBundle& bundle, std::string_vie
         } else return false;
         if (comma == std::string_view::npos) break;
         data.remove_prefix(comma + 1);
+    }
+    if (pig && (ride.saddled || ride.silent || ride.drop)) {
+        if (bundle.protocol == 772 && ride.saddled && !chance) ride.drop = .085f;
+        ride.fixed_gravity = no_ai.value_or(false) && !no_gravity.value_or(false);
+        spawn.pig = std::move(ride);
+        if (!no_ai) no_ai = false;
+        if (!no_gravity || spawn.pig->fixed_gravity) no_gravity = *no_ai;
+        persistent = true;
     }
     if (!no_gravity || !persistent || !valid_animal(spawn.species, spawn.egg_lay_time.has_value())) return false;
     if (spawn.wool_color && !sheared) return false;
@@ -128,30 +192,20 @@ bool attributes(SpawnAnimal& spawn, const VersionBundle& bundle, std::string_vie
 
 std::optional<SpawnAnimal> animal_summon(const VersionBundle& bundle, AnimalSpecies species,
                                          std::span<const std::string_view> arguments, DimensionId level,
-                                         std::optional<Vec3> source) {
+                                         std::optional<Vec3> source, const server::Wire* wire) {
     if (arguments.empty() || arguments.size() == 3) {
         if (!bundle.rules || bundle.rules->id != portal_rules || level != DimensionId::overworld ||
-            species == AnimalSpecies::sheep || (arguments.empty() && !source)) return {};
-        Vec3 point = source.value_or(Vec3{});
-        const auto read = [&](std::string_view part, double& value, bool center) {
-            if (!part.starts_with('~')) return summon_arguments::coordinate(part, value, center);
-            if (!source) return false;
-            part.remove_prefix(1);
-            double delta{};
-            if (!part.empty() && !summon_arguments::coordinate(part, delta, false)) return false;
-            value += delta;
-            return true;
-        };
-        if (!arguments.empty() && (!read(arguments[0], point.x, true) || !read(arguments[1], point.y, false) ||
-                                   !read(arguments[2], point.z, true))) return {};
-        const SpawnAnimal request{.species = species, .position = point, .natural = true};
-        if (!bundle.shape(level).contains_position_y(point.y) || !valid_player_extension(request, level)) return {};
+            species == AnimalSpecies::sheep) return {};
+        const auto point = summon_arguments::position(arguments, source);
+        if (!point) return {};
+        const SpawnAnimal request{.species = species, .position = *point, .natural = true};
+        if (!bundle.shape(level).contains_position_y(point->y) || !valid_player_extension(request, level)) return {};
         return request;
     }
-    const auto input = summon_arguments::parse(bundle, arguments, level);
+    const auto input = summon_arguments::parse(bundle, arguments, level, source);
     if (!input) return {};
     SpawnAnimal spawn{.species = species, .position = input->position};
-    if (!attributes(spawn, bundle, input->data)) return {};
+    if (!attributes(spawn, bundle, input->data, wire)) return {};
     return spawn;
 }
 

@@ -49,7 +49,7 @@ CIRCUIT_TEST("flat terrain resolves the complete plain cube set and rejects bloc
                 require(state.registry_state() == registry::block(block).default_state, "the selected release's state");
             ++accepted;
         }
-        require(accepted == 210, "206 ordinary blocks, grass, stone, obsidian and glass");
+        require(accepted == 214, "206 ordinary blocks, five soils, stone, obsidian and glass");
         for (const auto* name : {"granite", "minecraft:Granite", "mod:granite", "minecraft:granite[]", "minecraft:iron_ore ",
                                  "minecraft:gravel", "minecraft:cyan_concrete_powder", "minecraft:oak_log", "minecraft:spawner",
                                  "minecraft:oak_slab", "minecraft:tnt", "minecraft:budding_amethyst", "minecraft:crimson_nylium",

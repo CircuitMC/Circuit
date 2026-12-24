@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar.hpp"
+#include "../gameplay/boat.hpp"
+#include "../gameplay/mount.hpp"
 #include "../gameplay/player_spawn.hpp"
 #include "sessions.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/bow.hpp>
+#include <circuit/gameplay/bundle.hpp>
 #include <circuit/gameplay/food.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/rng.hpp>
 #include <circuit/gameplay/throwable.hpp>
+#include <circuit/gameplay/trident.hpp>
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -60,6 +64,70 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
     auto& client = clients_.at(p.id);
     auto& a = AvatarView::of(client.avatar);
     const bool dead = a.previous && a.previous->living.dead;
+    if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current &&
+        a.previous && a.previous->vehicle.value && !dead && !client.awaiting_resume && !a.respawning) {
+        const auto boat = a.previous->vehicle;
+        const auto body = cart_image(engine, {p.dimension, boat});
+        const bool mount = body && gameplay::detail::mounts::rideable(body->kind);
+        const bool rail = body && body->kind == gameplay::EntityKind::minecart;
+        // Minecart translation is integrated by the world on every tick.
+        if (rail && (std::holds_alternative<input::MoveVehicle>(intent) ||
+                     std::holds_alternative<input::VehicleInventory>(intent) ||
+                     std::holds_alternative<input::PaddleBoat>(intent))) return true;
+        using Ride = PlayerBoat::Action;
+        using Mount = PlayerMount::Action;
+        if (const auto* jump = std::get_if<input::MountJump>(&intent)) {
+            if (mount && !p.awaiting_position)
+                admit(PlayerMount{p.key(), boat, jump->release ? Mount::release : Mount::jump, jump->strength}, {p.id});
+            return true;
+        }
+        if (const auto* move = std::get_if<input::MoveVehicle>(&intent)) {
+            if (p.awaiting_position) return true;
+            if (mount) {
+                PlayerMount command{p.key(), boat, Mount::move, static_cast<std::uint8_t>(move->on_ground),
+                                    move->position, move->yaw, move->pitch};
+                Action feedback{p.id};
+                feedback.boat_move = boat;
+                if (command.valid()) admit(command, std::move(feedback));
+                else if (body->kind == gameplay::EntityKind::pig) {
+                    const auto pose = body->animal_traits();
+                    out.send(p.id, wire_.move_vehicle(body->position, pose.body_yaw(body->animal().activity.yaw), pose.pitch));
+                } else out.send(p.id, wire_.move_vehicle(body->position, body->mob().yaw, body->mob().pitch));
+                return true;
+            }
+            PlayerBoat command{p.key(), boat, Ride::move, static_cast<std::uint8_t>(move->on_ground),
+                               0, move->position, move->yaw, move->pitch};
+            Action feedback{p.id};
+            feedback.boat_move = boat;
+            if (command.valid()) admit(command, std::move(feedback));
+            else {
+                const auto current = cart_image(engine, {p.dimension, boat});
+                if (current && current->kind == gameplay::EntityKind::boat)
+                    out.send(p.id, wire_.move_vehicle(current->position, current->boat().yaw,
+                                                      current->boat().fittings.pitch));
+            }
+            return true;
+        }
+        if (const auto* paddle = std::get_if<input::PaddleBoat>(&intent)) {
+            const auto flags = static_cast<std::uint8_t>((paddle->left ? 1 : 0) | (paddle->right ? 2 : 0));
+            if (!mount) admit(PlayerBoat{p.key(), boat, Ride::paddles, flags}, {p.id});
+            return true;
+        }
+        if (std::holds_alternative<input::VehicleInventory>(intent)) {
+            Action feedback{p.id};
+            if (!mount) feedback.cart = boat;
+            if (mount) admit(PlayerMount{p.key(), boat, Mount::open}, std::move(feedback));
+            else admit(PlayerBoat{p.key(), boat, Ride::open}, std::move(feedback));
+            return true;
+        }
+        if (const auto* key = std::get_if<input::Sneak>(&intent);
+            rail && key && !key->sneaking && key->directions)
+            admit(PlayerBoat{p.key(), boat, Ride::rail_input, *key->directions}, {p.id});
+        if (const auto* sneak = std::get_if<input::Sneak>(&intent); sneak && sneak->sneaking) {
+            if (mount) admit(PlayerMount{p.key(), boat, Mount::leave}, {p.id});
+            else admit(PlayerBoat{p.key(), boat, Ride::leave}, {p.id});
+        }
+    }
     if (std::holds_alternative<input::Wake>(intent)) {
         if (!dead && a.previous && a.previous->sleeping_at && p.dimension == DimensionId::overworld)
             admit(PlayerWake{p.key()}, {p.id});
@@ -72,7 +140,7 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
             if (dead) {
                 auto eye = p.position;
                 eye.y += 1.62;
-                admit(CloseContainer{p.key(), eye, {}, true, client.window ? std::optional{client.window->pos} : std::nullopt}, {p.id});
+                admit(CloseContainer{p.key(), eye, {}, true, client.window ? client.window->location() : std::nullopt}, {p.id});
                 client.window.reset();
             }
             a.respawning = request_respawn(p, engine);
@@ -97,6 +165,13 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
         return true;
     }
     if (dead) return true;
+    if (std::holds_alternative<input::Glide>(intent)) {
+        if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current &&
+            !p.awaiting_position && !a.flying && !client.correction && p.profile.game_mode != 3 &&
+            commands_.can_admit(1))
+            commands_.admit(PlayerGlide{p.key()}, p.dimension).value();
+        return true;
+    }
     if (const auto* f = std::get_if<input::Flying>(&intent)) {
         a.flying = p.profile.game_mode == 3 || (f->flying && p.profile.game_mode == 1);
         return true;
@@ -124,18 +199,89 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
             client.awaiting_resume || a.respawning || !a.previous || a.previous->awaiting_credits) return true;
         // Only the observing player can translate this network number.
         // Reach, posture and the actual held item are rechecked in order.
+        if (const auto fence = view_.knot(p.id, attack->entity)) {
+            submit(PlayerUseAnimal{p.key(), {}, 0, true, false, {}, fence, true});
+            return true;
+        }
+        if (const auto limb = view_.resolve_dragon(p.id, attack->entity)) {
+            if (limb->first.first == p.dimension)
+                submit(PlayerAttackAnimal{p.key(), limb->first.second, a.charge, client.sprinting, limb->second});
+            return true;
+        }
         const auto target = view_.resolve(p.id, attack->entity);
         if (!target || target->first != p.dimension) return true;
-        const auto entity = engine.entity(p.dimension, target->second);
-        if (entity && gameplay::animal::melee_candidate(*entity, bundle_, p.dimension))
+        const auto entity = cart_image(engine, *target);
+        if (entity && entity->kind == gameplay::EntityKind::boat)
+            submit(PlayerBoat{p.key(), target->second, PlayerBoat::Action::strike, 0, a.charge});
+        else if (entity && entity->kind == gameplay::EntityKind::minecart)
+            submit(PlayerCart{p.key(), target->second, 0, true, a.charge});
+        else if (entity && (entity->hanging() || entity->kind == gameplay::EntityKind::interaction ||
+                       entity->kind == gameplay::EntityKind::end_crystal ||
+                       entity->kind == gameplay::EntityKind::fireball || entity->wind_charge() ||
+                       entity->kind == gameplay::EntityKind::shulker_bullet ||
+                       gameplay::animal::melee_candidate(*entity, bundle_, p.dimension)))
             submit(PlayerAttackAnimal{p.key(), target->second, a.charge, client.sprinting});
         return true;
     }
+    const auto can_hold_trident = [&](gameplay::PlayerInventory& current, std::uint8_t slot) {
+        if (!current.avatar || current.avatar->living.dead || current.avatar->sleeping_at ||
+            a.trident_pending || current.slots[slot] != client.tool(slot)) return false;
+        current.avatar->held = p.held;
+        const auto action = gameplay::trident_use(current, slot, config_.data ? config_.data->game.get() : nullptr);
+        if (!action || !action->riptide) return action.has_value();
+        const auto feet = client.motion ? client.motion->position : p.position;
+        const gameplay::player::Pose pose{a.forced_pose, p.sneaking};
+        const bool raining = engine.globals().weather.rain_visible();
+        const auto biome = raining ? engine.biome_at(p.dimension, contracts::block_of(feet)) : std::string_view{};
+        return gameplay::trident_wet(bundle_, p.dimension, feet, pose.id(), raining, biome,
+            engine.overworld_sea_level().value_or(bundle_.world.min_y + 1),
+            [&](BlockPos cell) {
+                return engine.block(p.dimension, cell).value_or(gameplay::BlockState::unloaded_sentinel());
+            }, engine.overworld_weather(biome));
+    };
     if (const auto* dig = std::get_if<input::Dig>(&intent); dig && dig->status == 5) {
+        if (a.use && a.use->brush()) {
+            a.release_hand();
+            return true;
+        }
+        if (a.use && a.use->trident()) {
+            const auto slot = a.use->slot;
+            const auto elapsed = a.use->ticks - a.use->left;
+            a.release_hand();
+            if (elapsed < 10 || p.profile.game_mode == 3 || p.awaiting_position || client.correction ||
+                !commands_.can_admit(1) || (slot != offhand_slot && slot != hotbar_first + p.held)) return true;
+            auto current = inventory_at(engine, p.key());
+            const auto& held = client.tool(slot);
+            if (!current || held.item != gameplay::items::trident || a.cooling(held) ||
+                !can_hold_trident(*current, slot)) return true;
+            // The last movement before release can change both the launch axis and water contact.
+            const auto yaw = client.motion ? client.motion->yaw : p.yaw;
+            const auto pitch = client.motion ? client.motion->pitch : p.pitch;
+            const auto key = p.key();
+            const auto next = commands_.next_admission();
+            const auto stream = gameplay::Rng::derive_seed({static_cast<std::uint64_t>(config_.hashed_seed),
+                                                            key.hi, key.lo, next});
+            const auto duration = static_cast<std::uint16_t>(std::min<int>(elapsed, UINT16_MAX));
+            Action action{p.id};
+            action.hand = slot;
+            a.cooldowns.reserve(next, held, ItemCooldown::Trigger::trident);
+            admit(PlayerTrident{key, slot, duration, std::fmod(yaw, 360.f), std::clamp(pitch, -90.f, 90.f), stream},
+                  std::move(action));
+            a.trident_pending = next;
+            return true;
+        }
+        if (a.use && a.use->crossbow) {
+            release_crossbow(p, out);
+            return true;
+        }
+        if (a.use && a.use->bag) {
+            a.release_hand();
+            return true;
+        }
         if (a.use && a.use->instrument()) {
             const auto& hand = client.tool(a.use->slot);
-            if (hand.empty() || hand.item != a.use->stack.item) a.cancel_instrument();
-            else stop_instrument(p, false, out);
+            if (hand.empty() || hand.item != a.use->stack.item) a.release_hand();
+            else finish_timed_use(p, false, out);
             return true;
         }
         if (a.use && a.use->stack.item == gameplay::items::bow) {
@@ -175,31 +321,71 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
     const bool egg = gameplay::throwable_egg(tool.item, bundle_.protocol);
     const bool bottle = tool.item == gameplay::items::experience_bottle;
     const bool pearl = tool.item == gameplay::items::ender_pearl;
+    const bool wind = tool.item == gameplay::items::wind_charge;
     const bool modern = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
     if (modern && a.cooling(tool)) {
         client.hit.reset();
         client.acknowledgements.push_back(use->sequence);
         return true;
     }
+    if (modern && (tool.item == gameplay::items::carrot_on_a_stick ||
+                   tool.item == gameplay::items::warped_fungus_on_a_stick) && a.previous && a.previous->vehicle.value) {
+        client.hit.reset();
+        client.acknowledgements.push_back(use->sequence);
+        if (!p.awaiting_position && !client.awaiting_resume && !a.respawning && !a.previous->awaiting_credits)
+            admit(PlayerMount{p.key(), a.previous->vehicle, PlayerMount::Action::boost,
+                              static_cast<std::uint8_t>(use->hand)}, {p.id});
+        return true;
+    }
+    if (modern && gameplay::detail::boats::item(tool.item)) {
+        client.hit.reset();
+        client.acknowledgements.push_back(use->sequence);
+        PlayerBoat command{p.key(), {}, PlayerBoat::Action::place, slot, 0, {}, use->yaw, use->pitch};
+        if (command.valid() && !p.awaiting_position && !client.awaiting_resume && a.previous &&
+            !a.respawning && !a.previous->awaiting_credits) admit(command, {p.id});
+        return true;
+    }
+    const bool crossbow = modern && tool.item == gameplay::items::crossbow;
+    const bool brush = modern && tool.item == gameplay::items::brush;
+    const bool trident = modern && tool.item == gameplay::items::trident;
+    const bool rod = modern && tool.item == gameplay::items::fishing_rod;
+    const bool bag = modern && gameplay::bundles::item(tool.item);
     const bool instrument = modern && (tool.item == gameplay::items::goat_horn || tool.item == gameplay::items::spyglass);
-    const bool splash = modern && tool.item == gameplay::items::splash_potion;
-    if (modern && tool.empty() && client.items[slot].item == gameplay::items::splash_potion) {
+    const auto potion = [](std::uint16_t index) {
+        return index == gameplay::items::splash_potion || index == gameplay::items::lingering_potion;
+    };
+    const bool splash = modern && potion(tool.item);
+    if (modern && tool.empty() && potion(client.items[slot].item)) {
         // The previous input may already have thrown the last potion.
         client.acknowledgements.push_back(use->sequence);
         return true;
     }
-    const bool thrown = modern && (egg || bottle || pearl || splash || tool.item == gameplay::items::snowball);
-    const auto& item = thrown || instrument ? tool : client.items[slot];
+    // A takeoff requested earlier in this input batch may already be
+    // active when the use is applied. The simulation decides from that
+    // player's actual pose, selected slot and equipment.
+    const bool boost = modern && tool.item == gameplay::items::firework_rocket && !gameplay::food::modified(tool);
+    const bool thrown = modern && (egg || bottle || pearl || wind || splash || boost || tool.item == gameplay::items::snowball);
+    const bool changed_food = modern && (tool.item == gameplay::items::potion ||
+                                         client.items[slot].item == gameplay::items::potion ||
+                                         gameplay::food::modified(tool) || gameplay::food::modified(client.items[slot]));
+    const auto& item = thrown || instrument || bag || crossbow || trident || brush || rod || changed_food ? tool : client.items[slot];
     if (item.empty()) return false;
     static const auto shield = gameplay::items::by_name("minecraft:shield").value();
     const auto* food = gameplay::food::of(item.item);
     const bool bow = bundle_.rules->id == portal_rules && item.item == gameplay::items::bow;
-    if (!food && item.item != shield && !bow && !thrown && !instrument) return false;
+    const bool modified = modern && gameplay::food::modified(item);
+    if (!food && item.item != shield && !bow && !thrown && !instrument && !bag && !crossbow && !trident && !brush && !rod) {
+        // A food or remainder component on its own confers no consumption
+        // action. Leave the original use path available for a book or bucket.
+        if (!modified || !std::ranges::any_of(item.components.added(), [&](const auto& field) {
+                return wire_.components().type_name(field.type) == "consumable";
+            })) return false;
+    }
     client.hit.reset();
     client.acknowledgements.push_back(use->sequence);
     if (p.awaiting_position || p.profile.game_mode == 3 ||
         (a.use && !instrument && (!splash || a.use->slot == slot))) return true;
-    if (bow || thrown || instrument) {
+    if (bow || thrown || instrument || bag || crossbow || trident || brush || rod) {
         if (client.correction || (a.previous && a.previous->sleeping_at)) return true;
         auto current = inventory_at(engine, p.key());
         if (!current || !current->avatar || current->avatar->living.dead) return true;
@@ -209,32 +395,68 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
         const auto& pending = client.motion;
         if (yaw != (pending ? pending->yaw : p.yaw) || pitch != (pending ? pending->pitch : p.pitch)) {
             const auto moves = a.needs_sneak(p.sneaking, false) ? 2u : 1u;
-            if (!commands_.can_admit(moves + thrown)) return true;
+            if (!commands_.can_admit(moves + (thrown || crossbow || rod))) return true;
             const bool grounded = pending ? pending->on_ground : current->avatar->on_ground;
             request_move(p, input::Move{std::nullopt, std::pair{yaw, pitch}, grounded});
             if (client.correction) return true;
+        }
+        if (brush) {
+            start_brush(p, slot, engine);
+            return true;
+        }
+        if (trident) {
+            if (can_hold_trident(*current, slot)) {
+                a.use.emplace(AvatarView::Use{item, slot, 72000, 72000, false});
+                a.hand_dirty = true;
+            }
+            return true;
+        }
+        if (crossbow) {
+            crossbow_input(p, slot, item, *current, yaw, pitch);
+            return true;
+        }
+        if (bag) {
+            // An empty bag, even one without bundle_contents, still has
+            // a 200-turn use animation. Only a real entry can be dropped.
+            if (current->slots[slot] == item && item.count == 1) {
+                a.use.emplace(AvatarView::Use{item, slot, 200, 200, false});
+                a.use->bag = true;
+                a.hand_dirty = true;
+            }
+            return true;
         }
         if (instrument) {
             if (current->slots[slot] == item) start_instrument(p, slot, item, out);
             return true;
         }
-        if (thrown) {
+        if (thrown || rod) {
             if (!commands_.can_admit(1)) return true;
             const auto key = p.key();
             const auto seed = static_cast<std::uint64_t>(config_.hashed_seed);
             const auto stream = gameplay::Rng::derive_seed({seed, key.hi, key.lo, commands_.next_admission()});
             Action action{p.id};
             action.hand = slot;
+            if (rod) {
+                // A second use, even in the same input batch, resolves
+                // against the line created by the first command.
+                a.cooldowns.reserve(commands_.next_admission(), item, ItemCooldown::Trigger::direct);
+                admit(PlayerFishing{key, slot, yaw, pitch, stream}, std::move(action));
+                return true;
+            }
             a.cooldowns.reserve(commands_.next_admission(), item, ItemCooldown::Trigger::projectile);
-            if (splash) {
+            if (splash || boost) {
                 const auto admission = commands_.next_admission();
                 action.using_other_hand = a.use.has_value();
-                admit(PlayerSplash{key, slot, yaw, pitch, stream}, std::move(action));
+                if (boost) admit(PlayerBoost{key, slot, stream}, std::move(action));
+                else if (item.item == gameplay::items::lingering_potion)
+                    admit(PlayerLingering{key, slot, yaw, pitch, stream}, std::move(action));
+                else admit(PlayerSplash{key, slot, yaw, pitch, stream}, std::move(action));
                 if (survival_like(p.profile.game_mode)) {
                     auto& remaining = project_hands(p.id, admission).slots[slot];
                     if (remaining && !remaining->empty() && !--remaining->count) *remaining = {};
                 }
             } else if (pearl) admit(PlayerPearl{key, slot, yaw, pitch, stream}, std::move(action));
+            else if (wind) admit(PlayerWindCharge{key, slot, yaw, pitch, stream}, std::move(action));
             else if (egg) admit(PlayerEgg{key, slot, yaw, pitch, stream}, std::move(action));
             else if (bottle) admit(PlayerBottle{key, slot, yaw, pitch, stream}, std::move(action));
             else admit(PlayerSnowball{key, slot, yaw, pitch, stream}, std::move(action));
@@ -250,25 +472,62 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
         if (!a.shield_wait) a.use.emplace(AvatarView::Use{item, slot, 72000, 72000, true});
         return true;
     }
-    if (food->special == gameplay::food::Special::teleport && a.fruit_wait) return true;
-    if (food->food() && !food->always && survival_like(p.profile.game_mode) && (!a.previous || a.previous->food == 20))
-        return true;
-    a.use.emplace(AvatarView::Use{item, slot, food->ticks, food->ticks, false});
+    std::optional<gameplay::food::Use> meal;
+    const auto* game = config_.data ? config_.data->game.get() : nullptr;
+    // An ordinary drink still uses its historical input. Only the server
+    // codec can tell whether the stack needs signed effect durations.
+    const bool probe = modern && item.item == gameplay::items::potion && !item.components.empty() &&
+                       game && game->consumption_of;
+    if (modified || probe) {
+        if (!game || !game->consumption_of || item.components.protocol() != bundle_.protocol ||
+            client.correction || !a.previous || a.previous->living.dead || a.previous->sleeping_at) return true;
+        meal = game->consumption_of(item);
+        if (!meal || (modified && !meal->modified)) return true;
+        if (!meal->modified) meal.reset();
+    }
+    if (meal) {
+        if (meal->ticks < 0) return true;
+        auto holder = std::span<const std::byte>{meal->sound};
+        if (!contracts::item_sound(bundle_.protocol, holder) || !holder.empty()) return true;
+    }
+    const auto special = meal ? meal->special : food->special;
+    if (special == gameplay::food::Special::teleport && a.fruit_wait) return true;
+    // A food component with zero nutrition can still require hunger.
+    const bool needs_hunger = meal ? (meal->food && !meal->always) : (food->food() && !food->always);
+    if (needs_hunger && survival_like(p.profile.game_mode) && (!a.previous || a.previous->food == 20)) return true;
+    const auto ticks = meal ? meal->ticks : food->ticks;
+    a.use.emplace(AvatarView::Use{item, slot, ticks, ticks, false});
+    if (meal) a.use->meal = std::make_shared<const gameplay::food::Use>(std::move(*meal));
     return true;
 }
 
-void Sessions::avatar_prepare(Player& p, const runtime::Engine&) {
+void Sessions::avatar_prepare(Player& p, const runtime::Engine& engine) {
     auto& client = clients_.at(p.id);
     auto& a = AvatarView::of(client.avatar);
     // The states below are submitted again on every tick. A full queue skips one.
     if (a.needs_sneak(p.sneaking, p.profile.game_mode == 3)) (void)commands_.admit(PlayerSneak{p.key()}, p.dimension);
     a.sneak_submitted = false;
     if ((!a.previous || !a.previous->living.dead) && a.charge < INT32_MAX) ++a.charge;
-    if (!a.use || a.use->admission || a.use->instrument()) return;
+    if (!a.use || a.use->admission || a.use->instrument() || a.use->trident()) return;
+    if (a.use->brush()) return brush_turn(p, engine);
+    if (a.use->bag) return bundle_pulse(p);
+    if (a.use->crossbow) {
+        if (bundle_.protocol == 772) crossbow_latch(p);
+        return;
+    }
     auto& use = *a.use;
     const auto& stack = client.items[use.slot];
     if (p.profile.game_mode == 3 || stack.empty() || stack.item != use.stack.item ||
         (use.slot != offhand_slot && use.slot != hotbar_first + p.held)) {
+        a.use.reset();
+        return;
+    }
+    // A replacement can keep the same item id but remove consumption or
+    // change the duration. It cannot inherit elapsed use from the old hand.
+    if (!use.shield && stack.item != gameplay::items::bow &&
+        bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current &&
+        (use.meal || stack.item == gameplay::items::potion || gameplay::food::modified(stack)) &&
+        (stack.components != use.stack.components || stack.damage != use.stack.damage)) {
         a.use.reset();
         return;
     }
@@ -293,11 +552,19 @@ void Sessions::avatar_prepare(Player& p, const runtime::Engine&) {
     eye.y += p.sneaking ? 1.27 : 1.62;
     const auto* game = config_.data ? config_.data->game.get() : nullptr;
     using enum gameplay::food::Special;
-    const auto special = gameplay::food::of(stack.item)->special;
-    use.with_components = game && game->item_effects_of && (special == stew || special == potion || special == ominous);
-    const auto result = commands_.admit(ConsumeItem{p.key(), use.slot, stack, p.profile.game_mode == 1, eye, use.with_components},
-                                        p.dimension);
-    if (!result) throw std::overflow_error("item use admission failed");
+    const auto special = use.meal ? use.meal->special : gameplay::food::of(stack.item)->special;
+    const bool effects = special == stew || special == potion || special == ominous;
+    use.with_components = !use.meal && game && game->item_effects_of && effects;
+    if (use.meal && !use.meal->component_effects && effects && (!game || !game->item_effects_of)) {
+        a.use.reset();
+        return;
+    }
+    const auto result = commands_.admit(ConsumeItem{p.key(), use.slot, stack, p.profile.game_mode == 1, eye,
+                                                   use.with_components, bool(use.meal)}, p.dimension);
+    if (!result) {
+        a.use.reset();
+        return;
+    }
     use.admission = *result;
 }
 } // namespace circuit::view

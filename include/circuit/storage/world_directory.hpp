@@ -3,6 +3,7 @@
 #include <circuit/contracts/replay.hpp>
 #include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/terrain.hpp>
+#include <circuit/gameplay/structure_program.hpp>
 #include <functional>
 #include <circuit/storage/checkpoint.hpp>
 #include <circuit/storage/filesystem.hpp>
@@ -48,6 +49,9 @@ enum class WalMode { ordinary, prefixes };
 // No selected feature denotes an empty overworld.
 // Recovery is independent of the write policy. A saved spatial column
 // also requires a terrain loader for the original pack and seed.
+// A spatial profile may supply separate Nether and End fields. Exact
+// secondary matches can retain residents and fluid updates in the
+// checkpoint header, each charged to its own dimension and column.
 struct FlatColumns {
     std::optional<std::int32_t> floor_y{};
     gameplay::FlatLayers layers{};
@@ -57,6 +61,9 @@ struct FlatColumns {
     std::optional<gameplay::FlatTree> tree{};
     // A spatial field is exclusive with every other terrain source.
     gameplay::Terrain::Handle terrain{};
+    // Only an explicit flat layer profile can omit structures. Absence
+    // retains ordinary column payloads and all attached structure NBT.
+    gameplay::StructureProgram::Handle structures{};
     bool operator==(const FlatColumns&) const = default;
 };
 
@@ -64,6 +71,9 @@ struct FlatColumns {
 // reconstruction. The header precedes the column data. It carries the
 // bundle, seed and extras, but is not a complete, usable world yet.
 using TerrainLoader = std::function<std::expected<gameplay::Terrain::Handle, std::string>(const Checkpoint&)>;
+
+using StructureLoader =
+    std::function<std::expected<gameplay::StructureProgram::Handle, std::string>(const Checkpoint&)>;
 
 struct Recovery {
     Checkpoint checkpoint;
@@ -107,7 +117,8 @@ public:
     // synced every tick divisible by it. Lost sectors before such a tick are
     // then recognized as corruption if a later record exists.
     std::expected<std::optional<Recovery>, std::string> recover(const TerrainLoader& terrain = {},
-                                                                std::uint64_t sync_interval = 0);
+                                                                std::uint64_t sync_interval = 0,
+                                                                const StructureLoader& structures = {});
 
     // After recover() and before saving: withdraw the last recovered input
     // because the simulation cannot execute it. `base` is the state before
@@ -146,7 +157,8 @@ public:
     // Report any earlier preparation error separately. The return value
     // describes the actual save, which always uses this checkpoint.
     // A flat policy can omit exact terrain matches from the external
-    // column set. Omission preserves the original column clocks.
+    // column set. Omission preserves the original column clocks and
+    // saved work queues, including a queue that has already drained.
     Status checkpoint_columns(Checkpoint checkpoint, std::string* preparation_error = nullptr,
                               std::optional<FlatColumns> flat = {});
 
@@ -235,14 +247,17 @@ private:
         std::optional<std::uint64_t> prefix_from{};
         bool has_activation{};
     };
-    std::expected<std::optional<Recovery>, std::string> recover_locked(const TerrainLoader& terrain = {}, std::uint64_t sync_interval = 0);
+    std::expected<std::optional<Recovery>, std::string> recover_locked(const TerrainLoader& terrain = {},
+                                                                   std::uint64_t sync_interval = 0,
+                                                                   const StructureLoader& structures = {});
     Status sync_segment();
     std::string finish_preparation();
     Status write_manifest(const Manifest& m);
     std::expected<std::optional<Manifest>, std::string> read_manifest() const;
     std::expected<Checkpoint, std::string> load(const std::string& name, const std::string& sha, bool& unsupported,
                                                 std::map<contracts::ChunkKey, std::string>& columns,
-                                                std::set<std::string>& damaged, const TerrainLoader& terrain) const;
+                                                std::set<std::string>& damaged, const TerrainLoader& terrain,
+                                                const StructureLoader& structures) const;
     struct Progress {
         // Generation zero means no version 19 segment has been entered.
         std::uint64_t admission{}, ordinal{}, base{}, generation{};

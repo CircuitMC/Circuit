@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "console.hpp"
+#include "../src/server/access_command.hpp"
 #include <cerrno>
 #include <charconv>
 #include <cmath>
@@ -68,15 +69,20 @@ ConsoleCommand duration(ConsoleCommand::Kind kind, std::string_view text) {
 std::optional<ConsoleCommand> Console::finish_line() {
     if (std::exchange(overlong_, false)) return ConsoleCommand::too_long;
     auto text = std::exchange(line_, {});
-    std::string_view rest(text);
+    return parse(text);
+}
+
+std::optional<ConsoleCommand> Console::parse(std::string_view rest) {
     if (rest.ends_with('\r')) rest.remove_suffix(1);
     auto name = token(rest);
     if (name.empty()) return {};
     if (name.starts_with('/')) name.remove_prefix(1);
-    if (name == "scoreboard") {
+    const auto access = server::access::manages(name);
+    if (access || name == "scoreboard" || name == "team" || name == "transfer") {
         if (name.size() + rest.size() > 1024) return ConsoleCommand::too_long;
         if (rest.find_first_of(std::string_view("\r\0", 2)) != rest.npos) return ConsoleCommand::invalid;
-        ConsoleCommand command(ConsoleCommand::scoreboard);
+        ConsoleCommand command(access ? ConsoleCommand::admin :
+                               name == "transfer" ? ConsoleCommand::transfer : ConsoleCommand::scoreboard);
         command.text.append(name).append(rest);
         return command;
     }
@@ -99,6 +105,8 @@ std::optional<ConsoleCommand> Console::finish_line() {
     if (name == "time" && argument == "query" && value == "gametime") return ConsoleCommand::game_time;
     if (!value.empty()) return ConsoleCommand::invalid;
     if (name == "save-all" && (argument.empty() || argument == "flush")) return ConsoleCommand::save;
+    if (name == "save-off" && argument.empty()) return ConsoleCommand::save_off;
+    if (name == "save-on" && argument.empty()) return ConsoleCommand::save_on;
     if (name == "seed" && argument.empty()) return ConsoleCommand::seed;
     if (name == "stop" && argument.empty()) return ConsoleCommand::stop;
     return ConsoleCommand::invalid;

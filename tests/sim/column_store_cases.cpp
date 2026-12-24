@@ -352,7 +352,7 @@ CIRCUIT_TEST("column index partitions ticks, turn-offs and falling entities by h
             "the east tick is untouched and drains before the shifted west tick");
     require(level.turn_offs == initial.turn_offs, "turn-offs stay in their columns");
     std::uint64_t next = 3;
-    store.return_entities(10, next, [](EntityId old, const Entity& returned) {
+    store.return_entities(version("java-1.21.4"), 10, next, [](EntityId old, const Entity& returned) {
         require(old.value == 1 && returned.id.value == 3 && !returned.returns, "only the west item comes back");
     });
     require(next == 4, "one replacement ID");
@@ -423,16 +423,16 @@ CIRCUIT_TEST("column index returns entities in column and old id order on both v
             require(!entity.returns && entity.tick_count == 0, "a new lifetime begins");
             arrivals.emplace_back(old.value, entity.id.value);
         };
-        store.return_entities(4, next, publish);
+        store.return_entities(bundle, 4, next, publish);
         require(arrivals.empty(), "not due at reload");
         auto exhausted = std::numeric_limits<std::uint64_t>::max() - 1;
         try {
-            store.return_entities(5, exhausted, publish);
+            store.return_entities(bundle, 5, exhausted, publish);
             require(false, "ID exhaustion went unnoticed");
         } catch (const std::overflow_error&) {}
         require(arrivals.empty(), "failure cannot return just part of a batch");
-        store.return_entities(5, next, publish);
-        store.return_entities(5, next, publish);
+        store.return_entities(bundle, 5, next, publish);
+        store.return_entities(bundle, 5, next, publish);
         oracle.advance({});
         const auto loaded = of_kind(oracle.trace(), TraceKind::entity_loaded);
         require(arrivals.size() == 3 && loaded.size() == 3, "exactly one return per entity");

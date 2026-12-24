@@ -90,7 +90,7 @@ CIRCUIT_TEST("experience selectors reject incomplete groups without consuming ad
         h.command("xp add @a[limit=1] 2 levels");
         h.sessions.process(h.network, h.out, *h.engine);
         const auto commands = h.queue.drain();
-        require(commands.size() == 1 && std::get<ChangeExperience>(commands.front().body).player == player,
+        require(commands.size() == 1 && contracts::get<ChangeExperience>(commands.front().body).player == player,
                 "the single remaining slot goes to the first connected player");
     }
 }

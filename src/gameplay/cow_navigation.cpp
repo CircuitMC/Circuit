@@ -40,7 +40,8 @@ bool inside(const GroundView& terrain, Vec3 feet, bool falling = false) {
     return terrain.available && terrain.read && contracts::within_border(feet) &&
            terrain.world.min_y >= -4096 && terrain.world.height > 0 && terrain.world.height <= 8192 &&
            terrain.world.min_y <= 4096 && (terrain.world.contains_position_y(feet.y) ||
-           (falling && feet.y < terrain.world.min_y && feet.y >= terrain.world.min_y - 131072.0));
+           (falling && feet.y >= terrain.world.min_y - 131072.0 &&
+            feet.y < terrain.world.min_y + terrain.world.height + 4096.0));
 }
 
 bool valid(const GroundView& terrain, const Cow& cow) {
@@ -75,9 +76,9 @@ displacement(const GroundView& terrain, Vec3 feet, Vec3 velocity, Dimensions siz
                 const BlockPos p{x, y, z};
                 if (!contracts::within_border(p) || !terrain.available(contracts::chunk_of(p)))
                     return std::unexpected(NavigationError::unavailable);
-                // Only a passive descent can leave the build interval. The
-                // horizontal column must still be known below the terrain.
-                if (falling && y < terrain.world.min_y) continue;
+                // Only passive motion can leave the build interval. The
+                // horizontal column must still be known beyond the terrain.
+                if (falling && !terrain.world.contains_y(y)) continue;
                 if (!terrain.world.contains_y(y)) return std::unexpected(NavigationError::unavailable);
                 const auto cell = terrain.read(p);
                 if (cell == GroundCell::unknown) return std::unexpected(NavigationError::unavailable);
@@ -174,14 +175,15 @@ move_body(const GroundView& terrain, CowMotion body, Vec3 speed, AnimalSpecies s
     const auto feet = body.position;
     const auto size = dimensions(species, 0);
     if (!size) return std::unexpected(NavigationError::invalid);
-    const auto moved = displacement(terrain, feet, speed, *size, falling);
+    const auto step = creature_displacement(std::exchange(body.contact, CreatureDrag::none), speed);
+    const auto moved = displacement(terrain, feet, step, *size, falling);
     if (!moved) return std::unexpected(moved.error());
     const float drag = body.grounded ? 0.91F * 0.6F : 0.91F;
     body.position = {feet.x + moved->x, feet.y + moved->y, feet.z + moved->z};
-    body.grounded = moved->y != speed.y && speed.y < 0;
-    body.velocity = {moved->x == speed.x ? speed.x * drag : 0.,
-                     ((moved->y == speed.y ? speed.y : 0.) - (body.no_gravity ? 0. : 0.08)) * 0.98F,
-                     moved->z == speed.z ? speed.z * drag : 0.};
+    body.grounded = moved->y != step.y && step.y < 0;
+    body.velocity = {moved->x == step.x ? speed.x * drag : 0.,
+                     ((moved->y == step.y ? speed.y : 0.) - (body.no_gravity ? 0. : 0.08)) * 0.98F,
+                     moved->z == step.z ? speed.z * drag : 0.};
     if (species == AnimalSpecies::chicken && !body.grounded && body.velocity.y < 0) body.velocity.y *= 0.6;
     return body;
 }

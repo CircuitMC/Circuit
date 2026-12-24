@@ -4,10 +4,21 @@
 #include <circuit/protocol/nbt.hpp>
 
 namespace circuit::protocol { class ContentTables; }
-namespace circuit::server { class Wire; }
-namespace circuit::gameplay { struct PlayerInventory; struct BlockEntity; }
+namespace circuit::server { class Wire; class BlockPalette; }
+namespace circuit::gameplay { struct PlayerInventory; struct BlockEntity; struct Entity; }
 
 namespace circuit::view {
+[[nodiscard]] std::optional<protocol::nbt::Tag> data_get_reply(const server::DataAnswer&,
+    const runtime::Engine&, const protocol::ContentTables&, protocol::nbt::Tag player_name);
+// The result is a root containing the requested field. A known missing
+// field is distinct from a record the model cannot reconstruct. An empty
+// key requests the whole record and never returns just a partial root.
+[[nodiscard]] std::optional<protocol::nbt::Tag> entity_data_source(const gameplay::Entity&,
+    std::string_view key, const contracts::VersionBundle&, const protocol::ContentTables&,
+    const server::Wire&, const server::BlockPalette&);
+[[nodiscard]] protocol::nbt::Tag entity_data_query(std::span<const std::string_view> path_and_scale,
+    const gameplay::Entity&, const contracts::VersionBundle&, const protocol::ContentTables&,
+    const server::Wire&, const server::BlockPalette&);
 [[nodiscard]] protocol::nbt::Tag block_data_query(std::span<const std::string_view> args,
     const server::CommandSource&, const contracts::CommandQueue&, const protocol::ContentTables&,
     const server::Wire&);

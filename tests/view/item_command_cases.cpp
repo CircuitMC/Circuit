@@ -16,14 +16,14 @@ CIRCUIT_TEST("the player item declaration retains both complete player command g
         {
             "fd6f20ec54c5cab59b2f4616fe12be55e35487be6a83aa92dbce99593adeda6c",
             "d8d89f6c76f3ed7eb6da2f2a06e3312d764ea3e60e142ff69fcd496790c61f1c",
-            "ddb46a25854c80777925f227b95be8fb5ad4e322490e6fb4ebe9889ff9d32227",
-            "f79a56616533692403e72474ceac2223b4e0a22598d6501a57aaa556abbe5983"
+            "1763acb664374ee5ad0c9fa4e515a7f8d7d85ef4ce784e8c5dfcb1f5fe6edb86",
+            "4989c920c9365b73c2c96175bcc5de0ea9c3387636e21c067947c8a16b23d2c8"
         },
         {
             "203a8b0c417d3e28184fc371858fdd3ca9956111bc9fd0ee17c55a055582c050",
             "947fec9966f8c405b047c07cc72a05d46d368136dce90aece39d193242dce9b8",
-            "e974f9448b5cba3750ee9c752d111a7b2bd26b92d31856d9f2028382e56738c4",
-            "dacb9172cac74304de8a64bfab4a6e0b4f35b7d23273760c234519e44a852a29"
+            "72f15f3876002a01df1f724641c725b7cdf11dc9ae021da6502867fdee63ec74",
+            "8d46c9a448c661f9e26c4e824219cdbe802d0a35aac9e7932abda44786648a6e"
         }
     };
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
@@ -48,14 +48,14 @@ CIRCUIT_TEST("the clear declaration retains both complete player command graphs"
         {
             "67b7b11945f77778656e1513680b373eab2bcf2127dc07eb4261a66dc3e8de04",
             "30175998d6aa8f06e6cf58a937d3307ed4a442d3cbb0439cec309a9e96714c57",
-            "0b5f8792c58fa848289e83599fff4c0b3418b38b6b7a87e4c8d82bd67e7b95be",
-            "3338e3053b8f4481d8b1063fe3a0791bfca24e2f2ee8bd22247300733c511d73"
+            "e08e6583bc49bef2be85ccddea0d61d9468fa23754daf748c8f384d81166deb2",
+            "ec8ea603235441a27aa140a8d6b4ca54350cf6d0fe5d6d5825ca1da53623b118"
         },
         {
             "c810df281e03c6e414736f99b1fa97dcd8501a2a9e0465b2142b7f2c221a71d0",
             "909281a25a180451f09dcc1013fa045e3377fe7fc8d66102c2c03c69f7aa7db1",
-            "859d6d4fc7b55238f893ec060f56bfc853b1f5efcf7b38c7807026e6072dc64d",
-            "37f8d116fc5ff455df6fd1d9a1ef0c0c2ca3022d3efe57f1bba532e6988d0dec"
+            "1be5cafdb5c2b5b6ab09ec5153a445dd0088d9e985183a7c5ea7d0e122a33d3f",
+            "fc8f2296f5ce197efdae9e601aa4a9421343175a3cf86f5a5e16e478779bd2d2"
         }
     };
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
@@ -254,8 +254,8 @@ CIRCUIT_TEST("item conditions use the settled inventories of the selected actors
         h.command("execute if items entity Bob weapon coal unless items entity @s weapon.* coal run setblock 4 2 3 glass");
         test.process();
         const auto records = h.queue.drain();
-        require(records.size() == 2 && std::get<SetBlock>(records[0].body).pos == BlockPos{1, 2, 3} &&
-                std::get<SetBlock>(records[1].body).pos == BlockPos{4, 2, 3}, "fresh reads after publication");
+        require(records.size() == 2 && contracts::get<SetBlock>(records[0].body).pos == BlockPos{1, 2, 3} &&
+                contracts::get<SetBlock>(records[1].body).pos == BlockPos{4, 2, 3}, "fresh reads after publication");
     }
 }
 
@@ -507,7 +507,7 @@ CIRCUIT_TEST("item replacement rejects unauthorized, unavailable and unrepresent
             require(test.h.queue.next_admission() == first && !test.collect()[0].empty(), "rejected before any write");
         };
         reject("item replace entity @a player.cursor with coal");
-        reject("item replace entity bob enderchest.0 with diamond");
+        reject("item replace entity bob enderchest.27 with diamond");
         reject("item replace entity bob hotbar.3 with stick[max_stack_size=8]");
         reject("item replace entity bob hotbar.3 from entity @s hotbar.0 test:no");
         test.h.queue.admit(SetPlayerSlot{test.key(1), 36, {items::iron_sword, 1, 1}}).value();
@@ -518,6 +518,27 @@ CIRCUIT_TEST("item replacement rejects unauthorized, unavailable and unrepresent
         test.h.queue = CommandQueue{2, test.h.queue.next_admission()};
         reject(group);
         require(test.h.queue.size() == 0 && test.stack(1, 36).damage == 1, "failed group preserves every slot");
+    }
+}
+
+CIRCUIT_TEST("interior and final personal ender slots can be copied without a chest window") {
+    for (auto edition : {"java-1.21.4", "java-1.21.8"}) {
+        ItemCommandSession test(edition);
+        test.h.command("item replace entity bob enderchest.0 with diamond 4");
+        test.advance();
+        const auto original = test.h.engine->player(test.key(1))->ender[0];
+        require(original.count == 4 && test.h.engine->player(test.key(0))->ender[0].empty(),
+                "only the chosen player's ender inventory changed");
+        test.h.command("item replace entity @a enderchest.26 from entity bob enderchest.0");
+        test.advance();
+        for (int i = 0; i < 3; ++i) {
+            require(test.h.engine->player(test.key(i))->ender.back() == original, "three independent copies");
+            require(test.stack(i, hotbar_first).empty(), "personal storage is not part of the hotbar");
+        }
+        test.h.command("item replace entity bob enderchest.0 with air");
+        test.advance();
+        const auto inv = test.h.engine->player(test.key(1));
+        require(inv && inv->ender[0].empty() && inv->ender.back() == original, "clear just the source");
     }
 }
 
@@ -855,6 +876,53 @@ CIRCUIT_TEST("give and item replace deliver component stacks to real player inve
     }
 }
 
+CIRCUIT_TEST("equipment commands address body and saddle independently of the inventory menu") {
+    ItemCommandSession test("java-1.21.8", true, true, false, true, {}, true, true, true, true, true);
+    const auto inventory = [&] { return test.h.engine->player(test.key(1)).value(); };
+    const auto submit = [&](std::string_view text) {
+        test.h.command(text);
+        test.advance();
+        const auto result = test.collect();
+        require(result[0].size() == 1, text);
+        const auto& reply = result[0].front();
+        return std::string(reinterpret_cast<const char*>(reply.data()), reply.size());
+    };
+    const auto body = "item replace entity bob armor.body with stone[equippable={slot:body}] 2";
+    const auto saddle = "item replace entity bob saddle with stone[equippable={slot:saddle}] 2";
+    require(submit(body).contains("success") && submit(saddle).contains("success"), "write both slots");
+    const auto both = inventory();
+    require(both.extra_equipment[0].count == 2 && both.extra_equipment[1].count == 2 &&
+            std::ranges::all_of(both.slots, &ItemStack::empty), "two complete stacks outside personal slots");
+    require(submit("item replace entity bob saddle with iron_ingot").contains("no_changed") &&
+            inventory().extra_equipment == both.extra_equipment, "reject a mismatched item");
+    const auto data = submit("data get entity bob equipment");
+    require(data.contains("saddle") && data.contains("body") && data.find("saddle") < data.find("body"),
+            "modern equipment compound has the saved order");
+    require(submit("item replace entity carol weapon.offhand from entity bob armor.body").contains("success") &&
+            test.stack(2, offhand_slot) == both.extra_equipment[0], "copy full component data");
+    require(submit("item replace entity bob armor.head with stone").contains("success") &&
+            submit("item replace entity bob weapon.offhand with stone").contains("success"), "prepare clear order");
+    const auto count = [&](std::string_view slots) {
+        return server::parse_item_slots(slots, true)->count(inventory(), 0, {});
+    };
+    require(count("armor.*") == 3 && count("saddle") == 2 && count("armor.body") == 2 &&
+            count("weapon.*") == 1 && count("container.*") == 0, "only body belongs to the armor wildcard");
+    require(submit("clear bob stone 3").contains("success"), "clear a prefix of the equipment");
+    const auto left = inventory();
+    require(left.slots[5].empty() && left.slots[offhand_slot].empty() &&
+            left.extra_equipment[0].count == 1 && left.extra_equipment[1] == both.extra_equipment[1],
+            "clear orders offhand before body and saddle");
+    require(submit("clear bob").contains("success") && !inventory().has_extra_equipment(), "clear both");
+    for (const auto* item : {"leather_horse_armor", "golden_horse_armor", "iron_horse_armor",
+                             "diamond_horse_armor", "wolf_armor", "white_carpet"})
+        require(submit(std::string("item replace entity bob armor.body with ") + item).contains("success"),
+                "body accepts the default equippable component");
+    require(submit("item replace entity bob saddle with saddle").contains("success"), "saddle default");
+    require(!server::parse_item_slots("saddle", false) &&
+            server::parse_item_slots("armor.body", false)->count(inventory(), 0, {}) == 0,
+            "older commands cannot expose the two slots");
+}
+
 CIRCUIT_TEST("give and replacement commands preserve equipment slot, sound, swap flag and explicit removal") {
     for (auto edition : {"java-1.21.4", "java-1.21.8"}) {
         ItemCommandSession test(edition, true, true, false, true, {}, true, true, true, true, true);
@@ -1116,10 +1184,10 @@ CIRCUIT_TEST("block inventory conditions publish exact counts and respect hidden
 
 CIRCUIT_TEST("copying a block slot extends only enabled v15 item command trees") {
     constexpr std::string_view hashes[2][2] = {
-        {"c7c90a0fa9cb813ce566931542b918ea32be525519150f39db07f909c2ee4b70",
-         "6e3c68abd6a91612e6d5f0430e836e1700b96725f85c5ecce1579bc3eb3d6156"},
-        {"8f40eac5baa39e516f630330274bc84c8c979064555c2f9d0fc98b166ea4bac9",
-         "91302b909239e52d3a25ab41ae5d586cff72d0bb246f0848e1c6d36f6bae3e74"}
+        {"bf459a5af42fe7009a1057cec781292745533993de26a59f70ad4050e9bf8002",
+         "1f0e3691cdd18427c2398b1fafa5b33afde176290710ce3d98685a36f76b88c5"},
+        {"cab5b64053ece93fb25fcc7f09ca4395cae3079062bf99c8135cbc55cbe12c77",
+         "8c3f44ab3490e823a622e2f831a37a3a3915c46d45c16c873866b25ae2bb093a"}
     };
     constexpr view::ExtraCommands current{.effects = true, .spawnpoint = true, .recipes = true, .spectate = true,
         .attributes = true, .items = true, .clear = true, .default_mode = true, .give = true, .block_source = true};
@@ -1222,10 +1290,10 @@ CIRCUIT_TEST("invalid or unconfirmed block sources never partly replace player s
 
 CIRCUIT_TEST("block destinations retain both item command graphs and their individual help branches") {
     constexpr std::string_view hashes[2][2] = {
-        {"40d878dbdd320bb148a7d4bbd850bc4aa11105591a14206f7d202db6591a4674",
-         "c09186a964b6faca9ac78a8263136e9e39328b39d03c372b4cd28eb7d2a36d9c"},
-        {"b64f2c55e58d3282973f59e6ab300da8d6d478633538e5d9c67e355877cd79ea",
-         "53ad4311fc0148a90f59288338be2de49698b31ffe7278617e206404ec40608d"}
+        {"51c6a53fedc3f5e6dbd7bc52c4714e3258324143cbced36b7c5cf9a79a2d088e",
+         "8f0fca5ba374b644bee163503b6f63325ea123041cf03dcc49f14b6771a7cfee"},
+        {"7822440610a9e09c9267bc51ebe0ac818ea9d8f1548b2aa6a7dab02884e1e7be",
+         "3cbf6d1103afb951f774651f394c84c9fa7cb7f9e941c78828cb1ee4301a621d"}
     };
     constexpr view::ExtraCommands current{.effects = true, .spawnpoint = true, .recipes = true, .spectate = true,
         .attributes = true, .items = true, .clear = true, .default_mode = true, .give = true,
@@ -1372,7 +1440,7 @@ CIRCUIT_TEST("give conserves each recipient's bows when a group exceeds all inve
             require(h.queue.size() == owners.size() && test.collect() == ItemCommandSession::Results{},
                     "one pending command per player, no early success");
             require(h.queue.all_pending([&](auto admission, const CommandBody& body, DimensionId dimension) {
-                const auto* grant = std::get_if<PlayerGive>(&body);
+                const auto* grant = contracts::get_if<PlayerGive>(&body);
                 return grant && dimension == level && grant->player == owners.at(admission - first) &&
                        grant->unit == ItemStack{items::bow, 1} && grant->count == amount;
             }), "the original amounts are admitted in join order");
@@ -1412,10 +1480,10 @@ CIRCUIT_TEST("give conserves each recipient's bows when a group exceeds all inve
 
 CIRCUIT_TEST("container data declarations match the two permission-filtered block query graphs") {
     constexpr std::string_view hashes[2][2] = {
-        {"cd7ba422a4b241593972414ebdd0e5a7f3caf4d6e2e8196ac0cca6db7f942939",
-         "99950c3b36142a100857b8df5bd1b1b4f9090582ccf6e22fa58bffe6f6374339"},
-        {"c2f5ff723ce7187c6547382332da9a175e34aa936704ef49064d8c81ed7961d7",
-         "fbc4eb1dedea231a6181027639ee3d89e6cd06def05ca19d2e721e2304fc12d0"}
+        {"1beb5a62c611d0039737ad4223e1eac43905feabff982d32d7443f1033e43814",
+         "116c137dfbaa4f5d4928ff165f74de249eed6c6d6dff5971a862e33932a06633"},
+        {"b5cdac45a75882e5ed934724832d053bcd7a5a304f6ce16281abd6750980d56e",
+         "89ae94769d25fb4212052b3e0909ddfc6f13094db81ce5a614f3382c121271fd"}
     };
     constexpr view::ExtraCommands current{.effects = true, .spawnpoint = true, .recipes = true, .spectate = true,
         .attributes = true, .items = true, .clear = true, .default_mode = true, .give = true,
@@ -1520,18 +1588,18 @@ CIRCUIT_TEST("data reads reject pending writes, unsupported syntax and unauthori
         h.queue.admit(place({11,-60,6}, blocks::chest())).value();
         test.advance();
         test.collect();
-        const auto reject = [&](std::string_view text) {
+        const auto reject = [&](std::string_view text, std::string_view reply = "Unsupported block data query.") {
             const auto next = h.queue.next_admission();
             h.command(text);
             test.process();
             const auto result = test.collect();
-            require(h.queue.next_admission() == next && result[0].size() == 1 &&
-                    contains_key(result[0][0], "Unsupported block data query."), text);
+            require(h.queue.next_admission() == next && result[0].size() == 1 && contains_key(result[0][0], reply), text);
         };
         for (auto suffix : {"Items[", "Items[0].", "Items[999999999999]", "Items[{Slot:2}]", "Items[0][0]",
                             "Items 2", "x NaN", "x -inf", "x 1000000000", "x 1 trailing"})
             reject(std::string("data get block 11 -60 6 ") + suffix);
-        reject("data merge block 11 -60 6 {}");
+        // Only command blocks and comparators can change. The edit fails here.
+        reject("data merge block 11 -60 6 {}", "Test failed");
         reject("data get entity bob");
         h.command("item replace block 11 -60 6 container.1 with stick");
         test.process();
@@ -1833,10 +1901,10 @@ CIRCUIT_TEST("player inventory reads require an explicit path in the authorized 
     // Project the two data branches together, removing the ability to
     // execute a complete player record at the target node.
     constexpr std::string_view hashes[2][2] = {
-        {"c6268ec80a80354a29c7043c37b61a335ef1230d2317501c7cb2471097eed471",
-         "7e6566fbd8eb385ec441b8ff462f6a5df3b88b70f4971b07934d3cb67a0c74d3"},
-        {"9eccebbdbf766c7ce2f63c8881e06ac152aa630e1d4c072e7149d7145063715c",
-         "e9b34b5ac46303a1242e1018c7b24c09c0a0609db05b540dcf38c2629c5d48f8"}
+        {"1f6edba8d56e23861da62d51acf2106d38fb19cb05ef6ea69b0860f8ff1afc16",
+         "c08be36a26ac590d9d8f9839e8b4a8c1047ba6998c237ba7e8694baef88b523d"},
+        {"b84c1307f266245f6eb18782f568b4fbd6f23c73bb6100c237fb20d3fe40e59c",
+         "07b2ff9415b7e2cc8b69a29bd08d6977c04c23a734983281c2275fc1ac1353de"}
     };
     constexpr view::ExtraCommands current{.effects = true, .spawnpoint = true, .recipes = true, .spectate = true,
         .attributes = true, .items = true, .clear = true, .default_mode = true, .give = true,
@@ -2047,6 +2115,36 @@ CIRCUIT_TEST("equipment reads identify the first missing path and preserve per-v
     }
 }
 
+CIRCUIT_TEST("player data exposes the complete signed table seed before and after two enchantments") {
+    // Two official menu selections per release, each followed by a reconnect.
+    // The menu sends a short property, while the command returns an int.
+    constexpr std::int32_t seeds[2][3] = {{0, 2031008442, 1184702030}, {0, -604423688, 1650852438}};
+    constexpr std::string_view messages[2][3] = {
+        {"944edea0121e04b9587f3b76edf5b735c140dc84c609a932f5ea42d8b118786e",
+         "d1436e8941c64ef6b3922b79b1998702672c8f18d2784f6d45a7ae25b07cd4f9",
+         "aa12640a6ad24b86d6d197a3717ac1e1845d2994d5ba261df8aa0f831eec77ba"},
+        {"3260c083970a80190b41f115bbd061cffe8369022ef7b97ac596034639e0a1c3",
+         "baf49365d6a12a1f82c97257d2b54fa08708dc170c2efd5729b0522b0a7c5dd2",
+         "2aaaee217aa239a528068df950f06385e412533646968541038e4178b15fe38a"}
+    };
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        ItemCommandSession first(version, true, true, false, false, {}, true, true, true, true, true);
+        const bool modern = first.h.bundle.protocol == 772;
+        check_player_data(first, {"data get entity alice XpSeed"}, messages[0][0], messages[1][0]);
+        auto state = first.h.engine->dump();
+        for (int round : {1, 2, 0}) {
+            auto who = std::ranges::find(state.players, first.key(0), &PlayerInventory::player);
+            require(who != state.players.end(), "original actor");
+            who->xp_seed = seeds[modern][round];
+            storage::Checkpoint cp{version, std::string(portal_rules), 7, state, {}};
+            const auto cold = storage::decode_checkpoint(storage::encode_checkpoint(cp)).value();
+            ItemCommandSession next(version, true, true, false, false, {}, true, true, true, true, true, true, &cold.state);
+            check_player_data(next, {"data get entity alice XpSeed"}, messages[0][round], messages[1][round]);
+            state = next.h.engine->dump();
+        }
+    }
+}
+
 CIRCUIT_TEST("player data never reaches a stale, unverified or unavailable inventory") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         ItemCommandSession test(version, true, true, false, false, {}, true, true, true, true, true);
@@ -2062,7 +2160,8 @@ CIRCUIT_TEST("player data never reaches a stale, unverified or unavailable inven
         };
         refuse(untrusted, "data get entity carol Inventory");
         refuse(test, "data get entity bob");
-        refuse(test, "data get entity bob XpSeed");
+        refuse(test, "data get entity bob xp_seed");
+        refuse(untrusted, "data get entity carol XpSeed");
         refuse(test, "data get entity bob Inventory[0] 1 1");
         refuse(test, "data get entity bob Motion");
         test.run("bob hotbar.0 with stick 5");
@@ -2070,6 +2169,7 @@ CIRCUIT_TEST("player data never reaches a stale, unverified or unavailable inven
         test.process();
         require(test.h.queue.size() == 1, "pending replacement");
         refuse(test, "data get entity bob Health");
+        refuse(test, "data get entity bob XpSeed");
         refuse(test, "data get entity bob Pos");
         refuse(test, "data get entity bob SelectedItem");
         refuse(test, "data get entity bob Inventory[0].count");

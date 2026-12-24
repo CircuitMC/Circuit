@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/wire.hpp"
+#include "../../src/view/waypoint_edit.hpp"
+#include "../../src/server/functions.hpp"
 #include "../support/check.hpp"
 #include <initializer_list>
 #include <limits>
@@ -9,6 +11,39 @@
 namespace circuit::test {
 namespace {
 using protocol::Uuid;
+
+CIRCUIT_TEST("locator modifications normalize named colors, short RGB, namespaced styles and base resets") {
+    const auto parse = [](std::string_view line) {
+        return view::waypoint_edit::parse(line, server::command_words(line));
+    };
+    auto short_hex = parse("waypoint modify Bob color hex abc");
+    auto full_hex = parse("waypoint modify Bob color hex AABBCC");
+    require(short_hex && full_hex && short_hex->effect == full_hex->effect &&
+            full_hex->effect.icon.color == -5588020, "short and long forms produce opaque ARGB");
+    require(!parse("waypoint modify Bob color hex 12345") && !parse("waypoint modify Bob color hex #ffffff") &&
+            !parse("waypoint modify Bob color hex 80112233"), "three or six digits without prefix");
+    const auto named = parse("waypoint modify Bob color red");
+    require(named && named->effect.icon.color == 0xff5555, "named colors have a zero upper byte");
+    auto style = parse("waypoint modify Bob style set bowtie");
+    require(style && style->effect.icon.style == "minecraft:bowtie", "default namespace");
+    const auto reset = parse("attribute Bob waypoint_transmit_range base reset");
+    require(reset && reset->reset && reset->range(), "resolve the base default after selecting the actor kind");
+}
+
+
+CIRCUIT_TEST("772 waypoint colors retain signed disk values and write three RGB bytes") {
+    constexpr Uuid who{7, 9};
+    const server::Wire wire(772);
+    const contracts::LocatorIcon icon{"demo:purple", -11222274};
+    protocol::Writer fields;
+    fields.varint(0x83).varint(0).boolean(true).uuid(who).string("demo:purple").boolean(true)
+          .u8(0x54).u8(0xc2).u8(0xfe).varint(1).varint(-4).varint(-60).varint(2);
+    require(wire.player_waypoint(who, {-4, -60, 2}, false, icon) == fields.take(), "packed RGB and unmodified coordinates");
+    const contracts::LocatorIcon clear{"demo:purple", 0x54c2fe};
+    require(wire.chunk_waypoint(who, 5, 3, true, icon) == wire.chunk_waypoint(who, 5, 3, true, clear) &&
+            wire.azimuth_waypoint(who, 1.f, false, icon) == wire.azimuth_waypoint(who, 1.f, false, clear),
+            "presentation color has no alpha in any representation");
+}
 
 CIRCUIT_TEST("protocol 772 encodes coarse locator positions without coordinates from a finer scale") {
     constexpr Uuid player{7, 9};

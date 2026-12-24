@@ -102,12 +102,12 @@ CIRCUIT_TEST("denied, malformed and unsupported scoreboard inputs leave the whol
             "no fallback when self is missing");
     for (auto text : {
             "", "scoreboard", "scoreboard players", "scoreboards players reset Alice", "/scoreboard objectives list",
-            "scoreboard objectives add n dummy", "scoreboard objectives add wrong trigger", "scoreboard objectives add a/b dummy",
+            "scoreboard objectives add n dummy", "scoreboard objectives add wrong triggerextra", "scoreboard objectives add a/b dummy",
             "scoreboard objectives list x", "scoreboard objectives remove n extra", "scoreboard objectives setdisplay sidebar n",
             "scoreboard objectives setdisplay belowname n", "scoreboard objectives setdisplay sidebar.team.none n",
             "scoreboard objectives setdisplay list missing", "scoreboard objectives setdisplay list n extra",
-            "scoreboard objectives modify n rendertype hearts extra", "scoreboard objectives modify n numberformat blank",
-            R"(scoreboard objectives add x dummy {"text":"styled","bold":true})",
+            "scoreboard objectives modify n rendertype hearts extra", "scoreboard objectives modify n numberformat blank extra",
+            R"(scoreboard objectives add x dummy {"text":"styled","bold":"yes"})",
             R"(scoreboard objectives add x dummy {"text":"first","text":"second"})",
             R"(scoreboard objectives modify n displayname "ok" trailing)", R"(scoreboard objectives modify n displayname 0)",
             "scoreboard players set Alice n 2147483648", "scoreboard players set Alice n -2147483649",

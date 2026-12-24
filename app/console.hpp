@@ -5,13 +5,14 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace circuit::app {
 
 struct ConsoleCommand {
     enum Kind {
-        query, save, stop, invalid, too_long, input_error,
-        freeze, unfreeze, step, cancel_step, sprint, cancel_sprint, rate, game_time, seed, scoreboard
+        query, save, save_off, save_on, stop, invalid, too_long, input_error,
+        freeze, unfreeze, step, cancel_step, sprint, cancel_sprint, rate, game_time, seed, scoreboard, transfer, admin
     };
 
     constexpr ConsoleCommand(Kind k, std::uint32_t count = 0, float target = 0) noexcept
@@ -37,6 +38,7 @@ public:
     // Fetch at most one command. Further calls in a batch must disable
     // reads so that a turn takes at most one input buffer. EOF detaches.
     [[nodiscard]] std::optional<ConsoleCommand> next(bool allow_read = true);
+    [[nodiscard]] static std::optional<ConsoleCommand> parse(std::string_view line);
 
 private:
     std::optional<ConsoleCommand> finish_line();

@@ -34,8 +34,8 @@ CIRCUIT_TEST("stationary animal summon records exact positions and timers in adm
         require(tick.commands.size() == expected.size(), "one typed input per supported command");
         for (std::size_t i = 0; i < expected.size(); ++i) {
             const auto& c = tick.commands[i];
-            require(c.dimension == level && std::get_if<SpawnAnimal>(&c.body) &&
-                    std::get<SpawnAnimal>(c.body) == expected[i], "species, centered block coordinates and signed timers");
+            require(c.dimension == level && contracts::get_if<SpawnAnimal>(&c.body) &&
+                    contracts::get<SpawnAnimal>(c.body) == expected[i], "species, centered block coordinates and signed timers");
         }
         const ReplayLog replay{version, std::string(player_rules), 7, {tick}, std::string(h.bundle.rules->block_registry)};
         require(decode_replay(encode_replay(replay).value()) == replay, "typed commands survive replay");
@@ -70,8 +70,15 @@ CIRCUIT_TEST("stationary animal summon refuses unsupported behavior and malforme
             reject(std::string("summon chicken 5.5 0 1.5 {") + std::string(stationary) + suffix);
         for (auto suffix : {",Color:4b}", ",Sheared:1b}", ",Sheared:0b,Sheared:0b}", R"(,variant:"minecraft:temperate"})"})
             reject(std::string("summon sheep 5.5 0 1.5 {") + std::string(stationary) + suffix);
-        for (auto pos : {"NaN 0 2", "1e3 0 2", "1.2.3 0 2", "~ 0 2", "0 -65 2", "0 320 2", "30000000 0 2", "4096 0 2"})
+        for (auto pos : {"NaN 0 2", "1e3 0 2", "1.2.3 0 2", "~x 0 2", "0 -65 2", "0 320 2", "30000000 0 2", "4096 0 2"})
             reject(std::string("summon cow ") + pos + " {" + std::string(stationary) + "}");
+        // Local commands read relative coordinates from the sender.
+        h.command("summon cow ~2 0 2 {" + std::string(stationary) + "}");
+        h.sessions.process(h.network, h.out, *h.engine);
+        const auto queued = h.queue.drain();
+        const auto feet = h.engine->player(player)->avatar->position;
+        require(queued.size() == 1 && contracts::get<SpawnAnimal>(queued.front().body).position == Vec3{feet.x + 2, 0, 2.5},
+                "a relative column");
     }
 }
 
@@ -445,8 +452,12 @@ CIRCUIT_TEST("walking flock placement checks the current floor and preserves the
                 flock.front().animal().activity.origin == animal::BreedOrigin::walking_flock &&
                 flock.front().animal().timers.egg_lay_time.has_value(), "failed placement consumes no ID");
         const auto messages = h.selected({h.packet("system_chat")});
-        require(messages.size() == 1 && std::string_view(reinterpret_cast<const char*>(messages.front().data()),
-                messages.front().size()).contains("commands.summon.failed"), "only the unsupported adult is rejected");
+        const auto has = [&](const Bytes& frame, std::string_view key) {
+            return std::string_view(reinterpret_cast<const char*>(frame.data()), frame.size()).contains(key);
+        };
+        require(messages.size() == 2 && has(messages[0], "commands.summon.failed") &&
+                has(messages[1], "commands.summon.success") && has(messages[1], "entity.minecraft.chicken"),
+                "the rejection is followed by the accepted chicken's confirmation");
         Host restored(version, portal_rules, &save);
         require(restored.engine->dump().overworld().entities == flock, "walking state and timers survive recovery");
     }
@@ -546,7 +557,11 @@ CIRCUIT_TEST("temperate unsaddled pigs preserve all three movement profiles and 
             const auto variant = parse(R"(,variant:"minecraft:temperate")");
             require(bundle.protocol == 769 ? explicit_state == expected && !variant : !explicit_state && variant == expected,
                     "protocol-specific unsaddled and temperate fields");
-            for (auto suffix : {",Saddle:1b", ",Saddle:0", ",Saddle:0b,Saddle:0b", ",EggLayTime:1",
+            auto saddled = expected;
+            saddled.pig.emplace().saddled = true;
+            require(bundle.protocol == 769 ? parse(",Saddle:1b") == saddled : !parse(",Saddle:1b"),
+                    "only the legacy pig stores its saddle as a byte");
+            for (auto suffix : {",Saddle:0", ",Saddle:0b,Saddle:0b", ",EggLayTime:1",
                                 ",Color:0b", ",Sheared:0b", ",ForcedAge:1", R"(,variant:"minecraft:unknown")",
                                 R"(,variant:"minecraft:temperate",variant:"minecraft:temperate")",
                                 R"(,Saddle:0b,variant:"minecraft:temperate")"})
@@ -567,7 +582,10 @@ CIRCUIT_TEST("pig commands require a current authorized v15 session even for a s
             const auto next = h.queue.next_admission();
             h.command("summon pig 4 0 4 {" + std::string(stationary) + ",Age:-20}");
             h.command("summon minecraft:pig 4 0 6 {" + std::string(controlled) + ",InLove:600}");
-            h.command("summon pig 6 0 4 {" + std::string(walking) + ",Saddle:1b}");
+            const auto gear = h.bundle.protocol == 769 ? ",Saddle:1b}" :
+                R"(,equipment:{saddle:{id:"minecraft:saddle",count:1}},drop_chances:{saddle:2.0f}})";
+            h.command("summon pig 7 0 4 {" + std::string(walking) + gear);
+            h.command("summon pig 6 0 4 {" + std::string(walking) + ",Saddle:2b}");
             h.command("summon pig 6 0 4 {" + std::string(walking) + ",Age:20}");
             h.sessions.process(h.network, h.out, *h.engine);
             const TickInput input{2, h.queue.drain()};
@@ -579,9 +597,12 @@ CIRCUIT_TEST("pig commands require a current authorized v15 session even for a s
             const SpawnAnimal baby{.species = pig, .position = {4.5, 0, 4.5}, .age = -20};
             const SpawnAnimal fixed{.species = pig, .position = {4.5, 0, 6.5}, .in_love = 600, .controlled_livestock = true};
             const SpawnAnimal adult{.species = pig, .position = {6.5, 0, 4.5}, .age = 20, .mobile_livestock = true};
+            SpawnAnimal ride{.species = pig, .position = {7.5, 0, 4.5}, .mobile_livestock = true};
+            ride.pig.emplace().saddled = true;
+            if (h.bundle.protocol == 772) ride.pig->drop = 2.f;
             require(input.commands == std::vector<Command>{{next, baby, level}, {next + 1, fixed, level},
-                                                           {next + 2, adult, level}} &&
-                    h.queue.next_admission() == next + 3, "no rejected pig or admission gap");
+                                                           {next + 2, ride, level}, {next + 3, adult, level}} &&
+                    h.queue.next_admission() == next + 4, "no rejected pig or admission gap");
             const ReplayLog log{version, std::string(portal_rules), 7, {input}, std::string(h.bundle.rules->block_registry)};
             require(check_replay_rules(log, h.bundle) && decode_replay(encode_replay(log).value()) == log,
                     "stationary pigs also require the dedicated replay record");

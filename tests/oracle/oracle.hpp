@@ -11,6 +11,7 @@
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/light.hpp>
 #include <circuit/gameplay/world_types.hpp>
+#include <circuit/gameplay/criterion.hpp>
 #include "../../src/gameplay/column_access.hpp"
 #include "../../src/gameplay/item_travel.hpp"
 #include <array>
@@ -43,7 +44,13 @@ public:
            std::optional<std::int32_t> floor_y = {}, bool live_columns = false,
            std::span<const gameplay::FlatLayer> layers = {}, bool void_platform = false,
            const std::optional<gameplay::FlatTree>& tree = {}, contracts::BlockPos spawn = {}, float heading = 0.f,
-           gameplay::Terrain::Handle spatial = {}, bool habitat = false, std::string flat_biome = "minecraft:plains");
+           gameplay::Terrain::Handle spatial = {}, bool habitat = false, std::string flat_biome = "minecraft:plains",
+           gameplay::StorageWriter store_number = nullptr, gameplay::StructurePrograms structures = {});
+    [[nodiscard]] const gameplay::StructureProgram* structure_program(contracts::DimensionId id) const {
+        if (id > contracts::DimensionId::the_end) return nullptr;
+        return structure_programs_[static_cast<std::size_t>(id)].get();
+    }
+
     // Continues from a state as dump() gives it. A state the rules never
     // produce (out-of-range values, duplicates, blocks in unknown columns)
     // throws std::invalid_argument naming what is wrong.
@@ -55,8 +62,10 @@ public:
            std::optional<std::int32_t> floor_y = {}, bool live_columns = false,
            std::span<const gameplay::FlatLayer> layers = {}, bool void_platform = false,
            const std::optional<gameplay::FlatTree>& tree = {}, contracts::BlockPos spawn = {}, float heading = 0.f,
-           gameplay::Terrain::Handle spatial = {}, bool habitat = false, std::string flat_biome = "minecraft:plains");
+           gameplay::Terrain::Handle spatial = {}, bool habitat = false, std::string flat_biome = "minecraft:plains",
+           gameplay::StorageWriter store_number = nullptr, gameplay::StructurePrograms structures = {});
     ~Oracle();
+    void interpreter(runtime::BlockInterpreter fn) { interpreter_ = std::move(fn); }
     Oracle(const Oracle&) = delete;
     Oracle& operator=(const Oracle&) = delete;
 
@@ -65,12 +74,36 @@ public:
     [[nodiscard]] bool entity_occupied(entity::Uuid uuid) const { return identities_ && identities_->entity_occupied(uuid); }
     // Executes one tick. A capacity failure throws and leaves the oracle unusable.
     void advance(const std::vector<contracts::Command>& commands);
+    [[nodiscard]] const auto& fitted() const noexcept { return fitted_; }
+    [[nodiscard]] const auto& granted() const noexcept { return granted_; }
+    [[nodiscard]] const auto& protections() const noexcept { return protections_; }
+    [[nodiscard]] const auto& cart_paths() const noexcept { return cart_paths_; }
+    [[nodiscard]] const auto& criteria() const noexcept { return criteria_; }
     [[nodiscard]] const auto& appearances() const noexcept { return appearances_; }
     [[nodiscard]] const std::vector<contracts::TraceRecord>& trace() const noexcept { return trace_; }
     [[nodiscard]] gameplay::WorldDump dump() const;
+    [[nodiscard]] std::string_view biome_at(contracts::DimensionId level, contracts::BlockPos pos) const;
+    [[nodiscard]] bool has_spawn_costs(contracts::DimensionId level) const noexcept {
+        const auto* terrain = spatial_ ? spatial_->select(level) : nullptr;
+        return terrain && terrain->has_spawn_costs();
+    }
+    [[nodiscard]] const gameplay::BiomePopulation* biome_population(
+        contracts::DimensionId level, std::string_view biome) const noexcept {
+        const auto* terrain = spatial_ ? spatial_->select(level) : nullptr;
+        return terrain ? terrain->population(biome) : nullptr;
+    }
+    [[nodiscard]] const gameplay::BiomeWeather* overworld_weather(std::string_view biome) const noexcept {
+        return spatial_ ? spatial_->weather(biome) : nullptr;
+    }
+    [[nodiscard]] std::int32_t overworld_sea_level() const noexcept {
+        return spatial_ ? spatial_->sea_level() : bundle_.world.min_y + 1;
+    }
+    [[nodiscard]] const runtime::BlockEffects& block_effects() const { return block_effects_; }
     [[nodiscard]] std::span<const runtime::ScoreUpdate> score_updates() const { return score_updates_; }
+    [[nodiscard]] std::span<const runtime::ScoreRelease> score_releases() const { return score_releases_; }
     [[nodiscard]] std::span<const runtime::BossUpdate> boss_updates() const { return boss_updates_; }
     [[nodiscard]] std::span<const runtime::StorageUpdate> storage_updates() const { return storage_updates_; }
+    [[nodiscard]] std::span<const runtime::PlacementUpdate> placement_updates() const { return placement_updates_; }
     [[nodiscard]] contracts::Tick time() const noexcept { return open() ? time_ - 1 : time_; }
 
 private:
@@ -79,13 +112,15 @@ private:
            std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y, bool live_columns,
            std::span<const gameplay::FlatLayer> layers, bool void_platform,
            const std::optional<gameplay::FlatTree>& tree, contracts::BlockPos spawn, float heading,
-           gameplay::Terrain::Handle spatial, bool habitat, std::string flat_biome);
+           gameplay::Terrain::Handle spatial, bool habitat, std::string flat_biome, gameplay::StorageWriter,
+           gameplay::StructurePrograms);
     std::optional<entity::IdentityIndex> identities_;
     std::int32_t terrain_base_;
     std::vector<gameplay::BlockState> terrain_;
     bool live_columns_;
     bool void_platform_;
     gameplay::Terrain::Handle spatial_;
+    gameplay::StructurePrograms structure_programs_;
     contracts::BlockPos overworld_spawn_;
     float overworld_spawn_angle_;
     bool native_plains_habitat_;
@@ -103,12 +138,15 @@ private:
         contracts::Tick resumes{};  // loaded: scheduled ticks and block entities run from this tick
         gameplay::ColumnBiomes biomes{};
         std::int64_t inhabited_time{};
+        gameplay::ColumnStructures structures{};
     };
     using TickKey = std::pair<contracts::BlockPos, gameplay::BlockType>;
     // One level's state: plain global containers, as the serial order sees them.
     struct Level {
         gameplay::ColumnAccess access;
         std::map<contracts::ChunkPos, ChunkInfo> chunks;
+        gameplay::PendingStructures pending_structures;
+        std::size_t pending_bytes{};
         std::map<contracts::BlockPos, gameplay::BlockState> blocks;
         // Per (chunk, section from the lowest), the states that make it random-ticked.
         std::map<std::pair<contracts::ChunkPos, std::int32_t>, std::uint32_t> random_ticking;
@@ -123,6 +161,11 @@ private:
         std::uint64_t next_suborder{};
         std::uint64_t next_block_entity_order{};
         std::map<contracts::PlayerKey, gameplay::Presence> presences;
+        auto section_occupants() {
+            return [this](contracts::Vec3, auto accept) {
+                for (auto& entry : entities) accept(entry.second);
+            };
+        }
         contracts::Tick last_active{};
         gameplay::LevelRandom random;
         std::uint32_t random_tick{};
@@ -136,6 +179,8 @@ private:
     };
 
     void apply_levels(contracts::DimensionId level);
+    void set_column_levels(contracts::DimensionId, contracts::ChunkPos, gameplay::ChunkLevels, bool temporary,
+                           gameplay::StructureBirth* = nullptr);
     // Light as a tick sees it (gameplay::RuleContext::light), computed from
     // scratch from the blocks at the start of the tick.
     // The most of the block and sky light, or `only` one of them.
@@ -162,16 +207,35 @@ private:
     void restore(const gameplay::WorldDump& state);
 
     std::map<std::string, std::int32_t> game_rules_;
+    void release_identity(entity::Uuid uuid);
     gameplay::Scoreboard scoreboard_;
     std::vector<runtime::ScoreUpdate> score_updates_;
+    runtime::BlockEffects block_effects_;
+    std::vector<runtime::ScoreRelease> score_releases_;
     gameplay::BossBars bossbars_;
     gameplay::CommandStore command_store_;
     std::vector<runtime::BossUpdate> boss_updates_;
     std::vector<runtime::StorageUpdate> storage_updates_;
+    gameplay::StorageWriter store_number_{};
+    gameplay::PlacementBudget placement_budget_{};
+    std::vector<runtime::PlacementUpdate> placement_updates_;
     gameplay::SequenceSettings sequence_settings_; // kept as restored; no command changes them
     std::int64_t day_time_{};
     std::uint8_t difficulty_{};
+    bool command_blocks_{};
+    bool forced_modes_{};
+    std::optional<contracts::SetWorldSpawn> world_spawn_{};
+    contracts::BlockPos shared_spawn() const noexcept { return world_spawn_ ? world_spawn_->position : overworld_spawn_; }
+    float shared_yaw() const noexcept { return world_spawn_ ? world_spawn_->angle : overworld_spawn_angle_; }
+    runtime::BlockInterpreter interpreter_{};
     std::optional<std::uint8_t> default_game_mode_;
+    bool spawn_monsters_{};
+    gameplay::TraderSchedule traders_{};
+    std::uint16_t insomnia_delay_{};
+    std::uint16_t patrol_delay_{};
+    gameplay::RaidState raids_{};
+    bool spawn_water_ambient_{};
+    std::optional<gameplay::EndFight> end_fight_;
     gameplay::Weather weather_;
     std::uint8_t sky_darken_{}; // as the overworld's last tick computed it
     struct Batch {
@@ -181,7 +245,10 @@ private:
         gameplay::Ignitions ignitions;
         gameplay::AttackHands hands;
         std::uint64_t roots{};
-        std::set<contracts::PlayerKey> pearl_returns;
+        // The level of the login, which a later teleport does not change.
+        std::map<contracts::PlayerKey, contracts::DimensionId> pearl_returns;
+        // The hook can outlive the socket until the level resumes.
+        std::set<entity::Uuid> cut_lines;
     };
     void start();
     void suspend_pearls(contracts::PlayerKey);
@@ -195,6 +262,11 @@ private:
     std::map<std::int32_t, gameplay::MapData> maps_;
     std::uint64_t next_entity_id_{1};
     std::map<std::pair<contracts::DimensionId, contracts::EntityId>, gameplay::Entity> appearances_;
+    std::map<contracts::OrderKey, gameplay::food::Protection> protections_;
+    gameplay::CartPaths cart_paths_;
+    std::vector<gameplay::Criterion> criteria_;
+    std::map<contracts::OrderKey, contracts::DispensedEquipment> fitted_;
+    std::map<contracts::OrderKey, contracts::ItemStack> granted_;
     std::vector<contracts::TraceRecord> trace_;
     std::array<std::unique_ptr<LightSnapshot>, contracts::dimension_count> light_;
     std::unique_ptr<Context> ctx_;

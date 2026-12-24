@@ -11,19 +11,20 @@ using protocol::nbt::TagType;
 
 std::optional<Layout> layout(std::string_view key) {
     if (key == "container") return Layout::indexed;
-    if (key == "bundle_contents" || key == "charged_projectiles") return Layout::dense;
+    if (key == "bundle_contents") return Layout::dense;
+    if (key == "charged_projectiles") return Layout::charged;
     if (key == "use_remainder") return Layout::single;
     return {};
 }
 
 namespace {
 // Protocol stacks allow sixteen nested components. Indexed saves use
-// Int slots 0 through 255. The dense lists share that per-list bound.
-constexpr std::size_t max_slots = 256;
+// Int slots 0 through 255. Charges use the shared budget directly.
+constexpr auto max_slots = list_limit(Layout::indexed);
 constexpr unsigned max_depth = 16;
 
-bool consume(Cursor& cursor, std::size_t slots) {
-    if (!cursor.budget || cursor.depth >= max_depth || slots > max_slots || slots > cursor.budget->slots) return false;
+bool consume(Cursor& cursor, Layout form, std::size_t slots) {
+    if (!cursor.budget || cursor.depth >= max_depth || slots > list_limit(form) || slots > cursor.budget->slots) return false;
     cursor.budget->used = true;
     cursor.budget->slots -= slots;
     ++cursor.depth;
@@ -47,14 +48,11 @@ std::expected<protocol::Bytes, std::string> Stacks::read(Layout form, const Tag&
     if (form == Layout::single) {
         items[count++] = &value;
     } else {
-        if (value.type() != TagType::list || value.items().size() > max_slots ||
+        if (value.type() != TagType::list || value.items().size() > list_limit(form) ||
             (value.element() != TagType::compound && value.element() != TagType::end))
             return std::unexpected("invalid nested item list");
-        for (const auto& row : value.items()) {
-            if (form == Layout::dense) {
-                items[count++] = &row;
-                continue;
-            }
+        if (form != Layout::indexed) count = value.items().size();
+        else for (const auto& row : value.items()) {
             const auto* slot = row.find("slot");
             const auto* item = row.find("item");
             if (row.keys().size() != 2 || !item || !slot || slot->type() != TagType::int_ ||
@@ -66,18 +64,19 @@ std::expected<protocol::Bytes, std::string> Stacks::read(Layout form, const Tag&
             count = std::max(count, i + 1);
         }
     }
-    if (!consume(cursor, count)) return std::unexpected("nested item depth or slot limit");
+    if (!consume(cursor, form, count)) return std::unexpected("nested item depth or slot limit");
     cursor.loose_count = form != Layout::indexed;
     const auto available = cursor.budget->bytes;
     protocol::Writer writer;
     if (form != Layout::single) writer.varint(static_cast<std::int32_t>(count));
     for (std::size_t i = 0; i < count; ++i) {
-        if (!items[i]) {
+        const auto* item = form == Layout::indexed || form == Layout::single ? items[i] : &value.items()[i];
+        if (!item) {
             writer.varint(0);
             continue;
         }
-        if (!stack_fields(*items[i])) return std::unexpected("invalid nested item fields");
-        auto stack = load(*items[i], cursor);
+        if (!stack_fields(*item)) return std::unexpected("invalid nested item fields");
+        auto stack = load(*item, cursor);
         if (!stack) return std::unexpected(stack.error());
         const auto* info = gameplay::items::info(stack->item);
         const auto wire = info ? tables.item_id(info->name) : std::nullopt;
@@ -85,7 +84,9 @@ std::expected<protocol::Bytes, std::string> Stacks::read(Layout form, const Tag&
         if (writer.bytes().size() > available || stack->components.value_bytes() > available - writer.bytes().size())
             return std::unexpected("nested item byte limit");
         writer.varint(stack->count).varint(*wire);
-        codec.write(writer, stack->damage ? std::optional<std::int32_t>(stack->damage) : std::nullopt, stack->components);
+        const auto parts = gameplay::items::split_damage(*stack);
+        if (!parts) return std::unexpected("invalid nested item damage");
+        codec.write(writer, parts->damage, parts->rest);
     }
     if (writer.bytes().size() > available) return std::unexpected("nested item byte limit");
     // Descendant bytes are already included in the finished parent.
@@ -97,7 +98,7 @@ std::expected<Tag, std::string> Stacks::write(Layout form, std::span<const std::
     if (bytes.size() > max_bytes) return std::unexpected("nested item byte limit");
     protocol::Reader reader(bytes);
     const auto n = form == Layout::single ? protocol::Decoded<std::int32_t>(1) : reader.varint();
-    if (!n || *n < 0 || !consume(cursor, static_cast<std::size_t>(*n)))
+    if (!n || *n < 0 || !consume(cursor, form, static_cast<std::size_t>(*n)))
         return std::unexpected("nested item depth or slot limit");
     auto list = Tag::list(TagType::end);
     for (std::int32_t i = 0; i < *n; ++i) {
@@ -114,11 +115,9 @@ std::expected<Tag, std::string> Stacks::write(Layout form, std::span<const std::
         contracts::ItemStack stack{*id, static_cast<std::uint8_t>(*count), 0, std::move(patch->rest)};
         if (form == Layout::indexed && *count > gameplay::items::max_stack(stack))
             return std::unexpected("nested item exceeds stack limit");
-        if (patch->damage) {
-            if (!std::in_range<std::uint16_t>(*patch->damage) || *patch->damage > gameplay::items::max_damage(stack))
-                return std::unexpected("invalid nested item damage");
-            stack.damage = static_cast<std::uint16_t>(*patch->damage);
-        }
+        if ((patch->damage == 0 && gameplay::items::info(stack.item)->max_damage) ||
+            !gameplay::items::assign_damage(stack, codec.protocol(), patch->damage))
+            return std::unexpected("invalid nested item damage");
         auto item = Tag::compound();
         item.set("id", Tag::string(std::string(*name)));
         item.set("count", Tag::int_(*count));

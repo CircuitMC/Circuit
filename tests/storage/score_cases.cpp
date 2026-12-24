@@ -165,7 +165,7 @@ CIRCUIT_TEST("score WAL recovers between generations and refuses old rules befor
                     "recover the original commands");
             Scoreboard board;
             for (const auto& command : pending.inputs.front().commands)
-                require(board.apply(std::get<M>(command.body)).has_value(), "apply recovered score");
+                require(board.apply(circuit::contracts::get<M>(command.body)).has_value(), "apply recovered score");
             base.state.scores = ScoreSnapshot(board.image());
             ++base.state.time;
             require(current.checkpoint_columns(base).has_value(), "commit score image");
@@ -199,8 +199,8 @@ CIRCUIT_TEST("sealed scoreboard generations reject invalid new state while physi
             const auto save = [&] { return split ? writer.checkpoint_columns(current) : writer.checkpoint(current); };
             require(save() && writer.append(write, true), "prior world and its score inputs");
             Scoreboard board;
-            require(board.apply(std::get<M>(write.commands[0].body)) &&
-                    board.apply(std::get<M>(write.commands[1].body)) == std::unexpected(ScoreError::division_by_zero) &&
+            require(board.apply(circuit::contracts::get<M>(write.commands[0].body)) &&
+                    board.apply(circuit::contracts::get<M>(write.commands[1].body)) == std::unexpected(ScoreError::division_by_zero) &&
                     board.size() == 2, "failed operation created both records");
             current.state.scores = ScoreSnapshot(board.image());
             current.state.time = 1;

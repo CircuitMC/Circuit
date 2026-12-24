@@ -14,10 +14,176 @@
 #include <vector>
 
 // Checkpoint files: the canonical state of an engine between ticks, with the
-// identity needed to continue it. Read formats 1 to 123. Write base 53, 54
+// identity needed to continue it. Read formats 1 to 186, 188 to 209, 219 and 221.
+// A stored RootVehicle (219, v15) follows the optional avatar. A private
+// entity list contains the boat with its seat map, then at most one animal.
+// Local IDs 1 and 2 are replaced on admission. UUIDs remain reserved.
+// Active merchant sessions (221, v15) follow player statistics. VarLong
+// zero means closed. A target id is followed by the selected offer byte
+// followed by the signed reputation at open and two payment stacks.
+// Write base 53, 54
 // or 55. A stored biome palette requires 75 and v15. Its sorted
 // keys precede the quart indices in each chunk. Zero keys mean use
 // the configured source and one key needs no indices.
+// Player profiles (164, v15) follow knowledge in the world header.
+// A per-player flag byte selects score, warning tracker, creative flight,
+// Nether entry, cold motion and the versioned attacker references.
+// Knowledge (163, v15) adds a length-prefixed player journal after
+// the crafting indices. Zero length selects default settings and no entries.
+// Decorated pots (162) store one inventory slot and four item identifiers
+// in back, left, right and front order. Earlier opaque records stay opaque.
+// Campfires (165, v15) keep the four slot clocks independently of
+// their contents, including elapsed times after ejection.
+// Structures (171, v15) retain complete column indexes and level-local
+// unfinished columns with generation status and unresolved references.
+// End crystals (174, v15) retain orientation, optional beam destination,
+// base plate visibility and invulnerability.
+// Endermen (173, v15) retain the carried block, anger and the two
+// independent gaze and pursuit clocks. Other mobile records are unchanged.
+// End gateways (181, v15) carry their exit, precision, age and pulse
+// cooldown. Earlier opaque block entities retain their original form.
+// Gateway visitors (182, v15) carry a pending source or a remaining cooldown.
+// Boat hulls (208) carry the fittings, name, damage and cargo. Rides
+// (209) retain passenger seats, paddle timing and each rider's vehicle.
+// Lingering bottles (204, v15) extend the splash flags with bit 6.
+// Lingering clouds (205) add a discriminator to each cloud and retain
+// the potion, owner, particle color and up to four contact deadlines.
+// Wind charges (200, v15) share owner, bearing and launch fields
+// with directional shots. They do not use marker 183 or carry items.
+// Breezes (199, v15) retain their jump destination and finite memory
+// clocks, including the distinction between TTL zero and no memory.
+// Zombie villagers (197, v15) extend the undead payload with saved
+// profession, offers, gossip and curing state, with attacker data in 117.
+// Villagers (196, v15) add inventory, sites, timers and the trade ledger.
+// Ominous item spawners (198, v15) have a fixed release age, a stack,
+// rotation, flags and tags. The common entity clock records elapsed time.
+// A creature-owned splash potion (195, v15) requires the usual splash
+// layout. Bit 5 distinguishes its UUID from a player key.
+// Cats (194) retain owner, growth and courtship. Witches (193) retain
+// raid eligibility, drink and throw state. Both require v15.
+// Login names (192, v15, with 164) bind command selectors to the
+// names in effect at the saved tick. They are not login credentials.
+// Trial spawners (190) and vaults (191) preserve v15 configuration,
+// player sets, outstanding entities or stacks and independent deadlines.
+// Conduits (189, v15) keep an optional target UUID, the activation
+// edge and the game time threshold for the next short ambient sound.
+// Command blocks (188, v15) include an opt-in host flag and sparse
+// command memories. Earlier checkpoints have execution disabled.
+// Minecart devices (186, v15) require 177. Codes 5 and 6 retain
+// furnace fuel, horizontal push and visible fire, or fuse and power.
+// Ghasts (185) retain explosion power, signed charge and steering.
+// Blazes (184) retain the current volley and vertical aim. Both require v15.
+// Directional fireballs and dragon breath (183, v15) select typed
+// flight histories and a cloud mode byte. Creeper-only columns retain 148.
+// Dragons (180, v15) retain their phase, damage timers, steering and
+// sampled tail. The global End fight (179, v15) stores its own portal,
+// dragon UUID, ordered gateway draw pool and ritual cursor.
+// Catalysts (178, v15) retain the ordered cursor list, including the
+// difference between an unknown and an empty set of growth faces.
+// Minecarts (177, v15) carry a variant, activation state, damage,
+// optional display text and either fixed inventory slots or a cage.
+// Wardens (176, v15) preserve action timing, the selected vibration,
+// an optional disturbance and UUID-ordered suspicion scores.
+// Shriekers (175, v15) preserve the warning and optional in-flight
+// tendril signal. The shared warning tracker stays in player profiles.
+// Sensors (172, v15) retain the most recent frequency and one selected
+// or travelling event. The block state and block tick own the pulse.
+// Active player strides also use 172, outside the earlier motion flags.
+// Signs (170, v15) preserve both plain text faces, dye and glow state,
+// wax and the active editor. Empty or opaque legacy signs use no marker.
+// Husks and wither skeletons (169, v15) reuse the health, equipment,
+// and activity fields of their undead family. Only husks convert in water.
+// Player statistics (167, v15) wrap the world header only when a
+// player has entries. Explicit zeroes survive both storage paths.
+// Slimes and magma cubes (166, v15) share ground movement and damage
+// records. Size, prior landing, jump and turn delays remain independent.
+// Iron golems (161) and silverfish (160) are independent v15 records.
+// Both keep the target UUID and the common ground movement and hit clocks.
+// Golems also retain their origin and anger. Silverfish keep the delay
+// before calling other silverfish out of nearby infested blocks.
+// Named tables (168, v15) extend deferred loot (159). Discriminator
+// two carries a signed seed and an identifier on a chest or barrel.
+// Deferred loot (159, v15) appends the table discriminator to each chest.
+// A sealed spawn bonus chest also stores its nonzero signed loot seed.
+// Ground roaming (158, v15) retains an active land destination, the local
+// start tick and a cached heading. Real entity unloads clear this goal.
+// Jukeboxes (157, v15) add a typed one-slot inventory and a signed
+// playback cursor. Stopped records stay in their jukebox.
+// Item throwers (156, v15) add an optional origin UUID after the
+// independent pickup restriction for every item entity.
+// Spiders (155, v15) keep distinct kinds and climbing state with the
+// current target, path delays, hit protection and contact clocks.
+// Markers 112, 117, 120 and 134 hold effects, attacker, name and tags.
+// Section order (154, v15) stores a 64-bit arrival rank per player
+// presence and undead mob. Zero ranks need no marker on their own.
+// Body and saddle slots (153, v15) are separate from inventory menus
+// and are available only in protocol 772.
+// Mob spawners (152, v15) require marker 87. Their single target
+// occupies the existing unsigned cage byte. Codes 5 through 16 never
+// enter an unmarked record. Passive-only snapshots retain their bytes.
+// Undead traits (151, v15) preserve silence, glow and immunity plus
+// names on zombies, drowned and archers. Piglin names stay on 120.
+// Undead effects (150, v15) preserve live layers on zombies,
+// drowned and skeletons. Zombified piglins still use marker 112.
+// Fishing lines (149, v15) retain their owner, attachment, rod bonuses
+// and bite timers while replaying an in-progress session.
+// Creeper clouds (148, v15) store their own age, exact radius, original
+// effects and the expiry of each unexpired application.
+// Creepers (147, v15) keep the configured fuse, progress and
+// direction, ignition and power independently. Markers 112, 117,
+// 120 and 134 also carry their effects, attacker, name and tags.
+// Attached rockets (146, v15) extend 128 with the link to their
+// owner's avatar. A landed player can still carry a live rocket.
+// Gliding (145, v15) extends 132 with a wear clock and server motion.
+// Fish activity (144) extends 142 only while navigation, a school
+// link or its search timer is active. Each fish has a presence flag.
+// Marker 143 (v15) opts the world into water ambient spawning.
+// Fish (142, v15) own their pose, health and environmental clocks.
+// The species selects the variant or inflation fields. Names and
+// active potion levels use independent markers 120 and 112.
+// Zombified piglins (141, v15) carry the common undead profile,
+// a player's persistent anger target and the alert and sound delays.
+// Converted names and timed effects retain their independent markers.
+// Lightning (140, v15) preserves the active discharge and remaining
+// flashes for native reloads. Launch data (139, v15) stores unowned
+// arrows' nondefault damage and independent fire, launch and short
+// fuse state for summoned rockets.
+// Vertical motion (138, v15) extends the optional motion byte with
+// one double for each player with a pending fall or water drift.
+// Mob arrows (137, v15) distinguish the shooter's UUID from a player
+// UUID and preserve the randomized base damage after the history flags.
+// Skeletons (136, v15) keep species-specific flags and bow state
+// alongside the shared movement, injury and equipment records.
+// Ownerless throws (135, v15) omit the player UUID on a summoned
+// snowball, egg, experience bottle, ender pearl or splash potion.
+// Projectile tags (134, v15) retain ordered labels on arrows,
+// rockets and thrown items. Tridents use their own tag flag.
+// Natural monster spawning (133, v15) is a world header flag with
+// no body bytes. An omitted flag keeps spawning disabled.
+// Player motion (132, v15) records recent displacement and active
+// Riptide, including a pending first movement when present.
+// Tridents (131, v15) carry the projectile stack and flight state.
+// Arrow origins (130, v15) retain the original projectile history.
+// These extensions require base 55.
+// Drowned (129, v15) carry kind 20 with the zombie layout except
+// for the two conversion clocks. They need no additional marker.
+// A mixed level uses 126 for zombies and 129 for drowned.
+// Rockets (128, v15) carry kind 19 with the complete ammunition,
+// launch flags, owner, heading, fuse, rolled lifetime and star count.
+// Crossbows (127, v15) extend 90 with the weapon and the piercing
+// history of an arrow. Neither marker changes an ordinary bow shot.
+// Zombies (126, v15) carry kind 18 with the full hostile clock,
+// water, injury, oxygen, frost and motion state. A sparse profile
+// selects occupied equipment slots, nonzero drop chances and spawn
+// attributes. No earlier creature marker is required or implied.
+// Creature contact (125, v15) requires 58 or 107 and appends a
+// byte to each farm animal or endermite after any frozen count. Bits
+// 0-1 select no drag, sweet berry bush, powder snow or cobweb. Bit 2
+// marks an applied frost modifier and requires positive frozen time.
+// The marker is absent when all contact bytes would be zero.
+// Creature frost (124, v15) requires 58 or 107. When any farm
+// animal or endermite has a nonzero freeze count, append one signed
+// 32-bit count to each of them after any air field. The default is 0.
 // Fluid targets (123, v15) add a VarInt after the serial of each fluid
 // job when any needs its precise source or flowing name. A zero target
 // retains the original coarse key. Marker 66 only affects block jobs.

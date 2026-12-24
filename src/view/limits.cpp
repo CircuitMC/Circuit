@@ -4,6 +4,8 @@
 // loop as an exception, which would stop the server.
 #include "limits.hpp"
 #include "sessions.hpp"
+#include <circuit/gameplay/items.hpp>
+#include <circuit/protocol/content.hpp>
 #include <algorithm>
 #include <utility>
 
@@ -34,9 +36,24 @@ std::size_t weight(const server::WireStack& stack) { return stack.components.val
 
 std::size_t remaining(std::size_t used, std::size_t limit) { return limit - std::min(used, limit); }
 
+// The raw damage component (type 3) of a stack must agree with its wear. The
+// codec refuses any other stack, and it runs after the tick has been executed.
+// Such a stack is shown as the bare item.
+void drop_contradiction(server::WireStack& stack) {
+    if (std::ranges::none_of(stack.components.added(), [](const auto& part) { return part.type == 3; })) return;
+    const auto* tables = protocol::ContentTables::for_protocol(stack.components.protocol());
+    const auto name = tables ? tables->item_name(stack.item) : std::nullopt;
+    const auto item = name ? gameplay::items::by_name(*name) : std::nullopt;
+    if (item && std::in_range<std::uint16_t>(stack.damage) &&
+        gameplay::items::valid_damage({*item, 1, static_cast<std::uint16_t>(stack.damage), stack.components})) return;
+    stack.damage = 0;
+    stack.components = {};
+}
+
 // A container filled by the rules can exceed the limit of its contents.
 void drop_excess(server::WireStack& stack) {
     if (weight(stack) > max_stack_components) stack.components = {};
+    drop_contradiction(stack);
 }
 } // namespace
 
@@ -68,6 +85,7 @@ bool Sessions::may_show(Client& client, std::size_t bytes) {
 
 server::WireStack observed_stack(server::WireStack stack) {
     if (weight(stack) > observed_components) stack.components = {};
+    drop_contradiction(stack);
     return stack;
 }
 
@@ -104,6 +122,29 @@ std::vector<std::size_t> Sessions::send_contents(ConnId id, Client& client, std:
     }
     out.send(id, wire_.container_content(window, state, slots, carried));
     return later;
+}
+
+bool Sessions::send_offers(ConnId id, Client& client, std::int32_t window, const VillageProfile& profile, int standing,
+                           unsigned hero, bool regular, net::Outbox& out) {
+    if (!profile.valid()) return true; // nothing a client could show
+    std::size_t total = 0, bare = 0;
+    for (const auto& offer : profile.offers)
+        for (const auto* item : {&offer.buy, &offer.second, &offer.sell}) {
+            const auto bytes = item->components.value_bytes();
+            total += bytes;
+            if (bytes <= small_components) bare += bytes;
+        }
+    // The offers share one packet. When they do not fit, the client sees the
+    // larger stacks without components. The rules still compare them in full.
+    const bool excess = total > client_components;
+    if (!may_show(client, excess ? bare : total)) return false;
+    out.send(id, wire_.merchant_offers(window, profile, standing, [&](const ItemStack& item) {
+        auto shown = stack(item);
+        drop_contradiction(shown);
+        if (excess && weight(shown) > small_components) shown.components = {};
+        return shown;
+    }, hero, regular));
+    return true;
 }
 
 void Sessions::end_turn() {

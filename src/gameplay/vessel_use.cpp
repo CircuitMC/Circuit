@@ -64,20 +64,26 @@ Change wash(RuleContext& ctx, const ItemStack& held, unsigned level) {
 }
 } // namespace
 
+std::optional<VesselChange> bottled_mud(RuleContext& ctx, const ItemStack& held, BlockState state) {
+    if (held.empty() || !state.is(BlockType::other) ||
+        (held.item != items::potion && held.item != items::splash_potion && held.item != items::lingering_potion))
+        return {};
+    const auto block = registry::block_of(state.registry_state());
+    if (!block) return {};
+    const auto name = registry::game_name(*block);
+    if ((name != "dirt" && name != "coarse_dirt" && name != "rooted_dirt") || !water(ctx, held)) return {};
+    return change(ctx, "mud", 0, VesselUse::mud, {items::glass_bottle, 1});
+}
+
 std::optional<VesselChange> vessel_change(RuleContext& ctx, const contracts::PlayerUse& use, const ItemStack& held,
                                            BlockState state) {
     if (held.empty() || !state.is(BlockType::other)) return {};
+    if (!is_cauldron(state)) return use.face == Direction::down ? std::nullopt : bottled_mud(ctx, held, state);
+    if (use.sneaking) return {};
     const auto block = registry::block_of(state.registry_state());
     if (!block) return {};
     const auto name = registry::game_name(*block);
     using enum VesselUse;
-    if (name == "dirt" || name == "coarse_dirt" || name == "rooted_dirt") {
-        if (use.face == Direction::down ||
-            (held.item != items::potion && held.item != items::splash_potion && held.item != items::lingering_potion) ||
-            !water(ctx, held)) return {};
-        return change(ctx, "mud", 0, mud, {items::glass_bottle, 1});
-    }
-    if (use.sneaking || !is_cauldron(state)) return {};
     // Even a full cauldron accepts a matching bucket. Water above the rim
     // prevents lava and powder snow from entering it.
     if (held.item == items::water_bucket)

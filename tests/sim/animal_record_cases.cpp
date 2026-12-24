@@ -3,11 +3,68 @@
 #include "../support/engine_under_test.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
+#include "../../src/gameplay/zombie_loot.hpp"
+#include <circuit/gameplay/level_random.hpp>
+#include <algorithm>
+#include <initializer_list>
 
 namespace {
 using namespace circuit::test;
 namespace runtime = circuit::runtime;
 constexpr auto ow = DimensionId::overworld;
+
+CIRCUIT_TEST("named creature loot streams retain the exact next draw under Looting") {
+    using namespace circuit::gameplay;
+    using namespace circuit::gameplay::detail;
+    // Both releases, /random reset with neither the world seed nor the
+    // sequence id mixed in. The final value is /random value 0..1023.
+    const auto check = [](EntityKind kind, int salt, int level, int next, std::initializer_list<ItemStack> want) {
+        Entity body(kind);
+        body.seeded = true;
+        body.own_random = LevelRandom(47).state();
+        const auto random = RandomSequence::create(0, {}, {salt, false, false});
+        const auto result = [&] {
+            if (body.undead_family()) return zombie_drops(body, random, true, {}, level);
+            if (kind == EntityKind::creeper) return creeper_drops(body, random, true, false, level);
+            if (kind == EntityKind::spider) return spider_drops(body, random, true, level);
+            return ground_drops(body, random, true, level);
+        }();
+        require(result.count == want.size() && std::equal(want.begin(), want.end(), result.stacks.begin()),
+                "table order and stack splitting");
+        auto after = result.sequence;
+        require(after.next_int(1024) == next, "table stream remains in step");
+    };
+    check(EntityKind::witch, 0, 3, 827, {{items::stick, 4}, {items::spider_eye, 3}, {items::redstone, 7}});
+    check(EntityKind::zombie, 0, 3, 318, {{items::rotten_flesh, 4}});
+    check(EntityKind::spider, 0, 3, 903, {{items::string, 4}});
+    check(EntityKind::creeper, 0, 3, 155, {{items::gunpowder, 4}});
+    check(EntityKind::wither_skeleton, 0, 3, 1012, {{items::coal, 3}});
+    check(EntityKind::breeze, 0, 3, 155, {{items::breeze_rod, 7}});
+    check(EntityKind::drowned, 0, 3, 318, {{items::rotten_flesh, 4}});
+    check(EntityKind::witch, 1, 3, 218, {{items::sugar, 4}, {items::redstone, 5}});
+    check(EntityKind::zombie, 1, 3, 684, {{items::rotten_flesh, 2}});
+    check(EntityKind::spider, 1, 3, 182, {{items::string, 2}});
+    check(EntityKind::creeper, 1, 3, 196, {{items::gunpowder, 2}});
+    check(EntityKind::wither_skeleton, 1, 3, 543, {{items::coal, 1}});
+    check(EntityKind::breeze, 1, 3, 196, {{items::breeze_rod, 5}});
+    check(EntityKind::drowned, 1, 3, 684, {{items::rotten_flesh, 2}});
+    check(EntityKind::witch, 2, 3, 1021, {{items::glowstone_dust, 2}, {items::sugar, 3}, {items::redstone, 7}});
+    check(EntityKind::zombie, 2, 3, 847, {{items::rotten_flesh, 3}});
+    check(EntityKind::spider, 2, 3, 167, {{items::string, 3}, {items::spider_eye, 2}});
+    check(EntityKind::creeper, 2, 3, 304, {{items::gunpowder, 3}});
+    check(EntityKind::wither_skeleton, 2, 3, 690, {{items::coal, 2}, {items::bone, 2}});
+    check(EntityKind::breeze, 2, 3, 304, {{items::breeze_rod, 6}});
+    check(EntityKind::drowned, 2, 3, 847, {{items::rotten_flesh, 3}});
+    check(EntityKind::witch, 3, 3, 371, {{items::stick, 3}, {items::stick, 2}, {items::glass_bottle, 3}, {items::redstone, 6}});
+    check(EntityKind::zombie, 3, 3, 607, {{items::rotten_flesh, 3}});
+    check(EntityKind::spider, 3, 3, 839, {{items::string, 3}, {items::spider_eye, 2}});
+    check(EntityKind::creeper, 3, 3, 349, {{items::gunpowder, 3}});
+    check(EntityKind::wither_skeleton, 3, 3, 345, {{items::coal, 2}, {items::bone, 3}});
+    check(EntityKind::breeze, 3, 3, 349, {{items::breeze_rod, 6}});
+    check(EntityKind::drowned, 3, 3, 607, {{items::rotten_flesh, 3}});
+    check(EntityKind::witch, 0, 0, 671, {{items::spider_eye, 2}, {items::redstone, 5}});
+    check(EntityKind::skeleton, 1, 255, 182, {{items::arrow, 64}, {items::arrow, 26}, {items::bone, 12}});
+}
 
 WorldDump initial() {
     WorldDump world;

@@ -25,10 +25,21 @@ class AvatarPoses;
 // Applies one non-ticket command and records command_applied or
 // command_rejected. Ticket commands are executor-owned (see TicketSet).
 // Animal use requires the sampled pose from this tick.
+// An in-world command reuses actor validation and placement. Only
+// externally admitted records emit command_applied/command_rejected.
+[[nodiscard]] contracts::Result<std::function<void()>> plan_summon(RuleContext&, const contracts::CommandBody&);
+bool apply_summon(RuleContext&, const contracts::CommandBody&);
+bool apply_spawnpoint(RuleContext&, const contracts::SetPlayerSpawn&, contracts::DimensionId);
+bool apply_inventory(RuleContext&, const contracts::CommandBody&);
 void apply_command(RuleContext& ctx, const contracts::Command& command, const AvatarPoses* poses = nullptr);
 
 void run_scheduled_tick(RuleContext& ctx, TickList list, const ScheduledTick& tick);
-// One chunk's random ticks (random_ticks.cpp): randomTickSpeed precipitation
+// A storm still ticks its columns with randomTickSpeed set to zero.
+[[nodiscard]] inline bool thunderstorm(RuleContext& ctx) {
+    return ctx.dimension() == contracts::DimensionId::overworld &&
+           ctx.bundle().rules->id == contracts::portal_rules && ctx.sky().thundering;
+}
+// One chunk's random ticks (random_ticks.cpp): lightning, randomTickSpeed precipitation
 // checks from the level random, then randomTickSpeed positions picked in
 // each of its `sections` sections, from the bottom, that holds blocks taking
 // random ticks when its turn comes.

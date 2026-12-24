@@ -6,6 +6,8 @@
 #include "../../src/server/registries.hpp"
 #include "../../src/server/registry_projection.hpp"
 #include "../../src/server/server_data.hpp"
+#include "../../src/server/dialog_pack.hpp"
+#include "../../src/server/wire.hpp"
 #include "../support/check.hpp"
 #include "session_fixture.hpp"
 #include <circuit/server/data_report.hpp>
@@ -110,8 +112,8 @@ Bytes bytes(std::initializer_list<unsigned> values) {
     return data;
 }
 
-Bytes hello(int version, std::string_view name = "Steve") {
-    const auto handshake = Writer().varint(0).varint(version).string("localhost").u16(25565).varint(2).take();
+Bytes hello(int version, std::string_view name = "Steve", int intent = 2) {
+    const auto handshake = Writer().varint(0).varint(version).string("localhost").u16(25565).varint(intent).take();
     const auto login = Writer().varint(0).string(name).uuid({42, 7}).take();
     return Writer().raw(protocol::encode_frame(handshake)).raw(protocol::encode_frame(login)).take();
 }
@@ -133,8 +135,9 @@ struct Client {
     }
     Bytes frame(const Writer& writer) const { return protocol::encode_frame(writer.bytes(), threshold); }
 
-    pace::task<void> login(int version, bool pipeline = false, const ExperimentOffer* experiment = nullptr) {
-        auto start = hello(version);
+    pace::task<void> login(int version, bool pipeline = false, const ExperimentOffer* experiment = nullptr,
+                           int intent = 2, std::string_view link = {}) {
+        auto start = hello(version, "Steve", intent);
         const auto acknowledge = frame(Writer().varint(3));
         if (pipeline) start.insert(start.end(), acknowledge.begin(), acknowledge.end());
         co_await socket.write_all(start);
@@ -151,12 +154,16 @@ struct Client {
                                     0x44, 0x18, 0x36, 0x41, 5, 'S', 't', 'e', 'v', 'e', 0});
         require(co_await next() == success, "offline Login Success with no properties");
         if (!pipeline) co_await socket.write_all(acknowledge);
-        co_await offer(version, experiment);
+        co_await offer(version, experiment, link);
     }
 
-    pace::task<void> offer(int version, const ExperimentOffer* experiment = nullptr) {
+    pace::task<void> offer(int version, const ExperimentOffer* experiment = nullptr, std::string_view link = {}) {
         const auto brand = Writer().u8(1).string("minecraft:brand").string("circuit").take();
         require(co_await next() == brand, "brand");
+        if (!link.empty()) {
+            const auto links = Writer().u8(0x10).u8(1).u8(1).u8(0).string(link).take();
+            require(co_await next() == links, "observed server links position and known bug report label");
+        }
         if (experiment) {
             const auto flags = co_await next();
             const auto offered = co_await next();
@@ -219,6 +226,42 @@ Bytes settings(int hand) {
                    .boolean(false).boolean(true).varint(0).take();
 }
 } // namespace
+
+CIRCUIT_TEST("transfer opt-in keeps the login gates and forwards a configured issue link before flags") {
+    for (const int version : {769, 772}) {
+        const auto release = version == 769 ? "1.21.4" : "1.21.8";
+        net::ListenerConfig config{.version = std::string("java-") + release, .offline_login = true,
+                                   .compression_threshold = 256};
+        probe(config, [=](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+            Client client{co_await pace::tcp::connect(endpoint), -1};
+            const auto request = hello(version, "Steve", 3);
+            co_await client.socket.write_all(request);
+            const auto denied = Writer().u8(0).string(R"({"translate":"multiplayer.disconnect.transfers_disabled"})").take();
+            require(co_await client.next() == denied && host.joins.empty(), "default rejects transfer before compression");
+            co_await client.closed();
+        });
+        config.accepts_transfers = true;
+        config.bug_report_link = "https://test.invalid/help?a=b";
+        probe(config, [=](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+            Client client{co_await pace::tcp::connect(endpoint), 256};
+            co_await client.login(version, false, nullptr, 3, config.bug_report_link);
+            const auto select = client.frame(Writer().u8(7).u8(1).string("minecraft").string("core").string(release));
+            co_await client.socket.write_all(select);
+            co_await client.registries(version, true);
+            require(host.joins.empty(), "transfer still awaits client finish");
+            const auto finish = client.frame(Writer().varint(3));
+            co_await client.socket.write_all(finish);
+            co_await client.closed();
+            require(host.joins.size() == 1 && host.joins.front().identity.name == "Steve", "regular admission");
+        });
+        const server::Wire wire(version);
+        using protocol::State;
+        require(wire.transfer(State::play, "play.invalid", 25565) ==
+                Writer().u8(0x7a).string("play.invalid").u8(0xdd).u8(0xc7).u8(1).take(), "observed default port");
+        require(wire.transfer(State::configuration, "play.invalid", 65535) ==
+                Writer().u8(0xb).string("play.invalid").u8(0xff).u8(0xff).u8(3).take(), "full port width");
+    }
+}
 
 CIRCUIT_TEST("offline configuration negotiates core and fallback registries on both protocols") {
     for (const int version : {769, 772}) {
@@ -399,7 +442,16 @@ void check_configured_pack(int version, const std::filesystem::path& overlay) {
                 const auto request = client.frame(selection);
                 co_await client.socket.write_all(request);
                 if (core || complete) co_await configured(client, version, *data, core, definitions);
-                else co_await client.registries(version, false);
+                else if (data->dialogs) {
+                    co_await client.registries(version, false, false);
+                    require(co_await client.next() == data->dialogs->packet, "fallback gets the dialog registry");
+                    if (data->dialogs->group) {
+                        const auto tags = server::Wire(version).update_tags({*data->dialogs->group});
+                        require(co_await client.next() == tags, "only dialog tags follow the fallback registry");
+                    }
+                    const auto finish = bytes({3});
+                    require(co_await client.next() == finish, "finish after dialogs");
+                } else co_await client.registries(version, false);
                 const auto count = host.joins.size();
                 const auto ack = Writer().raw(protocol::encode_frame(settings(0), threshold))
                                          .raw(client.frame(Writer().varint(3))).take();
@@ -460,6 +512,66 @@ CIRCUIT_TEST("verified official jar sends complete registries and tags with stan
     for (const int version : {769, 772}) check_configured_pack(version, {});
 }
 
+CIRCUIT_TEST("a custom 772 dialog registry reaches clients with and without the core pack") {
+    const UserPack pack;
+    const auto folder = pack.folder() / "data/example";
+    std::filesystem::create_directories(folder / "dialog");
+    std::filesystem::create_directories(folder / "tags/dialog");
+    std::ofstream(folder / "dialog/home.json") << R"({"type":"dialog_list","title":"Home","dialogs":"#example:more"})";
+    std::ofstream(folder / "dialog/news.json") << R"({"type":"notice","title":"News","body":{"type":"plain_message","contents":"Text"}})";
+    std::ofstream(folder / "tags/dialog/more.json") << R"({"values":["example:news",{"id":"example:missing","required":false}]})";
+    const auto& bundle = **contracts::BundleRegistry::find("java-1.21.8");
+    auto loaded = server::load_server_data(bundle, {{}, {pack.folder()}});
+    require(loaded.has_value(), loaded ? "" : loaded.error());
+    const auto data = std::make_shared<server::ServerData>(std::move(*loaded));
+    require(data->registry_packets().empty() && data->dialogs && data->dialogs->extended &&
+            data->dialogs->names == std::vector<std::string>{"example:home", "example:news"},
+            "extensions own their names without granting a standard registry layout");
+    probe({.version = std::string(bundle.id), .offline_login = true, .compression_threshold = 256, .data = data},
+          [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+        for (bool core : {true, false}) {
+            Client client{co_await pace::tcp::connect(endpoint), 256};
+            co_await client.login(772);
+            Writer selection;
+            selection.varint(7).varint(core ? 1 : 0);
+            if (core) selection.string("minecraft").string("core").string(bundle.game_version);
+            const auto request = client.frame(selection);
+            co_await client.socket.write_all(request);
+            co_await client.registries(772, core, false);
+            const auto packet = co_await client.next();
+            protocol::Reader reader(packet);
+            require(reader.u8() == 7 && reader.string() == "minecraft:dialog" && reader.varint() == 2 &&
+                    reader.string() == "example:home" && reader.boolean() == true, "first entry includes data");
+            const auto home = protocol::nbt::read_network(reader);
+            require(home && home->find("dialogs") && home->find("dialogs")->text() == "#example:more" &&
+                    reader.string() == "example:news" && reader.boolean() == true, "resolved tag and second entry");
+            const auto news = protocol::nbt::read_network(reader);
+            require(news && news->find("title") && news->find("title")->text() == "News" && !reader.remaining(),
+                    "complete second definition");
+            const auto tags = co_await client.next();
+            protocol::Reader t(tags);
+            require(t.u8() == 13 && t.varint() == 1 && t.string() == "minecraft:dialog" && t.varint() == 1 &&
+                    t.string() == "example:more" && t.varint() == 1 && t.varint() == 1 && !t.remaining(),
+                    "only the surviving dialog appears in the tag");
+            const auto finish = bytes({3});
+            require(co_await client.next() == finish, "all dialog data arrives before finishing configuration");
+            const auto ack = client.frame(Writer().varint(3));
+            co_await client.socket.write_all(ack);
+            co_await client.closed();
+            require(!host.joins.empty() && host.joins.back().registry_layout ==
+                    (core ? net::RegistryLayout::standard : net::RegistryLayout::minimal), "biome layout unchanged");
+        }
+    });
+    auto& entries = data->registries.back().entries;
+    std::swap(entries.front(), entries.back());
+    bool rejected = false;
+    try { (void)data->registry_packets(); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    require(rejected, "a stale dialog projection cannot be paired with reordered identifiers");
+    std::ofstream(folder / "dialog/home.json") << R"({"type":"dialog_list","title":"Home","dialogs":["example:missing"]})";
+    const auto invalid = server::load_server_data(bundle, {{}, {pack.folder()}});
+    require(!invalid && invalid.error().contains("example:home"), "missing required references reject the resource");
+}
 CIRCUIT_TEST("a user pack named vanilla cannot enable complete registry transmission") {
     const UserPack pack;
     for (const int version : {769, 772}) {
@@ -909,7 +1021,7 @@ CIRCUIT_TEST("a finish already read with the pack selection cannot acknowledge t
             .raw(protocol::encode_frame(Writer().varint(3).bytes())).take();
         require(handshake.feed(transcript).has_value() && handshake.next().value().has_value(), "consumed only the handshake");
         net::PacketStream stream(std::move(socket));
-        const auto request = co_await login.run(stream, handshake, 772);
+        const auto request = co_await login.run(stream, handshake, 772, false);
         require(!request, "the client never received our finish");
     }));
 }

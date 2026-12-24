@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "terrain_noise.hpp"
 #include "preliminary_surface.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/contracts/version.hpp>
@@ -9,6 +10,7 @@
 #include <expected>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -23,9 +25,18 @@ public:
     using Definitions = std::map<std::string, std::string>;
     [[nodiscard]] static std::expected<SpatialDensity, std::string> compile(
         const auth::Json& expression, const Definitions& functions, const Definitions& noises,
-        std::int64_t seed, contracts::WorldShape shape, int cell_width, int cell_height);
+        std::int64_t seed, contracts::WorldShape shape, int cell_width, int cell_height,
+        NoiseRandom mode = NoiseRandom::modern);
 
     [[nodiscard]] bool uses_noise() const noexcept;
+    // Direct quart samples match the column when no interpolator
+    // requires the enclosing global cell's eight corner values.
+    [[nodiscard]] bool direct_quart() const noexcept;
+
+    // Direct point queries use the caller's reusable work area. They
+    // never sample a mutable neighbour or retain data across calls.
+    [[nodiscard]] double point(int x, int y, int z, std::vector<double>& work) const;
+    [[nodiscard]] std::optional<int> preliminary_height(int x, int z, std::vector<double>& work) const;
 
     // Scan the initial density at each chunk corner, west to east
     // on the north side followed by west to east on the south side.

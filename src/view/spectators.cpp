@@ -61,35 +61,6 @@ std::optional<AnimalCameraChoice> nearest_animal(const EntityView& view, const r
     return result;
 }
 
-Tag animal_name(const AnimalCameraChoice& animal, bool modern) {
-    const auto id = animal.uuid;
-    auto uuid = Tag::int_array({static_cast<std::int32_t>(id.high >> 32), static_cast<std::int32_t>(id.high),
-                                static_cast<std::int32_t>(id.low >> 32), static_cast<std::int32_t>(id.low)});
-    const std::string type(animal.type);
-    auto tag = Tag::compound();
-    auto hover = Tag::compound();
-    auto name = translated("entity.minecraft." + type);
-    if (modern) {
-        hover.set("name", std::move(name));
-        hover.set("action", Tag::string("show_entity"));
-        hover.set("id", Tag::string("minecraft:" + type));
-        hover.set("uuid", std::move(uuid));
-        tag.set("insertion", Tag::string(id.text()));
-        tag.set("hover_event", std::move(hover));
-    } else {
-        auto contents = Tag::compound();
-        contents.set("name", std::move(name));
-        contents.set("id", std::move(uuid));
-        contents.set("type", Tag::string("minecraft:" + type));
-        hover.set("contents", std::move(contents));
-        hover.set("action", Tag::string("show_entity"));
-        tag.set("hoverEvent", std::move(hover));
-        tag.set("insertion", Tag::string(id.text()));
-    }
-    tag.set("translate", Tag::string("entity.minecraft." + type));
-    return tag;
-}
-
 Tag camera_message(std::string_view key, Tag target) {
     auto name = Tag::list(TagType::compound);
     name.push(std::move(target));
@@ -111,7 +82,7 @@ void Sessions::arrive_camera(const Player& viewer, const Player& target, std::in
     if (client.transfer || client.camera || viewer.sneaking || viewer.profile.game_mode != 3 ||
         !find(request.sender) || request.dimension != viewer.dimension || target.dimension != viewer.dimension ||
         !camera_alive(viewer.id) || !camera_alive(target.id) || seen.transfer) return;
-    client.camera = Client::Camera{target.id, true};
+    client.camera.emplace(target.id, true);
     out.send(viewer.id, wire_.set_camera(number));
     auto reply = camera_message("commands.spectate.success.started", display_name(target, bundle_.protocol == 772));
     out.send(request.sender, wire_.system_chat(reply));
@@ -135,7 +106,7 @@ void Sessions::reset_camera(Player& viewer, net::Outbox& out) {
 
 void Sessions::spectate_command(Player& sender, std::string_view text, std::span<const std::string_view> args,
                                  const runtime::Engine& engine, net::Outbox& out) {
-    if (!offline_roster(sender) || illegal_chat_text(text)) return;
+    if (!current_roster(sender) || illegal_chat_text(text)) return;
     const bool modern = bundle_.protocol == 772;
     const auto fail = [&](Tag reason, std::optional<std::size_t> cursor = {}) {
         const auto error = diagnostic(text, {std::move(reason), cursor}, modern);
@@ -158,10 +129,10 @@ void Sessions::spectate_command(Player& sender, std::string_view text, std::span
 
     const auto animal = type ? nearest_animal(view_, engine, sender, *type) : std::nullopt;
     auto* target = args.size() > 1 && !type ? command_target(sender, args[1]) : nullptr;
-    if (args.size() > 1 && !animal && (!target || !offline_roster(*target)))
+    if (args.size() > 1 && !animal && (!target || !current_roster(*target)))
         return fail(translated("argument.entity.notfound.entity"));
     auto* viewer = args.size() > 2 ? command_target(sender, args[2]) : &sender;
-    if (!viewer || !offline_roster(*viewer)) return fail(translated("argument.entity.notfound.player"));
+    if (!viewer || !current_roster(*viewer)) return fail(translated("argument.entity.notfound.player"));
     if (target == viewer) return fail(translated("commands.spectate.self"));
     if (viewer->profile.game_mode != 3)
         return fail(camera_message("commands.spectate.not_spectator", display_name(*viewer, modern)));
@@ -189,7 +160,7 @@ void Sessions::spectate_command(Player& sender, std::string_view text, std::span
             return;
         }
         if (seen == client.others.end()) return fail(translated("argument.entity.notfound.entity"));
-        camera = Client::Camera{target->id, true};
+        camera.emplace(target->id, true);
         destination = target->position;
         number = seen->second;
     } else if (animal) {
@@ -197,7 +168,7 @@ void Sessions::spectate_command(Player& sender, std::string_view text, std::span
         if (!seen || view_.resolve(viewer->id, *seen) != animal->target)
             return fail(translated("argument.entity.notfound.entity"));
         number = *seen;
-        camera = Client::Camera{Client::AnimalCamera{animal->target, animal->uuid, number}, true};
+        camera.emplace(Client::AnimalCamera{animal->target, animal->uuid, number}, true);
         destination = animal->position;
     }
     if (camera.has_value() != client.camera.has_value() || (camera && camera->subject != client.camera->subject)) {
@@ -213,7 +184,8 @@ void Sessions::spectate_command(Player& sender, std::string_view text, std::span
         out.send(viewer->id, wire_.set_camera(number));
     }
     auto reply = camera ? camera_message("commands.spectate.success.started",
-                                         animal ? animal_name(*animal, modern) : display_name(*target, modern))
+                                         animal ? entity_name(animal->uuid, animal->type, modern) :
+                                                  display_name(*target, modern))
                         : translated("commands.spectate.success.stopped");
     out.send(sender.id, wire_.system_chat(reply));
 }
@@ -227,7 +199,7 @@ bool Sessions::spectator_action(Player& p, const server::Intent& intent, const r
                 if (number != attack->entity || players_.at(id).dimension != p.dimension ||
                     !relocate_camera(p, players_.at(id).position)) continue;
                 c.pending_camera.reset();
-                c.camera = Client::Camera{id};
+                c.camera.emplace(id, false);
                 out.send(p.id, wire_.set_camera(number));
                 send_position(p, out);
                 break;

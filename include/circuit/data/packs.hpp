@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -20,9 +21,12 @@
 // Formats follow minecraft.wiki "Data pack" and "Tag (Java Edition)".
 namespace circuit::data {
 
+struct BuiltinStructures;
+
 struct PackOptions {
     std::filesystem::path vanilla_jar;          // empty: no built-in data
     std::vector<std::filesystem::path> packs;   // directories or .zip archives, lowest precedence first
+    std::filesystem::path biome_reports{};      // generated/reports from the same release
 };
 
 struct PackInfo {
@@ -60,18 +64,31 @@ public:
     // "function" holds source text. "structure" holds external .nbt file
     // bytes, including embedded NULs, without interpreting the template.
     [[nodiscard]] const std::map<std::string, std::string>* resources(std::string_view kind) const;
+    // Only definitions still supplied by the verified base pack qualify.
+    // A filter, a replacement, or a same-named directory cannot opt in.
+    [[nodiscard]] bool builtin_noise_settings(const contracts::VersionBundle& bundle, std::string_view id) const noexcept;
+    // Reports are private to the operator. They are never pack resources
+    // and cannot be replaced by a file in a data pack.
+    [[nodiscard]] const std::string* biome_parameters(const contracts::VersionBundle& bundle, std::string_view preset) const;
     [[nodiscard]] const std::vector<std::string>& notes() const noexcept { return notes_; }
     // The official jar's English translations (assets/minecraft/lang/en_us.json):
     // key -> text; empty without the jar.
     [[nodiscard]] const std::map<std::string, std::string>& language() const noexcept { return language_; }
 
 private:
+    friend class StructureArchive;
+    // A lifetime-bound view of the selected server archive. Binary
+    // entries never enter the resource map used for world export.
+    std::shared_ptr<const BuiltinStructures> templates_;
     std::vector<PackInfo> packs_;
     std::string builtin_experiment_;
     std::string fingerprint_{"none"};
     std::map<std::string, std::map<std::string, std::vector<std::string>>> tags_;
     std::map<std::string, std::map<std::string, std::vector<std::string>>> ordered_tags_;
     std::map<std::string, std::map<std::string, std::string>> resources_;
+    std::string base_version_;
+    std::vector<std::string> base_noise_settings_;
+    std::map<std::string, std::string, std::less<>> biome_parameters_;
     std::vector<std::string> notes_;
     std::map<std::string, std::string> language_;
 };

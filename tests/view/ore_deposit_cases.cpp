@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/density_preset.hpp"
 #include "../support/density_pack.hpp"
+#include <circuit/gameplay/block_registry.hpp>
 #include <array>
 #include <format>
+#include <span>
+#include <vector>
 
 namespace {
 using namespace circuit;
@@ -120,7 +123,6 @@ CIRCUIT_TEST("ore deposits reject malformed stacks and unsupported placement bef
     };
     reject(primary, "minecraft:ore", "minecraft:lake");
     reject(primary, "minecraft:block_match", "minecraft:always_true");
-    reject(primary, "minecraft:stone", "minecraft:air");
     reject(primary, "minecraft:diamond_ore", "minecraft:lava");
     reject(primary, R"("size":17)", R"("size":65)");
     reject(primary, R"("discard_chance_on_air_exposure":0)", R"("discard_chance_on_air_exposure":1.1)");
@@ -131,6 +133,33 @@ CIRCUIT_TEST("ore deposits reject malformed stacks and unsupported placement bef
     reject(DensityPack::plains, R"(["lab:metal"])", R"(["lab:metal","lab:metal"])");
 }
 
+CIRCUIT_TEST("an ore whose host is air fills only cavities") {
+    // The feature program accepts any block as a host.
+    for (const auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        DensityPack pack;
+        layer(pack, true, false);
+        feature(pack, "metal", false, 17, 12, "diamond_ore", -30, 20);
+        pack.replace(primary, "minecraft:stone", "minecraft:sandstone");
+        const auto bare = server::read_spatial_preset(bundle, load(bundle, pack), "lab:hollow", 41, true).value();
+        pack.replace(primary, "minecraft:sandstone", "minecraft:air");
+        const auto filled = server::read_spatial_preset(bundle, load(bundle, pack), "lab:hollow", 41, true).value();
+        const auto ore = gameplay::registry::block(
+            *gameplay::registry::find_block(bundle.schema.content_release, "minecraft:diamond_ore")).default_state;
+        std::size_t changed{};
+        for (const auto pos : columns) {
+            const auto before = bare->column(pos), after = filled->column(pos);
+            for (std::size_t i = 0; i < before.size(); ++i) {
+                const auto was = bare->palette()[before[i]], is = filled->palette()[after[i]];
+                if (was == is) continue;
+                require(was.is_air() && is == gameplay::BlockState::registered(ore), "stone stays");
+                ++changed;
+            }
+        }
+        require(changed > 0, "the cavity receives ore");
+    }
+}
+
 CIRCUIT_TEST("ore deposits with probabilistic rejection replay the same source window from either side") {
     DensityPack ledge;
     layer(ledge, true, false);
@@ -138,5 +167,144 @@ CIRCUIT_TEST("ore deposits with probabilistic rejection replay the same source w
     // This pins Circuit's canonical order. Official worlds approached
     // along opposite axes can differ here, even at the same seed.
     check(ledge, static_cast<std::uint64_t>(-6873141182LL), 0xd7b1ab414e147e2cULL);
+}
+
+constexpr auto woodland = "data/minecraft/worldgen/biome/forest.json";
+constexpr auto arid = "data/minecraft/worldgen/biome/desert.json";
+constexpr auto fixed_plains = R"({"type":"minecraft:fixed","biome":"minecraft:plains"})";
+constexpr auto board = R"({"type":"minecraft:checkerboard","scale":0,"biomes":["minecraft:plains","minecraft:forest"]})";
+
+void regions(DensityPack& pack) {
+    layer(pack, false, true);
+    pack.files[woodland] = pack.files.at(pack.plains);
+    pack.replace(pack.preset, fixed_plains, board);
+    feature(pack, "metal", false, 17, 12, "diamond_ore", 35, 35);
+    feature(pack, "speck", true, 8, 26, "ancient_debris", -27, 17);
+    pack.replace(woodland, R"(["lab:metal","lab:speck"])", R"(["lab:speck"])");
+}
+
+void reference_ores(const DensityPack& pack, std::int64_t seed, std::uint64_t expected,
+                    std::span<const contracts::ChunkPos> visit = columns) {
+    // Shared material codes, independent of the order in which each
+    // dimension allocates palette slots. Include air and unmodified rock.
+    constexpr std::array names{"minecraft:stone", "minecraft:diamond_ore", "minecraft:ancient_debris",
+                               "minecraft:iron_ore", "minecraft:gold_ore"};
+    for (auto release : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(release, contracts::portal_rules);
+        const auto packs = load(bundle, pack);
+        const auto open = [&] {
+            return server::read_spatial_preset(bundle, packs, "lab:hollow", static_cast<std::uint64_t>(seed), true).value();
+        };
+        auto left = open(), right = open();
+        std::vector<gameplay::Terrain::Cells> cells(visit.size());
+        for (auto i = visit.size(); i-- > 0;) cells[i] = right->column(visit[i]);
+        const auto palette = left->palette();
+        std::array<std::uint8_t, 256> code{};
+        code.fill(255);
+        for (std::size_t slot = 0; slot < palette.size(); ++slot)
+            if (palette[slot].is_air()) code[slot] = 0;
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            const std::array layers{gameplay::FlatLayer{names[i], 1}};
+            const auto block = gameplay::expand_flat_layers(bundle, layers).value().front();
+            for (std::size_t slot = 0; slot < palette.size(); ++slot)
+                if (palette[slot] == block) code[slot] = static_cast<std::uint8_t>(i + 1);
+        }
+        std::uint64_t hash = 14695981039346656037ULL;
+        for (std::size_t i = 0; i < visit.size(); ++i) {
+            require(left->column(visit[i]) == cells[i], "independent of neighbouring column requests");
+            for (auto id : cells[i]) {
+                require(code[id] != 255, "unexpected material in ore column");
+                hash = (hash ^ code[id]) * 1099511628211ULL;
+            }
+        }
+        require(hash == expected, "all observed blocks in Y, Z, X order");
+    }
+}
+
+CIRCUIT_TEST("ore deposits use the biome at each candidate and retain shared feature indices") {
+    DensityPack pack;
+    regions(pack);
+    reference_ores(pack, 835017, 0x74528b896b603251ULL);
+    pack.replace(pack.plains, R"(["lab:metal","lab:speck"])", R"(["lab:metal"])");
+    reference_ores(pack, 71202814123LL, 0xd8843ed567e53693ULL);
+    pack.replace(pack.preset, R"(["minecraft:plains","minecraft:forest"])", R"(["minecraft:forest","minecraft:plains"])");
+    reference_ores(pack, 71202814123LL, 0x3701e7627890dab6ULL);
+}
+
+CIRCUIT_TEST("ore deposits without a biome filter are activated by the surrounding columns") {
+    DensityPack pack;
+    regions(pack);
+    pack.replace(pack.preset, R"("scale":0)", R"("scale":2)");
+    pack.replace(pack.settings, R"("size_vertical":2)", R"("size_vertical":1)");
+    pack.replace(pack.plains, R"(["lab:metal","lab:speck"])", R"(["lab:metal"])");
+    pack.replace(woodland, R"(["lab:speck"])", "[]");
+    pack.replace(placement, R"(,{"type":"minecraft:biome"})", "");
+    std::array<contracts::ChunkPos, 12> line{};
+    for (int i = 0; i < 12; ++i) line[i] = {i - 6, 0};
+    reference_ores(pack, -2499891, 0xf16077deaf6bf749ULL, line);
+}
+
+CIRCUIT_TEST("ore deposits respect vertical climate changes and features added before a shared entry") {
+    DensityPack pack;
+    regions(pack);
+    pack.replace(pack.preset, board, R"({"type":"minecraft:multi_noise","biomes":[
+        {"biome":"minecraft:plains","parameters":{"temperature":0,"humidity":0,"continentalness":0,"erosion":0,"depth":-0.5,"weirdness":0,"offset":0}},
+        {"biome":"minecraft:forest","parameters":{"temperature":0,"humidity":0,"continentalness":0,"erosion":0,"depth":0.5,"weirdness":0,"offset":0}}]})");
+    pack.replace(pack.settings, R"("size_vertical":2)", R"("size_vertical":1)");
+    pack.replace(pack.settings, R"("depth":0)", R"("depth":{"type":"minecraft:y_clamped_gradient",
+        "from_y":-36,"to_y":38,"from_value":-1,"to_value":1})");
+    std::swap(pack.files[woodland], pack.files[pack.plains]);
+    feature(pack, "metal", false, 10, 15, "iron_ore", -50, 60);
+    feature(pack, "speck", true, 6, 32, "ancient_debris", -24, 32);
+    reference_ores(pack, -12146258375901LL, 0x51d078583fea5fbbULL);
+}
+
+CIRCUIT_TEST("ore deposits merge shared prefixes, suffixes and independent placement chains once") {
+    DensityPack pack;
+    regions(pack);
+    feature(pack, "pearls", false, 10, 15, "iron_ore", 47, 65);
+    pack.replace(woodland, R"(["lab:speck"])", R"(["lab:metal","lab:pearls"])");
+    reference_ores(pack, 678232109, 0xa9c94525da5aaaceULL);
+    std::swap(pack.files[woodland], pack.files[pack.plains]);
+    pack.replace(woodland, R"(["lab:metal","lab:speck"])", R"(["lab:speck","lab:pearls"])");
+    reference_ores(pack, -32567811, 0x76fcf240166d63a8ULL);
+    feature(pack, "shales", false, 14, 21, "gold_ore", -50, -38);
+    pack.replace(pack.preset, R"("minecraft:forest"])", R"("minecraft:forest","minecraft:desert"])");
+    pack.replace(pack.plains, "lab:pearls", "lab:speck");
+    pack.replace(woodland, R"(["lab:speck","lab:pearls"])", R"(["lab:pearls","lab:shales"])");
+    pack.files[arid] = pack.files.at(pack.plains);
+    pack.replace(arid, "lab:speck", "lab:shales");
+    reference_ores(pack, 111552913, 0x1ef9c490ede8c701ULL);
+}
+
+CIRCUIT_TEST("ore deposits reject a cross-biome cycle and validate references even in a remote biome") {
+    const auto& bundle = **contracts::BundleRegistry::select_for_replay("java-1.21.8", contracts::portal_rules);
+    for (auto list : {R"(["lab:speck","lab:metal"])", R"(["lab:metal","lab:metal"])", R"(["lab:unknown"])"}) {
+        DensityPack pack;
+        regions(pack);
+        pack.replace(woodland, R"(["lab:speck"])", list);
+        require(!server::read_spatial_preset(bundle, load(bundle, pack), "lab:hollow", 835017, true),
+                "invalid feature order or reference");
+    }
+}
+
+CIRCUIT_TEST("ore deposits use immediate successors when an early placement also ends a later chain") {
+    DensityPack pack;
+    regions(pack);
+    feature(pack, "pearls", false, 10, 15, "iron_ore", 47, 65);
+    feature(pack, "shales", false, 14, 21, "gold_ore", -50, -38);
+    pack.replace(pack.preset, R"("minecraft:forest"])", R"("minecraft:forest","minecraft:desert","minecraft:taiga"])");
+    constexpr auto boreal = "data/minecraft/worldgen/biome/taiga.json";
+    pack.files[arid] = pack.files.at(pack.plains);
+    pack.files[boreal] = pack.files.at(pack.plains);
+    pack.replace(pack.plains, R"(["lab:metal","lab:speck"])", R"(["lab:metal"])");
+    pack.replace(arid, "lab:speck", "lab:pearls");
+    pack.replace(boreal, R"("lab:speck")", R"("lab:shales","lab:speck")");
+    reference_ores(pack, -17235511, 0x3ac6acbd71d7c1b0ULL);
+    pack.replace(pack.plains, "lab:metal", "lab:pearls");
+    pack.replace(woodland, "lab:speck", "lab:shales");
+    pack.replace(arid, R"(["lab:metal","lab:pearls"])", R"(["lab:pearls","lab:speck"])");
+    pack.replace(boreal, R"(["lab:metal","lab:shales","lab:speck"])", R"(["lab:pearls","lab:metal","lab:shales"])");
+    reference_ores(pack, 138934504, 0x0f98235fd943d362ULL);
 }
 } // namespace

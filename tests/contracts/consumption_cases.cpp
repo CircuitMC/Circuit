@@ -40,7 +40,7 @@ CIRCUIT_TEST("resolved consumption uses tag 100 only in v15 and retains tags 42 
         require(!supports_extensions(frame.commands, player_rules) && !encode_replay(log), "no earlier histories");
         for (auto tag : {42, 57}) {
             auto old = frame;
-            auto& body = std::get<ConsumeItem>(old.commands.front().body);
+            auto& body = circuit::contracts::get<ConsumeItem>(old.commands.front().body);
             body.resolved = false;
             body.with_components = tag == 57;
             bytes[20] = static_cast<std::byte>(tag);

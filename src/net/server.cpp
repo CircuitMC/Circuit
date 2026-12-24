@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "server.hpp"
+#include "query_server.hpp"
 #include <cerrno>
 #include <csignal>
 #include <exception>
@@ -82,15 +83,19 @@ struct Server::Signals {
 
 struct Server::Worker {
     Worker(pace::tcp::endpoint endpoint, BoundedInbox& inbox, const ListenerConfig& config)
-        : listener(io, std::move(endpoint), inbox, config) {}
+        : listener(io, std::move(endpoint), inbox, config) {
+        if (config.query_port) query = std::make_unique<QueryServer>(io, listener.local_endpoint(), config);
+    }
 
     pace::task<void> shutdown() {
+        if (query) query->stop();
         co_await listener.shutdown();
         io.stop();
     }
 
     pace::io_context io;
     Listener listener;
+    std::unique_ptr<QueryServer> query;
     std::thread thread;
     std::exception_ptr failure;
 };
@@ -132,6 +137,7 @@ void Server::start() {
             worker->thread = std::thread([this, w = worker.get()] {
                 try {
                     w->listener.start();
+                    if (w->query) w->query->start();
                     w->io.run();
                 } catch (...) {
                     w->failure = std::current_exception();

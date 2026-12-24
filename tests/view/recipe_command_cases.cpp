@@ -11,13 +11,13 @@ CIRCUIT_TEST("the recipe menu declares both target groups and the edition's wild
         {
             "55f76874e1fe7c51df25889d68bfd54168d0f9625f798bc9e4d49baae15cf646",
             "29e0c16a8e9589662318ea007bc1560a67faa9e8a725b0bb5aaa4b9ca0cfac0e",
-            "d94cd8009dab17e7e68fccab6a47d2fafe02fdfe84c291c5a8b52cc7e8a6bbda",
-            "0ea282959f58cf0f93c6eb545b4a58fb13c4bd0dedc852177af1872628809672"
+            "b03162090e8232d0437d69a8eabbdbc39b5b69da2e0f256de7de9b6237c4826b",
+            "b1d7036886bf07c91d62e9ecf862add1c3f872af5f0c708dd432f87933368c95"
         }, {
             "c5add79c3c16ec567d932cbfe915cda202e04b46587060901577ad29854aec4f",
             "5a1454335426a1d44f064a9a439553fe084a250e05c6340575a0cbfdc8c7093a",
-            "2cb0808749d18c5cf0dec38e9223f4b8bdf4a7de0e4b8e6472455c0581d22ef8",
-            "be85ef7d1817c67ede36b171f0948c84054cb85513e170a87ca949833b6b8bf6"
+            "5c5ee9bcc82ccb799ca100b9a3972a9a635fdf91db556b7342cb8b3a4836ce2c",
+            "2e22b616d0ea5371c2409ae33ba819fbaf8791797e1d73c089cb1f9492534017"
         }
     };
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
@@ -119,7 +119,7 @@ void limits(const char* version, const std::shared_ptr<const server::ServerData>
     require(h.queue.size() == 2 && test.poll(0).size() == 2 && test.poll(1).size() == 1 && test.poll(2).empty(),
             "charge only actual crafting changes");
     require(h.queue.all_pending([](auto, const auto& body, auto) {
-        const auto* update = std::get_if<KnowRecipes>(&body);
+        const auto* update = contracts::get_if<KnowRecipes>(&body);
         return update && update->known && !update->replace && update->recipes.size() == 1;
     }), "one crafting admission per changed recipient");
     test.commit();
@@ -128,7 +128,7 @@ void limits(const char* version, const std::shared_ptr<const server::ServerData>
     h.queue = CommandQueue(3, h.queue.next_admission());
     test.command("recipe take @a diamond_sword");
     require(h.queue.size() == 3 && h.queue.all_pending([](auto, const auto& body, auto) {
-        const auto* update = std::get_if<KnowRecipes>(&body);
+        const auto* update = contracts::get_if<KnowRecipes>(&body);
         return update && !update->known && update->recipes.size() == 1;
     }), "all three still had the recipe");
     test.commit();

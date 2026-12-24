@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "gifts.hpp"
 // Note blocks, as both official servers run them (checked against their
 // traces; minecraft.wiki "Note Block").
 //
@@ -13,6 +14,7 @@
 // the sound, drawing a long from the level random for it. A player head's
 // sound comes from its block entity; without one nothing plays or draws.
 #include "internal.hpp"
+#include "sensor.hpp"
 
 namespace circuit::gameplay::detail {
 namespace {
@@ -24,9 +26,12 @@ Instrument instrument_of(BlockState s) {
     return block ? registry::block(*block).instrument : Instrument::harp;
 }
 
-void play(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (registry::head_instrument(static_cast<Instrument>(s.variant())) || ctx.block(pos.relative(Direction::up)).is_air())
+void play(RuleContext& ctx, BlockPos pos, BlockState s, contracts::PlayerKey actor = {}) {
+    if (registry::head_instrument(static_cast<Instrument>(s.variant())) || ctx.block(pos.relative(Direction::up)).is_air()) {
         queue_block_event(ctx, {pos, BlockType::note_block, 0, 0});
+        vibration::block(ctx, vibration::Event::note_block_play, pos, actor);
+        gifts::listen(ctx, pos, false, false, actor);
+    }
 }
 } // namespace
 
@@ -44,10 +49,10 @@ void check_note_block(RuleContext& ctx, BlockPos pos, BlockState s) {
     set_block(ctx, pos, s.with_flag(on));
 }
 
-void use_note_block(RuleContext& ctx, BlockPos pos, BlockState s) {
+void use_note_block(RuleContext& ctx, BlockPos pos, BlockState s, contracts::PlayerKey actor) {
     const auto next = with_note(s, static_cast<std::uint8_t>((note_of(s) + 1) % 25));
     set_block(ctx, pos, next);
-    play(ctx, pos, next);
+    play(ctx, pos, next, actor);
 }
 
 void note_block_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d) {

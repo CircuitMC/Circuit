@@ -28,6 +28,7 @@ struct StorageAnswer {
     protocol::nbt::Tag message;
     std::optional<contracts::CommandStorage> write{};
     std::optional<contracts::StorageValue> live{};
+    std::int32_t modified{};
 };
 [[nodiscard]] std::expected<StorageAnswer, command_feedback::CommandError> storage_command(
     std::string_view text, std::span<const std::string_view> words, bool modern,

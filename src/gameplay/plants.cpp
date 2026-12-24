@@ -159,7 +159,7 @@ bool turn_eyeblossom(RuleContext& ctx, BlockPos pos, BlockState s) {
 // Turtle eggs (minecraft.wiki "Turtle Egg"): unless the time of day is
 // between 0.65 and 0.69, an egg cracks only on nextInt(500) == 0; on sand it
 // then draws its sound's pitch and cracks a step, or at its third hatches
-// (the turtles are not modeled: the eggs go).
+// into the number of turtles recorded in the clutch.
 void turtle_egg_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
     const float t = time_of_day(ctx.sky().day_time);
     const bool now = (t < 0.69 && t > 0.65) || ctx.random_int(500) == 0;
@@ -169,7 +169,11 @@ void turtle_egg_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
     // The sound of the crack or the hatching draws its pitch.
     (void)ctx.random_float();
     const int hatch = property(s, "hatch");
-    if (hatch < 2) set_block_quiet(ctx, pos, with(s, "hatch", std::to_string(hatch + 1)));
+    const bool live = ctx.bundle().rules->id == contracts::portal_rules;
+    if (hatch < 2) {
+        if (live) ctx.record(contracts::TraceKind::turtle_crack, pos);
+        set_block_quiet(ctx, pos, with(s, "hatch", std::to_string(hatch + 1)));
+    } else if (live) nests::turtles(ctx, pos, s);
     else set_block(ctx, pos, blocks::air());
 }
 

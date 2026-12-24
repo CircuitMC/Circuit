@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "village_label.hpp"
 #include "../server/server_data.hpp"
+#include <circuit/gameplay/bundle.hpp>
+#include <circuit/gameplay/merchant.hpp>
 #include <circuit/gameplay/experience.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/rules.hpp>
@@ -71,12 +74,84 @@ bool in_range(const Sessions::Player& p, BlockPos pos) {
 }
 } // namespace
 
-std::pair<Vec3, Vec3> Sessions::throw_from(const Player& p) {
+std::pair<Vec3, Vec3> Sessions::throw_from(const Player& p, const PlayerMove* rotation) {
     constexpr double radians = std::numbers::pi / 180;
-    const auto yaw = p.yaw * radians, pitch = p.pitch * radians;
+    const auto yaw = (rotation ? rotation->yaw : p.yaw) * radians;
+    const auto pitch = (rotation ? rotation->pitch : p.pitch) * radians;
     const auto speed = 0.3 * std::cos(pitch);
     return {{p.position.x, p.position.y + (p.sneaking ? 0.97 : 1.32), p.position.z},
             {-std::sin(yaw) * speed, 0.1 - std::sin(pitch) * 0.3, std::cos(yaw) * speed}};
+}
+
+namespace {
+constexpr std::int32_t horse_window = -1;
+bool mount_window(const gameplay::Entity& body) {
+    if (!gameplay::equine(body.kind) && body.kind != gameplay::EntityKind::camel) return false;
+    const auto& p = body.mob().equipped().profile;
+    return !body.returns && body.mob().health > 0 && !p.young() &&
+           (body.kind == gameplay::EntityKind::camel || std::get<MountData>(p.data).tame);
+}
+
+bool cart_in_range(const Sessions::Player& p, const gameplay::Entity& e) {
+    const auto dx = p.position.x - e.position.x;
+    const auto dy = p.position.y - e.position.y;
+    const auto dz = p.position.z - e.position.z;
+    return (e.kind == gameplay::EntityKind::minecart || e.kind == gameplay::EntityKind::boat || mount_window(e)) &&
+           dx*dx + dy*dy + dz*dz < 64.;
+}
+} // namespace
+
+void Sessions::open_merchant(const Player& p, Client& c, const gameplay::PlayerInventory& inv,
+                             const runtime::Engine& engine, net::Outbox& out) {
+    const auto id = inv.merchant.read().target;
+    if (!id.value || c.window) return;
+    const auto merchant = cart_image(engine, {p.dimension, id});
+    if (!merchant || !merchant->merchant_actor() ||
+        merchant->mob().health <= 0.f || merchant->resident().sleeping || p.profile.game_mode == 3) {
+        admit(PlayerMerchant{p.key(), id, PlayerMerchant::Action::close}, {p.id});
+        return;
+    }
+    const auto title = command_feedback::village_label(*merchant, bundle_.protocol == 772);
+    c.window = Window{c.next_window, 0, p.dimension, {}, 19, {}, 3};
+    c.window->merchant = id;
+    c.next_window = c.next_window % 100 + 1;
+    out.send(p.id, wire_.open_screen(c.window->id, 19, title));
+}
+void Sessions::open_cart(const Player& p, EntityId id, const runtime::Engine& engine, net::Outbox& out) {
+    const auto body = cart_image(engine, {p.dimension, id});
+    if (!body || !cart_in_range(p, *body)) return;
+    if (mount_window(*body)) {
+        const auto number = view_.network_id(p.id, {p.dimension, id});
+        if (!number) return;
+        auto& c = clients_.at(p.id);
+        if (c.window) close_window(p, out, true);
+        const auto cargo = body->mob().equipped().profile.inventory.size();
+        c.window = Window{c.next_window, 0, p.dimension, {}, horse_window, {}, static_cast<std::uint8_t>(2 + cargo)};
+        c.window->cart = id;
+        c.next_window = c.next_window % 100 + 1;
+        out.send(p.id, wire_.horse_screen(c.window->id, *number, static_cast<unsigned>(cargo / 3)));
+        return;
+    }
+    const auto& load = body->vehicle_load();
+    if (!gameplay::CartData::capacity(load.type()) || load->loot) return;
+    const bool hopper = load.type() == gameplay::CartType::hopper;
+    const std::string_view kind = body->kind == gameplay::EntityKind::boat
+        ? gameplay::boat_name(body->boat()).substr(10) : (hopper ? "hopper_minecart" : "chest_minecart");
+    const protocol::Uuid uuid{body->uuid.high, body->uuid.low};
+    const bool modern = bundle_.protocol == 772;
+    auto title = command_feedback::entity_name(uuid, kind, modern);
+    if (!load->name.empty()) {
+        protocol::Reader reader(load->name.added().front().value);
+        const auto name = protocol::nbt::read_network(reader);
+        if (name && !reader.remaining()) title = command_feedback::entity_label(uuid, kind, modern, *name);
+    }
+    auto& c = clients_.at(p.id);
+    if (c.window) close_window(p, out, true);
+    c.window = Window{c.next_window, 0, p.dimension, {}, hopper ? 16 : 2, {},
+                      static_cast<std::uint8_t>(load->slots.size())};
+    c.window->cart = id;
+    c.next_window = c.next_window % 100 + 1;
+    out.send(p.id, wire_.open_screen(c.window->id, c.window->menu, title));
 }
 
 void Sessions::open_window(const Player& p, BlockPos at, const runtime::Engine& engine, net::Outbox& out) {
@@ -119,9 +194,17 @@ void Sessions::close_window(const Player& p, net::Outbox& out, bool notify) {
         if (notify) out.send(p.id, wire_.close_screen(c.window->id));
         // A world transfer closes the old container in the rules. Never
         // submit a second close at the same coordinates in the new world.
-        if (c.window->dimension == p.dimension)
-            admit(CloseContainer{p.key(), position, velocity, false, c.window->pos}, std::move(action));
+        if (c.window->dimension == p.dimension) {
+            if (c.window->merchant.value) {
+                PlayerMerchant close{p.key(), c.window->merchant, PlayerMerchant::Action::close};
+                close.sneaking = p.sneaking;
+                admit(close, std::move(action));
+            } else {
+                admit(CloseContainer{p.key(), position, velocity, false, c.window->location(), c.window->cart}, std::move(action));
+            }
+        }
         c.window.reset();
+        c.highlights.erase(c.highlights.lower_bound(player_slots), c.highlights.end());
         c.grid_resends = 0;
     } else admit(CloseContainer{p.key(), position, velocity, false}, std::move(action));
 }
@@ -138,7 +221,7 @@ void Sessions::Client::Hands::returned(bool recipe) {
     }
 }
 
-void Sessions::Client::Hands::click(const input::ContainerClick& c, bool creative) {
+void Sessions::Client::Hands::click(const input::ContainerClick& c, bool creative, bool bundles) {
     // Only project operations with a fixed mapping and a known outcome.
     // An external menu can change before the click is applied.
     const auto uncertain = [&] {
@@ -216,6 +299,15 @@ void Sessions::Client::Hands::click(const input::ContainerClick& c, bool creativ
             key.reset();
         }
     } else if (c.mode == 0 && button <= 1) {
+        if (bundles && cursor && slot &&
+            ((gameplay::bundles::enabled(*cursor) && (button == 0) != slot->empty()) ||
+             (gameplay::bundles::enabled(*slot) && (button == 0) != cursor->empty()))) {
+            // The authoritative edit depends on nested stack limits and
+            // menu permissions. Do not project it as a normal hand swap.
+            cursor.reset();
+            slot.reset();
+            return;
+        }
         if (ordinary && cursor && slot && fits(*cursor)) {
             const bool split = button == 1 && ((cursor->empty() && slot->count > 1) ||
                                               (slot->empty() && cursor->count > 1));
@@ -235,6 +327,18 @@ bool Sessions::menu_action(const Player& p, const server::Intent& intent, bool p
     auto& w = c.window;
     const auto id = w ? w->id : 0;
     const bool spectator = p.profile.game_mode == 3;
+    if (const auto* trade = std::get_if<input::SelectTrade>(&intent)) {
+        if (!w || !w->merchant.value) return true;
+        if (spectator || pending || trade->index < 0 || trade->index >= int(max_merchant_offers)) w->resync = true;
+        else admit(PlayerMerchant{p.key(), w->merchant, PlayerMerchant::Action::select,
+                                   static_cast<std::uint8_t>(trade->index)}, {p.id});
+        return true;
+    }
+    if (const auto* select = std::get_if<input::BundleSelection>(&intent)) {
+        if (!spectator && !pending && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
+            select_bundle(c, *select);
+        return true;
+    }
     if (const auto* click = std::get_if<input::ContainerClick>(&intent)) {
         if (click->window != id) return true;
         const int size = w ? w->size() : player_slots;
@@ -247,15 +351,25 @@ bool Sessions::menu_action(const Player& p, const server::Intent& intent, bool p
         const auto [position, velocity] = throw_from(p);
         Action action{p.id};
         action.click = *click;
-        admit(ContainerClick{p.key(), w ? std::optional{w->pos} : std::nullopt, click->slot, static_cast<std::uint8_t>(click->button),
-                             static_cast<std::uint8_t>(click->mode), p.profile.game_mode == 1, position, velocity}, std::move(action));
+        if (w && w->merchant.value) {
+            PlayerMerchant order{p.key(), w->merchant, PlayerMerchant::Action::click, 0,
+                static_cast<std::uint8_t>(click->button), static_cast<std::uint8_t>(click->mode), click->slot};
+            if (order.mode == 4 || (!order.mode && order.slot == -999)) order.sneaking = p.sneaking;
+            if (order.valid() && order.slot != 2) order.bundle_index = bundle_click(c, *click);
+            if (order.valid()) admit(order, std::move(action));
+            else w->resync = true;
+            return true;
+        }
+        admit(ContainerClick{p.key(), w ? w->location() : std::nullopt, click->slot, static_cast<std::uint8_t>(click->button),
+                             static_cast<std::uint8_t>(click->mode), p.profile.game_mode == 1, position, velocity,
+                             bundle_click(c, *click), w ? w->cart : EntityId{}}, std::move(action));
     } else if (const auto* close = std::get_if<input::ContainerClose>(&intent)) {
         if (!pending && close->window == id) close_window(p, out, false);
     } else if (const auto* change = std::get_if<input::SlotState>(&intent)) {
-        if (w && w->id == change->window && !spectator && change->slot >= 0 && change->slot < 9)
+        if (w && !w->cart.value && !w->merchant.value && w->id == change->window && !spectator && change->slot >= 0 && change->slot < 9)
             admit(SetSlotEnabled{p.key(), w->pos, static_cast<std::uint8_t>(change->slot), change->enabled}, {p.id});
     } else if (const auto* button = std::get_if<input::ContainerButton>(&intent)) {
-        if (w && w->id == button->window && !spectator)
+        if (w && !w->cart.value && !w->merchant.value && w->id == button->window && !spectator)
             admit(ContainerButton{p.key(), w->pos, button->button, p.profile.game_mode == 1}, {p.id});
     } else if (const auto* beacon = std::get_if<input::SetBeacon>(&intent)) {
         // The command queue takes known effects only.
@@ -298,10 +412,13 @@ void Sessions::sync_window(const Player& p, Client& c, const gameplay::PlayerInv
     // A full queue leaves the window open until its close can be admitted.
     const auto close = [&] { if (commands_.can_admit(1)) close_window(p, out, true); };
     if (w.dimension != level) return close();
-    const auto block = engine.block(level, w.pos);
+    std::optional<gameplay::BlockState> block;
+    if (!w.cart.value && !w.merchant.value) {
+        if (const auto here = engine.block(level, w.pos)) block = *here;
+    }
     const auto spec = block ? menu(*block, w.parts.size() == 2) : std::nullopt;
-    if (!spec || spec->type != w.menu || parts(engine, level, *block, w.pos) != w.parts || !in_range(p, w.pos))
-        return close();
+    if (!w.cart.value && !w.merchant.value && (!spec || spec->type != w.menu || parts(engine, level, *block, w.pos) != w.parts ||
+                          !in_range(p, w.pos))) return close();
 
     std::vector<server::WireStack> slots;
     slots.reserve(w.size());
@@ -317,7 +434,7 @@ void Sessions::sync_window(const Player& p, Client& c, const gameplay::PlayerInv
     case 13:
         add(inv.enchant);
         data.assign(inv.enchant_costs.begin(), inv.enchant_costs.end());
-        data.push_back(gameplay::experience::enchantment_seed(inv));
+        data.push_back(gameplay::experience::enchantment_seed(inv, bundle_));
         data.insert(data.end(), inv.enchant_clues.begin(), inv.enchant_clues.end());
         data.insert(data.end(), inv.enchant_clue_levels.begin(), inv.enchant_clue_levels.end());
         break;
@@ -325,7 +442,35 @@ void Sessions::sync_window(const Player& p, Client& c, const gameplay::PlayerInv
     case 9: add(inv.beacon); break;
     default: break;
     }
-    if (block->is(BlockType::ender_chest)) add(inv.ender);
+    std::optional<gameplay::Entity> seller;
+    if (w.merchant.value) {
+        const auto& session = inv.merchant.read();
+        seller = cart_image(engine, {level, w.merchant});
+        if (session.target != w.merchant || !seller || !seller->merchant_actor() ||
+            !inv.avatar || inv.avatar->living.dead || p.profile.game_mode == 3 || seller->mob().health <= 0.f ||
+            seller->resident().age < 0 || seller->resident().sleeping || w.menu != 19 ||
+            std::hypot(seller->position.x - inv.avatar->position.x, seller->position.y - inv.avatar->position.y,
+                       seller->position.z - inv.avatar->position.z) > 8.)
+            return close();
+        add(session.payment);
+        const auto& resident = seller->resident();
+        const auto show = gameplay::merchant::exchange(resident, session);
+        slots.push_back(show ? stack(resident.profile.offers[show->recipe].sell) : server::WireStack{});
+    } else if (w.cart.value) {
+        const auto body = cart_image(engine, {level, w.cart});
+        if (!body || !cart_in_range(p, *body) || !w.parts.empty()) return close();
+        if (w.menu == horse_window) {
+            if (!mount_window(*body)) return close();
+            const auto& profile = body->mob().equipped().profile;
+            slots.push_back(stack(profile.at(GearSlot::saddle)));
+            slots.push_back(stack(profile.at(GearSlot::body)));
+            add(profile.inventory);
+        } else {
+            if (mount_window(*body) || gameplay::CartData::capacity(body->vehicle_load().type()) != w.leading)
+                return close();
+            add(body->vehicle_load()->slots);
+        }
+    } else if (block->is(BlockType::ender_chest)) add(inv.ender);
     ItemStack result{};
     for (auto part : w.parts) {
         const auto entity = engine.block_entity(level, part);
@@ -388,6 +533,9 @@ void Sessions::sync_window(const Player& p, Client& c, const gameplay::PlayerInv
             if (w.remote[i] != slots[i]) update(i);
         if (w.carried != carried && send_slot(p.id, c, 0, 0, player_slots, carried, out)) w.carried = carried;
     }
+    if (seller && !w.sent_offers)
+        w.sent_offers = send_offers(p.id, c, w.id, seller->resident().profile, inv.merchant.read().standing,
+                                    inv.merchant.read().hero, seller->kind == gameplay::EntityKind::villager, out);
     for (std::size_t k = 0; k < data.size(); ++k) {
         if (w.data[k] == data[k]) continue;
         w.data[k] = data[k];

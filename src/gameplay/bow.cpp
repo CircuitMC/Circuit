@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "splash.hpp"
 #include "internal.hpp"
+#include "wind_charge.hpp"
+#include "bow_effects.hpp"
+#include "item_wear.hpp"
+#include "statistics.hpp"
 #include "entity_bearing.hpp"
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/avatars.hpp>
@@ -77,7 +82,6 @@ bool in_arrow_pickup_range(contracts::Vec3 feet, std::int32_t pose, contracts::V
 }
 
 namespace detail {
-namespace {
 void projectile_sound(RuleContext& ctx, TraceKind kind, EntityId id, Vec3 at, float pitch) {
     const auto eighths = [](double d) { return static_cast<std::uint32_t>(static_cast<std::int32_t>(8 * d)); };
     const auto pair = [](std::uint32_t a, std::uint32_t b) { return (static_cast<std::uint64_t>(a) << 32) | b; };
@@ -85,28 +89,9 @@ void projectile_sound(RuleContext& ctx, TraceKind kind, EntityId id, Vec3 at, fl
                pair(eighths(at.y), std::bit_cast<std::uint32_t>(pitch)));
 }
 
-struct BowEffects {
-    bool infinity{}, flame{};
-    std::uint8_t power{}, punch{};
-};
-
-BowEffects bow_effects(const GameData* data, const ItemStack& held) {
-    BowEffects result;
-    if (!data || !data->enchantments_of || held.components.empty()) return result;
-    for (const auto& [id, level] : data->enchantments_of(held.components, false)) {
-        if (level <= 0) continue;
-        const auto value = static_cast<std::uint8_t>(std::min(level, 255));
-        if (id == data->bow.infinity) result.infinity = true;
-        if (id == data->bow.flame) result.flame = true;
-        if (id == data->bow.punch) result.punch = value;
-        if (id == data->bow.power) result.power = value;
-    }
-    return result;
-}
-
 // Each shot has its own recorded stream. A cancelled draw or an unusable
 // release must not advance the world's or another entity's random stream.
-Vec3 projectile_velocity(LevelRandom& random, float horizontal, float vertical, float speed, float lift = 0.f) {
+Vec3 projectile_velocity(LevelRandom& random, float horizontal, float vertical, float speed, float lift) {
     constexpr auto radians = std::numbers::pi_v<float> / 180.f;
     const auto spread = [&] {
         const auto first = random.next_double();
@@ -122,6 +107,7 @@ Vec3 projectile_velocity(LevelRandom& random, float horizontal, float vertical, 
     return {(dx / length + spread()) * speed, (dy / length + spread()) * speed, (dz / length + spread()) * speed};
 }
 
+namespace {
 Entity launch(const contracts::PlayerBow& bow, Vec3 at, float charge, bool creative_only, BowEffects effects) {
     LevelRandom random(std::bit_cast<std::int64_t>(bow.stream));
     Entity arrow(EntityKind::arrow);
@@ -146,7 +132,10 @@ void arrow_impact_sound(RuleContext& ctx, const Entity& arrow, Vec3 at) {
     if (!arrow.arrow().shot) return;
     auto audio = own_random(arrow);
     const float pitch = 1.2f / (0.9f + audio.next_float() * 0.2f);
-    projectile_sound(ctx, TraceKind::arrow_hit_sound, arrow.id, at, pitch);
+    const auto& shot = *arrow.arrow().shot;
+    const bool bolt = shot.weapon.item == items::crossbow && shot.last_impact == BlockState{};
+    const auto kind = bolt ? TraceKind::crossbow_hit_sound : TraceKind::arrow_hit_sound;
+    projectile_sound(ctx, kind, arrow.id, at, pitch);
 }
 
 namespace {
@@ -164,6 +153,8 @@ consteval ThrowSpec throw_spec(contracts::ThrownItem what) {
     case egg: return {EntityKind::egg, TraceKind::egg_throw_sound, items::egg};
     case bottle: return {EntityKind::experience_bottle, TraceKind::bottle_throw_sound, items::experience_bottle, .7f, 20.f};
     case pearl: return {EntityKind::ender_pearl, TraceKind::pearl_throw_sound, items::ender_pearl};
+    case wind_charge: return {EntityKind::wind_charge, TraceKind::wind_throw, items::wind_charge};
+    case lingering: return {EntityKind::splash, TraceKind::lingering_throw_sound, items::lingering_potion, .5f, 20.f};
     case splash: return {EntityKind::splash, TraceKind::splash_throw_sound, items::splash_potion, .5f, 20.f};
     }
     std::unreachable();
@@ -176,7 +167,10 @@ SnowballThrow& set_throw(Entity& ball) {
     if constexpr (Kind == egg) return ball.egg().thrown.emplace();
     if constexpr (Kind == bottle) return ball.experience_bottle().thrown.emplace();
     if constexpr (Kind == pearl) return ball.ender_pearl().thrown.emplace();
-    if constexpr (Kind == splash) return ball.splash().thrown.emplace();
+    if constexpr (Kind == splash || Kind == lingering) {
+        ball.splash().lingering = Kind == lingering;
+        return ball.splash().thrown.emplace();
+    }
 }
 } // namespace
 
@@ -206,41 +200,54 @@ static contracts::Result<std::function<void()>> plan_throw(RuleContext& ctx, con
     if (stack.empty() || stack.damage ||
         (!stack.components.empty() && stack.components.protocol() != ctx.bundle().protocol))
         return std::unexpected(ErrorCode::not_usable);
-    if constexpr (Kind == contracts::ThrownItem::splash) {
-        const auto* data = ctx.data();
-        if (!data || !data->splash_effects_of || !data->splash_effects_of(stack))
+    constexpr bool flask = Kind == contracts::ThrownItem::lingering;
+    if constexpr (Kind == contracts::ThrownItem::splash || flask) {
+        if (!potion_dose(ctx.data(), stack, flask))
             return std::unexpected(ErrorCode::not_usable);
     }
     const auto pose = poses->get(use.player).pose.id();
     auto at = a.position;
     at.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
-    at.y -= 0.1f;
+    constexpr bool wind = Kind == contracts::ThrownItem::wind_charge;
+    if constexpr (!wind) at.y -= 0.1f;
     if (!contracts::within_border(at) || !ctx.world().contains_position_y(at.y)) return std::unexpected(ErrorCode::out_of_bounds);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(at)))) return std::unexpected(ErrorCode::unloaded_chunk);
     if (!ctx.final_ids() || !ctx.can_spawn_linked(1)) return std::unexpected(ErrorCode::not_usable);
 
     LevelRandom random(std::bit_cast<std::int64_t>(use.stream));
     Entity ball(spec.entity);
-    ball.position = at;
-    ball.velocity = projectile_velocity(random, use.yaw, use.pitch, spec.speed, spec.lift);
-    const auto v = ball.velocity;
-    auto& thrown = set_throw<Kind>(ball);
-    thrown.owner = use.player;
-    thrown.yaw = arrow_angle(v.z, v.x);
-    thrown.pitch = arrow_angle(std::hypot(v.x, v.z), v.y);
-    if (Kind == contracts::ThrownItem::splash || stack.item != plain || !stack.components.empty()) {
-        thrown.projectile = stack;
-        thrown.projectile.count = 1;
+    if constexpr (wind) {
+        const auto speed = projectile_velocity(random, use.yaw, use.pitch, spec.speed);
+        ball = create_wind_charge(spec.entity, at, speed, {use.player.hi, use.player.lo}, ctx.bundle());
+        const auto& v = a.recent_motion;
+        ball.velocity = {speed.x + v.x, speed.y + (a.on_ground ? 0. : v.y), speed.z + v.z};
+        if (!valid_velocity(ball.velocity)) return std::unexpected(ErrorCode::out_of_bounds);
+    } else {
+        ball.position = at;
+        ball.velocity = projectile_velocity(random, use.yaw, use.pitch, spec.speed, spec.lift);
+        const auto v = ball.velocity;
+        auto& thrown = set_throw<Kind>(ball);
+        thrown.owner = use.player;
+        thrown.yaw = arrow_angle(v.z, v.x);
+        thrown.pitch = arrow_angle(std::hypot(v.x, v.z), v.y);
+        if (flask || Kind == contracts::ThrownItem::splash || stack.item != plain || !stack.components.empty()) {
+            thrown.projectile = stack;
+            thrown.projectile.count = 1;
+        }
     }
     const float pitch = 0.4f / (random.next_float() * 0.4f + 0.8f);
     keep_random(ball, random);
+    if constexpr (wind)
+        if (!ball.has_active_kind(ctx.bundle().rules->id)) return std::unexpected(ErrorCode::not_usable);
     return [&ctx, use, origin = a.position, creative, pitch, ball = std::move(ball)] {
         const auto id = ctx.spawn_entity(ball);
-        // Both observers hear the throw before the projectile appears.
-        projectile_sound(ctx, sound, id, origin, pitch);
+        // Wind charges appear before their throw sound on both releases.
+        if constexpr (!wind) projectile_sound(ctx, sound, id, origin, pitch);
         record_spawn(ctx, id, ball);
+        if constexpr (wind) projectile_sound(ctx, sound, id, origin, pitch);
+        auto& inventory = ctx.player(use.player);
+        statistics::item(ctx, inventory, statistics::used, inventory.slots[use.slot].item);
         if (!creative) {
-            auto& inventory = ctx.player(use.player);
             auto& hand = inventory.slots[use.slot];
             if (--hand.count == 0) hand = {};
             record_slot(ctx, inventory, use.slot);
@@ -255,6 +262,16 @@ contracts::Result<std::function<void()>> plan_snowball(RuleContext& ctx, const c
 
 contracts::Result<std::function<void()>> plan_pearl(RuleContext& ctx, const contracts::PlayerPearl& use,
                                                     const AvatarPoses* poses) {
+    return plan_throw(ctx, use, poses);
+}
+
+contracts::Result<std::function<void()>> plan_wind_charge(RuleContext& ctx, const contracts::PlayerWindCharge& use,
+                                                          const AvatarPoses* poses) {
+    return plan_throw(ctx, use, poses);
+}
+
+contracts::Result<std::function<void()>> plan_lingering(RuleContext& ctx, const contracts::PlayerLingering& use,
+                                                       const AvatarPoses* poses) {
     return plan_throw(ctx, use, poses);
 }
 
@@ -297,6 +314,8 @@ contracts::Result<std::function<void()>> plan_bow(RuleContext& ctx, const contra
     if (!contracts::within_border(at) || !ctx.world().contains_position_y(at.y)) return std::unexpected(ErrorCode::out_of_bounds);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(at)))) return std::unexpected(ErrorCode::unloaded_chunk);
     const auto& held = inv->slots[bow.slot];
+    if (!held.components.empty() && held.components.protocol() != ctx.bundle().protocol)
+        return std::unexpected(ErrorCode::not_usable);
     const auto effects = bow_effects(ctx.data(), held);
     // The preferred stack determines both the impact and the returned item.
     // A creative shot still uses its type, even though it costs nothing.
@@ -312,13 +331,21 @@ contracts::Result<std::function<void()>> plan_bow(RuleContext& ctx, const contra
         }
         if (creative || (effects.infinity && selected.item == items::arrow)) ammo.reset();
     }
+    // Creative and Infinity shots keep the selected item and add the
+    // marker to their own copy, even for a plain or synthetic arrow.
+    if (!ammo && ctx.data() && ctx.data()->with_intangible_projectile) {
+        if (projectile.empty()) projectile = {items::arrow, 1};
+        auto marked = ctx.data()->with_intangible_projectile(projectile);
+        if (!marked) return std::unexpected(ErrorCode::not_usable);
+        projectile = std::move(*marked);
+    }
     const bool restricted = !ammo || resolved->intangible;
-    // Both schemas assign type 4 to the unbreakable marker. The optional
-    // 769 tooltip flag does not affect durability.
-    const bool durable = std::ranges::any_of(held.components.added(), [](const auto& entry) { return entry.type == 4; });
-    const bool wear = !creative && !durable && items::max_damage(held) > 0 && !spares_durability(held, ctx.data(), bow.stream);
+    const bool wear = !creative && item_wear::limit(held) && !spares_durability(held, ctx.data(), bow.stream);
     auto arrow = launch(bow, at, charge, restricted, effects);
-    arrow.arrow().shot->projectile = std::move(projectile);
+    auto& shot = *arrow.arrow().shot;
+    shot.has_origin = true;
+    shot.weapon = held;
+    shot.projectile = std::move(projectile);
     auto audio = own_random(arrow);
     const float pitch = 1.0f / (1.2f + audio.next_float() * 0.4f) + charge * 0.5f;
     keep_random(arrow, audio);
@@ -326,12 +353,14 @@ contracts::Result<std::function<void()>> plan_bow(RuleContext& ctx, const contra
         const auto id = ctx.spawn_entity(arrow);
         record_spawn(ctx, id, arrow);
         auto& inventory = ctx.player(bow.player);
+        statistics::item(ctx, inventory, statistics::used, items::bow);
         if (wear) {
             auto& hand = inventory.slots[bow.slot];
-            if (static_cast<int>(hand.damage) + 1 >= items::max_damage(hand)) hand = {};
-            else ++hand.damage;
-            record_slot(ctx, inventory, bow.slot);
-            if (hand.empty()) ctx.record(TraceKind::player_bow_broken, contracts::block_of(origin), bow.player.hi, bow.player.lo, bow.slot);
+            if (item_wear::one(hand)) record_slot(ctx, inventory, bow.slot);
+            if (hand.empty()) {
+                statistics::item(ctx, inventory, statistics::broken, items::bow);
+                ctx.record(TraceKind::player_bow_broken, contracts::block_of(origin), bow.player.hi, bow.player.lo, bow.slot);
+            }
         }
         if (ammo) {
             auto& stack = inventory.slots[*ammo];
@@ -344,11 +373,28 @@ contracts::Result<std::function<void()>> plan_bow(RuleContext& ctx, const contra
 
 contracts::Result<std::function<void()>> plan_arrow_pickup(RuleContext& ctx, const contracts::PickUp& c, const Entity& entity) {
     using contracts::ErrorCode;
-    const auto& arrow = entity.arrow();
-    if (!arrow.shot || ctx.bundle().rules->id != contracts::portal_rules) return std::unexpected(ErrorCode::unknown_entity);
+    if (ctx.bundle().rules->id != contracts::portal_rules) return std::unexpected(ErrorCode::unknown_entity);
     const auto* player = ctx.peek_player(c.player);
-    if (!player || !player->avatar || !arrow.in_ground || arrow.shot->shake || (arrow.shot->creative_only && !c.creative))
-        return std::unexpected(ErrorCode::not_usable);
+    if (!player || !player->avatar) return std::unexpected(ErrorCode::not_usable);
+    ItemStack ammo;
+    bool give;
+    if (entity.kind == EntityKind::trident) {
+        const auto& t = entity.trident();
+        if ((!t.ownerless && t.owner != c.player) || !t.pickup || (t.pickup == 2 && !c.creative) ||
+            (!t.in_ground && !t.returning) || t.shake)
+            return std::unexpected(ErrorCode::not_usable);
+        give = t.pickup == 1;
+        ammo = t.projectile;
+    } else {
+        const auto& arrow = entity.arrow();
+        if (!arrow.shot) return std::unexpected(ErrorCode::unknown_entity);
+        if (!arrow.in_ground || arrow.shot->shake || arrow.shot->pickup_disabled ||
+            (arrow.shot->creative_only && !c.creative))
+            return std::unexpected(ErrorCode::not_usable);
+        give = !arrow.shot->creative_only;
+        const auto& saved = arrow.shot->projectile;
+        ammo = saved.empty() ? ItemStack{items::arrow, 1} : saved;
+    }
     const auto& a = *player->avatar;
     const auto p = entity.position;
     const auto presence = ctx.presence_of(c.player);
@@ -356,9 +402,6 @@ contracts::Result<std::function<void()>> plan_arrow_pickup(RuleContext& ctx, con
         a.position != presence->position || a.held != presence->held || a.dimension != ctx.dimension() ||
         !in_arrow_pickup_range(a.position, a.sleeping_at ? 2 : ctx.player_pose(c.player), p))
         return std::unexpected(ErrorCode::not_usable);
-    const bool give = !arrow.shot->creative_only;
-    const auto& saved = arrow.shot->projectile;
-    const auto ammo = saved.empty() ? ItemStack{items::arrow, 1} : saved;
     if (give && !c.creative && !player_has_room(*player, ammo, c.selected)) return std::unexpected(ErrorCode::occupied);
     return [&ctx, c, give, ammo, p] {
         if (give) add_to_player(ctx, ctx.player(c.player), ammo, c.selected);

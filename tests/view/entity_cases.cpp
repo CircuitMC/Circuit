@@ -1628,3 +1628,38 @@ CIRCUIT_TEST("animal melee flushes the first movement at a clock stop and retire
         }
     }
 }
+
+CIRCUIT_TEST("animal effect profile exposes the stored body and head angles before the first AI turn") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool stopped : {false, true}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        AnimalView s(bundle);
+        const auto cow = animal_packets(bundle)[1];
+        auto& e = s.scene.entities.emplace_back(cow.animal(0));
+        e.animal().timers.no_ai = e.animal().no_gravity = stopped;
+        if (!stopped) {
+            e.animal().activity.origin = animal::BreedOrigin::mobile;
+            e.animal().activity.yaw = 267.75f;
+        }
+        auto traits = AnimalTraits{.mobile = !stopped, .yaw = stopped ? 91.5f : -92.25f,
+                                   .pitch = stopped ? -12.25f : 24.5f};
+        require(e.set_animal_traits(traits), "the loaded pitch is part of the first snapshot");
+        s.view.announce(world, e, s.c.out, false);
+        const auto spawn = protocol::Writer().varint(1).varint(3).uuid({saved.high, saved.low}).varint(28)
+            .f64(2.5).f64(-60).f64(1.5).i8(stopped ? -9 : 17).i8(stopped ? 65 : -66).i8(stopped ? 65 : -66)
+            .varint(0).i16(0).i16(0).i16(0).take();
+        const auto frames = s.c.take(a);
+        require(frames == s.c.take(b) && std::ranges::count(frames, spawn) == 1,
+                "both layouts see the signed pitch, yaw and head yaw bytes once");
+        s.scene.changed({first});
+        e.last_tick = s.scene.tick;
+        if (!stopped) {
+            traits.pitch = 0;
+            require(e.set_animal_traits(traits), "first AI turn");
+        }
+        s.view.publish(s.scene, s.c.out);
+        if (stopped) s.both({});
+        else s.both({protocol::Writer().varint(s.c.packet("move_entity_rot")).varint(3).i8(-66).i8(0).u8(0).take()});
+        s.view.publish(s.scene, s.c.out);
+        s.both({});
+    }
+}

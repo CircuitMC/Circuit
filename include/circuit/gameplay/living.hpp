@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/contracts/waypoint.hpp>
+#include <circuit/gameplay/actor_state.hpp>
 #include <circuit/contracts/ids.hpp>
 #include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/damage.hpp>
@@ -55,6 +57,29 @@ struct RespawnPoint {
     bool operator==(const RespawnPoint&) const = default;
 };
 
+// Inertial velocity is distinct from accepted client displacements.
+// The wear clock advances on player turns, including frozen turns.
+struct GlideState {
+    contracts::Vec3 motion{};
+    std::uint8_t wear_ticks{};
+    bool operator==(const GlideState&) const = default;
+};
+
+// Equipment location changes are sampled by occupied cell. An
+// unchanged pair of boots must not replace newly placed water twice.
+struct FootstepState {
+    contracts::BlockPos cell{};
+    std::uint8_t frost{};
+    std::uint8_t soul{};
+    bool traction{};
+    [[nodiscard]] bool active() const noexcept { return frost || soul; }
+    [[nodiscard]] bool valid() const noexcept {
+        return active() ? contracts::within_border(cell) && cell.y >= -4096 && cell.y <= 4096 &&
+                          (!traction || soul) : !traction && cell == contracts::BlockPos{};
+    }
+    bool operator==(const FootstepState&) const = default;
+};
+
 struct PlayerAvatar {
     LivingState living;
     contracts::DimensionId dimension{contracts::DimensionId::overworld};
@@ -72,19 +97,60 @@ struct PlayerAvatar {
     std::optional<RespawnPoint> respawn{};
     std::optional<contracts::BlockPos> sleeping_at{};
     std::uint8_t sleep_timer{};
+    // Last accepted step, independent of the full path through this tick.
+    // The server retains this across ticks when no positions are submitted.
+    contracts::Vec3 recent_motion{};
+    // Server-side vertical inertia between position packets, independent
+    // of the client's last step. Zero also covers legacy saves and rest.
+    double vertical_motion{};
+    // Initial Riptide impulse, consumed by the first spin turn. This is
+    // separate from the client's reported position and movement history.
+    contracts::Vec3 spin_motion{};
+    std::uint8_t spin_ticks{}, spin_slot{};
+    contracts::ItemStack spin_weapon{};
+    std::optional<GlideState> glide{};
+    // Movement accumulates between accepted positions, including those
+    // sent before a listener is placed. A session transfer starts fresh.
+    struct Stride {
+        float distance{};
+        std::int32_t next{1};
+        bool wet{};
+        [[nodiscard]] bool active() const noexcept { return distance != 0 || next != 1 || wet; }
+        bool operator==(const Stride&) const = default;
+    } stride{};
+    FootstepState footsteps{};
+    ActorState<contracts::LocatorSettings> locator{};
+    [[nodiscard]] bool has_motion_data() const noexcept {
+        return recent_motion != contracts::Vec3{} || vertical_motion != 0 || spin_ticks != 0 || spin_motion != contracts::Vec3{} ||
+               glide.has_value();
+    }
+    void clear_motion() noexcept {
+        recent_motion = {};
+        vertical_motion = 0;
+        spin_motion = {};
+        spin_ticks = spin_slot = 0;
+        spin_weapon = {};
+        glide.reset();
+        stride = {};
+        footsteps = {};
+    }
     [[nodiscard]] bool has_sleep_data() const noexcept { return sleeping_at.has_value() || sleep_timer != 0; }
     [[nodiscard]] bool has_travel_data() const noexcept {
         return portal.active() || last_death.has_value() || respawn.has_value() || awaiting_credits || seen_credits ||
                has_sleep_data();
     }
+    // Local runtime identity in this avatar's dimension, or zero on foot.
+    contracts::EntityId vehicle{};
     bool operator==(const PlayerAvatar&) const = default;
 };
 
 enum class Harm : std::uint8_t {
     fall, void_, starve, kill, magic, wither, in_fire, soul_fire, on_fire, lava, hot_floor, drown, in_wall, cactus, freeze,
-    sweet_berry_bush, player_attack, thorns, bad_respawn_point, arrow, ender_pearl, mob_attack
+    sweet_berry_bush, player_attack, thorns, bad_respawn_point, arrow, ender_pearl, mob_attack, fireworks, trident, lightning_bolt,
+    fly_into_wall, player_explosion, explosion, sonic_boom, fireball, unattributed_fireball, dragon_breath, wind_charge, spit,
+    wither_skull, mob_projectile, guardian_ray
 };
-inline constexpr std::uint8_t harm_count = 22;
+inline constexpr std::uint8_t harm_count = 37;
 
 namespace living {
 
@@ -108,13 +174,24 @@ struct Defense {
     bool enabled{true};       // the world's game rule for this cause
     bool immune{};            // resolved by the owner's equipment and enchantments
     float protection{};       // effective enchantment protection for this hit
+    float armor_adjustment{};
 };
+
+// Award units come from the individual damage operations. Health lost
+// stays capped to the life available before the hit.
+struct DamageStatistics {
+    std::int32_t taken{}, absorbed{}, resisted{};
+    void include(const DamageStatistics&) noexcept;
+    bool operator==(const DamageStatistics&) const = default;
+};
+[[nodiscard]] std::int32_t damage_units(float amount) noexcept;
 
 struct Hit {
     bool applied{}, fresh{}, lethal{};
     float health_lost{}, absorbed{}, exhaustion{};
     std::int32_t armor_wear{}; // before enchantments, for the owner to apply to its slots
     bool fire{};
+    DamageStatistics statistics{};
     bool operator==(const Hit&) const = default;
 };
 
@@ -129,6 +206,7 @@ struct EffectTick {
     std::int32_t nutrition{};
     std::optional<Harm> death;
     std::optional<Harm> fresh;
+    DamageStatistics statistics{};
 };
 [[nodiscard]] EffectTick tick_effects(LivingState&, Defense = {});
 // An owner with damage-type-specific protection can supply each cause.

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "sensor.hpp"
+#include "dust.hpp"
 #include "internal.hpp"
+#include "tripwire.hpp"
+#include "jukebox_use.hpp"
 #include <algorithm>
 
 namespace circuit::gameplay::detail {
@@ -24,6 +28,7 @@ bool connects_to(BlockState n, std::optional<Direction> d) {
     case BlockType::weighted_plate: case BlockType::target: case BlockType::daylight_detector: case BlockType::lectern:
         return true;
     case BlockType::rail: return n.variant() == static_cast<std::uint8_t>(blocks::RailKind::detector);
+    case BlockType::other: return lightning_rod(n);
     case BlockType::chest: return n.variant() == 1; // trapped
     default: return false;
     }
@@ -86,12 +91,12 @@ std::int8_t repeater_priority(RuleContext& ctx, BlockPos pos, BlockState s) {
 constexpr std::int8_t pulse_end_priority = -2;
 } // namespace
 
-std::uint8_t diode_input(RuleContext& ctx, BlockPos pos, BlockState s) {
+std::int32_t diode_input(RuleContext& ctx, BlockPos pos, BlockState s) {
     const auto behind = pos.relative(contracts::opposite(s.facing()));
     const auto power = signal_from(ctx, behind, s.facing());
     if (power >= 15) return power;
     // Diodes read dust behind them whatever its shape.
-    return std::max(power, wire_power(ctx.block(behind)));
+    return std::max<std::int32_t>(power, wire_power(ctx.block(behind)));
 }
 
 bool is_dot(BlockState s) {
@@ -107,7 +112,8 @@ WireSide connecting_side(RuleContext& ctx, BlockPos pos, Direction d, bool open_
     // Climbing: dust on top of the block at the side.
     if (open_above && supports_dust(s) && connects_to(ctx.block(side.relative(Direction::up)), std::nullopt))
         return face_sturdy(s, contracts::opposite(d)) ? WireSide::up : WireSide::side;
-    if (connects_to(s, d)) return WireSide::side;
+    if (connects_to(s, d) || (ctx.bundle().rules->id == contracts::portal_rules && (jukebox_record(s) || hooks::hook(s) || vibration::sensor(s))))
+        return WireSide::side;
     // Descending: dust below the side, unless the side block is a conductor.
     if (!is_conductor(s) && connects_to(ctx.block(side.relative(Direction::down)), std::nullopt)) return WireSide::side;
     return WireSide::none;
@@ -159,23 +165,26 @@ void indirect_shapes(RuleContext& ctx, BlockPos pos, BlockState s) {
     }
 }
 
-void update_wire(RuleContext& ctx, BlockPos pos) {
+void update_wire(RuleContext& ctx, BlockPos pos, std::optional<Direction> entry) {
     const auto s = ctx.block(pos);
     if (!s.is(BlockType::redstone_wire)) return;
     const auto power = wire_target(ctx, pos);
     if (power == s.level()) return;
+    if (dust::enabled(ctx)) return dust::propagate(ctx, pos, s, power, entry);
     set_block_quiet(ctx, pos, s.with_level(power));
     power_set_updates(ctx, pos);
 }
 
 void wire_placed(RuleContext& ctx, BlockPos pos) {
     update_wire(ctx, pos);
+    if (dust::enabled(ctx)) return;
     notify_neighbors(ctx, pos.relative(Direction::up), std::nullopt, blocks::wire());
     notify_neighbors(ctx, pos.relative(Direction::down), std::nullopt, blocks::wire());
     neighboring_wire_corners(ctx, pos);
 }
 
 void wire_removed(RuleContext& ctx, BlockPos pos, BlockState previous) {
+    if (dust::enabled(ctx)) return dust::disconnect(ctx, pos, previous);
     for (const auto d : all_in_order) notify_neighbors(ctx, pos.relative(d), std::nullopt, previous);
     // The power the dust would have now, compared with what it had.
     if (wire_target(ctx, pos) != previous.level()) power_set_updates(ctx, pos);

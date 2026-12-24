@@ -12,8 +12,8 @@
 //   drawing a new item's velocity from the level random and then 0.05 out of
 //   that face plus nextDouble() * 0.02 on each horizontal axis, 0.05 up;
 // - used on a beehive or bee nest with honey level 5, it drops three
-//   honeycomb as block drops fall and empties the hive (bees are not
-//   modeled); a dispenser with shears does the same to the hive in front;
+//   honeycomb and resets the level. The player path handles smoke
+//   and occupant release separately from dispenser shearing;
 // - breaking tripwire with shears disarms it first, without updates.
 // Shears' dig speeds and the blocks they harvest are in survival.cpp.
 namespace circuit::gameplay::detail {

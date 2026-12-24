@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "potion_components.hpp"
+#include "consumption_actions.hpp"
+#include <circuit/gameplay/items.hpp>
 #include "storage_order.hpp"
 #include <circuit/contracts/text.hpp>
 #include <circuit/gameplay/effects.hpp>
@@ -35,8 +37,16 @@ std::optional<bool> flag(const Tag& effect, std::string_view key, bool fallback)
 
 } // namespace
 
+PotionForm potion_form(std::uint16_t item, bool saved) noexcept {
+    using namespace gameplay::items;
+    if (item == splash_potion || item == lingering_potion || item == tipped_arrow || item == arrow || item == spectral_arrow)
+        return saved ? PotionForm::saved : PotionForm::command;
+    return saved ? PotionForm::drink_saved : PotionForm::drink_command;
+}
+
 std::optional<Bytes> potion_from_tag(const Tag& input, PotionForm form) {
-    const bool saved = form == PotionForm::saved;
+    const bool saved = form == PotionForm::saved || form == PotionForm::drink_saved;
+    const bool drink = form == PotionForm::drink_command || form == PotionForm::drink_saved;
     const bool shorthand = !saved && input.type() == TagType::string;
     if (!shorthand && !fields(input, {"potion", "custom_color", "custom_effects", "custom_name"})) return {};
     Writer w;
@@ -58,17 +68,23 @@ std::optional<Bytes> potion_from_tag(const Tag& input, PotionForm form) {
         if (list->type() != TagType::list || list->items().size() > 1024 ||
             (list->element() != TagType::compound && list->element() != TagType::end)) return {};
         w.varint(static_cast<std::int32_t>(list->items().size()));
-        for (const auto& item : list->items()) {
+        for (const auto& raw : list->items()) {
+            std::optional<Tag> normalized;
+            if (form == PotionForm::drink_command) {
+                normalized = item_consumption::potion_level(raw);
+                if (!normalized) return {};
+            }
+            const auto& item = normalized ? *normalized : raw;
             if (!fields(item, {"id", "amplifier", "duration", "ambient", "show_particles", "show_icon"})) return {};
             const auto* name = item.find("id");
             const auto* ticks = item.find("duration");
             const auto* level = item.find("amplifier");
-            if (!name || name->type() != TagType::string || !ticks || ticks->type() != TagType::int_ ||
-                ticks->integer() <= 0) return {};
+            if (!name || name->type() != TagType::string || (ticks && ticks->type() != TagType::int_) ||
+                (!drink && (!ticks || ticks->integer() <= 0))) return {};
             int amplifier{};
             if (level) {
-                if (saved && level->type() == TagType::byte_) amplifier = static_cast<std::uint8_t>(level->integer());
-                else if (!saved && level->type() == TagType::int_ && std::in_range<std::uint8_t>(level->integer()))
+                if ((saved || drink) && level->type() == TagType::byte_) amplifier = static_cast<std::uint8_t>(level->integer());
+                else if (form == PotionForm::command && level->type() == TagType::int_ && std::in_range<std::uint8_t>(level->integer()))
                     amplifier = static_cast<int>(level->integer());
                 else return {};
             }
@@ -78,7 +94,7 @@ std::optional<Bytes> potion_from_tag(const Tag& input, PotionForm form) {
             const auto icon = flag(item, "show_icon", particles.value_or(true));
             if (!id || !ambient || !particles || !icon) return {};
             w.varint(*id).varint(amplifier)
-                .varint(static_cast<std::int32_t>(ticks->integer())).boolean(*ambient)
+                .varint(ticks ? static_cast<std::int32_t>(ticks->integer()) : 0).boolean(*ambient)
                 .boolean(*particles).boolean(*icon).boolean(false);
         }
     } else w.varint(0);
@@ -95,8 +111,10 @@ std::optional<Bytes> potion_from_tag(const Tag& input, PotionForm form) {
 std::optional<Tag> potion_to_tag(const ComponentCodec& codec, const ComponentPatch& patch,
                                  const ComponentPatch::Added& part, PotionForm form) {
     if (part.type != codec.type_id("potion_contents")) return {};
-    const bool saved = form == PotionForm::saved;
-    const auto contents = codec.potion_contents_of(patch);
+    const bool saved = form == PotionForm::saved || form == PotionForm::drink_saved;
+    const bool drink = form == PotionForm::drink_command || form == PotionForm::drink_saved;
+    const auto contents = codec.potion_contents_of(patch, drink ? ComponentCodec::PotionUse::drink
+                                                              : ComponentCodec::PotionUse::projectile);
     if (!contents) return {};
     auto result = Tag::compound();
     if (contents->potion) {
@@ -115,7 +133,7 @@ std::optional<Tag> potion_to_tag(const ComponentCodec& codec, const ComponentPat
                 const auto byte = std::bit_cast<std::int8_t>(static_cast<std::uint8_t>(e.amplifier));
                 entry.set("amplifier", saved ? Tag::byte(byte) : Tag::int_(e.amplifier));
             }
-            entry.set("duration", Tag::int_(e.duration));
+            if (e.duration) entry.set("duration", Tag::int_(e.duration));
             if (e.ambient) entry.set("ambient", Tag::boolean(true));
             if (!e.particles) entry.set("show_particles", Tag::boolean(false));
             if (!saved && (e.icon != e.particles || !e.icon)) entry.set("show_icon", Tag::boolean(e.icon));

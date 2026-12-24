@@ -3,6 +3,9 @@
 #include "../support/scenario.hpp"
 #include <circuit/server/anvil.hpp>
 #include <circuit/storage/checkpoint.hpp>
+#include <circuit/gameplay/items.hpp>
+#include <fstream>
+#include <iterator>
 
 namespace {
 using namespace circuit::test;
@@ -27,6 +30,11 @@ WorldDump farm(EntityKind species) {
     e.uuid = {51, 67};
     e.last_tick = state.time;
     e.position = {4.5, 64, 3.5};
+    if (species == EntityKind::endermite) {
+        e.seeded = true;
+        e.own_random = circuit::gameplay::animal::birth_random(e.id);
+        return state;
+    }
     auto& p = e.animal();
     p.no_gravity = p.timers.no_ai = true;
     if (species == EntityKind::chicken) p.timers.egg_lay_time = 1234;
@@ -47,6 +55,121 @@ void replace(const fs::path& source, Tag record, Tag actors) {
     record.set("Entities", std::move(actors));
     fixture::write(scratch.root, record);
     fs::copy_file(scratch.root / "region/r.0.0.mca", source / "entities/r.0.0.mca", fs::copy_options::overwrite_existing);
+}
+
+CIRCUIT_TEST("a nested skeleton rider keeps its own identity, gear, seat, tags and damage history") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        auto state = farm(EntityKind::endermite);
+        auto& list = state.level(DimensionId::overworld).entities;
+        list.reserve(2);
+        auto& horse = list.front();
+        horse.set_kind(EntityKind::skeleton_horse);
+        auto& a = horse.mob().edit_equipped();
+        std::get<MountData>(a.profile.data).tame = true;
+        auto& rider = list.emplace_back(EntityKind::skeleton);
+        rider.assign_spawn_id({state.next_entity_id++});
+        a.jockey = rider.id;
+        rider.uuid = {41, 996};
+        rider.last_tick = horse.last_tick;
+        rider.position = horse.position;
+        rider.position.y += .6187500357627869;
+        rider.velocity.y = -.08 * .98f;
+        rider.gateway_wait = 17;
+        auto& s = rider.skeleton();
+        s.health = 17.5f;
+        s.restored_hurt = 3;
+        s.persistent = true;
+        s.cooled = bundle.protocol == 769;
+        s.attributes = {7, 2, 6, 1};
+        UndeadProfile gear;
+        gear.follow_bonus = -.017;
+        gear.equipment[0] = {items::bow, 1};
+        gear.equipment[5] = {items::iron_helmet, 1};
+        if (bundle.protocol == 769) gear.drop_chances.fill(.085f);
+        else gear.drop_chances[0] = gear.drop_chances[5] = .085f;
+        require(s.loadout.set(gear) && rider.set_projectile_tags(*EntityTags::make({"rider"})), "equipped rider");
+        fixture::Directory dir;
+        const auto path = dir.root / "world";
+        const auto result = anvil::export_world(state, bundle, path, output);
+        require(result && result->entities == 2, result ? "count each actor once" : result.error());
+        const auto root = saved(path);
+        auto actors = root.find("Entities")->items();
+        require(actors.size() == 1 && actors[0].find("Passengers"), "only the horse is at the top level");
+        const auto& riders = actors[0].find("Passengers")->items();
+        require(riders.size() == 1 && *riders.front().find("id") == Tag::string("minecraft:skeleton") &&
+                riders.front().find(bundle.protocol == 769 ? "ArmorItems" : "equipment"), "nested rider with armor");
+        const auto read = anvil::import_world(path, bundle, {.entity_namespace = realm});
+        require(read && read->report.unsupported.empty() && read->state.overworld().entities.size() == 2,
+                read ? "complete pair imported" : read.error());
+        const auto& restored = read->state.overworld().entities;
+        const auto& carrier = restored[restored[0].uuid == horse.uuid ? 0 : 1];
+        const auto& passenger = restored[restored[0].uuid == rider.uuid ? 0 : 1];
+        require(carrier.uuid == horse.uuid && passenger.uuid == rider.uuid && carrier.jockey() == passenger.id &&
+                passenger.position == rider.position && passenger.velocity == rider.velocity &&
+                passenger.gateway_wait == 17 && passenger.skeleton() == s, "resolve the new logical id via UUID");
+        for (bool duplicate : {false, true}) {
+            auto bad = riders.front();
+            if (duplicate) bad.set("UUID", *actors[0].find("UUID"));
+            else bad.set("Passengers", Tag::list(TagType::compound));
+            auto entry = actors[0];
+            entry.set("Passengers", Tag::list(TagType::compound)).push(std::move(bad));
+            auto broken = Tag::list(TagType::compound);
+            broken.push(std::move(entry));
+            replace(path, root, std::move(broken));
+            require(!anvil::import_world(path, bundle, {.entity_namespace = realm}), "reject cycles and duplicate UUIDs");
+        }
+    }
+}
+
+CIRCUIT_TEST("Anvil preserves both leash shapes without saving a transient knot") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        for (bool tied : {true, false}) {
+            auto state = farm(EntityKind::cow);
+            auto& body = state.level(DimensionId::overworld).entities.front();
+            Leash link;
+            if (tied) link.fence = BlockPos{5, 63, 2};
+            else link.holder = {0xff311782acf5a494ULL, 0x441130789fcabb7eULL};
+            if (bundle.protocol == 772) link.home = BlockPos{5, 63, 2};
+            require(body.set_leash(link), "canonical attachment");
+            fixture::Directory dir;
+            const auto path = dir.root / "world";
+            const auto written = anvil::export_world(state, bundle, path, output);
+            require(written && written->entities == 1, written ? "one living record" : written.error());
+            const auto root = saved(path);
+            const auto& data = root.find("Entities")->items().at(0);
+            const auto* tag = data.find("leash");
+            require(tag && (tied ? *tag == Tag::int_array({5, 63, 2}) :
+                                    tag->type() == TagType::compound && tag->find("UUID") &&
+                                    tag->find("UUID")->array().size() == 4), "anchor by cell or UUID");
+            const auto restored = anvil::import_world(path, bundle, {.entity_namespace = realm});
+            require(restored && restored->state.overworld().entities == state.overworld().entities,
+                    restored ? "actor with unmaterialized holder" : restored.error());
+        }
+    }
+}
+
+CIRCUIT_TEST("a living transmitter keeps its icon and base range across an entity region round trip") {
+    const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
+    auto state = farm(EntityKind::cow);
+    auto& body = state.level(DimensionId::overworld).entities.front();
+    auto& locator = body.locator.edit();
+    locator.transmit = 32.;
+    locator.icon.color = 5592575;
+    fixture::Directory temp;
+    const auto path = temp.root / "world";
+    const auto result = anvil::export_world(state, bundle, path, output);
+    require(result && result->entities == 1, result ? "one animal" : result.error());
+    const auto root = saved(path);
+    const auto& entry = root.find("Entities")->items().at(0);
+    const auto* icon = entry.find("locator_bar_icon");
+    require(icon && icon->find("style") && icon->find("style")->text() == "minecraft:default" &&
+            icon->find("color") && icon->find("color")->integer() == 5592575, "explicit default style");
+    const auto restored = anvil::import_world(path, bundle, {.entity_namespace = realm});
+    require(restored && restored->report.unsupported.empty() &&
+            restored->state.overworld().entities.size() == 1 &&
+            restored->state.overworld().entities.front() == body, "full actor settings");
 }
 
 CIRCUIT_TEST("Anvil fixed animals retain exact species data, cause, fractional health and active fire") {
@@ -127,15 +250,28 @@ CIRCUIT_TEST("Anvil fixed animals reject unsupported fields as a whole before as
         };
         reject("NoAI", Tag::byte(0));
         reject("NoGravity", Tag::byte(2));
-        reject("PersistenceRequired", Tag::byte(0));
+        reject("PersistenceRequired", Tag::byte(2));
+        reject("LeftHanded", Tag::byte(-1));
         reject("Age", Tag::short_(0));
         reject("LoveCause", Tag::int_array({0, 0, 0}));
         reject("Health", Tag::double_(10.));
         reject("Fire", Tag::int_(200));
         reject("Fire", Tag::short_(-2));
+        const auto rotation = [&](float yaw, float pitch) {
+            auto angles = Tag::list(TagType::float_);
+            angles.push(Tag::float_(yaw));
+            angles.push(Tag::float_(pitch));
+            reject("Rotation", std::move(angles));
+        };
+        rotation(-360.f, 0.f);
+        rotation(0.f, 90.125f);
+        reject("Rotation", Tag::list(TagType::float_));
+        reject("Rotation", Tag::list(TagType::double_));
+        if (bundle.protocol == 769) reject("FallDistance", Tag::float_(-1.f));
+        else reject("fall_distance", Tag::double_(-1.));
         reject("Passengers", Tag::list(TagType::compound));
         reject("variant", Tag::string("minecraft:missing"));
-        if (bundle.protocol == 769) reject("Saddle", Tag::boolean(true));
+        if (bundle.protocol == 769) reject("Saddle", Tag::byte(2));
         else reject("equipment", Tag::compound());
     }
 }
@@ -470,6 +606,52 @@ CIRCUIT_TEST("animal attacker records never join unrelated UUIDs or infer missin
     reject("HurtByTimestamp", Tag::short_(0));
 }
 
+CIRCUIT_TEST("Anvil preserves a spectral hit with no duration key only for the visible impact frame") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        auto state = farm(EntityKind::cow);
+        auto& body = state.level(DimensionId::overworld).entities.front();
+        const auto glow = effects::id("glowing").value();
+        fixture::Directory dir;
+        for (auto ticks : {-1, 1, 173, 2147483647, 0}) {
+            require(body.set_splash_effects({{glow, {{0, ticks}}}}), "glowing level from a spectral hit");
+            const auto path = dir.root / std::to_string(ticks);
+            const auto write = anvil::export_world(state, bundle, path, output);
+            require(write.has_value(), write ? "one cow" : write.error());
+            const auto root = saved(path);
+            const auto& actor = root.find("Entities")->items().front();
+            const auto& visible = actor.find("active_effects")->items().front();
+            auto expected = Tag::compound();
+            expected.set("id", Tag::string("minecraft:glowing"));
+            if (ticks) expected.set("duration", Tag::int_(ticks));
+            expected.set("show_icon", Tag::boolean(true));
+            require(visible == expected, "duration is absent only for a zero-duration spectral hit");
+            const auto loaded = anvil::import_world(path, bundle, {.entity_namespace = realm});
+            require(loaded && loaded->state.overworld().entities.front().animal_effects() == body.animal_effects(),
+                    loaded ? "retain exact glowing ticks and visibility" : loaded.error());
+            const storage::Checkpoint cp{game, std::string(portal_rules), 0, loaded->state, {}};
+            require(storage::decode_checkpoint(storage::encode_checkpoint(cp)) == cp, "glowing survives a checkpoint");
+            if (ticks) continue;
+            for (int k = 0; k < 4; ++k) {
+                auto bad = expected;
+                if (k == 0) bad.set("duration", Tag::int_(0));
+                if (k == 1) bad.set("id", Tag::string("minecraft:speed"));
+                if (k == 2) bad.set("amplifier", Tag::byte(1));
+                if (k == 3) bad.set("show_icon", Tag::boolean(false));
+                auto list = Tag::list(TagType::compound);
+                list.push(std::move(bad));
+                auto cow = actor;
+                cow.set("active_effects", std::move(list));
+                auto all = Tag::list(TagType::compound);
+                all.push(std::move(cow));
+                replace(path, root, std::move(all));
+                require(!anvil::import_world(path, bundle, {.entity_namespace = realm}),
+                        "a different missing duration or noncanonical impact is unsupported");
+            }
+        }
+    }
+}
+
 CIRCUIT_TEST("animal effect profile preserves unbound summon levels and a pending poison expiry in Anvil") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
@@ -520,6 +702,524 @@ CIRCUIT_TEST("animal effect profile preserves unbound summon levels and a pendin
                     read ? "no implicit increase in speed or effect duration" : read.error());
         }
     }
+}
+
+CIRCUIT_TEST("animal effect profile loads complete mobile records through Anvil and a native checkpoint") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        for (auto kind : {EntityKind::cow, EntityKind::pig, EntityKind::sheep, EntityKind::chicken}) {
+            auto state = farm(kind);
+            auto& e = state.level(DimensionId::overworld).entities.front();
+            auto& p = e.animal();
+            p.no_gravity = p.timers.no_ai = false;
+            using enum animal::BreedOrigin;
+            p.activity.origin = kind == EntityKind::cow ? mobile : walking_flock;
+            if (kind == EntityKind::pig) {
+                p.timers.age = -14000;
+                p.forced_age = 25;
+                p.activity.origin = born;
+            }
+            const double amount = kind == EntityKind::pig ? 0.043891678814848095 : -0.028910469358539175;
+            require(e.set_animal_traits({true, false, true, amount}), "a distinct loaded walking origin");
+            if (kind == EntityKind::cow) {
+                e.velocity = {.125, -.25, .0625};
+                e.fall_distance = bundle.protocol == 769 ? 1.4345574378967285 : 1.4345574080944061;
+                p.restored_hurt = 8;
+                require(e.set_animal_health(3.f, 7.f), "unprotected health loss before a save");
+            }
+            if (kind == EntityKind::chicken) {
+                const auto strength = effects::id("strength").value();
+                require(e.set_splash_effects({{strength, {{1, 600}}}}), "no attack modifier on a chicken");
+            }
+            fixture::Directory dir;
+            const auto path = dir.root / "source";
+            const auto result = anvil::export_world(state, bundle, path, output);
+            require(result && result->entities == 1, result ? "one mobile body" : result.error());
+            const auto root = saved(path);
+            const auto& tag = root.find("Entities")->items().at(0);
+            require(!tag.find("NoAI") && !tag.find("NoGravity") && *tag.find("LeftHanded") == Tag::byte(1) &&
+                    *tag.find("PersistenceRequired") == Tag::byte(0), "absence and explicit false are field specific");
+            const auto& follow = tag.find("attributes")->items().at(0);
+            const auto& modifier = follow.find("modifiers")->items().at(0);
+            require(*follow.find("id") == Tag::string("minecraft:follow_range") &&
+                    *follow.find("base") == Tag::double_(16.) &&
+                    *modifier.find("id") == Tag::string("minecraft:random_spawn_bonus") &&
+                    *modifier.find("operation") == Tag::string("add_multiplied_base") &&
+                    *modifier.find("amount") == Tag::double_(amount), "the complete signed double modifier");
+            const auto read = anvil::import_world(path, bundle, {.entity_namespace = realm});
+            require(read && read->report.unsupported.empty() && read->state.overworld().entities.size() == 1 &&
+                    read->state.overworld().entities.front() == e, read ? "the movement and wound survived" : read.error());
+            const storage::Checkpoint c{version, std::string(portal_rules), 0, read->state, {}};
+            const auto bytes = storage::encode_checkpoint(c);
+            require(bytes.at(11) == std::byte{119} && storage::decode_checkpoint(bytes) == c,
+                    "the imported entity is also a native checkpoint actor");
+        }
+    }
+}
+
+CIRCUIT_TEST("animal effect profile requires a complete follow range modifier before allocating an identity") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        auto state = farm(EntityKind::cow);
+        auto& e = state.level(DimensionId::overworld).entities.front();
+        require(e.set_animal_traits({false, false, true, -0.10018235823376372}), "signed follow modifier");
+        fixture::Directory dir;
+        const auto path = dir.root / "subject";
+        require(anvil::export_world(state, bundle, path, output).has_value(), "fixed record with a modifier");
+        const auto root = saved(path);
+        const auto& good = root.find("Entities")->items().front();
+        const auto& attrs = *good.find("attributes");
+        const auto& modifiers = *attrs.items().at(0).find("modifiers");
+        const auto reject = [&](Tag replacement) {
+            auto bad = good;
+            bad.set("UUID", Tag::int_array({0, 0, 0, 88}));
+            bad.set("attributes", std::move(replacement));
+            auto entries = Tag::list(TagType::compound);
+            entries.push(std::move(bad));
+            entries.push(good);
+            replace(path, root, std::move(entries));
+            require(!anvil::import_world(path, bundle, {.entity_namespace = realm}), "reject the complete bad record");
+            const auto loose = anvil::import_world(path, bundle, {.unsupported = anvil::Unsupported::substitute,
+                                                           .entity_namespace = realm});
+            require(loose && loose->report.unsupported.at("entity minecraft:cow") == 1 &&
+                    loose->state.next_entity_id == 2 && loose->state.overworld().entities == state.overworld().entities,
+                    "substitution reports the whole rejected entity before accepting the good one");
+        };
+        reject(changed(attrs, 0, "base", Tag::double_(17.)));
+        reject(changed(attrs, 0, "modifiers", changed(modifiers, 0, "amount", Tag::float_(.25f))));
+        reject(changed(attrs, 0, "modifiers", changed(modifiers, 0, "operation", Tag::string("add_multiplied_total"))));
+        auto duplicate = modifiers;
+        duplicate.push(modifiers.items().at(0));
+        reject(changed(attrs, 0, "modifiers", std::move(duplicate)));
+    }
+}
+
+CIRCUIT_TEST("animal effect profile preserves release specific names, independent visibility and persistence") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        const bool old = bundle.protocol == 769;
+        auto june = Tag::compound();
+        june.set("color", Tag::string("blue"));
+        june.set("text", Tag::string("June"));
+        june.set("bold", Tag::byte(1));
+        if (old) june = Tag::string(R"({"text":"June","bold":true,"color":"blue"})");
+        const auto aster = Tag::string(old ? R"("Aster")" : "Aster");
+        fixture::Directory dir;
+        const auto path = dir.root / "actors";
+        require(anvil::export_world(farm(EntityKind::cow), bundle, path, output).has_value(), "initial cow");
+        const auto root = saved(path);
+        const auto canonical = old ? Tag::string(R"({"bold":true,"color":"blue","text":"June"})") :
+            circuit::protocol::nbt::canonical(june);
+        ComponentPatch styled;
+        for (int i = 0; i != 5; ++i) {
+            auto actor = root.find("Entities")->items().at(0);
+            const bool visible = i == 0 || i == 2;
+            const bool persistent = i == 3;
+            actor.set("PersistenceRequired", Tag::boolean(persistent));
+            if (i != 0) actor.set("CustomName", i == 1 ? aster : i == 4 ? canonical : june);
+            if (visible) actor.set("CustomNameVisible", Tag::boolean(true));
+            auto list = Tag::list(TagType::compound);
+            list.push(actor);
+            replace(path, root, std::move(list));
+            const auto world = anvil::import_world(path, bundle, {.entity_namespace = realm});
+            require(world && world->state.overworld().entities.size() == 1, world ? "one named animal" : world.error());
+            const auto& e = world->state.overworld().entities.front();
+            require(e.animal_traits().persistent == persistent && !e.animal_display().persistent &&
+                    e.animal_name_visible() == visible && e.animal_name().empty() == (i == 0),
+                    "naming at summon does not force the name tag's persistence");
+            if (i == 2) styled = e.animal_name();
+            if (i > 2) require(e.animal_name() == styled, "the same style in either object key order");
+            const storage::Checkpoint c{game, std::string(portal_rules), 0, world->state, {}};
+            const auto data = storage::encode_checkpoint(c);
+            require(data.at(11) == std::byte{120} && storage::decode_checkpoint(data) == c,
+                    "a display can survive alongside independent traits");
+            const auto destination = dir.root / std::to_string(i);
+            require(anvil::export_world(world->state, bundle, destination, output).has_value(), "export the display");
+            const auto after = saved(destination);
+            const auto& tag = after.find("Entities")->items().at(0);
+            require(bool(tag.find("CustomNameVisible")) == visible && bool(tag.find("CustomName")) == (i != 0) &&
+                    (!i || *tag.find("CustomName") == (i == 1 ? aster : canonical)) &&
+                    *tag.find("PersistenceRequired") == Tag::boolean(persistent), "the native text and field types survived");
+        }
+    }
+}
+
+CIRCUIT_TEST("animal effect profile rejects malformed display data as an entire record") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        auto state = farm(EntityKind::sheep);
+        fixture::Directory dir;
+        const auto path = dir.root / "origin";
+        require(anvil::export_world(state, bundle, path, output).has_value(), "initial sheep");
+        const auto root = saved(path);
+        const auto& good = root.find("Entities")->items().at(0);
+        const auto reject = [&](std::string key, Tag value) {
+            auto bad = good;
+            bad.set("UUID", Tag::int_array({0, 0, 0, 87}));
+            bad.set(std::move(key), std::move(value));
+            auto list = Tag::list(TagType::compound);
+            list.push(std::move(bad));
+            list.push(good);
+            replace(path, root, std::move(list));
+            const auto failed = anvil::import_world(path, bundle, {.entity_namespace = realm});
+            require(!failed && failed.error().contains("entity minecraft:sheep (1)"), "reject the named entity once");
+            const auto loose = anvil::import_world(path, bundle, {.unsupported = anvil::Unsupported::substitute,
+                                                     .entity_namespace = realm});
+            require(loose && loose->report.unsupported.at("entity minecraft:sheep") == 1 &&
+                    loose->state.next_entity_id == 2 && loose->state.overworld().entities == state.overworld().entities,
+                    "the second actor still owns the first local identity");
+        };
+        reject("CustomName", Tag::int_(5));
+        reject("CustomNameVisible", Tag::byte(-1));
+        reject("CustomNameVisible", Tag::int_(1));
+        if (bundle.protocol == 769) {
+            reject("CustomName", Tag::string("missing JSON quoting"));
+            reject("CustomName", Tag::string(R"({"text":"June","text":"Aster"})"));
+            reject("CustomName", Tag::string(R"({"text":"June","bold":1})"));
+            reject("CustomName", Tag::string(R"({"text":"June","unhandled":true})"));
+        } else reject("CustomName", Tag::compound());
+    }
+}
+
+CIRCUIT_TEST("animal effect profile imports independent NoAI and NoGravity with exact rotation and stored motion") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        for (auto kind : {EntityKind::cow, EntityKind::chicken, EntityKind::pig, EntityKind::sheep}) {
+            auto state = farm(kind);
+            auto& all = state.level(DimensionId::overworld).entities;
+            const auto seed = all.front();
+            all.clear();
+            for (unsigned i = 0; i < 4; ++i) {
+                auto& body = all.emplace_back(seed);
+                body.seeded = false;
+                body.assign_spawn_id({i + 1});
+                body.uuid.low += i;
+                body.position.x += i * 2;
+                body.velocity = {.125, -.25, .0625};
+                body.fall_distance = 2.25;
+                auto& p = body.animal();
+                p.timers.no_ai = i & 1;
+                p.no_gravity = i & 2;
+                if (!p.timers.no_ai) {
+                    using enum animal::BreedOrigin;
+                    p.activity.origin = kind == EntityKind::cow ? mobile : walking_flock;
+                    if (kind == EntityKind::pig) {
+                        p.timers.age = -14000;
+                        p.activity.origin = born;
+                    }
+                    if (p.activity.walking()) p.activity.yaw = 267.75f;
+                }
+                const AnimalTraits traits{.mobile = !p.timers.no_ai, .persistent = false,
+                    .held_motion = p.timers.no_ai, .floating = !p.timers.no_ai && p.no_gravity,
+                    .yaw = p.timers.no_ai ? 91.5f : -92.25f, .pitch = p.timers.no_ai ? -12.25f : 24.5f};
+                require(body.set_animal_traits(traits), "four gravity and AI combinations");
+            }
+            state.next_entity_id = 5;
+            fixture::Directory dir;
+            const auto path = dir.root / "subjects";
+            const auto result = anvil::export_world(state, bundle, path, output);
+            require(result && result->entities == 4, result ? "four written records" : result.error());
+            const auto root = saved(path);
+            const auto& records = root.find("Entities")->items();
+            for (unsigned i = 0; i < 4; ++i) {
+                const auto& record = records.at(i);
+                const auto& rotation = *record.find("Rotation");
+                require(bool(record.find("NoAI")) == bool(i & 1) && bool(record.find("NoGravity")) == bool(i & 2) &&
+                        rotation.element() == TagType::float_ && rotation.items().size() == 2 &&
+                        rotation.items()[0] == Tag::float_(i & 1 ? 91.5f : -92.25f) &&
+                        rotation.items()[1] == Tag::float_(i & 1 ? -12.25f : 24.5f), "the source angles stay signed");
+            }
+            const auto read = anvil::import_world(path, bundle, {.entity_namespace = realm});
+            require(read && read->state.overworld().entities == all,
+                    read ? "rotation, fall distance and unspent velocity survive" : read.error());
+            const storage::Checkpoint c{game, std::string(portal_rules), 0, read->state, {}};
+            require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,
+                    "an imported body remains eligible for a native cold load");
+        }
+    }
+}
+
+CIRCUIT_TEST("animal effect profile rejects duplicate v15 entity keys before substitution can overwrite a name") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        fixture::Directory dir;
+        const auto path = dir.root / "actors";
+        require(anvil::export_world(farm(EntityKind::cow), bundle, path, output).has_value(), "initial animal");
+        const auto root = saved(path);
+        auto actor = root.find("Entities")->items().front();
+        const bool nested = bundle.protocol == 772;
+        if (nested) {
+            auto name = Tag::compound();
+            name.set("text", Tag::string("June"));
+            name.set("Dupl", Tag::string("Aster"));
+            actor.set("CustomName", std::move(name));
+        } else actor.set("Dupl", Tag::short_(20));
+        auto list = Tag::list(TagType::compound);
+        list.push(std::move(actor));
+        replace(path, root, std::move(list));
+        // The ordinary NBT builder enforces unique keys. Overwrite a
+        // four-byte placeholder in the uncompressed region fixture.
+        const auto file = path / "entities/r.0.0.mca";
+        std::fstream bytes(file, std::ios::binary | std::ios::in | std::ios::out);
+        const std::string contents{std::istreambuf_iterator<char>(bytes), {}};
+        const auto at = contents.find("Dupl");
+        require(at != std::string::npos && contents.rfind("Dupl") == at, "one key to replace");
+        bytes.seekp(static_cast<std::streamoff>(at));
+        bytes.write(nested ? "text" : "Fire", 4);
+        bytes.close();
+        require(bytes.good(), "replace the duplicate key without changing any lengths");
+        for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+            const auto read = anvil::import_world(path, bundle, {.unsupported = policy, .entity_namespace = realm});
+            require(!read && read.error().contains("malformed NBT"), "malformed input cannot allocate an identity");
+        }
+        const auto& earlier = **BundleRegistry::select_for_replay(game, player_rules);
+        const auto old = anvil::import_world(path, earlier, {.unsupported = anvil::Unsupported::substitute,
+                                                            .entity_namespace = realm});
+        require(old && old->report.unsupported.at("entity minecraft:cow") == 1 &&
+                old->state.overworld().entities.empty(), "earlier rules still omit an unsupported animal");
+    }
+}
+
+
+CIRCUIT_TEST("endermite traits retain signed ages, motion, attack modifiers and visibility across an Anvil save") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        for (unsigned shape = 0; shape < 4; ++shape) {
+            auto state = farm(EntityKind::endermite);
+            auto& e = state.level(DimensionId::overworld).entities.front();
+            auto& m = e.endermite();
+            e.velocity = {.125, -.25, .0625};
+            e.fall_distance = 2.25;
+            m.yaw = m.head_yaw = 91.5f;
+            m.pitch = -12.25f;
+            m.health = 3;
+            m.activity.arrow_fire = 119;
+            m.traits = {bool(shape & 1), bool(shape & 2), true, true, 8, {}, -.028910469358539175};
+            constexpr int ages[]{-2, 0, 2399, 2400};
+            m.set_lifetime(ages[shape]);
+            const bool weak = shape & 1;
+            const auto strike = effects::id(weak ? "weakness" : "strength").value();
+            require(e.set_splash_effects({{0, {{1, 600}}}, {strike, {{1, 600}}}}) &&
+                    e.set_animal_name({}, true), "speed and the corresponding attack modifier");
+            fixture::Directory dir;
+            const auto origin = dir.root / "subject";
+            const auto result = anvil::export_world(state, bundle, origin, output);
+            require(result && result->entities == 1, result ? "one mite" : result.error());
+            const auto root = saved(origin);
+            const auto& entry = root.find("Entities")->items().at(0);
+            require(*entry.find("id") == Tag::string("minecraft:endermite") &&
+                    *entry.find("Lifetime") == Tag::int_(ages[shape]) &&
+                    *entry.find("PersistenceRequired") == Tag::byte(1) &&
+                    *entry.find("CustomNameVisible") == Tag::byte(1) && !entry.find("CustomName") &&
+                    *entry.find("HurtTime") == Tag::short_(8) && *entry.find("Fire") == Tag::short_(119) &&
+                    (entry.find("NoAI") != nullptr) == m.traits.no_ai &&
+                    (entry.find("NoGravity") != nullptr) == m.traits.no_gravity &&
+                    !entry.find("Age") && !entry.find("InLove") && !entry.find("variant"),
+                    "separate visibility and unambiguous species fields");
+            const auto& attrs = entry.find("attributes")->items();
+            const auto& attack = attrs.at(1);
+            const auto& modifier = attack.find("modifiers")->items().at(0);
+            require(attrs.size() == 3 && *attack.find("id") == Tag::string("minecraft:attack_damage") &&
+                    *attack.find("base") == Tag::double_(2.) &&
+                    *modifier.find("amount") == Tag::double_(weak ? -8. : 6.) &&
+                    *modifier.find("id") == Tag::string(weak ? "minecraft:effect.weakness" : "minecraft:effect.strength") &&
+                    *modifier.find("operation") == Tag::string("add_value"), "only the visible effect modifies attack");
+            const auto read = anvil::import_world(origin, bundle, {.entity_namespace = realm});
+            require(read && read->report.unsupported.empty() && read->state.overworld().entities == state.overworld().entities,
+                    read ? "all fields restored" : read.error());
+            const storage::Checkpoint cp{game, std::string(portal_rules), 0, read->state, {}};
+            require(storage::decode_checkpoint(storage::encode_checkpoint(cp)) == cp, "native and Anvil agree");
+        }
+    }
+}
+
+CIRCUIT_TEST("endermite traits reject unrepresentable activity before Anvil export and malformed actor fields on import") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        auto state = farm(EntityKind::endermite);
+        auto& body = state.level(DimensionId::overworld).entities.front();
+        body.endermite().traits.no_ai = true;
+        fixture::Directory dir;
+        const auto origin = dir.root / "source";
+        require(anvil::export_world(state, bundle, origin, output).has_value(), "baseline region");
+        const auto root = saved(origin);
+        const auto good = root.find("Entities")->items().at(0);
+        const auto& old = **BundleRegistry::select_for_replay(game, player_rules);
+        require(!anvil::import_world(origin, old, {.entity_namespace = realm}) && !anvil::import_world(origin, bundle),
+                "v15 and destination identity are required");
+        const auto reject_export = [&](auto change) {
+            auto subject = state;
+            change(subject.level(DimensionId::overworld).entities.front().endermite());
+            const auto output_path = dir.root / "declined";
+            require(!anvil::export_world(subject, bundle, output_path, output) && !fs::exists(output_path) &&
+                    !fs::exists(output_path.string() + ".partial"), "no partial destination");
+            require(!anvil::export_world(subject, bundle, origin, output) && saved(origin) == root,
+                    "the existing region remains intact");
+        };
+        reject_export([](auto& m) { m.activity.target = {999, 1}; });
+        reject_export([](auto& m) { m.activity.attack_delay = 20; });
+        reject_export([](auto& m) { m.head_yaw = 5; });
+        reject_export([](auto& m) { m.hurt_time = 10; });
+        const auto reject = [&](std::string key, Tag value) {
+            auto bad = good;
+            bad.set("UUID", Tag::int_array({0, 0, 0, 82}));
+            bad.set(std::move(key), std::move(value));
+            auto actors = Tag::list(TagType::compound);
+            actors.push(std::move(bad));
+            actors.push(good);
+            replace(origin, root, std::move(actors));
+            const auto strict = anvil::import_world(origin, bundle, {.entity_namespace = realm});
+            require(!strict && strict.error().contains("entity minecraft:endermite (1)"), "no partial actor");
+            const auto loose = anvil::import_world(origin, bundle, {.unsupported = anvil::Unsupported::substitute,
+                                                   .entity_namespace = realm});
+            require(loose && loose->report.unsupported.at("entity minecraft:endermite") == 1 &&
+                    loose->state.next_entity_id == 2 && loose->state.overworld().entities == state.overworld().entities,
+                    "only the complete actor consumes a logical id");
+        };
+        reject("Lifetime", Tag::short_(0));
+        reject("NoAI", Tag::byte(2));
+        reject("NoGravity", Tag::byte(0));
+        reject("Health", Tag::float_(8.5f));
+        reject("HurtTime", Tag::short_(11));
+        reject("Age", Tag::int_(0));
+        reject("Passengers", Tag::list(TagType::compound));
+        auto attributes = Tag::list(TagType::compound);
+        auto attack = Tag::compound();
+        attack.set("id", Tag::string("minecraft:attack_damage"));
+        attack.set("base", Tag::double_(3.));
+        attributes.push(std::move(attack));
+        reject("attributes", std::move(attributes));
+    }
+}
+
+CIRCUIT_TEST("creature air keeps each signed Anvil short and refuses a lossy region rewrite") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        auto state = farm(EntityKind::cow);
+        auto& herd = state.level(DimensionId::overworld).entities;
+        for (auto kind : {EntityKind::pig, EntityKind::sheep, EntityKind::chicken, EntityKind::endermite}) {
+            auto member = farm(kind).overworld().entities.front();
+            member.id = {state.next_entity_id++};
+            member.own_random = circuit::gameplay::animal::birth_random(member.id);
+            member.uuid = {51, 66 + member.id.value};
+            herd.push_back(member);
+        }
+        constexpr int meters[]{INT16_MIN, -19, 0, 301, INT16_MAX};
+        for (std::size_t i = 0; i < herd.size(); ++i) herd.at(i).air = meters[i];
+        fixture::Directory dir;
+        const auto path = dir.root / "subjects";
+        const auto result = anvil::export_world(state, bundle, path, output);
+        require(result && result->entities == herd.size(), result ? "five complete records" : result.error());
+        const auto raw = saved(path);
+        const auto& actors = raw.find("Entities")->items();
+        for (std::size_t i = 0; i < actors.size(); ++i)
+            require(*actors.at(i).find("Air") == Tag::short_(static_cast<std::int16_t>(meters[i])),
+                    "release short even above the normal limit");
+        const auto read = anvil::import_world(path, bundle, {.entity_namespace = realm});
+        require(read && read->state.overworld().entities == herd, read ? "all air clocks restored" : read.error());
+        for (const auto invalid : {INT16_MIN - 1, INT16_MAX + 1}) {
+            herd.back().air = invalid;
+            const storage::Checkpoint cp{game, std::string(portal_rules), 0, state, {}};
+            require(storage::decode_checkpoint(storage::encode_checkpoint(cp)) == cp, "native record stays lossless");
+            const auto fresh = dir.root / "declined";
+            require(!anvil::export_world(state, bundle, fresh, output) && !fs::exists(fresh) &&
+                    !fs::exists(fresh.string() + ".partial") && !anvil::export_world(state, bundle, path, output) &&
+                    saved(path) == raw, "a narrowed meter cannot replace a region");
+        }
+        auto malformed = actors.at(0);
+        malformed.set("Air", Tag::int_(INT16_MIN));
+        auto next = Tag::list(TagType::compound);
+        next.push(std::move(malformed));
+        replace(path, raw, std::move(next));
+        require(!anvil::import_world(path, bundle, {.entity_namespace = realm}), "reject the wrong numeric type");
+        const auto loose = anvil::import_world(path, bundle,
+            {.unsupported = anvil::Unsupported::substitute, .entity_namespace = realm});
+        require(loose && loose->report.unsupported.at("entity minecraft:cow") == 1 &&
+                loose->state.overworld().entities.empty(), "explicit substitution omits the entire bad actor");
+    }
+}
+
+CIRCUIT_TEST("creature air coexists with signed Anvil TicksFrozen including omitted zero and hidden negative counts") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        auto state = farm(EntityKind::cow);
+        auto& herd = state.level(DimensionId::overworld).entities;
+        for (auto kind : {EntityKind::pig, EntityKind::sheep, EntityKind::chicken, EntityKind::endermite}) {
+            auto member = farm(kind).overworld().entities.front();
+            member.id = {state.next_entity_id++};
+            member.own_random = circuit::gameplay::animal::birth_random(member.id);
+            member.uuid = {51, 66 + member.id.value};
+            herd.push_back(member);
+        }
+        constexpr int counts[]{0, 140, -20, INT32_MAX, INT32_MIN};
+        for (std::size_t i = 0; i < herd.size(); ++i) {
+            herd.at(i).air = -19;
+            herd.at(i).frozen_ticks = counts[i];
+        }
+        fixture::Directory dir;
+        const auto path = dir.root / "frozen";
+        const auto result = anvil::export_world(state, bundle, path, output);
+        require(result && result->entities == herd.size(), result ? "complete frozen herd" : result.error());
+        const auto raw = saved(path);
+        const auto& group = *raw.find("Entities");
+        for (std::size_t i = 0; i < group.items().size(); ++i) {
+            const auto* field = group.items().at(i).find("TicksFrozen");
+            require(counts[i] ? field && *field == Tag::int_(counts[i]) : !field, "optional signed int");
+        }
+        const auto read = anvil::import_world(path, bundle, {.entity_namespace = realm});
+        require(read && read->state.overworld().entities == herd, read ? "all frost counts restored" : read.error());
+        replace(path, raw, changed(group, 0, "TicksFrozen", Tag::int_(0)));
+        const auto plain = anvil::import_world(path, bundle, {.entity_namespace = realm});
+        require(plain && plain->state.overworld().entities == herd, "explicit canonical zero");
+        replace(path, raw, changed(group, 0, "TicksFrozen", Tag::short_(0)));
+        require(!anvil::import_world(path, bundle, {.entity_namespace = realm}),
+                "reject a wrong numeric type even at the default");
+    }
+}
+
+CIRCUIT_TEST("creature air and contact use release region semantics across a real entity reload") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        for (auto kind : {EntityKind::cow, EntityKind::endermite}) {
+            auto state = farm(kind);
+            auto& e = state.level(DimensionId::overworld).entities.front();
+            e.air = -19;
+            e.frozen_ticks = 137;
+            e.contact = {CreatureDrag::sweet_berry_bush, true};
+            fixture::Directory dir;
+            const auto path = dir.root / "stuck";
+            const auto result = anvil::export_world(state, bundle, path, output);
+            require(result && result->entities == 1 && e.contact.frost_modifier, result ? "native state intact" : result.error());
+            const auto read = anvil::import_world(path, bundle, {.entity_namespace = realm});
+            e.contact = {};
+            require(read && read->state.overworld().entities == state.overworld().entities,
+                    read ? "the release region restarts without transient contact" : read.error());
+        }
+    }
+}
+
+CIRCUIT_TEST("a live 769 attacker leaves only HurtByTimestamp after an Anvil round trip") {
+    const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.4", portal_rules);
+    fixture::Directory dir;
+    const auto input = dir.root / "source";
+    auto state = farm(EntityKind::cow);
+    auto& cow = state.level(DimensionId::overworld).entities.front();
+    cow.tick_count = 400;
+    cow.animal().player_credit = 62;
+    require(cow.set_animal_attacker({{4, 8}, 362, 362, 0, true, true, false, true}), "a 769 melee source");
+    require(anvil::export_world(state, bundle, input, output).has_value(), "save an active cow");
+    const auto root = saved(input);
+    const auto& tag = root.find("Entities")->items().at(0);
+    require(tag.find("HurtByTimestamp") && *tag.find("HurtByTimestamp") == Tag::int_(362) &&
+            !tag.find("last_hurt_by_player") && !tag.find("last_hurt_by_player_memory_time") &&
+            !tag.find("last_hurt_by_mob") && !tag.find("ticks_since_last_hurt_by_mob"),
+            "a 769 file has neither UUID nor a remaining credit field");
+    auto result = anvil::import_world(input, bundle, {.entity_namespace = realm});
+    require(result.has_value(), "reload the cow");
+    const auto& restored = result->state.overworld().entities.front();
+    require(!restored.animal().player_credit &&
+            restored.animal_attacker() == circuit::gameplay::AnimalAttacker{.mob_stamp = 362},
+            "the interrupted award cannot be claimed after a cold import");
 }
 
 } // namespace

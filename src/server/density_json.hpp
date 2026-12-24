@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/auth/json.hpp>
+#include <circuit/gameplay/biome_weather.hpp>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -60,17 +61,33 @@ inline int integer(const Json& parent, std::string_view name, int lo, int hi) {
     return static_cast<int>(value);
 }
 
-inline void check_dry_plains(const Json& biome) {
-    if (biome.kind() != Kind::object || biome.members().size() != 8) unsupported("plains definition");
-    flag(biome, "has_precipitation", false);
-    number(biome, "temperature", 0.2, 1.);
+inline gameplay::BiomeWeather read_climate(const Json& biome, bool spatial = false) {
+    if (biome.kind() != Kind::object) unsupported("biome definition");
+    const bool has_modifier = biome.find("temperature_modifier");
+    const bool probability = spatial && biome.find("creature_spawn_probability");
+    if (biome.members().size() != 8u + has_modifier + probability) unsupported("climate fields");
+    const auto& wet = field(biome, "has_precipitation");
+    if (wet.kind() != Kind::boolean) unsupported("precipitation");
+    const auto& modifier = has_modifier ? text(biome, "temperature_modifier") : std::string("none");
+    if (modifier != "none" && modifier != "frozen") unsupported("temperature modifier");
+    const auto temperature = number(biome, "temperature", -2., 2.);
     number(biome, "downfall", 0., 1.);
-    const auto& effects = object(biome, "effects", 4);
+    const auto& effects = spatial ? field(biome, "effects") : object(biome, "effects", 4);
     for (auto color : {"fog_color", "sky_color", "water_color", "water_fog_color"})
         integer(effects, color, 0, 0xffffff);
+    if (!spatial) {
+        object(biome, "spawners", 0);
+        object(biome, "spawn_costs", 0);
+    }
+    return {static_cast<float>(temperature), wet.as_bool(), modifier == "frozen"};
+}
+
+inline float check_dry_plains(const Json& biome) {
     array(biome, "carvers", 0);
-    object(biome, "spawners", 0);
-    object(biome, "spawn_costs", 0);
+    const auto climate = read_climate(biome);
+    if (biome.members().size() != 8 || climate.precipitation || climate.temperature < -.5f)
+        unsupported("dry plains definition");
+    return climate.temperature;
 }
 
 } // namespace circuit::server::density_json

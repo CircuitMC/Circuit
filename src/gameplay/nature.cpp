@@ -22,6 +22,12 @@ struct Fluid {
 };
 constexpr Fluid water{false, 1, 4, 5, "waterSourceConversion"};
 constexpr Fluid lava{true, 2, 2, 30, "lavaSourceConversion"};
+constexpr Fluid hot_lava{true, 1, 4, 10, "lavaSourceConversion"};
+
+const Fluid& lava_in(RuleContext& ctx) {
+    return ctx.bundle().rules->id == contracts::portal_rules &&
+           ctx.dimension() == contracts::DimensionId::the_nether ? hot_lava : lava;
+}
 constexpr std::array<Direction, 4> plane{Direction::north, Direction::east, Direction::south, Direction::west};
 
 // Lava is a registry block: its states by level (0 source, 1-7 flowing, 8-15
@@ -305,7 +311,7 @@ void tick_bubble_column(RuleContext& ctx, BlockPos pos, BlockState s) {
 }
 
 void tick_water(RuleContext& ctx, BlockPos pos, BlockState s) { tick_fluid(ctx, water, pos, s); }
-void tick_lava(RuleContext& ctx, BlockPos pos, BlockState s) { tick_fluid(ctx, lava, pos, s); }
+void tick_lava(RuleContext& ctx, BlockPos pos, BlockState s) { tick_fluid(ctx, lava_in(ctx), pos, s); }
 
 // Lava touching water above or beside it hardens, a source into obsidian and
 // flowing lava into cobblestone; lava on soul soil beside blue ice becomes
@@ -324,7 +330,7 @@ void lava_changed(RuleContext& ctx, BlockPos pos, BlockState s) {
             return;
         }
     }
-    schedule(ctx, TickList::fluid, pos, BlockType::other, lava.delay, 0);
+    schedule(ctx, TickList::fluid, pos, BlockType::other, lava_in(ctx).delay, 0);
 }
 
 } // namespace circuit::gameplay::detail

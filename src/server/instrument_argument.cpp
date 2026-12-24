@@ -11,7 +11,7 @@ using protocol::nbt::TagType;
 namespace items = gameplay::items;
 
 bool accepts(std::string_view key) {
-    return key == "instrument" || key == "use_cooldown";
+    return key == "instrument" || key == "use_cooldown" || key == "jukebox_playable";
 }
 
 namespace {
@@ -28,6 +28,9 @@ bool matches_cooldown(std::uint16_t item, std::span<const std::byte> bytes) {
 }
 
 bool has_default(std::uint16_t item, std::string_view key, std::int32_t protocol) {
+    if (key == "jukebox_playable")
+        return item >= items::music_disc_11 && item <= items::music_disc_ward &&
+               (protocol == 772 || (item != items::music_disc_lava_chicken && item != items::music_disc_tears));
     return (key == "instrument" && item == items::goat_horn && protocol == 772) ||
            (key == "use_cooldown" && cooldown_seconds(item) > 0);
 }
@@ -36,6 +39,7 @@ bool has_default(std::uint16_t item, std::string_view key, std::int32_t protocol
 // Keep the save decoder strict so importing a misshapen field cannot
 // silently change its tag type on the next write.
 std::optional<Tag> normalize(std::string_view key, const Tag& raw) {
+    if (key == "jukebox_playable") return raw;
     if (key == "instrument" && raw.type() == TagType::string) return raw;
     if (raw.type() != TagType::compound) return {};
     auto value = raw;

@@ -14,7 +14,7 @@ CIRCUIT_TEST("adventure has its own replay tag and preserves old rejected player
     static_assert(!circuit::valid_player_mode(2, false) && circuit::valid_player_mode(2, true));
     static_assert(!circuit::valid_player_mode(4, true));
     TickInput tick{14, {{9, PlayerMode{{4, 3}, 2}}}};
-    auto& body = std::get<PlayerMode>(tick.commands.front().body);
+    auto& body = circuit::contracts::get<PlayerMode>(tick.commands.front().body);
     auto bytes = encode_tick_input(tick);
     require(bytes.at(20) == std::byte{50} && decode_tick_input(bytes) == tick, "untouched legacy payload");
     require(supports_extensions(tick.commands, player_rules), "v14 accepts a stream containing this rejected input");

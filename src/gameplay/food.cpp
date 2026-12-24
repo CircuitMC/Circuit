@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The items players eat and drink (client/eat).
 #include "food.hpp"
+#include "splash.hpp"
+#include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/context.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -99,10 +101,49 @@ const Consumable* of(std::uint16_t item) {
     return it == map.end() ? nullptr : it->second;
 }
 
+bool modified(const contracts::ItemStack& stack) {
+    const auto& patch = stack.components;
+    if (modified(patch)) return true;
+    if (patch.empty() || (patch.protocol() != 769 && patch.protocol() != 772)) return false;
+    const auto* base = of(stack.item);
+    if (!base) return false;
+    // Keep a plain potion, stew or ominous bottle on the existing
+    // component path. An effect on a different food needs the new one.
+    const bool modern = patch.protocol() == 772;
+    const auto potion = modern ? 42 : 41;
+    const auto stew = modern ? 44 : 42;
+    const auto omen = modern ? 54 : 51;
+    for (const auto& field : patch.added()) {
+        if ((field.type == potion && base->special != Special::potion) ||
+            (field.type == stew && base->special != Special::stew) ||
+            (field.type == omen && base->special != Special::ominous) ||
+            (modern && field.type == 43)) return true;
+    }
+    for (const auto type : patch.removed()) {
+        if ((type == potion && base->special == Special::potion) ||
+            (type == stew && base->special == Special::stew) ||
+            (type == omen && base->special == Special::ominous)) return true;
+    }
+    return false;
+}
+
 std::optional<std::uint16_t> remainder(std::uint16_t item) {
     const auto* c = of(item);
     if (!c || c->remainder.empty()) return std::nullopt;
     return items::by_name("minecraft:" + std::string(c->remainder));
+}
+
+void instant(RuleContext& ctx, PlayerInventory& inventory, std::uint8_t id, std::int32_t amplifier) {
+    auto& avatar = *inventory.avatar;
+    if (id == 22) {
+        const auto points = std::min(amplifier + 1, 20);
+        avatar.food = std::min(20, avatar.food + points);
+        avatar.saturation = std::min(static_cast<float>(avatar.food), avatar.saturation + 2.f * points);
+    } else {
+        const auto amount = detail::splash_amount(id, amplifier, 1.0);
+        if (id == 5) living::heal(avatar.living, amount);
+        else if (id == 6) (void)player::hurt(ctx, inventory, avatar, Harm::magic, amount);
+    }
 }
 
 void apply(RuleContext& ctx, PlayerAvatar& p, const Use& meal) {
@@ -116,23 +157,37 @@ void apply(RuleContext& ctx, PlayerAvatar& p, const Use& meal) {
         p.food += std::min(meal.nutrition, 20 - p.food);
         p.saturation = std::min(p.saturation + meal.saturation, static_cast<float>(p.food));
     }
-    for (const auto& action : meal.actions) {
-        if (const auto* group = std::get_if<ApplyEffects>(&action)) {
-            if (group->probability < 1 && ctx.random_float() >= group->probability) continue;
-            for (const auto& [id, level] : group->effects) living::give(p.living, id, level);
-        } else if (const auto* group = std::get_if<RemoveEffects>(&action)) {
-            for (auto id : group->effects) living::clear(p.living, id);
-        } else if (std::holds_alternative<ClearEffects>(action)) {
-            living::clear(p.living);
-        }
-    }
+    for (const auto& action : meal.actions) apply_action(ctx, p, action);
     living::finish_tick(p.living);
+}
+
+bool apply_action(RuleContext& ctx, PlayerAvatar& p, const Action& action) {
+    if (const auto* group = std::get_if<ApplyEffects>(&action)) {
+        if (group->probability < 1 && ctx.random_float() >= group->probability) return false;
+        for (const auto& [id, level] : group->effects) living::give(p.living, id, level);
+    } else if (const auto* group = std::get_if<RemoveEffects>(&action)) {
+        for (auto id : group->effects) living::clear(p.living, id);
+    } else if (std::holds_alternative<ClearEffects>(action)) {
+        living::clear(p.living);
+    }
+    return true;
 }
 
 bool use_sound(std::int32_t ticks, std::int32_t left) noexcept {
     if (left == 0) return true;
     const auto before = left + 1;
     return left > 0 && before % 4 == 0 && ticks - before > ticks / 5;
+}
+
+std::vector<Action> totem() {
+    ApplyEffects granted;
+    granted.effects.emplace_back(effects::id("regeneration").value(), effects::Level{1, 900});
+    granted.effects.emplace_back(effects::id("absorption").value(), effects::Level{1, 100});
+    granted.effects.emplace_back(effects::id("fire_resistance").value(), effects::Level{0, 800});
+    std::vector<Action> result;
+    result.emplace_back(ClearEffects{});
+    result.emplace_back(std::move(granted));
+    return result;
 }
 
 } // namespace circuit::gameplay::food

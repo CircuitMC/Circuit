@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include "../../src/view/command_help.hpp"
 #include <circuit/contracts/replay.hpp>
 #include <cmath>
 
@@ -19,6 +20,30 @@ void confirm_teleport(Host& h, int number) {
     h.confirm(number);
     h.tick();
     require(!h.sessions.find(h.id)->awaiting_position, "confirm current teleport");
+}
+
+CIRCUIT_TEST("an execute teleport preserves relative packet axes and confirms the last authoritative landing") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        const auto menu = view::operator_menu(bundle, 2, true, false, {.spawnpoint = true});
+        Host h(game, portal_rules, nullptr, 1, true, {}, false, 2, false, runtime::server_engine_factory(),
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, menu.help);
+        h.join();
+        h.tick();
+        h.selected({});
+        h.command("execute positioned 1.5 0 1.5 run tp @s ~1 ~ ~2");
+        h.tick();
+        const auto packets = h.selected({h.packet("player_position")});
+        require(packets.size() == 1 && h.sessions.find(h.id)->awaiting_position, "single confirmation transaction");
+        protocol::Reader in(packets.front());
+        require(in.varint() == h.packet("player_position") && in.varint() == 2 &&
+                in.f64() == 2 && in.f64() == 0 && in.f64() == 3 &&
+                in.f64() == 0 && in.f64() == 0 && in.f64() == 0 &&
+                in.f32() == 0 && in.f32() == 0 && in.i32() == 255 && !in.remaining(), "packet deltas from player");
+        confirm_teleport(h, 2);
+        require(h.sessions.find(h.id)->position == Vec3{2.5, 0, 3.5} &&
+                h.engine->player(player)->avatar->position == Vec3{2.5, 0, 3.5}, "camera and avatar agree");
+    }
 }
 
 CIRCUIT_TEST("teleports resolve world and local offsets and preserve normalized replay inputs") {

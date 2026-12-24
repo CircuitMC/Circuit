@@ -1,16 +1,35 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include <circuit/gameplay/fireball_direction.hpp>
+#include "bulb_event.hpp"
+#include <circuit/contracts/conduit_event.hpp>
+#include <circuit/contracts/trial_event.hpp>
+#include <circuit/gameplay/trial_cell.hpp>
+#include "cart_sound.hpp"
+#include "../server/cart_data.hpp"
+#include <circuit/contracts/enderman.hpp>
+#include <circuit/contracts/sign_event.hpp>
 #include "hatching.hpp"
 #include "throwable.hpp"
 #include "spawner.hpp"
 #include "../server/server_data.hpp"
-#include "command_feedback.hpp"
+#include "village_label.hpp"
 #include "ignition.hpp"
+#include <circuit/gameplay/ground_mob.hpp>
+#include <circuit/gameplay/block_registry.hpp>
 #include "avatar.hpp"
 #include <circuit/contracts/animal_health.hpp>
+#include <circuit/contracts/bundle_use.hpp>
 #include <circuit/contracts/cauldron_contact.hpp>
+#include <circuit/contracts/creeper_event.hpp>
+#include <circuit/contracts/decorated_pot.hpp>
+#include <circuit/gameplay/rules.hpp>
 #include <circuit/contracts/splash_extinguish.hpp>
 #include <circuit/contracts/container_use.hpp>
+#include <circuit/contracts/dispenser_action.hpp>
+#include <circuit/contracts/fishing.hpp>
+#include <circuit/contracts/trident_launch.hpp>
+#include <circuit/contracts/vessel_use.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/contracts/equippable.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
@@ -21,7 +40,9 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <map>
 #include <numbers>
+#include <tuple>
 #include <stdexcept>
 #include <utility>
 
@@ -31,6 +52,64 @@ using gameplay::Entity;
 using gameplay::EntityKind;
 using net::ConnId;
 namespace {
+// Validate every material before broadcasting the first break cue.
+std::array<int, 9> assembly_data(const server::BlockPalette& palette, std::span<const TraceRecord> group) {
+    if (!golem_assembly(group)) throw std::logic_error("invalid structure assembly");
+    const auto kind = group.back().kind;
+    const bool snow = kind == TraceKind::snow_golem_built, skull = kind == TraceKind::wither_built;
+    std::array<int, 9> states{};
+    for (std::size_t i = 0; i < group.size() - 4; ++i) {
+        const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(group[i].b));
+        if (!state) throw std::logic_error("unknown assembly material");
+        if (!snow && i / 3 != 1 && (i % 3 == 2 || (!skull && i % 3 == 0))) {
+            if (!state->is_air()) throw std::logic_error("occupied assembly corner");
+            continue;
+        }
+        if (!state->is(gameplay::BlockType::other)) throw std::logic_error("invalid assembly block");
+        const auto block = gameplay::registry::block_of(state->registry_state());
+        const auto name = block ? gameplay::registry::game_name(*block) : std::string_view{};
+        const bool head = i % 3 == 0;
+        const bool valid = skull ?
+            (head ? name == "wither_skeleton_skull" || name == "wither_skeleton_wall_skull" :
+                    name == "soul_sand" || name == "soul_soil") :
+            (head ? name == "carved_pumpkin" || name == "jack_o_lantern" :
+                    name == (snow ? "snow_block" : "iron_block"));
+        if (!valid) throw std::logic_error("wrong assembly material");
+        states[i] = ignition::destroyed(palette, group[i].b);
+    }
+    return states;
+}
+
+EntityView::Conversion conversion_frame(std::span<const TraceRecord> group) {
+    using enum TraceKind;
+    if (group.size() != 5) throw std::logic_error("incomplete undead conversion");
+    const auto& e = group.back();
+    const bool frozen = e.kind == skeleton_conversion;
+    const bool piglin = e.kind == piglin_conversion;
+    const bool dry = e.kind == husk_conversion;
+    const auto replacement = piglin ? EntityKind::zombified_piglin : frozen ? EntityKind::stray :
+                             dry ? EntityKind::zombie : EntityKind::drowned;
+    // A lightning bolt transforms another creature during the bolt's own turn.
+    const bool linked = piglin ? e.key.root && e.key.root != e.a && e.key.root < e.b : e.key.root == e.a;
+    if ((!piglin && !frozen && !dry && e.kind != drowned_conversion) || e.key.phase != Phase::entities || !linked ||
+        !e.a || e.b <= e.a || e.c > 1 ||
+        group[3].kind != entity_removed || group[3].a != e.a || group[3].c ||
+        group[3].b != std::to_underlying(gameplay::RemovalReason::despawned) ||
+        group[0].kind != entity_spawned || group[0].a != e.b ||
+        group[0].c != std::to_underlying(replacement) ||
+        group[1].kind != entity_spawn_position || group[2].kind != entity_spawn_velocity)
+        throw std::logic_error("inconsistent undead conversion");
+    auto prior = e.key;
+    for (std::size_t j = 1; j <= 4; ++j) {
+        const auto& step = group[4 - j];
+        if (!prior.seq) throw std::logic_error("missing conversion step");
+        --prior.seq;
+        if (step.key != prior || step.dimension != e.dimension || step.pos != e.pos)
+            throw std::logic_error("unlinked undead conversion");
+    }
+    return {e.c != 0};
+}
+
 Vec3 unpack(const TraceRecord& e) { return {bits_double(e.a), bits_double(e.b), bits_double(e.c)}; }
 protocol::WirePosition wire_pos(BlockPos pos) { return {pos.x, pos.y, pos.z}; }
 
@@ -64,7 +143,19 @@ std::optional<Entity> appearance(const runtime::Engine& engine, const TraceRecor
     case EntityKind::primed_tnt: entity.tnt().fuse = static_cast<std::int32_t>(value); break;
     case EntityKind::experience_orb: entity.orb().experience = static_cast<std::int32_t>(value); break;
     case EntityKind::falling_block: entity.falling().carried = gameplay::BlockState::decode(static_cast<std::uint32_t>(value)).value(); break;
-    case EntityKind::boat: entity.boat().variant = static_cast<std::uint8_t>(value); break;
+    case EntityKind::boat: {
+        if (value >= boat_types.size() * 2) throw std::logic_error("invalid hull variant");
+        auto& hull = entity.boat();
+        hull.variant = static_cast<std::uint8_t>(value % boat_types.size());
+        const bool chest = value >= boat_types.size();
+        if (hull.chest() != chest) {
+            gameplay::CartData cargo;
+            cargo.type = chest ? gameplay::CartType::chest : gameplay::CartType::passenger;
+            cargo.slots.resize(gameplay::CartData::capacity(cargo.type));
+            hull.load = gameplay::CartRecord(std::move(cargo));
+        }
+        break;
+    }
     default: break;
     }
     return entity;
@@ -86,7 +177,11 @@ std::vector<EntityId> EntityView::visible(ConnId id) const {
 }
 
 void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outbox& out, bool born,
-                          std::vector<BirthUpdate>* family, const Entity* reward, const Shooter& shooter, float first_head) {
+                          std::vector<BirthUpdate>* family, const Entity* reward, const Shooter& shooter,
+                          std::optional<float> offspring_head, std::optional<Conversion> conversion) {
+    if (conversion && (!born || (entity.kind != EntityKind::drowned && entity.kind != EntityKind::stray &&
+                                 entity.kind != EntityKind::zombified_piglin) || reward || offspring_head || entity.tick_count))
+        throw std::logic_error("invalid undead appearance");
     for (auto id : chunks_.watchers({dimension, chunk_of(block_of(entity.position))})) {
         auto& observer = observers_.at(slot(id));
         if (!in_range(observer.camera, entity)) continue;
@@ -100,8 +195,38 @@ void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outb
             if (fresh) subscribers_[{dimension, reward->id}].insert(id);
             display(observer, orb->second, *reward, out, true, nullptr, family);
         }
-        display(observer, it->second, entity, out, born, nullptr, family, false, shooter, first_head);
+        if (conversion) {
+            display_living(observer, it->second, entity, out, born, family, conversion);
+            continue;
+        }
+        display(observer, it->second, entity, out, born, nullptr, family, false, shooter, offspring_head);
     }
+}
+
+void EntityView::begin_crystal(const TraceRecord& source) {
+    if (crystal_ || source.kind != TraceKind::crystal_detonation || !source.a || source.a == UINT64_MAX ||
+        !within_border(source.pos))
+        throw std::logic_error("invalid End crystal retirement");
+    const Target target{source.dimension, {source.a}};
+    auto& blast = crystal_.emplace(CrystalBlast{source});
+    const auto found = subscribers_.find(target);
+    if (found == subscribers_.end()) return;
+    for (auto id : found->second)
+        if (auto n = network_id(id, target)) blast.viewers.emplace(id, *n);
+}
+
+bool EntityView::crystal_source(const TraceRecord& source) const {
+    if (!crystal_ || source.kind != TraceKind::crystal_blast_source) return false;
+    const auto& origin = crystal_->origin;
+    return origin.a == source.a && origin.b == source.b && origin.c == source.c && origin.pos == source.pos &&
+           origin.dimension == source.dimension && origin.key.phase == source.key.phase &&
+           origin.key.root == source.key.root && origin.key.seq < source.key.seq;
+}
+
+int EntityView::crystal_number(ConnId id) const {
+    if (!crystal_) return -1;
+    const auto found = crystal_->viewers.find(id);
+    return found != crystal_->viewers.end() ? found->second : -1;
 }
 
 std::optional<EntityView::Removal> EntityView::retire(Target target, net::Outbox& out, std::optional<ConnId> deferred) {
@@ -128,6 +253,17 @@ std::optional<EntityView::Removal> EntityView::retire(Target target, net::Outbox
     return later;
 }
 
+void EntityView::cart_primed(Target target, net::Outbox& out, std::size_t& staged) const {
+    const auto audience = subscribers_.find(target);
+    if (audience == subscribers_.end()) return;
+    for (auto viewer : audience->second) {
+        const auto id = network_id(viewer, target);
+        if (!id) continue;
+        out.send(viewer, wire_.entity_event(*id, 10));
+        if (++staged == 4096) { out.flush(); staged = 0; }
+    }
+}
+
 void EntityView::animal_event(Target target, net::Outbox& out, std::size_t& staged, std::int8_t status,
                               std::optional<std::int32_t> damage_type) const {
     const auto audience = subscribers_.find(target);
@@ -152,6 +288,178 @@ void EntityView::animal_event(Target target, net::Outbox& out, std::size_t& stag
         if (damage) send(damage);
         if (effect) send(effect);
     }
+}
+
+void EntityView::ignite_creeper(Target target, net::Outbox& out, std::size_t& staged) {
+    const auto audience = subscribers_.find(target);
+    if (audience == subscribers_.end()) return;
+    for (auto id : audience->second) {
+        auto& c = observers_.at(slot(id)).candidates.at(target.second);
+        if (!c.visible || !c.walk || !c.walk->creeper || c.walk->ignited) continue;
+        c.walk->ignited = true;
+        server::Wire::PlayerData data{};
+        data.ignited = true;
+        out.send(id, wire_.player_data(c.number, data));
+        if (++staged == 4096) {
+            out.flush();
+            staged = 0;
+        }
+    }
+}
+
+void Sessions::play_scaffold(const TraceRecord& e, net::Outbox& out) {
+    if (!gameplay::in_world(bundle_.shape(e.dimension), e.pos))
+        throw std::logic_error("invalid scaffold location");
+    const auto bytes = wire_.scaffold_sound(e, static_cast<std::int64_t>(sound_seed_++));
+    const auto p = e.pos;
+    auto audience = nearby({p.x + .5, p.y + .5, p.z + .5}, 16, e.dimension);
+    if (const auto actor = online_.find({e.b, e.c}); actor != online_.end()) std::erase(audience, actor->second);
+    if (!audience.empty()) out.send(audience, out.share(bytes));
+}
+
+void Sessions::play_sign(const TraceRecord& e, net::Outbox& out) {
+    const auto actor = online_.find({e.b, e.c});
+    const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(e.a));
+    if (!state || !gameplay::is_sign(*state) || e.key.phase != Phase::commands || (!e.b && !e.c) ||
+        !gameplay::in_world(bundle_.shape(e.dimension), e.pos)) throw std::logic_error("invalid sign cue");
+    if (e.kind == TraceKind::sign_open) {
+        if ((e.a >> 32) > 1) throw std::logic_error("invalid sign face");
+        if (actor == online_.end() || players_.at(actor->second).dimension != e.dimension) return;
+        const auto at = wire_pos(e.pos);
+        out.send(actor->second, wire_.block_update(at, palette().wire(*state)));
+        out.send(actor->second, wire_.open_sign_editor(at, e.a >> 32));
+        return;
+    }
+    const auto op = static_cast<sign_event::Action>(e.a >> 32);
+    const auto bytes = wire_.sign_action(e, static_cast<std::int64_t>(sound_seed_++));
+    const auto p = e.pos;
+    auto audience = nearby({p.x + .5, p.y + .5, p.z + .5}, op == sign_event::Action::wax ? 64 : 16, e.dimension);
+    if (op == sign_event::Action::place && actor != online_.end()) std::erase(audience, actor->second);
+    if (!audience.empty()) out.send(audience, out.share(bytes));
+}
+
+void Sessions::play_catalyst(const TraceRecord& e, net::Outbox& out) {
+    if (!gameplay::in_world(bundle_.shape(e.dimension), e.pos))
+        throw std::logic_error("invalid sculk location");
+    const auto position = e.pos;
+    const Vec3 center{position.x + .5, position.y + .5, position.z + .5};
+    const bool charge = e.kind == TraceKind::sculk_charge;
+    const auto effect = wire_.catalyst_effect(e, charge ? 0 : static_cast<std::int64_t>(sound_seed_++));
+    const bool bloom = e.kind == TraceKind::catalyst_bloom;
+    if (bloom) {
+        const auto peers = nearby({center.x, position.y + 1.15, center.z}, 32, e.dimension);
+        if (!peers.empty()) out.send(peers, out.share(wire_.sculk_souls(position)));
+    }
+    const auto audience = nearby(center, charge ? 64 : bloom ? 32 : 16, e.dimension);
+    if (!audience.empty()) out.send(audience, out.share(effect));
+}
+
+void Sessions::play_campfire(const TraceRecord& e, net::Outbox& out) {
+    if (!gameplay::in_world(bundle_.shape(e.dimension), e.pos))
+        throw std::logic_error("invalid campfire location");
+    const auto bytes = wire_.campfire_sound(e, static_cast<std::int64_t>(sound_seed_++));
+    const auto p = e.pos;
+    auto audience = nearby({p.x + .5, p.y + .5, p.z + .5}, 16, e.dimension);
+    if (e.a)
+        if (const auto actor = online_.find({e.b, e.c}); actor != online_.end()) std::erase(audience, actor->second);
+    if (!audience.empty()) out.send(audience, out.share(bytes));
+}
+
+void Sessions::play_trial(const TraceRecord& e, net::Outbox& out) {
+    if (!gameplay::in_world(bundle_.shape(e.dimension), e.pos))
+        throw std::logic_error("invalid trial position");
+    const auto bytes = wire_.trial_sound(e, static_cast<std::int64_t>(sound_seed_++));
+    const auto audience = nearby({e.pos.x + .5, e.pos.y + .5, e.pos.z + .5}, 16, e.dimension);
+    if (!audience.empty()) out.send(audience, out.share(bytes));
+}
+
+void Sessions::play_dried_ghast(const TraceRecord& e, net::Outbox& out) {
+    if (bundle_.protocol != 772 || !gameplay::in_world(bundle_.shape(e.dimension), e.pos) ||
+        !e.a || e.a > 5 || (e.a < 4 && (e.b || e.c))) throw std::logic_error("invalid dried ghast sound");
+    const Vec3 at{e.pos.x + .5, e.pos.y + .5, e.pos.z + .5};
+    const auto audience = nearby(at, 16, e.dimension);
+    if (audience.empty()) return;
+    protocol::Writer sound;
+    sound.varint(e.a == 4 ? 457 : e.a == 5 ? 458 : 459);
+    out.send(audience, out.share(wire_.consume_sound(sound.bytes(), at, 1.f, 1.f,
+        static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::block)));
+}
+
+void Sessions::play_conduit(const TraceRecord& e, net::Outbox& out) {
+    if (!gameplay::in_world(bundle_.shape(e.dimension), e.pos))
+        throw std::logic_error("invalid conduit position");
+    const auto bytes = wire_.conduit_sound(e, static_cast<std::int64_t>(sound_seed_++));
+    const bool placement = e.kind == TraceKind::conduit_place;
+    const auto at = placement ? Vec3{e.pos.x + .5, e.pos.y + .5, e.pos.z + .5} : contact_position::origin(e);
+    auto audience = nearby(at, 16, e.dimension);
+    if (placement)
+        if (const auto actor = online_.find({e.b, e.c}); actor != online_.end()) std::erase(audience, actor->second);
+    if (!audience.empty()) out.send(audience, out.share(bytes));
+}
+
+void Sessions::play_bulb(const TraceRecord& e, net::Outbox& out) {
+    const auto p = e.pos;
+    if (!gameplay::in_world(bundle_.shape(e.dimension), p))
+        throw std::logic_error("invalid copper bulb position");
+    const auto bytes = wire_.bulb_sound(e, static_cast<std::int64_t>(sound_seed_++));
+    auto audience = nearby({p.x + .5, p.y + .5, p.z + .5}, 16, e.dimension);
+    if (e.a == 2)
+        if (const auto actor = online_.find({e.b, e.c}); actor != online_.end()) std::erase(audience, actor->second);
+    if (!audience.empty()) out.send(audience, out.share(bytes));
+}
+
+void Sessions::play_bell(const TraceRecord& e, net::Outbox& out) {
+    if (!gameplay::in_world(bundle_.shape(e.dimension), e.pos))
+        throw std::logic_error("invalid bell location");
+    const auto bytes = wire_.bell_sound(e, static_cast<std::int64_t>(sound_seed_++));
+    const auto p = e.pos;
+    auto audience = nearby({p.x + .5, p.y + .5, p.z + .5}, e.a ? 16 : 32, e.dimension);
+    if (e.a)
+        if (const auto actor = online_.find({e.b, e.c}); actor != online_.end()) std::erase(audience, actor->second);
+    if (!audience.empty()) out.send(audience, out.share(bytes));
+}
+
+void Sessions::play_sponge(const TraceRecord& e, net::Outbox& out) {
+    if (!gameplay::in_world(bundle_.shape(e.dimension), e.pos))
+        throw std::logic_error("invalid sponge event location");
+    const auto bytes = wire_.sponge_sound(e, static_cast<std::int64_t>(sound_seed_++));
+    const auto p = e.pos;
+    auto audience = nearby({p.x + .5, p.y + .5, p.z + .5}, 16, e.dimension);
+    if (e.a >= 2)
+        if (const auto actor = online_.find({e.b, e.c}); actor != online_.end()) std::erase(audience, actor->second);
+    if (!audience.empty()) out.send(audience, out.share(bytes));
+}
+
+void Sessions::creeper_ignition(const IgniteNotice& notice, net::Outbox& out, std::size_t& staged) {
+    using ActionKind = creeper_event::Action;
+    using Sound = server::Wire::CreeperSound;
+    const auto& event = notice.fuse;
+    const auto action = creeper_event::action(event);
+    const bool manual = action == ActionKind::flint || action == ActionKind::charge;
+    if (action == ActionKind{} || manual != (notice.player != PlayerKey{}))
+        throw std::logic_error("invalid creeper ignition");
+    const auto at = creeper_event::origin(event);
+    const auto actor = online_.find({notice.player.hi, notice.player.lo});
+    if (const auto pitch = creeper_event::pitch(event); pitch > 0) {
+        auto audience = nearby(at, 16, event.dimension);
+        if (manual && actor != online_.end()) std::erase(audience, actor->second);
+        if (!audience.empty()) {
+            const auto cue = !manual ? Sound::prime : action == ActionKind::flint ? Sound::flint : Sound::charge;
+            out.send(audience, out.share(wire_.creeper_sound(cue, static_cast<int>(at.x * 8),
+                static_cast<int>(at.y * 8), static_cast<int>(at.z * 8), pitch, static_cast<std::int64_t>(sound_seed_++))));
+        }
+    }
+    if (!manual) return;
+    if ((event.b & creeper_event::broken) && actor != online_.end() && players_.at(actor->second).dimension == event.dimension) {
+        const auto id = actor->second;
+        const auto frame = out.share(wire_.entity_event(players_.at(id).number, event.b & creeper_event::offhand ? 48 : 47));
+        out.send(id, frame);
+        if (const auto watchers = followers_.find(id); watchers != followers_.end())
+            for (auto viewer : watchers->second) out.send(viewer, frame);
+    }
+    const EntityView::Target target{event.dimension, {event.a}};
+    if (prefix_) prefix_->snapshot.ignited.insert(target);
+    view_.ignite_creeper(target, out, staged);
 }
 
 void EntityView::dye_sound(Target target, std::optional<ConnId> dyer, std::int64_t seed,
@@ -245,22 +553,198 @@ void Sessions::restore(const gameplay::WorldDump& state) {
     weather_ = state.weather;
 }
 
+void Sessions::direct_effect(const Player& p, const TraceRecord& e, net::Outbox& out) {
+    using enum TraceKind;
+    auto& view = AvatarView::of(clients_.at(p.id).avatar);
+    const splash_effect::level effect{e.c};
+    view.other_hit = true;
+    // Instant health and saturation only change the vitals sent
+    // after projectile removal. Neither occupies an effect slot.
+    if (effect.id() == 5 || effect.id() == 22) return;
+    if (e.kind == pufferfish_poison) {
+        if (!(e.c & contracts::pufferfish_poison::silent)) out.send(p.id, wire_.game_event(9, 0));
+        if (e.c & contracts::pufferfish_poison::unchanged) return;
+    }
+    view.splash_shown.set(effect.id());
+    const auto bits = static_cast<std::uint8_t>((effect.ambient() ? 1 : 0) | (effect.particles() ? 2 : 0) |
+                                                (effect.icon() ? 4 : 0) | (effect.added() ? 8 : 0));
+    out.send(p.id, wire_.update_mob_effect(p.number, effect.id(), effect.amplifier(), effect.duration(), bits));
+    if (e.kind == undead_affliction && !effect.duration())
+        out.send(p.id, wire_.remove_mob_effect(p.number, effect.id()));
+}
+
+void Sessions::hand_window(net::ConnId owner, Client& client, net::Outbox& out) {
+    client.refresh_hands = true;
+    std::vector<server::WireStack> slots;
+    slots.reserve(player_slots);
+    for (const auto& item : client.items) slots.push_back(stack(item));
+    client.state = (client.state + 1) & 32767;
+    send_contents(owner, client, 0, client.state, std::move(slots), stack(client.cursor), out);
+}
+
+void Sessions::mount_event(const TraceRecord& e, const runtime::Engine& engine,
+                           net::Outbox& out, std::size_t& staged) {
+    using enum TraceKind;
+    if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) return;
+    // Knots and eggs that are blocks have a cell instead of an entity.
+    const bool block = (e.kind >= lead_tie && e.kind <= knot_break) || e.kind == frog_hatch ||
+                       e.kind == turtle_crack || e.kind == turtle_hatch || e.kind == sniffer_crack || e.kind == sniffer_hatch;
+    if (!e.a && !block)
+        throw std::logic_error("missing mount identity");
+    if (e.kind == mount_open) {
+        if (auto it = online_.find({e.b, e.c}); it != online_.end()) {
+            const auto* viewer = find(it->second);
+            if (viewer && viewer->dimension == e.dimension) open_cart(*viewer, {e.a}, engine, out);
+        }
+        return;
+    }
+    if (e.kind >= frog_lay && e.kind <= turtle_shed) {
+        const bool scheduled = e.kind == frog_hatch || e.kind == sniffer_crack || e.kind == sniffer_hatch;
+        const bool beach = e.kind == turtle_hatch || e.kind == turtle_crack;
+        const auto phase = scheduled ? Phase::block_ticks : beach ? Phase::random_ticks : Phase::entities;
+        if (e.b || e.c || e.key.phase != phase) throw std::logic_error("invalid nesting cue");
+        if (e.kind == turtle_shed) return;
+        int id{};
+        if (e.kind == frog_lay) id = (bundle_.protocol == 769 ? 588 : 601);
+        if (e.kind == frog_hatch) id = (bundle_.protocol == 769 ? 581 : 594);
+        if (e.kind == turtle_lay) id = (bundle_.protocol == 769 ? 1464 : 1505);
+        if (e.kind == turtle_crack) id = (bundle_.protocol == 769 ? 1460 : 1501);
+        if (e.kind == turtle_hatch) id = (bundle_.protocol == 769 ? 1461 : 1502);
+        if (e.kind == sniffer_lay) id = (bundle_.protocol == 769 ? 1370 : 1411);
+        if (e.kind == sniffer_crack) id = (bundle_.protocol == 769 ? 1371 : 1412);
+        if (e.kind == sniffer_hatch) id = (bundle_.protocol == 769 ? 1372 : 1413);
+        if (e.kind == tadpole_grow) id = (bundle_.protocol == 769 ? 1420 : 1461);
+        if (e.kind == armadillo_shed) id = (bundle_.protocol == 769 ? 63 : 63);
+        if (!id) throw std::logic_error("missing nesting sound");
+        const Vec3 at{e.pos.x + .5, double(e.pos.y), e.pos.z + .5};
+        protocol::Writer holder;
+        holder.varint(id);
+        const auto listeners = nearby(at, 16, e.dimension);
+        if (!listeners.empty()) out.send(listeners, out.share(wire_.consume_sound(holder.bytes(), at, 1.f, 1.f,
+             static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::neutral)));
+        return;
+    }
+    if (e.kind >= wild_eat && e.kind <= wolf_repair) {
+        if (e.c || e.key.phase != Phase::commands) throw std::logic_error("invalid animal care cue");
+        int id{};
+        if (e.kind == wild_eat) {
+            if (e.b == std::to_underlying(gameplay::EntityKind::parrot)) id = (bundle_.protocol == 769 ? 1053 : 1093);
+            if (e.b == std::to_underlying(gameplay::EntityKind::armadillo)) id = (bundle_.protocol == 769 ? 55 : 55);
+            if (e.b == std::to_underlying(gameplay::EntityKind::fox)) id = (bundle_.protocol == 769 ? 556 : 569);
+            if (e.b == std::to_underlying(gameplay::EntityKind::dolphin)) id = (bundle_.protocol == 769 ? 437 : 440);
+            if (e.b == std::to_underlying(gameplay::EntityKind::mooshroom)) id = (bundle_.protocol == 769 ? 852 : 890);
+        } else if (e.kind == wild_milk) {
+            if (e.b == 0) id = (bundle_.protocol == 769 ? 853 : 891);
+            if (e.b == 1) id = (bundle_.protocol == 769 ? 640 : 657);
+            if (e.b == 2) id = (bundle_.protocol == 769 ? 649 : 666);
+        } else if (e.kind == wild_bowl) {
+            if (e.b == 0) id = (bundle_.protocol == 769 ? 853 : 891);
+            if (e.b == 1) id = (bundle_.protocol == 769 ? 854 : 892);
+        } else if (!e.b) {
+            if (e.kind == armadillo_brush) id = (bundle_.protocol == 769 ? 67 : 67);
+            if (e.kind == mooshroom_shear) id = (bundle_.protocol == 769 ? 855 : 893);
+            if (e.kind == wolf_dress) id = (bundle_.protocol == 769 ? 77 : 77);
+            if (e.kind == wolf_shear) id = (bundle_.protocol == 769 ? 78 : 78);
+            if (e.kind == wolf_repair) id = (bundle_.protocol == 769 ? 1592 : 1633);
+        }
+        if (!id) throw std::logic_error("unknown animal care sound");
+        const Vec3 at{e.pos.x + .5, double(e.pos.y), e.pos.z + .5};
+        protocol::Writer holder;
+        holder.varint(id);
+        const auto listeners = nearby(at, 16, e.dimension);
+        if (!listeners.empty()) out.send(listeners, out.share(wire_.consume_sound(holder.bytes(), at, 1.f, 1.f,
+             static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::neutral)));
+        return;
+    }
+    if (e.kind == mount_status) {
+        if ((e.b != 6 && e.b != 7 && e.b != 18 && e.b != 40 && e.b != 41) || e.c) throw std::logic_error("invalid mount status");
+        view_.animal_event({e.dimension, {e.a}}, out, staged, static_cast<std::int8_t>(e.b));
+        return;
+    }
+    if (e.kind == pack_chest || e.kind == pack_slot) return;
+    if (e.kind <= mount_equipment || e.kind == pig_boost || e.kind == strider_boost || e.kind == camel_pose) return;
+    // Registry holders use the direct ID plus one. Saddle volume changed
+    // when saddles became an equipment slot in the later release.
+    struct Cue { int first, second; float legacy, modern; };
+    static constexpr Cue sounds[]{
+        {744, 770, 1, 1}, {740, 765, .8f, .8f}, {238, 240, 1, 1}, {749, 775, .5f, 1},
+        {741, 766, 1, 1}, {240, 242, .5f, 1}, {747, 773, .4f, .4f}, {235, 237, .8f, .8f},
+        {236, 238, 1, 1}, {241, 243, 1, 1}, {242, 244, 1, 1}, {0, 1728, 1, 1}, {0, 1142, 1, 1}
+    };
+    constexpr auto base = std::to_underlying(horse_eat);
+    static_assert(std::size(sounds) == std::to_underlying(pig_saddle) - base + 1);
+    const auto sound = [&]() -> Cue {
+        if (e.kind == donkey_chest) return {445, 448, 1, 1};
+        if (e.kind == mule_chest) return {888, 926, 1, 1};
+        if (e.kind == llama_chest) return {811, 848, 1, 1};
+        if (e.kind == donkey_eat) return {447, 450, 1, 1};
+        if (e.kind == mule_eat) return {890, 928, 1, 1};
+        if (e.kind == llama_eat) return {813, 850, 1, 1};
+        if (e.kind == donkey_angry) return {444, 447, .8f, .8f};
+        if (e.kind == mule_angry) return {887, 925, .8f, .8f};
+        if (e.kind == llama_angry) return {810, 847, .8f, .8f};
+        if (e.kind == llama_spit) return {815, 852, 1, 1};
+        if (e.kind == llama_dress) return {817, 854, 1, 1};
+        if (e.kind == lead_tie) return {0, 839, 1, 1};
+        if (e.kind == lead_untie) return {0, 838, 1, 1};
+        if (e.kind == lead_snap) return {0, 840, 1, 1};
+        if (e.kind == lead_cut) return {0, 1297, 1, 1};
+        if (e.kind == knot_place) return {803, 839, 1, 1};
+        if (e.kind == knot_break) return {802, 838, 1, 1};
+        if (e.kind == ghast_harness) return {0, 734, 1, 1};
+        if (e.kind == ghast_shear) return {0, 735, 1, 1};
+        if (e.kind == goggles_up) return {0, 736, 1, 1};
+        if (e.kind == goggles_down) return {0, 737, 1, 1};
+        if (e.kind == strider_saddle) return {0, 1392, 1, 1};
+        if (e.kind == strider_eat) return {1350, 1391, 1, 1};
+        if (e.kind == strider_happy) return {1344, 1385, 1, 1};
+        if (e.kind == strider_retreat) return {1345, 1386, 1, 1};
+        if (e.kind < horse_eat || e.kind > pig_saddle) throw std::logic_error("invalid mount sound");
+        return sounds[std::to_underlying(e.kind) - base];
+    }();
+    if (!sound.first && bundle_.protocol != 772) throw std::logic_error("unexpected modern saddle sound");
+    const auto axis = [](std::uint64_t v) { return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(v)) / 8.; };
+    const Vec3 pos{axis(e.b >> 32), axis(e.c >> 32), axis(e.b)};
+    const auto pitch = std::bit_cast<float>(static_cast<std::uint32_t>(e.c));
+    if (!(pitch >= .8f && pitch <= 1.2f) || !within_border(pos)) throw std::logic_error("invalid mount sound data");
+    const bool legacy = bundle_.protocol == 769;
+    protocol::Writer holder;
+    holder.varint(legacy ? sound.first : sound.second);
+    const auto listeners = nearby(pos, 16, e.dimension);
+    if (!listeners.empty()) out.send(listeners, out.share(wire_.consume_sound(holder.bytes(), pos,
+        legacy ? sound.legacy : sound.modern, pitch, static_cast<std::int64_t>(sound_seed_++),
+        e.kind == lead_cut ? server::Wire::SoundCategory::player : server::Wire::SoundCategory::neutral)));
+}
+namespace {
+// A command runs for a player, in a command block or in a command minecart.
+bool programmed(const TraceRecord& e) {
+    return e.key.phase == Phase::commands || e.key.phase == Phase::block_ticks || e.key.phase == Phase::entities;
+}
+} // namespace
+
 void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots,
                        std::span<const PistonAction> pistons, const CageUpdates& cages,
-                       const EntityView::Shooter& shooter) {
+                       const EntityView::Shooter& shooter, std::vector<EntityView::ShotUpdate>& volley,
+                       std::vector<EntityView::BirthUpdate>& released) {
     const auto& events = engine.events();
     auto send = [&](const std::vector<ConnId>& ids, const net::Bytes& bytes) {
         if (!ids.empty()) out.send(ids, out.share(bytes));
     };
     std::optional<ConnId> clicking, closing;
+    // A cutter, loom or cartography result sounds once per open
+    // menu per game tick, even across separate clicks. Another
+    // player can use the same block in that tick.
+    std::map<PlayerKey, std::tuple<DimensionId, BlockPos, WorkstationUse>> heard;
     std::optional<std::pair<DimensionId, BlockPos>> powering;
     struct HandAction {
         ConnId id;
         std::uint8_t slot;
         bool dropped, using_other_hand;
         std::optional<ItemCooldown> cooldown;
+        bool boost{};
     };
     std::optional<HandAction> hand;
+    std::optional<std::pair<net::ConnId, protocol::Bytes>> summon_reply;
     std::optional<std::pair<ConnId, ItemCooldown>> shot_timer;
     std::size_t receipt_end{};
     const auto start_cooldown = [&](ConnId id, std::optional<ItemCooldown>& timer) {
@@ -284,8 +768,9 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (use.overflow || !client.initialized || client.resync || client.window || !client.dirty.empty() ||
             !client.hidden_slots.empty() || !client.predictions.empty()) return false;
         for (const auto& change : use.changes)
-            if (client.items[change.slot] != change.before) return false;
-        for (const auto& change : use.changes) client.items[change.slot] = change.after;
+            if (change.slot < player_slots && client.items[change.slot] != change.before) return false;
+        for (const auto& change : use.changes)
+            if (change.slot < player_slots) client.items[change.slot] = change.after;
         client.refresh_hands = true;
         const auto next = [&] { return client.state = (client.state + 1) & 32767; };
         if (use.full) {
@@ -369,12 +854,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (!end) return;
         client.items[hand->slot] = std::move(rest);
         if (received) client.items[*received] = std::move(filled);
-        client.refresh_hands = true;
-        std::vector<server::WireStack> slots;
-        slots.reserve(player_slots);
-        for (const auto& item : client.items) slots.push_back(stack(item));
-        client.state = (client.state + 1) & 32767;
-        send_contents(hand->id, client, 0, client.state, std::move(slots), stack(client.cursor), out);
+        hand_window(hand->id, client, out);
         receipt_end = end;
         hand.reset();
     };
@@ -397,11 +877,26 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             // Direct source use sends a full hand receipt. An item applied
             // to a face or a parent keeps the normal slot update instead.
             const auto group = std::span{events}.subspan(index - 4, 4);
-            const auto egg = gameplay::spawn_egg_kind(remaining.item);
-            if (!egg || !spawn_egg_call(group) || group.front().c != std::to_underlying(*egg) ||
-                group.back().b != event.a || group.back().c != event.b) return false;
+            if (remaining.item == gameplay::items::wind_charge && group.back().kind == TraceKind::wind_throw &&
+                group.front().c == std::to_underlying(EntityKind::wind_charge) &&
+                group.front().a == group.back().a) break;
+            auto egg = gameplay::spawn_egg_kind(remaining.item);
+            if (!egg || !spawn_egg_call(group) || group.back().b != event.a || group.back().c != event.b)
+                return false;
+            const auto type = gameplay::EggData::component(bundle_.protocol);
+            if (type && std::ranges::any_of(remaining.components.added(), [&](const auto& f) { return f.type == *type; })) {
+                const auto* game = config_.data ? config_.data->game.get() : nullptr;
+                if (!game || !game->egg_data_of) return false;
+                const auto profile = game->egg_data_of(remaining.components);
+                if (!profile) return false;
+                egg = profile->kind;
+            }
+            if (group.front().c != std::to_underlying(*egg)) return false;
             break;
         }
+        case TraceKind::command_applied:
+            if (!hand->boost || remaining.item != gameplay::items::firework_rocket) return false;
+            break;
         case TraceKind::egg_throw_sound:
             if (!gameplay::throwable_egg(remaining.item, bundle_.protocol)) return false;
             break;
@@ -410,6 +905,9 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             break;
         case TraceKind::pearl_throw_sound:
             if (remaining.item != gameplay::items::ender_pearl) return false;
+            break;
+        case TraceKind::lingering_throw_sound:
+            if (remaining.item != gameplay::items::lingering_potion) return false;
             break;
         case TraceKind::splash_throw_sound:
             if (remaining.item != gameplay::items::splash_potion) return false;
@@ -428,12 +926,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             return true;
         }
         client.items[hand->slot] = remaining;
-        client.refresh_hands = true;
-        std::vector<server::WireStack> slots;
-        slots.reserve(player_slots);
-        for (const auto& item : client.items) slots.push_back(stack(item));
-        client.state = (client.state + 1) & 32767;
-        send_contents(hand->id, client, 0, client.state, std::move(slots), stack(client.cursor), out);
+        hand_window(hand->id, client, out);
         return true;
     };
     struct ItemPickup {
@@ -457,12 +950,39 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         view_.finish_births(grants, out);
         grants.clear();
     };
+    // Every dispenser makes its spawn bundle and both level events
+    // visible before the first movement pass, even for a blocked outlet.
+    struct Dispensed {
+        EntityView::Target target;
+        bool arrow;
+        std::vector<EntityView::BirthUpdate> items{};
+    };
+    std::vector<Dispensed> dispensed;
+    const auto finish_dispensed = [&] {
+        for (auto& shot : dispensed) {
+            if (shot.arrow) view_.finish_shot(shot.target, out);
+            else view_.finish_births(shot.items, out);
+        }
+        dispensed.clear();
+    };
     // A fatal impact is announced before loot. Finish that same root
     // after its item appearances, even when the loot table yielded none.
     std::optional<EntityView::Target> fatal_impact;
     std::uint64_t fatal_root{};
-    bool fatal_mite{};
+    bool fatal_hostile{};
     const TraceRecord* fatal_lava{};
+    const auto quench_sound = [&](const TraceRecord& hit, Vec3 at, server::Wire::SoundCategory category) {
+        auto listeners = nearby(at, 16, hit.dimension);
+        if (bundle_.protocol == 769 && category == server::Wire::SoundCategory::player) {
+            if (auto who = online_.find({hit.a, hit.b}); who != online_.end()) std::erase(listeners, who->second);
+        }
+        if (listeners.empty()) return;
+        const auto seed = static_cast<std::int64_t>(sound_seed_++);
+        gameplay::LevelRandom draw(seed);
+        const float first = draw.next_float();
+        const float pitch = 1.6f + (first - draw.next_float()) * .4f;
+        send(listeners, wire_.player_sound(server::Wire::PlayerSound::extinguish_fire, at, .7f, pitch, seed, category));
+    };
     const auto lava_sound = [&](const TraceRecord& wound) {
         const auto coord = [](std::uint64_t v) { return std::bit_cast<std::int32_t>(std::uint32_t(v)) / 8.; };
         const Vec3 point{coord(wound.b >> 32), coord(wound.c >> 32), coord(wound.b)};
@@ -479,7 +999,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (fatal_lava) lava_sound(*fatal_lava);
         fatal_lava = nullptr;
         fatal_impact.reset();
-        fatal_mite = false;
+        fatal_hostile = false;
     };
     const bool current_projection = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
     const auto release_swings = [&](const TraceRecord& e) {
@@ -496,53 +1016,123 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             for (auto hand : pending.mapped())
                 for (auto viewer : seen->second) out.send(viewer, wire_.animate(players_.at(id).number, hand));
     };
+    // Keep the swing until the blast reaches its observers. The strike
+    // and the removed entity both precede the resulting damage events.
+    std::optional<std::size_t> crystal_feedback;
+    const auto strike_sound = [&](std::size_t index) {
+        const auto& e = events[index];
+        const auto& swing = events[index - 1];
+        const auto it = online_.find({swing.a, swing.b});
+        if (it == online_.end()) return;
+        const auto& actor = players_.at(it->second);
+        if (actor.dimension != e.dimension) return;
+        using Cue = server::Wire::PlayerSound;
+        const auto cue = (e.kind == TraceKind::crystal_struck && !e.b) || e.kind == TraceKind::stand_struck ?
+                         Cue::attack_nodamage :
+                         (e.kind == TraceKind::bullet_broken ? e.b : e.c) ? Cue::attack_strong : Cue::attack_weak;
+        send(nearby(actor.position, 16, e.dimension),
+             wire_.player_sound(cue, actor.position, 1, 1, static_cast<std::int64_t>(sound_seed_++)));
+        release_swings(swing);
+    };
     // A sweep comprises several contacts. Deliver the death animation of
     // each victim after its own drops, then the attacker's feedback once.
     std::span<const TraceRecord> melee;
+    // A single sword swing may cross the player and creature streams.
+    // Keep its identity across intervening equipment and reflection records.
+    const TraceRecord* sweep_source{};
+    bool sweep_creature{};
+    const auto same_sweep = [&](const TraceRecord& event) {
+        return sweep_source && event.dimension == sweep_source->dimension && event.key.phase == sweep_source->key.phase &&
+               event.key.root == sweep_source->key.root && event.a == sweep_source->a && event.b == sweep_source->b &&
+               event.c == sweep_source->c;
+    };
     std::optional<EntityView::Target> melee_death;
-    bool mite_reward{};
+    bool hostile_reward{};
     const auto finish_melee = [&](const TraceRecord* next) {
         using enum TraceKind;
         const auto& source = melee.front();
-        const bool same = next && next->dimension == source.dimension && next->key.phase == Phase::commands &&
+        const bool same = next && next->dimension == source.dimension && next->key.phase == source.key.phase &&
                           next->key.root == source.key.root;
         if (same && next->kind != player_attack && next->kind != player_slot_changed &&
             next->kind != command_applied && next->kind != command_rejected) return;
         if (melee_death) {
             view_.animal_event(*melee_death, out, animal_frames, 3);
             melee_death.reset();
-            mite_reward = false;
+            hostile_reward = false;
         }
         if (same && next->kind == player_attack && next->a == source.a &&
             next->b == source.b && next->c == source.c) return;
         const bool broken = same && next->kind == player_slot_changed &&
             next->a == source.a && next->b == source.b && !std::uint8_t(next->c) &&
-            (next->c >> 48) >= hotbar_first && (next->c >> 48) < offhand_slot;
-        melee_finish(melee, broken, out);
-        release_swings(source);
+            (next->c >> 48) >= hotbar_first && (next->c >> 48) <= offhand_slot;
+        if (!(melee[1].c & strike::secondary)) {
+            melee_finish(melee, broken ? static_cast<std::uint8_t>(next->c >> 48) : 0, out);
+            release_swings(source);
+        }
         melee = {};
     };
     const bool pearls = avatars() && bundle_.rules->id == portal_rules &&
                         config_.chunk_projection == ChunkProjection::current;
     const TraceRecord* pearl{};
     const TraceRecord* landed{};
+    std::size_t machine_frames{};
+    const auto reserve_machine = [&] {
+        if (machine_frames == 4096) {
+            out.flush();
+            machine_frames = 0;
+        }
+        ++machine_frames;
+    };
     std::size_t cage_effect = events.size();
+    std::size_t assembled = events.size();
+    const auto require_warden = [&](const TraceRecord& cue, std::uint64_t source) {
+        if (cue.key.phase != Phase::entities || !source || cue.key.root != source)
+            throw std::logic_error("invalid warden turn");
+        auto actor = engine.entity(cue.dimension, {source});
+        if (!actor) actor = engine.appearance(cue.dimension, {source});
+        if (!actor || actor->kind != EntityKind::warden) throw std::logic_error("invalid warden identity");
+    };
+    const auto attack_sound = [&](const TraceRecord& source) {
+        auto body = engine.entity(source.dimension, {source.a});
+        if (!body) body = engine.appearance(source.dimension, {source.a});
+        if (body && body->kind == EntityKind::iron_golem && !body->mob().silent)
+            golem_sound(server::Wire::GolemSound::attack, body->position, source.dimension, out);
+    };
     std::size_t hatch = 0, hatch_end = 0, bottle_end = 0;
     std::size_t newborn = events.size(), reward = events.size();
     for (std::size_t i = 0; i < events.size(); ++i) {
         const auto& e = events[i];
         if (fatal_impact && (e.dimension != fatal_impact->first || e.key.phase != Phase::entities ||
                              e.key.root != fatal_root || e.kind == TraceKind::arrow_hit_sound ||
-                             // A splash can kill several animals in one root.
+                             e.kind == TraceKind::crossbow_hit_sound || e.kind == TraceKind::trident_hit_sound ||
+                             // One impact can kill several animals in the same turn.
                              // Finish each victim after its own drops.
                              e.kind == TraceKind::animal_arrow_sound || e.kind == TraceKind::splash_hit ||
-                             (e.kind == TraceKind::player_splash_source && i + 1 < events.size() &&
+                             e.kind == TraceKind::creature_drown ||
+                             (e.kind == TraceKind::explosion && i && (creeper_event::mob_blast(events[i - 1].kind) ||
+                              events[i - 1].kind == TraceKind::crystal_blast_source ||
+                              events[i - 1].kind == TraceKind::cart_blast_source ||
+                              events[i - 1].kind == TraceKind::fireball_detonation || events[i - 1].kind == TraceKind::wind_burst)) ||
+                             ((fireball_event::source(e.kind) || wind_event::source(e.kind) || e.kind == TraceKind::player_splash_source ||
+                               e.kind == TraceKind::witch_splash_source ||
+                               e.kind == TraceKind::fang_strike || e.kind == TraceKind::fang_hurt ||
+                               e.kind == TraceKind::firework_damage_source ||
+                               e.kind == TraceKind::cart_blast_source || e.kind == TraceKind::player_cart_blast_source ||
+                               creeper_event::mob_blast(e.kind) || e.kind == TraceKind::crystal_blast_source) &&
+                              i + 1 < events.size() &&
                               events[i + 1].kind == TraceKind::player_hurt)))
             finish_impact();
         if (!grants.empty() && (e.key.phase != Phase::commands || e.kind == TraceKind::entity_removed))
             finish_grants();
+        if (!dispensed.empty() && (e.key.phase != Phase::block_ticks || e.kind == TraceKind::entity_removed))
+            finish_dispensed();
         if (!melee.empty()) finish_melee(&e);
         if (observe) observe(e);
+        // Frozen player turns, fishing and block interactions have delivered their
+        // own inventory, births and removals while the world was paused.
+        if (prefix_ && i < prefix_->records && e.key.phase == Phase::commands &&
+            (prefix_->avatar_roots.contains(e.key.root) || prefix_->fishing_roots.contains(e.key.root) ||
+             prefix_->block_use_roots.contains(e.key.root))) continue;
         if (e.kind == TraceKind::command_applied || e.kind == TraceKind::command_rejected) {
             shearing = nullptr;
             clicking.reset();
@@ -564,6 +1154,34 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const auto& a = action.mapped();
             if (!find(a.id)) break;
             auto& client = clients_.at(a.id);
+            if (a.command_edit && e.kind == command_applied)
+                out.send(a.id, wire_.system_chat(command_feedback::translated("advMode.setCommand.success",
+                    command_feedback::strings({*a.command_edit}))));
+            if (a.boat_move.value && e.kind == command_rejected) {
+                const auto hull = cart_image(engine, {players_.at(a.id).dimension, a.boat_move});
+                if (hull && hull->kind == EntityKind::boat)
+                    out.send(a.id, wire_.move_vehicle(hull->position, hull->boat().yaw, hull->boat().fittings.pitch));
+                else if (hull && (gameplay::equine(hull->kind) || hull->kind == EntityKind::camel))
+                    out.send(a.id, wire_.move_vehicle(hull->position, hull->mob().yaw, hull->mob().pitch));
+            }
+            if (a.cart.value && e.kind == command_applied)
+                open_cart(players_.at(a.id), a.cart, engine, out);
+            if (a.loot_reply) {
+                const TraceRecord* receipt = nullptr;
+                for (auto j = i + 1; j < events.size() && events[j].key.phase == e.key.phase &&
+                     events[j].key.root == e.key.root; ++j) {
+                    if (events[j].kind != loot_granted) continue;
+                    if (receipt || events[j].dimension != e.dimension)
+                        throw std::logic_error("inconsistent loot receipt");
+                    receipt = &events[j];
+                }
+                if ((e.kind == command_applied) != (receipt != nullptr))
+                    throw std::logic_error("missing or unexpected loot receipt");
+                loot_reply(a.id, receipt, engine, a.loot_at, out);
+            }
+            if (client.avatar && client.avatar->crossbow_pending) crossbow_result(a.id, e.a, e.kind == command_applied);
+            if (client.avatar && client.avatar->trident_pending == e.a) client.avatar->trident_pending.reset();
+            if (client.avatar && client.avatar->spin_pending == e.a) client.avatar->spin_pending.reset();
             auto timer = client.avatar ? client.avatar->cooldowns.resolve(e.a) : std::optional<ItemCooldown>{};
             if (e.kind == command_rejected) timer.reset();
             if (client.pending_wear.through == e.a) client.pending_wear = {};
@@ -580,14 +1198,22 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     break;
                 }
             }
-            if (timer && timer->trigger == ItemCooldown::Trigger::direct &&
-                !(a.hand && current_projection && i + 4 < events.size() &&
-                  spawn_egg_call(std::span{events}.subspan(i + 1, 4))))
-                start_cooldown(a.id, timer);
+            if (timer && timer->trigger == ItemCooldown::Trigger::direct) {
+                bool deferred = false;
+                if (a.hand && current_projection) {
+                    deferred = i + 4 < events.size() && spawn_egg_call(std::span{events}.subspan(i + 1, 4));
+                    // A pour can destroy a replaceable block and drop its item
+                    // before releasing the fish. Start the clock after its call.
+                    for (auto j = i + 1; !deferred && j < events.size() &&
+                         events[j].key.phase == Phase::commands && events[j].key.root == e.key.root; ++j)
+                        deferred = events[j].kind == fish_released;
+                }
+                if (!deferred) start_cooldown(a.id, timer);
+            }
             if (a.replace_slot) {
                 // Compare against the last visible stack at execution. A frozen
                 // publication before the verdict must not consume this check.
-                if (e.kind == command_applied && !client.window)
+                if (e.kind == command_applied && !client.window && a.replace_slot < player_slots)
                     client.hidden_slots.try_emplace(a.replace_slot, client.items[a.replace_slot]);
                 break;
             }
@@ -595,12 +1221,36 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             // A successful command also acknowledges an unchanged balance.
             if (a.experience_command) {
                 if (e.kind == command_applied) client.experience = true;
-            } else if (a.mobile_summon) {
+            } else if (a.summon != Action::Summon::none) {
                 // The ground can change after parsing. A denied spawn has
                 // no predicted inventory or block changes to correct.
                 if (e.kind == command_rejected)
                     out.send(a.id, wire_.system_chat(command_feedback::red_line(
                         command_feedback::translated("commands.summon.failed"))));
+                else if (a.summon == Action::Summon::all) {
+                    // The entity can disappear on its first turn. Use the
+                    // birth record in the command's execution dimension.
+                    if (i + 1 == events.size() || events[i + 1].kind != entity_spawned ||
+                        events[i + 1].dimension != level || events[i + 1].key.root != e.key.root)
+                        throw std::logic_error("missing summoned entity");
+                    const auto born = engine.appearance(level, {events[i + 1].a});
+                    if (!born || born->uuid == entity::Uuid{}) throw std::logic_error("missing summon identity");
+                    const bool modern = bundle_.protocol == 772;
+                    const bool spectral = born->kind == EntityKind::arrow && born->arrow().shot &&
+                                          born->arrow().shot->projectile.item == gameplay::items::spectral_arrow;
+                    const auto type = !modern && born->kind == EntityKind::splash ? "minecraft:potion" :
+                                      born->kind == EntityKind::splash && born->splash().lingering ?
+                                      "minecraft:lingering_potion" :
+                                      born->kind == EntityKind::minecart ? server::cart_data::id(born->minecart().load.type()) :
+                                      spectral ? "minecraft:spectral_arrow" : gameplay::entity_kind_name(born->kind);
+                    auto with = protocol::nbt::Tag::list(protocol::nbt::TagType::compound);
+                    with.push(born->village_family() ? command_feedback::village_label(*born, modern) :
+                        command_feedback::entity_name({born->uuid.high, born->uuid.low}, type.substr(10), modern));
+                    auto text = protocol::nbt::Tag::compound();
+                    text.set("with", std::move(with));
+                    text.set("translate", protocol::nbt::Tag::string("commands.summon.success"));
+                    summon_reply.emplace(a.id, wire_.system_chat(text));
+                }
             } else if (e.kind == command_rejected) {
                 if (!a.use_on && players_.at(a.id).dimension == level)
                     for (auto at : a.correct) correct(engine, out, a.id, at);
@@ -614,7 +1264,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 if (a.closing == Action::Closing::empty_cursor &&
                     (!client.cursor.empty() || client.dirty.contains(player_slots) || client.predictions.contains(player_slots)))
                     client.predictions[player_slots] = server::WireStack{};
-            } else if (timer && timer->trigger == ItemCooldown::Trigger::bow) {
+            } else if (timer && (timer->trigger == ItemCooldown::Trigger::bow ||
+                                 timer->trigger == ItemCooldown::Trigger::trident)) {
                 // Draw durability and ammunition have their own slot updates.
                 // Only a shot sound completes this use.
                 shot_timer.emplace(a.id, std::move(*timer));
@@ -679,25 +1330,99 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const auto species = gameplay::animal_species(body->kind);
             const PlayerKey key{e.b, e.c};
             if (e.kind == spawn_egg_sound) {
-                if (species ? body->animal().timers.age != 0 || !body->animal().activity.walking() :
-                              body->kind != EntityKind::endermite)
+                const bool young = body->zombie_family() ? body->zombie().baby :
+                                   species && body->animal().timers.age < 0;
+                if (species) {
+                    const auto& animal = body->animal();
+                    const bool placed_calf = young && animal.activity.origin == gameplay::animal::BreedOrigin::born;
+                    if (!animal.timers.no_ai && !animal.activity.walking() && !placed_calf)
+                        throw std::logic_error("unsupported spawn egg animal");
+                } else if (body->kind != EntityKind::endermite && !body->has_ground_body() &&
+                           !body->fish_family() && !body->undead_family()) {
                     throw std::logic_error("unsupported spawn egg call");
+                }
                 view_.announce(level, *body, out, true, &family);
-                spawn_egg_call_sound(species, at, level, out);
-                if (hand && hand->cooldown && hand->cooldown->trigger == ItemCooldown::Trigger::direct) {
+                if (body->fish_family()) {
+                    if (!body->fish().silent && (body->kind != EntityKind::pufferfish || bundle_.protocol == 769))
+                        emit_fish_sound(gameplay::fish_species(body->kind), server::Wire::FishSound::ambient,
+                                        at, level, out);
+                } else if (body->undead_family()) {
+                    // The ambient call precedes the first water contact.
+                    if (!body->undead().silent)
+                        spawn_egg_call_sound({}, young, at, level, out,
+                            body->kind == EntityKind::zombie_villager ? server::Wire::HostileVoice::zombie_villager :
+                            body->kind == EntityKind::husk ? variant_voice(false) :
+                            undead_voice(body->kind == EntityKind::drowned, false, gameplay::skeleton_species(body->kind),
+                                         body->kind == EntityKind::zombified_piglin));
+                } else if (body->uses_mob_payload()) {
+                    if (gameplay::equipped_kind(body->kind) && !body->mob().silent && body->kind != EntityKind::armor_stand) {
+                        using Voice = server::Wire::HostileVoice;
+                        static_assert(std::to_underlying(Voice::pillager) - std::to_underlying(Voice::horse) ==
+                                      std::to_underlying(EntityKind::pillager) - std::to_underlying(EntityKind::horse));
+                        const auto voice = gameplay::wild_kind(body->kind) ?
+                            static_cast<Voice>(std::to_underlying(Voice::bat) +
+                            std::to_underlying(body->kind) - std::to_underlying(EntityKind::bat)) :
+                            body->kind >= EntityKind::wither ?
+                            static_cast<Voice>(std::to_underlying(Voice::wither) +
+                            std::to_underlying(body->kind) - std::to_underlying(EntityKind::wither)) :
+                            body->kind == EntityKind::happy_ghast ?
+                            (body->mob().equipped().profile.young() ? Voice::ghastling : Voice::happy_ghast) :
+                            static_cast<Voice>(std::to_underlying(Voice::horse) +
+                            std::to_underlying(body->kind) - std::to_underlying(EntityKind::horse));
+                        if (voice != Voice::bee && voice != Voice::tadpole)
+                            spawn_egg_call_sound({}, body->mob().equipped().profile.young(), at, level, out, voice);
+                    }
+                    if (body->kind == EntityKind::villager && !body->mob().silent)
+                        spawn_egg_call_sound({}, body->resident().age < 0, at, level, out,
+                                             server::Wire::HostileVoice::villager);
+                    if (body->kind == EntityKind::cat && !body->mob().silent)
+                        spawn_egg_call_sound({}, body->mob().cat().profile.age < 0, at, level, out,
+                                             server::Wire::HostileVoice::cat);
+                    if (body->kind == EntityKind::witch && !body->mob().silent)
+                        spawn_egg_call_sound({}, false, at, level, out, server::Wire::HostileVoice::witch);
+                    if (body->fire_mob() && !body->mob().silent)
+                        spawn_egg_call_sound({}, false, at, level, out, body->kind == EntityKind::blaze ?
+                            server::Wire::HostileVoice::blaze : server::Wire::HostileVoice::ghast);
+                    if (body->kind == EntityKind::warden && !body->mob().silent)
+                        spawn_egg_call_sound({}, false, at, level, out, server::Wire::HostileVoice::warden);
+                    if (body->kind == EntityKind::enderman && !body->mob().silent)
+                        spawn_egg_call_sound({}, false, at, level, out, server::Wire::HostileVoice::enderman);
+                    if (body->kind == EntityKind::silverfish && !body->mob().silent)
+                        spawn_egg_call_sound({}, false, at, level, out, server::Wire::HostileVoice::silverfish);
+                } else if (body->spider_family()) {
+                    if (!body->spider().silent)
+                        spawn_egg_call_sound({}, false, at, level, out, server::Wire::HostileVoice::spider);
+                } else if (body->kind != EntityKind::creeper) {
+                    spawn_egg_call_sound(species, young, at, level, out, server::Wire::HostileVoice::endermite);
+                }
+                if (e.key.phase == Phase::commands && hand && hand->cooldown &&
+                    hand->cooldown->trigger == ItemCooldown::Trigger::direct) {
                     if (players_.at(hand->id).key() != key) throw std::logic_error("foreign spawn egg timer");
                     start_cooldown(hand->id, hand->cooldown);
                 }
                 break;
             }
-            if (!species || body->animal().timers.age >= 0 || body->animal().hatched ||
-                body->animal().activity.origin != gameplay::animal::BreedOrigin::born)
-                throw std::logic_error("unsupported spawn egg child");
-            // The child has zero body yaw. Sample the observed small initial
-            // head offset from a copy of its stream, shared by all observers.
-            auto random = gameplay::LevelRandom::from_state(body->own_random);
-            const auto head = random.next_float() * (2.f * std::numbers::pi_v<float>);
-            view_.announce(level, *body, out, true, &family, nullptr, {}, head);
+            if (body->zombie_family()) {
+                if (!body->zombie().baby) throw std::logic_error("expected an undead infant");
+                view_.announce(level, *body, out, true, &family);
+            } else if (gameplay::equipped_kind(body->kind) || body->kind == EntityKind::cat) {
+                if (body->kind == EntityKind::cat ? body->mob().cat().profile.age >= 0 :
+                    !body->mob().equipped().profile.young())
+                    throw std::logic_error("expected an infant from the matching spawn egg");
+                view_.announce(level, *body, out, true, &family);
+            } else if (body->kind == EntityKind::villager) {
+                if (body->resident().age >= 0) throw std::logic_error("expected a villager infant");
+                view_.announce(level, *body, out, true, &family);
+            } else {
+                if (!species || body->animal().timers.age >= 0 || body->animal().hatched ||
+                    body->animal().activity.origin != gameplay::animal::BreedOrigin::born)
+                    throw std::logic_error("unsupported spawn egg child");
+                // The child has zero body yaw. Sample the observed small initial
+                // head offset from a copy of its stream, shared by all observers.
+                auto random = gameplay::LevelRandom::from_state(body->own_random);
+                const auto head = random.next_float() * (2.f * std::numbers::pi_v<float>);
+                view_.announce(level, *body, out, true, &family, nullptr, {}, head);
+            }
             const auto owner = online_.find({key.hi, key.lo});
             if (owner == online_.end() || players_.at(owner->second).dimension != level) break;
             const auto id = owner->second;
@@ -707,6 +1432,53 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 for (const auto viewer : seen->second) out.send(viewer, swing);
             break;
         }
+        case bundle_use:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) bundle_feedback(e, false, out);
+            break;
+        case entity_spawn_position:
+            // The preceding spawn record has announced the whole bundle
+            // to nearby players. Only the sender receives the confirmation.
+            if (summon_reply) {
+                out.send(summon_reply->first, std::move(summon_reply->second));
+                summon_reply.reset();
+            }
+            break;
+        case fishing_cast: case fishing_reel: case fishing_bite: case fishing_splash:
+            if (!current_projection) break;
+            if (e.kind == fishing_cast &&
+                (i + 1 >= events.size() || events[i + 1].kind != entity_spawned ||
+                 events[i + 1].a != e.a || events[i + 1].c != std::to_underlying(EntityKind::fishing_bobber)))
+                throw std::logic_error("unlinked line appearance");
+            if (e.kind == fishing_bite &&
+                (i + 1 >= events.size() || !fishing_event::particles(e, events[i + 1])))
+                throw std::logic_error("unlinked fishing bite");
+            fishing_sound(e, out);
+            break;
+        case fishing_particles:
+            if (!current_projection) break;
+            if (!i) throw std::logic_error("missing fishing bite");
+            this->fishing_particles(events[i - 1], e, out);
+            break;
+        case fishing_pull:
+            if (!current_projection) break;
+            if (i + 1 >= events.size() || events[i + 1].kind != entity_removed || events[i + 1].a != e.a ||
+                events[i + 1].dimension != level || e.key.phase != Phase::commands || !e.a ||
+                events[i + 1].pos != e.pos || events[i + 1].key.root != e.key.root)
+                throw std::logic_error("unlinked fishing pull");
+            if (!e.b && !e.c) {
+                const unsigned count = i + 2 < events.size() && events[i + 2].kind == player_bow_broken ? 6 : 5;
+                if (i + count > events.size() || !fishing_event::impulse(std::span{events}.subspan(i, count)))
+                    throw std::logic_error("missing fishing velocity");
+            }
+            view_.burst_throw({level, {e.a}}, out, animal_frames, 31);
+            break;
+        case fishing_pull_entity:
+            if (current_projection && (i + 1 >= events.size() || events[i + 1].kind != fishing_impulse))
+                throw std::logic_error("incomplete fishing velocity");
+            break;
+        case fishing_impulse:
+            if (current_projection) view_.fishing_motion(std::span{events}.first(i + 1), out, animal_frames);
+            break;
         case entity_spawned: case entity_loaded: {
             if (current_projection && i + 3 < events.size() &&
                 spawn_egg_appearance(std::span{events}.subspan(i, 4))) break; // Sent with its feedback.
@@ -714,7 +1486,165 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 events[i + 2].kind != entity_spawn_velocity || events[i + 1].dimension != level || events[i + 2].dimension != level)
                 throw std::logic_error("incomplete entity spawn");
             if (i == reward) break; // Already delivered, but observe() still visits every record.
+            if (e.kind == entity_spawned && prefix_ && i < prefix_->records &&
+                (prefix_->spin_roots.contains(e.key.root) || prefix_->fish_roots.contains(e.key.root))) {
+                if (!prefix_->snapshot.spawned.contains({level, {e.a}}))
+                    throw std::logic_error("missing frozen birth at thaw");
+                break;
+            }
             auto entity = appearance(engine, e, unpack(events[i + 1]), unpack(events[i + 2]));
+            if (current_projection && e.kind == entity_spawned && i + 3 < events.size() &&
+                events[i + 3].kind == ghastling_spawn) {
+                const auto& cue = events[i + 3];
+                if (bundle_.protocol != 772 || !entity || entity->kind != EntityKind::happy_ghast ||
+                    !entity->mob().equipped().profile.young() || cue.a != e.a || cue.pos != e.pos ||
+                    cue.dimension != level || cue.b || cue.c ||
+                    entity->position != unpack(events[i + 1]) || unpack(events[i + 2]) != Vec3{})
+                    throw std::logic_error("invalid ghastling hatch");
+                view_.announce(level, *entity, out, true, &family);
+                break;
+            }
+            if (current_projection && e.kind == entity_spawned && i + 3 < events.size() &&
+                structure_appearance(std::span{events}.subspan(i, 4))) {
+                const bool guard = events[i + 3].kind == iron_golem_built;
+                if (!entity || std::to_underlying(entity->kind) != e.c || !entity->uses_mob_payload() ||
+                    entity->position != unpack(events[i + 1]) || entity->velocity != Vec3{} ||
+                    unpack(events[i + 2]) != Vec3{} || entity->mob().player_created != guard ||
+                    (events[i + 3].kind != silverfish_smoke && i + 3 != assembled))
+                    throw std::logic_error("inconsistent structure appearance");
+                view_.announce(level, *entity, out, true, &family);
+                break;
+            }
+            // A birth from a cage pairs with its effect, before fish and
+            // hostile actors reach their ordinary appearance paths. Trial
+            // spawners, hives and creaking hearts have no such effect.
+            const bool caged = (e.key.phase == Phase::entities || e.key.phase == Phase::block_entities) &&
+                i + 3 < events.size() && events[i + 3].key.root == e.key.root && events[i + 3].kind == level_event &&
+                events[i + 3].a == 2004;
+            if (current_projection && e.kind == entity_spawned && caged && entity &&
+                (entity->undead_family() || entity->fish_family() || entity->has_ground_body() ||
+                 entity->kind == EntityKind::endermite ||
+                 (gameplay::animal_species(entity->kind) &&
+                  (entity->animal().activity.from_spawner() || entity->animal().activity.from_spawn_egg())))) {
+                if (std::to_underlying(entity->kind) != e.c || entity->position != unpack(events[i + 1]) ||
+                    entity->velocity != unpack(events[i + 2]))
+                    throw std::logic_error("inconsistent spawner appearance");
+                auto next = e.key;
+                for (std::size_t j = 1; j <= 3; ++j) {
+                    ++next.seq;
+                    if (i + j >= events.size() || events[i + j].key != next || events[i + j].dimension != level)
+                        throw std::logic_error("unlinked spawner appearance");
+                }
+                const auto& effect = events[i + 3];
+                if (effect.b || effect.c) throw std::logic_error("invalid spawner effect");
+                cage_effect = i + 3;
+                view_.announce(level, *entity, out, true, &family);
+                break;
+            }
+            if (e.kind == entity_spawned && e.key.phase == Phase::entities && i + 4 < events.size() &&
+                (events[i + 4].kind == husk_conversion ||
+                 events[i + 4].kind == drowned_conversion || events[i + 4].kind == skeleton_conversion ||
+                 events[i + 4].kind == piglin_conversion)) {
+                const auto conversion = conversion_frame(std::span{events}.subspan(i, 5));
+                if (!entity || std::to_underlying(entity->kind) != e.c || entity->position != unpack(events[i + 1]) ||
+                    entity->velocity != unpack(events[i + 2]))
+                    throw std::logic_error("inconsistent undead appearance");
+                // The snow conversion effect precedes the new entity.
+                // Drowning announces its effect after removing the old one.
+                if (entity->kind == EntityKind::stray && !entity->undead().silent)
+                    send(nearby(center, 64, level), wire_.level_event(1048, wire_pos(pos), 0));
+                view_.announce(level, *entity, out, true, &family, nullptr, {}, {}, conversion);
+                break;
+            }
+            if (current_projection && e.kind == entity_spawned && e.c == std::to_underlying(EntityKind::area_effect_cloud)) {
+                if (!entity || entity->kind != EntityKind::area_effect_cloud || !entity->area_cloud().valid() ||
+                    entity->area_cloud().age || e.key.phase != Phase::entities || !e.key.root || e.key.root == e.a ||
+                    entity->position != unpack(events[i + 1]) || entity->velocity != Vec3{} || unpack(events[i + 2]) != Vec3{})
+                    throw std::logic_error("invalid area cloud appearance");
+                if (entity->area_cloud().lingering() &&
+                    (i + 3 >= events.size() || events[i+3].kind != splash_hit || events[i+3].a != e.key.root ||
+                     events[i+3].key.root != e.key.root || events[i+3].key.phase != e.key.phase ||
+                     events[i+3].dimension != level || events[i+3].pos != e.pos ||
+                     (events[i+3].c | 0xff000000U) != entity->area_cloud().potion.read().color))
+                    throw std::logic_error("unlinked lingering potion cloud");
+                view_.announce(level, *entity, out, true, &family);
+                break;
+            }
+            if (current_projection && e.kind == entity_spawned &&
+                e.c == std::to_underlying(EntityKind::ominous_item_spawner)) {
+                if (!entity || entity->kind != EntityKind::ominous_item_spawner || !entity->ominous_item().valid() ||
+                    entity->position != unpack(events[i + 1]) || entity->velocity != unpack(events[i + 2]) ||
+                    (e.key.phase == Phase::block_entities && (i + 3 >= events.size() ||
+                     events[i + 3].kind != ominous_item_appears || events[i + 3].a != e.a)))
+                    throw std::logic_error("invalid ominous item appearance");
+                view_.announce(level, *entity, out, true, &family);
+                break;
+            }
+            if (current_projection && e.kind == entity_spawned && e.c < gameplay::entity_kind_count &&
+                (gameplay::hanging_kind(static_cast<EntityKind>(e.c)) ||
+                 gameplay::exhibit_kind(static_cast<EntityKind>(e.c)))) {
+                if (!entity || std::to_underlying(entity->kind) != e.c || !entity->supports_hanging(bundle_) ||
+                    !entity->supports_exhibit(bundle_) ||
+                    entity->position != unpack(events[i + 1]) || entity->velocity != unpack(events[i + 2]))
+                    throw std::logic_error("inconsistent stationary display");
+                view_.announce(level,*entity,out,true,&family);
+                break;
+            }
+            if (current_projection && e.kind == entity_spawned && e.c == std::to_underlying(EntityKind::evoker_fangs)) {
+                if (!entity || entity->kind != EntityKind::evoker_fangs || !entity->fangs().valid() ||
+                    entity->position != unpack(events[i + 1]) || entity->velocity != unpack(events[i + 2]))
+                    throw std::logic_error("inconsistent fang appearance");
+                view_.announce(level, *entity, out, true, &family);
+                break;
+            }
+            if (current_projection && e.kind == entity_spawned && e.c == std::to_underlying(EntityKind::ender_dragon)) {
+                if (!entity || entity->kind != EntityKind::ender_dragon || !entity->dragon().valid() ||
+                    entity->position != unpack(events[i + 1]) || entity->velocity != unpack(events[i + 2]))
+                    throw std::logic_error("inconsistent Ender dragon appearance");
+                view_.announce(level, *entity, out, true, &family);
+                break;
+            }
+            if (current_projection && e.kind == entity_spawned && e.c == std::to_underlying(EntityKind::end_crystal)) {
+                if (!entity || entity->kind != EntityKind::end_crystal || !entity->crystal().valid() ||
+                    entity->position != unpack(events[i + 1]) || entity->velocity != unpack(events[i + 2]))
+                    throw std::logic_error("inconsistent End crystal appearance");
+                view_.announce(level, *entity, out, true, &family);
+                break;
+            }
+            if (current_projection && e.kind == entity_spawned && e.c == std::to_underlying(EntityKind::lightning_bolt)) {
+                if (!entity || entity->kind != EntityKind::lightning_bolt || unpack(events[i + 2]) != Vec3{})
+                    throw std::logic_error("inconsistent lightning appearance");
+                const auto origin = unpack(events[i + 1]);
+                const auto current = engine.entity(level, {e.a});
+                const auto strike = current ? current->position : entity->position;
+                // A channeling bolt is announced at the bottom center of the
+                // touched block. The first move can then reach a rod's face.
+                const auto delta = [](double from, double to) {
+                    const auto value = std::floor(to * 4096 + .5) - std::floor(from * 4096 + .5);
+                    if (!(value >= INT16_MIN && value <= INT16_MAX))
+                        throw std::logic_error("invalid lightning displacement");
+                    return static_cast<std::int16_t>(value);
+                };
+                const std::array shift{delta(origin.x, strike.x), delta(origin.y, strike.y), delta(origin.z, strike.z)};
+                entity->position = origin;
+                const auto first = family.size();
+                view_.announce(level, *entity, out, true, &family);
+                for (auto j = first; j < family.size(); ++j) family[j].offset = shift;
+                break;
+            }
+            if (e.kind == entity_spawned && entity && (entity->fish_family() ||
+                (gameplay::bucket_amphibian(entity->kind) && i + 3 < events.size() && events[i + 3].kind == fish_released))) {
+                if (e.c != std::to_underlying(entity->kind) || entity->position != unpack(events[i + 1]) ||
+                    entity->velocity != unpack(events[i + 2]))
+                    throw std::logic_error("inconsistent fish appearance");
+                if (i + 3 < events.size() && events[i + 3].kind == fish_released) {
+                    if (!fish_release_appearance(std::span{events}.subspan(i, 4)))
+                        throw std::logic_error("misplaced fish release");
+                    if (e.key.phase == Phase::block_ticks) reserve_machine();
+                    fish_release(events[i + 3], *entity, out, released);
+                } else view_.announce(level, *entity, out, true, &family);
+                break;
+            }
             if (e.kind == entity_spawned && e.c == std::to_underlying(EntityKind::endermite)) {
                 if (!entity || entity->kind != EntityKind::endermite || entity->position != unpack(events[i + 1]) ||
                     entity->velocity != unpack(events[i + 2]))
@@ -722,13 +1652,19 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 view_.announce(level, *entity, out, true, &family);
                 break;
             }
-            if (i < bottle_end || ((mite_reward || fatal_mite) && e.kind == entity_spawned &&
+            const bool fishing_reward = current_projection && e.kind == entity_spawned &&
+                e.key.phase == Phase::commands && i >= 3 && i + 3 < events.size() &&
+                e.c == std::to_underlying(EntityKind::experience_orb) && events[i - 3].kind == entity_spawned &&
+                events[i - 3].c == std::to_underlying(EntityKind::item) && events[i - 3].a + 1 == e.a &&
+                events[i - 3].key.root == e.key.root && events[i + 3].key.root == e.key.root &&
+                events[i + 3].kind == entity_removed;
+            if (fishing_reward || i < bottle_end || ((hostile_reward || fatal_hostile) && e.kind == entity_spawned &&
                                    e.c == std::to_underlying(EntityKind::experience_orb))) {
                 if (!entity || entity->kind != EntityKind::experience_orb ||
                     gameplay::entity_payload(*entity) != e.b || entity->position != unpack(events[i + 1]))
                     throw std::logic_error("inconsistent experience orb appearance");
                 // The birth snapshot predates launch. The third record
-                // carries the actual impulse for both kinds of reward.
+                // carries the actual impulse for these rewards.
                 entity->velocity = unpack(events[i + 2]);
                 view_.announce(level, *entity, out, true, &family);
                 break;
@@ -744,8 +1680,113 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 break;
             }
             if (!entity) break;
+            if (current_projection && i && prefix_ && i < prefix_->records &&
+                (events[i - 1].kind == crossbow_shot_sound || entity->kind == EntityKind::firework_rocket ||
+                 entity->kind == EntityKind::trident)) {
+                const auto shot = prefix_->snapshot.spawned.find({level, entity->id});
+                if (shot == prefix_->snapshot.spawned.end() || shot->second != *entity)
+                    throw std::logic_error("frozen projectile appearance changed");
+                break;
+            }
+            // Command blocks summon in the same phase, without the sound of a launch.
+            const bool machine = e.key.phase == Phase::block_ticks && i + 3 < events.size() &&
+                events[i + 3].key.root == e.key.root && events[i + 3].kind == level_event &&
+                (events[i + 3].a == 1002 || events[i + 3].a == 1018 || events[i + 3].a == 1051);
+            if (current_projection && e.kind == entity_spawned && machine) {
+                const bool arrow = entity->kind == EntityKind::arrow && entity->arrow().shot &&
+                                   entity->arrow().shot->ownerless;
+                const auto* thrown = player_throw(*entity);
+                const bool charge = entity->kind == EntityKind::small_fireball &&
+                                    entity->fireball().owner == circuit::entity::Uuid{};
+                if (charge && (!entity->supports_fireball(bundle_) ||
+                    entity->fireball().item.item != gameplay::items::fire_charge))
+                    throw std::logic_error("invalid dispensed fire charge");
+                const bool wind = entity->kind == EntityKind::wind_charge;
+                if (wind && (entity->fireball().owner != circuit::entity::Uuid{} || !entity->supports_fireball(bundle_)))
+                    throw std::logic_error("invalid dispensed wind charge");
+                if (arrow || charge || wind || (thrown && thrown->ownerless)) {
+                    auto next = e.key;
+                    for (std::size_t j = 1; j <= 4; ++j) {
+                        ++next.seq;
+                        if (i + j >= events.size() || events[i + j].key != next || events[i + j].dimension != level)
+                            throw std::logic_error("unlinked dispenser appearance");
+                    }
+                    const auto& sound = events[i + 3];
+                    const auto& smoke = events[i + 4];
+                    if (sound.kind != level_event || sound.a != (wind ? 1051u : charge ? 1018u : 1002u) || sound.b || sound.c ||
+                        smoke.kind != level_event || smoke.a != 2000 || smoke.b > 5 || smoke.c ||
+                        sound.pos != smoke.pos || entity->position != unpack(events[i + 1]) ||
+                        entity->velocity != unpack(events[i + 2]))
+                        throw std::logic_error("inconsistent dispenser launch");
+                    if (charge || wind) {
+                        const auto cell = sound.pos.relative(static_cast<Direction>(smoke.b));
+                        const Vec3 center{cell.x + .5, cell.y + .5, cell.z + .5};
+                        if (entity->position != center) throw std::logic_error("misplaced dispensed fire charge");
+                    }
+                    auto& shot = dispensed.emplace_back(EntityView::Target{level, entity->id}, arrow);
+                    view_.announce(level, *entity, out, true, &shot.items, nullptr, shooter);
+                    break;
+                }
+            }
+            if (current_projection && entity->kind == EntityKind::fishing_bobber) {
+                if (entity->position != unpack(events[i + 1]) || entity->velocity != unpack(events[i + 2]) ||
+                    gameplay::entity_payload_fault(*entity) ||
+                    (e.kind == entity_spawned && (!i || events[i - 1].kind != fishing_cast ||
+                     events[i - 1].a != e.a || events[i - 1].dimension != level ||
+                     events[i - 1].key.root != e.key.root ||
+                     (hand && players_.at(hand->id).key() != entity->fishing().owner))))
+                    throw std::logic_error("inconsistent fishing appearance");
+                view_.announce(level, *entity, out, e.kind == entity_spawned, nullptr, nullptr, shooter);
+                break;
+            }
+            if (current_projection && entity->directional_projectile()) {
+                if (!entity->supports_fireball(bundle_) || entity->position != unpack(events[i + 1]) ||
+                    entity->velocity != unpack(events[i + 2])) throw std::logic_error("inconsistent fireball appearance");
+                view_.announce(level, *entity, out, e.kind == entity_spawned, &family, nullptr, shooter);
+                break;
+            }
+            if (current_projection && entity->kind == EntityKind::trident) {
+                if (!entity->supports_trident(bundle_) || entity->trident().projectile.empty() ||
+                    entity->position != unpack(events[i + 1]) || entity->velocity != unpack(events[i + 2]))
+                    throw std::logic_error("inconsistent trident appearance");
+                view_.announce(level, *entity, out, e.kind == entity_spawned, nullptr, nullptr, shooter);
+                break;
+            }
+            if (current_projection && entity->kind == EntityKind::firework_rocket) {
+                if (!entity->supports_rocket(bundle_) || entity->rocket().projectile.empty() ||
+                    entity->position != unpack(events[i + 1]) || entity->velocity != unpack(events[i + 2]))
+                    throw std::logic_error("inconsistent firework appearance");
+                std::vector<EntityView::BirthUpdate>* repeat = entity->rocket().attached ? &grants : nullptr;
+                if (i && events[i - 1].kind == crossbow_shot_sound) {
+                    if (volley.empty() || volley.back().target != EntityView::Target{level, entity->id})
+                        throw std::logic_error("unlinked crossbow rocket");
+                    repeat = &volley.back().rockets;
+                }
+                view_.announce(level, *entity, out, e.kind == entity_spawned, repeat, nullptr, shooter);
+                if (entity->rocket().attached && hand && entity->rocket().owner == players_.at(hand->id).key()) {
+                    hand->boost = clients_.at(hand->id).items[hand->slot] == entity->rocket().projectile;
+                    if (hand->cooldown && hand->cooldown->trigger == ItemCooldown::Trigger::projectile)
+                        start_cooldown(hand->id, hand->cooldown);
+                }
+                break;
+            }
+            if (current_projection && i && bundle_use_data(events[i - 1]) == BundleUse::drop) {
+                auto expected = events[i - 1].key;
+                ++expected.seq;
+                if (events[i - 1].dimension != level || expected != e.key || e.kind != entity_spawned ||
+                    entity->kind != EntityKind::item) throw std::logic_error("unlinked bundle drop");
+                if (prefix_ && i < prefix_->records) {
+                    const auto it = prefix_->snapshot.spawned.find({level, entity->id});
+                    if (it == prefix_->snapshot.spawned.end() || it->second != *entity)
+                        throw std::logic_error("frozen bundle appearance changed");
+                    break;
+                }
+                view_.announce(level, *entity, out, true, &grants);
+                bundle_feedback(events[i - 1], true, out);
+                break;
+            }
             if (i != newborn) {
-                if (e.kind == entity_spawned && e.key.phase == Phase::commands && i + 3 < events.size() &&
+                if (e.kind == entity_spawned && i + 3 < events.size() &&
                     events[i + 3].kind == player_give) {
                     auto key = e.key;
                     for (std::size_t j = 1; j <= 4; ++j) {
@@ -776,8 +1817,17 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     if (client.window || client.resync) break;
                     auto first = i;
                     while (first && events[first - 1].kind == player_slot_changed &&
-                           events[first - 1].key.root == e.key.root && events[first - 1].key.phase == Phase::commands)
+                           events[first - 1].key.root == e.key.root && events[first - 1].key.phase == e.key.phase) {
+                        // A command program can replace or clear unrelated
+                        // slots immediately before granting this stack.
+                        const auto& prior = events[first - 1];
+                        const auto index = prior.c >> 48;
+                        const auto packed = prior.c & ((std::uint64_t{1} << 48) - 1);
+                        if (prior.a != receiver.hi || prior.b != receiver.lo || index < 9 || index > offhand_slot ||
+                            !packed || !payload(packed, entity->item().stack).same_kind(entity->item().stack))
+                            break;
                         --first;
+                    }
                     for (; first < i; ++first) {
                         const auto& slot = events[first];
                         const auto index = static_cast<int>(slot.c >> 48);
@@ -804,22 +1854,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                         start_cooldown(hand->id, hand->cooldown);
                     break;
                 }
-                // A successful cage attempt emits a spawn triple followed
-                // by its own level event. A reload is never an attempt.
-                if (current_projection && e.kind == entity_spawned && e.key.phase == Phase::block_entities &&
-                    gameplay::animal_species(entity->kind) && entity->animal().activity.from_spawner()) {
-                    auto next = e.key;
-                    for (std::size_t j = 1; j <= 3; ++j) {
-                        ++next.seq;
-                        if (i + j >= events.size() || events[i + j].key != next || events[i + j].dimension != level)
-                            throw std::logic_error("unlinked spawner appearance");
-                    }
-                    const auto& effect = events[i + 3];
-                    if (effect.kind != level_event || effect.a != 2004 || effect.b || effect.c)
-                        throw std::logic_error("missing spawner effect");
-                    cage_effect = i + 3;
-                    view_.announce(level, *entity, out, true, &family);
-                } else view_.announce(level, *entity, out, e.kind == entity_spawned, nullptr, nullptr, shooter);
+                view_.announce(level, *entity, out, e.kind == entity_spawned, nullptr, nullptr, shooter);
                 break;
             }
             // Only a sibling spawn in this exact birth root can be the reward.
@@ -845,7 +1880,13 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             view_.announce(level, *entity, out, true, &family, orb ? &*orb : nullptr);
             break;
         }
-        case player_spawn_block: case player_sleep:
+        case player_sleep:
+            if (has_book() && (e.c & sleep_event::entered)) {
+                if (const auto who = online_.find({e.a, e.b}); who != online_.end() && current_projection)
+                    clients_.at(who->second).criteria.push_back({"minecraft:slept_in_bed", {}, e.pos});
+            }
+            break;
+        case player_spawn_block:
             break; // delivered with the player's pose
         case animal_landing_particles: {
             if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
@@ -871,12 +1912,59 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (!audience.empty()) send(audience, wire_.landing_particles(at, state, static_cast<int>(count)));
             break;
         }
+        case command_kill: {
+            if (!current_projection || bundle_.rules->id != portal_rules) break;
+            if (!e.a || e.b > UINT8_MAX || (e.c & 0xffff00f8u) || i + 1 >= events.size())
+                throw std::logic_error("invalid command death");
+            const auto& next = events[i + 1];
+            auto key = e.key;
+            ++key.seq;
+            const Vec3 at{bits_double(next.a), bits_double(next.b), bits_double(next.c)};
+            if (!key.seq || next.key != key || next.kind != command_kill_origin || next.pos != pos ||
+                next.dimension != level || !finite(at) || !within_border(at) || block_of(at) != pos)
+                throw std::logic_error("missing command death position");
+            using Kind = gameplay::EntityKind;
+            const auto kind = static_cast<Kind>(e.b);
+            const auto& registry = config_.data ? config_.data->registries : *server::synced_registries(bundle_.protocol);
+            const auto type = server::registry_index(registry, "minecraft:damage_type", "minecraft:generic_kill");
+            const EntityView::Target victim{level, {e.a}};
+            view_.animal_event(victim, out, animal_frames, 0, type);
+            if (!(e.c & 1)) {
+                const bool young = e.c & 2;
+                using Voice = server::Wire::HostileVoice;
+                if (auto species = gameplay::animal_species(kind))
+                    animal_pain(*species, true, young, at, level, out);
+                else if (const auto fish = gameplay::fish_species(kind); fish != FishSpecies::none)
+                    emit_fish_sound(fish, server::Wire::FishSound::death, at, level, out);
+                else if (kind == Kind::slime || kind == Kind::magma_cube)
+                    slime_cue(server::Wire::SlimeSound::death, (e.c >> 8) & 255, kind == Kind::magma_cube, at, level, out);
+                else if (const auto ground = gameplay::ground_species(kind); ground != GroundSpecies{})
+                    ground_pain(ground, std::bit_cast<float>(static_cast<std::uint32_t>(e.c >> 32)), 0, false, at, level, out, young);
+                else if (kind == Kind::creeper || kind == Kind::endermite || kind == Kind::spider || kind == Kind::cave_spider)
+                    animal_pain({}, true, false, at, level, out, kind == Kind::creeper ? Voice::creeper :
+                                kind == Kind::endermite ? Voice::endermite : Voice::spider);
+                else {
+                    const auto voice = kind == Kind::wither_skeleton || kind == Kind::husk ?
+                        variant_voice(kind == Kind::wither_skeleton) :
+                        undead_voice(kind == Kind::drowned, e.c & 4, gameplay::skeleton_species(kind),
+                                     kind == Kind::zombified_piglin);
+                    animal_pain({}, true, young, at, level, out, voice);
+                }
+            }
+            view_.animal_event(victim, out, animal_frames, 3);
+            break;
+        }
+        case command_kill_origin: break;
         case animal_fall_hurt:
         case animal_void_hurt: {
             if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
             const bool impact = e.kind == animal_fall_hurt;
-            const auto before = read_animal_health(e.c);
-            const auto after = impact ? read_fall_health(e.b, e.c) : read_animal_health(e.b);
+            const bool zombie = impact && (e.b & hostile_fall);
+            const auto ground = zombie ? ground_fall_species(e.b) : GroundSpecies{};
+            const auto before = ground != GroundSpecies{} ? read_ground_health(ground, e.c) :
+                                zombie ? read_hostile_health(e.c) : read_animal_health(e.c);
+            const auto after = zombie ? read_hostile_fall_health(e.b, e.c) :
+                impact ? read_fall_health(e.b, e.c) : read_animal_health(e.b);
             if (e.key.phase != Phase::entities || e.key.root != e.a || !e.a || !before || !*before || !after ||
                 (!impact && *after != std::max(0.f, *before - 4.f))) throw std::logic_error("invalid animal injury");
             const auto& registry = config_.data ? config_.data->registries : *server::synced_registries(bundle_.protocol);
@@ -884,9 +1972,38 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                                                       impact ? "minecraft:fall" : "minecraft:out_of_world");
             const EntityView::Target target{level, {e.a}};
             view_.animal_event(target, out, animal_frames, !impact && *after == 0 ? 3 : 0, type);
+            if (zombie) {
+                const auto body = engine.entity(level, target.second);
+                if (body && ground != GroundSpecies{}) {
+                    if (gameplay::ground_species(body->kind) != ground)
+                        throw std::logic_error("inconsistent ground mob landing");
+                    if (slime_species(ground)) {
+                        const auto size = body->mob().slime.size;
+                        if (small_slime_fall(e.b) != (size == 1))
+                            throw std::logic_error("inconsistent slime landing size");
+                        using Cue = server::Wire::SlimeSound;
+                        if (!(e.b & ground_fall_silent))
+                            slime_cue(*after ? Cue::hurt : Cue::death, size, ground == GroundSpecies::magma_cube,
+                                      body->position, level, out);
+                    } else ground_pain(ground, *before, *after, e.b & ground_fall_silent, body->position, level, out);
+                } else if (body && body->spider_family() && e.b & hostile_spider) {
+                    if (((e.b & hostile_cave_spider) != 0) != (body->kind == gameplay::EntityKind::cave_spider))
+                        throw std::logic_error("inconsistent spider landing");
+                    if (!(e.b & hostile_spider_silent))
+                        animal_pain({}, *after == 0, false, body->position, level, out, server::Wire::HostileVoice::spider);
+                } else if (body && body->kind == gameplay::EntityKind::creeper && e.b & hostile_creeper) {
+                    if (!(e.b & hostile_creeper_silent))
+                        animal_pain({}, *after == 0, false, body->position, level, out, server::Wire::HostileVoice::creeper);
+                } else if (body && body->undead_family() && !(e.b & hostile_undead_silent))
+                    animal_pain({}, *after == 0, e.b & hostile_baby, body->position, level, out,
+                                variant_fall(e.b) ? variant_voice((e.b & ground_fall_mask) == wither_skeleton_fall) :
+                                undead_voice(e.b & hostile_drowned, e.b & hostile_submerged,
+                                             hostile_fall_species(e.b), e.b & hostile_zombified_piglin));
+            }
             if (impact && *after == 0) {
                 fatal_impact = target;
                 fatal_root = e.key.root;
+                fatal_hostile = zombie;
             }
             break;
         }
@@ -894,10 +2011,21 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
             using enum cauldron_event::Action;
             const auto action = cauldron_event::action(e);
-            if (action == neutral_extinguished || action == hostile_extinguished || action == creature_ignited) {
-                if (e.key.phase != Phase::entities || e.key.root != e.a || !e.a || e.b)
-                    throw std::logic_error("invalid animal cauldron contact");
+            if (action == creature_struck) {
+                // The creature already published its tracked fire bit for this turn.
+                view_.defer_fire_flag({level, {e.a}}, e.key.tick, false);
+                break;
+            }
+            const bool immersed = action == neutral_immersed || action == hostile_immersed;
+            if (action == neutral_extinguished || action == hostile_extinguished || action == creature_ignited || immersed) {
+                if (e.key.phase != Phase::entities || e.key.root != e.a || !e.a || e.b ||
+                    (immersed && bundle_.protocol != 772))
+                    throw std::logic_error("invalid animal fire contact");
                 view_.defer_fire_flag({level, {e.a}}, e.key.tick, action != creature_ignited);
+                if (immersed) {
+                    using Category = server::Wire::SoundCategory;
+                    quench_sound(e, cauldron_event::origin(e), action == neutral_immersed ? Category::neutral : Category::hostile);
+                }
             }
             if (action != item_destroyed) break;
             // An ambient burn follows the item's removal. It is absent
@@ -925,7 +2053,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 e.key.phase == Phase::entities && e.key.root == e.a &&
                 (e.c == std::to_underlying(EntityKind::cow) || e.c == std::to_underlying(EntityKind::sheep) ||
                  e.c == std::to_underlying(EntityKind::pig) || e.c == std::to_underlying(EntityKind::chicken) ||
-                 e.c == std::to_underlying(EntityKind::endermite));
+                 e.c == std::to_underlying(EntityKind::endermite) ||
+                 (e.c <= UINT8_MAX && gameplay::fish_species(static_cast<EntityKind>(e.c)) != FishSpecies::none));
             if ((impact || e.b == static_cast<std::uint64_t>(gameplay::RemovalReason::fell_out_of_world)) &&
                 bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
                 view_.animal_event({level, {e.a}}, out, animal_frames, 60);
@@ -975,30 +2104,47 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 (!i || events[i - 1].kind != sheep_dyed || events[i - 1].dimension != level))
                 throw std::logic_error("orphan sheep color");
             break;
+        case snow_golem_sheared: case bogged_sheared:
         case sheep_sheared: {
-            if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
-            // Every committed cut starts with at least one wool drop.
-            // Its launch point preserves the fractional position before
-            // the sheep can move again later in the same tick.
-            if (i + 2 >= events.size()) throw std::logic_error("missing wool drop");
-            const auto& wool = events[i + 1];
-            const auto& launch = events[i + 2];
-            auto next = e.key;
-            ++next.seq;
-            if (wool.kind != entity_spawned || wool.dimension != level || wool.key != next ||
-                wool.c != static_cast<std::uint64_t>(EntityKind::item) ||
-                !gameplay::wool::one_piece(wool.b))
-                throw std::logic_error("unlinked wool drop");
-            ++next.seq;
-            if (launch.kind != entity_spawn_position || launch.dimension != level || launch.key != next)
-                throw std::logic_error("unlinked wool position");
-            auto feet = unpack(launch);
-            feet.y -= 1;
+            if (!current_projection) break;
+            const bool bogged = e.kind == bogged_sheared;
+            const bool snow = e.kind == snow_golem_sheared;
             const bool dispenser = !e.b && !e.c;
+            // Use the launch point to recover the position at the time of the cut.
+            // The animal can move again before the end of this tick.
+            if (!e.a || i + (bogged ? 6 : 3) >= events.size() ||
+                e.key.phase != (dispenser ? Phase::block_ticks : Phase::commands))
+                throw std::logic_error("missing shearing drop");
+            auto next = e.key;
+            const auto drop = unpack(events[i + 2]);
+            for (std::size_t j = 0; j < (bogged ? 2u : 1u); ++j) {
+                const auto& item = events[i + 1 + j * 3];
+                const auto& launch = events[i + 2 + j * 3];
+                const auto& velocity = events[i + 3 + j * 3];
+                const bool mushroom = item.b == pack_stack({gameplay::items::brown_mushroom, 1}) ||
+                                      item.b == pack_stack({gameplay::items::red_mushroom, 1});
+                ++next.seq;
+                if (item.kind != entity_spawned || item.dimension != level || item.key != next || !item.a ||
+                    item.c != std::to_underlying(EntityKind::item) ||
+                    (j && item.a != events[i + 1].a + 1) ||
+                    !(snow ? item.b == pack_stack({gameplay::items::carved_pumpkin, 1}) :
+                      bogged ? mushroom : gameplay::wool::one_piece(item.b)))
+                    throw std::logic_error("unlinked shearing drop");
+                ++next.seq;
+                if (launch.kind != entity_spawn_position || launch.dimension != level || launch.key != next ||
+                    unpack(launch) != drop)
+                    throw std::logic_error("unlinked shearing position");
+                ++next.seq;
+                if (velocity.kind != entity_spawn_velocity || velocity.dimension != level || velocity.key != next)
+                    throw std::logic_error("unlinked shearing velocity");
+            }
+            auto feet = drop;
+            feet.y -= snow ? gameplay::entity_descriptor(EntityKind::snow_golem)->height :
+                      bogged ? gameplay::entity_descriptor(EntityKind::bogged)->height : 1.;
             const auto seed = static_cast<std::int64_t>(sound_seed_++);
             for (auto id : nearby(feet, 16, level)) {
                 if (const auto number = view_.network_id(id, {level, {e.a}}))
-                    send_animal(id, wire_.shear_sound(*number, dispenser, seed));
+                    send_animal(id, wire_.shear_sound(*number, dispenser, seed, bogged, snow));
             }
             if (!dispenser && e.key.phase == Phase::commands) shearing = &e;
             break;
@@ -1013,10 +2159,21 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case entity_stack_changed:
             view_.stack({level, {e.a}}, e.c, out);
             break;
+        case boat_slot_changed: case cart_slot_changed:
+            if (!e.a || (e.b >> 48) >= 27 || (e.c >> 48))
+                throw std::logic_error("invalid cart inventory event");
+            // The menu synchronizer compares each viewer's remote slots
+            // against the current load, even when the cart crossed a cell.
+            break;
+        case cart_spawner_reset:
+            if (e.key.phase != Phase::entities || !e.a || e.a != e.key.root || e.b || e.c)
+                throw std::logic_error("invalid moving spawner reset");
+            if (current_projection) view_.animal_event({level, {e.a}}, out, animal_frames, 1);
+            break;
         case spawner_reset: {
             if (!current_projection) break;
             if (e.a != 1 || e.c || (e.b == 0 ? e.key.phase != Phase::block_entities :
-                e.b == 1 ? e.key.phase != Phase::block_events : e.b != 2 || e.key.phase != Phase::commands))
+                e.b == 1 ? e.key.phase != Phase::block_events : e.b != 2 || !programmed(e)))
                 throw std::logic_error("misplaced spawner action");
             if (e.b == 1) {
                 // A queued action fires in the next event phase. Its
@@ -1036,26 +2193,695 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             send(ids, wire_.block_entity_data(wire_pos(pos), 9, spawner_data(*(*entity)->spawner)));
             break;
         }
+        case piglin_conversion:
+        case skeleton_conversion:
+        case husk_conversion:
+        case drowned_conversion: {
+            if (i < 4) throw std::logic_error("missing undead conversion");
+            (void)conversion_frame(std::span{events}.subspan(i - 4, 5));
+            if (e.kind == drowned_conversion || e.kind == husk_conversion) {
+                const bool dry = e.kind == husk_conversion;
+                const auto body = appearance(engine, events[i - 4], unpack(events[i - 3]), unpack(events[i - 2]));
+                if (!body || body->kind != (dry ? EntityKind::zombie : EntityKind::drowned))
+                    throw std::logic_error("missing water conversion replacement");
+                if (!body->undead().silent)
+                    send(nearby(center, 64, level), wire_.level_event(dry ? 1041 : 1040, wire_pos(pos), 0));
+            }
+            break;
+        }
+        case dispensed_equipment: {
+            if (!current_projection) break;
+            const auto* worn = engine.dispensed_equipment(e.key);
+            const bool mob = (e.c & mob_equipment_flag) != 0;
+            const bool extra = !mob && e.c >= extra_equipment_first;
+            if (!worn || (extra && bundle_.protocol != 772) ||
+                (mob ? !dispensed_mob_equipment(e, *worn) : i == 0 || !dispensed_equipment_pair(events[i - 1], e, *worn)))
+                throw std::logic_error("invalid dispensed equipment");
+            const auto& item = worn->item;
+            const auto component = equippable(item.components);
+            const auto range = component ? component->equip_sound.range.value_or(16.f) : 16.f;
+            const auto listeners = nearby(worn->feet, range, level);
+            if (listeners.empty()) break;
+            reserve_machine();
+            const auto seed = static_cast<std::int64_t>(sound_seed_++);
+            using Category = server::Wire::SoundCategory;
+            const auto category = mob ? Category::hostile : Category::player;
+            if (!component && item.item == gameplay::items::shield)
+                send(listeners, wire_.player_sound(server::Wire::PlayerSound::equip_generic, worn->feet, 1, 1, seed, category));
+            else
+                send(listeners, wire_.equipment_sound(item, worn->feet, seed, category));
+            break;
+        }
+        case dispenser_action: {
+            const auto action = contracts::dispenser_action(e);
+            if (!action || bundle_.rules->id != portal_rules) throw std::logic_error("invalid dispenser effect");
+            using enum DispenserAction;
+            if (*action == mud) mud_splashes(e, out, reserve_machine);
+            const auto listeners = nearby(center, 16, level);
+            if (listeners.empty()) break;
+            reserve_machine();
+            const auto seed = static_cast<std::int64_t>(sound_seed_++);
+            if (*action == mud) send(listeners, wire_.vessel_sound(VesselUse::empty_bottle, pos, seed));
+            else if (*action == place_shulker) send(listeners, wire_.place_shulker_sound(pos, seed));
+            else if (*action == charge_anchor) send(listeners, wire_.charge_anchor_sound(pos, seed));
+            else {
+                const auto kind = *action == pour_water ? ContainerUse::pour_water :
+                                  *action == pour_lava ? ContainerUse::pour_lava :
+                                  *action == place_snow ? ContainerUse::place_snow :
+                                  *action == shear_hive ? ContainerUse::shear_hive : ContainerUse::evaporate;
+                const auto pitch = *action == evaporate ? evaporation_pitch(e) : 1.f;
+                send(listeners, wire_.container_sound(kind, center, pitch, seed));
+            }
+            break;
+        }
+        case workstation_use: {
+            if (!current_projection) break;
+            const auto cue = workstation_data(e);
+            if (!cue) throw std::logic_error("invalid workstation feedback");
+            using Cue = WorkstationUse;
+            int event = 0;
+            switch (cue->action) {
+            case Cue::cut: case Cue::weave: case Cue::map: {
+                const auto source = std::tuple{level, pos, cue->action};
+                const auto [it, first] = heard.try_emplace(PlayerKey{e.a, e.b}, source);
+                if (!first && it->second == source) continue;
+                if (!first) it->second = source;
+                break;
+            }
+            case Cue::smith: event = 1044; break;
+            case Cue::grind: event = 1042; break;
+            case Cue::forge: event = 1030; break;
+            case Cue::break_anvil: event = 1029; break;
+            case Cue::enchant: break;
+            }
+            // Local world events use the block coordinates as their
+            // distance origin. Sounds come from the block center.
+            if (event)
+                send(nearby({double(pos.x), double(pos.y), double(pos.z)}, 64, level), wire_.level_event(event, wire_pos(pos), 0));
+            else
+                send(nearby(center, 16, level), wire_.workstation_sound(*cue, pos, static_cast<std::int64_t>(sound_seed_++)));
+            break;
+        }
+        case decorated_pot_use:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) play_pot(e, out);
+            break;
+        case decorated_pot_wobble: {
+            if (!current_projection) break;
+            if (!pot::valid(e) || e.key.phase != Phase::block_events || !i ||
+                events[i - 1].kind != block_event_executed || events[i - 1].dimension != level ||
+                events[i - 1].pos != pos || events[i - 1].key.root != e.key.root || events[i - 1].b != 2 ||
+                events[i - 1].a != std::to_underlying(gameplay::BlockType::other) || events[i - 1].c != 1)
+                throw std::logic_error("invalid decorated pot block event");
+            const auto block = tables_.block_id("minecraft:decorated_pot").value();
+            send(nearby({double(pos.x), double(pos.y), double(pos.z)}, 64, level),
+                 wire_.block_event(wire_pos(pos), 1, static_cast<std::uint8_t>(e.a), block));
+            break;
+        }
+        case vibration_source: {
+            if (!current_projection) break;
+            if (i + 1 == events.size() || !gameplay::in_world(bundle_.shape(level), pos))
+                throw std::logic_error("missing vibration destination");
+            const auto bytes = wire_.vibration(e, events[++i]);
+            send(nearby(unpack(e), 32, level), bytes);
+            break;
+        }
+        case vibration_travel:
+            if (current_projection) throw std::logic_error("orphan vibration destination");
+            break;
+        case catalyst_bloom:
+        case sculk_spread:
+        case sculk_charge:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) play_catalyst(e, out);
+            break;
+        case shrieker_warning:
+            if (current_projection) {
+                const Vec3 origin{double(pos.x), double(pos.y), double(pos.z)};
+                send(nearby(origin, 80, level), wire_.sensor_sound(e, static_cast<std::int64_t>(sound_seed_++)));
+            }
+            break;
+        case sensor_click:
+        case vibration_resonance:
+            if (current_projection) {
+                if (!gameplay::in_world(bundle_.shape(level), pos)) throw std::logic_error("invalid vibration sound position");
+                send(nearby({pos.x + .5, pos.y + .5, pos.z + .5}, 16, level),
+                     wire_.sensor_sound(e, static_cast<std::int64_t>(sound_seed_++)));
+            }
+            break;
+        case scaffold_place:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) play_scaffold(e, out);
+            break;
+        case sign_open:
+        case sign_action:
+            // Sent before the block changes of this tick.
+            if (current_projection && e.key.phase != Phase::commands) throw std::logic_error("invalid sign cue");
+            break;
+        case campfire_sound:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) play_campfire(e, out);
+            break;
+        case brush_stroke: case brush_complete: case brush_shatter:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) play_brush(e, out);
+            break;
+        case brush_update: {
+            if (!current_projection) break;
+            const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(e.a));
+            if (!programmed(e) || !gameplay::in_world(bundle_.shape(e.dimension), e.pos) ||
+                e.b || e.c || e.a > UINT32_MAX || !state || !gameplay::brushable(*state))
+                throw std::logic_error("invalid brush update");
+            break;
+        }
+        case trial_update: {
+            if (!current_projection) break;
+            const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(e.a));
+            if ((!programmed(e) && e.key.phase != Phase::block_entities) ||
+                !gameplay::in_world(bundle_.shape(e.dimension), e.pos) || e.b || e.c || e.a > UINT32_MAX ||
+                !state || !gameplay::trial_cell::block(*state))
+                throw std::logic_error("invalid trial update");
+            // The final block and its visible tag are sent together.
+            break;
+        }
+        case TraceKind::trial_event:
+            if (current_projection) {
+                // The eyes of a player can be above the world.
+                if (!contracts::trial_event::event(e) ||
+                    (!gameplay::in_world(bundle_.shape(e.dimension), e.pos) && (e.a != 3020 || e.b)))
+                    throw std::logic_error("invalid trial signal");
+                send(nearby({e.pos.x + .5, e.pos.y + .5, e.pos.z + .5}, 64, e.dimension),
+                     wire_.level_event(static_cast<int>(e.a), wire_pos(e.pos), static_cast<int>(e.b)));
+            }
+            break;
+        case ominous_item_ready:
+        case ominous_item_appears:
+        case ominous_item_launch: {
+            if (!current_projection) break;
+            if (!contracts::trial_event::item(e) || !gameplay::in_world(bundle_.shape(e.dimension), e.pos))
+                throw std::logic_error("invalid ominous item cue");
+            const auto adjacent = [&](std::size_t first, std::size_t last) {
+                if (last >= events.size()) return false;
+                auto key = events[first].key;
+                for (auto j = first; j <= last; ++j, ++key.seq)
+                    if (events[j].dimension != e.dimension || events[j].key != key || events[j].pos != e.pos)
+                        return false;
+                return true;
+            };
+            if (e.kind == ominous_item_appears || (e.kind == ominous_item_launch && e.b == 3021)) {
+                if (i < 3 || !adjacent(i - 3, i) || events[i - 3].kind != entity_spawned ||
+                    events[i - 2].kind != entity_spawn_position || events[i - 1].kind != entity_spawn_velocity)
+                    throw std::logic_error("missing ominous item birth");
+                if (e.kind == ominous_item_appears) {
+                    if (events[i - 3].a != e.a || events[i - 3].c != std::to_underlying(EntityKind::ominous_item_spawner))
+                        throw std::logic_error("wrong ominous item source");
+                } else if (events[i - 3].a == e.a || !adjacent(i, i + 1) ||
+                           events[i + 1].kind != entity_removed || events[i + 1].a != e.a)
+                    throw std::logic_error("missing ominous item retirement");
+            } else if (e.kind == ominous_item_launch &&
+                       (!adjacent(i, i + 4) || events[i + 1].kind != entity_spawned ||
+                        events[i + 4].kind != ominous_item_launch || events[i + 4].b != 3021))
+                throw std::logic_error("unpaired ominous launch sound");
+            if (e.kind == ominous_item_launch)
+                send(nearby({e.pos.x + .5, e.pos.y + .5, e.pos.z + .5}, 64, e.dimension),
+                     wire_.level_event(static_cast<int>(e.b), wire_pos(e.pos), static_cast<int>(e.c)));
+            else
+                send(nearby({e.pos.x + .5, e.pos.y + .5, e.pos.z + .5}, 16, e.dimension),
+                     wire_.trial_sound(e, static_cast<std::int64_t>(sound_seed_++)));
+            break;
+        }
+        case trial_sound:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) play_trial(e, out);
+            break;
+        case trial_omen:
+            // The avatar effect diff already sends removal, replacement and
+            // the sound to nearby players. Keep the conversion in the log.
+            if (current_projection && (e.key.phase != Phase::block_entities || (!e.a && !e.b) ||
+                !e.c || e.c > 256 || !gameplay::in_world(bundle_.shape(e.dimension), e.pos)))
+                throw std::logic_error("invalid omen conversion");
+            break;
+        case ghast_hydration:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) play_dried_ghast(e, out);
+            break;
+        case ghastling_spawn:
+            if (current_projection) {
+                if (bundle_.protocol != 772 || i < 3 || events[i - 3].kind != entity_spawned ||
+                    events[i - 3].c != std::to_underlying(EntityKind::happy_ghast))
+                    throw std::logic_error("unpaired ghastling hatch");
+                const auto seed = static_cast<std::int64_t>(sound_seed_++);
+                for (auto viewer : nearby(center, 16, level))
+                    if (const auto number = view_.network_id(viewer, {level, {e.a}}))
+                        out.send(viewer, wire_.ghastling_sound(*number, seed));
+            }
+            break;
+        case conduit_place:
+        case conduit_sound:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) play_conduit(e, out);
+            break;
+        case conduit_target:
+            if (current_projection && (e.key.phase != Phase::block_entities || e.c > 1 ||
+                (!e.c && (e.a || e.b)) || !gameplay::in_world(bundle_.shape(e.dimension), e.pos)))
+                throw std::logic_error("invalid conduit target");
+            break;
+        case copper_bulb_sound:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) {
+                if (e.a != 2 && (i + 1 == events.size() || !bulb_edge(e, events[i + 1])))
+                    throw std::logic_error("invalid copper bulb transition");
+                play_bulb(e, out);
+            }
+            break;
+        case bell_sound:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) play_bell(e, out);
+            break;
+        case bell_swing: {
+            if (!current_projection) break;
+            if (e.a < 2 || e.a > 5 || e.b || e.c || !gameplay::in_world(bundle_.shape(level), pos) ||
+                e.key.phase != Phase::block_events || !i || events[i - 1].kind != block_event_executed ||
+                events[i - 1].dimension != level || events[i - 1].pos != pos ||
+                events[i - 1].key.root != e.key.root || events[i - 1].b != 3 ||
+                events[i - 1].a != std::to_underlying(gameplay::BlockType::other) || events[i - 1].c != 1)
+                throw std::logic_error("invalid bell swing");
+            send(nearby({double(pos.x), double(pos.y), double(pos.z)}, 64, level),
+                 wire_.block_event(wire_pos(pos), 1, static_cast<std::uint8_t>(e.a),
+                                   tables_.block_id("minecraft:bell").value()));
+            break;
+        }
+        case sponge_sound:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) play_sponge(e, out);
+            break;
+        case tripwire_sound:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) play_hook(e, out);
+            break;
+        case jukebox_playback:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) jukebox_play(e, out);
+            break;
+        case jukebox_note: {
+            if (!current_projection) break;
+            if (e.a > 3 || e.b || e.c || e.key.phase != Phase::block_entities)
+                throw std::logic_error("invalid jukebox note");
+            const Vec3 at{center.x, pos.y + static_cast<double>(1.2f), center.z};
+            send(nearby(at, 32, level), wire_.particles(server::Wire::Particle::note, at,
+                 {static_cast<float>(e.a) / 24.f, 0, 0}, 1.f, 0));
+            break;
+        }
+        case warden_attack: case warden_sonic: case warden_status: {
+            if (!current_projection) break;
+            require_warden(e, e.a);
+            if (e.kind == warden_status) {
+                if (e.c || (e.b != 61 && e.b != 62)) throw std::logic_error("invalid warden status");
+                view_.animal_event({level, {e.a}}, out, animal_frames, static_cast<std::uint8_t>(e.b));
+            } else if (!e.b && !e.c) {
+                if (e.kind != warden_attack) throw std::logic_error("missing sonic boom recipient");
+                // The hand animation precedes the attack sound. A
+                // protected target may not produce a second record.
+                view_.animal_event({level, {e.a}}, out, animal_frames, 4);
+            } else if (i + 1 < events.size() && events[i + 1].kind == animal_arrow_sound) {
+                if (i + 3 >= events.size() || !mob_melee_group(events[i + 1], events[i + 2], events[i + 3], &e))
+                    throw std::logic_error("unpaired warden impact");
+            } else {
+                auto next = e.key;
+                if (++next.seq == 0 || i + 1 >= events.size() || events[i + 1].kind != player_hurt ||
+                    events[i + 1].key != next || events[i + 1].dimension != level ||
+                    events[i + 1].a != e.b || events[i + 1].b != e.c)
+                    throw std::logic_error("unpaired warden victim");
+                if (avatars()) direct_hit(engine, std::span{events}.subspan(i), shooter, out);
+            }
+            break;
+        }
+        case warden_sound: {
+            if (!current_projection) break;
+            if (!e.a || e.a > std::to_underlying(WardenSound::agitated))
+                throw std::logic_error("unknown warden sound");
+            const auto voice = static_cast<WardenSound>(e.a);
+            if (voice != WardenSound::agitated) require_warden(e, e.key.root);
+            const auto coord = [](std::uint64_t n) { return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(n)); };
+            const auto x = coord(e.b >> 32), z = coord(e.b), y = coord(e.c >> 32);
+            const auto pitch = std::bit_cast<float>(static_cast<std::uint32_t>(e.c));
+            const auto radius = voice == WardenSound::listen || voice == WardenSound::listen_angry ||
+                voice == WardenSound::attack ? 160 :
+                voice == WardenSound::roar || voice == WardenSound::charge || voice == WardenSound::boom ? 48 : 80;
+            send(nearby({x / 8., y / 8., z / 8.}, radius, level),
+                 wire_.warden_sound(voice, x, y, z, pitch, static_cast<std::int64_t>(sound_seed_++)));
+            break;
+        }
+        case warden_beam: {
+            if (!current_projection) break;
+            require_warden(e, e.key.root);
+            auto next = e.key;
+            if (++next.seq == 0 || i + 1 >= events.size() || events[i + 1].kind != warden_beam ||
+                events[i + 1].key != next || events[i + 1].dimension != level || events[i + 1].pos != e.pos)
+                throw std::logic_error("missing sonic boom endpoint");
+            const auto& aim = events[++i];
+            const Vec3 start{bits_double(e.a), bits_double(e.b), bits_double(e.c)};
+            const auto dx = bits_double(aim.a) - start.x;
+            const auto dy = bits_double(aim.b) - start.y;
+            const auto dz = bits_double(aim.c) - start.z;
+            const auto length = std::hypot(dx, dy, dz);
+            // Range is measured between feet. A large slime's eyes
+            // can sit many blocks above the top of that interval.
+            if (!std::isfinite(length) || std::hypot(dx, dz) > 15. || dy < -22. || dy > 88. ||
+                std::floor(start.x) != e.pos.x || std::floor(start.z) != e.pos.z ||
+                start.y - e.pos.y < 1.6f || start.y - e.pos.y > 1. + 1.6f)
+                throw std::logic_error("invalid sonic boom endpoints");
+            for (int step = 1; step <= static_cast<int>(length) + 6; ++step) {
+                const auto scale = length > 1.e-7 ? step / length : 0.;
+                const Vec3 spot{start.x + dx * scale, start.y + dy * scale, start.z + dz * scale};
+                send(nearby(spot, 32, level), wire_.simple_particle("minecraft:sonic_boom", spot, {}, 0, 1, false));
+            }
+            break;
+        }
+        case enderman_teleport: {
+            if (!current_projection) break;
+            if (i + 1 >= events.size() || !contracts::enderman::teleport(e, events[i + 1]))
+                throw std::logic_error("unpaired enderman teleport");
+            const auto at = contact_position::origin(events[++i]);
+            if (!e.b) {
+                // Both sound records refer to the arrival position, even
+                // when the departure cell is outside the audible range.
+                const auto audience = nearby(at, 16, level);
+                for (int repeat = 0; repeat < 2; ++repeat)
+                    send(audience, wire_.player_sound(server::Wire::PlayerSound::enderman_teleport, at, 1, 1,
+                         static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::hostile));
+            }
+            break;
+        }
+        case enderman_carry: {
+            if (!current_projection) break;
+            const auto old = gameplay::BlockState::decode(static_cast<std::uint32_t>(e.b));
+            const auto now = gameplay::BlockState::decode(static_cast<std::uint32_t>(e.c));
+            if (!e.a || e.key.phase != Phase::entities || e.key.root != e.a || !within_border(e.pos) ||
+                e.b > UINT32_MAX || e.c > UINT32_MAX || !old || !now || old->is_air() == now->is_air() ||
+                old->is_unloaded() || now->is_unloaded())
+                throw std::logic_error("inconsistent enderman cargo");
+            break;
+        }
+        case snow_golem_built: case wither_built: case iron_golem_built:
+            if (current_projection && i != assembled) throw std::logic_error("missing assembly pattern");
+            if (current_projection && has_book()) {
+                const auto who = online_.find({e.b, e.c});
+                if (who != online_.end())
+                    clients_.at(who->second).criteria.push_back({"minecraft:summoned_entity",
+                        e.kind == wither_built ? "minecraft:wither" : e.kind == snow_golem_built ?
+                            "minecraft:snow_golem" : "minecraft:iron_golem", e.pos});
+            }
+            break;
+        case silverfish_smoke:
+            if (!current_projection) break;
+            if (e.b ? i + 1 == events.size() || !silverfish_retired(e, events[i + 1]) :
+                      i < 3 || !structure_appearance(std::span{events}.subspan(i - 3, 4)))
+                throw std::logic_error("inconsistent silverfish appearance");
+            view_.animal_event({level, {e.a}}, out, animal_frames, 20);
+            break;
+        case frog_lay: case frog_hatch: case turtle_lay: case turtle_crack: case turtle_hatch:
+        case sniffer_lay: case sniffer_crack: case sniffer_hatch: case tadpole_grow: case armadillo_shed: case turtle_shed:
+        case wild_eat: case wild_milk: case wild_bowl: case armadillo_brush:
+        case mooshroom_shear: case wolf_dress: case wolf_shear: case wolf_repair:
+        case mount_board: case mount_leave: case mount_open: case mount_equipment: case mount_status:
+        case ghast_harness: case ghast_shear: case goggles_down: case goggles_up:
+        case lead_tie: case lead_untie: case lead_snap: case lead_cut: case knot_place: case knot_break:
+        case horse_eat: case horse_angry: case camel_eat: case horse_saddle: case horse_dress:
+        case camel_saddle: case horse_jump: case camel_dash: case camel_dash_ready: case camel_sit: case camel_stand: case saddle_shear: case pig_saddle: case pig_boost: case camel_pose:
+        case donkey_chest: case mule_chest: case llama_chest: case llama_dress:
+        case donkey_eat: case mule_eat: case llama_eat: case donkey_angry: case mule_angry: case llama_angry:
+        case pack_chest: case pack_slot: case llama_spit:
+        case strider_saddle: case strider_eat: case strider_retreat: case strider_happy: case strider_boost:
+            if (!prefix_ || i >= prefix_->records) mount_event(e, engine, out, animal_frames);
+            break;
+        case merchant_open: case merchant_trade: case merchant_slots: case merchant_closed: {
+            if (!current_projection) break;
+            if ((!e.a && !e.b) || !e.c) throw std::logic_error("invalid merchant session");
+            if (const auto user = online_.find({e.a, e.b}); user != online_.end()) {
+                auto& c = clients_.at(user->second);
+                c.refresh_hands = true;
+                if (e.kind == merchant_closed && c.window && c.window->merchant.value == e.c) {
+                    out.send(user->second, wire_.close_screen(c.window->id));
+                    c.window.reset();
+                    c.grid_resends = 0;
+                    c.highlights.erase(c.highlights.lower_bound(player_slots), c.highlights.end());
+                }
+            }
+            break;
+        }
+        case allay_copy: {
+            if (!current_projection) break;
+            if (i < 3 || !e.a || !e.b || e.a == e.b || e.c > 1 || e.key.phase != Phase::commands ||
+                events[i - 3].kind != entity_spawned || events[i - 3].a != e.b ||
+                events[i - 3].c != std::to_underlying(EntityKind::allay) ||
+                events[i - 3].key.root != e.key.root || events[i - 3].dimension != level ||
+                events[i - 2].kind != entity_spawn_position || events[i - 1].kind != entity_spawn_velocity)
+                throw std::logic_error("invalid allay duplication");
+            view_.animal_event({level, {e.a}}, out, animal_frames, 18);
+            break;
+        }
+        case mob_collect: case resident_collect: {
+            if (!current_projection) break;
+            if (!e.a || !e.b || e.a == e.b || !e.c || e.c > 127 || e.key.phase != Phase::entities || e.key.root != e.b)
+                throw std::logic_error("invalid mob pickup");
+            for (const auto& [id, unused] : clients_) {
+                const auto item = view_.network_id(id, {level, {e.a}});
+                const auto person = view_.network_id(id, {level, {e.b}});
+                if (item && person)
+                    out.send(id, wire_.take_item_entity(*item, *person, static_cast<std::int32_t>(e.c)));
+            }
+            break;
+        }
+        case resident_work: {
+            if (!current_projection) break;
+            if (!e.a || e.key.phase != Phase::entities || e.key.root != e.a || e.c ||
+                !e.b || e.b >= std::size(professions) || e.b == std::to_underlying(Profession::nitwit))
+                throw std::logic_error("invalid villager work cue");
+            const Vec3 at{pos.x+.5, pos.y+.5, pos.z+.5};
+            send(nearby(at, 16, level), wire_.villager_sound(static_cast<Profession>(e.b),
+                pos.x*8+4, pos.y*8+4, pos.z*8+4, 1.f, static_cast<std::int64_t>(sound_seed_++)));
+            break;
+        }
+        case nether_conversion: {
+            if (!current_projection) break;
+            const auto source = static_cast<GroundSpecies>(e.c & 255);
+            const auto pitch = std::bit_cast<float>(static_cast<std::uint32_t>(e.c >> 32));
+            const auto type = source == GroundSpecies::hoglin ? EntityKind::zoglin : EntityKind::zombified_piglin;
+            if (!e.a || !e.b || e.a == e.b || (e.c & 0xffffff00U) ||
+                (source != GroundSpecies::hoglin && source != GroundSpecies::piglin && source != GroundSpecies::piglin_brute) ||
+                e.key.phase != Phase::entities || e.key.root != e.a || i < 4 || events[i-1].kind != entity_removed ||
+                events[i-1].a != e.a || events[i-2].kind != entity_spawn_velocity || events[i-3].kind != entity_spawn_position ||
+                events[i-4].kind != entity_spawned || events[i-4].a != e.b || events[i-4].c != std::to_underlying(type))
+                throw std::logic_error("unlinked nether conversion");
+            if (e.c >> 32) {
+                const auto at = unpack(events[i-3]);
+                send(nearby(at, 16, level), wire_.nether_conversion_sound(source, at, pitch, static_cast<std::int64_t>(sound_seed_++)));
+            }
+            break;
+        }
+        case resident_conversion: {
+            if (!current_projection) break;
+            const auto type = e.c & 255U;
+            if (!e.a || !e.b || e.a == e.b || (type != 1 && type != 2) || (e.c & ~511ULL) ||
+                e.key.phase != Phase::entities || i < 4 || events[i-1].kind != entity_removed ||
+                events[i-1].a != e.a || events[i-4].kind != entity_spawned || events[i-4].a != e.b ||
+                events[i-4].c != std::to_underlying(type == 1 ? EntityKind::villager : EntityKind::zombie_villager))
+                throw std::logic_error("unlinked villager conversion");
+            if (!(e.c & 256))
+                send(nearby(center, 64, level), wire_.level_event(type == 1 ? 1027 : 1026, wire_pos(pos), 0));
+            break;
+        }
+        case resident_status:
+            if (!current_projection) break;
+            if (!e.a || e.c || (e.b != 12 && e.b != 13 && e.b != 14 && e.b != 16))
+                throw std::logic_error("invalid villager interaction");
+            view_.animal_event({level, {e.a}}, out, animal_frames, static_cast<std::uint8_t>(e.b));
+            break;
+        case cat_status: {
+            if (!current_projection) break;
+            const bool birth = e.key.phase == Phase::entities && e.key.root == e.a && e.b == 18;
+            if (!e.a || e.c || (e.b != 6 && e.b != 7 && e.b != 18) ||
+                (!birth && e.key.phase != Phase::commands))
+                throw std::logic_error("invalid cat interaction");
+            if (birth) {
+                auto key = e.key;
+                if (i + 1 == events.size() || key.seq == UINT32_MAX) throw std::logic_error("missing kitten");
+                ++key.seq;
+                const auto& child = events[i + 1];
+                if (child.key != key || child.dimension != level || child.kind != entity_spawned ||
+                    child.c != std::to_underlying(EntityKind::cat) || !child.a || child.a == e.a)
+                    throw std::logic_error("unlinked kitten");
+            }
+            view_.animal_event({level, {e.a}}, out, animal_frames, static_cast<std::int8_t>(e.b));
+            break;
+        }
+        case iron_golem_repair: {
+            if (!current_projection) break;
+            const auto part = [](std::uint64_t q) { return std::bit_cast<std::int32_t>(std::uint32_t(q)) / 8.; };
+            const auto pitch = std::bit_cast<float>(std::uint32_t(e.c));
+            if (!e.a || e.key.phase != Phase::commands || !(pitch >= .8f && pitch <= 1.2f))
+                throw std::logic_error("invalid iron golem repair");
+            golem_sound(server::Wire::GolemSound::repair, {part(e.b >> 32), part(e.c >> 32), part(e.b)}, level, out, pitch);
+            break;
+        }
         case level_event: {
+            if (e.a == 1028 && e.c == 1 && current_projection) {
+                for (const auto& [viewer, player] : players_) {
+                    const auto origin = player.dimension == level ? pos : contracts::block_of(player.position);
+                    out.send(viewer, wire_.level_event(1028, wire_pos(origin), 0, true));
+                }
+                break;
+            }
+            if (e.a == 2009 && current_projection && prefix_ && i < prefix_->records) break;
             const bool destroyed = e.a == 2001;
-            if (ignition::level_effect(e) && avatars() && config_.chunk_projection == ChunkProjection::current) break;
+            if (destroyed && (e.c == 2 || e.c == 3)) {
+                if (!current_projection || (assembled != events.size() && i < assembled)) break;
+                const std::size_t cells = e.c == 3 ? 3 : 9;
+                if (events.size() - i < cells + 4) throw std::logic_error("incomplete assembly");
+                const auto states = assembly_data(palette(), std::span{events}.subspan(i, cells + 4));
+                assembled = i + cells + 3;
+                for (std::size_t j = 0; j < cells; ++j) {
+                    const auto cell = events[i + j].pos;
+                    send(nearby({cell.x + .5, cell.y + .5, cell.z + .5}, 64, level),
+                         wire_.level_event(2001, wire_pos(cell), states[j]));
+                }
+                break;
+            }
+            const bool snow = current_projection && destroyed && e.key.phase == Phase::block_ticks;
+            if (!snow && ignition::level_effect(e) && avatars() && config_.chunk_projection == ChunkProjection::current) break;
             const auto data = destroyed ? ignition::destroyed(palette(), e.b) : static_cast<int>(e.b);
             send(nearby(center, 64, level), wire_.level_event(static_cast<int>(e.a), wire_pos(pos), data));
             if (i == cage_effect) view_.animal_event({level, {events[i - 3].a}}, out, animal_frames, 20);
             break;
         }
+        case crystal_detonation: {
+            if (!current_projection) break;
+            auto key = e.key;
+            ++key.seq;
+            if (i + 1 == events.size() || events[i + 1].kind != entity_removed ||
+                events[i + 1].key != key || events[i + 1].dimension != level ||
+                events[i + 1].pos != e.pos || events[i + 1].a != e.a ||
+                events[i + 1].b != std::to_underlying(gameplay::RemovalReason::exploded))
+                throw std::logic_error("missing End crystal removal");
+            view_.begin_crystal(e);
+            break;
+        }
+        case player_cart_blast_source: case cart_blast_source: {
+            if (!current_projection) break;
+            if (i + 1 == events.size()) throw std::logic_error("unpaired TNT minecart source");
+            const auto& next = events[i + 1];
+            if (next.kind == explosion) {
+                if (!cart_event::detonation(e, next))
+                    throw std::logic_error("inconsistent TNT minecart blast");
+                break;
+            }
+            auto key = e.key;
+            ++key.seq;
+            if (!cart_event::victim(e) || next.dimension != level || next.key != key)
+                throw std::logic_error("invalid TNT minecart victim");
+            if (next.kind == player_hurt) {
+                if (avatars()) direct_hit(engine, std::span{events}.subspan(i), shooter, out);
+            } else if (!i || events[i - 1].kind != animal_arrow_sound)
+                throw std::logic_error("invalid TNT minecart recipient");
+            break;
+        }
+        case wither_spawn:
+            if (!current_projection) break;
+            if (e.key.phase != Phase::entities || e.key.root != e.a || !e.a || e.a == UINT64_MAX ||
+                e.b || e.c || !within_border(pos)) throw std::logic_error("invalid wither spawn cue");
+            for (const auto& [viewer, player] : players_) {
+                const auto origin = player.dimension == level ? pos : contracts::block_of(player.position);
+                out.send(viewer, wire_.level_event(1023, wire_pos(origin), 0, true));
+            }
+            break;
+        case wither_blast_source: case crystal_blast_source: case creeper_blast_source: {
+            if (!current_projection) break;
+            if ((!creeper_event::valid_mob_blast(e) && !view_.crystal_source(e)) || i + 1 == events.size())
+                throw std::logic_error("invalid explosion source");
+            const auto& next = events[i + 1];
+            if (next.dimension != level || next.key.phase != e.key.phase || next.key.root != e.key.root)
+                throw std::logic_error("unpaired explosion source");
+            if (next.kind == player_hurt) {
+                if (avatars()) direct_hit(engine, std::span{events}.subspan(i), shooter, out);
+            } else if (next.kind != explosion && (!i || events[i - 1].kind != animal_arrow_sound)) {
+                throw std::logic_error("invalid blast recipient");
+            }
+            break;
+        }
+        case mace_slam: {
+            if (e.key.phase != Phase::commands || (!e.a && !e.b) || e.c > 2)
+                throw std::logic_error("invalid mace landing");
+            if (!current_projection) break;
+            const auto who = online_.find({e.a, e.b});
+            if (who != online_.end() && players_.at(who->second).dimension == level) {
+                const auto& actor = players_.at(who->second);
+                out.send(who->second, wire_.entity_motion(actor.number, {0., .01f, 0.}));
+                using Sound = server::Wire::PlayerSound;
+                const auto sound = e.c == 2 ? Sound::mace_heavy : e.c ? Sound::mace_ground : Sound::mace_air;
+                send(nearby(actor.position, 16, level), wire_.player_sound(sound, actor.position, 1, 1,
+                    static_cast<std::int64_t>(sound_seed_++)));
+            }
+            send(nearby(center, 64, level), wire_.level_event(2013, wire_pos(pos), 750));
+            break;
+        }
+        case mace_bystander: {
+            auto key = e.key;
+            ++key.seq;
+            if (e.key.phase != Phase::commands || (!e.a && !e.b) || e.c || i + 1 >= events.size() ||
+                events[i + 1].kind != player_impulse || events[i + 1].key != key ||
+                events[i + 1].pos != pos || events[i + 1].dimension != level)
+                throw std::logic_error("missing mace impulse");
+            const auto speed = unpack(events[i + 1]);
+            if (!finite(speed)) throw std::logic_error("invalid mace impulse");
+            const auto who = online_.find({e.a, e.b});
+            if (current_projection && who != online_.end() && players_.at(who->second).dimension == level)
+                out.send(who->second, wire_.entity_motion(players_.at(who->second).number, speed));
+            break;
+        }
+        case weapon_burst: {
+            auto key = e.key;
+            ++key.seq;
+            if (e.key.phase != Phase::commands || (!e.a && !e.b) || e.c || i + 1 >= events.size() ||
+                events[i + 1].kind != explosion || events[i + 1].key != key ||
+                events[i + 1].pos != pos || events[i + 1].dimension != level)
+                throw std::logic_error("missing enchanted wind burst");
+            break;
+        }
+        case weapon_wind_block:
+        case wind_block:
+            if (current_projection) {
+                if (!gameplay::in_world(bundle_.shape(level), pos)) throw std::logic_error("invalid wind action position");
+                send(nearby(center, 16, level), wire_.wind_click(e, static_cast<std::int64_t>(sound_seed_++)));
+            }
+            break;
+        case wind_burst:
+            if (i + 1 == events.size() || !wind_event::burst(e, events[i + 1]))
+                throw std::logic_error("missing wind explosion");
+            break;
+        case fireball_detonation:
+            if (i + 1 == events.size() || !fireball_event::detonation(e, events[i + 1]))
+                throw std::logic_error("missing fireball explosion");
+            break;
         case explosion: {
             const auto origin = unpack(e);
+            const bool creeper = i && creeper_event::mob_blast(events[i - 1].kind);
+            const bool ball = i && events[i - 1].kind == fireball_detonation;
+            const bool enchanted = i && events[i - 1].kind == weapon_burst;
+            const bool wind = enchanted || (i && events[i - 1].kind == wind_burst);
+            const bool breeze = wind && !enchanted && events[i - 1].b != 0;
+            const bool cart = i && events[i - 1].kind == cart_blast_source;
+            const bool crystal = i && events[i - 1].kind == crystal_blast_source;
+            if (current_projection && crystal && (!view_.crystal_source(events[i - 1]) || events[i - 1].pos != e.pos))
+                throw std::logic_error("mismatched End crystal center");
+            const bool large = cart ? std::bit_cast<float>(static_cast<std::uint32_t>(events[i - 1].b)) >= 2.f :
+                               !(creeper || ball) || (events[i - 1].b >= 2 && events[i - 1].c);
             auto audience = nearby(origin, 64, level);
-            // Leave the main cursor alone so observers also see every
-            // target and impulse. A blocked hit sends three zeroes,
-            // distinct from an explosion outside the player's radius.
+            // A blast carries each recipient's raw push, including a
+            // possible zero vector at the edge. The preceding injury
+            // supplies the separate post-movement velocity to trackers.
             std::map<ConnId, Vec3> pushes;
             for (auto j = i + 1; j < events.size() && events[j].kind == player_blast; j += 2) {
                 const auto& target = events[j];
                 if (j + 1 == events.size() || events[j + 1].kind != player_impulse ||
                     target.dimension != level || events[j + 1].dimension != level)
                     throw std::logic_error("incomplete blast impulse");
+                if (creeper || crystal || ball || cart || wind) {
+                    auto key = events[j - 1].key;
+                    ++key.seq;
+                    if (target.key != key || target.pos != e.pos || events[j + 1].pos != e.pos)
+                        throw std::logic_error("inconsistent blast recipient");
+                    ++key.seq;
+                    if (events[j + 1].key != key)
+                        throw std::logic_error("inconsistent blast impulse");
+                }
                 const auto who = online_.find({target.a, target.b});
                 if (who != online_.end()) pushes.emplace(who->second, unpack(events[j + 1]));
             }
@@ -1063,38 +2889,770 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 std::erase_if(audience, [&](ConnId id) {
                     const auto hit = pushes.find(id);
                     if (hit == pushes.end()) return false;
-                    out.send(id, wire_.explosion(origin, hit->second));
+                    out.send(id, wind ? wire_.wind_burst(origin, hit->second, breeze, enchanted) :
+                                 wire_.explosion(origin, hit->second, large));
                     return true;
                 });
             }
-            send(audience, wire_.explosion(origin));
+            send(audience, wind ? wire_.wind_burst(origin, {}, breeze, enchanted) : wire_.explosion(origin, {}, large));
+            if (crystal) {
+                view_.finish_crystal();
+                if (crystal_feedback) {
+                    const auto& hit = events[*crystal_feedback];
+                    if (hit.key.root != e.key.root || hit.dimension != level || hit.a != events[i - 1].a)
+                        throw std::logic_error("mismatched crystal strike");
+                    strike_sound(*crystal_feedback);
+                    crystal_feedback.reset();
+                }
+            }
             break;
         }
         case arrow_faded:
             if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
                 view_.fade_shot({level, {e.a}}, out, animal_frames);
             break;
+        case creature_drown:
+            if (current_projection) {
+                if (e.key.phase != Phase::entities || !e.a || e.key.root != e.a || e.b || e.c)
+                    throw std::logic_error("invalid drowning pulse");
+                if (bundle_.protocol == 772) view_.animal_event({level, {e.a}}, out, animal_frames, 67);
+            }
+            break;
         case animal_arrow_sound:
             if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
-                animal_arrow_feedback(std::span{events}.subspan(i), shooter, out, animal_frames);
+                const bool ward = i && (events[i - 1].kind == warden_attack || events[i - 1].kind == warden_sonic) &&
+                                  i + 1 < events.size() && events[i + 1].kind == mob_melee_source;
+                const bool core = i && e.key.phase == Phase::block_entities && events[i - 1].kind == conduit_sound;
+                animal_arrow_feedback(engine, std::span{events}.subspan(i - (ward || core ? 1 : 0)), shooter, out, animal_frames);
                 // The burn sound also follows a stronger contact during
                 // protection, when there is no second hurt sound.
                 const bool lava = events[i + 1].kind == animal_lava_hurt;
                 if (e.c & 256U) {
                     fatal_impact = EntityView::Target{level, {e.a}};
                     fatal_root = e.key.root;
-                    fatal_mite = (e.c & 255U) == 0;
+                    fatal_hostile = (e.c & 255U) == 0;
                     if (lava) fatal_lava = &e;
                 } else if (lava) lava_sound(e);
             }
             break;
+        case fish_released:
+            if (i < 3 || !fish_release_appearance(std::span{events}.subspan(i - 3, 4)))
+                throw std::logic_error("missing fish birth");
+            if (e.key.phase == Phase::block_ticks) break;
+            if (hand && hand->cooldown && hand->cooldown->trigger == ItemCooldown::Trigger::direct) {
+                if (players_.at(hand->id).key() != PlayerKey{e.a, e.b}) throw std::logic_error("foreign fish cooldown");
+                start_cooldown(hand->id, hand->cooldown);
+            }
+            break;
+        case creeper_igniter: {
+            if (!current_projection || (prefix_ && i < prefix_->records)) break;
+            if (i + 1 == events.size() || !creeper_event::ignition(e, events[i + 1]))
+                throw std::logic_error("unpaired creeper igniter");
+            creeper_ignition({{e.b, e.c}, events[i + 1]}, out, animal_frames);
+            break;
+        }
+        case creeper_fuse:
+            if (!current_projection || (prefix_ && i < prefix_->records)) break;
+            if (e.key.phase != Phase::commands) creeper_ignition({{}, e}, out, animal_frames);
+            else if (!i || !creeper_event::ignition(events[i - 1], e))
+                throw std::logic_error("missing creeper igniter");
+            break;
+        case axolotl_captured: case tadpole_captured: case fish_captured:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) fish_capture(e, out);
+            break;
+        case pufferfish_puff:
+        case fish_flop: {
+            if (!current_projection) break;
+            using Sound = server::Wire::FishSound;
+            if (e.key.phase != Phase::entities || !e.a || e.key.root != e.a)
+                throw std::logic_error("invalid fish activity");
+            auto fish = engine.entity(level, {e.a});
+            if (!fish) fish = engine.appearance(level, {e.a});
+            // A later action may already have removed the source.
+            if (!fish) break;
+            if (!fish->fish_family() || fish->fish().silent)
+                throw std::logic_error("invalid fish sound source");
+            const auto species = gameplay::fish_species(fish->kind);
+            if (e.kind == pufferfish_puff) {
+                if (species != FishSpecies::pufferfish || !pufferfish_sound::valid(e.b, e.c))
+                    throw std::logic_error("invalid pufferfish size change");
+                const bool inflated = std::uint32_t(e.c) > e.b;
+                emit_fish_sound(species, inflated ? Sound::inflate : Sound::deflate, fish->position, level, out,
+                                pufferfish_sound::pitch(e.c));
+            } else {
+                const auto part = [](std::uint64_t q) { return std::bit_cast<std::int32_t>(std::uint32_t(q)) / 8.; };
+                const auto pitch = std::bit_cast<float>(std::uint32_t(e.c));
+                if (!(pitch >= .8f && pitch <= 1.2f)) throw std::logic_error("invalid fish flop pitch");
+                emit_fish_sound(species, Sound::flop, {part(e.b >> 32), part(e.c >> 32), part(e.b)}, level, out, pitch);
+            }
+            break;
+        }
+        case mob_melee_source: {
+            if (!current_projection) break;
+            const auto* ward = i >= 2 && (events[i - 2].kind == warden_attack || events[i - 2].kind == warden_sonic)
+                ? &events[i - 2] : nullptr;
+            if (!i || i + 1 == events.size() || !mob_melee_group(events[i - 1], e, events[i + 1], ward))
+                throw std::logic_error("unpaired mob attack");
+            if (!ward) attack_sound(e);
+            break;
+        }
+        case wololo:
+            if (current_projection && (e.key.phase != Phase::entities || !e.key.root || !e.a ||
+                e.a == e.key.root || e.b != 14 || e.c != 11)) throw std::logic_error("invalid wool spell");
+            break;
+        case raid_conversion: case raid_open: case raid_horn: case raid_hero:
+        case raid_victory: case raid_loss: case raid_stop: {
+            if (!current_projection) break;
+            if (e.key.phase != Phase::chunks || e.key.root != 6 || level == DimensionId::the_nether)
+                throw std::logic_error("invalid raid phase");
+            if (e.kind != raid_horn) break;
+            if (!e.a || !e.b || e.b > 8 || !e.c) throw std::logic_error("invalid raid horn");
+            protocol::Writer holder;
+            holder.varint(bundle_.protocol == 769 ? 1178 : 1217);
+            const auto seed = static_cast<std::int64_t>(sound_seed_++);
+            const auto* raids = engine.raids();
+            const gameplay::Raid* group{};
+            if (raids) {
+                const auto& events = raids->levels[level == DimensionId::the_end].events;
+                const auto found = std::ranges::find(events, e.a, &gameplay::Raid::id);
+                if (found != events.end()) group = &*found;
+            }
+            for (const auto& [id, client] : clients_) {
+                const auto& p = players_.at(id);
+                if (p.dimension != level || client.awaiting_resume) continue;
+                auto at = p.position;
+                const double dx = e.pos.x - at.x, dz = e.pos.z - at.z;
+                const auto d = std::hypot(dx, dz);
+                if (d > 64. && (!group || std::hypot(group->center.x - at.x, group->center.y - at.y,
+                                                     group->center.z - at.z) >= 96.)) continue;
+                if (d > 0.) { at.x += 13.*dx/d; at.z += 13.*dz/d; }
+                out.send(id, wire_.consume_sound(holder.bytes(), at, 64.f, 1.f, seed,
+                                                server::Wire::SoundCategory::neutral));
+            }
+            break;
+        }
+        case phantom_swoop: case phantom_bite: case cat_hiss: {
+            if (!current_projection) break;
+            const bool hiss = e.kind == cat_hiss;
+            if (e.key.phase != Phase::entities || !e.a || !e.key.root || (hiss ? e.key.root == e.a : e.key.root != e.a) ||
+                e.b || e.c) throw std::logic_error("invalid phantom flight cue");
+            const Vec3 at{e.pos.x + .5, double(e.pos.y), e.pos.z + .5};
+            if (e.kind == phantom_bite) {
+                send(nearby(at, 64, level), wire_.level_event(1039, wire_pos(e.pos), 0));
+                break;
+            }
+            protocol::Writer holder;
+            holder.varint(hiss ? (bundle_.protocol == 769 ? 257 : 259) : (bundle_.protocol == 769 ? 1098 : 1138));
+            const auto volume = hiss ? 1.f : 10.f;
+            send(nearby(at, 16 * volume, level), wire_.consume_sound(holder.bytes(), at, volume, 1.f,
+                 static_cast<std::int64_t>(sound_seed_++), hiss ? server::Wire::SoundCategory::neutral :
+                                                                 server::Wire::SoundCategory::hostile));
+            break;
+        }
+        case axolotl_attack: case frog_tongue: case frog_swallow: case tadpole_flop:
+        case dolphin_jump: case squid_squirt: case glow_squid_squirt: {
+            if (!current_projection) break;
+            if (e.key.phase != Phase::entities || !e.a || e.c || (e.kind == frog_tongue) != bool(e.b))
+                throw std::logic_error("invalid aquatic creature cue");
+            int id{};
+            if (e.kind == axolotl_attack) id = (bundle_.protocol == 769 ? 89 : 89);
+            if (e.kind == frog_tongue) id = (bundle_.protocol == 769 ? 591 : 604);
+            if (e.kind == frog_swallow) id = (bundle_.protocol == 769 ? 586 : 599);
+            if (e.kind == tadpole_flop) id = (bundle_.protocol == 769 ? 1419 : 1460);
+            if (e.kind == dolphin_jump) id = (bundle_.protocol == 769 ? 439 : 442);
+            if (e.kind == squid_squirt) id = (bundle_.protocol == 769 ? 1401 : 1442);
+            if (e.kind == glow_squid_squirt) id = (bundle_.protocol == 769 ? 634 : 651);
+            const Vec3 at{e.pos.x + .5, double(e.pos.y), e.pos.z + .5};
+            const auto listeners = nearby(at, 16, e.dimension);
+            if (!listeners.empty()) {
+                protocol::Writer holder;
+                holder.varint(id);
+                out.send(listeners, out.share(wire_.consume_sound(holder.bytes(), at, 1.f, 1.f,
+                    static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::neutral)));
+            }
+            break;
+        }
+        case panda_sneeze: case panda_prepare: case panda_chew: case panda_unhappy:
+        case bear_warn: case rabbit_hop: case rabbit_nibble:
+        case fox_chew: case fox_spit: case fox_pick: case fox_dive: {
+            if (!current_projection) break;
+            if (!e.a || e.c || (e.b && e.kind != rabbit_hop)) throw std::logic_error("invalid wildlife cue");
+            if (e.kind == fox_dive || e.kind == rabbit_nibble) break;
+            if (e.kind == fox_chew) view_.animal_event({level,{e.a}},out,animal_frames,45);
+            if (e.kind == rabbit_hop) view_.animal_event({level,{e.a}},out,animal_frames,1);
+            if (e.b) break;
+            const Vec3 at{e.pos.x + .5, e.pos.y + .5, e.pos.z + .5};
+            const auto listeners = nearby(at,16,e.dimension);
+            if (listeners.empty()) break;
+            protocol::Writer holder;
+            switch (e.kind) {
+            case panda_sneeze: holder.varint((bundle_.protocol == 769 ? 1041 : 1081)); break;
+            case panda_prepare: holder.varint((bundle_.protocol == 769 ? 1040 : 1080)); break;
+            case panda_chew: holder.varint((bundle_.protocol == 769 ? 1044 : 1084)); break;
+            case panda_unhappy: holder.varint((bundle_.protocol == 769 ? 1046 : 1086)); break;
+            case fox_chew: holder.varint((bundle_.protocol == 769 ? 556 : 569)); break;
+            case fox_spit: holder.varint((bundle_.protocol == 769 ? 561 : 574)); break;
+            case fox_pick: holder.varint((bundle_.protocol == 769 ? 1417 : 1458)); break;
+            case bear_warn: holder.varint((bundle_.protocol == 769 ? 1152 : 1192)); break;
+            case rabbit_hop: holder.varint((bundle_.protocol == 769 ? 1178 : 1217)); break;
+            default: throw std::logic_error("unknown wildlife cue");
+            }
+            out.send(listeners, out.share(wire_.consume_sound(holder.bytes(), at, 1.f, 1.f,
+                static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::neutral)));
+            break;
+        }
+        case heart_call: case heart_hit: case heart_idle: case resin_grow: {
+            if (!current_projection) break;
+            if (e.c || (e.kind == heart_hit ? e.b >= 100 || !e.a : e.b != 0))
+                throw std::logic_error("invalid heart event");
+            const Vec3 at{e.pos.x+.5,e.pos.y+.5,e.pos.z+.5};
+            const auto cue = [&](Vec3 where, int sound, float volume, bool block) {
+                const auto listeners = nearby(where,16,e.dimension);
+                if (listeners.empty()) return;
+                protocol::Writer holder;
+                holder.varint(sound);
+                out.send(listeners,out.share(wire_.consume_sound(holder.bytes(),where,volume,1.f,
+                    static_cast<std::int64_t>(sound_seed_++),block ? server::Wire::SoundCategory::block : server::Wire::SoundCategory::hostile)));
+            };
+            if (e.kind == resin_grow) {
+                cue(at,(bundle_.protocol == 769 ? 1331 : 1372),1.f,true);
+                break;
+            }
+            if (e.kind == heart_idle) {
+                cue(at,(bundle_.protocol == 769 ? 392 : 394),1.f,true);
+                break;
+            }
+            auto actor = engine.entity(level,{e.a});
+            if (!actor) actor = engine.appearance(level,{e.a});
+            if (e.kind == heart_call) {
+                cue(at,(bundle_.protocol == 769 ? 393 : 395),1.f,true);
+                if (actor) cue(actor->position,(bundle_.protocol == 769 ? 383 : 385),1.f,false);
+                break;
+            }
+            if (!actor || actor->kind != EntityKind::creaking) break;
+            const Vec3 foot = actor->position;
+            if (!e.b || e.b >= 50) {
+                const auto listeners = nearby(at,512,e.dimension);
+                if (!listeners.empty()) {
+                    gameplay::LevelRandom random(static_cast<std::int64_t>(sound_seed_++));
+                    for (int j = 0; j < (e.b ? 2 : 20); ++j) {
+                        const bool outwards = e.b && j == 0;
+                        const Vec3 from{foot.x+.9*(random.next_float()-.5),foot.y+2.7*random.next_float(),
+                                        foot.z+.9*(random.next_float()-.5)};
+                        const Vec3 to{e.pos.x+double(random.next_float()),e.pos.y+double(random.next_float()),
+                                      e.pos.z+double(random.next_float())};
+                        send(listeners,wire_.resin_trail(outwards ? to : from,outwards ? from : to,
+                                                         outwards,10+random.next_int(40)));
+                    }
+                }
+            }
+            if (!(e.b % 10)) {
+                const double weight = e.b ? e.b*.01 : 1.;
+                const auto blend = [&](double a,double b) { return std::floor(b+(a-b)*weight)+.5; };
+                cue({blend(foot.x,at.x),blend(foot.y,at.y),blend(foot.z,at.z)},(bundle_.protocol == 769 ? 389 : 391),float(.5+.5*weight),true);
+            }
+            break;
+        }
+        case soul_step: {
+            if (!current_projection) break;
+            const auto low = [](std::uint64_t pair) { return std::bit_cast<float>(static_cast<std::uint32_t>(pair)); };
+            const auto high = [](std::uint64_t pair) { return std::bit_cast<float>(static_cast<std::uint32_t>(pair >> 32)); };
+            const Vec3 at{double(e.pos.x)+low(e.a), double(e.pos.y)+low(e.c)+.1f, double(e.pos.z)+high(e.a)};
+            const Vec3 delta{low(e.b), .1f, high(e.b)};
+            const auto pitch = std::abs(high(e.c));
+            if (!std::isfinite(at.x) || !std::isfinite(at.y) || !std::isfinite(at.z) ||
+                !std::isfinite(delta.x) || !std::isfinite(delta.z) ||
+                !(pitch == 0 || (pitch >= .6f && pitch <= 1.f)))
+                throw std::logic_error("invalid Soul Speed effect");
+            send(nearby(at, 32, level), wire_.simple_particle("minecraft:soul", at, delta, 1.f, 0, false));
+            if (pitch > 0) {
+                protocol::Writer holder;
+                holder.varint(bundle_.protocol == 769 ? 1323 : 1364);
+                const auto source = std::signbit(high(e.c)) ? server::Wire::SoundCategory::player :
+                                                            server::Wire::SoundCategory::neutral;
+                const auto audience = nearby(at, 16, level);
+                if (!audience.empty()) out.send(audience, out.share(wire_.consume_sound(holder.bytes(), at, .6f, pitch,
+                    static_cast<std::int64_t>(sound_seed_++), source)));
+            }
+            break;
+        }
+        case eye_launch: case eye_burst: case eye_return: {
+            if (!current_projection) break;
+            const bool launch = e.kind == eye_launch;
+            const auto pitch = launch ? std::bit_cast<float>(static_cast<std::uint32_t>(e.b)) : 1.f;
+            const auto axis = [&](int coord, unsigned shift) {
+                const auto offset = (e.c >> shift) & 15;
+                if (offset > 8) throw std::logic_error("invalid eye sound offset");
+                return coord + double(offset) / 8.;
+            };
+            if (!e.a || (e.c >> 12) || (!launch && e.b > 1) || !(pitch > 0 && pitch <= 1))
+                throw std::logic_error("invalid eye cue");
+            const Vec3 at{axis(e.pos.x,0),axis(e.pos.y,4),axis(e.pos.z,8)};
+            if (launch || !e.b) {
+                const auto listeners = nearby(at,16,level);
+                if (!listeners.empty()) {
+                    protocol::Writer holder;
+                    holder.varint(launch ? (bundle_.protocol == 769 ? 498 : 510) : (bundle_.protocol == 769 ? 497 : 509));
+                    out.send(listeners,out.share(wire_.consume_sound(holder.bytes(),at,1.f,pitch,
+                        static_cast<std::int64_t>(sound_seed_++),server::Wire::SoundCategory::neutral)));
+                }
+            }
+            if (e.kind == eye_burst) send(nearby(at,64,level),wire_.level_event(2003,wire_pos(e.pos),0));
+            break;
+        }
+        case creaking_active: case creaking_rest: case creaking_watch: case creaking_release:
+        case creaking_recoil: case creaking_crumble: case creaking_fell: case creaking_swing: {
+            if (!current_projection) break;
+            const bool swing = e.kind == creaking_swing;
+            const bool hit = e.kind == creaking_recoil && e.c;
+            if (!e.a || (!swing && (e.b > 1 || (e.c && !hit) || e.c > 6)) ||
+                (hit && (!i || events[i - 1].kind != player_attack || events[i - 1].key.root != e.key.root)))
+                throw std::logic_error("invalid creaking event");
+            using Blow = server::Wire::PlayerSound;
+            const auto cue = [&](Blow sound) {
+                const auto it = online_.find({events[i - 1].a, events[i - 1].b});
+                if (it == online_.end() || players_.at(it->second).dimension != level) return;
+                const auto& at = players_.at(it->second).position;
+                send(nearby(at, 16, level), wire_.player_sound(sound, at, 1, 1, static_cast<std::int64_t>(sound_seed_++)));
+            };
+            const auto struck = [&] {
+                constexpr Blow sounds[]{Blow::attack_nodamage, Blow::attack_weak, Blow::attack_strong,
+                                        Blow::attack_sweep, Blow::attack_crit, Blow::attack_strong};
+                cue(sounds[e.c - 1]);
+                release_swings(events[i - 1]);
+            };
+            if (e.kind == creaking_recoil && e.c == 6) cue(Blow::attack_knockback);
+            if (hit && e.c == 1) {
+                struck();
+                break;
+            }
+            if (swing) {
+                view_.animal_event({level,{e.a}},out,animal_frames,4);
+                if (avatars() && bundle_.rules->id == portal_rules)
+                    direct_hit(engine,std::span{events}.subspan(i),shooter,out);
+            }
+            if (e.kind == creaking_recoil) view_.animal_event({level,{e.a}},out,animal_frames,66);
+            if (e.kind == creaking_crumble) view_.animal_event({level,{e.a}},out,animal_frames,3);
+            if (e.kind == creaking_fell) {
+                const auto actor = engine.entity(level,{e.a});
+                const auto foot = actor ? actor->position : Vec3{e.pos.x+.5,double(e.pos.y),e.pos.z+.5};
+                const auto observers = nearby(foot,32,level);
+                if (!observers.empty()) {
+                    send(observers,wire_.pale_fragments(foot,false));
+                    send(observers,wire_.pale_fragments(foot,true));
+                }
+            }
+            if (!swing && e.b) {
+                if (hit) struck();
+                break;
+            }
+            const Vec3 at{e.pos.x+.5,e.pos.y+.5,e.pos.z+.5};
+            const auto listeners = nearby(at,16,e.dimension);
+            if (listeners.empty()) {
+                if (hit) struck();
+                break;
+            }
+            protocol::Writer holder;
+            switch (e.kind) {
+            case creaking_active: holder.varint((bundle_.protocol == 769 ? 376 : 378)); break;
+            case creaking_rest: holder.varint((bundle_.protocol == 769 ? 377 : 379)); break;
+            case creaking_watch: holder.varint((bundle_.protocol == 769 ? 381 : 383)); break;
+            case creaking_release: holder.varint((bundle_.protocol == 769 ? 382 : 384)); break;
+            case creaking_recoil: holder.varint((bundle_.protocol == 769 ? 384 : 386)); break;
+            case creaking_crumble: holder.varint((bundle_.protocol == 769 ? 385 : 387)); break;
+            case creaking_fell: holder.varint((bundle_.protocol == 769 ? 379 : 381)); break;
+            case creaking_swing: holder.varint((bundle_.protocol == 769 ? 378 : 380)); break;
+            default: throw std::logic_error("invalid creaking cue");
+            }
+            out.send(listeners,out.share(wire_.consume_sound(holder.bytes(),at,1.f,1.f,
+                static_cast<std::int64_t>(sound_seed_++),server::Wire::SoundCategory::hostile)));
+            if (hit) struck();
+            break;
+        }
+        case sniffer_search: case sniffer_dig:
+            // Looped locomotion and digging sounds follow state metadata on the client.
+            break;
+        case sniffer_scent: case sniffer_sniff: case sniffer_rise: case sniffer_drop: case sniffer_happy: {
+            if (!current_projection) break;
+            if (!e.a || e.b || e.c) throw std::logic_error("invalid sniffer cue");
+            const Vec3 at{e.pos.x+.5,e.pos.y+.5,e.pos.z+.5};
+            const auto listeners = nearby(at,16,e.dimension);
+            if (listeners.empty()) break;
+            protocol::Writer holder;
+            switch (e.kind) {
+            case sniffer_scent: holder.varint((bundle_.protocol == 769 ? 1364 : 1405)); break;
+            case sniffer_sniff: holder.varint((bundle_.protocol == 769 ? 1365 : 1406)); break;
+            case sniffer_rise: holder.varint((bundle_.protocol == 769 ? 1368 : 1409)); break;
+            case sniffer_drop: holder.varint((bundle_.protocol == 769 ? 1363 : 1404)); break;
+            case sniffer_happy: holder.varint((bundle_.protocol == 769 ? 1369 : 1410)); break;
+            default: throw std::logic_error("unknown sniffer cue");
+            }
+            out.send(listeners,out.share(wire_.consume_sound(holder.bytes(),at,1.f,1.f,
+                static_cast<std::int64_t>(sound_seed_++),server::Wire::SoundCategory::neutral)));
+            break;
+        }
+        case interact_hit: case interact_use: {
+            if (!current_projection) break;
+            const PlayerKey who{e.b,e.c};
+            if (!e.a || who == PlayerKey{}) throw std::logic_error("invalid interaction contact");
+            if (e.kind == interact_use) break;
+            for (const auto& [viewer,player] : players_) {
+                if (player.dimension != e.dimension || player.key() != who) continue;
+                const auto listeners = nearby(player.position,16,e.dimension);
+                if (listeners.empty()) break;
+                protocol::Writer holder;
+                holder.varint((bundle_.protocol == 769 ? 1128 : 1168));
+                out.send(listeners,out.share(wire_.consume_sound(holder.bytes(),player.position,1.f,1.f,
+                    static_cast<std::int64_t>(sound_seed_++),server::Wire::SoundCategory::player)));
+                break;
+            }
+            break;
+        }
+        case frame_place: case frame_add: case frame_rotate: case frame_empty: case frame_break:
+        case painting_place: case painting_break: {
+            if (!current_projection) break;
+            const bool art = e.kind == painting_place || e.kind == painting_break;
+            WallObject wall;
+            wall.cell = e.pos;
+            wall.face = static_cast<Direction>(e.c & 7);
+            wall.variant = static_cast<std::uint8_t>(e.c >> 3);
+            if (!e.a || e.b > (art ? 0u : 1u) || (e.c >> 3) >= std::size(paintings) || !wall.valid(art))
+                throw std::logic_error("invalid wall sound");
+            const auto at = wall.center(art);
+            const auto listeners = nearby(at,16,e.dimension);
+            if (listeners.empty()) break;
+            protocol::Writer holder;
+            switch (e.kind) {
+            case frame_place: holder.varint(e.b ? (bundle_.protocol == 769 ? 628 : 645) : (bundle_.protocol == 769 ? 783 : 814)); break;
+            case frame_add: holder.varint(e.b ? (bundle_.protocol == 769 ? 626 : 643) : (bundle_.protocol == 769 ? 781 : 812)); break;
+            case frame_rotate: holder.varint(e.b ? (bundle_.protocol == 769 ? 630 : 647) : (bundle_.protocol == 769 ? 785 : 816)); break;
+            case frame_empty: holder.varint(e.b ? (bundle_.protocol == 769 ? 629 : 646) : (bundle_.protocol == 769 ? 784 : 815)); break;
+            case frame_break: holder.varint(e.b ? (bundle_.protocol == 769 ? 627 : 644) : (bundle_.protocol == 769 ? 782 : 813)); break;
+
+            case painting_place: holder.varint((bundle_.protocol == 769 ? 1038 : 1078)); break;
+            case painting_break: holder.varint((bundle_.protocol == 769 ? 1037 : 1077)); break;
+            default: throw std::logic_error("unknown wall cue");
+            }
+            out.send(listeners,out.share(wire_.consume_sound(holder.bytes(),at,1.f,1.f,
+                static_cast<std::int64_t>(sound_seed_++),server::Wire::SoundCategory::neutral)));
+            break;
+        }
+        case trader_drink: case trader_milk: case trader_hide: case trader_reveal: {
+            if (!current_projection) break;
+            if (!e.a || e.b || e.c) throw std::logic_error("invalid trader cue");
+            const Vec3 at{e.pos.x+.5,e.pos.y+.5,e.pos.z+.5};
+            const auto listeners = nearby(at,16,e.dimension);
+            if (listeners.empty()) break;
+            protocol::Writer holder;
+            switch (e.kind) {
+            case trader_hide: holder.varint((bundle_.protocol == 769 ? 1527 : 1568)); break;
+            case trader_reveal: holder.varint((bundle_.protocol == 769 ? 1532 : 1573)); break;
+            case trader_milk: holder.varint((bundle_.protocol == 769 ? 1528 : 1569)); break;
+            case trader_drink: holder.varint((bundle_.protocol == 769 ? 1529 : 1570)); break;
+            default: throw std::logic_error("unknown trader cue");
+            }
+            out.send(listeners,out.share(wire_.consume_sound(holder.bytes(),at,1.f,1.f,
+                static_cast<std::int64_t>(sound_seed_++),server::Wire::SoundCategory::neutral)));
+            break;
+        }
+        case goat_lower: case goat_lift:
+            if (!current_projection) break;
+            if (!e.a || e.b || e.c) throw std::logic_error("invalid ram posture");
+            view_.animal_event({level, {e.a}}, out, animal_frames, e.kind == goat_lower ? 58 : 59);
+            break;
+        case goat_horn: case goat_prepare: case goat_impact: case goat_jump: {
+            if (!current_projection) break;
+            if (!e.a || e.b > 1 || e.c) throw std::logic_error("invalid goat cue");
+            const Vec3 at{e.pos.x + .5, e.pos.y + .5, e.pos.z + .5};
+            const auto listeners = nearby(at, 16, e.dimension);
+            if (listeners.empty()) break;
+            const auto id = e.kind == goat_horn ? (bundle_.protocol == 769 ? 643 : 660) :
+                            e.kind == goat_prepare ? (e.b ? (bundle_.protocol == 769 ? 650 : 667) : (bundle_.protocol == 769 ? 641 : 658)) :
+                            e.kind == goat_impact ? (e.b ? (bundle_.protocol == 769 ? 651 : 668) : (bundle_.protocol == 769 ? 642 : 659)) :
+                            (e.b ? (bundle_.protocol == 769 ? 648 : 665) : (bundle_.protocol == 769 ? 639 : 656));
+            protocol::Writer holder;
+            holder.varint(id);
+            out.send(listeners, out.share(wire_.consume_sound(holder.bytes(), at, 1.f, 1.f,
+                static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::neutral)));
+            break;
+        }
+        case armadillo_roll: case armadillo_land: case armadillo_peek:
+        case armadillo_open: case armadillo_idle: {
+            if (!current_projection) break;
+            if (!e.a || e.b || e.c) throw std::logic_error("invalid armadillo transition");
+            const Vec3 at{e.pos.x + .5, e.pos.y + .5, e.pos.z + .5};
+            const auto listeners = nearby(at, 16, e.dimension);
+            if (listeners.empty()) break;
+            protocol::Writer holder;
+            const auto id = e.kind == armadillo_roll ? (bundle_.protocol == 769 ? 61 : 61) :
+                            e.kind == armadillo_land ? (bundle_.protocol == 769 ? 62 : 62) :
+                            e.kind == armadillo_peek ? (bundle_.protocol == 769 ? 65 : 65) :
+                            e.kind == armadillo_open ? (bundle_.protocol == 769 ? 66 : 66) :
+                            (bundle_.protocol == 769 ? 64 : 64);
+            holder.varint(id);
+            out.send(listeners, out.share(wire_.consume_sound(holder.bytes(), at, 1.f, 1.f,
+                static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::neutral)));
+            break;
+        }
+        case hive_enter: case hive_exit: {
+            if (!current_projection) break;
+            if (!e.a || e.b > 1 || e.c > 1 || (e.kind == hive_enter && (e.b || e.c)))
+                throw std::logic_error("invalid hive event");
+            const Vec3 at{e.pos.x + .5, e.pos.y + .5, e.pos.z + .5};
+            const auto listeners = nearby(at, 16, e.dimension);
+            if (!listeners.empty()) {
+                protocol::Writer holder;
+                holder.varint(e.kind == hive_enter ? (bundle_.protocol == 769 ? 152 : 152) : (bundle_.protocol == 769 ? 153 : 153));
+                out.send(listeners, out.share(wire_.consume_sound(holder.bytes(), at, 1.f, 1.f,
+                    static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::block)));
+            }
+            break;
+        }
+        case bee_sting: case bee_grow: case bee_pollinate: {
+            if (!current_projection) break;
+            if (!e.a || e.c || e.b) throw std::logic_error("invalid bee response");
+            const Vec3 at{e.pos.x + .5, e.pos.y + .5, e.pos.z + .5};
+            if (e.kind == bee_grow) {
+                send(nearby(at, 64, level), wire_.level_event(2005, wire_pos(e.pos), 0));
+                break;
+            }
+            const auto listeners = nearby(at, 16, e.dimension);
+            if (!listeners.empty()) {
+                protocol::Writer holder;
+                holder.varint(e.kind == bee_sting ? (bundle_.protocol == 769 ? 149 : 149) : (bundle_.protocol == 769 ? 150 : 150));
+                out.send(listeners, out.share(wire_.consume_sound(holder.bytes(), at, 1.f, 1.f,
+                    static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::neutral)));
+            }
+            break;
+        }
+        case bat_takeoff: case parrot_call: case parrot_imitate: {
+            if (!current_projection) break;
+            if (e.c || (e.kind == parrot_imitate) != bool(e.b) || (e.kind == bat_takeoff && !e.a))
+                throw std::logic_error("invalid flying creature cue");
+            int id = e.kind == bat_takeoff ? (bundle_.protocol == 769 ? 140 : 140) : (bundle_.protocol == 769 ? 1051 : 1091);
+            if (e.kind == parrot_imitate) {
+                if (e.b > UINT8_MAX) throw std::logic_error("invalid parrot voice");
+                switch (static_cast<gameplay::EntityKind>(e.b)) {
+                case gameplay::EntityKind::blaze: id = (bundle_.protocol == 769 ? 1056 : 1096); break;
+                case gameplay::EntityKind::bogged: id = (bundle_.protocol == 769 ? 1057 : 1097); break;
+                case gameplay::EntityKind::breeze: id = (bundle_.protocol == 769 ? 1058 : 1098); break;
+                case gameplay::EntityKind::creeper: id = (bundle_.protocol == 769 ? 1060 : 1100); break;
+                case gameplay::EntityKind::drowned: id = (bundle_.protocol == 769 ? 1061 : 1101); break;
+                case gameplay::EntityKind::elder_guardian: id = (bundle_.protocol == 769 ? 1062 : 1102); break;
+                case gameplay::EntityKind::ender_dragon: id = (bundle_.protocol == 769 ? 1063 : 1103); break;
+                case gameplay::EntityKind::endermite: id = (bundle_.protocol == 769 ? 1064 : 1104); break;
+                case gameplay::EntityKind::evoker: id = (bundle_.protocol == 769 ? 1065 : 1105); break;
+                case gameplay::EntityKind::ghast: id = (bundle_.protocol == 769 ? 1066 : 1106); break;
+                case gameplay::EntityKind::guardian: id = (bundle_.protocol == 769 ? 1067 : 1107); break;
+                case gameplay::EntityKind::hoglin: id = (bundle_.protocol == 769 ? 1068 : 1108); break;
+                case gameplay::EntityKind::husk: id = (bundle_.protocol == 769 ? 1069 : 1109); break;
+                case gameplay::EntityKind::illusioner: id = (bundle_.protocol == 769 ? 1070 : 1110); break;
+                case gameplay::EntityKind::magma_cube: id = (bundle_.protocol == 769 ? 1071 : 1111); break;
+                case gameplay::EntityKind::phantom: id = (bundle_.protocol == 769 ? 1072 : 1112); break;
+                case gameplay::EntityKind::piglin: id = (bundle_.protocol == 769 ? 1073 : 1113); break;
+                case gameplay::EntityKind::piglin_brute: id = (bundle_.protocol == 769 ? 1074 : 1114); break;
+                case gameplay::EntityKind::pillager: id = (bundle_.protocol == 769 ? 1075 : 1115); break;
+                case gameplay::EntityKind::ravager: id = (bundle_.protocol == 769 ? 1076 : 1116); break;
+                case gameplay::EntityKind::shulker: id = (bundle_.protocol == 769 ? 1077 : 1117); break;
+                case gameplay::EntityKind::silverfish: id = (bundle_.protocol == 769 ? 1078 : 1118); break;
+                case gameplay::EntityKind::skeleton: id = (bundle_.protocol == 769 ? 1079 : 1119); break;
+                case gameplay::EntityKind::slime: id = (bundle_.protocol == 769 ? 1080 : 1120); break;
+                case gameplay::EntityKind::spider: id = (bundle_.protocol == 769 ? 1081 : 1121); break;
+                case gameplay::EntityKind::stray: id = (bundle_.protocol == 769 ? 1082 : 1122); break;
+                case gameplay::EntityKind::vex: id = (bundle_.protocol == 769 ? 1083 : 1123); break;
+                case gameplay::EntityKind::vindicator: id = (bundle_.protocol == 769 ? 1084 : 1124); break;
+                case gameplay::EntityKind::warden: id = (bundle_.protocol == 769 ? 1085 : 1125); break;
+                case gameplay::EntityKind::witch: id = (bundle_.protocol == 769 ? 1086 : 1126); break;
+                case gameplay::EntityKind::wither: id = (bundle_.protocol == 769 ? 1087 : 1127); break;
+                case gameplay::EntityKind::wither_skeleton: id = (bundle_.protocol == 769 ? 1088 : 1128); break;
+                case gameplay::EntityKind::zoglin: id = (bundle_.protocol == 769 ? 1089 : 1129); break;
+                case gameplay::EntityKind::zombie: id = (bundle_.protocol == 769 ? 1090 : 1130); break;
+                case gameplay::EntityKind::zombie_villager: id = (bundle_.protocol == 769 ? 1091 : 1131); break;
+                default: throw std::logic_error("unknown parrot voice");
+                }
+            }
+            const Vec3 at{e.pos.x + .5, double(e.pos.y), e.pos.z + .5};
+            const auto listeners = nearby(at, 16, e.dimension);
+            if (!listeners.empty()) {
+                protocol::Writer holder;
+                holder.varint(id);
+                out.send(listeners, out.share(wire_.consume_sound(holder.bytes(), at,
+                    e.kind == bat_takeoff ? .05f : e.kind == parrot_imitate ? .7f : 1.f,
+                    e.kind == bat_takeoff ? .8f : 1.f, static_cast<std::int64_t>(sound_seed_++),
+                    e.kind == bat_takeoff ? server::Wire::SoundCategory::ambient : server::Wire::SoundCategory::neutral)));
+            }
+            break;
+        }
+        case wolf_shake: case wolf_stop_shaking:
+            if (!current_projection) break;
+            if (e.key.phase != Phase::entities || !e.a || e.b || e.c)
+                throw std::logic_error("invalid shaking wolf");
+            view_.animal_event({level, {e.a}}, out, animal_frames, e.kind == wolf_shake ? 8 : 56);
+            break;
+        case guardian_charge: case guardian_flop: {
+            if (!current_projection) break;
+            if (e.key.phase != Phase::entities || e.key.root != e.a || !e.a || e.c ||
+                e.b > (e.kind == guardian_flop ? 1u : 0u))
+                throw std::logic_error("invalid guardian cue");
+            if (e.kind == guardian_charge) view_.animal_event({level, {e.a}}, out, animal_frames, 21);
+            else {
+                const Vec3 at{e.pos.x + .5, double(e.pos.y), e.pos.z + .5};
+                protocol::Writer holder;
+                holder.varint(e.b ? (bundle_.protocol == 769 ? 483 : 495) : (bundle_.protocol == 769 ? 670 : 687));
+                send(nearby(at, 16, level), wire_.consume_sound(holder.bytes(), at, 1.f, 1.f,
+                     static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::hostile));
+            }
+            break;
+        }
+        case elder_curse: {
+            if (!current_projection || !avatars()) break;
+            if (e.key.phase != Phase::entities || !e.key.root || !(e.a || e.b) || e.c > 1 ||
+                i + 1 >= events.size() || events[i + 1].kind != player_splash_effect ||
+                events[i + 1].a != e.a || events[i + 1].b != e.b || events[i + 1].dimension != level)
+                throw std::logic_error("unlinked guardian curse");
+            const auto who = online_.find({e.a, e.b});
+            if (who != online_.end() && players_.at(who->second).dimension == level)
+                out.send(who->second, wire_.game_event(10, e.c ? 1.f : 0.f));
+            break;
+        }
+        case spell_effect: {
+            if (!current_projection) break;
+            const splash_effect::level effect{e.c};
+            const auto name = e.a == e.key.root ? "invisibility" : "blindness";
+            if (e.key.phase != Phase::entities || !e.key.root || !e.a || e.b > 1 ||
+                effect.id() != gameplay::effects::id(name) || !effect.duration() || (e.c & 0xfff00000u))
+                throw std::logic_error("invalid illusioner effect");
+            view_.splash_effect({level, {e.a}}, e.key.tick + e.b);
+            break;
+        }
+        case spell_start: case spell_cast: {
+            if (!current_projection) break;
+            if (!e.a || e.key.phase != Phase::entities || e.key.root != e.a || e.c || !e.b || e.b > 5)
+                throw std::logic_error("invalid spell sound");
+            const auto sound = e.kind == spell_cast ?
+                (e.b > 3 ? (bundle_.protocol == 769 ? 764 : 790) : (bundle_.protocol == 769 ? 514 : 526)) :
+                e.b == 1 ? (bundle_.protocol == 769 ? 520 : 532) :
+                e.b == 2 ? (bundle_.protocol == 769 ? 519 : 531) :
+                e.b == 3 ? (bundle_.protocol == 769 ? 521 : 533) :
+                e.b == 4 ? (bundle_.protocol == 769 ? 769 : 795) :
+                (bundle_.protocol == 769 ? 768 : 794);
+            protocol::Writer holder;
+            holder.varint(sound);
+            const contracts::Vec3 at{e.pos.x + .5, double(e.pos.y), e.pos.z + .5};
+            send(nearby(at, 16, level), wire_.consume_sound(holder.bytes(), at, 1.f, 1.f,
+                 static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::hostile));
+            break;
+        }
+        case shulker_close: case shulker_open: case shulker_shoot: case shulker_teleport:
+        case bullet_broken: case bullet_impact: {
+            if (!current_projection) break;
+            const bool broken = e.kind == bullet_broken;
+            const bool missile = broken || e.kind == bullet_impact;
+            const bool shoot = e.kind == shulker_shoot;
+            const auto code = e.c & 255;
+            const auto pitch = shoot ? std::bit_cast<float>(static_cast<std::uint32_t>(e.b)) : 1.f;
+            if (!e.a || e.a == UINT64_MAX || (missile && (!contact_position::valid(e) || !code ||
+                code > (broken ? 4u : 2u))) || (!missile && e.c) ||
+                (shoot ? (e.b > UINT32_MAX || !(pitch >= .8f && pitch <= 1.2f)) :
+                         e.b > (broken && code > 2 ? 1u : 0u)))
+                throw std::logic_error("invalid shell action");
+            if (broken && code > 2) {
+                if (!i || events[i - 1].kind != player_attack) throw std::logic_error("unlinked bullet strike");
+                strike_sound(i);
+            }
+            const auto at = missile ? contact_position::origin(e) :
+                                      contracts::Vec3{e.pos.x + .5, double(e.pos.y), e.pos.z + .5};
+            const auto particles = [&] {
+                send(nearby(at, 32, level), wire_.simple_particle(broken ? "minecraft:crit" : "minecraft:explosion",
+                     at, {.2f, .2f, .2f}, 0.f, broken ? 15 : 2, false));
+            };
+            if (e.kind == bullet_impact) particles();
+            if (!missile || (code & 1)) {
+                const auto sound = broken ? (bundle_.protocol == 769 ? 1270 : 1311) :
+                                   missile ? (bundle_.protocol == 769 ? 1269 : 1310) :
+                                   shoot ? (bundle_.protocol == 769 ? 1276 : 1317) :
+                                   e.kind == shulker_close ? (bundle_.protocol == 769 ? 1271 : 1312) :
+                                   e.kind == shulker_open ? (bundle_.protocol == 769 ? 1275 : 1316) : (bundle_.protocol == 769 ? 1277 : 1318);
+                protocol::Writer holder;
+                holder.varint(sound);
+                send(nearby(at, shoot ? 32 : 16, level), wire_.consume_sound(holder.bytes(), at, shoot ? 2.f : 1.f,
+                     pitch, static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::hostile));
+            }
+            if (broken) particles();
+            break;
+        }
+        case ravager_stunned: case ravager_roar: case vex_charge: {
+            if (!current_projection) break;
+            if (!e.a || e.key.phase != Phase::entities || e.key.root != e.a || e.c ||
+                (e.kind == ravager_stunned ? e.b > 1 : e.b != 0))
+                throw std::logic_error("invalid raid creature action");
+            if (e.kind == ravager_stunned) {
+                view_.animal_event({level, {e.a}}, out, animal_frames, 39);
+                if (e.b) break;
+            }
+            const auto sound = e.kind == ravager_stunned ? (bundle_.protocol == 769 ? 1186 : 1225) :
+                               e.kind == ravager_roar ? (bundle_.protocol == 769 ? 1187 : 1226) :
+                               (bundle_.protocol == 769 ? 1492 : 1533);
+            protocol::Writer holder;
+            holder.varint(sound);
+            const contracts::Vec3 point{e.pos.x + .5, double(e.pos.y), e.pos.z + .5};
+            send(nearby(point, 16, level), wire_.consume_sound(holder.bytes(), point, 1.f, 1.f,
+                 static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::hostile));
+            break;
+        }
+        case ravager_wave:
+            if (current_projection && avatars()) direct_hit(engine, std::span{events}.subspan(i), shooter, out);
+            break;
+        case hoglin_attack: case zoglin_attack: case piglin_attack: case brute_attack:
+        case vindicator_attack: case ravager_attack: case vex_attack:
+        case dragon_attack:
+        case blaze_attack:
+        case enderman_attack:
+        case iron_golem_attack:
+        case silverfish_attack:
+            if (!current_projection) break;
+            if (!e.a || e.key.phase != Phase::entities || e.key.root != e.a)
+                throw std::logic_error("invalid ground mob attack");
+            if (avatars()) direct_hit(engine, std::span{events}.subspan(i), shooter, out);
+            else if (e.kind != blaze_attack) {
+                const bool boar = e.kind == hoglin_attack || e.kind == zoglin_attack || e.kind == ravager_attack;
+                if (!boar) view_.animal_animation({level, {e.a}}, 0, out);
+                if (boar || e.kind == iron_golem_attack) view_.animal_event({level, {e.a}}, out, animal_frames, 4);
+            }
+            if (e.kind == iron_golem_attack && (e.b || e.c)) attack_sound(e);
+            break;
+        case slime_sound:
+            if (current_projection) slime_action(e, out);
+            break;
+        case slime_attack:
+        case pufferfish_sting:
+        case spider_attack:
+        case hostile_attack:
         case endermite_attack:
+        case trident_damage_source:
+        case armor_thorns: case guardian_ray: case guardian_thorns: case guardian_attack: case phantom_attack: case wolf_attack: case bee_attack: case goat_attack:
+        case panda_attack: case fox_attack: case bear_attack: case rabbit_attack:
+        case snowball_mob_source: case skeleton_arrow_source:
+        case drowned_trident_source:
+        case firework_damage_source:
+        case llama_spit_hit: case player_spit_hit:
+        case skull_source: case player_skull_source:
+        case bullet_source: case player_bullet_source:
+        case skull_blast_source: case player_skull_blast_source:
+        case wind_source: case player_wind_source:
+        case fireball_source: case player_fireball_source:
+        case fireball_blast_source: case player_fireball_blast_source:
+        case dragon_cloud_source: case player_dragon_cloud_source:
+        case fang_strike: case fang_hurt:
+        case witch_splash_source:
         case player_splash_source:
         case player_arrow_source:
+        case piercing_arrow_source:
             if (avatars() && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
                 direct_hit(engine, std::span{events}.subspan(i), shooter, out);
             break;
         case player_bow_broken: {
+            if (prefix_ && i < prefix_->records) break;
             if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
             if (e.key.phase != Phase::commands || e.c < hotbar_first || e.c > offhand_slot)
                 throw std::logic_error("invalid broken bow hand");
@@ -1115,6 +3673,34 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 landed = nullptr;
             }
             break;
+        case gateway_link:
+            // Only the newly generated return gate is a block write.
+            // An existing source keeps its age and does not flash again.
+            break;
+        case gateway_pulse: {
+            if (!current_projection) break;
+            if (e.a || e.b || e.c || e.key.phase != Phase::block_events)
+                throw std::logic_error("invalid end gateway pulse");
+            const auto block = tables_.block_id("minecraft:end_gateway").value();
+            send(nearby({double(pos.x), double(pos.y), double(pos.z)}, 64, level),
+                 wire_.block_event(wire_pos(pos), 1, 0, block));
+            break;
+        }
+        case gateway_arrival: {
+            if (!current_projection) break;
+            if ((!e.a && !e.b) || e.c || !within_border(pos) || pos.y < -4096 || pos.y >= 4096 ||
+                e.key.phase != Phase::block_entities)
+                throw std::logic_error("invalid gateway destination");
+            const auto who = online_.find({e.a, e.b});
+            if (who == online_.end()) break;
+            auto& p = players_.at(who->second);
+            auto& c = clients_.at(p.id);
+            if (p.dimension != level || c.transfer_slot) break;
+            if (c.teleport == INT32_MAX) throw std::overflow_error("teleport number exhausted");
+            p.awaiting_position = true;
+            out.send(p.id, wire_.player_position(++c.teleport, {pos.x+.5, double(pos.y), pos.z+.5}, 0, 0, 504));
+            break;
+        }
         case pearl_arrival: {
             if (!pearls) break;
             const auto key = pearl_owner(pearl, e);
@@ -1133,25 +3719,50 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             out.send(p.id, wire_.player_position(++c.teleport, at, 0, 0, 504));
             break;
         }
-        case player_hurt: {
-            if (!pearls || static_cast<gameplay::Harm>(e.c & 255) != gameplay::Harm::ender_pearl) break;
-            if (!landed || !pearl_follows(*landed, e) || pearl->b != e.a || pearl->c != e.b)
+        case player_strike: case player_hurt: {
+            const auto landing = e.kind == player_hurt && pearls &&
+                static_cast<gameplay::Harm>(e.c & 255) == gameplay::Harm::ender_pearl;
+            if (landing && (!landed || !pearl_follows(*landed, e) || pearl->b != e.a || pearl->c != e.b))
                 throw std::logic_error("unmatched pearl injury");
             const auto who = online_.find({e.a, e.b});
             if (who == online_.end()) break;
             auto& p = players_.at(who->second);
-            if (p.dimension == level) avatar_damage(p, unpack(*landed), e.c, pos, out);
+            if (p.dimension != level) break;
+            if (landing) avatar_damage(p, unpack(*landed), e.c, pos, out);
+            if (current_projection) protected_hit(p, e.key, out);
             break;
         }
+        case command_effect:
+            if (current_projection && bundle_.rules->id == portal_rules) {
+                if (!e.a || e.b > 1 || e.c) throw std::logic_error("invalid command effect");
+                view_.splash_effect({level, {e.a}}, e.key.tick + e.b);
+            }
+            break;
+        case animal_cloud_effect:
         case animal_splash_effect:
             if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
                 const splash_effect::level effect{e.c};
                 if (e.key.phase != Phase::entities || !e.key.root || !e.a || e.a == e.key.root || e.b > 1 ||
                     effect.id() >= gameplay::effects::count || (e.c & 0xfff00000u))
-                    throw std::logic_error("invalid animal splash effect");
+                    throw std::logic_error("invalid delivered creature effect");
                 view_.splash_effect({level, {e.a}}, e.key.tick + e.b);
             }
             break;
+        case conduit_power:
+        case player_darkness: {
+            const splash_effect::level effect{e.c};
+            const bool core = e.kind == conduit_power;
+            if (current_projection && (effect.id() != gameplay::effects::id(core ? "conduit_power" : "darkness") ||
+                (core && e.key.phase != Phase::block_entities) ||
+                (e.c & 0xfff00000u) || (!e.a && !e.b) || !effect.duration() ||
+                effect.duration() < gameplay::effects::infinite))
+                throw std::logic_error(core ? "invalid conduit effect" : "invalid player darkness");
+            [[fallthrough]];
+        }
+        case undead_affliction:
+        case spider_poison:
+        case pufferfish_poison:
+        case player_cloud_effect:
         case player_splash_effect: {
             if (!avatars() || bundle_.rules->id != portal_rules ||
                 config_.chunk_projection != ChunkProjection::current) break;
@@ -1159,16 +3770,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (who == online_.end()) break;
             const auto& p = players_.at(who->second);
             if (p.dimension != level) break;
-            auto& view = AvatarView::of(clients_.at(p.id).avatar);
+            direct_effect(p, e, out);
             const splash_effect::level effect{e.c};
-            view.other_hit = true;
-            // Instant health and saturation only change the vitals sent
-            // after projectile removal. Neither occupies an effect slot.
-            if (effect.id() == 5 || effect.id() == 22) break;
-            view.splash_shown.set(effect.id());
-            const auto bits = static_cast<std::uint8_t>((effect.ambient() ? 1 : 0) | (effect.particles() ? 2 : 0) |
-                                                        (effect.icon() ? 4 : 0) | (effect.added() ? 8 : 0));
-            out.send(p.id, wire_.update_mob_effect(p.number, effect.id(), effect.amplifier(), effect.duration(), bits));
             if (!effect.added()) break;
             using Sound = server::Wire::PlayerSound;
             static const auto bad = gameplay::effects::id("bad_omen"), trial = gameplay::effects::id("trial_omen"),
@@ -1192,19 +3795,9 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 view_.defer_fire_flag({level, {e.a}}, e.key.tick, true);
                 if (bundle_.protocol == 769) break;
             }
-            const auto at = splash_extinguish::origin(e);
-            auto listeners = nearby(at, 16, level);
-            if (bundle_.protocol == 769) {
-                if (auto who = online_.find({e.a, e.b}); who != online_.end()) std::erase(listeners, who->second);
-            }
-            if (listeners.empty()) break;
             const auto category = subject == Subject::player ? Category::player :
                                   subject == Subject::hostile ? Category::hostile : Category::neutral;
-            const auto seed = static_cast<std::int64_t>(sound_seed_++);
-            gameplay::LevelRandom draw(seed);
-            const float first = draw.next_float();
-            const float pitch = 1.6f + (first - draw.next_float()) * .4f;
-            send(listeners, wire_.player_sound(server::Wire::PlayerSound::extinguish_fire, at, .7f, pitch, seed, category));
+            quench_sound(e, splash_extinguish::origin(e), category);
             break;
         }
         case splash_hit:
@@ -1233,20 +3826,256 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 view_.burst_throw({level, {e.a}}, out, animal_frames);
             }
             break;
-        case splash_throw_sound:
+        case firework_launch: case firework_burst:
+            if (current_projection) {
+                if (!e.a || e.key.phase != Phase::entities || e.key.root != e.a)
+                    throw std::logic_error("misplaced firework feedback");
+                if (e.kind == firework_burst) {
+                    view_.burst_throw({level, {e.a}}, out, animal_frames, 17);
+                } else {
+                    const auto coord = [](std::uint64_t n) {
+                        return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(n));
+                    };
+                    const auto x = coord(e.b >> 32), z = coord(e.b), y = coord(e.c >> 32);
+                    send(nearby({x / 8., y / 8., z / 8.}, 48, level),
+                         wire_.firework_launch(x, y, z, static_cast<std::int64_t>(sound_seed_++)));
+                }
+            }
+            break;
+        case horse_trap:
+            if (bundle_.rules->id != portal_rules || !e.a || !e.b || !e.c ||
+                e.a == e.b || e.a == e.c || e.b == e.c || e.key.phase != Phase::entities)
+                throw std::logic_error("invalid skeleton trap group");
+            // The observer sends the seat only once both ids are visible.
+            break;
+        case lightning_sparks:
+            if (!current_projection) break;
+            if (e.a > 3 || e.b || e.c || e.key.phase != Phase::entities)
+                throw std::logic_error("invalid lightning spark event");
+            send(nearby(center, 64, level), wire_.level_event(3002, wire_pos(pos), e.a == 3 ? -1 : static_cast<int>(e.a)));
+            break;
+        case trident_thunder_sound:
+        case trident_throw_sound: case trident_hit_sound: case trident_return_sound: case trident_ground_sound:
+        case trident_spin_sound: {
+            if (!current_projection || (prefix_ && i < prefix_->records)) break;
+            const bool spin = e.kind == trident_spin_sound;
+            if (spin) {
+                if (i + 1 == events.size()) throw std::logic_error("missing Riptide impulse");
+                start_spin(e, events[i + 1], out);
+            } else if (e.kind == trident_throw_sound) {
+                if (i < 3) throw std::logic_error("missing trident throw");
+                const auto cue = trident_cue(std::span{events}.subspan(i - 3, 4), std::to_underlying(EntityKind::trident));
+                if (!cue) throw std::logic_error("unlinked trident throw");
+                if (*cue == TridentCue::normal) trident_report(e, out);
+            } else {
+                trident_report(e, out);
+            }
+            if (e.key.phase == Phase::commands && (spin || e.kind == trident_throw_sound) && shot_timer) {
+                const auto id = shot_timer->first;
+                if (shot_timer->second.trigger != ItemCooldown::Trigger::trident ||
+                    (spin && players_.at(id).key() != PlayerKey{e.a, e.b}))
+                    throw std::logic_error("foreign trident cooldown");
+                clients_.at(id).avatar->cooldowns.start(id, std::move(shot_timer->second), wire_, out);
+                shot_timer.reset();
+            }
+            if (spin) spin_pose({e.a, e.b}, 20, true, out);
+            if (e.kind == trident_throw_sound) view_.finish_shot({level, {e.a}}, out);
+            break;
+        }
+        case crossbow_loaded:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) {
+                this->crossbow_loaded(e, out);
+                if (shot_timer) {
+                    const auto id = shot_timer->first;
+                    if (players_.at(id).key() != PlayerKey{e.a, e.b}) throw std::logic_error("foreign crossbow cooldown");
+                    clients_.at(id).avatar->cooldowns.start(id, std::move(shot_timer->second), wire_, out);
+                    shot_timer.reset();
+                }
+            }
+            break;
+        case crossbow_shot_sound: case crossbow_hit_sound:
+            if (current_projection && (!prefix_ || i >= prefix_->records)) {
+                if (e.kind == crossbow_shot_sound) {
+                    auto next = e.key;
+                    ++next.seq;
+                    if (e.key.phase != Phase::commands || !e.a || i + 1 >= events.size() ||
+                        events[i + 1].key != next || events[i + 1].kind != entity_spawned ||
+                        events[i + 1].dimension != level || events[i + 1].a != e.a ||
+                        (events[i + 1].c != std::to_underlying(EntityKind::arrow) &&
+                         events[i + 1].c != std::to_underlying(EntityKind::firework_rocket)))
+                        throw std::logic_error("unlinked crossbow sound");
+                    volley.emplace_back(EntityView::Target{level, EntityId{e.a}});
+                }
+                crossbow_report(e, out);
+            }
+            break;
+        case lingering_throw_sound: case splash_throw_sound:
         case pearl_throw_sound: case bottle_throw_sound: case egg_throw_sound: case snowball_throw_sound:
+        case breeze_inhale: case breeze_jump: case breeze_land: case breeze_slide:
+        case breeze_charge: case breeze_shoot: case breeze_deflect: case wind_throw:
+        case snow_golem_shoot:
+        case witch_drink: case witch_throw: case cat_eat: case villager_talk:
+        case boat_paddle_water: case boat_paddle_land:
+        case piglin_shot: case piglin_draw: case piglin_draw_middle: case piglin_loaded: case piglin_idle:
+        case pillager_shot: case pillager_draw: case pillager_draw_middle: case pillager_loaded:
+        case illusioner_shoot:
+        case allay_throw: case piglin_jealous: case piglin_admire: case piglin_angry: case piglin_retreat:
+        case piglin_angry_sound: case skeleton_shoot:
         case arrow_shot_sound: case arrow_hit_sound: {
             if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
             const bool hit = e.kind == arrow_hit_sound;
             const auto coord = [](std::uint64_t n) { return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(n)); };
             const auto x = coord(e.b >> 32), z = coord(e.b), y = coord(e.c >> 32);
             const auto pitch = std::bit_cast<float>(static_cast<std::uint32_t>(e.c));
-            const auto listeners = nearby({x / 8., y / 8., z / 8.}, 16, level);
+            const auto listeners = nearby({x / 8., y / 8., z / 8.}, e.kind == piglin_angry_sound ? 32 : 16, level);
+            if (e.kind == snow_golem_shoot) {
+                if (!e.a || e.key.phase != Phase::entities || e.key.root != e.a ||
+                    !(pitch >= .33f && pitch <= .5f)) throw std::logic_error("invalid snow golem shot");
+                protocol::Writer holder;
+                holder.varint((bundle_.protocol == 769 ? 1379 : 1420));
+                send(listeners, wire_.consume_sound(holder.bytes(), {x / 8., y / 8., z / 8.}, 1.f, pitch,
+                     static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::neutral));
+                break;
+            }
+            const auto cue = e.kind == pillager_shot ? piglin_shot : e.kind == pillager_draw ? piglin_draw :
+                             e.kind == pillager_loaded ? piglin_loaded :
+                             e.kind == pillager_draw_middle ? piglin_draw_middle : e.kind;
+            if (cue == piglin_shot || cue == piglin_draw || cue == piglin_draw_middle ||
+                cue == piglin_loaded || cue == piglin_idle) {
+                if (!e.a || e.key.phase != Phase::entities || e.key.root != e.a ||
+                    !(pitch >= .8f && pitch <= 1.5f)) throw std::logic_error("invalid crossbow cue");
+                const bool early = bundle_.protocol == 769;
+                const auto base = early ? 400 : 402;
+                const auto sound = cue == piglin_idle ? (early ? 1105 : 1145) :
+                                   cue == piglin_loaded ? base : cue == piglin_draw_middle ? base + 1 :
+                                   cue == piglin_draw ? base + 2 : base + 6;
+                const bool drawing = cue == piglin_draw || cue == piglin_draw_middle;
+                using Category = server::Wire::SoundCategory;
+                protocol::Writer holder;
+                holder.varint(sound);
+                send(listeners, wire_.consume_sound(holder.bytes(), {x / 8., y / 8., z / 8.},
+                     drawing ? .5f : 1.f, pitch, static_cast<std::int64_t>(sound_seed_++),
+                     drawing ? Category::player : Category::hostile));
+                break;
+            }
+            if (e.kind == allay_throw || (e.kind >= piglin_jealous && e.kind <= piglin_retreat)) {
+                if (!e.a || e.key.phase != Phase::entities || e.key.root != e.a ||
+                    !std::isfinite(pitch) || pitch <= 0 || pitch > 2.f)
+                    throw std::logic_error("invalid mob item cue");
+                using Category = server::Wire::SoundCategory;
+                const auto allay = e.kind == allay_throw;
+                const auto base = bundle_.protocol == 769 ? 1104 : 1144;
+                const auto sound = allay ? 7 : base + (e.kind == piglin_jealous ? 5 :
+                                   e.kind == piglin_admire ? 0 : e.kind == piglin_angry ? 2 : 7);
+                protocol::Writer holder;
+                holder.varint(sound);
+                send(listeners, wire_.consume_sound(holder.bytes(), {x / 8., y / 8., z / 8.},
+                     allay ? .25f : 1.f, pitch, static_cast<std::int64_t>(sound_seed_++),
+                     allay ? Category::neutral : Category::hostile));
+                break;
+            }
+            if (e.kind == boat_paddle_land || e.kind == boat_paddle_water) {
+                if (!e.a || e.key.phase != Phase::entities || e.key.root != e.a ||
+                    !std::isfinite(pitch) || pitch < .8f || pitch > 1.2f)
+                    throw std::logic_error("invalid boat paddle sound");
+                const auto cue = e.kind == boat_paddle_land ? "minecraft:entity.boat.paddle_land" :
+                                                              "minecraft:entity.boat.paddle_water";
+                send(listeners, wire_.play_named_sound(cue, 6, {x / 8., y / 8., z / 8.}, 1.f, pitch,
+                                                       static_cast<std::int64_t>(sound_seed_++)));
+                break;
+            }
+            if (e.kind >= breeze_inhale && e.kind <= wind_throw) {
+                const bool player = e.kind == wind_throw;
+                const bool firing = player || e.kind == breeze_shoot;
+                if (!e.a || (!player && !e.key.root) || e.key.phase != (player ? Phase::commands : Phase::entities) ||
+                    (!player && (e.kind == breeze_deflect ? e.a == e.key.root : e.a != e.key.root)))
+                    throw std::logic_error("invalid breeze sound source");
+                if (firing) {
+                    if (i < 3 || events[i - 3].kind != entity_spawned ||
+                        events[i - 2].kind != entity_spawn_position || events[i - 1].kind != entity_spawn_velocity ||
+                        !events[i - 3].a || (events[i - 3].a == e.a) != player ||
+                        events[i - 3].c != std::to_underlying(player ? EntityKind::wind_charge : EntityKind::breeze_wind_charge))
+                        throw std::logic_error("missing wind projectile");
+                    auto key = e.key;
+                    for (std::size_t j = 1; j <= 3; ++j) {
+                        if (!key.seq) throw std::logic_error("missing wind throw step");
+                        --key.seq;
+                        if (events[i-j].key != key || events[i-j].dimension != level)
+                            throw std::logic_error("unlinked wind throw");
+                    }
+                }
+                if (e.kind == breeze_deflect || e.kind == breeze_inhale) {
+                    for (auto viewer : listeners)
+                        if (auto id = view_.network_id(viewer, {level, {e.a}}))
+                            out.send(viewer, wire_.breeze_sound(e, *id, static_cast<std::int64_t>(sound_seed_++)));
+                } else {
+                    const auto seed = static_cast<std::int64_t>(sound_seed_++);
+                    if (e.kind == breeze_shoot) send(nearby({x / 8., y / 8., z / 8.}, 24, level), wire_.breeze_sound(e, 0, seed));
+                    else send(listeners, wire_.breeze_sound(e, 0, seed));
+                }
+                if (player && hand && hand->cooldown && hand->cooldown->trigger == ItemCooldown::Trigger::projectile)
+                    start_cooldown(hand->id, hand->cooldown);
+                break;
+            }
+            if (e.kind == villager_talk) {
+                if (!e.a || e.key.phase != Phase::commands) throw std::logic_error("invalid trading sound source");
+                const auto seller = cart_image(engine,{level,{e.a}});
+                send(listeners, wire_.villager_sound(Profession::none, x, y, z, pitch,
+                                                     static_cast<std::int64_t>(sound_seed_++),
+                                                     seller && seller->kind == EntityKind::wandering_trader));
+                break;
+            }
+            if (e.kind == witch_drink || e.kind == witch_throw || e.kind == cat_eat) {
+                using Cue = server::Wire::ResidentSound;
+                const bool cat = e.kind == cat_eat;
+                if (!e.a || (cat ? e.key.phase != Phase::commands :
+                             (e.key.phase != Phase::entities || e.key.root != e.a)))
+                    throw std::logic_error("invalid resident sound source");
+                if (e.kind == witch_throw) {
+                    if (i < 3 || events[i-3].kind != entity_spawned ||
+                        events[i-3].c != std::to_underlying(EntityKind::splash) || !events[i-3].a ||
+                        events[i-3].a == e.a || events[i-2].kind != entity_spawn_position ||
+                        events[i-1].kind != entity_spawn_velocity)
+                        throw std::logic_error("missing witch projectile");
+                    auto key = e.key;
+                    for (std::size_t j = 1; j <= 3; ++j) {
+                        if (!key.seq) throw std::logic_error("missing witch throw step");
+                        --key.seq;
+                        if (events[i-j].key != key || events[i-j].dimension != level)
+                            throw std::logic_error("unlinked witch throw");
+                    }
+                }
+                const auto cue = cat ? Cue::eat : e.kind == witch_throw ? Cue::potion : Cue::drink;
+                send(listeners, wire_.resident_sound(cue, x, y, z, pitch, static_cast<std::int64_t>(sound_seed_++)));
+                break;
+            }
+            if (e.kind == piglin_angry_sound) {
+                if (!e.a || e.key.phase != Phase::entities || e.key.root != e.a)
+                    throw std::logic_error("invalid zombified piglin alarm");
+                send(listeners, wire_.piglin_angry_sound(x, y, z, pitch, static_cast<std::int64_t>(sound_seed_++)));
+                break;
+            }
+            if (e.kind == skeleton_shoot || e.kind == illusioner_shoot) {
+                if (i < 3 || e.key.phase != Phase::entities || !e.key.root || !e.a ||
+                    events[i - 3].kind != entity_spawned || events[i - 3].a != e.a ||
+                    events[i - 3].c != std::to_underlying(EntityKind::arrow))
+                    throw std::logic_error("missing skeleton arrow");
+                auto key = e.key;
+                for (std::size_t j = 1; j <= 3; ++j) {
+                    if (!key.seq) throw std::logic_error("missing skeleton shot step");
+                    --key.seq;
+                    if (events[i - j].key != key || events[i - j].dimension != level)
+                        throw std::logic_error("unlinked skeleton shot");
+                }
+                send(listeners, wire_.skeleton_shoot_sound(x, y, z, pitch, static_cast<std::int64_t>(sound_seed_++)));
+                break;
+            }
             if (!hit && e.kind != arrow_shot_sound) {
                 const bool egg = e.kind == egg_throw_sound;
                 const bool bottle = e.kind == bottle_throw_sound;
                 const bool pearl = e.kind == pearl_throw_sound;
-                const bool splash = e.kind == splash_throw_sound;
+                const bool lingering = e.kind == lingering_throw_sound;
+                const bool splash = lingering || e.kind == splash_throw_sound;
                 const auto projectile = splash ? EntityKind::splash :
                                         pearl ? EntityKind::ender_pearl : bottle ? EntityKind::experience_bottle :
                                         egg ? EntityKind::egg : EntityKind::snowball;
@@ -1258,7 +4087,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     events[i + 1].c != std::to_underlying(projectile))
                     throw std::logic_error("unlinked projectile throw");
                 const auto seed = static_cast<std::int64_t>(sound_seed_++);
-                if (splash) send(listeners, wire_.splash_sound(x, y, z, pitch, seed));
+                if (splash) send(listeners, wire_.splash_sound(x, y, z, pitch, seed, lingering));
                 else if (pearl) send(listeners, wire_.pearl_sound(x, y, z, pitch, seed));
                 else if (bottle) send(listeners, wire_.bottle_sound(x, y, z, pitch, seed));
                 else if (egg) send(listeners, wire_.egg_sound(x, y, z, pitch, seed));
@@ -1330,20 +4159,244 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             send(ids, wire_.block_event(wire_pos(pos), static_cast<std::uint8_t>(e.b), *param, tables_.block_id("minecraft:" + name).value()));
             break;
         }
+        case cart_primed: {
+            if (!current_projection) break;
+            if (i && events[i - 1].kind == cart_struck && events[i - 1].a == e.a) break;
+            const auto p = cart_event::priming(e);
+            if (!p) throw std::logic_error("invalid TNT minecart ignition");
+            view_.cart_primed({level, {e.a}}, out, animal_frames);
+            send(nearby(*p, 16, level), cart_sound(wire_, *p, sound_seed_++));
+            break;
+        }
+        case boat_damaged: case cart_damaged: {
+            if (!current_projection) break;
+            const auto amount = std::bit_cast<float>(static_cast<std::uint32_t>(e.b));
+            if (!e.a || e.a == UINT64_MAX || e.b > UINT32_MAX || !std::isfinite(amount) ||
+                std::signbit(amount) || e.c) throw std::logic_error("invalid minecart damage");
+            view_.cart_hit({level, {e.a}}, amount, out, animal_frames);
+            break;
+        }
+        case boat_struck: case cart_struck: {
+            if (!current_projection) break;
+            const auto amount = std::bit_cast<float>(static_cast<std::uint32_t>(e.b));
+            if (!i || events[i - 1].kind != player_attack || !e.a || e.b > UINT32_MAX ||
+                !std::isfinite(amount) || std::signbit(amount) || e.c > 2)
+                throw std::logic_error("invalid minecart strike");
+            if (e.kind == cart_struck && i + 1 < events.size() && events[i + 1].kind == cart_primed && events[i + 1].a == e.a) {
+                const auto& cue = events[i + 1];
+                const auto p = cart_event::priming(cue);
+                auto next = e.key;
+                ++next.seq;
+                if (!p || cue.key != next || cue.pos != e.pos || cue.dimension != level || amount <= 40.f)
+                    throw std::logic_error("invalid minecart strike ignition");
+                view_.cart_primed({level, {e.a}}, out, animal_frames);
+                send(nearby(*p, 16, level), cart_sound(wire_, *p, sound_seed_++));
+            }
+            const auto& swing = events[i - 1];
+            if (const auto it = online_.find({swing.a, swing.b}); it != online_.end()) {
+                const auto& actor = players_.at(it->second);
+                using Cue = server::Wire::PlayerSound;
+                const auto cue = e.c == 2 ? Cue::attack_sweep : e.c ? Cue::attack_strong : Cue::attack_weak;
+                if (actor.dimension == level)
+                    send(nearby(actor.position, 16, level),
+                         wire_.player_sound(cue, actor.position, 1, 1, static_cast<std::int64_t>(sound_seed_++)));
+            }
+            if (amount > 0) view_.cart_hit({level, {e.a}}, amount, out, animal_frames);
+            release_swings(swing);
+            break;
+        }
+        case dragon_struck: {
+            if (!current_projection) break;
+            if (!i || events[i - 1].kind != player_attack || !e.a || !e.b || e.b > 8 || e.c > 3)
+                throw std::logic_error("invalid dragon part strike");
+            const auto& swing = events[i - 1];
+            const bool applied = i + 1 < events.size() && events[i+1].kind == dragon_hurt &&
+                                 events[i+1].a == e.a && events[i+1].key.root == e.key.root;
+            if (const auto it = online_.find({swing.a, swing.b}); it != online_.end()) {
+                const auto& actor = players_.at(it->second);
+                using Cue = server::Wire::PlayerSound;
+                const auto cue = !applied ? Cue::attack_nodamage : e.c == 3 ? Cue::attack_crit :
+                                 e.c == 2 ? Cue::attack_sweep : e.c ? Cue::attack_strong : Cue::attack_weak;
+                if (actor.dimension == level)
+                    send(nearby(actor.position, 16, level),
+                         wire_.player_sound(cue, actor.position, 1, 1, static_cast<std::int64_t>(sound_seed_++)));
+            }
+            release_swings(swing);
+            break;
+        }
+        case dragon_shooter:
+            if ((!e.a && !e.b) || !e.c || i + 1 == events.size() || events[i+1].kind != dragon_hurt ||
+                events[i+1].c != e.c || events[i+1].dimension != level)
+                throw std::logic_error("invalid dragon projectile source");
+            break;
+        case dragon_hurt: {
+            if (!current_projection) break;
+            const auto hp = std::bit_cast<float>(static_cast<std::uint32_t>(e.b));
+            const auto impact = e.b >> 32;
+            if (!e.a || !(hp >= 0 && hp <= 200) || impact > 6) throw std::logic_error("invalid dragon injury");
+            const auto& registry = config_.data ? config_.data->registries : *server::synced_registries(bundle_.protocol);
+            const auto type = server::registry_index(registry, "minecraft:damage_type",
+                !impact ? "minecraft:player_attack" : impact == 1 ? "minecraft:arrow" :
+                impact == 5 ? "minecraft:trident" : impact == 6 ? "minecraft:fireball" : "minecraft:explosion");
+            if (!type) break;
+            int actor = -1;
+            if (impact == 6 && (!i || events[i-1].kind != dragon_shooter || !e.c ||
+                                e.key.phase != Phase::entities || e.key.root != e.c ||
+                                events[i-1].key.root != e.c || events[i-1].key.phase != e.key.phase ||
+                                events[i-1].key.seq + 1 != e.key.seq || events[i-1].pos != e.pos))
+                throw std::logic_error("unpaired fireball impact on dragon");
+            if ((impact == 1 || impact == 5 || impact == 6) && i && events[i-1].kind == dragon_shooter) {
+                const auto& shot = events[i-1];
+                const auto it = online_.find({shot.a, shot.b});
+                if (it != online_.end()) actor = players_.at(it->second).number;
+            }
+            if (!impact && i >= 2 && events[i-1].kind == dragon_struck && events[i-2].kind == player_attack) {
+                const auto& swing = events[i-2];
+                const auto it = online_.find({swing.a, swing.b});
+                if (it != online_.end()) actor = players_.at(it->second).number;
+            }
+            for (const auto& [viewer, player] : players_) {
+                if (player.dimension != level) continue;
+                const auto target = view_.network_id(viewer, {level, {e.a}});
+                if (!target) continue;
+                const auto direct = e.c ? view_.network_id(viewer, {level, {e.c}}).value_or(-1) : actor;
+                out.send(viewer, wire_.damage_event(*target, *type, actor, direct));
+            }
+            break;
+        }
+        case fang_open: {
+            if (!current_projection) break;
+            if (!e.a || e.b || e.c || e.key.phase != Phase::entities || e.key.root != e.a)
+                throw std::logic_error("invalid fang animation");
+            for (const auto& [viewer, player] : players_) {
+                if (player.dimension != level) continue;
+                if (const auto target = view_.network_id(viewer, {level, {e.a}}))
+                    out.send(viewer, wire_.entity_event(*target, 4));
+            }
+            break;
+        }
+        case dragon_death: {
+            if (!current_projection || e.b) break;
+            for (const auto& [viewer, player] : players_) {
+                if (player.dimension != level) continue;
+                if (const auto target = view_.network_id(viewer, {level, {e.a}}))
+                    out.send(viewer, wire_.entity_event(*target, 3));
+            }
+            break;
+        }
+        case dragon_sound: {
+            if (!current_projection) break;
+            const auto at = [](std::uint64_t v) { return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(v)) / 8.; };
+            const Vec3 p{at(e.b >> 32), at(e.b), at(e.c >> 32)};
+            const auto pitch = std::bit_cast<float>(static_cast<std::uint32_t>(e.c));
+            if (e.a > 1 || !within_border(p) || p.y < -4096 || p.y > 4096 || !(pitch >= .8f && pitch <= 1.2f))
+                throw std::logic_error("invalid dragon sound");
+            const auto listeners = nearby(p, 80, level);
+            if (!listeners.empty())
+                out.send(listeners, out.share(wire_.dragon_sound(e.a != 0, p, pitch, static_cast<std::int64_t>(sound_seed_++))));
+            break;
+        }
+        case dragon_phase: case dragon_charge: case dragon_heal:
+            // Health and phase are coalesced by the tracking pass.
+            break;
+        case wind_deflected: case fireball_deflected: {
+            if (!current_projection) break;
+            if (!i || !(e.kind == wind_deflected ? wind_event::deflected(events[i - 1], e) :
+                           fireball_event::deflected(events[i - 1], e)))
+                throw std::logic_error("unpaired fireball deflection");
+            strike_sound(i);
+            const auto speed = gameplay::fireball_direction(fireball_event::yaw(e), fireball_event::pitch(e));
+            for (const auto& [viewer, player] : players_) {
+                if (player.dimension != level) continue;
+                if (const auto id = view_.network_id(viewer, {level, {e.a}}))
+                    out.send(viewer, wire_.entity_motion(*id, speed));
+            }
+            break;
+        }
+        case stand_position:
+            if (!i || events[i-1].kind != stand_struck || events[i-1].b < 2)
+                throw std::logic_error("unlinked armor stand position");
+            break;
+        case stand_struck: {
+            if (!current_projection) break;
+            const bool direct = (e.c & 1) != 0;
+            if (!e.a || e.b > 3 || e.c > 7 || (!direct && e.b < 2) ||
+                (direct && (!i || events[i-1].kind != player_attack || e.key.phase != Phase::commands)))
+                throw std::logic_error("invalid armor stand contact");
+            if (e.b == 1) view_.animal_event({level, {e.a}}, out, animal_frames, 32);
+            if (e.b >= 2) {
+                if (i + 1 >= events.size() || events[i+1].kind != stand_position ||
+                    events[i+1].dimension != level || events[i+1].key.root != e.key.root)
+                    throw std::logic_error("missing armor stand position");
+                const auto at = unpack(events[i+1]);
+                if (!within_border(at) || block_of(at) != pos) throw std::logic_error("invalid armor stand position");
+                if (!(e.c & 4)) send(nearby(at, 16, level), wire_.hostile_hurt_sound(
+                    server::Wire::HostileVoice::armor_stand, true, static_cast<int>(at.x * 8),
+                    static_cast<int>(at.y * 8), static_cast<int>(at.z * 8), 1.f, static_cast<std::int64_t>(sound_seed_++)));
+                if (e.b == 3) send(nearby(at, 32, level), wire_.stand_particles(at, e.c & 2));
+            }
+            if (direct) strike_sound(i);
+            break;
+        }
+        case crystal_struck: {
+            if (!current_projection) break;
+            if (!i || events[i - 1].kind != player_attack || !e.a || e.b > 1 || e.c > 1)
+                throw std::logic_error("invalid crystal strike");
+            if (crystal_feedback) throw std::logic_error("nested crystal strike");
+            if (e.b) {
+                if (i + 1 == events.size() || events[i + 1].kind != crystal_detonation || events[i + 1].a != e.a ||
+                    events[i + 1].key.root != e.key.root || events[i + 1].dimension != level ||
+                    events[i + 1].b != events[i - 1].a || events[i + 1].c != events[i - 1].b)
+                    throw std::logic_error("missing crystal detonation");
+                crystal_feedback = i;
+            } else strike_sound(i);
+            break;
+        }
+        case player_thorns: {
+            if (!current_projection || bundle_.rules->id != portal_rules) break;
+            const auto group = std::span{events}.subspan(i);
+            melee_contact(group, shooter, out, animal_frames);
+            if (group[1].c & strike::killed)
+                view_.animal_event({level, {group[1].a}}, out, animal_frames, 3);
+            break;
+        }
         case player_attack: {
+            if (prefix_ && i < prefix_->records && prefix_->spin_roots.contains(e.key.root)) break;
             if (i + 1 >= events.size()) throw std::logic_error("missing strike");
             const auto& target = events[i + 1];
-            if (target.kind == animal_strike || target.kind == endermite_hurt) {
+            if (target.kind == crystal_struck || (target.kind == stand_struck && (target.c & 1)) ||
+                target.kind == cart_struck || target.kind == boat_struck ||
+                target.kind == dragon_struck || target.kind == creaking_recoil ||
+                target.kind == bullet_broken || target.kind == wind_deflected || target.kind == fireball_deflected) {
+                auto key = e.key;
+                ++key.seq;
+                if (e.key.phase != Phase::commands || target.key != key || target.dimension != level)
+                    throw std::logic_error("unpaired nonliving strike");
+                break;
+            }
+            if (target.kind == animal_strike || target.kind == endermite_hurt ||
+                target.kind == slime_hurt || target.kind == silverfish_hurt || target.kind == iron_golem_hurt ||
+                target.kind == blaze_hurt || target.kind == ghast_hurt ||
+                target.kind == breeze_hurt || target.kind == witch_hurt || target.kind == cat_hurt ||
+                target.kind == villager_hurt || target.kind == zombie_villager_hurt ||
+                contracts::equipped_species(contracts::strike::ground_species(target.kind)) ||
+                target.kind == enderman_hurt || target.kind == warden_hurt ||
+                target.kind == undead_variant_hurt ||
+                target.kind == hostile_hurt || target.kind == spider_hurt || target.kind == fish_hurt) {
                 if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
                 const auto group = std::span{events}.subspan(i);
                 const bool secondary = target.c & strike::secondary;
-                if (secondary != !melee.empty() || (secondary && !(melee[1].c & strike::sweep)))
+                if (secondary ? !same_sweep(e) : !melee.empty())
                     throw std::logic_error("unpaired animal sweep");
                 melee_contact(group, shooter, out, animal_frames);
-                if (!secondary) melee = group;
+                if (!secondary) {
+                    sweep_source = (target.c & strike::hit) && (target.c & strike::sweep) ? &e : nullptr;
+                    sweep_creature = true;
+                }
+                if (melee.empty()) melee = group;
                 if (target.c & strike::killed) {
                     melee_death = EntityView::Target{level, {target.a}};
-                    mite_reward = target.kind == endermite_hurt;
+                    hostile_reward = target.kind != animal_strike;
                 }
                 break;
             }
@@ -1351,9 +4404,14 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const auto* impulse = i + 2 < events.size() && events[i + 2].kind == player_impulse ? &events[i + 2] : nullptr;
             if (bool(target.c & strike::impulse) != bool(impulse)) throw std::logic_error("missing impulse");
             if (!(target.c & (strike::secondary | strike::thorns))) {
+                sweep_source = (target.c & strike::hit) && (target.c & strike::sweep) ? &e : nullptr;
+                sweep_creature = false;
                 auto group = std::span{events}.subspan(i);
                 avatar_strike(group, out);
                 release_swings(e);
+            } else if ((target.c & strike::secondary) && sweep_creature && same_sweep(e)) {
+                auto group = std::span{events}.subspan(i);
+                avatar_strike(group, out);
             }
             break;
         }
@@ -1416,6 +4474,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             break;
         }
         case container_opened: {
+            if (!heard.empty()) heard.erase(PlayerKey{e.a, e.b});
             const auto owner = online_.find({e.a, e.b});
             if (owner != online_.end() && players_.at(owner->second).dimension == level)
                 open_window(players_.at(owner->second), pos, engine, out);
@@ -1450,9 +4509,11 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         default: break; // Final state and caller-owned systems consume the remaining records.
         }
     }
+    if (crystal_feedback) throw std::logic_error("unfinished crystal strike");
     if (!melee.empty()) finish_melee(nullptr);
     if (fatal_impact) finish_impact();
     if (!grants.empty()) finish_grants();
+    if (!dispensed.empty()) finish_dispensed();
     view_.finish_births(family, out);
 }
 

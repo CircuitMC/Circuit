@@ -871,4 +871,57 @@ CIRCUIT_TEST("weighted grove counts reject malformed bounds and overflowing tota
     tree.in_square = false;
     require(!valid({{1, 1}}), "count requires horizontal scatter");
 }
+
+CIRCUIT_TEST("seeded grove provider indices are independent and the extension requires both markers") {
+    struct Providers { const char* log; const char* leaves; int trunk; int foliage; };
+    for (auto id : releases) {
+        for (const auto pair : {Providers{"minecraft:oak_log", "minecraft:birch_leaves", 0, 1},
+                                Providers{"minecraft:birch_log", "minecraft:oak_leaves", 1, 0},
+                                Providers{"minecraft:spruce_log", "minecraft:birch_leaves", 2, 1},
+                                Providers{"minecraft:jungle_log", "minecraft:spruce_leaves", 3, 2},
+                                Providers{"minecraft:acacia_log", "minecraft:jungle_leaves", 4, 3},
+                                Providers{"minecraft:dark_oak_log", "minecraft:acacia_leaves", 5, 4},
+                                Providers{"minecraft:cherry_log", "minecraft:dark_oak_leaves", 6, 5},
+                                Providers{"minecraft:pale_oak_log", "minecraft:cherry_leaves", 7, 6},
+                                Providers{"minecraft:mangrove_log", "minecraft:pale_oak_leaves", 8, 7},
+                                Providers{"minecraft:oak_log", "minecraft:mangrove_leaves", 0, 8},
+                                Providers{"minecraft:oak_log", "minecraft:azalea_leaves", 0, 9},
+                                Providers{"minecraft:oak_log", "minecraft:flowering_azalea_leaves", 0, 10}}) {
+            MemoryFilesystem disk;
+            auto policy = landscape;
+            policy.tree->log = pair.log;
+            policy.tree->leaves = pair.leaves;
+            const auto c = sample(id, policy, 41, {{-1, 0}, {}});
+            const auto bytes = check(disk, c, policy, 6, 0).bytes;
+            protocol::Reader r(bytes);
+            (void)r.raw(16).value();
+            (void)r.prefixed_bytes(bytes.size()).value();
+            require(r.u16() == 4, "four base rows");
+            (void)r.raw(16).value();
+            const auto first = r.position_in_input() + 9;
+            const int mark = pair.trunk >= 2 || pair.foliage >= 2 ? 128 : 0;
+            require(bytes.at(first) == std::byte(mark | pair.trunk) &&
+                    bytes.at(first + 1) == std::byte(mark | pair.foliage), "stable provider indices");
+            const auto reject = [&](int log, int leaf) {
+                auto bad = bytes;
+                bad.at(first) = std::byte(log);
+                bad.at(first + 1) = std::byte(leaf);
+                ColumnIndex index;
+                bool unsupported{};
+                std::set<std::string> damaged;
+                require(!load_columns(disk, root, 1, bad, 55, index, unsupported, damaged) &&
+                        unsupported && damaged.empty(), "reject unknown or inconsistent provider codes");
+            };
+            reject(128 | pair.trunk, pair.foliage);
+            reject(pair.trunk, 128 | pair.foliage);
+            reject((128 - mark) | pair.trunk, (128 - mark) | pair.foliage);
+            reject(137, 128 | pair.foliage);
+            reject(128 | pair.trunk, 139);
+            if (mark) {
+                policy.tree->height_rand_a = 0;
+                check(disk, sample(id, policy, 41, {{-1, 0}, {}}), policy, 5, 0);
+            }
+        }
+    }
+}
 } // namespace

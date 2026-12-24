@@ -98,4 +98,21 @@ std::optional<Bytes> load_consumable(std::int32_t protocol, const Tag& value, co
     if (!load_actions(out.boolean(*particles), protocol, effects, context)) return {};
     return out.take();
 }
+
+std::optional<Tag> save_death_protection(std::int32_t protocol, std::span<const std::byte> value,
+                                        const ComponentContext& context) {
+    Reader in(value);
+    auto actions = save_actions(in, protocol, context);
+    if (!actions || in.remaining()) return {};
+    auto fields = Tag::compound();
+    if (!actions->items().empty()) fields.set("death_effects", std::move(*actions));
+    return fields;
+}
+
+std::optional<Bytes> load_death_protection(std::int32_t protocol, const Tag& fields, const ComponentContext& context) {
+    if (!only(fields, {"death_effects"})) return {};
+    Writer out;
+    if (!load_actions(out, protocol, fields.find("death_effects"), context)) return {};
+    return out.take();
+}
 } // namespace circuit::protocol::detail

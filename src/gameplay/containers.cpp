@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/decorated_pot.hpp>
 #include "internal.hpp"
+#include "cart.hpp"
+#include <circuit/gameplay/bonus_chest.hpp>
+#include "jukebox_use.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -31,12 +35,51 @@ struct Inventory {
     bool brewing = false;
     bool shulker = false;
     bool bookshelf = false;
+    bool jukebox = false;
     RuleContext* context = nullptr;
     const GameData* data = nullptr;
 
+    // Keep a private transfer buffer just for a moving container.
+    // No block lookup may treat the rail as a container or dirty it.
+    EntityId mobile{};
+    std::unique_ptr<BlockEntity> buffer;
+
+    static Inventory vehicle(RuleContext& ctx, const Entity& e) {
+        Inventory inv;
+        inv.context = &ctx;
+        inv.data = ctx.data();
+        inv.mobile = e.id;
+        inv.parts.push_back(contracts::block_of(e.position));
+        inv.buffer = std::make_unique<BlockEntity>();
+        inv.buffer->slots = cart::unseal(ctx, e)->slots;
+        inv.entities.push_back(inv.buffer.get());
+        return inv;
+    }
+    static Inventory passing(RuleContext& ctx, BlockPos pos, EntityId exclude = {}) {
+        if (ctx.bundle().rules->id != contracts::portal_rules || !in_world(ctx.world(), pos) ||
+            ctx.block(pos).is_unloaded()) return {};
+        const auto area = physics::Aabb{0, 0, 0, 1, 1, 1}.move(pos.x, pos.y, pos.z);
+        std::vector<EntityId> options;
+        for (const auto id : entities_intersecting(ctx, area)) {
+            if (id == exclude) continue;
+            const auto* e = ctx.peek_entity(id);
+            if (e && cart::inventory(*e)) options.push_back(id);
+        }
+        if (options.empty()) return {};
+        const auto n = options.size() == 1 ? 0 : ctx.random_int(static_cast<int>(options.size()));
+        return vehicle(ctx, *ctx.peek_entity(options[n]));
+    }
+
     static Inventory open(RuleContext& ctx, BlockPos pos, std::optional<Direction> face = std::nullopt) {
         Inventory inv;
-        for (const auto p : container_parts(ctx, pos)) {
+        if (ctx.bundle().rules->id == contracts::portal_rules && jukebox_record(ctx.block(pos))) {
+            auto* be = ctx.block_entity(pos);
+            if (!be || !be->jukebox_ticks) return {};
+            inv.jukebox = true;
+            inv.parts.push_back(pos);
+            inv.entities.push_back(be);
+        } else for (const auto p : container_parts(ctx, pos)) {
+            open_bonus(ctx, p);
             auto* be = ctx.block_entity(p);
             if (!be) return {};
             inv.parts.push_back(p);
@@ -71,6 +114,7 @@ struct Inventory {
                 if (crafter && !crafter_accepts(*entities[i], j, stack)) continue;
                 if (brewing && !brewing_accepts(data, *entities[i], j, stack)) continue;
                 if (shulker && is_shulker_box_item(stack.item)) continue;
+                if (jukebox && (!s.empty() || !music::accepts(*context, stack))) continue;
                 // A chiseled bookshelf takes a book into an empty slot only.
                 if (bookshelf && (!s.empty() || !is_bookshelf_book(*context, stack.item))) continue;
                 if (s.empty() || (s.same_kind(stack) && s.count < slot_limit(s))) return std::pair{i, j};
@@ -79,19 +123,34 @@ struct Inventory {
     }
     // Whether an item may go out of part `i`'s slot `j`.
     [[nodiscard]] bool gives(std::size_t j, const ItemStack& stack) const {
+        if (jukebox) return !entities.front()->playing();
         if (brewing) return brewing_gives(j, stack);
         return !furnace || furnace_gives(j, stack, face.value_or(Direction::down));
     }
     // A furnace's input set anew starts its cooking over; a chiseled
     // bookshelf shows its slots and remembers the slot touched.
     void set_into(RuleContext& ctx, std::size_t i, std::size_t j, const ItemStack& before) const {
+        if (jukebox) music::changed(ctx, parts[i]);
         if (furnace && j == 0) furnace_input_set(ctx, parts[i], before);
         if (bookshelf) bookshelf_slot_changed(ctx, parts[i], j);
     }
     void taken_from(RuleContext& ctx, std::size_t i, std::size_t j) const {
+        if (jukebox) music::changed(ctx, parts[i]);
         if (bookshelf) bookshelf_slot_changed(ctx, parts[i], j);
     }
+    void record(RuleContext& ctx, std::size_t i, std::size_t j,
+                const ItemStack& before, const ItemStack& after) const {
+        if (mobile.value) cart::changed(ctx, mobile, parts[0], j, before, after);
+        else ctx.record(TraceKind::inventory_changed, parts[i], j, pack_stack(before), pack_stack(after));
+    }
     void changed(RuleContext& ctx) const {
+        if (mobile.value) {
+            auto& record = ctx.entity(mobile)->vehicle_load();
+            auto data = *record;
+            data.slots = buffer->slots;
+            record = CartRecord(std::move(data));
+            return;
+        }
         for (const auto p : parts) container_changed(ctx, p);
     }
 };
@@ -121,7 +180,7 @@ bool all_empty(const BlockEntity& be) {
 // pushing hopper (hopper_chained): either way it passes the item on 8 ticks later.
 bool transfer_one(RuleContext& ctx, const Inventory& from, const Inventory& to, bool from_hopper = false) {
     BlockEntity* receiving_hopper = nullptr;
-    if (to.parts.size() == 1 && ctx.block(to.parts[0]).is(BlockType::hopper) && all_empty(*to.entities[0]))
+    if (!to.mobile.value && to.parts.size() == 1 && ctx.block(to.parts[0]).is(BlockType::hopper) && all_empty(*to.entities[0]))
         receiving_hopper = to.entities[0];
     for (std::size_t i = 0; i < from.entities.size(); ++i)
         for (const auto j : from.slots(i)) {
@@ -134,10 +193,9 @@ bool transfer_one(RuleContext& ctx, const Inventory& from, const Inventory& to, 
             const auto kind = source;
             take_one(source);
             add_one(destination, kind);
-            ctx.record(TraceKind::inventory_changed, from.parts[i], j, pack_stack(before_from), pack_stack(source));
+            from.record(ctx, i, j, before_from, source);
             from.taken_from(ctx, i, j);
-            ctx.record(TraceKind::inventory_changed, to.parts[target->first], target->second, pack_stack(before_to),
-                       pack_stack(destination));
+            to.record(ctx, target->first, target->second, before_to, destination);
             to.set_into(ctx, target->first, target->second, before_to);
             if (receiving_hopper)
                 receiving_hopper->cooldown = static_cast<std::uint8_t>(hopper_cooldown - (from_hopper && receiving_hopper->ticked >= ctx.now() ? 1 : 0));
@@ -173,7 +231,7 @@ bool take_bone_meal(RuleContext& ctx, const Inventory& to, BlockPos composter) {
     auto& slot = to.entities[target->first]->slots[target->second];
     const auto before = slot;
     add_one(slot, meal);
-    ctx.record(TraceKind::inventory_changed, to.parts[target->first], target->second, pack_stack(before), pack_stack(slot));
+    to.record(ctx, target->first, target->second, before, slot);
     empty_composter(ctx, composter);
     to.changed(ctx);
     return true;
@@ -194,7 +252,7 @@ bool take_entity(RuleContext& ctx, const Inventory& self, EntityId id) {
         const auto slot_before = slot;
         add_one(slot, e->item().stack);
         take_one(e->item().stack);
-        ctx.record(TraceKind::inventory_changed, self.parts[target->first], target->second, pack_stack(slot_before), pack_stack(slot));
+        self.record(ctx, target->first, target->second, slot_before, slot);
         moved = true;
     }
     if (!moved) return false;
@@ -237,6 +295,11 @@ bool pick_up(RuleContext& ctx, const Inventory& self, BlockPos pos) {
 
 std::vector<BlockPos> container_parts(RuleContext& ctx, BlockPos pos) {
     const auto s = ctx.block(pos);
+    if (ctx.bundle().rules->id == contracts::portal_rules && is_decorated_pot(s)) {
+        const auto* be = ctx.peek_block_entity(pos);
+        if (be && be->pot_sherds) return {pos};
+        return {};
+    }
     if (!is_container(s.type())) return {};
     if (const auto d = chest_partner(s)) {
         const auto other = pos.relative(*d);
@@ -264,6 +327,7 @@ std::uint8_t container_signal(RuleContext& ctx, BlockPos pos) {
     float fullness = 0.0f;
     std::size_t slots = 0;
     for (const auto p : container_parts(ctx, pos)) {
+        open_bonus(ctx, p);
         const auto* be = ctx.peek_block_entity(p);
         if (!be) continue;
         slots += be->slots.size();
@@ -342,6 +406,83 @@ void check_hopper(RuleContext& ctx, BlockPos pos) {
     if (enabled != s.flag()) set_block_quiet(ctx, pos, s.with_flag(enabled));
 }
 
+std::uint8_t cart::fullness(const CartData& c) {
+    if (c.slots.empty()) return 0;
+    float amount = 0.f;
+    for (const auto& item : c.slots)
+        if (!item.empty()) amount += static_cast<float>(item.count) / slot_limit(item);
+    if (amount <= 0.f) return 0;
+    return static_cast<std::uint8_t>(1 + std::min(14, static_cast<int>(amount / static_cast<float>(c.slots.size()) * 14.f)));
+}
+
+std::int32_t cart::detector(RuleContext& ctx, BlockPos pos) {
+    if (ctx.bundle().rules->id != contracts::portal_rules || !ctx.block(pos).flag()) return 0;
+    const auto area = physics::Aabb{.2, 0, .2, .8, .8, .8}.move(pos.x, pos.y, pos.z);
+    // A command cart takes precedence over the first inventory cart,
+    // even if the command did not succeed.
+    EntityId first{};
+    for (auto id : entities_intersecting(ctx, area)) {
+        const auto* e = ctx.peek_entity(id);
+        if (!e || e->kind != EntityKind::minecart) continue;
+        const auto& load = e->minecart().load;
+        if (load.type() == CartType::command)
+            return std::max(0, std::get<contracts::CommandCart>(load->device).program->success);
+        if (!first.value && inventory(*e)) first = id;
+    }
+    if (!first.value) return 0;
+    return fullness(*unseal(ctx, *ctx.peek_entity(first)));
+}
+
+std::optional<bool> cart::accept(RuleContext& ctx, BlockPos pos, const ItemStack& item) {
+    const auto dst = Inventory::passing(ctx, pos);
+    if (!dst.valid()) return std::nullopt;
+    const auto target = dst.insert_slot(item);
+    if (!target) return false;
+    auto& slot = dst.buffer->slots[target->second];
+    const auto before = slot;
+    add_one(slot, item);
+    dst.record(ctx, 0, target->second, before, slot);
+    dst.changed(ctx);
+    return true;
+}
+
+void cart::collect(RuleContext& ctx, const Entity& e) {
+    const auto& load = *e.minecart().load;
+    if (load.disabled || std::ranges::none_of(load.slots, [](const ItemStack& slot) {
+            return slot.empty() || slot.count < slot_limit(slot);
+        })) return;
+    const auto p = e.position;
+    const auto above = contracts::block_of({p.x, p.y + 1, p.z});
+    const auto block = ctx.block(above);
+    const bool composter = block.is(BlockType::composter);
+    auto src = Inventory::open(ctx, above, Direction::down);
+    if (!composter && !src.valid()) src = Inventory::passing(ctx, above, e.id);
+    // The upper box is one block wide and reaches two blocks above
+    // the feet. At axle height the cart sweeps a wider second box.
+    const auto sweep = entity_box(e).inflate(.25, 0, .25);
+    const physics::Aabb upper{p.x - .5, p.y, p.z - .5, p.x + .5, p.y + 2., p.z + .5};
+    std::optional<Inventory> buffer;
+    const auto self = [&]() -> const Inventory& {
+        if (!buffer) buffer.emplace(Inventory::vehicle(ctx, e));
+        return *buffer;
+    };
+    if (composter && composter_ready(block) && take_bone_meal(ctx, self(), above)) return;
+    if (src.valid() && transfer_one(ctx, src, self())) return;
+    const bool high = !composter && !src.valid() && !is_solid(block) && !block.is_unloaded();
+    const auto area = high ? physics::Aabb{sweep.min_x, sweep.min_y, sweep.min_z, sweep.max_x,
+                                            upper.max_y, sweep.max_z} : sweep;
+    const auto nearby = entities_intersecting(ctx, area);
+    const auto collect_box = [&](const physics::Aabb& box) {
+        for (auto id : nearby) {
+            const auto* item = ctx.peek_entity(id);
+            if (item && item->kind == EntityKind::item && box.intersects(entity_box(*item)) &&
+                take_entity(ctx, self(), id)) return true;
+        }
+        return false;
+    };
+    if (!high || !collect_box(upper)) collect_box(sweep);
+}
+
 void tick_hopper(RuleContext& ctx, BlockPos pos) {
     const auto s = ctx.block(pos);
     if (!s.is(BlockType::hopper)) return;
@@ -356,19 +497,29 @@ void tick_hopper(RuleContext& ctx, BlockPos pos) {
     bool moved = false;
     const auto front = pos.relative(s.facing());
     if (ctx.block(front).is(BlockType::composter)) moved = compost_one(ctx, self, front, contracts::opposite(s.facing()));
-    else if (const auto target = Inventory::open(ctx, front, contracts::opposite(s.facing())); target.valid())
-        moved = transfer_one(ctx, self, target, true);
+    else if (!ctx.block(front).is(BlockType::chest) || !all_empty(*self_entity)) {
+        auto target = Inventory::open(ctx, front, contracts::opposite(s.facing()));
+        if (!target.valid() && !all_empty(*self_entity)) target = Inventory::passing(ctx, front);
+        if (target.valid()) moved = transfer_one(ctx, self, target, true);
+    }
     const auto above_pos = pos.relative(Direction::up);
     const auto above = ctx.block(above_pos);
     // A composter above gives its bone meal when it is ready; the hopper takes
     // no items through it.
-    if (above.is(BlockType::composter)) {
+    if (above.is(BlockType::chest) && std::ranges::none_of(self_entity->slots, [](const auto& slot) {
+            return slot.empty() || slot.count < slot_limit(slot);
+        })) {
+        // A full hopper cannot pull and leaves a sealed source untouched.
+    } else if (above.is(BlockType::composter)) {
         if (composter_ready(above)) moved = take_bone_meal(ctx, self, above_pos) || moved;
-    } else if (is_container(above.type())) {
+    } else if (is_container(above.type()) ||
+               (ctx.bundle().rules->id == contracts::portal_rules && (jukebox_record(above) || is_decorated_pot(above)))) {
         if (const auto source = Inventory::open(ctx, above_pos, Direction::down); source.valid())
             moved = transfer_one(ctx, source, self) || moved;
     } else if (!above.is_unloaded() && !is_solid(above)) {
-        moved = pick_up(ctx, self, pos) || moved;
+        if (const auto source = Inventory::passing(ctx, above_pos); source.valid())
+            moved = transfer_one(ctx, source, self) || moved;
+        else moved = pick_up(ctx, self, pos) || moved;
     }
     if (moved) self_entity->cooldown = hopper_cooldown;
 }
@@ -379,11 +530,11 @@ bool insert_one(RuleContext& ctx, BlockPos pos, const ItemStack& stack, std::opt
     const auto target = to.insert_slot(stack);
     if (!target) return false;
     BlockEntity* receiving_hopper = nullptr;
-    if (to.parts.size() == 1 && ctx.block(to.parts[0]).is(BlockType::hopper) && all_empty(*to.entities[0])) receiving_hopper = to.entities[0];
+    if (!to.mobile.value && to.parts.size() == 1 && ctx.block(to.parts[0]).is(BlockType::hopper) && all_empty(*to.entities[0])) receiving_hopper = to.entities[0];
     auto& slot = to.entities[target->first]->slots[target->second];
     const auto before = slot;
     add_one(slot, stack);
-    ctx.record(TraceKind::inventory_changed, to.parts[target->first], target->second, pack_stack(before), pack_stack(slot));
+    to.record(ctx, target->first, target->second, before, slot);
     to.set_into(ctx, target->first, target->second, before);
     if (receiving_hopper) receiving_hopper->cooldown = hopper_cooldown;
     to.changed(ctx);
@@ -394,7 +545,7 @@ ItemStack insert_stack(RuleContext& ctx, BlockPos pos, ItemStack stack, std::opt
     const auto to = Inventory::open(ctx, pos, face);
     if (!to.valid()) return stack;
     BlockEntity* receiving_hopper = nullptr;
-    if (to.parts.size() == 1 && ctx.block(to.parts[0]).is(BlockType::hopper) && all_empty(*to.entities[0])) receiving_hopper = to.entities[0];
+    if (!to.mobile.value && to.parts.size() == 1 && ctx.block(to.parts[0]).is(BlockType::hopper) && all_empty(*to.entities[0])) receiving_hopper = to.entities[0];
     bool moved = false;
     while (!stack.empty()) {
         const auto target = to.insert_slot(stack);
@@ -402,7 +553,7 @@ ItemStack insert_stack(RuleContext& ctx, BlockPos pos, ItemStack stack, std::opt
         auto& slot = to.entities[target->first]->slots[target->second];
         const auto before = slot;
         // A chiseled bookshelf's slots hold one book each.
-        const int room = to.bookshelf ? 1 : slot.empty() ? slot_limit(stack) : slot_limit(slot) - slot.count;
+        const int room = to.bookshelf || to.jukebox ? 1 : slot.empty() ? slot_limit(stack) : slot_limit(slot) - slot.count;
         const int n = std::min<int>(room, stack.count);
         if (slot.empty()) {
             slot = stack;
@@ -412,7 +563,7 @@ ItemStack insert_stack(RuleContext& ctx, BlockPos pos, ItemStack stack, std::opt
         }
         stack.count = static_cast<std::uint8_t>(stack.count - n);
         if (stack.count == 0) stack = {};
-        ctx.record(TraceKind::inventory_changed, to.parts[target->first], target->second, pack_stack(before), pack_stack(slot));
+        to.record(ctx, target->first, target->second, before, slot);
         to.set_into(ctx, target->first, target->second, before);
         moved = true;
     }

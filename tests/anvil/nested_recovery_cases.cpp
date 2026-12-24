@@ -44,9 +44,11 @@ CIRCUIT_TEST("nested chest contents survive input replay, column recovery and fa
         };
         step({ticket(1, {}, 0)});
         step({place(origin, blocks::chest(Direction::north))});
-        step({InsertItem{origin, 4, stack}});
+        const auto charged = items.charged();
+        step({InsertItem{origin, 4, stack}, InsertItem{origin, 5, charged}});
         const auto* chest = block_entity_at(saved.state, origin);
         require(chest && chest->slots.at(4) == stack, "the box reached the chest intact");
+        require(chest->slots.at(5) == charged, "charge list and nested markers survive the input codec");
         const auto recover = [&](bool columns, bool damage) {
             auto copy = disk.crashed();
             if (damage) {

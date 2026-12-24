@@ -39,8 +39,14 @@ public:
     [[nodiscard]] gameplay::BiomeField::Handle biomes() const { return terrain_ ? terrain_->biomes() : nullptr; }
     [[nodiscard]] std::int64_t seed() const { return static_cast<std::int64_t>(config_.seed); }
     [[nodiscard]] std::int64_t hashed_seed() const;
-    [[nodiscard]] float spawn_angle() const { return spawn_angle_; }
-    [[nodiscard]] contracts::Vec3 spawn() const { return {spawn_.x + 0.5, spawn_.y + 1.0, spawn_.z + 0.5}; }
+    [[nodiscard]] float spawn_angle() const { return shared_home_ ? shared_home_->angle : spawn_angle_; }
+    [[nodiscard]] contracts::Vec3 spawn() const {
+        if (shared_home_) {
+            const auto p = shared_home_->position;
+            return {p.x + .5, static_cast<double>(p.y), p.z + .5};
+        }
+        return {spawn_.x + .5, spawn_.y + 1., spawn_.z + .5};
+    }
     [[nodiscard]] bool entity_occupied(protocol::Uuid uuid) const;
     // During a freeze, readers keep the last closed tick. An early
     // relocation is different. Its only consumer is the command receipt,
@@ -55,13 +61,16 @@ public:
         std::vector<contracts::Command> admitted;
         runtime::CommandPrefix receipt;
     };
+    // Inject player turns only if they can run now. Do not queue them
+    // behind commands deferred to the next ordinary advance.
+    [[nodiscard]] bool can_tick_frozen_players() const;
     // Process only an eligible group while the player clock is frozen.
     // A returned group was executed and, if persistent, synced. As for
     // advance(), discard the world after an execution or storage failure.
     [[nodiscard]] std::optional<AppliedCommands> apply_frozen(std::uint64_t next_ticket);
     // The session must verify the ticket pairs and player identities
     // after prepare_tick. This consumes at most one complete group.
-    [[nodiscard]] std::optional<AppliedCommands> apply_teleports(std::uint64_t next_ticket);
+    [[nodiscard]] std::optional<AppliedCommands> apply_teleports(std::uint64_t next_ticket, bool operator_commands = false);
     void advance();
     // Call once after a live tick. Only the exact scheduled boundary
     // publishes a checkpoint. Earlier column writes are advisory.
@@ -77,16 +86,21 @@ public:
     void save(std::uint64_t next_ticket, SavePoint point = SavePoint::checkpoint, bool save_forced_chunks = true) {
         save(next_ticket, point, ForcedSaves{save_forced_chunks, true, true});
     }
-    server::anvil::ExportReport export_to(const std::filesystem::path& target) const;
+    server::anvil::ExportReport export_to(const std::filesystem::path& target,
+                                           std::optional<contracts::PlayerKey> local_player = {}) const;
 
 private:
     World(const Config& config, Open mode, const server::ServerData* data);
+    enum class FrozenBatch { defer, stage, apply };
+    [[nodiscard]] FrozenBatch frozen_batch() const;
     AppliedCommands apply_staged(std::uint64_t next_ticket, bool frozen);
-    void select_data(gameplay::ClimateTies ties = gameplay::ClimateTies::column);
+    void select_data(gameplay::ClimateTies ties, bool stage_structures);
     std::expected<gameplay::Terrain::Handle, std::string> recover_terrain(const storage::Checkpoint& header);
+    std::expected<gameplay::StructureProgram::Handle, std::string> recover_structures(const storage::Checkpoint&);
     void update_metadata(std::uint64_t next_ticket);
-    void restore(storage::Recovery& recovery);
+    void restore(storage::Recovery& recovery, bool play);
     void replay(const storage::Recovery& recovery);
+    void select_structures(std::string_view fingerprint);
     runtime::EngineOptions options() const;
     std::optional<storage::FlatColumns> column_template() const;
 
@@ -103,10 +117,20 @@ private:
     contracts::CommandQueue commands_;
     contracts::BlockPos spawn_;
     float spawn_angle_{};
+    bool independent_spawn_{};
+    // World generation has already processed the bonus chest option.
+    // A missing chest on recovery may simply mean it has been taken.
+    bool bonus_chest_{};
+    gameplay::StructureSettings structures_{};
+    gameplay::StructurePrograms programs_{};
     std::string density_preset_;
     gameplay::Terrain::Handle terrain_;
     bool stored_biomes_{};
     std::uint32_t ticket_{1000};
+    // Preserve the original generator origin across commands and log replay.
+    std::optional<contracts::SetWorldSpawn> shared_home_{};
+    contracts::ChunkPos start_column_{};
+    std::optional<std::int32_t> scheduled_radius_{};
     std::int32_t spawn_chunk_radius_{}; // rebuilt from the recovered rules at startup
     bool typed_{true}, stopped_{}, changed_columns_{};
     // Last selected 1.21.4 ticket lists for a clean shutdown.
@@ -132,5 +156,6 @@ private:
 void check_export_paths(const std::filesystem::path& world, const std::filesystem::path& target);
 server::anvil::ImportReport import_from(const Config& config, const server::ServerData& data,
                                         const std::filesystem::path& source, bool substitute,
-                                        bool activate_spawners = false);
+                                        bool activate_spawners = false, bool activate_mobs = false,
+                                        std::optional<contracts::PlayerKey> local_player = {});
 } // namespace circuit::app

@@ -2,6 +2,8 @@
 // The recipe book (client/recipes, both official servers; minecraft.wiki
 // "Recipe book", "Recipe" and "Advancement/JSON format").
 #include "recipe_book.hpp"
+#include "item_text.hpp"
+#include "registries.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -10,6 +12,9 @@
 #include <circuit/protocol/components.hpp>
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
+#include <chrono>
+#include <circuit/contracts/command_storage.hpp>
+#include <cmath>
 #include <array>
 #include <optional>
 #include <string_view>
@@ -39,11 +44,29 @@ enum Category : std::int32_t {
 
 struct Bad {};
 
+// A resource's id: a client refuses other names.
+std::string location(const Json& ref) {
+    if (ref.kind() != Json::Kind::string) throw Bad{};
+    auto id = with_namespace(ref.as_string());
+    if (!contracts::valid_storage_id(id)) throw Bad{};
+    return id;
+}
+
+// The tag that "#tag" names.
+std::string tag_name(const Json& ref) {
+    auto id = with_namespace(ref.as_string().substr(1));
+    if (!contracts::valid_storage_id(id)) throw Bad{};
+    return id;
+}
+
 class Reader {
 public:
-    Reader(const data::DataPacks& packs, const contracts::VersionBundle& bundle)
+    Reader(const data::DataPacks& packs, const contracts::VersionBundle& bundle, const std::vector<RegistryEntries>& entries)
         : packs_(packs), tables_(protocol::ContentTables::for_protocol(bundle.protocol)),
-          codec_(protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)), protocol_(bundle.schema.component_schema) {}
+          codec_(protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)), protocol_(bundle.schema.component_schema),
+          context_(component_context(bundle, entries)) {}
+
+    [[nodiscard]] std::int32_t protocol() const noexcept { return protocol_; }
 
     std::uint16_t item(std::string_view name) const {
         const auto full = with_namespace(name);
@@ -73,7 +96,7 @@ public:
     SlotDisplay ingredient(const Json* j) const {
         if (!j) throw Bad{};
         if (j->kind() == Json::Kind::string && j->as_string().starts_with('#'))
-            return {.kind = SlotDisplay::Kind::tag, .tag = with_namespace(j->as_string().substr(1))};
+            return {.kind = SlotDisplay::Kind::tag, .tag = tag_name(*j)};
         // An item that leaves something in the grid shows it.
         SlotDisplay out{.kind = SlotDisplay::Kind::composite};
         for (const auto i : items(*j)) {
@@ -89,7 +112,7 @@ public:
         return out;
     }
     ItemSet requirement(const Json* j) const {
-        if (j->kind() == Json::Kind::string && j->as_string().starts_with('#')) return {with_namespace(j->as_string().substr(1)), {}};
+        if (j->kind() == Json::Kind::string && j->as_string().starts_with('#')) return {tag_name(*j), {}};
         return {{}, items(*j)};
     }
     // A result: a stack template ({"id", "count"}), or before 1.21.5 a
@@ -125,11 +148,89 @@ public:
         return out;
     }
 
+    contracts::ItemStack icon(const Json* icon) const {
+        auto stack = result(icon).stack;
+        const auto* components = icon->find("components");
+        if (!components || !codec_) return stack;
+        if (components->kind() != Json::Kind::object) throw Bad{};
+        using protocol::nbt::Tag;
+        using protocol::nbt::TagType;
+        std::vector<contracts::ComponentPatch::Added> added;
+        for (const auto& [key, value] : components->members()) {
+            const auto name = with_namespace(key);
+            const auto type = codec_->type_id(name);
+            if (!type) throw Bad{};
+            protocol::Writer w;
+            if (name == "minecraft:item_name" || name == "minecraft:custom_name") {
+                // In a component table 1.21.4 writes text as a string of JSON.
+                std::optional<Json> inner;
+                if (protocol_ == 769) {
+                    if (value.kind() != Json::Kind::string) throw Bad{};
+                    auto parsed = Json::parse(value.as_string());
+                    if (!parsed) throw Bad{};
+                    inner = std::move(*parsed);
+                }
+                const auto text = item_metadata::pack_text(inner ? *inner : value, protocol_);
+                if (!text) throw Bad{};
+                protocol::nbt::write_network(w, *text);
+            } else if (name == "minecraft:rarity") {
+                static constexpr std::string_view choices[] = {"common", "uncommon", "rare", "epic"};
+                if (value.kind() != Json::Kind::string) throw Bad{};
+                const auto it = std::ranges::find(choices, value.as_string());
+                if (it == std::end(choices)) throw Bad{};
+                w.varint(static_cast<std::int32_t>(it - choices));
+            } else if (name == "minecraft:tooltip_display") {
+                if (value.kind() != Json::Kind::object) throw Bad{};
+                const auto* hide = value.find("hide_tooltip");
+                if (hide && hide->kind() != Json::Kind::boolean) throw Bad{};
+                w.boolean(hide && hide->as_bool());
+                const auto* hidden = value.find("hidden_components");
+                if (hidden && hidden->kind() != Json::Kind::array) throw Bad{};
+                w.varint(hidden ? static_cast<std::int32_t>(hidden->items().size()) : 0);
+                if (hidden) for (const auto& part : hidden->items()) {
+                    if (part.kind() != Json::Kind::string) throw Bad{};
+                    const auto index = codec_->type_id(with_namespace(part.as_string()));
+                    if (!index) throw Bad{};
+                    w.varint(*index);
+                }
+            } else if (name == "minecraft:pot_decorations" || name == "minecraft:banner_patterns") {
+                if (value.kind() != Json::Kind::array) throw Bad{};
+                auto list = Tag::list(TagType::end);
+                for (const auto& part : value.items()) {
+                    if (name == "minecraft:pot_decorations") {
+                        if (part.kind() != Json::Kind::string) throw Bad{};
+                        list.push(Tag::string(location(part)));
+                    } else {
+                        const auto* pattern = part.string("pattern");
+                        const auto* color = part.string("color");
+                        if (!pattern || !color) throw Bad{};
+                        auto layer = Tag::compound();
+                        layer.set("pattern", Tag::string(location(*part.find("pattern"))));
+                        if (color->size() > 32) throw Bad{};
+                        layer.set("color", Tag::string(*color));
+                        list.push(std::move(layer));
+                    }
+                }
+                auto bytes = codec_->from_save(*type, list, context_);
+                if (!bytes) throw Bad{};
+                added.push_back({*type, std::move(*bytes)});
+                continue;
+            } else if (name == "minecraft:suspicious_stew_effects") {
+                for (const auto& part : stack.components.added()) if (part.type == *type) added.push_back(part);
+                continue;
+            } else if (name != "minecraft:hide_additional_tooltip") continue;
+            added.push_back({*type, w.take()});
+        }
+        stack.components = contracts::ComponentPatch::make(protocol_, std::move(added), {}, {});
+        return stack;
+    }
+
 private:
     const data::DataPacks& packs_;
     const protocol::ContentTables* tables_;
     const protocol::ComponentCodec* codec_;
     std::int32_t protocol_;
+    protocol::ComponentContext context_;
 };
 
 SlotDisplay station(std::string_view block) { return {.kind = SlotDisplay::Kind::item, .item = *gameplay::items::by_name(with_namespace(block))}; }
@@ -304,7 +405,8 @@ BookCriterion read_criterion(const Reader& r, const RecipeBook& book, const std:
             } else if (!items && slots && slots->members().size() == 1 && slots->find("occupied")) {
                 const auto* occupied = slots->find("occupied");
                 const auto* min = occupied->kind() == Json::Kind::object ? occupied->find("min") : nullptr;
-                if (min && min->kind() == Json::Kind::number && occupied->members().size() == 1) {
+                if (min && min->kind() == Json::Kind::number && occupied->members().size() == 1 &&
+                    min->as_number() >= 0 && min->as_number() <= INT32_MAX && std::trunc(min->as_number()) == min->as_number()) {
                     c.kind = BookCriterion::Kind::slots_occupied;
                     c.occupied = static_cast<std::int32_t>(min->as_number());
                 }
@@ -316,11 +418,119 @@ BookCriterion read_criterion(const Reader& r, const RecipeBook& book, const std:
     return c;
 }
 
+
+bool flag_or(const Json& node, std::string_view key, bool fallback) {
+    const auto* value = node.find(key);
+    if (!value) return fallback;
+    if (value->kind() != Json::Kind::boolean) throw Bad{};
+    return value->as_bool();
+}
+
+void details(const Reader& reader, BookAdvancement& a, const Json& j) {
+    if (const auto* parent = j.find("parent")) a.parent = location(*parent);
+    a.telemetry = flag_or(j, "sends_telemetry_event", false);
+    if (const auto* rewards = j.find("rewards")) {
+        if (rewards->kind() != Json::Kind::object) throw Bad{};
+        if (const auto* value = rewards->find("experience")) {
+            const auto number = value->as_number();
+            if (value->kind() != Json::Kind::number || number > INT32_MAX || number < INT32_MIN ||
+                std::trunc(number) != number) throw Bad{};
+            a.experience = static_cast<std::int32_t>(number);
+        }
+        if (const auto* fn = rewards->find("function")) a.function = location(*fn);
+        if (const auto* loot = rewards->find("loot")) {
+            if (loot->kind() != Json::Kind::array || loot->items().size() > 1024) throw Bad{};
+            for (const auto& value : loot->items()) a.loot.push_back(location(value));
+        }
+    }
+    if (const auto* display = j.find("display")) {
+        const auto* icon = display->find("icon");
+        const auto* title = display->find("title");
+        const auto* desc = display->find("description");
+        if (!icon || icon->kind() != Json::Kind::object || !title || !desc) throw Bad{};
+        if (const auto* count = icon->find("count")) {
+            const auto n = count->as_number();
+            if (count->kind() != Json::Kind::number || n < 1 || n > 99 || n != std::trunc(n)) throw Bad{};
+        }
+        auto& out = a.display.emplace();
+        out.icon = reader.icon(icon);
+        // A client that cannot read one of them closes its connection.
+        if (!item_metadata::pack_text(*title, reader.protocol()) || !item_metadata::pack_text(*desc, reader.protocol())) throw Bad{};
+        out.title = *title;
+        out.description = *desc;
+        out.toast = flag_or(*display, "show_toast", true);
+        out.announce = flag_or(*display, "announce_to_chat", true);
+        out.hidden = flag_or(*display, "hidden", false);
+        if (const auto* key = display->find("background")) out.background = location(*key);
+        if (const auto* frame = display->find("frame")) {
+            if (frame->kind() != Json::Kind::string) throw Bad{};
+            if (frame->as_string() == "challenge") out.frame = 1;
+            else if (frame->as_string() == "goal") out.frame = 2;
+            else if (frame->as_string() != "task") throw Bad{};
+        }
+    }
+}
+
+BookAdvancement definition(const Reader& reader, const RecipeBook& book, const std::string& id, const Json& j) {
+    BookAdvancement a{.id = id};
+    if (!contracts::valid_storage_id(id)) throw Bad{};
+    const auto* rewards = j.find("rewards");
+    const auto* recipes = rewards ? rewards->find("recipes") : nullptr;
+    if (!book.journal && (!recipes || recipes->items().empty())) throw Bad{};
+    if (book.journal) details(reader, a, j);
+    if (recipes) {
+        if (recipes->kind() != Json::Kind::array) throw Bad{};
+        for (const auto& r : recipes->items()) {
+            const auto it = book.by_id.find(location(r));
+            if (it != book.by_id.end() && book.recipes[it->second].in_book) a.rewards.push_back(it->second);
+        }
+    }
+    const auto* criteria = j.find("criteria");
+    if (!criteria || criteria->kind() != Json::Kind::object || criteria->members().empty() ||
+        criteria->members().size() > 4096) throw Bad{};
+    std::map<std::string_view, std::size_t> ids;
+    for (const auto& [name, c] : criteria->members()) {
+        if (name.empty() || name.size() > contracts::Knowledge::max_criterion_bytes ||
+            !ids.emplace(name, a.criteria.size()).second || c.kind() != Json::Kind::object || !c.string("trigger"))
+            throw Bad{};
+        auto& criterion = a.criteria.emplace_back(read_criterion(reader, book, name, c));
+        if (book.journal) {
+            criterion.event = location(*c.find("trigger"));
+            if (const auto* conditions = c.find("conditions")) {
+                if (conditions->kind() != Json::Kind::object) throw Bad{};
+                criterion.conditions = *conditions;
+                if (criterion.event == "minecraft:tick" && conditions->members().empty())
+                    criterion.kind = BookCriterion::Kind::tick;
+            }
+        }
+    }
+    const auto* req = j.find("requirements");
+    if (req && req->kind() != Json::Kind::array) throw Bad{};
+    if (!req || req->items().empty()) {
+        for (std::size_t i = 0; i < ids.size(); ++i) a.requirements.push_back({i});
+    } else {
+        std::set<std::size_t> used;
+        for (const auto& group : req->items()) {
+            if (group.kind() != Json::Kind::array || group.items().empty()) throw Bad{};
+            auto& alternatives = a.requirements.emplace_back();
+            for (const auto& name : group.items()) {
+                if (name.kind() != Json::Kind::string) throw Bad{};
+                const auto it = ids.find(name.as_string());
+                if (it == ids.end()) throw Bad{};
+                alternatives.push_back(it->second);
+                used.insert(it->second);
+            }
+        }
+        if (used.size() != ids.size()) throw Bad{};
+    }
+    return a;
+}
 } // namespace
 
 RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::VersionBundle& bundle, const std::vector<RegistryEntries>& registries) {
     RecipeBook book;
-    const Reader reader(packs, bundle);
+    book.journal = bundle.rules && bundle.rules->id == contracts::portal_rules;
+    const Reader reader(packs, bundle, registries);
     if (const auto* all = packs.resources("recipe")) {
         // In the official order of ids (display ids and groups follow it).
         std::vector<const std::pair<const std::string, std::string>*> ordered;
@@ -352,43 +562,22 @@ RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::Ve
         for (const auto& [id, text] : *all) {
             const auto j = Json::parse(text);
             if (!j || j->kind() != Json::Kind::object) continue;
-            const auto* rewards = j->find("rewards");
-            const auto* recipes = rewards && rewards->kind() == Json::Kind::object ? rewards->find("recipes") : nullptr;
-            if (!recipes || recipes->kind() != Json::Kind::array || recipes->items().empty()) continue;
-            BookAdvancement a{.id = id};
-            for (const auto& r : recipes->items())
-                if (r.kind() == Json::Kind::string)
-                    if (const auto it = book.by_id.find(with_namespace(r.as_string())); it != book.by_id.end() && book.recipes[it->second].in_book)
-                        a.rewards.push_back(it->second);
-            const auto* criteria = j->find("criteria");
-            if (!criteria || criteria->kind() != Json::Kind::object) continue;
-            for (const auto& [name, c] : criteria->members()) {
-                a.criteria.push_back(read_criterion(reader, book, name, c));
-                if (a.criteria.back().kind == BookCriterion::Kind::never) ++book.unsupported;
+            try {
+                auto advancement = definition(reader, book, id, *j);
+                book.advancement_ids.emplace(id, book.advancements.size());
+                book.advancements.push_back(std::move(advancement));
+            } catch (const Bad&) {
+                // A malformed requirement must never become an empty
+                // group that accidentally completes on the first event.
             }
-            const auto index_of = [&](const std::string& name) -> std::optional<std::size_t> {
-                for (std::size_t k = 0; k < a.criteria.size(); ++k)
-                    if (a.criteria[k].name == name) return k;
-                return std::nullopt;
-            };
-            if (const auto* req = j->find("requirements"); req && req->kind() == Json::Kind::array) {
-                for (const auto& group : req->items()) {
-                    std::vector<std::size_t> any;
-                    for (const auto& n : group.items())
-                        if (const auto k = n.kind() == Json::Kind::string ? index_of(n.as_string()) : std::nullopt) any.push_back(*k);
-                    a.requirements.push_back(std::move(any));
-                }
-            } else {
-                // Without requirements every criterion is needed.
-                for (std::size_t k = 0; k < a.criteria.size(); ++k) a.requirements.push_back({k});
-            }
-            book.advancement_ids.emplace(id, book.advancements.size());
-            book.advancements.push_back(std::move(a));
         }
     }
+    if (book.journal) arrange_advancements(book);
     for (std::size_t a = 0; a < book.advancements.size(); ++a)
         for (std::size_t k = 0; k < book.advancements[a].criteria.size(); ++k) {
             const auto& c = book.advancements[a].criteria[k];
+            if (c.kind == BookCriterion::Kind::never) ++book.unsupported;
+            if (!c.event.empty() && c.kind == BookCriterion::Kind::never) book.events[c.event].push_back({a, k});
             switch (c.kind) {
             case BookCriterion::Kind::inventory_changed:
                 for (const auto item : c.items) book.by_item[item].push_back({a, k});
@@ -411,6 +600,7 @@ Unlocks award(const RecipeBook& book, PlayerBook& player, std::span<const std::s
     std::vector<std::size_t> fresh;
     for (const auto r : recipes)
         if (r < book.recipes.size() && book.recipes[r].in_book && player.known.insert(r).second) {
+            if (book.journal) player.dirty = true;
             player.highlighted.insert(r);
             fresh.push_back(r);
         }
@@ -430,14 +620,20 @@ Unlocks trigger(const RecipeBook& book, PlayerBook& player, std::vector<Criterio
     for (const auto& [a, k] : criteria) {
         if (player.done.contains(a)) continue;
         auto& progress = player.progress[a];
-        progress.insert(k);
+        if (!progress.insert(k).second) continue;
         const auto& adv = book.advancements[a];
-        const bool complete = std::ranges::all_of(adv.requirements, [&](const auto& any) {
-            return std::ranges::any_of(any, [&](std::size_t c) { return progress.contains(c); });
-        });
-        if (!complete) continue;
+        if (book.journal) {
+            // This clock is read only at the server boundary. The named
+            // absolute timestamp is included in the recorded input.
+            const auto now = std::chrono::system_clock::now().time_since_epoch();
+            player.acquired[{a, k}] = std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
+            player.dirty = true;
+            player.changed.insert(a);
+        }
+        if (!satisfied(adv, progress)) continue;
         player.progress.erase(a);
         player.done.insert(a);
+        if (book.journal) player.earned.push_back(a);
         auto more = award(book, player, adv.rewards);
         out.insert(out.end(), more.begin(), more.end());
     }
@@ -460,6 +656,7 @@ std::vector<std::size_t> forget(PlayerBook& player, std::span<const std::size_t>
     std::vector<std::size_t> out;
     for (const auto r : recipes)
         if (player.known.erase(r)) {
+            player.dirty = true;
             player.highlighted.erase(r);
             out.push_back(r);
         }

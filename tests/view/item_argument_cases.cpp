@@ -29,12 +29,15 @@ ComponentContext registry() {
 std::string encoded(int protocol, std::string_view text) {
     const auto& codec = *ComponentCodec::for_protocol(protocol);
     const auto& tables = *ContentTables::for_protocol(protocol);
-    const auto item = server::item_argument(text, tables, codec, registry());
+    auto context = registry();
+    context.items = tables.item_count();
+    const auto item = server::item_argument(text, tables, codec, context);
     require(item && item->consumed == text.size(), text);
     const auto& stack = item->stack;
     Writer w;
     w.varint(stack.count).varint(tables.item_id(gameplay::items::info(stack.item)->name).value());
-    codec.write(w, stack.damage ? std::optional<std::int32_t>(stack.damage) : std::nullopt, stack.components);
+    const auto parts = gameplay::items::split_damage(stack).value();
+    codec.write(w, parts.damage, parts.rest);
     std::string result;
     for (auto x : w.bytes()) {
         const auto n = std::to_integer<unsigned>(x);
@@ -74,6 +77,21 @@ CIRCUIT_TEST("command item arguments preserve custom values and produce shootabl
                           "01c1060100000a010003666f6f01080003746167000341204200"), "custom data sorted by key");
         require(encoded(protocol, "arrow[intangible_projectile={}]") ==
                 (modern ? "01db060100130a00" : "01c1060100140a00"), "unrecoverable ammunition");
+        require(encoded(protocol, "arrow[intangible_projectile={x:1}]") == encoded(protocol, "arrow[intangible_projectile={}]") &&
+                encoded(protocol, "bow[intangible_projectile={}]") == encoded(protocol, "bow[intangible_projectile={x:1}]") &&
+                encoded(protocol, "bow[!intangible_projectile]") == encoded(protocol, "bow"),
+                "empty marker on arrows and other items, absent by default");
+        require(encoded(protocol, "bow[intangible_projectile={test:[I;1,2]}]") ==
+                encoded(protocol, "bow[intangible_projectile={}]") &&
+                encoded(protocol, "crossbow[charged_projectiles=[{id:stone,components:{intangible_projectile:{test:[I;1,2]}}}]]") ==
+                encoded(protocol, "crossbow[charged_projectiles=[{id:stone,components:{intangible_projectile:{}}}]]"),
+                "array-valued extras in a marker are also ignored");
+        const auto regular = server::item_argument("arrow[potion_contents=swiftness]", tables, codec, {});
+        require(regular && encoded(protocol, "arrow[potion_contents=swiftness]") ==
+                    (modern ? "01db0601002a010d000000" : "01c106010029010d000000"), "ordinary arrow keeps its item id");
+        const auto active = server::arrow_effects(codec, regular->stack);
+        require(active && active->effects.size() == 1 && active->effects.front().second.duration == (modern ? 3600 : 450),
+                "ordinary arrow preset uses the release's duration");
         const auto speed = encoded(protocol, R"(tipped_arrow[potion_contents={potion:"minecraft:swiftness"}])");
         require(speed == encoded(protocol, "tipped_arrow[potion_contents=swiftness]") &&
                 speed == (modern ? "01d90901002a010d000000" : "01bc09010029010d000000"), "short and long potion IDs");
@@ -116,14 +134,15 @@ CIRCUIT_TEST("command item arguments reject malformed nested input before produc
             require(!server::item_argument(input, tables, codec, registry()), input);
         };
         for (auto input : {"other:bow", "bow!","air[damage=1]", "bow[x={}]", "bow[damage=1]tail",
-                           "arrow[damage=1]", "bow[damage=385]", "bow[damage=-1]", "bow[damage=0,minecraft:damage=2]",
+                           "arrow[damage=-1]", "bow[damage=2147483648L]", "bow[damage=-1]", "bow[damage=0,minecraft:damage=2]",
                            "bow[enchantments={unknown:2}]", "bow[enchantments={power:0}]", "bow[enchantments={power:256}]",
                            R"(bow[enchantments={power:1,"minecraft:power":2}])", "bow[unbreakable={extra:1}]",
                            "bow[custom_data={x:1},custom_data={x:2}]", "bow[custom_data={x:555b,x:2}]",
                            "bow[enchantments={power:1,power:2}]", "arrow[custom_data={x:555b}]", "arrow[custom_data={x:[1,2b]}]",
                            "bow[custom_data={x:'unterminated}]", R"(arrow[custom_data={x:"a\y"}])",
-                           "bow[custom_data={x:1},]", "bow[custom_data=[]]", "arrow[intangible_projectile={x:1}]",
-                           "bow[intangible_projectile={}]", "arrow[potion_contents=swiftness]",
+                           "bow[custom_data={x:1},]", "bow[custom_data=[]]", "arrow[intangible_projectile=1]",
+                           "bow[intangible_projectile=[]]", "arrow[intangible_projectile='true']",
+                           "spectral_arrow[potion_contents=swiftness]", "arrow[potion_contents=missing]",
                            "tipped_arrow[potion_contents=missing]", "tipped_arrow[potion_contents={bad:5}]",
                            "tipped_arrow[potion_contents={custom_effects:[{id:speed,duration:0}]}]",
                            "tipped_arrow[potion_contents={custom_effects:[{id:speed,duration:2,amplifier:256}]}]",

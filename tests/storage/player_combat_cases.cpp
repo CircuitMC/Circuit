@@ -36,8 +36,8 @@ struct Fight {
     std::unique_ptr<runtime::Engine> oracle, server;
     Admissions admit;
 
-    Fight(const char* id, std::shared_ptr<const GameData> data = {})
-        : bundle(**BundleRegistry::select_for_replay(id, player_rules)), before{id, std::string(player_rules), 7, initial(), {}} {
+    Fight(const char* id, std::shared_ptr<const GameData> data = {}, std::string_view rules = player_rules)
+        : bundle(**BundleRegistry::select_for_replay(id, rules)), before{id, std::string(rules), 7, initial(), {}} {
         options.overworld_floor_y = 0;
         options.data = std::move(data);
         oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, options, &before.state);
@@ -65,6 +65,51 @@ struct Fight {
     float health(PlayerKey key) const { return inv(key).avatar->living.health; }
     auto strikes() const { return of_kind(server->events(), TraceKind::player_strike); }
 };
+
+CIRCUIT_TEST("statistics record lethal damage before health clamping and a separate death screen clock") {
+    using enum circuit::contracts::StatisticKind;
+    using enum circuit::contracts::StatisticAction;
+    using circuit::contracts::PlayerStatistic;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(game, {}, portal_rules);
+        f.step({PlayerHurt{alice, 100, static_cast<std::uint8_t>(Harm::magic)},
+                PlayerHurt{bob, 1000, static_cast<std::uint8_t>(Harm::kill)}});
+        const auto hit = f.inv(alice).statistics;
+        require(hit.get(custom, "minecraft:damage_taken") == 1000 &&
+                hit.get(custom, "minecraft:deaths") == 1 &&
+                hit.group(custom).at("minecraft:time_since_death") == 0 &&
+                hit.group(custom).at("minecraft:time_since_rest") == 0 &&
+                !f.inv(bob).statistics.group(custom).contains("minecraft:damage_taken"),
+                "overkill contributes the full damage while the kill command awards no damage");
+        f.step({PlayerStatistic{alice, death_screen}, PlayerStatistic{bob, leave}});
+        const auto next = f.inv(alice).statistics;
+        require(next.get(custom, "minecraft:play_time") == hit.get(custom, "minecraft:play_time") + 1 &&
+                next.get(custom, "minecraft:time_since_rest") == 1 &&
+                next.get(custom, "minecraft:time_since_death") == 0 &&
+                f.inv(bob).statistics.get(custom, "minecraft:leave_game") == 1 &&
+                !next.group(custom).contains("minecraft:leave_game"), "two independent players after restart");
+        Fight legacy(game);
+        legacy.step({PlayerHurt{alice, 100, static_cast<std::uint8_t>(Harm::magic)}});
+        require(legacy.inv(alice).statistics.empty(), "older rule sets retain the old snapshot");
+    }
+}
+
+CIRCUIT_TEST("statistics measure accepted movement in centimetres with release-specific landings") {
+    using enum circuit::contracts::StatisticKind;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(game, {}, portal_rules);
+        f.step({PlayerMove{alice, {2.5, 1, 2.5}, 0, 0, true}, PlayerMove{alice, {25, 1, 2.5}, 0, 0, true}});
+        const auto start = f.inv(alice).statistics;
+        require(start.get(custom, "minecraft:walk_one_cm") == 141, "round the diagonal and ignore rejected moves");
+        f.step({PlayerMove{alice, {2.75, 9, 2.5}}, PlayerMove{alice, {3.01, 5, 2.5}},
+                PlayerMove{alice, {3.01, 1, 2.5}, 0, 0, true}});
+        const auto after = f.inv(alice).statistics;
+        require(after.get(custom, "minecraft:jump") == 1 &&
+                after.get(custom, "minecraft:fly_one_cm") == 26 &&
+                after.get(custom, "minecraft:fall_one_cm") == (f.bundle.protocol == 769 ? 400 : 800),
+                "a 25 cm drift earns nothing and only 772 includes the landing segment");
+    }
+}
 
 CIRCUIT_TEST("player combat retains rejected commands and pins player input bytes in the replay and WAL") {
     const TickInput respawn{1, {{1, PlayerRespawn{alice, {1, 0, -2}}}}};
@@ -402,6 +447,38 @@ CIRCUIT_TEST("player combat sword sweep, reach and attack cooldown preserve orde
         f.step({PlayerPresence{bob, {6.2, 1, 1.5}}, PlayerAttack{alice, bob, 100, 255, true}});
         require(f.health(bob) == 8 && (f.strikes().at(0).c & strike::sprint) && (f.strikes().at(0).c & strike::knockback),
                 "charged sprint within observed reach");
+    }
+}
+
+CIRCUIT_TEST("a player's most recent attacker survives native restart and pauses while offline") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight old(id);
+        old.step({PlayerAttack{alice, bob, 30}});
+        require(old.inv(bob).profile.empty() && old.health(bob) < 20, "no new state in old combat replays");
+        Fight f(id, {}, portal_rules);
+        f.step({PlayerAttack{alice, bob, 30}});
+        const circuit::entity::Uuid attacker{alice.hi, alice.lo};
+        const auto fresh = f.inv(bob).profile.contact;
+        require(fresh.player == alice && fresh.attacker == attacker && fresh.credit == 99 && fresh.elapsed == 1,
+                "one active victim turn after an accepted strike");
+        f.step({PlayerAttack{carol, bob, 30}});
+        const auto prior = f.inv(bob).profile.contact;
+        require(prior.credit == 98 && prior.player == alice && prior.elapsed == 2 && prior.attacker == attacker,
+                "an equal hit during immunity does not replace the source");
+        f.step({PlayerPresence{bob, {}, false, false}});
+        f.step({});
+        require(f.inv(bob).profile.contact == prior, "offline ticks do not advance either timer");
+        f.step({PlayerResume{bob, 0}});
+        for (int turn = 3; turn < 100; ++turn) f.step({});
+        const auto last = f.inv(bob).profile.contact;
+        require(last.attacker == attacker && last.elapsed == 100 && last.credit == 0, "one final attacker turn");
+        f.step({});
+        require(f.inv(bob).profile.contact.empty(), "both references expire");
+        f.step({PlayerAttack{alice, bob, 30}, PlayerHurt{bob, 1000, static_cast<std::uint8_t>(Harm::kill)}});
+        require(f.inv(bob).avatar->living.dead && f.inv(bob).profile.contact.attacker == attacker,
+                "the death screen can still identify the last actor");
+        f.step({PlayerRespawn{bob, east}});
+        require(f.inv(bob).profile.contact.empty(), "respawn starts a new memory");
     }
 }
 

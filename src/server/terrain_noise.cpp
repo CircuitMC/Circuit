@@ -2,7 +2,6 @@
 #include "terrain_noise.hpp"
 #include "density_json.hpp"
 #include <circuit/auth.hpp>
-#include <circuit/gameplay/random_sequence.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <algorithm>
 #include <bit>
@@ -13,6 +12,31 @@
 namespace circuit::server {
 namespace {
 using gameplay::RandomSequence;
+using gameplay::LevelRandom;
+
+double unit_double(LevelRandom& source) noexcept { return source.next_double(); }
+double unit_double(RandomSequence& source) noexcept {
+    return static_cast<double>(source.next_long() >> 11) * 0x1p-53;
+}
+
+std::uint64_t position(std::int32_t x, std::int32_t y, std::int32_t z) noexcept {
+    // The X term wraps at 32 bits before sign extension. The remaining
+    // operations wrap at 64 bits, with an arithmetic final shift.
+    const auto xword = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(x) * 3129871U);
+    const auto k = static_cast<std::uint64_t>(xword) ^ (static_cast<std::uint64_t>(z) * 116129781U) ^
+                   static_cast<std::uint64_t>(y);
+    const auto mixed = std::bit_cast<std::int64_t>(k * k * 42317861U + k * 11U) >> 16;
+    return static_cast<std::uint64_t>(mixed);
+}
+
+// Noise resource identifiers and octave labels are ASCII. Hash in
+// unsigned arithmetic, then widen the signed 32-bit result.
+LevelRandom legacy_branch(std::int64_t seed, std::string_view label) {
+    std::uint32_t hash{};
+    for (unsigned char c : label) hash = hash * 31u + c;
+    return LevelRandom(seed ^ static_cast<std::int64_t>(std::bit_cast<std::int32_t>(hash)));
+}
+
 using Seed = std::array<std::uint64_t, 2>;
 
 Seed split(RandomSequence& random) {
@@ -63,37 +87,96 @@ double slope(int id, double x, double y, double z) {
 }
 } // namespace
 
-PositionalRandom::PositionalRandom(std::int64_t seed) {
+std::uint64_t terrain_position_seed(std::int32_t x, std::int32_t y, std::int32_t z) noexcept {
+    return position(x, y, z);
+}
+
+ClayBands::ClayBands(std::int64_t seed) {
+    auto world = RandomSequence::create(seed, {}, {});
+    auto random = branch(split(world), "minecraft:clay_bands");
+    const int height = static_cast<int>(layers.size());
+    // The solid-column probes distinguish sparse orange lines, three
+    // sets of short runs and the white lines with optional gray edges.
+    for (int y = -1; y < height - 1;) {
+        y += 2 + random.next_int(5);
+        if (y < height) layers[y] = 1;
+    }
+    for (std::uint8_t color : {2, 3, 4}) {
+        const int count = 6 + random.next_int(10);
+        for (int i = 0; i < count; ++i) {
+            const int length = (color == 3 ? 2 : 1) + random.next_int(3);
+            const int y = random.next_int(height);
+            std::fill_n(layers.begin() + y, std::min(length, height - y), color);
+        }
+    }
+    const int count = 9 + random.next_int(7);
+    int y = 0;
+    for (int i = 0; i < count && y < height; ++i) {
+        layers[y] = 5;
+        if (y > 0 && (random.next_long() & 1)) layers[y - 1] = 6;
+        if (y + 1 < height && (random.next_long() & 1)) layers[y + 1] = 6;
+        y += 4 + random.next_int(16);
+    }
+}
+
+std::uint8_t ClayBands::at(std::int32_t y, double noise) const {
+    // Round halves toward positive infinity, then wrap below zero.
+    if (!std::isfinite(noise)) throw std::invalid_argument("non-finite clay displacement");
+    const auto period = static_cast<int>(layers.size());
+    const int offset = static_cast<int>(std::floor(std::fmod(noise, period) * 4. + .5));
+    const int row = (y % period + offset) % period;
+    return layers[row < 0 ? row + period : row];
+}
+PositionalRandom::PositionalRandom(std::int64_t seed, NoiseRandom mode) : mode_(mode) {
+    if (mode != NoiseRandom::modern) {
+        state_[0] = static_cast<std::uint64_t>(LevelRandom(seed).next_long());
+        return;
+    }
     auto source = RandomSequence::create(seed, {}, {});
     state_ = split(source);
 }
 
-PositionalRandom::PositionalRandom(std::int64_t seed, std::string_view key) {
+PositionalRandom::PositionalRandom(std::int64_t seed, std::string_view key, NoiseRandom mode) : mode_(mode) {
+    if (mode != NoiseRandom::modern) {
+        auto stream = legacy_branch(LevelRandom(seed).next_long(), location(key));
+        state_[0] = static_cast<std::uint64_t>(stream.next_long());
+        return;
+    }
     auto source = RandomSequence::create(seed, {}, {});
     auto stream = branch(split(source), location(key));
     state_ = split(stream);
 }
 
 double PositionalRandom::column(std::int32_t x, std::int32_t z) const noexcept {
-    return static_cast<double>(sequence(x, 0, z).next_long() >> 11) * 0x1.0p-53;
+    return sequence(x, 0, z).next_double();
 }
 
 float PositionalRandom::sample(std::int32_t x, std::int32_t y, std::int32_t z) const noexcept {
-    return static_cast<float>(sequence(x, y, z).next_long() >> 40) * 0x1.0p-24f;
+    return sequence(x, y, z).next_float();
 }
 
-RandomSequence PositionalRandom::sequence(std::int32_t x, std::int32_t y, std::int32_t z) const noexcept {
-    // The X term wraps at 32 bits before sign extension. The remaining
-    // operations wrap at 64 bits, with an arithmetic final shift.
-    const auto xword = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(x) * 3129871U);
-    const auto k = static_cast<std::uint64_t>(xword) ^ (static_cast<std::uint64_t>(z) * 116129781U) ^
-                   static_cast<std::uint64_t>(y);
-    const auto mixed = std::bit_cast<std::int64_t>(k * k * 42317861U + k * 11U) >> 16;
-    return {state_[0] ^ static_cast<std::uint64_t>(mixed), state_[1]};
+PositionalRandom::Stream PositionalRandom::sequence(std::int32_t x, std::int32_t y, std::int32_t z) const noexcept {
+    Stream result;
+    const auto low = state_[0] ^ position(x, y, z);
+    if (mode_ != NoiseRandom::modern)
+        result.source_.emplace<LevelRandom>(std::bit_cast<std::int64_t>(low));
+    else
+        result.source_.emplace<RandomSequence>(low, state_[1]);
+    return result;
+}
+
+float PositionalRandom::Stream::next_float() noexcept {
+    return std::visit([](auto& r) { return r.next_float(); }, source_);
+}
+double PositionalRandom::Stream::next_double() noexcept {
+    return std::visit([](auto& r) { return unit_double(r); }, source_);
+}
+std::int32_t PositionalRandom::Stream::next_int(std::int32_t bound) noexcept {
+    return std::visit([bound](auto& r) { return r.next_int(bound); }, source_);
 }
 
 std::expected<TerrainNoise, std::string> TerrainNoise::compile(
-    std::int64_t seed, std::string_view key, const auth::Json& definition) {
+    std::int64_t seed, std::string_view key, const auth::Json& definition, NoiseRandom mode) {
     using namespace density_json;
     try {
         const auto name = location(key);
@@ -105,14 +188,60 @@ std::expected<TerrainNoise, std::string> TerrainNoise::compile(
         const auto count = static_cast<int>(levels.items().size());
         if (first + count - 1 > 8) unsupported("highest octave");
 
-        auto source = RandomSequence::create(seed, {}, {});
-        auto named = branch(split(source), name);
-        const auto a = split(named);
-        const auto b = split(named);
-        const auto make = [](RandomSequence random) {
+        if (mode == NoiseRandom::nether_climate) {
+            // The temperature and humidity streams were distinguished
+            // using frozen, vertically constant Nether biome columns.
+            if (name == "minecraft:offset") return TerrainNoise{};
+            if (name == "minecraft:temperature" || name == "minecraft:vegetation") {
+                const auto root = std::bit_cast<std::uint64_t>(seed) + (name == "minecraft:vegetation");
+                LevelRandom stream(std::bit_cast<std::int64_t>(root));
+                TerrainNoise result;
+                result.active_.resize(2);
+                auto& coarse = result.active_[0];
+                auto& fine = result.active_[1];
+                coarse.frequency = 1. / 128.;
+                fine.frequency = 1. / 64.;
+                coarse.weight = 2. / 3.;
+                fine.weight = 1. / 3.;
+                result.gain_ = 10. / 9.;
+                const auto bank = [&](Lattice& higher, Lattice& lower) {
+                    // Six unused octaves, six offset draws and a full
+                    // permutation per octave. The finer lattice comes first.
+                    for (int i = 0; i < 6 * (6 + 256); ++i) (void)stream.next_int();
+                    higher.initialize(stream);
+                    lower.initialize(stream);
+                };
+                bank(fine.left, coarse.left);
+                bank(fine.right, coarse.right);
+                return result;
+            }
+        }
+
+        Seed a{}, b{};
+        if (mode == NoiseRandom::provider) {
+            LevelRandom stream(seed);
+            a[0] = static_cast<std::uint64_t>(stream.next_long());
+            b[0] = static_cast<std::uint64_t>(stream.next_long());
+        } else if (mode != NoiseRandom::modern) {
+            auto named = legacy_branch(LevelRandom(seed).next_long(), name);
+            a[0] = static_cast<std::uint64_t>(named.next_long());
+            b[0] = static_cast<std::uint64_t>(named.next_long());
+        } else {
+            auto source = RandomSequence::create(seed, {}, {});
+            auto named = branch(split(source), name);
+            a = split(named);
+            b = split(named);
+        }
+        const auto make = [](auto random) {
             Lattice result;
             result.initialize(random);
             return result;
+        };
+
+        const auto octave = [&](Seed base, std::string_view label) {
+            if (mode != NoiseRandom::modern)
+                return make(legacy_branch(std::bit_cast<std::int64_t>(base[0]), label));
+            return make(branch(base, label));
         };
 
         TerrainNoise result;
@@ -126,7 +255,7 @@ std::expected<TerrainNoise, std::string> TerrainNoise::compile(
             end = i;
             const auto label = "octave_" + std::to_string(first + i);
             const double weight = std::ldexp(1., count - 1 - i) / sum;
-            result.active_.push_back({make(branch(a, label)), make(branch(b, label)),
+            result.active_.push_back({octave(a, label), octave(b, label),
                                       std::ldexp(1., first + i), element.as_number() * weight});
         }
         // The weight denominator counts zero amplitudes. The measured gain
@@ -141,8 +270,9 @@ std::expected<TerrainNoise, std::string> TerrainNoise::compile(
     }
 }
 
-void TerrainNoise::Lattice::initialize(RandomSequence& random) {
-    for (auto& value : offset) value = static_cast<double>(random.next_long() >> 11) * 0x1p-45;
+template<class Generator>
+void TerrainNoise::Lattice::initialize(Generator& random) {
+    for (auto& value : offset) value = unit_double(random) * 256.;
     std::iota(permutation.begin(), permutation.end(), 0);
     // The final singleton draw fixes the stream position for the next lattice.
     for (int i = 0; i < 256; ++i)
@@ -194,7 +324,12 @@ double TerrainNoise::sample(double x, double y, double z) const {
     return gain_ * (a + b);
 }
 
-BlendedNoise::BlendedNoise(std::int64_t seed) {
+BlendedNoise::BlendedNoise(std::int64_t seed, NoiseRandom mode) {
+    if (mode != NoiseRandom::modern) {
+        LevelRandom field(seed);
+        for (auto& lattice : basis_) lattice.initialize(field);
+        return;
+    }
     auto root = RandomSequence::create(seed, {}, {});
     auto field = branch(split(root), "minecraft:terrain");
     for (auto& lattice : basis_) lattice.initialize(field);

@@ -6,12 +6,15 @@
 #include <expected>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
 namespace circuit::gameplay { class Scoreboard; }
 
 namespace circuit::server {
+struct RecipeBook;
+struct PlayerBook;
 
 // Shared by command conditions and selector ranges. Both bounds are
 // inclusive. The optional is empty for malformed or reversed input.
@@ -35,6 +38,8 @@ struct CommandPlayer {
     std::optional<std::int32_t> xp_level{}; // last published level, absent while unresolved
     contracts::DimensionId dimension{contracts::DimensionId::overworld};
     bool adventure{}; // the command source's rules allow adventure selectors
+    const RecipeBook* advancement_data{};
+    const PlayerBook* advancements{};
 };
 
 // Client hints cover syntax only. Spelling strings have static lifetime.
@@ -45,6 +50,13 @@ struct PlayerTargetHints {
     std::vector<std::string_view> options;
 };
 [[nodiscard]] PlayerTargetHints player_target_hints(std::string_view token);
+
+// The size of the selector or name at the start of a command's remaining
+// text, or npos when its option list has no end. Options may contain
+// spaces, quoted text and nested lists.
+[[nodiscard]] std::size_t player_target_size(std::string_view text);
+// The same selector without the optional spaces around its options.
+[[nodiscard]] std::string compact_player_target(std::string_view token);
 
 // A recognized parsing failure has a translated key and a precise cursor.
 // Other failures retain their command's generic diagnostic.

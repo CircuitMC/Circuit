@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/protocol/codec.hpp>
 #include <circuit/contracts/text.hpp>
+#include <circuit/contracts/uuid_text.hpp>
 #include <bit>
 #include <cmath>
-#include <format>
+#include <stdexcept>
 
 namespace circuit::protocol {
 
 std::string Uuid::text() const {
-    const auto h = std::format("{:016x}{:016x}", high, low);
-    return std::format("{}-{}-{}-{}-{}", h.substr(0, 8), h.substr(8, 4), h.substr(12, 4), h.substr(16, 4), h.substr(20));
+    return contracts::uuid_text(high, low);
 }
 
 std::int64_t pack_position(WirePosition p) noexcept {
@@ -31,6 +31,8 @@ bool packable(WirePosition p) noexcept {
     constexpr std::int32_t h26 = 1 << 25, h12 = 1 << 11;
     return p.x >= -h26 && p.x < h26 && p.z >= -h26 && p.z < h26 && p.y >= -h12 && p.y < h12;
 }
+
+WirePosition folded(WirePosition p) noexcept { return unpack_position(pack_position(p)); }
 
 std::expected<std::size_t, CodecError> utf16_units(std::string_view s) noexcept {
     if (const auto units = contracts::utf16_length(s)) return *units;

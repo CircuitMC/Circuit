@@ -129,7 +129,7 @@ private:
     std::jthread worker_{[this](std::stop_token stop) { run(stop); }};
 };
 
-pace::task<Result> exchange(const Service& service, const auth::login_request& request) {
+pace::task<session::Body> get_json(const Service& service, std::string_view path) {
     const auto& config = service.options;
     Addresses addresses;
     if (config.resolve) addresses = co_await config.resolve(config.host);
@@ -141,9 +141,9 @@ pace::task<Result> exchange(const Service& service, const auth::login_request& r
     const auto token = co_await pace::this_task::cancellation();
     auto& io = pace::this_context();
     const auto authority = config.port == 443 ? config.host : std::format("{}:{}", config.host, config.port);
-    const auto get = std::format("GET /session/minecraft/hasJoined?username={}&serverId={} HTTP/1.1\r\n"
+    const auto get = std::format("GET {} HTTP/1.1\r\n"
                                  "Host: {}\r\nUser-Agent: Circuit\r\nAccept: application/json\r\nConnection: close\r\n\r\n",
-                                 request.claimed_name, request.server_digest, authority);
+                                 path, authority);
     for (std::size_t i = 0; i < addresses.size() && i < max_addresses; ++i) {
         token.throw_if_cancelled();
         if (i) co_await io.yield();
@@ -160,7 +160,7 @@ pace::task<Result> exchange(const Service& service, const auth::login_request& r
         pace::tls::stream stream(std::move(*socket), service.tls, pace::tls::role::client);
         co_await stream.handshake(config.host);
         co_await stream.write_all(pace::as_bytes(get));
-        auto result = co_await session::read_response(stream, request.claimed_name);
+        auto result = co_await session::read_body(stream);
         try {
             co_await stream.close_gracefully();
         } catch (const std::system_error&) {
@@ -174,7 +174,43 @@ pace::task<Result> exchange(const Service& service, const auth::login_request& r
     co_return unavailable;
 }
 
-pace::task<Result> verify(std::shared_ptr<Service> service, const auth::login_request& request) {
+struct KeyService {
+    explicit KeyService(SessionOptions options, std::shared_ptr<auth::ChatTrust> trust)
+        : endpoint(std::move(options)), directory(std::move(trust)) {}
+    const Service endpoint;
+    const std::shared_ptr<auth::ChatTrust> directory;
+    std::atomic_bool loading{};
+};
+
+pace::task<bool> refresh(KeyService& source) {
+    using Clock = auth::ChatTrust::Clock;
+    if (source.directory->fresh(Clock::now())) co_return true;
+    if (source.loading.exchange(true)) {
+        // The outer login deadline also bounds a waiter on another reactor.
+        while (source.loading.load()) co_await pace::this_context().sleep_for(std::chrono::milliseconds(10));
+        co_return source.directory->fresh(Clock::now());
+    }
+    struct Release {
+        std::atomic_bool& active;
+        ~Release() { active.store(false); }
+    } release{source.loading};
+    if (source.directory->fresh(Clock::now())) co_return true;
+    const auto body = co_await get_json(source.endpoint, "/publickeys");
+    co_return body && source.directory->update(*body, Clock::now());
+}
+
+pace::task<Result> exchange(const Service& service, KeyService* keys, const auth::login_request& request) {
+    const auto endpoint = std::format("/session/minecraft/hasJoined?username={}&serverId={}",
+                                      request.claimed_name, request.server_digest);
+    auto response = co_await get_json(service, endpoint);
+    if (!response) co_return std::unexpected(response.error());
+    auto result = session::session_profile(*response, request.claimed_name);
+    if (result && keys && !(co_await refresh(*keys))) co_return unavailable;
+    co_return result;
+}
+
+pace::task<Result> verify(std::shared_ptr<Service> service, std::shared_ptr<KeyService> keys,
+                          const auth::login_request& request) {
     const auto deadline = pace::deadline::after(service->options.timeout);
     auto digest = std::string_view(request.server_digest);
     if (digest.starts_with('-')) digest.remove_prefix(1);
@@ -187,21 +223,32 @@ pace::task<Result> verify(std::shared_ptr<Service> service, const auth::login_re
     if (permit.previous >= service->options.max_concurrent) co_return unavailable;
     const auto parent = co_await pace::this_task::cancellation();
     try {
-        co_return co_await pace::with_deadline(deadline, exchange(*service, request));
+        co_return co_await pace::with_deadline(deadline, exchange(*service, keys.get(), request));
     } catch (const std::system_error&) {
         parent.throw_if_cancelled();
         co_return unavailable;
     }
 }
-} // namespace
-
-VerifySession session_verifier(SessionOptions options) {
+void validate(const SessionOptions& options) {
     if (options.host.empty() || options.host.size() > 253 ||
         options.host.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-") != std::string::npos ||
         !options.port || options.timeout.count() <= 0 || !options.max_concurrent)
         throw std::invalid_argument("Invalid session service options");
-    return [service = std::make_shared<Service>(std::move(options))](const auth::login_request& request) {
-        return verify(service, request);
+}
+} // namespace
+
+VerifySession session_verifier(SessionOptions options, std::shared_ptr<auth::ChatTrust> directory,
+                               std::optional<SessionOptions> key_service) {
+    validate(options);
+    std::shared_ptr<KeyService> keys;
+    if (directory) {
+        if (!key_service) key_service.emplace().host = "api.minecraftservices.com";
+        validate(*key_service);
+        keys = std::make_shared<KeyService>(std::move(*key_service), std::move(directory));
+    }
+    return [service = std::make_shared<Service>(std::move(options)), keys = std::move(keys)]
+           (const auth::login_request& request) {
+        return verify(service, keys, request);
     };
 }
 

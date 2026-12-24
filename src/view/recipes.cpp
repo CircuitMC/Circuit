@@ -7,6 +7,8 @@
 #include "../server/server_data.hpp"
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
+#include <utility>
 
 namespace circuit::view {
 using namespace contracts;
@@ -67,28 +69,47 @@ std::int32_t Sessions::item_number(std::uint16_t item) const {
     return tables_.item_id(mapping_.item_name(item)).value_or(0);
 }
 
-void Sessions::book_start(const Player& p, const gameplay::PlayerInventory& inventory, net::Outbox& out) {
+void Sessions::book_start(const Player& p, Client& client, const gameplay::PlayerInventory& inventory, net::Outbox& out) {
     auto& book = books_[p.profile.uuid];
-    if (book.known.empty()) {
+    const auto& definitions = *config_.data->recipe_book;
+    const bool restore = definitions.journal && !book.loaded;
+    if (restore) book = server::restore_book(definitions, inventory.knowledge);
+    // Old checkpoints only carry the crafting projection. An existing
+    // journal also represents intentional removals, including the last one.
+    if (book.known.empty() && (!definitions.journal || (restore && inventory.knowledge.empty()))) {
         for (auto index : inventory.known_crafting)
             if (index < displays_[0].size() && displays_[0][index]) book.known.insert(*displays_[0][index]);
     }
+    // Admission requires a joined session. Persist any migration at the first player turn.
+    if (restore && inventory.knowledge.empty() && !book.known.empty()) book.dirty = true;
     out.send(p.id, wire_.recipe_book_settings(book.settings));
     std::vector<Wire::BookEntry> entries;
     for (const auto id : book.known)
         entries.push_back({static_cast<std::int32_t>(id), &config_.data->recipe_book->recipes.at(id),
                            static_cast<std::uint8_t>(book.highlighted.contains(id) ? 2 : 0)});
     out.send(p.id, wire_.recipe_book_add(entries, true, [&](auto i) { return item_number(i); }));
+    client.criterion_dimension = p.dimension;
+    advancement_update(p, client, out);
 }
 
 void Sessions::known(const Player& p, const std::vector<std::size_t>& ids, bool add) {
     KnowRecipes update{p.key(), {}, add, false};
     for (auto id : ids)
         if (auto r = rules_.find(id); r != rules_.end() && r->second.first == 0) update.recipes.push_back(r->second.second);
-    if (!update.recipes.empty()) admit(std::move(update), {p.id});
+    const auto& book = *config_.data->recipe_book;
+    auto& state = books_.at(p.profile.uuid);
+    if (book.journal && state.dirty) {
+        update.journal = server::save_book(book, state);
+        if (!update.journal) throw std::length_error("player journal exceeds the recording bounds");
+        // Non-crafting changes still carry an absolute journal. An empty
+        // grant allows preferences to be persisted during a frozen turn.
+        if (update.recipes.empty()) update.known = true;
+    }
+    if (update.journal || !update.recipes.empty()) admit(std::move(update), {p.id});
+    state.dirty = false;
 }
 
-void Sessions::unlocks(const Player& p, const server::Unlocks& results, net::Outbox& out) {
+void Sessions::unlocks(const Player& p, const server::Unlocks& results, net::Outbox& out, bool notify) {
     // Keep one packet per completed advancement, including subsequent
     // recipe_unlocked criteria in their trigger order.
     std::vector<std::size_t> ids;
@@ -102,14 +123,23 @@ void Sessions::unlocks(const Player& p, const server::Unlocks& results, net::Out
         out.send(p.id, wire_.recipe_book_add(entries, false, [&](auto i) { return item_number(i); }));
     }
     known(p, ids, true);
+    auto& state = books_.at(p.profile.uuid);
+    for (const auto a : std::exchange(state.earned, {})) {
+        const auto& entry = config_.data->recipe_book->advancements.at(a);
+        if (entry.experience > 0) admit(ChangeExperience{p.key(), entry.experience}, {p.id});
+        if (!entry.loot.empty()) admit(LootGrant{p.key(), entry.loot}, {p.id});
+        if (!entry.function.empty()) pending_reward_functions_.emplace_back(p.key(), a);
+        announce_advancement(p, entry, out);
+    }
+    advancement_update(p, clients_.at(p.id), out, notify);
 }
 
 void Sessions::recipe_command(const Player& p, std::string_view text, const std::vector<std::string_view>& words,
                               net::Outbox& out) {
     using namespace command_feedback;
-    if (!has_book() || !config_.allow_local_commands) return;
+    if (!has_book() || permission(p) < 2) return;
     const bool expanded = config_.command_help && recipe_commands(*config_.command_help);
-    if (expanded && (!offline_roster(p) || illegal_chat_text(text))) return;
+    if (expanded && (!current_roster(p) || illegal_chat_text(text))) return;
     const auto fail = [&](CommandError error) {
         if (!expanded) return;
         const auto reply = diagnostic(text, error, bundle_.protocol == 772);
@@ -150,7 +180,7 @@ void Sessions::recipe_command(const Player& p, std::string_view text, const std:
                                                                selector_scores(words[2]));
         for (const auto key : selected) {
             const auto& target = players_.at(online_.at({key.hi, key.lo}));
-            if (!offline_roster(target)) return fail({translated("argument.entity.notfound.player")});
+            if (!current_roster(target)) return fail({translated("argument.entity.notfound.player")});
             targets.push_back(&target);
         }
     } else {
@@ -168,7 +198,7 @@ void Sessions::recipe_command(const Player& p, std::string_view text, const std:
     // One display can unlock others through recipe criteria, but each
     // enters a player's book at most once. The crafting projection uses
     // one admission per changed player, even if several packets are sent.
-    if (!commands_.can_admit(targets.size()) || displays_[0].size() > max_known_recipes) {
+    if (book.journal || !commands_.can_admit(targets.size()) || displays_[0].size() > max_known_recipes) {
         std::size_t admissions{};
         for (const auto* target : targets) {
             auto preview = books_.at(target->profile.uuid);
@@ -180,8 +210,15 @@ void Sessions::recipe_command(const Player& p, std::string_view text, const std:
             if (give) {
                 for (const auto& group : server::award(book, preview, ids)) account(group);
             } else account(server::forget(preview, ids));
-            if (count) ++admissions;
-            if (count > max_known_recipes || !commands_.can_admit(admissions)) {
+            const bool named = book.journal && preview.dirty;
+            if (count || named) ++admissions;
+            for (auto a : preview.earned) {
+                const auto& grant = book.advancements.at(a);
+                if (grant.experience > 0) ++admissions;
+                if (!grant.loot.empty()) ++admissions;
+            }
+            if (count > max_known_recipes || !commands_.can_admit(admissions) ||
+                (named && !server::save_book(book, preview))) {
                 out.send(p.id, wire_.system_chat(protocol::nbt::colored_text("Cannot queue all recipe changes.", "red")));
                 return;
             }
@@ -262,20 +299,32 @@ bool Sessions::has_book() const {
     return config_.data && config_.data->game && config_.data->recipe_book;
 }
 
-bool Sessions::book_action(const Player& p, const server::Intent& intent) {
+bool Sessions::book_action(const Player& p, const server::Intent& intent, net::Outbox& out) {
     if (!has_book()) return false;
     auto& book = books_.at(p.profile.uuid);
+    if (const auto* tab = std::get_if<input::AdvancementTab>(&intent)) {
+        if (tab->id) advancement_tab(p, *tab->id, out);
+        return true;
+    }
     if (const auto* seen = std::get_if<input::RecipeSeen>(&intent)) {
-        if (seen->display >= 0) book.highlighted.erase(static_cast<std::size_t>(seen->display));
+        if (seen->display >= 0 && (!config_.data->recipe_book->journal || commands_.can_admit(1)) &&
+            book.highlighted.erase(static_cast<std::size_t>(seen->display))) {
+            book.dirty = true;
+            known(p, {}, true);
+        }
     } else if (const auto* prefs = std::get_if<input::RecipeBookSettings>(&intent)) {
         if (prefs->book >= 0 && prefs->book < 4) {
             const auto slot = static_cast<std::size_t>(2 * prefs->book);
+            if (book.settings[slot] == prefs->open && book.settings[slot + 1] == prefs->filtering) return true;
+            if (config_.data->recipe_book->journal && !commands_.can_admit(1)) return true;
             book.settings[slot] = prefs->open;
             book.settings[slot + 1] = prefs->filtering;
+            book.dirty = true;
+            known(p, {}, true);
         }
     } else if (const auto* placement = std::get_if<input::PlaceRecipe>(&intent)) {
         const auto& w = clients_.at(p.id).window;
-        if (w && w->dimension != p.dimension) return true;
+        if (w && (w->cart.value || w->dimension != p.dimension)) return true;
         if (placement->display < 0 || placement->window != (w ? w->id : 0) || p.profile.game_mode == 3) return true;
         const auto display = static_cast<std::size_t>(placement->display);
         const auto it = rules_.find(display);
@@ -303,11 +352,25 @@ void Sessions::recipe_event(const TraceRecord& event, net::Outbox& out) {
     } else clients_.at(owner->second).used.push_back(*display);
 }
 
+void Sessions::run_reward_functions(const runtime::Engine& engine, net::Outbox& out) {
+    // Complete the whole group of recipe and advancement updates first.
+    // A function can then consume only the admission slots still available.
+    for (const auto& [key, reward] : std::exchange(pending_reward_functions_, {})) {
+        const auto online = online_.find({key.hi, key.lo});
+        if (online != online_.end()) local_command(players_.at(online->second), {}, out, engine, reward);
+    }
+}
+
 void Sessions::book_tick(const Player& p, Client& client, net::Outbox& out, const runtime::Engine& engine) {
+    book_events(p, client, out, engine);
+    if (!pending_reward_functions_.empty()) run_reward_functions(engine, out);
+}
+
+void Sessions::book_events(const Player& p, Client& client, net::Outbox& out, const runtime::Engine& engine) {
     auto& state = books_.at(p.profile.uuid);
     const auto& book = *config_.data->recipe_book;
     for (auto id : client.used) unlocks(p, server::award(book, state, std::array{id}), out);
-    client.used.clear();
+    std::vector<ItemStack> changed;
     std::vector<std::uint16_t> changes;
     int occupied = 0;
     for (std::size_t i = 5; i < player_slots; ++i) {
@@ -315,10 +378,13 @@ void Sessions::book_tick(const Player& p, Client& client, net::Outbox& out, cons
         if (!current.empty()) ++occupied;
         if (client.book_items[i - 5] == current) continue;
         client.book_items[i - 5] = current;
+        if (book.journal) changed.push_back(current);
         if (!current.empty()) changes.push_back(current.item);
     }
     if (!changes.empty())
         unlocks(p, server::trigger(book, state, server::inventory_criteria(book, state, changes, occupied)), out);
+    if (book.journal) play_criteria(p, client, engine, changed, out);
+    client.used.clear();
     unlocks(p, server::trigger(book, state, book.on_tick), out);
     if (book.in_water.empty()) return;
     const auto& pos = p.position;

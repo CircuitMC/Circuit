@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/storage/flat_columns.hpp"
 #include "../support/check.hpp"
+#include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/tree_selector.hpp>
 #include "../support/scenario.hpp"
 #include "memory_fs.hpp"
 #include <circuit/gameplay/terrain.hpp>
 #include <circuit/protocol/codec.hpp>
+#include <circuit/protocol/nbt.hpp>
 #include <array>
+#include <circuit/gameplay/block_registry.hpp>
 
 namespace {
 using namespace circuit::test;
@@ -13,6 +17,11 @@ using namespace circuit::storage;
 using namespace circuit::storage::detail;
 using circuit::gameplay::Terrain;
 constexpr auto primary = DimensionId::overworld;
+
+const StructureLoader no_structure_reload = [](const Checkpoint&) ->
+    std::expected<StructureProgram::Handle, std::string> {
+    return std::unexpected("a pre-19 image cannot require a structure pack");
+};
 constexpr circuit::entity::Uuid space_id{45, 922};
 const Path root = "/spatial";
 
@@ -710,6 +719,415 @@ CIRCUIT_TEST("woodland displaced sources retain their original water updates onl
             const auto stale = stage_columns(disk, root, 2, c, {}, nullptr, damaged, policy).value();
             require(stale.columns.size() == 1 && stale.columns.contains({primary, chunk_of(dry)}),
                     "a water update on a dry trunk still requires a file");
+        }
+    }
+}
+
+CIRCUIT_TEST("terrain cache preserves sparse bytes and detects a later edit or a changed cold generator") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        FlatColumns cold;
+        cold.terrain = field(id);
+        FlatColumns warm;
+        warm.terrain = Terrain::cache_columns(cold.terrain);
+        for (unsigned turn = 0; turn < 4; ++turn) {
+            auto c = sample(id);
+            auto& level = c.state.level(primary);
+            if (turn == 1) level.blocks.erase(level.blocks.begin());
+            if (turn == 2) level.ticks.push_back({TickList::block, {{-1, 1, 1}, BlockType::stone, 77, 0, level.next_suborder++}});
+            MemoryFilesystem disk, other;
+            std::set<std::string> damaged;
+            const auto actual = stage_columns(disk, root, 1, c, {}, nullptr, damaged, warm).value();
+            const auto direct = stage_columns(other, root, 1, c, {}, nullptr, damaged, cold).value();
+            require(actual.bytes == direct.bytes && actual.columns == direct.columns &&
+                    actual.columns.size() == (turn == 1 || turn == 2 ? 1U : 0U), "warm and cold storage agree");
+            for (int shift : {0, 1}) {
+                bool unsupported{};
+                ColumnIndex refs;
+                const auto restored = load_columns(disk, root, 1, actual.bytes, saving_format(c).value().base,
+                    refs, unsupported, damaged, [&](const auto&) { return Terrain::cache_columns(field(id, 49, shift)); });
+                if (shift) require(!restored, "independent cold generator must authenticate its field");
+                else require(restored && !unsupported && damaged.empty() && refs == actual.columns &&
+                             *restored == c, "full current record including the edited cell or tick");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("wide generated palettes keep slot 256 distinct from air through cache, sparse storage and cold recovery") {
+    namespace registry = circuit::gameplay::registry;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, player_rules);
+        const auto wall = registry::block(*registry::find_block(b.schema.content_release, "cobblestone_wall"));
+        require(wall.state_count >= 256, "wall connections supply enough distinct cells");
+        const auto profile = [&](bool changed) {
+            const auto base = field(id);
+            std::vector<BlockState> colors(base->palette().begin(), base->palette().end());
+            for (unsigned i = 0; i < 256; ++i) colors.push_back(BlockState::registered(wall.first_state + i));
+            return Terrain::with_features(b, base, std::move(colors), [changed](ChunkPos p) {
+                Terrain::Cells cells(256 * 384);
+                auto* row = cells.data() + 256 * (p.x < 0 ? 65 : 66);
+                std::fill_n(row, 256, 256);
+                if (p.x == 0) row[255] = changed ? 1 : 257;
+                return cells;
+            });
+        };
+        FlatColumns policy;
+        policy.terrain = Terrain::cache_columns(profile(false));
+        const auto& terrain = policy.terrain;
+        const auto c0 = terrain->column({0, 0});
+        const auto c1 = terrain->column({-1, 0});
+        require(c0 == terrain->column({0, 0}) && c0[66 * 256] == 256 && c0[67 * 256 - 1] == 257 &&
+                c1 == terrain->column({-1, 0}) && c1[65 * 256 + 255] == 256, "uniform and literal planes");
+        auto c = sample(id);
+        auto& blocks = c.state.level(primary).blocks;
+        for (auto& [p, value] : blocks) value = terrain->palette()[p.x == 15 && p.z == 15 ? 257 : 256].raw();
+        for (int pass = 0; pass < 3; ++pass) {
+            if (pass == 1) blocks.front().second = circuit::gameplay::blocks::stone().raw();
+            if (pass == 2) blocks.front().second = terrain->palette()[256].raw();
+            MemoryFilesystem disk;
+            std::set<std::string> damaged;
+            const auto written = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
+            require(written.columns.size() == (pass == 1 ? 1u : 0u), "only the changed column needs a file");
+            for (bool changed : {false, true}) {
+                bool unsupported{};
+                ColumnIndex refs;
+                const auto read = load_columns(disk, root, 1, written.bytes, saving_format(c).value().base,
+                    refs, unsupported, damaged, [&](const auto&) { return profile(changed); });
+                if (changed) require(!read, "the high byte of the very last palette index is authenticated");
+                else require(read && *read == c && !unsupported && damaged.empty(), "round trip the exact wide states");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("tree selectors preserve crossing canopies, reject substituted providers and drop a reverted edit") {
+    using Selector = circuit::gameplay::TreeSelector;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        const FlatTree oak{"minecraft:oak_log", "minecraft:azalea_leaves", 5, 2, 3};
+        const FlatTree cherry{"minecraft:cherry_log", "minecraft:cherry_leaves", 5, 2, 3};
+        const auto make = [&](bool replace = false) {
+            Selector s{Selector::Kind::uniform, {{oak, {}, 0.f}, {cherry, {}, 0.f}}};
+            if (replace) s.entries.back().tree.leaves = "minecraft:birch_leaves";
+            return Terrain::with_trees(b, field(id), oak, {}, {}, false, {}, &s).value();
+        };
+        FlatColumns policy;
+        policy.terrain = Terrain::cache_columns(make());
+        auto c = forest_sample(id, policy.terrain);
+        MemoryFilesystem disk;
+        std::set<std::string> damaged;
+        const auto save = [&](std::size_t generation) {
+            return stage_columns(disk, root, generation, c, {}, nullptr, damaged, policy).value();
+        };
+        const auto initial = save(1);
+        require(initial.columns.empty(), "no separate file for a deterministically mixed canopy");
+        const auto restore = [&](bool substitute) {
+            bool unsupported{};
+            ColumnIndex index;
+            return load_columns(disk, root, 1, initial.bytes, saving_format(c).value().base, index, unsupported,
+                                damaged, [&](const auto&) { return make(substitute); });
+        };
+        require(restore(false).value() == c && !restore(true), "recovery authenticates the full selector palette");
+        auto& cells = c.state.level(primary).blocks;
+        const auto it = std::ranges::find_if(cells, [](const auto& cell) { return cell.first == BlockPos{-1, 8, 0}; });
+        require(it != cells.end(), "the neighboring crown reaches this column");
+        const auto original = it->second;
+        it->second = blocks::glass().raw();
+        const auto changed = save(2);
+        require(changed.columns.size() == 1 && changed.columns.contains({primary, {-1, 0}}),
+                "only the column owning the changed leaf needs a file");
+        it->second = original;
+        require(save(3).columns.empty() && save(1).bytes == initial.bytes,
+                "restoring the leaf restores the compact index at the same generation number");
+    }
+}
+
+CIRCUIT_TEST("compact residents and pending leaf updates survive an independent spatial reconstruction") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto make = [&] {
+            return Terrain::with_trees(b, field(id), {"minecraft:birch_log", "minecraft:oak_leaves", 5, 2, 3}).value();
+        };
+        FlatColumns policy;
+        policy.terrain = Terrain::cache_columns(make());
+        auto c = forest_sample(id, policy.terrain);
+        auto& level = c.state.level(primary);
+        auto& actor = level.entities.emplace_back();
+        actor.id = {c.state.next_entity_id++};
+        actor.uuid = {126, 39};
+        actor.position = {-0.5, 10, .5};
+        actor.item().stack = {items::stone, 3};
+        const auto leaf = registry_block("oak_leaves", {{"distance", "7"}});
+        constexpr BlockPos edge{-1, 8, 0};
+        require(registry_tick_target(state_at(c.state, edge)) == registry_tick_target(leaf),
+                "the other side of the seam contributes a leaf");
+        for (auto& [p, value] : level.blocks)
+            if (p == edge) value = leaf.raw();
+        level.next_suborder = 2;
+        level.ticks.push_back({TickList::block, {edge, BlockType::other, 12, 0, 1, registry_tick_target(leaf)}});
+        canonicalize(c.state);
+        MemoryFilesystem disk;
+        std::set<std::string> damaged;
+        const auto staged = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
+        require(staged.columns.empty() && staged.bytes.at(7) == std::byte{14}, "terrain and actor share only the index");
+        ColumnIndex index;
+        bool unsupported{};
+        const auto restored = load_columns(disk, root, 1, staged.bytes, saving_format(c).value().base,
+                                          index, unsupported, damaged, [&](const auto&) { return make(); },
+                                          no_structure_reload);
+        require(restored && *restored == c && !unsupported && damaged.empty() && index.empty() &&
+                encode_checkpoint(*restored) == encode_checkpoint(c), "full identity, leaf distance and queue survive");
+    }
+}
+
+CIRCUIT_TEST("mixed canopy overlays authenticate the restored leaf and tick after competing placements") {
+    using Selector = circuit::gameplay::TreeSelector;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        const FlatTree oak{"minecraft:oak_log", "minecraft:oak_leaves", 5, 2, 3};
+        const FlatTree birch{"minecraft:birch_log", "minecraft:birch_leaves", 5, 2, 3};
+        const auto make = [&] {
+            Selector s{Selector::Kind::ordered, {{birch, {}, .5f}, {oak, {}, 0.f}}};
+            return Terrain::with_trees(b, field(id), oak, {}, {}, false, {}, &s).value();
+        };
+        FlatColumns policy;
+        policy.terrain = make();
+        auto c = forest_sample(id, policy.terrain);
+        auto& level = c.state.level(primary);
+        const auto at = std::ranges::find_if(level.blocks, [](const auto& cell) { return cell.first == BlockPos{-1, 8, 0}; });
+        require(at != level.blocks.end(), "a generated leaf at the seam");
+        const auto original = BlockState::decode(at->second).value();
+        const auto other = registry_tick_target(original) == registry_tick_target(registry_block("birch_leaves"))
+            ? "oak_leaves" : "birch_leaves";
+        const auto leaf = registry_block(other, {{"distance", "6"}});
+        at->second = leaf.raw();
+        level.next_suborder = 2;
+        level.ticks.push_back({TickList::block, {at->first, BlockType::other, 12, 0, 1, registry_tick_target(leaf)}});
+        MemoryFilesystem disk;
+        std::set<std::string> damaged;
+        const auto stage = [&] { return stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value(); };
+        const auto saved = stage();
+        require(saved.columns.empty(), "the alternate leaf and its own update fit the overlay");
+        ColumnIndex columns;
+        bool unsupported{};
+        const auto restored = load_columns(disk, root, 1, saved.bytes, saving_format(c).value().base,
+                                          columns, unsupported, damaged, [&](const auto&) { return make(); });
+        require(restored && *restored == c && !unsupported && columns.empty() && damaged.empty(),
+                "validate the tick against the saved species after authenticating the source");
+        level.ticks.front().tick.registry_target = registry_tick_target(original);
+        require(stage().columns.size() == 1, "a stale target on a different leaf retains the file");
+        level.ticks.clear();
+        for (auto material : {registry_block("cherry_leaves"), registry_block(other, {{"persistent", "true"}}),
+                              registry_block(other, {{"waterlogged", "true"}})}) {
+            at->second = material.raw();
+            require(stage().columns.size() == 1, "unlisted, persistent or water-altered leaves retain a file");
+        }
+    }
+}
+
+CIRCUIT_TEST("spatial columns share secondary terrain only after matching every block and biome") {
+    using Field = circuit::gameplay::BiomeField;
+    constexpr auto nether = DimensionId::the_nether, end = DimensionId::the_end;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto make = [&](bool shift, bool rename) {
+            const auto profile = [&](DimensionId level, std::string rock, std::string biome) {
+                auto layout = b;
+                layout.world = b.shape(level);
+                const auto height = static_cast<std::size_t>(layout.world.height);
+                const std::array names{std::move(biome)};
+                const auto map = Field::create(layout, 49, names, [height](ChunkPos) {
+                    return Field::Cells(height * 4);
+                }).value();
+                const std::array palette{std::move(rock)};
+                return Terrain::create(layout, 49, palette, [height, level, shift](ChunkPos) {
+                    Terrain::Cells values(height * 256);
+                    values[level == nether && shift ? 1 : 0] = 1;
+                    return values;
+                }, map).value();
+            };
+            auto home = profile(primary, "minecraft:stone", "minecraft:plains");
+            auto lower = profile(nether, "minecraft:glass", rename ? "minecraft:crimson_forest" : "minecraft:nether_wastes");
+            auto outer = profile(end, "minecraft:obsidian", "minecraft:the_end");
+            home = Terrain::with_dimension(b, home, end, outer).value();
+            return Terrain::with_dimension(b, home, nether, lower).value();
+        };
+        Checkpoint c{id, std::string(portal_rules), 49, {}, {}};
+        c.state.entity_namespace = space_id;
+        c.state.next_entity_id = 1;
+        for (const auto level : circuit::contracts::level_order) {
+            auto& data = c.state.level(level);
+            const auto rock = level == primary ? blocks::stone() : level == nether ? blocks::glass() : blocks::obsidian();
+            for (int x : {-1, 0}) {
+                data.chunks.push_back({.pos = {x, 0}, .generation = 1, .inhabited_time = 5});
+                data.blocks.emplace_back(BlockPos{x * 16, b.shape(level).min_y, 0}, rock.raw());
+            }
+        }
+        FlatColumns policy;
+        policy.terrain = make(false, false);
+        const auto loader = [&](const Checkpoint&) { return policy.terrain; };
+        MemoryFilesystem disk;
+        std::set<std::string> damaged;
+        const auto save = [&](std::size_t expected, const ColumnIndex& previous = {},
+                              const std::set<ChunkKey>* dirty = nullptr) {
+            const auto generation = stage_columns(disk, root, 1, c, previous, dirty, damaged, policy).value();
+            require(generation.bytes.at(7) == std::byte{15} && generation.columns.size() == expected,
+                    "only edited columns need files");
+            bool unsupported{};
+            ColumnIndex index;
+            auto read = load_columns(disk, root, 1, generation.bytes, 55, index, unsupported, damaged, loader);
+            require(read && *read == c && !unsupported && damaged.empty() && index == generation.columns &&
+                    encode_checkpoint(*read) == encode_checkpoint(c), "all levels and metadata round-trip");
+            const auto reject = [&](const TerrainLoader& wrong, const auto& bytes) {
+                ColumnIndex unused;
+                bool incompatible{};
+                require(!load_columns(disk, root, 1, bytes, 55, unused, incompatible, damaged, wrong) && incompatible,
+                        "do not substitute an older generation for a changed source");
+            };
+            reject({}, generation.bytes);
+            reject([&](const auto&) { return make(true, false); }, generation.bytes);
+            reject([&](const auto&) { return make(false, true); }, generation.bytes);
+            return generation;
+        };
+        const auto base = save(0);
+        require(disk.list(root).value().empty(), "initial terrain needs no column files");
+        auto& under = c.state.level(nether);
+        under.blocks.erase(under.blocks.begin()); // A literal empty snapshot must not refill.
+        c.state.level(end).blocks.back().second = blocks::stone().raw();
+        const std::set<ChunkKey> dirty{{nether, {-1, 0}}, {end, {0, 0}}};
+        const auto partial = save(1, base.columns, &dirty);
+        require(partial.columns.contains({end, {0, 0}}), "only the edited island has a payload");
+        c.state.level(primary).blocks.clear();
+        c.state.level(end).chunks.front().biomes =
+            circuit::gameplay::ColumnBiomes::create(end, {"minecraft:plains"}, {}).value();
+        const auto isolated = save(4);
+        require(!isolated.columns.contains({nether, {0, 0}}), "recover terrain without any compact overworld column");
+        c.state.level(nether).ticks.push_back({TickList::block,
+            {{0, 0, 0}, BlockType::glass, 77, 0, c.state.level(nether).next_suborder++}});
+        const auto separate = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
+        require(separate.bytes.at(7) == std::byte{12} && separate.columns.size() == 5,
+                "a pending tick requires a file and the old empty-dimension format still suffices");
+    }
+}
+
+CIRCUIT_TEST("woodland layers reconstruct a shared seam and keep only a player's edit") {
+    using Layer = circuit::gameplay::TreeLayer;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto make = [&](bool invert) {
+            const auto side = [invert](bool east) -> Terrain::TreeMask {
+                return [=](ChunkPos pos, auto) {
+                    std::bitset<256> available;
+                    if (((pos.x >= 0) == east) != invert) available.set();
+                    return available;
+                };
+            };
+            const std::array layers{
+                Layer{{"minecraft:oak_log", "minecraft:oak_leaves", 5, 2, 3}, side(false), {}, false, {}, {}},
+                Layer{{"minecraft:cherry_log", "minecraft:cherry_leaves", 5, 2, 3}, side(true), {}, false, {}, {}}};
+            return Terrain::with_forest(b, field(id), layers).value();
+        };
+        FlatColumns policy;
+        policy.terrain = Terrain::cache_columns(make(false));
+        auto c = forest_sample(id, policy.terrain);
+        MemoryFilesystem disk;
+        std::set<std::string> damaged;
+        const auto save = [&](std::size_t generation) {
+            return stage_columns(disk, root, generation, c, {}, nullptr, damaged, policy).value();
+        };
+        const auto pristine = save(1);
+        require(pristine.columns.empty(), "leave every pristine column in the index");
+        const auto restore = [&](bool invert) {
+            bool unsupported{};
+            ColumnIndex index;
+            return load_columns(disk, root, 1, pristine.bytes, saving_format(c).value().base, index, unsupported,
+                                damaged, [&](const auto&) {
+                                    auto fresh = make(invert);
+                                    (void)fresh->column({0, 0});
+                                    (void)fresh->column({-1, 0});
+                                    return fresh;
+                                });
+        };
+        require(restore(false).value() == c && !restore(true), "the same palette with swapped masks cannot restore");
+        auto& cells = c.state.level(primary).blocks;
+        const auto leaf = std::ranges::find_if(cells, [](const auto& v) { return v.first == BlockPos{-1, 8, 0}; });
+        require(leaf != cells.end(), "east-side crown reaches the west column");
+        const auto original = leaf->second;
+        leaf->second = blocks::glass().raw();
+        const auto saved = save(2);
+        require(saved.columns.size() == 1 && saved.columns.contains({primary, {-1, 0}}), "one changed owner");
+        leaf->second = original;
+        require(save(3).columns.empty() && save(1).bytes == pristine.bytes, "undo restores the compact representation");
+    }
+}
+
+
+CIRCUIT_TEST("compact generated hives keep creation order and only deviating payloads require a full column") {
+    using circuit::gameplay::BlockEntity;
+    using circuit::protocol::nbt::Tag;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto key = circuit::gameplay::registry::find_block(b.schema.content_release, "minecraft:bee_nest").value();
+        const auto state = BlockState::registered(circuit::gameplay::registry::block(key).default_state);
+        const auto payload = [](int ticks) {
+            auto data = Tag::compound();
+            data.set("id", Tag::string("minecraft:beehive"));
+            auto bees = Tag::list(circuit::protocol::nbt::TagType::compound);
+            auto bee = Tag::compound(), occupant = Tag::compound();
+            bee.set("id", Tag::string("minecraft:bee"));
+            occupant.set("entity_data", std::move(bee));
+            occupant.set("ticks_in_hive", Tag::int_(ticks));
+            occupant.set("min_ticks_in_hive", Tag::int_(600));
+            bees.push(std::move(occupant));
+            data.set("bees", std::move(bees));
+            circuit::protocol::Writer w;
+            circuit::protocol::nbt::write_network(w, data);
+            return circuit::contracts::Blob(w.take());
+        };
+        const auto make = [&](int ticks) {
+            const auto source = field(id);
+            std::vector<BlockState> palette(source->palette().begin(), source->palette().end());
+            palette.push_back(state);
+            return Terrain::with_features(b, source, std::move(palette), [source](ChunkPos pos) {
+                auto cells = source->column(pos);
+                cells[70 * 256 + 11] = 3;
+                return cells;
+            }, {}, [saved = payload(ticks)](ChunkPos pos, Terrain::BlockEntities& boxes) {
+                BlockEntity hive{};
+                hive.kind = BlockType::other;
+                hive.saved = saved;
+                boxes.emplace(BlockPos{pos.x * 16 + 11, 6, pos.z * 16}, std::move(hive));
+            });
+        };
+        FlatColumns policy;
+        policy.terrain = Terrain::cache_columns(make(213));
+        auto c = forest_sample(id, policy.terrain);
+        auto& level = c.state.level(primary);
+        level.next_block_entity_order = 12;
+        for (auto pos : {ChunkPos{-1, 0}, ChunkPos{0, 0}}) {
+            auto objects = policy.terrain->initial_blocks(pos, policy.terrain->column(pos));
+            for (auto& [p, box] : objects) {
+                box.order = pos.x < 0 ? 8 : 2;
+                level.block_entities.emplace_back(p, box);
+            }
+        }
+        MemoryFilesystem disk;
+        std::set<std::string> damaged;
+        for (int change = 0; change < 3; ++change) {
+            level.block_entities.front().second.saved = payload(change == 1 ? 214 : 213);
+            const auto generation = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
+            require(generation.columns.size() == std::size_t(change == 1) &&
+                    generation.bytes.at(7) == std::byte{18}, "exact unchanged object compaction");
+            const auto reopen = [&](int ticks) {
+                bool unsupported{};
+                ColumnIndex index;
+                return load_columns(disk, root, 1, generation.bytes, saving_format(c).value().base, index,
+                                    unsupported, damaged, [&](const auto&) { return make(ticks); },
+                                    no_structure_reload);
+            };
+            require(!reopen(215), "a generator with different residents cannot replace saved occupants");
+            const auto restored = reopen(213);
+            require(restored && *restored == c, "orders and altered occupants survive restart");
         }
     }
 }

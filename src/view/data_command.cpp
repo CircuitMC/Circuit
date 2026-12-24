@@ -1,10 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "data_command.hpp"
+#include "../server/anvil_locator.hpp"
+#include "../server/anvil_player_effects.hpp"
+#include "../server/anvil_equipped.hpp"
+#include "../server/command_data.hpp"
+#include "../server/hive_data.hpp"
+#include "../server/heart_data.hpp"
+#include "pot_data.hpp"
+#include "campfire_data.hpp"
+#include "trial_data.hpp"
+#include "../server/sign_data.hpp"
+#include "../server/banner_io.hpp"
+#include "../server/sensor_data.hpp"
 #include "../server/wire.hpp"
+#include "entity_data.hpp"
+#include "../server/entity_target.hpp"
+#include "../server/anvil_animals.hpp"
+#include "../server/world_codec.hpp"
 #include <circuit/runtime/engine.hpp>
 #include <algorithm>
 #include <utility>
-#include "command_feedback.hpp"
+#include "village_label.hpp"
 #include "../server/container_command.hpp"
 #include "../server/item_argument.hpp"
 #include "../server/item_predicate.hpp"
@@ -54,7 +70,8 @@ struct SavedItems {
     std::optional<Tag> entry(const ItemStack& item, std::optional<std::int8_t> slot = {}) {
         if (item.components.value_bytes() > budget) return {};
         budget -= item.components.value_bytes();
-        auto patch = server::item_components(item, tables, wire.components(), wire.component_context());
+        auto patch = server::item_components(item, tables, wire.components(), wire.component_context(),
+                                             server::ItemComponentUse::inspection);
         if (!patch) return {};
         const bool custom = !patch->keys().empty();
         // Both releases build the outer component map in a fresh compound.
@@ -75,7 +92,17 @@ struct SavedItems {
     std::optional<Tag> player(const gameplay::PlayerInventory& inv, std::uint8_t held, std::string_view field) {
         if (held >= 9) return {};
         auto root = Tag::compound();
-        if (field == "SelectedItemSlot") {
+        if (field == "ShoulderEntityLeft" || field == "ShoulderEntityRight") {
+            const auto* bird = inv.on_shoulder(field == "ShoulderEntityRight");
+            if (!bird) return root;
+            const auto bundle = contracts::BundleRegistry::select_for_replay(
+                wire.protocol() == 769 ? "java-1.21.4" : "java-1.21.8", portal_rules);
+            if (!bundle) return {};
+            auto tag = server::anvil::equipped::shoulder(*bird, **bundle,
+                [&](const ItemStack& item) { return entry(item); });
+            if (!tag) return {};
+            root.set(std::string(field), server::storage_order(*tag, false));
+        } else if (field == "SelectedItemSlot") {
             root.set("SelectedItemSlot", Tag::int_(held));
         } else if (field == "SelectedItem") {
             const auto& stack = inv.slots[hotbar_first + held];
@@ -115,10 +142,10 @@ struct SavedItems {
             if (wire.protocol() == 772) {
                 struct Part { std::string_view name; int number; };
                 constexpr Part parts[] = {{"head", 103}, {"feet", 100}, {"chest", 102},
-                                          {"legs", 101}, {"offhand", 99}};
+                                          {"saddle", 106}, {"legs", 101}, {"body", 105}, {"offhand", 99}};
                 auto equipment = Tag::compound();
                 for (const auto& part : parts) {
-                    const auto* stack = server::ItemSlot{part.number}.read(inv, held);
+                    const auto* stack = server::ItemSlot{part.number, part.number >= 105}.read(inv, held);
                     if (!stack) return {};
                     if (stack->empty()) continue;
                     auto item = entry(*stack);
@@ -167,10 +194,40 @@ std::optional<Tag> player_field(const gameplay::PlayerInventory& player, std::st
     const auto& avatar = *player.avatar;
     const auto& living = avatar.living;
     Tag value;
+    if (key == "locator_bar_icon" || key == "attributes") {
+        auto record = Tag::compound();
+        if (key == "attributes") {
+            const auto bundle = BundleRegistry::select_for_replay(modern ? "java-1.21.8" : "java-1.21.4", portal_rules);
+            if (!bundle || avatar.held > 8) return {};
+            server::anvil::players::write_effects(player, record, **bundle);
+        }
+        if (modern) server::anvil::locator::write(record, avatar.locator.read());
+        auto selected = Tag::compound();
+        if (const auto* field = record.find(key)) selected.set(std::string(key), *field);
+        return selected;
+    }
     if (key == "XpLevel") value = Tag::int_(player.xp_level);
     else if (key == "XpTotal") value = Tag::int_(player.xp_total);
+    else if (key == "XpSeed") value = Tag::int_(player.xp_seed);
     else if (key == "XpP") value = Tag::float_(player.xp_progress);
-    else if (key == "Health") value = Tag::float_(living.health);
+    else if (key == "UUID") {
+        const auto [hi, lo] = player.player;
+        if (!hi && !lo) return {};
+        value = Tag::int_array({static_cast<std::int32_t>(hi >> 32), static_cast<std::int32_t>(hi),
+                                static_cast<std::int32_t>(lo >> 32), static_cast<std::int32_t>(lo)});
+    } else if (key == "TicksFrozen") {
+        if (living.frozen_ticks <= 0) return Tag::compound();
+        value = Tag::int_(living.frozen_ticks);
+    } else if (key == "active_effects") {
+        if (living.effects.empty()) return Tag::compound();
+        // The live state retains effect id order. It cannot recover the
+        // release's iteration order when multiple effects are present.
+        if (living.effects.size() != 1) return {};
+        auto effect = server::anvil::livestock::effect_record(living.effects.front());
+        if (!effect) return {};
+        value = Tag::list(TagType::compound);
+        value.push(server::storage_order(*effect, false));
+    } else if (key == "Health") value = Tag::float_(living.health);
     else if (key == "AbsorptionAmount") value = Tag::float_(living.absorption);
     else if (key == "Air" || key == "Fire") {
         const auto ticks = key == "Air" ? living.air : living.fire_ticks;
@@ -184,7 +241,14 @@ std::optional<Tag> player_field(const gameplay::PlayerInventory& player, std::st
     else if (key == "playerGameType") value = Tag::int_(avatar.game_mode);
     else if (key == "Dimension") value = Tag::string(std::string(dimension_name(avatar.dimension)));
     else if (key == "OnGround") value = Tag::byte(avatar.on_ground);
-    else if (key == "PortalCooldown") value = Tag::int_(avatar.portal.cooldown);
+    else if (key == "FallFlying") value = Tag::boolean(avatar.glide.has_value());
+    else if (key == "Motion" && avatar.glide) {
+        // Movement packet deltas are not the velocity from a player save.
+        // Only an active glide retains the full vector in these snapshots.
+        const auto& motion = avatar.glide->motion;
+        value = Tag::list(TagType::double_);
+        for (const auto n : {motion.x, motion.y, motion.z}) value.push(Tag::double_(n));
+    } else if (key == "PortalCooldown") value = Tag::int_(avatar.portal.cooldown);
     else if (key == "seenCredits") value = Tag::byte(avatar.seen_credits);
     else if (key == "respawn" || key == "SpawnX" || key == "SpawnY" || key == "SpawnZ" ||
              key == "SpawnAngle" || key == "SpawnForced" || key == "SpawnDimension")
@@ -214,10 +278,81 @@ std::optional<Tag> player_field(const gameplay::PlayerInventory& player, std::st
 // absent and the Slot field still identifies the physical position.
 std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, const server::Wire& wire,
                              const protocol::ContentTables& tables) {
-    const bool chest = box.kind == gameplay::BlockType::chest;
     const bool modern = wire.protocol() == 772;
-    if ((!chest && box.kind != gameplay::BlockType::barrel) || !box.saved.empty() ||
-        !box.components.empty() || box.slots.size() != gameplay::container_size(box.kind)) return {};
+    if (box.sensor) return server::sensor_data(*box.sensor, wire.protocol(), pos);
+    if (box.sign) return server::sign_data(*box.sign, wire.protocol(), pos);
+    if (!box.saved.empty())
+        if (auto flag = server::banners::data(box.saved, wire.protocol(), pos)) return flag;
+    if (box.trial) return saved_trial_data(box, pos, wire);
+    if (box.conduit) return server::conduit_data(*box.conduit, wire.protocol(), pos);
+    if (box.gateway) return server::gateway_data(*box.gateway, wire.protocol(), pos);
+    if (box.program) return server::command_block_data(*box.program, wire.protocol(), pos);
+    if (box.kind == gameplay::BlockType::comparator) {
+        auto root = Tag::compound();
+        root.set("id", Tag::string("minecraft:comparator"));
+        root.set("x", Tag::int_(pos.x));
+        root.set("y", Tag::int_(pos.y));
+        root.set("z", Tag::int_(pos.z));
+        root.set("OutputSignal", Tag::int_(box.signal));
+        if (modern) root.set("components", Tag::compound());
+        return root;
+    }
+    if (box.campfire) return campfire_data(box.slots, wire, &box, pos);
+    if (box.hive) {
+        auto root = server::hive_tag(*box.hive, wire.protocol());
+        root.set("x", Tag::int_(pos.x));
+        root.set("y", Tag::int_(pos.y));
+        root.set("z", Tag::int_(pos.z));
+        return root;
+    }
+    if (box.heart) {
+        auto root = server::heart_tag(*box.heart, wire.protocol());
+        root.set("x", Tag::int_(pos.x));
+        root.set("y", Tag::int_(pos.y));
+        root.set("z", Tag::int_(pos.z));
+        return root;
+    }
+    if (box.treasure) return excavation_data(box.treasure, wire, pos);
+    if (box.pot_sherds) return pot_data(box, wire, pos);
+    if (box.jukebox_ticks) {
+        if (!box.valid_jukebox() || !box.components.empty()) return {};
+        auto root = Tag::compound();
+        if (box.playing()) root.set("ticks_since_song_started", Tag::long_(*box.jukebox_ticks));
+        if (modern) root.set("components", Tag::compound());
+        root.set("x", Tag::int_(pos.x));
+        root.set("y", Tag::int_(pos.y));
+        root.set("z", Tag::int_(pos.z));
+        root.set("id", Tag::string("minecraft:jukebox"));
+        if (const auto& disc = box.slots.front(); !disc.empty()) {
+            auto item = SavedItems{wire, tables}.entry(disc);
+            if (!item) return {};
+            root.set("RecordItem", std::move(*item));
+        }
+        return root;
+    }
+    std::string_view id;
+    switch (box.kind) {
+    case gameplay::BlockType::chest: id = "minecraft:chest"; break;
+    case gameplay::BlockType::barrel: id = "minecraft:barrel"; break;
+    case gameplay::BlockType::dispenser: id = "minecraft:dispenser"; break;
+    case gameplay::BlockType::hopper: id = "minecraft:hopper"; break;
+    case gameplay::BlockType::shulker_box: id = "minecraft:shulker_box"; break;
+    default: return {};
+    }
+    if (!box.saved.empty() || !box.components.empty() || box.slots.size() != gameplay::container_size(box.kind)) return {};
+    if (box.loot) {
+        if (!box.valid_loot()) return {};
+        auto root = Tag::compound();
+        root.set("LootTable", Tag::string(std::string(box.loot.id())));
+        if (modern) root.set("components", Tag::compound());
+        root.set("x", Tag::int_(pos.x));
+        root.set("y", Tag::int_(pos.y));
+        root.set("z", Tag::int_(pos.z));
+        root.set("id", Tag::string(std::string(id)));
+        if (box.kind == gameplay::BlockType::hopper) root.set("TransferCooldown", Tag::int_(box.cooldown));
+        root.set("LootTableSeed", Tag::long_(box.loot.seed));
+        return root;
+    }
     auto list = Tag::list(TagType::compound);
     SavedItems saved{wire, tables};
     for (std::size_t i = 0; i < box.slots.size(); ++i) {
@@ -232,7 +367,8 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
     root.set("y", Tag::int_(pos.y));
     root.set("Items", std::move(list));
     root.set("z", Tag::int_(pos.z));
-    root.set("id", Tag::string(chest ? "minecraft:chest" : "minecraft:barrel"));
+    root.set("id", Tag::string(std::string(id)));
+    if (box.kind == gameplay::BlockType::hopper) root.set("TransferCooldown", Tag::int_(box.cooldown));
     return root;
 }
 
@@ -247,7 +383,7 @@ struct Selection {
     std::vector<const Tag*> matches;
     std::vector<Tag> position;
     std::string_view missing{};
-    bool select(const Tag& root, std::string_view path, bool player, bool stacks, bool modern) {
+    bool select(const Tag& root, std::string_view path, bool player, bool stacks, bool modern, bool actor) {
         matches.push_back(&root);
         const auto original = path;
         const auto checkpoint = [&] {
@@ -272,11 +408,17 @@ struct Selection {
             std::erase(matches, nullptr);
             checkpoint();
             if (path.starts_with('[')) {
-                const bool slots = !depth && (player ? key == "Inventory" || key == "EnderItems" : key == "Items");
-                const bool vector = player && (key == "Pos" || key == "Rotation");
-                const bool location = player && depth == 1 && key == "pos" &&
-                    (original.starts_with("respawn.") || original.starts_with("LastDeathLocation."));
-                const bool child = stacks && depth && matches.size() == 1 && matches.front()->type() == TagType::list;
+                const bool slots = !actor && !depth && (player ? key == "Inventory" || key == "EnderItems" : key == "Items");
+                const bool attributes = !depth && (actor || player) && key == "attributes";
+                const bool effect = !actor && player && !depth && key == "active_effects";
+                const bool vector = !actor && player && (key == "Pos" || key == "Motion" || key == "Rotation" || effect);
+                const bool location = actor ? matches.empty() || (matches.size() == 1 && matches.front()->type() == TagType::int_array) :
+                    (effect && matches.empty()) || (player && ((!depth && key == "UUID") ||
+                    (depth == 1 && key == "pos" &&
+                     (original.starts_with("respawn.") || original.starts_with("LastDeathLocation.")))));
+                const bool child = ((stacks && (depth || actor)) || attributes ||
+                                    (player && original.starts_with("attributes["))) &&
+                                   matches.size() == 1 && matches.front()->type() == TagType::list;
                 if (!location && !child && (depth || (!slots && !vector) || matches.size() != 1)) return false;
                 const auto end = path.find(']');
                 if (end == path.npos) return false;
@@ -285,8 +427,10 @@ struct Selection {
                 // A missing parent keeps its own shorter error path.
                 if (location && !matches.empty()) {
                     if (matches.size() != 1 || matches.front()->type() != TagType::int_array) return false;
+                    position.clear();
                     for (auto n : matches.front()->array()) position.push_back(Tag::int_(static_cast<std::int32_t>(n)));
                 }
+                if (location && matches.empty()) position.clear();
                 const auto& list = location ? position : matches.front()->items();
                 matches.clear();
                 const auto element = [&](const Tag& item) {
@@ -294,6 +438,13 @@ struct Selection {
                 };
                 if (index.empty()) {
                     for (const Tag& item : list) matches.push_back(element(item));
+                } else if ((attributes || (original.starts_with("attributes[") && key == "modifiers") ||
+                            key == "active_effects") && index.starts_with('{')) {
+                    const auto match = server::storage_literal(index, modern);
+                    const auto* id = match ? match->find("id") : nullptr;
+                    if (!id || id->type() != TagType::string || match->keys().size() != 1) return false;
+                    for (const auto& item : list)
+                        if (const auto* name = item.find("id"); name && *name == *id) matches.push_back(&item);
                 } else {
                     const bool byte_slot = index.ends_with("b}");
                     const bool slot = index.starts_with("{Slot:") && (byte_slot || (player && index.ends_with('}')));
@@ -381,6 +532,13 @@ struct Display {
                 extra.push(label("red", t.type() == TagType::byte_ ? "b" : t.type() == TagType::short_ ? "s" : "L"));
             return true;
         case TagType::float_:
+            // An item can store a saturation Float rounded from a very
+            // large Double. Numeric queries still reject nonfinite results.
+            if (stacks && std::isinf(t.real())) {
+                extra.push(label("gold", t.real() < 0 ? "-Infinity" : "Infinity"));
+                extra.push(label("red", "f"));
+                return true;
+            }
             return (stacks || avatar) && floating(static_cast<float>(t.real()), "f");
         case TagType::double_:
             return (stacks || avatar) && floating(t.real(), "d");
@@ -388,7 +546,8 @@ struct Display {
         case TagType::long_array:
         case TagType::int_array: {
             const auto type = t.type();
-            if (!stacks && !storage && (!avatar || type != TagType::int_array || t.array().size() != 3)) return false;
+            if (!stacks && !storage && (!avatar || type != TagType::int_array ||
+                (t.array().size() != 3 && t.array().size() != 4))) return false;
             if (t.array().size() > 512) return false;
             literal("[");
             const auto kind = type == TagType::int_array ? "I" : type == TagType::byte_array ? "B" : "L";
@@ -465,6 +624,16 @@ struct Display {
         if ((t.type() == TagType::list || t.type() == TagType::compound) && t.items().empty())
             return parts(strings({t.type() == TagType::list ? "[]" : "{}"}));
         if (!append(t) || extra.items().size() > 2048) return {};
+        // A list of empty equipment slots contains punctuation only.
+        // A homogeneous list of strings carries no compound wrappers.
+        if (std::ranges::all_of(extra.items(), [](const Tag& child) {
+                return child.keys().size() == 1 && child.keys().front().empty() &&
+                       child.items().front().type() == TagType::string;
+            })) {
+            auto plain = Tag::list(TagType::string);
+            for (const auto& child : extra.items()) plain.push(child.items().front());
+            return parts(std::move(plain));
+        }
         return parts(std::move(extra));
     }
 };
@@ -483,13 +652,18 @@ Tag unsupported(bool player) {
     return protocol::nbt::colored_text(player ? "Unsupported player data query." : "Unsupported block data query.", "red");
 }
 
-enum class Record { block, inventory, avatar, storage };
+enum class Record { block, inventory, avatar, storage, entity };
+
+Tag unsupported_entity() {
+    return protocol::nbt::colored_text("Unsupported entity data query.", "red");
+}
 
 Tag describe(const Tag& value, std::string_view path, std::optional<std::string_view> multiplier,
-             Tag subject, Record record, bool modern = false) {
+             Tag subject, Record record, bool modern = false, std::optional<int> stored = {}) {
     const bool storage = record == Record::storage;
     const bool player = record != Record::block;
     const auto unavailable = [&] {
+        if (record == Record::entity) return unsupported_entity();
         return storage ? protocol::nbt::colored_text("Unsupported storage query.", "red") : unsupported(player);
     };
     auto values = Tag::list(TagType::compound);
@@ -503,12 +677,13 @@ Tag describe(const Tag& value, std::string_view path, std::optional<std::string_
         if (ec != std::errc{} || last != number.data() + number.size() || !std::isfinite(scale))
             return unavailable();
         const bool real = value.type() == TagType::float_ || value.type() == TagType::double_;
-        if (!real && (value.type() < TagType::byte_ || value.type() > (storage ? TagType::long_ : TagType::int_))) {
+        const auto max_tag = storage || stored || record == Record::entity ? TagType::long_ : TagType::int_;
+        if (!real && (value.type() < TagType::byte_ || value.type() > max_tag)) {
             if (player && value.type() != TagType::long_) return error("commands.data.get.invalid", strings({path}));
             return unavailable();
         }
-        const auto result = std::floor(scale * (real ? value.real() : value.integer()));
-        if (!std::isfinite(result) || result < INT32_MIN || result > INT32_MAX || std::abs(scale) > INT32_MAX)
+        const auto result = stored ? double(*stored) : std::floor(scale * (real ? value.real() : value.integer()));
+        if (!std::isfinite(result) || result < INT32_MIN || result > INT32_MAX || (!stored && std::abs(scale) > INT32_MAX))
             return unavailable();
         values.push(wrap(Tag::string(std::format("{:.2f}", scale))));
         values.push(wrap(Tag::int_(static_cast<std::int32_t>(result))));
@@ -516,7 +691,8 @@ Tag describe(const Tag& value, std::string_view path, std::optional<std::string_
         return reply(player ? "commands.data.entity.get" : "commands.data.block.get", std::move(values));
     }
     auto rendered = Display{.avatar = storage || record == Record::avatar, .storage = storage,
-                            .stacks = record == Record::inventory || record == Record::block, .modern = modern}.render(value);
+                            .stacks = record == Record::inventory || record == Record::block || record == Record::entity,
+                            .modern = modern}.render(value);
     if (!rendered) return unavailable();
     values.push(std::move(*rendered));
     if (storage) return reply("commands.data.storage.query", std::move(values));
@@ -527,8 +703,9 @@ Tag query(const Tag& root, std::string_view path, std::optional<std::string_view
           Tag subject, Record record, bool modern) {
     const bool player = record != Record::block;
     Selection selected;
-    if (!selected.select(root, path, player, record == Record::inventory || record == Record::block, modern))
-        return unsupported(player);
+    const bool actor = record == Record::entity;
+    if (!selected.select(root, path, player, record == Record::inventory || record == Record::block || actor, modern, actor))
+        return actor ? unsupported_entity() : unsupported(player);
     if (!selected.missing.empty()) return error("arguments.nbtpath.nothing_found", strings({selected.missing}));
     if (selected.matches.size() != 1) return error("commands.data.get.multiple");
     return describe(*selected.matches.front(), path, multiplier, std::move(subject), record, modern);
@@ -569,6 +746,116 @@ std::optional<Tag> block_data_source(const gameplay::BlockEntity& box, contracts
     return inventory(box, pos, wire, tables);
 }
 
+std::optional<Tag> entity_data_source(const gameplay::Entity& entity, std::string_view key,
+    const contracts::VersionBundle& bundle, const protocol::ContentTables& tables,
+    const server::Wire& wire, const server::BlockPalette& palette) {
+    if (tables.protocol() != bundle.protocol || wire.protocol() != bundle.protocol) return {};
+    if (key == "CustomName" && (gameplay::animal_species(entity.kind) ||
+        entity.kind == gameplay::EntityKind::endermite || entity.undead_family() || entity.village_family() || entity.fish_family())) {
+        if (!bundle.rules || bundle.rules->id != portal_rules || (bundle.protocol != 769 && bundle.protocol != 772) ||
+            entity.returns || entity.uuid == circuit::entity::Uuid{} || !entity.matches_kind() ||
+            !entity.supports_animal_name(bundle) || !entity.supports_fish(bundle) ||
+            (entity.fish_family() && !entity.fish().valid(gameplay::fish_species(entity.kind)))) return {};
+        auto out = Tag::compound();
+        if (!entity.animal_name().empty()) {
+            const auto& text = entity.animal_name().added().front();
+            auto saved = wire.components().to_save(text.type, text.value, wire.component_context());
+            if (!saved) return {};
+            out.set("CustomName", std::move(*saved));
+        }
+        return out;
+    }
+    SavedItems items{wire, tables};
+    return entity_fields(entity, key, bundle, {
+        [&](const ItemStack& item) { return items.entry(item); },
+        [&](gameplay::BlockState block) -> std::optional<Tag> {
+            const auto state = tables.state(palette.wire(block));
+            if (!state) return {};
+            auto out = Tag::compound();
+            out.set("Name", Tag::string(std::string(state->block)));
+            if (!state->properties.empty()) {
+                auto properties = Tag::compound();
+                for (const auto& [key, value] : state->properties) properties.set(key, Tag::string(value));
+                out.set("Properties", std::move(properties));
+            }
+            return server::storage_order(out, false);
+        }
+    });
+}
+
+namespace {
+std::optional<Tag> data_entity_name(const gameplay::Entity& entity, const protocol::ContentTables& tables) {
+    const bool modern = tables.protocol() == 772;
+    const auto type = server::command_entity_type(entity, tables.protocol());
+    if (!type.starts_with("minecraft:")) return {};
+    if (!entity.animal_name().empty()) {
+        protocol::Reader reader(entity.animal_name().added().front().value);
+        auto label = protocol::nbt::read_network(reader, {.reject_duplicate_keys = true});
+        if (!label || reader.remaining() || (label->type() != TagType::compound && label->type() != TagType::string) ||
+            label->find("hoverEvent") || label->find("hover_event") || label->find("insertion")) return {};
+        auto decorated = entity_label({entity.uuid.high, entity.uuid.low}, type.substr(10), modern, *label);
+        return server::storage_order(decorated, false, false);
+    }
+    if (entity.village_family()) return command_feedback::village_label(entity, modern);
+    std::string translation;
+    if (entity.kind == gameplay::EntityKind::item) {
+        // A custom item name does not rename the dropped actor.
+        const auto* info = gameplay::items::info(entity.item().stack.item);
+        if (!info || !info->name.starts_with("minecraft:")) return {};
+        translation = tables.block_id(info->name) ? "block.minecraft." : "item.minecraft.";
+        translation += info->name.substr(10);
+    }
+    return entity_name({entity.uuid.high, entity.uuid.low}, type.substr(10), modern, std::move(translation));
+}
+} // namespace
+
+std::optional<Tag> data_get_reply(const server::DataAnswer& answer, const runtime::Engine& engine,
+                                  const protocol::ContentTables& tables, Tag player_name) {
+    Record kind;
+    Tag subject;
+    if (const auto* id = std::get_if<std::string>(&answer.subject)) {
+        kind = Record::storage;
+        subject = wrap(Tag::string(*id));
+    } else if (const auto* at = std::get_if<BlockPos>(&answer.subject)) {
+        kind = Record::block;
+        subject = Tag::list(TagType::compound);
+        for (auto n : {at->x, at->y, at->z}) subject.push(wrap(Tag::int_(n)));
+    } else if (const auto* ref = std::get_if<server::EntityTarget>(&answer.subject)) {
+        const auto actor = engine.entity(ref->dimension, ref->id);
+        if (!actor || actor->uuid != ref->uuid) return {};
+        auto name = data_entity_name(*actor, tables);
+        if (!name) return {};
+        subject = std::move(*name);
+        kind = Record::entity;
+    } else {
+        if (player_name.type() == TagType::end) return {};
+        subject = std::move(player_name);
+        constexpr std::string_view inventory[]{"SelectedItemSlot", "SelectedItem", "Inventory", "EnderItems", "equipment"};
+        kind = std::ranges::find(inventory, answer.field) != std::end(inventory) ? Record::inventory : Record::avatar;
+    }
+    auto label = describe(answer.value, answer.path, answer.scale, std::move(subject), kind,
+                          kind != Record::storage && tables.protocol() == 772, answer.result);
+    if (!label.find("translate")) return {};
+    return label;
+}
+
+Tag entity_data_query(std::span<const std::string_view> args, const gameplay::Entity& entity,
+    const contracts::VersionBundle& bundle, const protocol::ContentTables& tables,
+    const server::Wire& wire, const server::BlockPalette& palette) {
+    if (args.size() > 2 || (!args.empty() && args[0].empty()) || tables.protocol() != bundle.protocol ||
+        wire.protocol() != bundle.protocol) return unsupported_entity();
+    const auto path = args.empty() ? std::string_view{} : args.front();
+    const auto scale = args.size() == 2 ? std::optional{args[1]} : std::nullopt;
+    const bool modern = bundle.protocol == 772;
+    auto key = path.substr(0, path.find_first_of(".["));
+    if (key.starts_with('"') && key.ends_with('"') && key.size() >= 2) key = key.substr(1, key.size() - 2);
+    const auto root = entity_data_source(entity, key, bundle, tables, wire, palette);
+    if (!root) return unsupported_entity();
+    auto name = data_entity_name(entity, tables);
+    if (!name) return unsupported_entity();
+    return query(*root, path, scale, std::move(*name), Record::entity, modern);
+}
+
 protocol::nbt::Tag player_data_query(std::span<const std::string_view> args, const gameplay::PlayerInventory& player,
     std::uint8_t held, bool settled, Tag name, const protocol::ContentTables& tables, const server::Wire& wire) {
     if (args.empty() || args.size() > 2 || args[0].empty()) return unsupported(true);
@@ -594,7 +881,8 @@ protocol::nbt::Tag block_data_query(std::span<const std::string_view> args, cons
     if (!box) return unsupported(false);
     if (!*box) return error("commands.data.block.invalid");
     if ((*box)->kind != state->type()) return unsupported(false);
-    const auto root = inventory(**box, *pos, wire, tables);
+    auto root = inventory(**box, *pos, wire, tables);
+    if (root) server::apply_container_variant(*root, *state);
     if (!root) return unsupported(false);
     const auto path = args.size() > 6 ? args[6] : std::string_view{};
     auto fields = Tag::list(TagType::compound);

@@ -4,14 +4,16 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numbers>
 
 namespace circuit::gameplay::detail {
 using contracts::Vec3;
 
 // Where the segment from `from` to `to` first meets a block's collision
 // box, visiting the cells it passes through in order.
-std::optional<BlockIntersection> first_block(RuleContext& ctx, Vec3 from, Vec3 to, RayPurpose purpose) {
-    const auto& release = ctx.bundle().schema.content_release;
+template<class Read>
+static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, RayPurpose purpose,
+                                                         std::string_view release, const Read& read) {
     const std::array<double, 3> start{from.x, from.y, from.z}, delta{to.x - from.x, to.y - from.y, to.z - from.z};
     std::array<std::int32_t, 3> cell{static_cast<std::int32_t>(std::floor(from.x)), static_cast<std::int32_t>(std::floor(from.y)),
                                      static_cast<std::int32_t>(std::floor(from.z))};
@@ -36,7 +38,7 @@ std::optional<BlockIntersection> first_block(RuleContext& ctx, Vec3 from, Vec3 t
             return BlockIntersection{{from.x + t * delta[0], from.y + t * delta[1], from.z + t * delta[2]}, p, axis, t};
         };
         if (purpose == RayPurpose::item && !contracts::within_border(p)) return at(entered_cell, 0);
-        const auto s = ctx.world().contains_y(p.y) ? ctx.block(p) : blocks::air();
+        const auto s = read(p);
         if (purpose == RayPurpose::item && s.is_unloaded()) return at(entered_cell, 0);
         if (!s.is_air()) {
             std::optional<double> best;
@@ -83,6 +85,30 @@ std::optional<BlockIntersection> first_block(RuleContext& ctx, Vec3 from, Vec3 t
         t_max[axis] += t_delta[axis];
     }
     return std::nullopt;
+}
+
+std::optional<BlockIntersection> first_block(RuleContext& ctx, Vec3 from, Vec3 to, RayPurpose purpose) {
+    return first_block_along(from, to, purpose, ctx.bundle().schema.content_release, [&](BlockPos p) {
+        return ctx.world().contains_y(p.y) ? ctx.block(p) : blocks::air();
+    });
+}
+
+std::optional<contracts::BlockHit> brush_hit(Vec3 eye, float yaw, float pitch, double reach,
+                                             std::string_view release, const std::function<BlockState(BlockPos)>& read) {
+    if (!std::isfinite(yaw) || !std::isfinite(pitch) || !contracts::within_border(eye) ||
+        !(reach > 0 && reach <= 64) || !std::isfinite(eye.y) || std::abs(eye.y) > 30000000) return {};
+    constexpr auto degrees = std::numbers::pi / 180.;
+    const double y = yaw * degrees, p = pitch * degrees, horizontal = reach * std::cos(p);
+    const Vec3 end{eye.x - std::sin(y) * horizontal, eye.y - reach * std::sin(p), eye.z + std::cos(y) * horizontal};
+    const auto hit = first_block_along(eye, end, RayPurpose::item, release, read);
+    if (!hit || !contracts::within_border(hit->block) || read(hit->block).is_unloaded()) return {};
+    using enum contracts::Direction;
+    const auto face = hit->axis == 0 ? (end.x > eye.x ? west : east) :
+                      hit->axis == 1 ? (end.y > eye.y ? down : up) :
+                                       (end.z > eye.z ? north : south);
+    const auto local = [](double f) { return static_cast<float>(std::clamp(f, 0., 1.)); };
+    return contracts::BlockHit{hit->block, face, local(hit->at.x - hit->block.x),
+                                local(hit->at.y - hit->block.y), local(hit->at.z - hit->block.z)};
 }
 
 } // namespace circuit::gameplay::detail

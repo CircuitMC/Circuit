@@ -146,6 +146,41 @@ CIRCUIT_TEST("a spectral arrow keeps its item through the potion clock boundary"
     }
 }
 
+CIRCUIT_TEST("a skeleton's ordinary potion arrow loses the potion at life 600 and keeps the shooter and damage") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool potion : {false, true}) {
+        PotionRange range(game);
+        auto state = range.embedded();
+        auto& e = state.level(dimension).entities.front();
+        auto& shot = *e.arrow().shot;
+        constexpr circuit::entity::Uuid mob{82, 911};
+        shot.set_mob_owner(mob);
+        shot.weapon = {items::bow, 1};
+        shot.has_origin = shot.launched = shot.left_owner = true;
+        shot.pickup_disabled = true;
+        shot.last_impact = blocks::stone();
+        shot.projectile.item = items::arrow;
+        constexpr double damage = 2.0627759286389193;
+        require(e.set_arrow_damage(damage), "rolled mob base damage");
+        auto data = std::make_shared<GameData>();
+        data->arrow_effects_of = [potion](const ItemStack& item) -> std::optional<GameData::ArrowEffects> {
+            if (potion && item.item == items::arrow) return GameData::ArrowEffects{{{1, {0, 600}}}, 0x33ebff};
+            return GameData::ArrowEffects{};
+        };
+        range.options.data = data;
+        range.open(state);
+        state = range.step();
+        require(!state.level(dimension).entities.front().arrow().shot->projectile.empty(), "still present at 599");
+        range.fade_event(false);
+        range.open(state);
+        state = range.step();
+        const auto& current = state.level(dimension).entities.front();
+        const auto& after = *current.arrow().shot;
+        require(after.projectile.empty() == potion && after.mob_owner() == mob && after.pickup_disabled &&
+                current.arrow_damage() == damage && current.arrow().life == 600, "only potion contents trigger fading");
+        range.fade_event(potion);
+    }
+}
+
 CIRCUIT_TEST("a colored tipped arrow fades even without a status effect but an empty arrow stays tipped") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) for (const bool colored : {false, true}) {
         PotionRange range(game, true);
@@ -161,6 +196,48 @@ CIRCUIT_TEST("a colored tipped arrow fades even without a status effect but an e
         require(arrow.shot && arrow.shot->creative_only && arrow.shot->projectile == remaining,
                 "black is a real tint and losing the tint never grants pickup rights");
         range.fade_event(colored);
+    }
+}
+CIRCUIT_TEST("only the actor keeps copied data when a tipped arrow fades and its pickup remains plain") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (unsigned source : {0, 1, 2}) {
+            PotionRange range(game);
+            auto state = range.embedded();
+            auto& e = state.level(dimension).entities.front();
+            auto& shot = *e.arrow().shot;
+            shot.has_origin = shot.launched = true;
+            shot.last_impact = blocks::stone();
+            const auto patch = ComponentPatch::make(range.bundle.protocol,
+                {{0, {std::byte{10}, std::byte{1}, std::byte{}, std::byte{1}, std::byte{120}, std::byte{1}, std::byte{}}}},
+                {}, {});
+            shot.projectile.components = patch;
+            if (source) {
+                shot.owner = {};
+                shot.ownerless = true;
+                shot.copies_data = source == 1 && range.bundle.protocol == 772;
+            } else shot.weapon = {items::bow, 1};
+            const bool retained = range.bundle.protocol == 772 && source != 2;
+            const auto id = e.id;
+            require(e.set_projectile_tags(circuit::gameplay::EntityTags::make({"aged"}).value()), "ordered tag");
+            range.open(state);
+            state = range.step();
+            require(state.level(dimension).entities.front().arrow_data().empty(), "the item is still the only source");
+            range.open(state);
+            state = range.step();
+            range.fade_event(true);
+            const auto& plain = state.level(dimension).entities.front();
+            require(plain.arrow_data() == (retained ? patch : ComponentPatch{}) && plain.arrow().shot->projectile.empty() &&
+                    !plain.arrow().shot->copies_data && plain.projectile_tags().values().size() == 1 &&
+                    plain.projectile_tags().values().front() == "aged",
+                    "only dispenser and player shots on the newer release retain separate data");
+            range.open(state);
+            constexpr PlayerKey collector{31, 78};
+            state = range.step({PlayerPresence{collector, {2.25, 64., 1.5}}, PlayerMode{collector, 0},
+                                PickUp{collector, id, hotbar_first, false}});
+            require(state.level(dimension).entities.empty() &&
+                    state.players.at(0).slots[hotbar_first] == ItemStack{items::arrow, 1},
+                    "collect just one ordinary arrow after restoring");
+        }
     }
 }
 } // namespace

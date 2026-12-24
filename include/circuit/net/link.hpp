@@ -111,6 +111,7 @@ struct ListedPlayer {
 struct PlayerListing {
     std::uint32_t online{};
     std::vector<std::optional<ListedPlayer>> sample;
+    std::vector<std::string> query_names{}; // Only players who allow public listing.
 };
 
 // The registry IDs in play must refer to the tables sent to this connection.
@@ -128,6 +129,7 @@ struct JoinRequest {
     bool allow_server_listings{};  // explicit consent to show this profile in server status
     RegistryLayout registry_layout{RegistryLayout::standard};
     std::uint8_t chat_visibility{}; // 0 full, 1 commands only, 2 hidden
+    std::string remote_address{}; // transport address from the accepted TCP socket
 };
 
 // Producers publish one join, zero or more raw play packets and one leave

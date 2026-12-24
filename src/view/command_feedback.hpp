@@ -15,6 +15,82 @@ inline Tag translated(std::string key, Tag arguments = {}) {
     return tag;
 }
 
+inline Tag function_result(std::string_view id, std::int32_t number) {
+    auto name = Tag::compound(), value = Tag::compound();
+    name.set("", Tag::string(std::string(id)));
+    value.set("", Tag::int_(number));
+    auto args = Tag::list(protocol::nbt::TagType::compound);
+    args.push(std::move(name));
+    args.push(std::move(value));
+    return translated("commands.function.result", std::move(args));
+}
+
+inline Tag display_player(protocol::Uuid id, const std::string& name, bool modern, const Tag* decoration = nullptr) {
+    auto uuid = Tag::int_array({static_cast<std::int32_t>(id.high >> 32), static_cast<std::int32_t>(id.high),
+                               static_cast<std::int32_t>(id.low >> 32), static_cast<std::int32_t>(id.low)});
+    auto result = Tag::compound(), click = Tag::compound(), hover = Tag::compound();
+    click.set("action", Tag::string("suggest_command"));
+    click.set(modern ? "command" : "value", Tag::string("/tell " + name + " "));
+    if (modern) {
+        hover.set("name", Tag::string(name));
+        hover.set("action", Tag::string("show_entity"));
+        hover.set("id", Tag::string("minecraft:player"));
+        hover.set("uuid", std::move(uuid));
+        result.set("click_event", std::move(click));
+    } else {
+        auto contents = Tag::compound();
+        contents.set("name", Tag::string(name));
+        contents.set("id", std::move(uuid));
+        contents.set("type", Tag::string("minecraft:player"));
+        hover.set("contents", std::move(contents));
+        hover.set("action", Tag::string("show_entity"));
+        result.set("hoverEvent", std::move(hover));
+        result.set("clickEvent", std::move(click));
+    }
+    if (decoration)
+        for (std::size_t i = 0; i < decoration->keys().size(); ++i)
+            result.set(decoration->keys()[i], decoration->items()[i]);
+    result.set("insertion", Tag::string(name));
+    result.set("text", Tag::string(decoration ? "" : name));
+    if (modern) result.set("hover_event", std::move(hover));
+    return result;
+}
+
+inline Tag entity_label(protocol::Uuid id, std::string_view kind, bool modern, const Tag& label) {
+    auto uuid = Tag::int_array({static_cast<std::int32_t>(id.high >> 32), static_cast<std::int32_t>(id.high),
+                                static_cast<std::int32_t>(id.low >> 32), static_cast<std::int32_t>(id.low)});
+    const std::string type(kind);
+    auto tag = Tag::compound();
+    auto hover = Tag::compound();
+    auto name = label;
+    if (modern) {
+        hover.set("name", std::move(name));
+        hover.set("action", Tag::string("show_entity"));
+        hover.set("id", Tag::string("minecraft:" + type));
+        hover.set("uuid", std::move(uuid));
+        tag.set("insertion", Tag::string(id.text()));
+        tag.set("hover_event", std::move(hover));
+    } else {
+        auto contents = Tag::compound();
+        contents.set("name", std::move(name));
+        contents.set("id", std::move(uuid));
+        contents.set("type", Tag::string("minecraft:" + type));
+        hover.set("contents", std::move(contents));
+        hover.set("action", Tag::string("show_entity"));
+        tag.set("hoverEvent", std::move(hover));
+        tag.set("insertion", Tag::string(id.text()));
+    }
+    if (label.type() == TagType::string) tag.set("text", label);
+    else for (std::size_t i = 0; i < label.keys().size(); ++i)
+        tag.set(label.keys()[i], label.items()[i]);
+    return tag;
+}
+
+inline Tag entity_name(protocol::Uuid id, std::string_view kind, bool modern, std::string translation = {}) {
+    if (translation.empty()) translation = "entity.minecraft." + std::string(kind);
+    return entity_label(id, kind, modern, translated(std::move(translation)));
+}
+
 inline Tag numeric_arguments(std::string key, std::initializer_list<int> args, bool modern) {
     // 769 uses an int array, 772 a list of integer tags.
     auto result = Tag::compound();

@@ -3,6 +3,7 @@
 #include "../support/scenario.hpp"
 #include "../../src/server/item_argument.hpp"
 #include <circuit/server/anvil.hpp>
+#include <circuit/server/components.hpp>
 #include <limits>
 
 namespace {
@@ -30,7 +31,7 @@ WorldDump chest(std::vector<ItemStack> slots) {
 ItemStack parsed(int version, const std::string& text) {
     const auto& codec = *wire::ComponentCodec::for_protocol(version);
     const auto& tables = *wire::ContentTables::for_protocol(version);
-    const auto item = circuit::server::item_argument(text, tables, codec, {});
+    const auto item = circuit::server::item_argument(text, tables, codec, circuit::server::component_context(version));
     require(item && text.size() == item->consumed, text);
     return item->stack;
 }
@@ -161,6 +162,64 @@ CIRCUIT_TEST("Anvil rejects unsupported potion fields, invalid removals, scales 
         const auto foreign = chest({parsed(other, "splash_potion[potion_contents=water]")});
         const auto blocked = anvil::export_world(foreign, bundle, target, {.expected_entity_namespace = space});
         require(!blocked && blocked.error().contains("protocol") && !fixture::fs::exists(target), "no reinterpreted component id");
+    }
+}
+
+CIRCUIT_TEST("drinkable potion commands and nested saves preserve signed durations and visible levels") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto version = bundle.protocol;
+        const auto& codec = *wire::ComponentCodec::for_protocol(version);
+        const auto& tables = *wire::ContentTables::for_protocol(version);
+        const std::string start = "potion[potion_contents={custom_effects:[{id:speed";
+        const std::string end = "}]}]";
+        const auto zero = parsed(version, start + end);
+        require(zero == parsed(version, start + ",duration:0" + end), "omitted duration and zero share the slot bytes");
+        const auto mixed = parsed(version, start + ",duration:-2,amplifier:255,show_icon:0b" + end);
+        const auto hidden = parsed(version, start + ",duration:14,hidden_effect:{duration:333}" + end);
+        require(hidden == parsed(version, start + ",duration:14" + end), "validate hidden details before dropping them");
+        wire::Writer writer;
+        codec.write(writer, {}, hidden.components);
+        const auto expected = wire::Writer{}.varint(1).varint(0).varint(version == 769 ? 41 : 42)
+            .boolean(false).boolean(false).varint(1).varint(0).varint(0).varint(14)
+            .boolean(false).boolean(true).boolean(true).boolean(false).boolean(false).take();
+        require(writer.bytes() == expected, "the two official servers send no hidden level in the potion");
+        for (const auto& text : {start + ",hidden_effect:2" + end, start + ",hidden_effect:[]" + end,
+                                start + ",duration:\"0\"" + end, "splash_" + start + ",duration:-1" + end})
+            require(!circuit::server::item_argument(text, tables, codec, {}), text);
+        const std::string nested_drink =
+            R"(bundle[bundle_contents=[{id:potion,components:{potion_contents:{custom_effects:[{id:speed,duration:-1}]}}}]])";
+        require(!circuit::server::item_argument(nested_drink, tables, codec, {}),
+                "the child needs a populated item registry");
+        const auto nested = parsed(version, nested_drink);
+        const auto state = chest({zero, mixed, hidden, nested});
+        fixture::Directory dir;
+        const auto path = dir.root / "drinks";
+        const auto written = anvil::export_world(state, bundle, path, {.expected_entity_namespace = space});
+        require(written.has_value(), written ? "" : written.error());
+        const auto column = fixture::read(path);
+        const auto& rows = field(field(column, "block_entities").items().at(0), "Items").items();
+        const auto top = [&](std::size_t n) -> const Tag& {
+            return field(field(field(rows.at(n), "components"), "minecraft:potion_contents"), "custom_effects").items().at(0);
+        };
+        require(!top(0).find("duration") && field(top(0), "show_icon") == Tag::byte(1), "zero is the default duration");
+        require(field(top(1), "duration") == Tag::int_(-2) && field(top(1), "amplifier") == Tag::byte(-1) &&
+                field(top(1), "show_icon") == Tag::byte(0), "typed negative duration and unsigned amplifier");
+        require(!top(2).find("hidden_effect"), "command normalization precedes saving");
+        const auto back = anvil::import_world(path, bundle, {.entity_namespace = space});
+        require(back && block_entity_at(back->state, origin)->slots == block_entity_at(state, origin)->slots,
+                "lossless reload including the nested potion");
+        auto first = top(0);
+        first.set("hidden_effect", Tag::compound());
+        auto list = Tag::list(TagType::compound);
+        list.push(std::move(first));
+        auto tag = Tag::compound();
+        tag.set("custom_effects", std::move(list));
+        auto components = Tag::compound();
+        components.set("minecraft:potion_contents", std::move(tag));
+        fixture::write(path, minimal(bundle.data_version, column, components));
+        const auto refused = anvil::import_world(path, bundle, {.entity_namespace = space});
+        require(!refused && refused.error().contains("potion"), "an existing hidden field cannot be silently erased");
     }
 }
 

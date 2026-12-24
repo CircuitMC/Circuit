@@ -9,4 +9,8 @@ namespace circuit::server {
 // must preserve every numeric type, list element and array discriminator.
 std::optional<std::string> predicate_snbt(const protocol::nbt::Tag&, bool modern);
 
+// Function macros use compact SNBT for composite arguments. Logical
+// list elements can have different types on the newer protocol.
+std::optional<std::string> macro_snbt(const protocol::nbt::Tag&, bool modern);
+
 } // namespace circuit::server

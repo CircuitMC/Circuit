@@ -310,7 +310,8 @@ std::expected<std::optional<WorldDirectory::Manifest>, std::string> WorldDirecto
 
 std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& name, const std::string& sha, bool& unsupported,
                                                            detail::ColumnIndex& columns, std::set<std::string>& damaged,
-                                                           const TerrainLoader& terrain) const {
+                                                           const TerrainLoader& terrain,
+                                                           const StructureLoader& structures) const {
     columns.clear();
     const auto data = fs_.read_file(root_ / name);
     if (!data) return std::unexpected(data.error());
@@ -326,7 +327,7 @@ std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& n
     }
     const auto file = *parse_checkpoint(name);
     auto c = indexed ? detail::load_columns(fs_, root_, file.generation, *data, expected_namespace_ ? expected : detail::legacy_format,
-                                             columns, unsupported, damaged, terrain)
+                                             columns, unsupported, damaged, terrain, structures)
                      : detail::decode_header(*data, {}, true, &unsupported);
     if (c && c->state.entity_namespace != expected_namespace_) {
         unsupported = true;
@@ -358,7 +359,7 @@ Status WorldDirectory::Progress::consume(const contracts::TickInput& input, std:
             return std::unexpected("invalid admission in prefix log");
         // The application synthesizes the net spawn ticket at the end
         // of an ordinary tick. A recovered prefix has no such tail.
-        if (const auto* rule = std::get_if<contracts::SetGameRule>(&cmd.body);
+        if (const auto* rule = contracts::get_if<contracts::SetGameRule>(&cmd.body);
             prefix && rule && rule->name == "spawnChunkRadius")
             return std::unexpected("spawn ticket changes require a complete tick");
         admission = cmd.admission;
@@ -518,14 +519,14 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
     return {};
 }
 
-std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover(const TerrainLoader& terrain,
-                                                                                    std::uint64_t sync_interval) {
+std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover(
+    const TerrainLoader& terrain, std::uint64_t sync_interval, const StructureLoader& structures) {
     std::lock_guard lock(mutex_);
-    return recover_locked(terrain, sync_interval);
+    return recover_locked(terrain, sync_interval, structures);
 }
 
-std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_locked(const TerrainLoader& terrain,
-                                                                                           std::uint64_t sync_interval) {
+std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_locked(
+    const TerrainLoader& terrain, std::uint64_t sync_interval, const StructureLoader& structures) {
     const auto warning = finish_preparation();
     if (auto ok = acquire(); !ok) return std::unexpected(ok.error());
     // Until recovery succeeds, neither an old writer nor a checkpoint may
@@ -555,14 +556,14 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     // Never roll an explicitly upgraded world back to a legacy checkpoint.
     bool unsupported = false;
     detail::ColumnIndex columns;
-    auto base = load(m.checkpoint, m.checkpoint_sha, unsupported, columns, damaged, terrain);
+    auto base = load(m.checkpoint, m.checkpoint_sha, unsupported, columns, damaged, terrain, structures);
     if (unsupported) return std::unexpected(base.error());
     bool fallback = false;
     if (!base) {
         r.notes.push_back(std::format("current checkpoint unusable: {}", base.error()));
         damaged.insert(m.checkpoint);
         if (m.previous.empty()) return std::unexpected(std::format("no usable checkpoint: {}", base.error()));
-        base = load(m.previous, m.previous_sha, unsupported, columns, damaged, terrain);
+        base = load(m.previous, m.previous_sha, unsupported, columns, damaged, terrain, structures);
         if (!base) return std::unexpected(std::format("no usable checkpoint: {}", base.error()));
         r.notes.push_back(std::format("continuing from the previous checkpoint {}", m.previous));
         fallback = true;
@@ -1064,17 +1065,17 @@ Status WorldDirectory::encode_record(const contracts::TickInput& input, bool pre
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(cmd.dimension)))
             return std::unexpected("command in unknown dimension");
         if (!contracts::has_player_rules(rules_id_)) {
-            if (const auto* p = std::get_if<contracts::PlayerPresence>(&cmd.body); p && (p->held > 8 || !contracts::finite(p->position)))
+            if (const auto* p = contracts::get_if<contracts::PlayerPresence>(&cmd.body); p && (p->held > 8 || !contracts::finite(p->position)))
                 return std::unexpected("invalid legacy presence");
         }
     }
     if (!contracts::has_player_rules(rules_id_) && std::ranges::any_of(input.commands, [](const auto& cmd) {
-            if (const auto* c = std::get_if<contracts::ConsumeItem>(&cmd.body)) return c->with_components;
-            return std::holds_alternative<contracts::PlayerMove>(cmd.body) || std::holds_alternative<contracts::PlayerMode>(cmd.body) ||
-                   std::holds_alternative<contracts::PlayerHurt>(cmd.body) || std::holds_alternative<contracts::PlayerEffect>(cmd.body) ||
-                   std::holds_alternative<contracts::PlayerResume>(cmd.body) || std::holds_alternative<contracts::PlayerRespawn>(cmd.body) ||
-                   std::holds_alternative<contracts::PlayerAttack>(cmd.body) || std::holds_alternative<contracts::PlayerSneak>(cmd.body) ||
-                   std::holds_alternative<contracts::PlayerWake>(cmd.body);
+            if (const auto* c = contracts::get_if<contracts::ConsumeItem>(&cmd.body)) return c->with_components;
+            return contracts::holds_alternative<contracts::PlayerMove>(cmd.body) || contracts::holds_alternative<contracts::PlayerMode>(cmd.body) ||
+                   contracts::holds_alternative<contracts::PlayerHurt>(cmd.body) || contracts::holds_alternative<contracts::PlayerEffect>(cmd.body) ||
+                   contracts::holds_alternative<contracts::PlayerResume>(cmd.body) || contracts::holds_alternative<contracts::PlayerRespawn>(cmd.body) ||
+                   contracts::holds_alternative<contracts::PlayerAttack>(cmd.body) || contracts::holds_alternative<contracts::PlayerSneak>(cmd.body) ||
+                   contracts::holds_alternative<contracts::PlayerWake>(cmd.body);
         })) return std::unexpected("player command requires a player history");
     if (input.tick != last_tick_ + 1) return std::unexpected(std::format("tick {} does not follow {}", input.tick, last_tick_));
     const auto payload = contracts::encode_tick_input(input, framed ? next.remaining() : wal_limits);

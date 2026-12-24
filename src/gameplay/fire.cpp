@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "precipitation.hpp"
 #include "splash_contact.hpp"
+#include <circuit/gameplay/item_resistance.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -41,8 +43,9 @@
 // multiple of 20, out of lava, and they count down. Netherite and ancient
 // debris do neither. Arrows in fire or lava burn as long; a flying arrow's
 // fire counts down after that, a stuck one's does not count.
-// Not modeled: rain and humid biomes, other entities in fire and lava, lava
-// and lightning setting fire, flint and steel.
+// Rain reaches a fire at its own cell or one of four horizontal
+// neighbors. The extinction chance grows from 20% to 65% with age
+// (Minecraft Wiki, Fire). Permanent fire retains its supporting block.
 namespace circuit::gameplay::detail {
 namespace {
 struct Odds {
@@ -159,10 +162,17 @@ bool stays(RuleContext& ctx, BlockPos pos, BlockState s) {
 }
 
 // A neighbor burning: fire takes its place or it is gone; TNT is primed.
+bool near_rain(RuleContext& ctx, BlockPos pos) {
+    if (!ctx.sky().raining || ctx.dimension() != contracts::DimensionId::overworld) return false;
+    return climate::rain_at(ctx, pos) || std::ranges::any_of(contracts::horizontal_directions,
+        [&](Direction d) { return climate::rain_at(ctx, pos.relative(d)); });
+}
+
 void burn(RuleContext& ctx, BlockPos pos, int chance, int age) {
     const auto s = ctx.block(pos);
     if (ctx.random_int(chance) >= odds(s).burn) return;
-    if (ctx.random_int(age + 10) < 5) set_block(ctx, pos, fire_of_age(ctx, pos, std::min(age + ctx.random_int(5) / 4, 15)));
+    if (ctx.random_int(age + 10) < 5 && !climate::rain_at(ctx, pos))
+        set_block(ctx, pos, fire_of_age(ctx, pos, std::min(age + ctx.random_int(5) / 4, 15)));
     else set_block(ctx, pos, blocks::air());
     if (is_tnt(s)) prime_burned(ctx, pos);
 }
@@ -271,6 +281,11 @@ bool light_with(RuleContext& ctx, BlockPos pos, Direction face, bool charge, con
     sound(target);
     set_block(ctx, target, *fire);
     return true;
+}
+
+void crystal_fire(RuleContext& ctx, BlockPos pos) {
+    if (!in_world(ctx.world(), pos) || !ctx.block(pos).is_air()) return;
+    set_block(ctx, pos, fire_of_age(ctx, pos, 0));
 }
 
 // A dispenser's flint and steel (both official servers; dispenser_flint):
@@ -390,10 +405,18 @@ bool in_lava(RuleContext& ctx, const physics::Aabb& entity, double* depth) {
 }
 
 bool fire_resistant(const ItemStack& stack) {
-    const auto* info = items::info(stack.item);
-    if (!info) return false;
-    const auto n = info->name;
-    return n == "minecraft:ancient_debris" || (n.starts_with("minecraft:netherite_") && n != "minecraft:netherite_upgrade_smithing_template");
+    return items::native_resistance(stack.item) == "minecraft:is_fire";
+}
+
+bool item_resists(const RuleContext& ctx, const ItemStack& stack, std::string_view type) {
+    if (stack.empty() || type.empty()) return false;
+    if (ctx.bundle().rules->id == contracts::portal_rules) {
+        if (const auto* data = ctx.data(); data && data->item_resists) return data->item_resists(stack, type);
+    }
+    if (type == "minecraft:in_fire" || type == "minecraft:on_fire" || type == "minecraft:lava" || type == "minecraft:hot_floor")
+        return fire_resistant(stack);
+    return (type == "minecraft:explosion" || type == "minecraft:player_explosion" || type == "minecraft:bad_respawn_point") &&
+           items::native_resistance(stack.item) == "minecraft:is_explosion";
 }
 bool is_soul_fire(BlockState s) { return s.is(BlockType::other) && name_of(s) == "soul_fire"; }
 
@@ -432,6 +455,10 @@ void tick_fire(RuleContext& ctx, BlockPos pos, BlockState s) {
     const auto release = ctx.bundle().schema.content_release;
     const auto below = ctx.block(pos.relative(Direction::down));
     const int age = age_of(s);
+    if (!infiniburn(below) && near_rain(ctx, pos) && ctx.random_float() < .2f + .03f * age) {
+        set_block(ctx, pos, blocks::air());
+        return;
+    }
     if (const int older = std::min(15, age + ctx.random_int(3) / 2); older != age) set_block_quiet(ctx, pos, fire_of_age(ctx, pos, older));
     if (!infiniburn(below)) {
         if (!flammable_beside(ctx, pos)) {
@@ -456,7 +483,7 @@ void tick_fire(RuleContext& ctx, BlockPos pos, BlockState s) {
                 if (ignite <= 0) continue;
                 const int chance = (ignite + 40 + difficulty * 7) / (age + 30);
                 const int bound = dy > 1 ? 100 + (dy - 1) * 100 : 100;
-                if (chance > 0 && ctx.random_int(bound) <= chance)
+                if (chance > 0 && ctx.random_int(bound) <= chance && !near_rain(ctx, q))
                     set_block(ctx, q, fire_of_age(ctx, q, std::min(15, age + ctx.random_int(5) / 4)));
             }
 }

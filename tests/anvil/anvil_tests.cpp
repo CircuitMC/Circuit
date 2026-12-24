@@ -7,6 +7,8 @@
 #include "../support/scenarios.hpp"
 #include "../support/check.hpp"
 #include <circuit/gameplay/effects.hpp>
+#include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/spawner.hpp>
 #include <circuit/gameplay/rng.hpp>
 #include <circuit/protocol/framing.hpp>
 #include <circuit/protocol/nbt.hpp>
@@ -1548,12 +1550,32 @@ int main() {
                 require(skipped && skipped->state.overworld().entities.empty() && !skipped->report.unsupported.empty(),
                         "never substitute a public drop");
             }
+            const circuit::entity::Uuid source{0x8e28915920343a16ULL, 0x96b99fa637848b3bULL};
             set(uuid, "Thrower");
-            const auto no = anvil::import_world(input, selected, options);
-            require(!no && no.error().contains("Thrower"), "a thrower is not a pickup restriction");
-            const auto ignored = anvil::import_world(input, selected, relaxed);
-            require(ignored && !ignored->state.overworld().entities.at(0).item_owner() && !ignored->report.unsupported.empty(),
-                    "explicit substitution ignores thrower only");
+            auto thrown = anvil::import_world(input, selected, options);
+            require(thrown && thrown->report.unsupported.empty() && thrown->state.overworld().entities.size() == 1 &&
+                    !thrown->state.overworld().entities.front().item_owner() &&
+                    thrown->state.overworld().entities.front().item_thrower() == source, "source is not a pickup restriction");
+            require(!anvil::import_world(input, previous, options) && !anvil::import_world(input, selected),
+                    "throwers require v15 with persistent identities");
+            auto& actor = thrown->state.level(DimensionId::overworld).entities.front();
+            const circuit::contracts::PlayerKey recipient{0x100000002ULL, 0x300000004ULL};
+            require(actor.set_item_owner(recipient), "a separate pickup recipient");
+            const auto both = root / std::format("item-source-{}", version);
+            require(anvil::export_world(thrown->state, selected, both, output).has_value(), "write both UUIDs");
+            auto again = anvil::import_world(both, selected, options);
+            require(again && again->report.unsupported.empty() &&
+                    again->state.overworld().entities.at(0).item_thrower() == source &&
+                    again->state.overworld().entities.at(0).item_owner() == recipient,
+                    "persistent item UUIDs remain independent across a cold restore");
+            for (auto bad : {Tag::int_array({1, 2}), Tag::int_array({0, 0, 0, 0}), Tag::string("invalid")}) {
+                set(std::move(bad), "Thrower");
+                const auto no = anvil::import_world(input, selected, options);
+                require(!no && no.error().contains("Thrower"), "malformed thrower");
+                const auto skipped = anvil::import_world(input, selected, relaxed);
+                require(skipped && skipped->state.overworld().entities.empty() && !skipped->report.unsupported.empty(),
+                        "substitution skips an item with an invalid source");
+            }
         }
     });
 
@@ -2861,7 +2883,7 @@ int main() {
                                 block("minecraft:hopper", {{"enabled", "true"}, {"facing", "down"}}),
                                 block("minecraft:oak_sign", {{"rotation", "0"}, {"waterlogged", "false"}})});
         // `damage` -1: a custom name and lore instead of a damage component;
-        // -2: enchantments, which have no save mapping yet.
+        // -2: enchantments without a synchronized registry in this fixture.
         const auto item = [](std::int8_t slot, std::string id, std::int32_t count, std::optional<std::int32_t> damage = std::nullopt) {
             auto t = Tag::compound();
             t.set("Slot", Tag::byte(slot));
@@ -2896,9 +2918,15 @@ int main() {
         items.push(item(5, "examplemod:gizmo", 3));
         items.push(item(6, "minecraft:stone", 2, -1));
         items.push(item(7, "minecraft:iron_pickaxe", 1, 12)); // a damaged tool is supported
-        items.push(item(8, "minecraft:iron_pickaxe", 1, 251)); // beyond its durability (250) it is not
-        items.push(item(9, "minecraft:stone", 1, 1));          // nor is damage on an item without durability
-        items.push(item(10, "minecraft:diamond_sword", 1, -2)); // enchantments have no save mapping yet
+        items.push(item(8, "minecraft:iron_pickaxe", 1, 251)); // effective wear is capped at 250
+        items.push(item(9, "minecraft:stone", 1, 1)); // a raw value survives even without durability
+        items.push(item(10, "minecraft:diamond_sword", 1, -2));
+        items.push(item(13, "minecraft:iron_pickaxe", 1, -3));
+        auto mistyped = item(14, "minecraft:stone", 1);
+        auto wrong = Tag::compound();
+        wrong.set("minecraft:damage", Tag::string("1"));
+        mistyped.set("components", std::move(wrong));
+        items.push(std::move(mistyped));
         {
             // Components that name registry entries: a trim, banner patterns, a base color.
             auto armor = Tag::compound();
@@ -2992,8 +3020,15 @@ int main() {
         require(c0 && c0->slots[0] == ItemStack{items::redstone, 64} && c0->slots[5].empty(), "supported items kept");
         require(c0->slots[6].item == items::stone && c0->slots[6].count == 2 && c0->slots[6].components.added().size() == 2,
                 "a custom name and lore are kept");
-        require(c0->slots[7] == ItemStack{items::iron_pickaxe, 1, 12} && c0->slots[8].empty() && c0->slots[9].empty() && c0->slots[10].empty(),
-                "damage kept when valid");
+        require(c0->slots[7] == ItemStack{items::iron_pickaxe, 1, 12}, "ordinary tool wear");
+        const auto& worn = c0->slots[8];
+        const auto& stone = c0->slots[9];
+        require(worn.item == items::iron_pickaxe && worn.count == 1 && worn.damage == 250 &&
+                items::raw_damage(worn) == 251, "the effective tool wear is capped independently of the saved value");
+        require(stone.item == items::stone && stone.count == 1 && stone.damage == 0 &&
+                items::raw_damage(stone) == 1, "stone retains a damage component without effective wear");
+        require(c0->slots[10].empty() && c0->slots[13].empty() && c0->slots[14].empty(),
+                "substitution drops the unsupported enchantment and negative or mistyped damage");
         require(c0->slots[11].components.added().size() == 1 && c0->slots[12].components.added().size() == 2,
                 "trims, banner patterns and base colors are kept");
         // Damage, components, names and the sign's data export and come back.
@@ -3005,6 +3040,8 @@ int main() {
             require(again.has_value(), again ? "" : again.error());
             const auto* chest_again = block_entity_at(again->state, {1, 0, 0});
             require(chest_again->slots[7] == ItemStack{items::iron_pickaxe, 1, 12}, "damage round-trips");
+            require(chest_again->slots[8] == worn && chest_again->slots[9] == stone,
+                    "both raw damage components survive export and import");
             require(chest_again->slots[6] == c0->slots[6], "components round-trip");
             require(chest_again->slots[11] == c0->slots[11] && chest_again->slots[12] == c0->slots[12], "named entries round-trip");
             require(block_entity_at(again->state, {2, 0, 0})->components == block_entity_at(r->state, {2, 0, 0})->components,
@@ -3268,12 +3305,40 @@ int main() {
                 level.chunks.clear();
                 refuse(version);
             }
+            const anvil::ImportOptions expanded{.entity_namespace = ns, .read_mob_spawners = true};
+            auto together = expanded;
+            together.read_passive_spawners = true;
+            for (auto kind : circuit::gameplay::spawner_kinds) {
+                const std::string id(entity_kind_name(kind));
+                const auto source = create(profile(id.c_str()));
+                const auto inert = anvil::import_world(source, version, {.entity_namespace = ns}).value();
+                const auto& raw = inert.state.overworld().block_entities.front().second;
+                require(!raw.spawner && !raw.saved.bytes().empty(), "all profiles default to opaque");
+                if (!animal_species(kind))
+                    require(!anvil::import_world(source, version, active), "passive-only activation stays narrow");
+                require(!anvil::import_world(source, version, {.read_mob_spawners = true}) &&
+                        !anvil::import_world(source, legacy, expanded), "expanded mode needs world identity and v15");
+                const auto live = anvil::import_world(source, version, expanded).value();
+                PassiveSpawner expected{AnimalSpecies::cow, 31, 17, 200, 3, 5, 15, 2};
+                require(circuit::gameplay::set_spawner_target(expected, kind) &&
+                        live.state.overworld().block_entities.front().second.spawner == expected,
+                        "the chosen mob and all seven clock and range fields survive activation");
+                const auto copy = dir / std::format("mob-{}", static_cast<int>(kind));
+                anvil::export_world(live.state, version, copy, out).value();
+                const auto back = anvil::import_world(copy, version, together).value();
+                require(back.state.overworld().block_entities == live.state.overworld().block_entities,
+                        "combined flags preserve the wider configuration");
+                const auto opaque = anvil::import_world(copy, version, {.entity_namespace = ns}).value();
+                require(opaque.state.overworld().block_entities.front().second == raw, "canonical mob block entity");
+            }
             const auto reject = [&](Tag be, bool present = true, bool hosted = true) {
                 const auto source = create(std::move(be), present, hosted);
-                auto substitute = active;
-                substitute.unsupported = anvil::Unsupported::substitute;
-                require(!anvil::import_world(source, version, active) &&
-                        !anvil::import_world(source, version, substitute), "no lossy activation");
+                for (const auto& mode : {active, expanded, together}) {
+                    auto substitute = mode;
+                    substitute.unsupported = anvil::Unsupported::substitute;
+                    require(!anvil::import_world(source, version, mode) &&
+                            !anvil::import_world(source, version, substitute), "no lossy activation");
+                }
             };
             const auto cow = profile("minecraft:cow");
             auto wrong = [&](const char* key, Tag tag) {
@@ -3281,9 +3346,18 @@ int main() {
                 copy.set(key, std::move(tag));
                 reject(std::move(copy));
             };
+            auto hostile = profile("minecraft:zombie");
+            hostile.set("SpawnPotentials", *profile("minecraft:drowned").find("SpawnPotentials"));
+            reject(std::move(hostile));
+            hostile = profile("minecraft:creeper");
+            hostile.set("Delay", Tag::short_(-2));
+            reject(std::move(hostile));
+            hostile = profile("minecraft:cod");
+            hostile.set("CustomName", Tag::string("Cage"));
+            reject(std::move(hostile));
             reject(cow, false);
             reject(cow, true, false);
-            reject(profile("minecraft:horse"));
+            reject(profile("minecraft:warden"));
             wrong("SpawnPotentials", *profile("minecraft:sheep").find("SpawnPotentials"));
             wrong("SpawnPotentials", Tag::list(TagType::compound));
             wrong("Delay", Tag::int_(31));

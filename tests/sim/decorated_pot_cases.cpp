@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "dispenser_fixture.hpp"
+#include <circuit/gameplay/decorated_pot.hpp>
+
+namespace {
+using namespace circuit::test;
+constexpr BlockPos pot{8, 64, 8};
+constexpr PlayerKey user{13, 38};
+constexpr auto versions = {"java-1.21.4", "java-1.21.8"};
+
+struct Pots : dispenser::Rack {
+    explicit Pots(const char* version) : Rack(version, DimensionId::overworld) {
+        auto data = std::make_shared<GameData>();
+        data->pot_breakers = {items::iron_sword};
+        data->keeps_pot = {44};
+        data->enchantment_level = [](const ItemStack& stack, std::uint32_t id) -> long {
+            return id == 44 && !stack.components.empty();
+        };
+        options.data = std::move(data);
+        open(strict->dump());
+        const auto block = registry::find_block(bundle.schema.content_release, "decorated_pot").value();
+        step({place(pot, BlockState::registered(registry::block(block).default_state)),
+              place({6, 63, 8}, blocks::stone()), PlayerPresence{user, {6.5, 64, 8.5}}, PlayerMode{user, 0}});
+    }
+    PlayerUse use(std::uint8_t slot = hotbar_first) const {
+        return {user, slot, pot, Direction::north, Direction::east, Direction::east, false, true, 3, 3};
+    }
+    BlockEntity at(BlockPos p = pot) const { return strict->block_entity(level, p).value().value(); }
+    std::vector<ItemStack> drops() const {
+        std::vector<ItemStack> stacks;
+        for (auto& e : of_kind(strict->events(), TraceKind::entity_spawned))
+            if (const auto birth = strict->appearance(level, {e.a}); birth && birth->kind == EntityKind::item)
+                stacks.push_back(birth->item().stack);
+        return stacks;
+    }
+};
+
+CIRCUIT_TEST("a brush keeps the first face, enforces ten turns and releases exactly one treasure") {
+    for (auto version : versions) for (bool sand : {false, true}) {
+        Pots m(version);
+        const auto material = [&](const char* name) {
+            const auto type = registry::find_block(m.bundle.schema.content_release, name).value();
+            return BlockState::registered(registry::block(type).default_state);
+        };
+        const auto state = material(sand ? "suspicious_sand" : "suspicious_gravel");
+        SetBlock set{pot, state.raw(), {}, true};
+        set.treasure = Brushable{Excavation{{items::diamond, 4}}};
+        m.step({place(pot.relative(Direction::down), blocks::stone()), set,
+                SetPlayerSlot{user, hotbar_first, {items::brush, 1}}});
+        auto stroke = m.use();
+        stroke.brush_only = true;
+        for (int i = 1; i <= 10; ++i) {
+            stroke.face = i == 1 ? Direction::north : Direction::south;
+            m.step({stroke});
+            require(of_kind(m.strict->events(), TraceKind::brush_stroke).size() == 1, "accepted stroke");
+            if (i == 10) break;
+            const auto record = m.at().treasure;
+            require(record && record->strokes == i && record->face == Direction::north &&
+                    record->dust() == (i < 3 ? 1 : i < 6 ? 2 : 3), "stages and first face");
+            if (i == 6) m.open(m.strict->dump());
+            for (int j = 1; j < 9; ++j) m.step();
+            m.step({stroke});
+            require(m.at().treasure->strokes == i && !m.strict->player(user)->slots[hotbar_first].damage,
+                    "early stroke cannot advance or wear");
+        }
+        require(m.strict->block(m.level, pot) == material(sand ? "sand" : "gravel") &&
+                !m.strict->block_entity(m.level, pot).value() && m.strict->player(user)->slots[hotbar_first].damage == 1,
+                "ordinary block, no tile and one durability");
+        require(m.drops() == std::vector<ItemStack>{{items::diamond, 4}}, "exact stack");
+        const auto birth = of_kind(m.strict->events(), TraceKind::entity_spawned).front();
+        const auto drop = m.strict->appearance(m.level, {birth.a});
+        require(drop && drop->position == Vec3{8.5, 64.625, 7.5} && drop->velocity == Vec3{} &&
+                !drop->item().pickup_delay, "stationary, immediately available on the initial side");
+    }
+}
+
+CIRCUIT_TEST("interrupted brushing decays by two and an unsupported brushable block shatters") {
+    for (auto version : versions) {
+        Pots m(version);
+        const auto type = registry::find_block(m.bundle.schema.content_release, "suspicious_gravel").value();
+        const auto gravel = BlockState::registered(registry::block(type).default_state);
+        SetBlock set{pot, gravel.raw(), {}, true};
+        set.treasure = Brushable{Excavation{{items::diamond, 1}}};
+        const auto floor = pot.relative(Direction::down);
+        m.step({place(floor.relative(Direction::down), blocks::stone()), place(floor, blocks::stone()),
+                set, SetPlayerSlot{user, offhand_slot, {items::brush, 1}}});
+        m.step();
+        m.step();
+        auto stroke = m.use(offhand_slot);
+        stroke.brush_only = true;
+        for (int i = 0; i < 4; ++i) {
+            if (i) for (int t = 0; t < 9; ++t) m.step();
+            m.step({stroke});
+        }
+        // The last stroke is a command: its forty ticks count from the preceding clock.
+        for (int t = 0; t < 38; ++t) m.step();
+        require(m.at().treasure->strokes == 4, "grace period");
+        m.step();
+        require(m.at().treasure->strokes == 2, "first decay");
+        for (int t = 0; t < 4; ++t) m.step();
+        require(m.at().treasure == set.treasure && m.strict->block(m.level, pot) == gravel, "retained treasure");
+        // The two turns count from the clock that the command reads.
+        m.step({place(floor, blocks::air())});
+        m.step();
+        const auto events = of_kind(m.strict->events(), TraceKind::entity_spawned);
+        require(events.size() == 1, "gravity after two turns");
+        const auto actor = m.strict->appearance(m.level, {events.front().a});
+        require(actor && actor->kind == EntityKind::falling_block && actor->falling().cancel_drop, "fragile carrier");
+        m.open(m.strict->dump());
+        int broken{};
+        for (int t = 0; t < 16; ++t) {
+            m.step();
+            require(m.drops().empty(), "no block item or treasure");
+            if (!of_kind(m.strict->events(), TraceKind::brush_shatter).empty()) ++broken;
+        }
+        require(broken == 1 && m.strict->block(m.level, floor) == blocks::air(), "one shatter, no landing");
+    }
+}
+
+CIRCUIT_TEST("decorated pot clicks keep separate quantities and coalesce only identical wobbles") {
+    for (auto version : versions) {
+        Pots m(version);
+        const auto named_egg = named(items::egg, 2, "test", 0, m.bundle.protocol);
+        m.step({SetPlayerSlot{user, hotbar_first, named_egg}, m.use(), m.use(), m.use(),
+                SetPlayerSlot{user, hotbar_first, {items::egg, 1}}, m.use()});
+        const auto uses = of_kind(m.strict->events(), TraceKind::decorated_pot_use);
+        const auto moves = of_kind(m.strict->events(), TraceKind::decorated_pot_wobble);
+        require(uses.size() == 4 && uses[0].a == 1 && uses[0].b == 1 && uses[0].c == 16 &&
+                uses[1].a == 1 && uses[1].b == 2 && uses[1].c == 16 && uses[2].a == 2 && uses[3].a == 2,
+                "one cue per action, including empty hands and a mismatched name");
+        require(moves.size() == 2 && moves[0].a == 0 && moves[1].a == 1, "one positive and one negative motion");
+        require(m.at().slots[0] == named_egg && m.strict->player(user)->slots[hotbar_first].count == 1,
+                "a failed click keeps its item");
+        m.open(m.strict->dump());
+        m.step({SetPlayerSlot{user, offhand_slot, named_egg}, m.use(offhand_slot)});
+        auto three = named_egg;
+        three.count = 3;
+        require(m.at().slots[0] == three && m.strict->player(user)->slots[offhand_slot].count == 1,
+                "the resumed slot accepts the same patch from the other hand");
+        auto creative = m.use(offhand_slot);
+        creative.survival = false;
+        m.step({PlayerMode{user, 1}, creative});
+        require(m.at().slots[0].count == 4 && m.strict->player(user)->slots[offhand_slot].count == 1,
+                "creative insertion only increments the pot");
+    }
+}
+
+CIRCUIT_TEST("decorated pots reject a full slot, wrong hand and stale restricted targets without placing") {
+    for (auto version : versions) {
+        Pots m(version);
+        auto off = m.use(offhand_slot);
+        off.decorated_pot_only = true;
+        m.step({insert(pot, 0, items::stone, 64), SetPlayerSlot{user, offhand_slot, {items::stone, 2}}, off});
+        require(m.at().slots[0].count == 64 && m.strict->player(user)->slots[offhand_slot].count == 2 &&
+                of_kind(m.strict->events(), TraceKind::decorated_pot_use).empty(), "silent offhand refusal");
+        auto click = m.use();
+        click.decorated_pot_only = true;
+        m.step({SetPlayerSlot{user, hotbar_first, {items::stone, 1}}, click});
+        const auto denied = of_kind(m.strict->events(), TraceKind::decorated_pot_use);
+        require(denied.size() == 1 && denied[0].a == 2 && !denied[0].b && !denied[0].c, "full pot refuses");
+        m.step({place(pot, blocks::stone()), click});
+        require(of_kind(m.strict->events(), TraceKind::command_rejected).size() == 1 &&
+                of_kind(m.strict->events(), TraceKind::decorated_pot_use).empty() &&
+                m.strict->block(m.level, pot.relative(Direction::north)) == blocks::air() &&
+                m.strict->player(user)->slots[hotbar_first].count == 1, "restricted click cannot become placement");
+    }
+}
+
+CIRCUIT_TEST("decorated pot automation handles partial stacks and measures fullness through stone") {
+    constexpr auto output = pot.relative(Direction::east, 2);
+    constexpr auto above = pot.relative(Direction::up);
+    constexpr auto below = pot.relative(Direction::down);
+    for (auto version : versions) {
+        Pots m(version);
+        m.step({place(pot.relative(Direction::east), blocks::stone()),
+                place(output.relative(Direction::down), blocks::stone()),
+                place(output, blocks::comparator(Direction::east)), insert(pot, 0, items::stone, 32)});
+        for (int i = 0; i < 4; ++i) m.step();
+        require(m.at(output).signal == 8, "one half-full slot");
+        m.step({place(above, blocks::hopper()), insert(above, 0, items::egg, 2), insert(above, 1, items::stone, 2)});
+        require(m.at().slots[0].count == 33 && m.at(above).slots[0].count == 2 &&
+                m.at(above).slots[1].count == 1, "feed a matching item");
+        m.step({place(below, blocks::hopper())});
+        require(m.at().slots[0].count == 32 && m.at(below).slots[0] == ItemStack{items::stone, 1},
+                "extract one item from the bottom");
+        require(of_kind(m.strict->events(), TraceKind::decorated_pot_use).empty() &&
+                of_kind(m.strict->events(), TraceKind::decorated_pot_wobble).empty(), "automation is silent");
+        for (auto id : {items::stone, items::egg}) {
+            Pots n(version);
+            n.step({insert(pot, 0, items::stone, 1), place(above, blocks::dispenser(Direction::down, true)),
+                    insert(above, 0, id, 1)});
+            n.step({place(above.relative(Direction::up), blocks::redstone_block())});
+            for (int i = 0; i < 3; ++i) n.step();
+            require(n.at().slots[0].count == (id == items::stone ? 2 : 1) &&
+                    n.at(above).slots[0].empty() == (id == items::stone) && n.drops().empty(),
+                    "the dropper retains an incompatible stack");
+        }
+    }
+}
+
+CIRCUIT_TEST("decorated pot survival break releases the slot before any ceramic drops") {
+    for (auto version : versions) for (int mode = 0; mode < 4; ++mode) {
+        Pots m(version);
+        const auto tool = mode == 1 ? ItemStack{items::iron_sword, 1} :
+                          mode == 2 ? named(items::iron_sword, 1, "keep", 0, m.bundle.protocol) : ItemStack{};
+        m.step({insert(pot, 0, items::apple, 3), SetPlayerSlot{user, hotbar_first, tool},
+                PlayerMode{user, static_cast<std::uint8_t>(mode == 3)}, PlayerBreak{user, pot, mode != 3}});
+        const auto items_out = m.drops();
+        require(m.strict->block(m.level, pot) == blocks::air() && !items_out.empty() &&
+                items_out.front() == ItemStack{items::apple, 3}, "the contents spill first");
+        if (mode == 1) require(items_out.size() == 5 && std::ranges::all_of(items_out.begin() + 1, items_out.end(),
+                [](const auto& s) { return s == ItemStack{items::brick, 1}; }), "four separate bricks");
+        else if (mode == 3) require(items_out.size() == 1, "creative gives no extra item");
+        else require(items_out.size() == 2 && items_out.back() == ItemStack{items::decorated_pot, 1},
+                     "intact pot by hand or with a preserving enchantment");
+    }
+    for (auto version : versions) {
+        Pots m(version);
+        m.step({PlayerMode{user, 1}, PlayerBreak{user, pot, false}});
+        require(m.strict->block(m.level, pot) == blocks::air() && m.drops().empty(),
+                "creative can break an empty pot without reserving an entity id");
+    }
+}
+
+CIRCUIT_TEST("decorated pots shatter for snowballs and eggs but keep experience bottles and pearls out") {
+    for (auto version : versions) for (auto item : {items::snowball, items::egg, items::experience_bottle, items::ender_pearl}) {
+        Pots m(version);
+        const auto name = item == items::snowball ? "snowball" : item == items::egg ? "egg" :
+                          item == items::experience_bottle ? "experience_bottle" : "ender_pearl";
+        SummonEntity shot{std::string("minecraft:") + name, {8.5, 64.5, 10.0}, {0., 0., -2.}};
+        shot.projectile.emplace().item = {item, 1};
+        m.step({insert(pot, 0, items::apple, 2), shot});
+        require(of_kind(m.strict->events(), TraceKind::command_rejected).empty(), "valid shot");
+        const bool shatter = item == items::snowball || item == items::egg;
+        auto out = m.drops();
+        if (is_decorated_pot(m.strict->block(m.level, pot).value())) {
+            m.step();
+            out = m.drops();
+        }
+        require(is_decorated_pot(m.strict->block(m.level, pot).value()) != shatter, "impact selects the projectile class");
+        if (shatter) {
+            const auto events = of_kind(m.strict->events(), TraceKind::level_event);
+            require(std::ranges::any_of(events, [](const auto& e) { return e.pos == pot && e.a == 2001; }) &&
+                    out.size() == 5 && out.back() == ItemStack{items::apple, 2}, "projectile spills the contents last");
+        } else require(m.at().slots[0] == ItemStack{items::apple, 2}, "the slot stays intact");
+    }
+}
+} // namespace

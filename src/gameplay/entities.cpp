@@ -1,13 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "ender_eye.hpp"
+#include "shell.hpp"
+#include "boat.hpp"
+#include "body_candidates.hpp"
 #include "internal.hpp"
+#include "gateway.hpp"
+#include "fishing.hpp"
+#include "ominous_item.hpp"
+#include "fangs.hpp"
+#include "wall_mount.hpp"
+#include "precipitation.hpp"
+#include "zombie.hpp"
 #include "cauldron_contact.hpp"
 #include <circuit/contracts/cauldron_contact.hpp>
 #include "animal_internal.hpp"
 #include "endermite.hpp"
+#include "area_cloud.hpp"
+#include "fireball.hpp"
+#include "creeper.hpp"
+#include <circuit/gameplay/ground_mob.hpp>
+#include "fish_turn.hpp"
 #include "item_travel.hpp"
 #include <limits>
 #include <stdexcept>
 #include <tuple>
+#include <circuit/gameplay/fish.hpp>
+#include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/survival.hpp>
@@ -49,12 +67,19 @@ constexpr double item_size = 0.25;
 constexpr registry::Box full_cube{0.0, 0.0, 0.0, 1.0, 1.0, 1.0};
 
 // A moving block collides where it stands in its move.
-physics::ShapeAt shapes(RuleContext& ctx) {
+physics::ShapeAt shapes(RuleContext& ctx, std::optional<double> strider_feet = {}) {
     auto moving = std::make_shared<std::deque<std::vector<registry::Box>>>();
-    return [&ctx, moving](contracts::BlockPos p) -> std::span<const registry::Box> {
+    return [&ctx, moving, strider_feet](contracts::BlockPos p) -> std::span<const registry::Box> {
         if (!ctx.world().contains_y(p.y)) return {};
         const auto s = ctx.block(p);
         if (s.is_unloaded()) return {&full_cube, 1};
+        // Only an exposed lava source can catch a strider descending
+        // from above. Bodies submerged below the lip rise through it.
+        if (strider_feet && *strider_feet >= p.y + .5 - 1.e-7 && is_lava_source(s) &&
+            !is_lava(ctx.block(p.relative(Direction::up)))) {
+            static constexpr registry::Box surface{0., 0., 0., 1., .5, 1.};
+            return {&surface, 1};
+        }
         if (s.is(BlockType::moving_piston)) {
             moving->push_back(detail::moving_block_boxes(ctx, p));
             return moving->back();
@@ -244,9 +269,20 @@ bool move_entity(RuleContext& ctx, Vec3& position, Vec3& velocity, double width,
     return move_entity(ctx, position, velocity, velocity, width, height, self, moved);
 }
 
+static bool move_body(RuleContext&, Vec3&, Vec3&, Vec3, double, double, const Entity*, Vec3*, float,
+                      std::optional<BlockPos> support = {});
+
+void slope_step(RuleContext& ctx, const Entity& cart, BlockPos support, Vec3& p, Vec3 movement, Vec3& done) {
+    Vec3 v = movement;
+    move_body(ctx, p, v, movement, double(.98f), double(.7f), &cart, &done, 0.f, support);
+}
+
 bool move_entity(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement, double width, double height, const Entity* self,
                  Vec3* moved) {
-    const bool landed = move_entity_by(ctx, position, velocity, movement, width, height, self, moved);
+    const auto* profile = self && ctx.bundle().rules->id == contracts::portal_rules ?
+        ground_mob_profile(self->kind) : nullptr;
+    const auto reach = profile && self->hostile_mob().health ? profile->step_height : 0.f;
+    const bool landed = move_body(ctx,position,velocity,movement,width,height,self,moved,reach);
     // Honey and soul sand slow what moves in or on them: the block at its
     // feet, or the one half a block below (items and primed TNT observed).
     const auto at = [&](double dy) {
@@ -256,6 +292,7 @@ bool move_entity(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement
     const auto here = at(0.0);
     float f = here.is(BlockType::water) ? 1.0f : speed_factor(here);
     if (f == 1.0f && !here.is(BlockType::water)) f = speed_factor(at(-0.500001));
+    if (self && self->footsteps.traction) f = 1.f;
     velocity = {velocity.x * static_cast<double>(f), velocity.y, velocity.z * static_cast<double>(f)};
     return landed;
 }
@@ -317,25 +354,64 @@ bool vehicle_collides(const Entity& mover, const Entity& other) noexcept {
 
 bool move_entity_by(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement, double width, double height, const Entity* self,
                     Vec3* moved) {
-    const auto box = physics::box_at(position, width, height);
+    // External displacement (notably a piston stroke) cannot initiate a climb.
+    return move_body(ctx,position,velocity,movement,width,height,self,moved,0.f);
+}
+
+static bool move_body(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement, double width, double height,
+                      const Entity* self, Vec3* moved, float reach, std::optional<BlockPos> support) {
+    const auto box = physics::box_at(position,width,height);
     Vec3 done = movement;
+    bool stepped = false;
     if (movement.x != 0.0 || movement.y != 0.0 || movement.z != 0.0) {
-        const auto area = box.expand_towards(movement.x, movement.y, movement.z);
-        auto boxes = physics::flatten(physics::colliders(area, shapes(ctx)));
-        // The boxes of the entities it cannot pass come first, as on both official servers.
-        if (self) {
-            std::vector<physics::Aabb> entities;
-            for (const auto id : entities_intersecting(ctx, area.inflate(1.0e-7, 1.0e-7, 1.0e-7)))
-                if (const auto* other = ctx.peek_entity(id); other && vehicle_collides(*self, *other)) entities.push_back(entity_box(*other));
-            boxes.insert(boxes.begin(), entities.begin(), entities.end());
+        const auto lip = self && self->kind == EntityKind::strider ? std::optional{box.min_y} : std::nullopt;
+        const auto obstacles = [&](physics::Aabb area) {
+            auto solids = physics::colliders(area, shapes(ctx, lip));
+            // On an incline the raised rail rests on this block. The
+            // cart's extremity can overlap it while its centre climbs.
+            if (support) std::erase_if(solids, [&](const auto& cell) { return cell.pos == *support; });
+            auto result = physics::flatten(solids);
+            if (self) {
+                std::vector<physics::Aabb> entities;
+                for (const auto id : entities_intersecting(ctx,area.inflate(1.e-7,1.e-7,1.e-7)))
+                    if (const auto* other = ctx.peek_entity(id); other && vehicle_collides(*self,*other))
+                        entities.push_back(entity_box(*other));
+                result.insert(result.begin(),entities.begin(),entities.end());
+            }
+            return result;
+        };
+        done = physics::collide_with(movement,box,obstacles(box.expand_towards(movement.x,movement.y,movement.z)));
+        const bool landed = done.y != movement.y && movement.y < 0.;
+        if (self && reach > 0 && (self->on_ground || landed) &&
+            (done.x != movement.x || done.z != movement.z)) {
+            const auto base = landed ? box.move(0,done.y,0) : box;
+            auto area = base.expand_towards(movement.x,reach,movement.z);
+            if (!landed) area = area.expand_towards(0,-1.e-5,0);
+            const auto boxes = obstacles(area);
+            std::vector<float> heights;
+            for (const auto& obstacle : boxes)
+                for (const auto y : {obstacle.min_y,obstacle.max_y}) {
+                    const auto rise = static_cast<float>(y-base.min_y);
+                    if (rise > 0 && rise <= reach && rise != static_cast<float>(done.y)) heights.push_back(rise);
+                }
+            std::ranges::sort(heights);
+            heights.erase(std::unique(heights.begin(),heights.end()),heights.end());
+            const auto horizontal = [](Vec3 v){return v.x*v.x+v.z*v.z;};
+            for (const auto rise : heights) {
+                auto candidate = physics::collide_with({movement.x,rise,movement.z},base,boxes);
+                if (horizontal(candidate) <= horizontal(done)) continue;
+                if (landed) candidate.y += done.y;
+                done = candidate;
+                stepped = true;
+                break;
+            }
         }
-        done = physics::collide_with(movement, box, boxes);
     }
     const double made = done.x * done.x + done.y * done.y + done.z * done.z;
     const double wanted = movement.x * movement.x + movement.y * movement.y + movement.z * movement.z;
     if (made > 1.0e-7 || wanted - made < 1.0e-7) position = {position.x + done.x, position.y + done.y, position.z + done.z};
     if (moved) *moved = done;
-    const bool landed = done.y != movement.y && movement.y < 0.0;
+    const bool landed = stepped || (done.y != movement.y && movement.y < 0.0);
     // A horizontal component stops only when the collision shortened it by
     // 1e-5 or more (both official servers keep primed TNT's last 5e-8 of
     // speed while a shorter move is dropped).
@@ -435,7 +511,9 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     const auto ticks = e.tick_count;
     // Burning first: 1 when its fire ticks are a multiple of 20, out of lava;
     // on 1.21.4 lava then hurts it, but in its first tick (entities_in_lava).
-    const bool resistant = detail::fire_resistant(e.item().stack);
+    // In both releases an item resistant to direct fire never ignites.
+    // Narrower lava or burning tags prevent only their own damage.
+    const bool resistant = detail::item_resists(ctx, e.item().stack, "minecraft:in_fire");
     double lava_depth = 0.0;
     const bool lava = detail::in_lava(ctx, detail::entity_box(e), &lava_depth);
     const bool summoned = e.item().command_summon;
@@ -445,14 +523,16 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     if (wet && (!summoned || legacy_summon)) e.item().fire = 0;
     int burnt = 0;
     if (e.item().fire > 0) {
-        if (resistant) e.item().fire = std::max(0, e.item().fire - 4);
-        else {
-            if (e.item().fire % 20 == 0 && !lava) ++burnt;
+        if (resistant) {
+            const bool clear = ctx.bundle().protocol == 772 && ctx.bundle().rules->id == contracts::portal_rules;
+            e.item().fire = clear ? 0 : std::max(0, e.item().fire - 4);
+        } else {
+            if (e.item().fire % 20 == 0 && !lava && !detail::item_resists(ctx, e.item().stack, "minecraft:on_fire")) ++burnt;
             --e.item().fire;
         }
     }
     if (ctx.bundle().rules->lava == contracts::LavaContact::tick_start && ticks > 1 && lava && !resistant) {
-        burnt += 4;
+        if (!detail::item_resists(ctx, e.item().stack, "minecraft:lava")) burnt += 4;
         e.item().fire = std::max(e.item().fire, 300);
     }
     if (wet && summoned && !legacy_summon) e.item().fire = 0;
@@ -526,7 +606,7 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
                 self->item().fire = std::max(self->item().fire, 160);
             }
             if (!resistant && ctx.bundle().rules->lava == contracts::LavaContact::after_move && detail::in_lava(ctx, box)) {
-                damage += 4;
+                if (!detail::item_resists(ctx, self->item().stack, "minecraft:lava")) damage += 4;
                 self->item().fire = std::max(self->item().fire, 300);
             }
             // Contact is a movement effect, including an unobstructed
@@ -538,8 +618,10 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
                 const auto vessel = detail::cauldron_contact(ctx, box, self->item().fire > 0, true, start);
                 if (vessel.extinguished) self->item().fire = ctx.bundle().protocol == 769 ? -1 : 0;
                 if (vessel.in_lava) {
-                    boiled = self->item().health > damage;
-                    damage += 4;
+                    if (!detail::item_resists(ctx, self->item().stack, "minecraft:lava")) {
+                        boiled = self->item().health > damage;
+                        damage += 4;
+                    }
                     self->item().fire = std::max(self->item().fire, 300);
                 }
             }
@@ -557,6 +639,10 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
                 return;
             }
         }
+        // A stationary grounded item checks rain only on its movement phase.
+        if (auto* drop = ctx.entity(id); drop && drop->item().fire > 0 &&
+            detail::climate::rain_at(ctx, contracts::block_of(p)))
+            drop->item().fire = ctx.bundle().protocol == 769 ? -1 : 0;
         if (enter_hoppers(ctx, id)) return;
     }
     const bool changed_block = contracts::block_of(start) != contracts::block_of(p);
@@ -768,11 +854,35 @@ void award_experience(RuleContext& ctx, Vec3 at, std::int32_t amount, Vec3 outwa
 }
 
 physics::Aabb entity_box(const Entity& e) {
+    if (e.exhibition()) {
+        const auto& d = e.exhibit().object;
+        if (e.kind == EntityKind::interaction) return physics::box_at(e.position,d.width,d.height);
+        return physics::box_at(e.position,0.,0.);
+    }
+    if (e.hanging()) return walls::bounds(e);
+    if (e.kind == EntityKind::shulker) return shell::bounds(e);
+    if (e.slime_family() || e.kind == EntityKind::warden || equipped_kind(e.kind)) {
+        const auto profile = ground_body(e);
+        return physics::box_at(e.position, profile.width, profile.height);
+    }
+    if (e.kind == EntityKind::area_effect_cloud)
+        return physics::box_at(e.position, e.area_cloud().radius * 2.f, .5f);
+    if (e.fish_family()) {
+        const auto size = fish::dimensions(e.kind, e.fish());
+        return physics::box_at(e.position, size.width, size.height);
+    }
     if (const auto species = animal_species(e.kind)) {
         const auto size = *animal::dimensions(*species, e.animal().timers.age);
         return physics::box_at(e.position, size.width, size.height);
     }
     const auto& d = *entity_descriptor(e.kind);
+    if (e.wind_charge()) {
+        auto bottom = e.position;
+        bottom.y -= .15;
+        return physics::box_at(bottom, d.width, d.height);
+    }
+    if ((e.zombie_family() && e.zombie().baby) || (e.kind == EntityKind::villager && e.resident().age < 0))
+        return physics::box_at(e.position, d.width * .5, d.height * .5);
     return physics::box_at(e.position, d.width, d.height);
 }
 
@@ -793,13 +903,13 @@ std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<En
 }
 
 std::vector<EntityId> entities_intersecting(RuleContext& ctx, const physics::Aabb& area) {
-    // An entity's box reaches less than a block beyond the cell of its
-    // position sideways. Adult cows and sheep can reach two cells above it.
+    // Retain the original fixed-body cell bounds here. body_candidates
+    // handles the additional reach of slimes before the box check.
     const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
     const BlockPos low{cell(area.min_x) - 1, cell(area.min_y) - 2, cell(area.min_z) - 1};
     const BlockPos high{cell(area.max_x) + 1, cell(area.max_y), cell(area.max_z) + 1};
     std::vector<EntityId> out;
-    for (const auto id : ctx.entities_in_cells(low, high))
+    for (const auto id : body_candidates(ctx, low, high))
         if (const auto* e = ctx.peek_entity(id); e && entity_box(*e).intersects(area)) out.push_back(id);
     return out;
 }
@@ -922,9 +1032,34 @@ const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
     // Schema 6 distinguishes a return from the End (65).
     // Schema 7 carries a Nether entry point and accepts cooldowns there (73).
     // Schema 8 carries the optional pickup recipient (96).
+    constexpr auto ground = [](EntityKind kind, bool (*same)(const Entity&, const Entity&)) {
+        const auto& mob = *ground_mob_profile(kind);
+        return EntityDescriptor{kind, mob.type, 1, mob.width, mob.height, detail::run_hostile_mob, same};
+    };
+    constexpr auto same_ground = +[](const Entity& a, const Entity& b) {
+        return a.mob() == b.mob() && a.animal_display() == b.animal_display() &&
+               a.animal_effects() == b.animal_effects() && a.animal_attacker() == b.animal_attacker();
+    };
+    constexpr auto same_spider = +[](const Entity& a, const Entity& b) {
+        return a.spider() == b.spider() && a.animal_display() == b.animal_display() &&
+               a.animal_effects() == b.animal_effects() && a.animal_attacker() == b.animal_attacker();
+    };
+    constexpr auto same_fish = +[](const Entity& a, const Entity& b) {
+        return a.fish() == b.fish() && a.animal_display() == b.animal_display() &&
+               a.animal_effects() == b.animal_effects() && a.animal_attacker() == b.animal_attacker();
+    };
+    constexpr auto same_wall = +[](const Entity& a, const Entity& b) { return a.wall() == b.wall(); };
+    constexpr auto still = +[](RuleContext&,EntityId,Entity& actor) {
+        // Motion is part of the native record even though these actors
+        // do not advance their position by that vector.
+        if (actor.tick_count != UINT32_MAX) ++actor.tick_count;
+    };
+    constexpr auto equal_display = +[](const Entity& a,const Entity& b) { return a.exhibit() == b.exhibit(); };
     static constexpr EntityDescriptor descriptors[] = {
         {EntityKind::item, "minecraft:item", 8, item_size, item_size, run_item,
-         [](const Entity& a, const Entity& b) { return a.item() == b.item() && a.item_owner() == b.item_owner(); }},
+         [](const Entity& a, const Entity& b) {
+             return a.item() == b.item() && a.item_owner() == b.item_owner() && a.item_thrower() == b.item_thrower();
+         }},
         {EntityKind::falling_block, "minecraft:falling_block", 1, 0.98f, 0.98f, detail::run_falling_block,
          [](const Entity& a, const Entity& b) { return a.falling() == b.falling(); }},
         {EntityKind::primed_tnt, "minecraft:tnt", 1, 0.98f, 0.98f, detail::run_primed_tnt,
@@ -959,10 +1094,173 @@ const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
         {EntityKind::splash, "minecraft:splash_potion", 1, item_size, item_size,
          detail::run_throwable,
          [](const Entity& a, const Entity& b) { return a.splash() == b.splash(); }},
+        {EntityKind::zombie, "minecraft:zombie", 1, .6f, 1.95f,
+         detail::run_undead,
+         [](const Entity& a, const Entity& b) { return a.zombie() == b.zombie() && a.animal_effects() == b.animal_effects(); }},
+        {EntityKind::firework_rocket, "minecraft:firework_rocket", 1, item_size, item_size,
+         detail::run_firework,
+         [](const Entity& a, const Entity& b) { return a.rocket() == b.rocket(); }},
+        {EntityKind::drowned, "minecraft:drowned", 1, .6f, 1.95f,
+         detail::run_undead,
+         [](const Entity& a, const Entity& b) { return a.drowned() == b.drowned() && a.animal_effects() == b.animal_effects(); }},
+        {EntityKind::trident, "minecraft:trident", 1, .5f, .5f,
+         detail::run_trident,
+         [](const Entity& a, const Entity& b) { return a.trident() == b.trident(); }},
+        {EntityKind::skeleton, "minecraft:skeleton", 1, .6f, 1.99f,
+         detail::run_undead,
+         [](const Entity& a, const Entity& b) { return a.skeleton() == b.skeleton() && a.animal_effects() == b.animal_effects(); }},
+        {EntityKind::stray, "minecraft:stray", 1, .6f, 1.99f,
+         detail::run_undead,
+         [](const Entity& a, const Entity& b) { return a.skeleton() == b.skeleton() && a.animal_effects() == b.animal_effects(); }},
+        {EntityKind::bogged, "minecraft:bogged", 1, .6f, 1.99f,
+         detail::run_undead,
+         [](const Entity& a, const Entity& b) { return a.skeleton() == b.skeleton() && a.animal_effects() == b.animal_effects(); }},
+        {EntityKind::lightning_bolt, "minecraft:lightning_bolt", 1, 1.f, 128.f,
+         detail::run_lightning,
+         [](const Entity& a, const Entity& b) { return a.lightning() == b.lightning(); }},
+        {EntityKind::zombified_piglin, "minecraft:zombified_piglin", 1, .6f, 1.95f,
+         detail::run_undead,
+         [](const Entity& a, const Entity& b) { return a.zombie() == b.zombie() && a.piglin() == b.piglin() && a.animal_effects() == b.animal_effects(); }},
+        {EntityKind::cod, "minecraft:cod", 1, .5f, .3f, detail::run_fish, same_fish},
+        {EntityKind::salmon, "minecraft:salmon", 1, .7f, .4f, detail::run_fish, same_fish},
+        {EntityKind::tropical_fish, "minecraft:tropical_fish", 1, .5f, .4f, detail::run_fish, same_fish},
+        {EntityKind::pufferfish, "minecraft:pufferfish", 1, .7f, .7f, detail::run_fish, same_fish},
+        ground(EntityKind::creeper, [](const Entity& a, const Entity& b) {
+            return a.creeper() == b.creeper() && a.animal_display() == b.animal_display() &&
+                   a.animal_effects() == b.animal_effects() && a.animal_attacker() == b.animal_attacker();
+        }),
+        {EntityKind::area_effect_cloud, "minecraft:area_effect_cloud", 1, 5.f, .5f,
+         detail::run_area_cloud,
+         [](const Entity& a, const Entity& b) { return a.area_cloud() == b.area_cloud(); }},
+        {EntityKind::fishing_bobber, "minecraft:fishing_bobber", 1, .25f, .25f,
+         detail::run_fishing,
+         [](const Entity& a, const Entity& b) { return a.fishing() == b.fishing(); }},
+        ground(EntityKind::spider, same_spider),
+        ground(EntityKind::cave_spider, same_spider),
+        ground(EntityKind::silverfish, same_ground),
+        ground(EntityKind::iron_golem, same_ground),
+        ground(EntityKind::slime, same_ground),
+        ground(EntityKind::magma_cube, same_ground),
+        {EntityKind::husk, "minecraft:husk", 1, .6f, 1.95f,
+         detail::run_undead,
+         [](const Entity& a, const Entity& b) { return a.zombie() == b.zombie() && a.animal_effects() == b.animal_effects(); }},
+        {EntityKind::wither_skeleton, "minecraft:wither_skeleton", 1, .7f, 2.4f,
+         detail::run_undead,
+         [](const Entity& a, const Entity& b) { return a.skeleton() == b.skeleton() && a.animal_effects() == b.animal_effects(); }},
+        ground(EntityKind::enderman, same_ground),
+        {EntityKind::end_crystal, "minecraft:end_crystal", 1, 2.f, 2.f,
+         detail::tick_end_crystal,
+         [](const Entity& a, const Entity& b) { return a.crystal() == b.crystal(); }},
+        ground(EntityKind::warden, same_ground),
+        {EntityKind::ender_dragon, "minecraft:ender_dragon", 1, 16.f, 8.f,
+         detail::run_ender_dragon,
+         [](const Entity& a, const Entity& b) { return a.dragon() == b.dragon(); }},
+        {EntityKind::dragon_fireball, "minecraft:dragon_fireball", 1, 1.f, 1.f,
+         detail::run_fireball,
+         [](const Entity& a, const Entity& b) { return a.fireball() == b.fireball(); }},
+        {EntityKind::small_fireball, "minecraft:small_fireball", 1, .3125f, .3125f,
+         detail::run_fireball,
+         [](const Entity& a, const Entity& b) { return a.fireball() == b.fireball(); }},
+        {EntityKind::fireball, "minecraft:fireball", 1, 1.f, 1.f,
+         detail::run_fireball,
+         [](const Entity& a, const Entity& b) { return a.fireball() == b.fireball(); }},
+        ground(EntityKind::blaze, same_ground),
+        ground(EntityKind::ghast, same_ground),
+        ground(EntityKind::witch, same_ground),
+        ground(EntityKind::cat, same_ground),
+        ground(EntityKind::villager, same_ground),
+        {EntityKind::zombie_villager, "minecraft:zombie_villager", 1, .6f, 1.95f,
+         detail::run_undead,
+         [](const Entity& a, const Entity& b) {
+             return a.zombie() == b.zombie() && a.resident() == b.resident() &&
+                    a.animal_effects() == b.animal_effects();
+         }},
+        {EntityKind::ominous_item_spawner, "minecraft:ominous_item_spawner", 1, .25f, .25f,
+         detail::run_ominous_item,
+         [](const Entity& a, const Entity& b) { return a.ominous_item() == b.ominous_item(); }},
+        ground(EntityKind::breeze, same_ground),
+        {EntityKind::wind_charge, "minecraft:wind_charge", 1, .3125f, .3125f,
+         detail::run_fireball,
+         [](const Entity& a, const Entity& b) { return a.fireball() == b.fireball(); }},
+        {EntityKind::breeze_wind_charge, "minecraft:breeze_wind_charge", 1, .3125f, .3125f,
+         detail::run_fireball,
+         [](const Entity& a, const Entity& b) { return a.fireball() == b.fireball(); }},
+        ground(EntityKind::horse, same_ground),
+        ground(EntityKind::armor_stand, same_ground),
+        ground(EntityKind::camel, same_ground),
+        ground(EntityKind::allay, same_ground),
+        ground(EntityKind::hoglin, same_ground),
+        ground(EntityKind::piglin, same_ground),
+        ground(EntityKind::piglin_brute, same_ground),
+        ground(EntityKind::zoglin, same_ground),
+        ground(EntityKind::strider, same_ground),
+        ground(EntityKind::donkey, same_ground),
+        ground(EntityKind::mule, same_ground),
+        ground(EntityKind::skeleton_horse, same_ground),
+        ground(EntityKind::zombie_horse, same_ground),
+        ground(EntityKind::llama, same_ground),
+        ground(EntityKind::trader_llama, same_ground),
+        {EntityKind::llama_spit, "minecraft:llama_spit", 1, .25f, .25f,
+         detail::run_fireball,
+         [](const Entity& a, const Entity& b) { return a.fireball() == b.fireball(); }},
+        ground(EntityKind::happy_ghast, same_ground),
+        ground(EntityKind::pillager, same_ground),
+        ground(EntityKind::vindicator, same_ground),
+        ground(EntityKind::evoker, same_ground),
+        ground(EntityKind::ravager, same_ground),
+        ground(EntityKind::vex, same_ground),
+        ground(EntityKind::illusioner, same_ground),
+        {EntityKind::evoker_fangs, "minecraft:evoker_fangs", 1, .5f, .8f,
+         detail::fangs::turn, [](const Entity& a, const Entity& b) { return a.fangs() == b.fangs(); }},
+        ground(EntityKind::wither, same_ground),
+        ground(EntityKind::snow_golem, same_ground),
+        ground(EntityKind::shulker, same_ground),
+        ground(EntityKind::guardian, same_ground),
+        ground(EntityKind::elder_guardian, same_ground),
+        ground(EntityKind::phantom, same_ground),
+        {EntityKind::wither_skull, "minecraft:wither_skull", 1, .3125f, .3125f,
+         detail::run_fireball,
+         [](const Entity& a, const Entity& b) { return a.fireball() == b.fireball(); }},
+        {EntityKind::shulker_bullet, "minecraft:shulker_bullet", 1, .3125f, .3125f,
+         detail::run_fireball,
+         [](const Entity& a, const Entity& b) { return a.fireball() == b.fireball(); }},
+        ground(EntityKind::bat, same_ground),
+        ground(EntityKind::parrot, same_ground),
+        ground(EntityKind::wolf, same_ground),
+        ground(EntityKind::ocelot, same_ground),
+        ground(EntityKind::turtle, same_ground),
+        ground(EntityKind::squid, same_ground),
+        ground(EntityKind::glow_squid, same_ground),
+        ground(EntityKind::dolphin, same_ground),
+        ground(EntityKind::axolotl, same_ground),
+        ground(EntityKind::frog, same_ground),
+        ground(EntityKind::tadpole, same_ground),
+        ground(EntityKind::bee, same_ground),
+        ground(EntityKind::armadillo, same_ground),
+        ground(EntityKind::goat, same_ground),
+        ground(EntityKind::panda, same_ground),
+        ground(EntityKind::fox, same_ground),
+        ground(EntityKind::rabbit, same_ground),
+        ground(EntityKind::polar_bear, same_ground),
+        ground(EntityKind::mooshroom, same_ground),
+        ground(EntityKind::sniffer, same_ground),
+        ground(EntityKind::wandering_trader, same_ground),
+        {EntityKind::item_frame, "minecraft:item_frame", 1, .75f, .75f, detail::walls::turn, same_wall},
+        {EntityKind::glow_item_frame, "minecraft:glow_item_frame", 1, .75f, .75f, detail::walls::turn, same_wall},
+        {EntityKind::painting, "minecraft:painting", 1, 1.f, 1.f, detail::walls::turn, same_wall},
+        {EntityKind::interaction, "minecraft:interaction", 1, 1., 1., still, equal_display},
+        {EntityKind::marker, "minecraft:marker", 1, 0., 0., still, equal_display},
+        {EntityKind::item_display, "minecraft:item_display", 1, 0., 0., still, equal_display},
+        {EntityKind::block_display, "minecraft:block_display", 1, 0., 0., still, equal_display},
+        {EntityKind::text_display, "minecraft:text_display", 1, 0., 0., still, equal_display},
+        ground(EntityKind::giant, same_ground),
+        ground(EntityKind::creaking, same_ground),
+        {EntityKind::eye_of_ender,"minecraft:eye_of_ender",1,.25f,.25f,detail::eyes::turn,
+            +[](const Entity& a,const Entity& b) {return a.eye() == b.eye();}},
     };
     static_assert(std::size(descriptors) == entity_kind_count - 1);
     const auto id = static_cast<unsigned>(k);
-    return id && id < entity_kind_count ? &descriptors[id - 1] : nullptr;
+    return id && id < entity_kind_count && descriptors[id - 1].kind == k ? &descriptors[id - 1] : nullptr;
 }
 
 void run_entity(RuleContext& ctx, EntityId id) {
@@ -972,6 +1270,11 @@ void run_entity(RuleContext& ctx, EntityId id) {
     if (!record->has_active_kind(ctx.bundle().rules->id)) throw std::invalid_argument("invalid or inactive entity kind");
     const auto now = ctx.now();
     if (record->last_tick == now) return; // At most one step per logical tick.
+    if (record->in_transit() && !record->returns) {
+        detail::gates::visit(ctx, id);
+        record = ctx.peek_entity(id);
+        if (!record) return;
+    }
     if (animal_species(record->kind)) {
         if (record->has_cow_activity()) throw std::invalid_argument("cow activity is not active");
         if (record->returns) return;
@@ -979,6 +1282,7 @@ void run_entity(RuleContext& ctx, EntityId id) {
             !ctx.world().contains_position_y(record->position.y) || entity_payload_fault(*record))
             throw std::invalid_argument("invalid stationary animal");
         entity_descriptor(record->kind)->tick(ctx, id, *ctx.entity(id));
+        if (ctx.vehicle_of(id).value) detail::boats::follow(ctx, id);
         return;
     }
     auto* e = ctx.entity(id);
@@ -996,6 +1300,7 @@ void run_entity(RuleContext& ctx, EntityId id) {
     }
     const auto kind = e->kind;
     entity_descriptor(kind)->tick(ctx, id, *e);
+    if (ctx.vehicle_of(id).value) detail::boats::follow(ctx, id);
     // Entities that move every tick press plates and make buttons check
     // where their move ends (items, arrows and snowballs do in their tick).
     switch (kind) {
@@ -1004,6 +1309,10 @@ void run_entity(RuleContext& ctx, EntityId id) {
         break;
     default: break;
     }
+}
+
+physics::Aabb entity_bounds(const Entity& entity) {
+    return detail::entity_box(entity);
 }
 
 } // namespace circuit::gameplay

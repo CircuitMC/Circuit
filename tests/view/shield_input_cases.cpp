@@ -10,7 +10,7 @@ std::vector<PlayerShield> guards(Host& h) {
     auto input = h.queue.drain();
     std::vector<PlayerShield> result;
     for (const auto& command : input) {
-        if (const auto* guard = std::get_if<PlayerShield>(&command.body)) {
+        if (const auto* guard = contracts::get_if<PlayerShield>(&command.body)) {
             require(command.dimension == level, "guard follows the player dimension");
             result.push_back(*guard);
         }

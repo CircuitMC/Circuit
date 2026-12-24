@@ -17,6 +17,7 @@ std::shared_ptr<server::ServerData> potions_for(const protocol::ComponentCodec& 
     auto result = std::make_shared<server::ServerData>();
     auto data = std::make_shared<GameData>();
     data->splash_effects_of = [&codec](const ItemStack& stack) { return server::splash_effects(codec, stack); };
+    data->lingering_effects_of = [&codec](const ItemStack& stack) { return server::thrown_effects(codec, stack, true); };
     data->item_effects_of = [&codec](const ItemStack& stack) { return server::consumed_effects(codec, stack); };
     result->registries = *server::synced_registries(codec.protocol());
     result->game = std::move(data);
@@ -128,6 +129,37 @@ CIRCUIT_TEST("splash potion launches show one complete stack and a versioned pro
         expected.push_back(h.wire.block_changed_ack(9));
         require(actor == expected && h.engine->player(player)->slots[off ? offhand_slot : hotbar_first] ==
                     (mode == 1 ? flask : ItemStack{}), "only survival and adventure pay for the throw");
+    }
+}
+
+CIRCUIT_TEST("lingering potion uses the neutral throw sound and sends a distinct modern entity") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (std::uint8_t mode : {0, 1, 2}) {
+        Splash h(version, mode);
+        const bool old = h.bundle.protocol == 769, off = mode == 2;
+        const auto flask = h.potion("minecraft:harming", items::lingering_potion);
+        h.equip(off ? ItemStack{} : flask, off ? flask : ItemStack{});
+        h.use(9, off);
+        h.tick();
+        const auto& events = h.engine->events();
+        const auto sound = std::ranges::find(events, TraceKind::lingering_throw_sound, &TraceRecord::kind);
+        require(sound != events.end(), "committed lingering launch");
+        const auto initial = h.engine->appearance(level, {sound->a}).value();
+        const auto& shot = initial.splash().thrown.value();
+        require(initial.splash().lingering && shot.owner == player && shot.projectile == flask,
+                "one full potion stack in flight");
+        const auto watcher = h.launch(true);
+        const auto id = protocol::open_packet(watcher.at(2))->fields.varint().value();
+        auto packet = protocol::open_packet(watcher.front()).value();
+        require(packet.id == h.packet("sound") && packet.fields.varint() == (old ? 808 : 845) &&
+                packet.fields.varint() == 6 && packet.fields.i32() == 4 && packet.fields.i32() == 0 &&
+                packet.fields.i32() == 4 && packet.fields.f32() == .5f, "neutral sound at feet");
+        require(watcher.at(2) == h.wire.spawn_entity(id, {initial.uuid.high, initial.uuid.low}, old ? 99 : 101,
+                initial.position, shot.pitch, shot.yaw, 0, h.sessions.find(h.id)->number, initial.velocity) &&
+                watcher.at(3) == h.wire.item_metadata(id, {old ? 1213 : 1242, 1, 0, flask.components}),
+                "the liquid item remains distinct on both releases");
+        const auto slot = off ? offhand_slot : hotbar_first;
+        require(h.engine->player(player)->slots[slot] == (mode == 1 ? flask : ItemStack{}),
+                "only creative keeps the bottle");
     }
 }
 

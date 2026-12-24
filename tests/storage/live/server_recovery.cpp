@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../../app/world.hpp"
 #include "../../../src/server/arrow_effects.hpp"
+#include "../../../src/server/anvil_density.hpp"
 #include "../../../src/storage/columns.hpp"
 #include "../../support/check.hpp"
 #include "../../support/density_pack.hpp"
+#include "../../support/spatial_jigsaw.hpp"
 #include "../../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/codec.hpp>
@@ -1488,6 +1490,61 @@ CIRCUIT_TEST("built-in pack selection and deferred startup cannot publish an unv
             fs.read_file(c.world / "manifest").value() == initial, "a new or different selection cannot replace an existing world");
 }
 
+CIRCUIT_TEST("compact natural worlds bind one built-in experiment before regenerating the first column") {
+    for (bool recent : {false, true}) {
+        const auto* reports = std::getenv(recent ? "CIRCUIT_BIOME_REPORTS_1_21_8" : "CIRCUIT_BIOME_REPORTS_1_21_4");
+        const auto* jar = official_jar(recent ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+        if (!reports || !*reports || !jar) {
+            std::cerr << "Natural experiment recovery requires official biome reports and jar\n";
+            continue;
+        }
+        for (const std::string name : {"minecart_improvements", "redstone_experiments", "trade_rebalance"}) {
+            Temp temp;
+            auto c = app::parse_config(std::string("entity-namespace=") + ns +
+                "\nplayer-rules=v15\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\nomit-pristine-columns=true\n");
+            c.version = recent ? "java-1.21.8" : "java-1.21.4";
+            c.packs = {jar, {}, reports};
+            c.world = temp.path / "live";
+            c.builtin_pack = name;
+            if (name == "minecart_improvements") c.set("game-rule.minecartMaxSpeed", "68");
+            c.density_preset = "minecraft:normal";
+            WorldDump expected;
+            std::shared_ptr<const server::ServerData> data;
+            {
+                World w(c, World::Open::play);
+                data = w.loaded_data();
+                require(data && data->game && data->game->minecart_improvements == (name == "minecart_improvements") &&
+                        data->game->redstone_experiments == (name == "redstone_experiments") &&
+                        data->game->trade_rebalance == (name == "trade_rebalance"), "only the selected flag applies");
+                w.commands().admit(ticket(1000, {3, 0}, 0)).value();
+                w.advance();
+                w.save(1001);
+                expected = w.engine().dump();
+            }
+            auto saved = c;
+            saved.rules.clear();
+            if (name == "minecart_improvements") require(expected.game_rules.at("minecartMaxSpeed") == 68, "launch limit");
+            saved.density_preset.clear();
+            saved.builtin_pack = name == "trade_rebalance" ? "redstone_experiments" : "trade_rebalance";
+            require(refuses_start([&] { World w(saved, World::Open::existing); }), "reject selection before replay");
+            saved.builtin_pack.clear();
+            saved.omit_pristine_columns = false;
+            const auto target = temp.path / "anvil";
+            {
+                World w(saved, World::Open::existing);
+                require(w.loaded_data()->experiment() == name && w.engine().dump() == expected,
+                        "original feature selection is recovered without launch overrides");
+                const auto out = w.export_to(target);
+                require(out.experiment && out.experiment->fingerprint == data->fingerprint(), "natural export binding");
+            }
+            c.world = temp.path / "copy";
+            const auto in = app::import_from(c, *data, target, false);
+            require(in.experiment && in.experiment->name == name && in.experiment->fingerprint == data->fingerprint(),
+                    "level features and noise preset must agree on reimport");
+        }
+    }
+}
+
 CIRCUIT_TEST("built-in packs persist the generator, stack and release across replay, fallback and Anvil conversion") {
     for (const bool recent : {false, true}) {
         const auto* jar = official_jar(recent ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
@@ -1953,6 +2010,145 @@ CIRCUIT_TEST("density metadata rejects corrupt names, incompatible prefixes and 
     }
 }
 
+CIRCUIT_TEST("structure prefix replay retains disabled overrides and rejects invalid spatial modes") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (unsigned mode : {0u, 1u, 2u, 3u, 4u, 255u, 256u, 257u}) {
+        Temp temp;
+        auto c = app::parse_config(std::string("entity-namespace=") + ns +
+            "\nplayer-rules=v15\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\nomit-pristine-columns=false\n");
+        c.version = game;
+        c.world = temp.path;
+        storage::PosixFilesystem fs;
+        { World w(c, World::Open::play); }
+        // Mode 3 also needs a named spatial generator. Test that constraint
+        // separately from its mandatory generate flag and zero set count.
+        protocol::Writer header;
+        const bool has_name = mode == 0 || mode == 2 || mode == 257;
+        header.varint(26).boolean(mode >= 3 && mode != 256)
+              .u8(static_cast<std::uint8_t>(mode >= 256 ? 3 : mode)).varint(has_name ? 1 : 0);
+        if (has_name) header.string("lab:frame", max_storage_id_bytes);
+        const auto prefix = header.take();
+        {
+            storage::WorldDirectory dir(fs, c.world, c.version, std::string(portal_rules), c.entity_namespace);
+            auto saved = dir.recover().value().value().checkpoint;
+            auto& original = saved.extras.at("circuit:server");
+            original.insert(original.begin(), prefix.begin(), prefix.end());
+            dir.checkpoint_columns(std::move(saved)).value();
+        }
+        if (mode >= 3) {
+            const auto manifest = fs.read_file(c.world / "manifest").value();
+            require(refuses_start([&] { World denied(c, World::Open::play); }) &&
+                    fs.read_file(c.world / "manifest").value() == manifest,
+                    "invalid mode or misplaced stage cannot commit a replacement");
+            continue;
+        }
+        WorldDump expected;
+        {
+            World w(c, World::Open::play);
+            w.save(1000);
+            w.commands().admit(AddTicket{1001, {1, 1}, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            expected = w.engine().dump();
+        }
+        {
+            World replay(c, World::Open::existing);
+            require(replay.engine().dump() == expected, "disabled inherited, scalar and list modes survive replay");
+        }
+        storage::WorldDirectory dir(fs, c.world, c.version, std::string(portal_rules), c.entity_namespace);
+        const auto recovered = dir.recover().value().value();
+        const auto& encoded = recovered.checkpoint.extras.at("circuit:server");
+        require(encoded.size() > prefix.size() && std::ranges::equal(prefix, std::span(encoded).first(prefix.size())) &&
+                !recovered.inputs.empty(), "old modes keep both their original bytes and a journal tail");
+    }
+}
+
+CIRCUIT_TEST("spatial structure origins cross saves and Anvil before their first live activation") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool staged : {false, true}) {
+        Temp tmp;
+        DensityPack pack;
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        test::jigsaw::spatial(pack, bundle);
+        if (staged) {
+            // A wet source goes through the structure step even when this
+            // particular marker stands above the configured water line.
+            pack.replace(pack.settings, R"("sea_level":-64)", R"("sea_level":0)");
+            pack.save();
+        }
+        auto c = app::parse_config(std::string("entity-namespace=") + ns +
+            "\nplayer-rules=v15\nlevel-type=lab:hollow\nlevel-seed=543209\ngame-rule.spawnChunkRadius=0\n"
+            "generate-structures=true\nomit-pristine-columns=true\nlog-sync-ticks=1\ndata-pack=" +
+            pack.root.string() + "\n");
+        c.version = game;
+        c.world = tmp.path / "first";
+        const auto data = app::load_world_data(c);
+        const auto exported = tmp.path / "export";
+        constexpr ChunkPos west{1, 1}, east{2, 1};
+        constexpr BlockPos marker{31, 48, 17}, origin{32, 47, 16};
+        WorldDump initial, edited;
+        {
+            World w(c, *data, World::Open::play);
+            w.commands().admit(AddTicket{1000, west, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            require(!w.engine().block(level, marker).value().is_air() &&
+                    w.engine().block(level, origin) == std::unexpected(ErrorCode::unloaded_chunk),
+                    "only the adjacent column is live");
+            w.commands().admit(place(marker, blocks::glass())).value();
+            w.advance();
+            w.save(1100);
+            initial = w.engine().dump();
+            const auto& pending = initial.overworld().pending_structures.at(east);
+            require(pending.structures().start("lab:frame") && saved_column(initial, west).structures,
+                    "the original start and the clipped edit are both durable");
+        }
+        auto bare = c;
+        bare.generate_structures.reset();
+        bare.density_preset.clear();
+        {
+            World w(bare, *data, World::Open::existing);
+            require(w.engine().dump() == initial && w.export_to(exported).chunks,
+                    "read-only conversion retains a dormant origin");
+        }
+        auto wrong = bare;
+        wrong.generate_structures = false;
+        require(refuses_start([&] { World w(wrong, *data, World::Open::play); }),
+                "an explicit generator conflict cannot discard saved structures");
+        {
+            World w(bare, *data, World::Open::play);
+            w.commands().admit(AddTicket{1101, east, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            edited = w.engine().dump();
+            require(!edited.overworld().pending_structures.contains(east) &&
+                    saved_column(edited, east).structures.start("lab:frame") &&
+                    w.engine().block(level, origin).value() != blocks::stone(), "resume before journal commit");
+        }
+        {
+            World replay(bare, *data, World::Open::existing);
+            require(replay.engine().dump() == edited, "history replay selects the same spatial program");
+        }
+
+        c.world = tmp.path / "import";
+        const auto imported = app::import_from(c, *data, exported, false);
+        require(imported.structures.generate && imported.seed == test::jigsaw::seed, "original policy and seed");
+        {
+            World w(c, *data, World::Open::play);
+            require(w.engine().dump().overworld().pending_structures.at(east) ==
+                    initial.overworld().pending_structures.at(east), "Anvil preserves the exact pending origin");
+            w.commands().admit(AddTicket{1501, east, 0, TicketType::unknown, 33}).value();
+            w.commands().admit(AddTicket{1502, west, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            require(w.engine().block(level, marker) == blocks::glass() &&
+                    saved_column(w.engine().dump(), east).structures == saved_column(edited, east).structures,
+                    "activation order leaves the prior edit untouched");
+        }
+        const auto manifest = c.world / "manifest";
+        storage::PosixFilesystem fs;
+        const auto before = fs.read_file(manifest).value();
+        pack.files[test::jigsaw::pool_name] += " ";
+        pack.save();
+        require(refuses_start([&] { World w(c, World::Open::play); }) && fs.read_file(manifest).value() == before,
+                "a changed pool cannot claim the saved origin or commit a replacement");
+    }
+}
+
 CIRCUIT_TEST("spatial worlds apply seeded noise before a seam is first reached through the journal") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Temp tmp;
@@ -2053,6 +2249,166 @@ CIRCUIT_TEST("spatial worlds select the highest surface above caves and reject u
     }
 }
 
+CIRCUIT_TEST("built-in noise columns omit clean terrain, keep a single edit and reopen through Anvil") {
+    for (int version : {769, 772}) {
+        const auto* jar = official_jar(version == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        Temp tmp;
+        DensityPack pack;
+        pack.files.erase(pack.settings);
+        pack.files.erase(pack.shape);
+        pack.files.erase(pack.gradient);
+        pack.replace(pack.preset, "lab:hollow", "minecraft:overworld");
+        pack.save();
+        auto c = app::parse_config(std::string("entity-namespace=") + ns +
+                                   "\nplayer-rules=v15\nlevel-type=lab:hollow\nlevel-seed=416207\n"
+                                   "game-rule.spawnChunkRadius=0\nomit-pristine-columns=true\nlog-sync-ticks=1\n"
+                                   "vanilla-server-jar=" + jar + "\ndata-pack=" + pack.root.string() + "\n");
+        c.world = tmp.path / "native";
+        c.version = version == 769 ? "java-1.21.4" : "java-1.21.8";
+        constexpr BlockPos west{4095, 300, 64}, east{4096, 300, 64};
+        const auto visit = [](World& w, std::uint32_t id, BlockPos pos) {
+            w.commands().admit(AddTicket{id, chunk_of(pos), 0, TicketType::unknown, 33}).value();
+            w.advance();
+        };
+        const auto output = tmp.path / "java";
+        WorldDump expected;
+        {
+            World w(c, World::Open::play);
+            visit(w, 1000, west);
+            require(w.engine().block(level, west) == blocks::air(), "high air over the sampled terrain");
+            w.save(1100);
+            require(terrain_files(c) == 0, "a regenerated column has no body");
+            w.commands().admit(place(west, blocks::glass())).value();
+            w.advance();
+            w.save(1101);
+            require(terrain_files(c) == 1, "only the edited column is materialized");
+            visit(w, 1102, east);
+            expected = w.engine().dump();
+        }
+        {
+            auto reopen = c;
+            reopen.density_preset.clear();
+            reopen.seed = 1;
+            World w(reopen, World::Open::existing);
+            require(w.seed() == 416207 && w.engine().dump() == expected, "journal uses the saved seed and settings");
+            require(w.export_to(output).chunks == 2, "both columns are present in Anvil");
+        }
+        c.world = tmp.path / "back";
+        const auto data = app::load_world_data(c);
+        const auto imported = app::import_from(c, *data, output, false);
+        require(imported.chunks == 2 && imported.seed == 416207, "import the external preset with named settings");
+        c.density_preset.clear();
+        c.omit_pristine_columns = false;
+        World w(c, World::Open::play);
+        visit(w, 2200, west);
+        visit(w, 2201, east);
+        require(w.engine().block(level, west) == blocks::glass() && w.engine().block(level, east) == blocks::air(),
+                "the high edit survived and the neighbouring column stayed pristine");
+        visit(w, 2202, {4112, 300, 64});
+        const auto base = w.engine().block(level, {4112, -64, 64}).value();
+        require(!base.is_air() && !base.is_unloaded(), "new exploration reached bedrock");
+    }
+}
+
+CIRCUIT_TEST("multi-dimension noise survives native omission, a journal-only load and an Anvil round trip") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        pack.dimensions();
+        pack.save();
+        auto c = app::parse_config(std::string("entity-namespace=") + ns +
+                                   "\nplayer-rules=v15\nlevel-type=lab:hollow\nlevel-seed=7654321\n"
+                                   "game-rule.spawnChunkRadius=0\n"
+                                   "omit-pristine-columns=true\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+        c.world = tmp.path / "native";
+        c.version = game;
+        const auto output = tmp.path / "java";
+        constexpr auto below = DimensionId::the_nether, outer = DimensionId::the_end;
+        constexpr BlockPos west{-544, 0, 560}, east{-528, 0, 560};
+        const auto visit = [](World& w, std::uint32_t first, BlockPos pos) {
+            for (auto dimension : contracts::level_order)
+                w.commands().admit(AddTicket{first++, chunk_of(pos), 0, TicketType::unknown, 33}, dimension).value();
+            w.advance();
+        };
+        WorldDump expected;
+        {
+            World w(c, World::Open::play);
+            visit(w, 1000, west);
+            const auto rock = w.engine().block(below, west).value();
+            const auto island = w.engine().block(outer, west).value();
+            require(w.engine().block(level, west) == blocks::stone() && !rock.is_air() && !island.is_air() &&
+                    !rock.is_unloaded() && !island.is_unloaded() && rock != island, "dimension columns were generated");
+            w.save(1100);
+            require(terrain_files(c) == 0, "all three profiles use pristine omission");
+            w.commands().admit(place(west, blocks::glass()), below).value();
+            w.advance();
+            w.save(1101);
+            require(terrain_files(c) == 1, "only the changed Nether chunk needs a column file");
+            visit(w, 1102, east);
+            expected = w.engine().dump();
+        }
+        {
+            auto reopen = c;
+            reopen.density_preset.clear();
+            reopen.seed = 83;
+            World w(reopen, World::Open::existing);
+            require(w.seed() == 7654321 && w.engine().dump() == expected, "the journal uses the saved dimension profiles");
+            require(w.export_to(output).chunks == 6, "Anvil includes both positions in every dimension");
+        }
+        c.world = tmp.path / "back";
+        const auto data = app::load_world_data(c);
+        const auto imported = app::import_from(c, *data, output, false);
+        require(imported.chunks == 6 && imported.seed == 7654321, "import the original profiles");
+        c.density_preset.clear();
+        c.omit_pristine_columns = false;
+        {
+            World w(c, World::Open::play);
+            visit(w, 2200, west);
+            visit(w, 2203, east);
+            constexpr BlockPos fresh{-512, 0, 560};
+            visit(w, 2206, fresh);
+            require(w.engine().block(below, west) == blocks::glass() &&
+                    w.engine().block(level, west) == blocks::stone(), "the edit belongs to the original dimension");
+            for (auto dimension : contracts::level_order)
+                require(w.engine().block(dimension, fresh) == state_at(expected, east, dimension) &&
+                        w.engine().block(dimension, fresh) == w.engine().block(dimension, east),
+                        "new exploration uses the saved dimension profile");
+        }
+    }
+}
+
+CIRCUIT_TEST("legacy random terrain regenerates pristine columns with the retained pack and seed") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        pack.legacy_dimensions();
+        pack.save();
+        auto c = app::parse_config(std::string("entity-namespace=") + ns +
+                                   "\nplayer-rules=v15\nlevel-type=lab:hollow\nlevel-seed=411309\n"
+                                   "game-rule.spawnChunkRadius=0\nomit-pristine-columns=true\ndata-pack=" + pack.root.string() + "\n");
+        c.world = tmp.path / "native";
+        c.version = game;
+        WorldDump expected;
+        {
+            World w(c, World::Open::play);
+            std::uint32_t id = 1000;
+            for (auto dim : contracts::level_order) {
+                for (auto pos : {ChunkPos{9, -2}, ChunkPos{8, -2}})
+                    w.commands().admit(AddTicket{id++, pos, 0, TicketType::unknown, 33}, dim).value();
+            }
+            w.advance();
+            w.save(1100);
+            require(terrain_files(c) == 0, "noise, blend and surface columns are reconstructible");
+            expected = w.engine().dump();
+        }
+        c.seed = 77;
+        c.density_preset.clear();
+        c.omit_pristine_columns = false;
+        World w(c, World::Open::existing);
+        require(w.seed() == 411309 && w.engine().dump() == expected, "reopening reproduces the original terrain");
+    }
+}
 CIRCUIT_TEST("spatial worlds restore pristine columns from the original pack while edits and later journal loads survive") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Temp tmp;
@@ -2374,6 +2730,215 @@ CIRCUIT_TEST("flat column sharing follows a restored generator and can be turned
     }
 }
 
+CIRCUIT_TEST("spatial world spawn can stand on either of the last two build layers") {
+    using namespace server::anvil;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (const int feet : {319, 320}) {
+            DensityPack pack;
+            pack.files[pack.shape] = feet == 320 ? "1" :
+                R"({"type":"minecraft:y_clamped_gradient","from_y":318,"to_y":319,"from_value":1,"to_value":-1})";
+            pack.replace(pack.settings, R"("spawn_target":[])", R"("spawn_target":[{"temperature":0,"humidity":0,
+                "continentalness":0,"erosion":0,"depth":0,"weirdness":0,"offset":0}])");
+            pack.save();
+            Temp tmp;
+            auto c = app::parse_config(std::string("entity-namespace=") + ns +
+                "\nplayer-rules=v15\nlevel-type=lab:hollow\nlevel-seed=41\ngame-rule.spawnChunkRadius=0\n"
+                "game-rule.spawnRadius=0\nomit-pristine-columns=true\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+            c.version = game;
+            c.world = tmp.path / "fresh";
+            const auto data = app::load_world_data(c);
+            const auto& bundle = c.bundle();
+            const auto preset = WorldgenSource::select(bundle, c.packs, *data->packs, c.density_preset).value();
+            require(preset.spatial(), "a target selects the spatial path even for uniform columns");
+            const auto exported = tmp.path / "anvil";
+            const Vec3 spawn{.5, double(feet), .5};
+            {
+                World w(c, *data, World::Open::play);
+                require(w.spawn() == spawn && !w.biomes(), "fixed plains keeps the original grid encoding");
+                w.commands().admit(AddTicket{1000, {}, 0, TicketType::unknown, 33}).value();
+                w.advance();
+                require(w.engine().block(level, {0, feet - 1, 0}) == blocks::stone(), "support is a real block");
+                w.save(1001);
+                require(terrain_files(c) == 0, "choosing the highest surface made no edits");
+            }
+            {
+                World opened(c, *data, World::Open::existing);
+                require(opened.spawn() == spawn && opened.export_to(exported).chunks == 1, "compact recovery and export");
+            }
+            c.world = tmp.path / "return";
+            const auto imported = app::import_from(c, *data, exported, false);
+            require(imported.spawn == BlockPos{0, feet - 1, 0}, "Anvil feet convert once to support coordinates");
+            constexpr PlayerKey player{51, 81};
+            {
+                World w(c, *data, World::Open::play);
+                require(w.spawn() == spawn, "imported feet");
+                w.commands().admit(AddTicket{1200, {}, 0, TicketType::unknown, 33}).value();
+                w.advance();
+                w.commands().admit(PlayerPresence{player, w.spawn()}).value();
+                w.advance();
+                require(w.engine().player(player)->avatar->position == spawn, "first presence above the top surface");
+                w.commands().admit(PlayerHurt{player, 1000, static_cast<std::uint8_t>(Harm::kill)}).value();
+                w.advance();
+                require(w.engine().player(player)->avatar->living.dead, "lethal input");
+                w.commands().admit(PlayerRespawn{player, w.spawn()}).value();
+                w.advance();
+                const auto body = w.engine().player(player)->avatar.value();
+                require(!body.living.dead && body.position == spawn, "respawn at the same feet coordinate");
+            }
+            World resumed(c, *data, World::Open::existing);
+            require(resumed.spawn() == spawn && resumed.engine().player(player)->avatar->position == spawn,
+                    "journal recovery retains world and actual player position");
+        }
+    }
+}
+
+CIRCUIT_TEST("an imported world spawn survives independent density regeneration, journal replay and End return") {
+    using namespace server::anvil;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        DensityPack pack;
+        pack.dimensions();
+        pack.save();
+        auto c = app::parse_config(std::string("entity-namespace=") + ns +
+            "\nplayer-rules=v15\nlevel-type=lab:hollow\nlevel-seed=7654321\ngame-rule.spawnChunkRadius=0\n"
+            "omit-pristine-columns=true\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+        c.version = game;
+        const auto data = app::load_world_data(c);
+        const auto& bundle = c.bundle();
+        const auto preset = WorldgenSource::select(bundle, c.packs, *data->packs, c.density_preset).value();
+        Temp origin;
+        c.world = origin.path / "initial";
+        WorldDump state;
+        constexpr BlockPos spawn{-40, 71, 65};
+        {
+            World w(c, *data, World::Open::play);
+            w.commands().admit(AddTicket{1000, chunk_of(spawn), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            state = w.engine().dump();
+        }
+        ExportOptions out;
+        out.seed = 7654321;
+        out.spawn = spawn;
+        out.expected_entity_namespace = c.entity_namespace;
+        out.write_dimensions = true;
+        for (const auto heading : {0.f, -0.f, -91.125f}) {
+            Temp tmp;
+            const auto exact = [&](float angle) {
+                return std::bit_cast<std::uint32_t>(heading) == std::bit_cast<std::uint32_t>(angle);
+            };
+            const auto source = tmp.path / "source";
+            out.spawn_angle = heading;
+            require(export_pack_world(state, bundle, source, preset, out).has_value(), "write a relocated spawn");
+            c.world = tmp.path / "native";
+            const auto imported = app::import_from(c, *data, source, false);
+            require(imported.spawn == spawn && exact(imported.spawn_angle), "keep the precise source fields");
+            auto implicit = c;
+            implicit.density_preset.clear();
+            implicit.seed = 83;
+            WorldDump expected;
+            {
+                World w(implicit, *data, World::Open::play);
+                require(w.spawn() == Vec3{-39.5, 72., 65.5} && exact(w.spawn_angle()), "first open at the saved feet");
+                w.commands().admit(AddTicket{1200, {-4, 4}, 0, TicketType::unknown, 33}).value();
+                w.advance();
+                w.save(1201);
+                w.commands().admit(AddTicket{1201, {-5, 4}, 0, TicketType::unknown, 33}).value();
+                w.advance();
+                expected = w.engine().dump();
+            }
+            {
+                World w(implicit, *data, World::Open::existing);
+                require(w.engine().dump() == expected && w.seed() == 7654321 &&
+                        w.spawn() == Vec3{-39.5, 72., 65.5} && exact(w.spawn_angle()), "recover through compact terrain");
+                const auto back = tmp.path / "back";
+                w.export_to(back);
+                ImportOptions options;
+                options.read_dimensions = true;
+                options.entity_namespace = c.entity_namespace;
+                const auto again = import_pack_world(back, bundle, preset, options).value();
+                require(again.report.spawn == spawn && exact(again.report.spawn_angle), "preserve the fields on export");
+            }
+            if (heading == 0.f) continue;
+            constexpr auto end = DimensionId::the_end;
+            {
+                World w(implicit, *data, World::Open::play);
+                w.commands().admit(ticket(1301, {}, 1), end).value();
+                w.commands().admit(ticket(1302, chunk_of(spawn), 1)).value();
+                w.advance();
+                w.commands().admit(place({0, 64, 0}, registry_block("end_portal")), end).value();
+                w.commands().admit(SpawnItem{{.5, 64.5, .5}, {}, {items::coal, 2}, 17, 84, true, true}, end).value();
+                w.advance();
+                const auto pending = w.engine().dump();
+                require(pending.level(end).entities.size() == 1, "the portal has a traveller");
+                const auto yaw = pending.level(end).entities.front().item().rotation.yaw;
+                w.advance();
+                expected = w.engine().dump();
+                const auto& returned = expected.overworld().entities;
+                require(returned.size() == 1 && returned.front().position.x == -39.5 && returned.front().position.z == 65.5 &&
+                        returned.front().item().rotation.yaw == yaw + (bundle.protocol == 772 ? heading : 0.f),
+                        "use the imported horizontal position and release-specific heading");
+            }
+            World replay(implicit, *data, World::Open::existing);
+            require(replay.engine().dump() == expected && exact(replay.spawn_angle()), "the same return replays after restart");
+        }
+        const auto failed = origin.path / "failed";
+        const auto rejects = [&](BlockPos pos, float heading) {
+            out.spawn = pos;
+            out.spawn_angle = heading;
+            return !export_pack_world(state, bundle, failed, preset, out) && !std::filesystem::exists(failed);
+        };
+        require(rejects({-world_border - 1, 0, 0}, 0.f) && rejects({0, 0, world_border}, 0.f) &&
+                rejects({0, INT32_MAX, 0}, -0.f) && rejects({0, bundle.world.min_y - 1, 0}, 0.f) &&
+                rejects({0, bundle.world.min_y + bundle.world.height, 0}, 0.f) &&
+                rejects(spawn, std::numeric_limits<float>::infinity()) &&
+                rejects(spawn, std::numeric_limits<float>::quiet_NaN()), "reject invalid coordinates and non-finite headings");
+    }
+}
+
+CIRCUIT_TEST("independent spawn metadata rejects redundant, mismatched, out-of-bounds or non-finite records") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        DensityPack pack;
+        pack.save();
+        auto c = app::parse_config(std::string("entity-namespace=") + ns +
+            "\nplayer-rules=v15\nlevel-type=lab:hollow\ngame-rule.spawnChunkRadius=0\ndata-pack=" + pack.root.string() + "\n");
+        c.version = game;
+        storage::PosixFilesystem fs;
+        for (int variant = 0; variant < 8; ++variant) {
+            Temp tmp;
+            c.world = tmp.path;
+            c.use_v15 = variant != 7;
+            const auto& bundle = c.bundle();
+            { World initial(c, World::Open::play); }
+            {
+                storage::WorldDirectory dir(fs, c.world, c.version, std::string(bundle.rules->id), c.entity_namespace);
+                auto saved = dir.recover().value().value().checkpoint;
+                auto& bytes = saved.extras.at("circuit:server");
+                protocol::Writer profile;
+                profile.varint(14).string("lab:hollow", 256);
+                const auto before = profile.take();
+                const auto offset = before.size();
+                require(bytes.size() >= offset + 17 && std::ranges::equal(before, std::span(bytes).first(offset)) &&
+                        bytes[offset] == std::byte{5}, "the default spawn retains the v14 representation");
+                protocol::Writer prefix;
+                prefix.varint(23);
+                if (variant == 0) prefix.f32(0.f);
+                else if (variant == 1) prefix.f32(std::numeric_limits<float>::infinity());
+                else if (variant == 2) prefix.f32(std::numeric_limits<float>::quiet_NaN());
+                else prefix.f32(-0.f);
+                if (variant == 3) bytes[offset + 5] = std::byte{0x7f};
+                if (variant == 4) bytes[offset + 9] = std::byte{0x7f};
+                if (variant == 5) prefix.varint(23).f32(90.f);
+                if (variant == 6) bytes.resize(0);
+                const auto header = prefix.take();
+                bytes.insert(bytes.begin(), header.begin(), header.end());
+                dir.checkpoint_columns(std::move(saved)).value();
+            }
+            const auto manifest = fs.read_file(c.world / "manifest").value();
+            require(refuses_start([&] { World invalid(c, World::Open::play); }) &&
+                    fs.read_file(c.world / "manifest").value() == manifest, "reject before publishing any changes");
+        }
+    }
+}
+
 CIRCUIT_TEST("world spawn angle survives import, play, shutdown and a second Anvil conversion") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         app::Config c;
@@ -2582,6 +3147,125 @@ CIRCUIT_TEST("spatial spline terrain preserves an edited seam when later columns
     }
 }
 
+CIRCUIT_TEST("Anvil player files stay offline until login and export the replayed body and inventory") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        auto c = app::parse_config(std::string("entity-namespace=") + ns +
+            "\nplayer-rules=v15\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n");
+        c.version = game;
+        c.world = temp.path / "native";
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        WorldDump state;
+        state.entity_namespace = c.entity_namespace;
+        state.next_entity_id = 1;
+        auto& surface = state.level(level);
+        surface.chunks.push_back({.pos = {0, 0}});
+        for (int x = 0; x < 16; ++x)
+            for (int z = 0; z < 16; ++z)
+                surface.blocks.emplace_back(BlockPos{x, -61, z}, blocks::stone().raw());
+        constexpr PlayerKey id{0x82348201, 0xf81c90123};
+        auto& owner = state.players.emplace_back();
+        owner.player = id;
+        owner.avatar.emplace().position = {.5, -60, .5};
+        owner.avatar->on_ground = true;
+        owner.avatar->game_mode = 0;
+        owner.profile.set_arrival({{0., -.0784000015258789, 0.}, 173, 4, 0});
+        owner.profile.score = 15;
+        owner.xp_total = 15;
+        owner.xp_level = 2;
+        owner.xp_seed = 345;
+        owner.slots[36] = {items::stone, 3};
+        owner.ender[17] = {items::stone, 5};
+        KnowledgeData knowledge;
+        knowledge.recipes["minecraft:oak_planks"] = true;
+        owner.knowledge = Knowledge::make(knowledge).value();
+        server::anvil::ExportOptions out;
+        out.write_dimensions = true;
+        out.expected_entity_namespace = c.entity_namespace;
+        out.players.emplace();
+        out.forced_chunks = {{0, 0}};
+        const auto source = temp.path / "source";
+        require(server::anvil::export_world(state, c.bundle(), source, out).value().players == 1, "one source file");
+        require(app::import_from(c, data, source, false).players == 1, "first conversion reports one UUID");
+        {
+            World live(c, data, World::Open::play);
+            const auto start = live.engine().dump();
+            require(start.players == state.players && start.overworld().presences.empty(), "avatar only before login");
+            live.advance();
+            live.commands().admit(PlayerResume{id, 0}).value();
+            live.commands().admit(ChangeExperience{id, -35}).value();
+            live.commands().admit(SetPlayerSlot{id, 36, {items::stone, 7}}).value();
+            live.advance();
+            const auto updated = live.engine().dump();
+            require(updated.overworld().presences.size() == 1 && updated.players.front().profile.score == -20 &&
+                    updated.players.front().xp_total == 0 && !updated.players.front().profile.arrival(),
+                    "first login discards entry motion and score is independent of XP clamping");
+            live.commands().admit(PlayerPresence{id, {}, false, false}).value();
+            live.advance();
+            // Recover the live change log, with no intervening explicit checkpoint.
+        }
+        const auto copy = temp.path / "survival";
+        {
+            World loaded(c, data, World::Open::existing);
+            const auto snapshot = loaded.engine().dump();
+            require(snapshot.players.size() == 1 && snapshot.overworld().presences.empty() &&
+                    snapshot.players.front().slots[36].count == 7 && snapshot.players.front().profile.score == -20,
+                    "durable WAL restored an offline avatar");
+            require(loaded.export_to(copy).players == 1, "server conversion exports the current avatar");
+            require(loaded.export_to(temp.path / "solo", id).players == 1, "export an explicit local player");
+        }
+        c.world = temp.path / "local";
+        require(app::import_from(c, data, temp.path / "solo", false, false, false, id).players == 1, "read Data.Player");
+        {
+            World local(c, data, World::Open::existing);
+            require(local.engine().player(id)->slots[36].count == 7, "the explicitly mapped local player resumes");
+        }
+        c.world = temp.path / "reopened";
+        require(app::import_from(c, data, copy, false).players == 1, "import the exported player data");
+        World again(c, data, World::Open::existing);
+        const auto restored = again.engine().dump();
+        const auto& player = restored.players.at(0);
+        require(player.player == id && player.profile.score == -20 && player.xp_total == 0 && player.xp_seed == 345 &&
+                player.slots[36].count == 7 && player.ender == owner.ender && player.knowledge == owner.knowledge,
+                "the original inventory and old damage timers do not override the played state");
+    }
+}
+
+CIRCUIT_TEST("Structure settings survive conversion and cold export in the server header") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        auto c = app::parse_config(std::string("entity-namespace=") + ns +
+            "\nplayer-rules=v15\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n");
+        c.version = game;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        WorldDump state;
+        state.next_entity_id = 1;
+        state.entity_namespace = c.entity_namespace;
+        auto& surface = state.level(level);
+        surface.chunks.push_back({.pos = {0, 0}});
+        for (int x = 0; x < 16; ++x)
+            for (int z = 0; z < 16; ++z) surface.blocks.emplace_back(BlockPos{x, -61, z}, blocks::stone().raw());
+        server::anvil::ExportOptions out;
+        out.expected_entity_namespace = c.entity_namespace;
+        out.write_dimensions = true;
+        out.bonus_chest = true;
+        out.structures = {true, false, {"minecraft:swamp_huts"}, true};
+        const auto source = temp.path / "source";
+        server::anvil::export_world(state, c.bundle(), source, out).value();
+        c.world = temp.path / "compact";
+        c.omit_pristine_columns = true;
+        require(app::import_from(c, data, source, false).structures == out.structures, "recognize the structure source");
+        const auto target = temp.path / "cold";
+        {
+            World w(c, data, World::Open::existing);
+            require(w.export_to(target).chunks == 1, "conversion retains the imported column");
+        }
+        c.world = temp.path / "again";
+        const auto result = app::import_from(c, data, target, false);
+        require(result.structures == out.structures && result.bonus_chest, "prefix 26 wraps prefix 24");
+    }
+}
+
 CIRCUIT_TEST("Anvil conversion omits reproducible flat columns immediately and keeps dimension-local payloads") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Temp temp;
@@ -2699,6 +3383,49 @@ CIRCUIT_TEST("empty secondary columns survive disk recovery, a local edit and di
             w.save(1004);
             require(columns >= 3 && terrain_files(c) == columns, "switch back to one file per coordinate and dimension");
         }
+    }
+}
+
+CIRCUIT_TEST("a moved world spawn migrates the start ticket and survives the log, checkpoint and Anvil export") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        auto c = app::parse_config("floor-y=0\nseed=41\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n");
+        c.version = game;
+        c.world = temp.path / "world";
+        c.set("entity-namespace", ns);
+        c.set("player-rules", "v15");
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        constexpr SetWorldSpawn point{{-17, 58, 35}, 75};
+        constexpr Vec3 feet{-16.5, 58., 35.5};
+        {
+            World w(c, data, World::Open::play);
+            w.commands().admit(spawn_radius(1)).value();
+            w.commands().admit(SetWorldSpawn{{63, 11, -11}, -90}).value();
+            w.commands().admit(point).value();
+            w.advance();
+            check_start(w.engine().dump(), 1, {-2, 2});
+            require(w.spawn() == feet && w.spawn_angle() == 75, "only the final home receives the ticket");
+        }
+        {
+            World w(c, data, World::Open::play);
+            require(w.spawn() == feet && w.spawn_angle() == 75, "the first recovery replays the override");
+            w.advance();
+            check_start(w.engine().dump(), 1, {-2, 2});
+            w.save(1000);
+        }
+        const auto exported = temp.path / "region-copy";
+        {
+            World w(c, data, World::Open::existing);
+            require(w.engine().dump().world_spawn == point && w.spawn() == feet, "checkpoint recovery");
+            (void)w.export_to(exported);
+        }
+        c.world = temp.path / "round-trip";
+        const auto report = app::import_from(c, data, exported, false);
+        require(report.spawn == BlockPos{-17, 57, 35} && report.spawn_angle == 75, "Anvil Y records feet");
+        World round_trip(c, data, World::Open::play);
+        round_trip.advance();
+        require(round_trip.spawn() == feet && round_trip.spawn_angle() == 75, "return to native storage");
+        check_start(round_trip.engine().dump(), 1, {-2, 2});
     }
 }
 

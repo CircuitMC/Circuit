@@ -15,6 +15,7 @@
 // The shape is 6 by 4 pixels on its block's face, 2 deep (1 pressed),
 // centered; on floors and ceilings its long side runs across its facing.
 #include "internal.hpp"
+#include "sensor.hpp"
 
 namespace circuit::gameplay::detail {
 namespace {
@@ -66,6 +67,7 @@ void check_pressed(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (arrow != s.flag()) {
         set_block(ctx, pos, s.with_flag(arrow));
         button_updates(ctx, pos, s);
+        vibration::block(ctx, arrow ? vibration::Event::block_activate : vibration::Event::block_deactivate, pos);
     }
     if (arrow) schedule(ctx, TickList::block, pos, BlockType::button, press_ticks(s), 0);
 }

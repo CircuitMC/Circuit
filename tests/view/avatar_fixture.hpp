@@ -50,7 +50,10 @@ struct Host {
          std::int32_t max_players = 2, bool allow_flight = false,
          runtime::EngineFactory factory = runtime::server_engine_factory(),
          std::size_t soft_limit = std::numeric_limits<std::size_t>::max(),
-         view::ChunkProjection camera = view::ChunkProjection::current)
+         view::ChunkProjection camera = view::ChunkProjection::current,
+         std::shared_ptr<const view::CommandHelp> help = {},
+         std::shared_ptr<const auth::ChatTrust> trust = {},
+         std::shared_ptr<server::access::Book> access = {})
         : bundle(**BundleRegistry::select_for_replay(version, rules)),
           sessions(bundle, [&] {
               view::Sessions::Config config{max_players, 2, 1, 64, 1000, start, mode};
@@ -60,6 +63,16 @@ struct Host {
               config.allow_flight = allow_flight;
               config.use_spawn_radius = spread;
               config.data = data;
+              config.command_help = std::move(help);
+              config.verified_only = bool(trust);
+              config.secure_chat = bool(trust);
+              config.chat_trust = std::move(trust);
+              if (access) {
+                  config.access = std::move(access);
+                  config.local_operators = true;
+                  config.enforce_whitelist = true;
+                  config.console_reply = [](std::string_view) {};
+              }
               return config;
           }(), queue), wire(bundle.protocol) {
         WorldDump initial{};

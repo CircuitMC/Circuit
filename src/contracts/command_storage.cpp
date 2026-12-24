@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/contracts/command_storage.hpp>
+#include <circuit/contracts/stored_placement.hpp>
 #include <cstdint>
 #include <set>
 
@@ -97,6 +98,15 @@ struct Check {
     }
 };
 } // namespace
+
+std::optional<StorageLiteral> StorageLiteral::read(std::span<const std::byte> bytes) {
+    if (bytes.size() < 2 || bytes.size() > StorageValue::max_bytes) return {};
+    Check check{bytes.subspan(1)};
+    if (!check.payload(std::to_integer<unsigned>(bytes.front()), 0) || !check.rest.empty()) return {};
+    StorageLiteral result;
+    result.data_ = std::make_shared<const std::vector<std::byte>>(bytes.begin(), bytes.end());
+    return result;
+}
 
 std::optional<StorageValue> StorageValue::read(std::span<const std::byte> bytes) {
     if (bytes.size() < 2 || bytes.size() > max_bytes || bytes.front() != std::byte{10}) return std::nullopt;

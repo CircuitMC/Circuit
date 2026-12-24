@@ -3,6 +3,7 @@
 #include <circuit/gameplay/context.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include "projection.hpp"
+#include <circuit/gameplay/structure_program.hpp>
 #include <algorithm>
 #include <array>
 #include <set>
@@ -38,6 +39,14 @@ public:
         // A palette slot survives removal of its last block.
         for (std::uint16_t i = 0; i < size_; ++i)
             if (uses_[i] && !palette_[i].is_air()) return true;
+        return false;
+    }
+
+    template<class Matches>
+    [[nodiscard]] bool includes_if(Matches matches) const {
+        if (!bits_) return matches(air);
+        for (std::uint16_t i = 0; i < size_; ++i)
+            if (uses_[i] && matches(palette_[i])) return true;
         return false;
     }
 
@@ -156,8 +165,14 @@ public:
 
     // A view borrows the palette and words until the next cursor drop.
     void find_portal(gameplay::detail::PortalSearch& search) const;
+    [[nodiscard]] std::vector<contracts::BlockPos> find_blocks(contracts::ChunkPos low,
+                                                               contracts::ChunkPos high,
+                                                               bool (*matches)(gameplay::BlockState)) const;
+    [[nodiscard]] std::vector<contracts::BlockPos> lightning_rods(contracts::ChunkPos low,
+                                                                 contracts::ChunkPos high) const;
     // Missing and saved columns and positions outside the height have no view.
     [[nodiscard]] std::optional<gameplay::SectionView> section(contracts::BlockPos pos) const;
+    [[nodiscard]] std::optional<std::int32_t> column_top(std::int32_t x, std::int32_t z) const;
     [[nodiscard]] bool ticks_randomly(contracts::BlockPos pos) const;
     [[nodiscard]] std::optional<contracts::Generation> generation(contracts::ChunkPos pos) const;
     [[nodiscard]] std::optional<std::uint32_t> light_coverage(contracts::ChunkPos pos) const;
@@ -200,7 +215,11 @@ public:
     void set_levels(contracts::ChunkPos pos, gameplay::ChunkLevels levels, contracts::Tick now,
                     const std::function<void()>& drop_cursor, bool live_columns = false,
                     const gameplay::Terrain* terrain = nullptr,
-                    gameplay::Terrain::FluidUpdates* pending = nullptr);
+                    gameplay::Terrain::FluidUpdates* pending = nullptr,
+                    std::uint64_t* next_order = nullptr,
+                    gameplay::StructureBirth* birth = nullptr);
+    [[nodiscard]] std::optional<std::size_t> pending_after(
+        contracts::ChunkPos, const gameplay::StructureBirth&) const;
 
     // Each list merges the heads of runnable column heaps. A suspended
     // column keeps its remaining ticks locally until it can run again.
@@ -211,13 +230,19 @@ public:
 
     // After the level transitions, assign IDs from the world's counter in
     // (column, old ID) order. The observer may record but not mutate the store.
-    void return_entities(contracts::Tick now, std::uint64_t& next_id,
+    void return_entities(const contracts::VersionBundle& bundle, contracts::Tick now, std::uint64_t& next_id,
                          const std::function<void(contracts::EntityId, const gameplay::Entity&)>& observe);
 
     // Append all column-owned data, including saved columns. The blocks are
     // in canonical order; the caller canonicalizes the other lists.
     void append_to(gameplay::LevelDump& level, contracts::Tick now) const;
-    [[nodiscard]] bool empty() const { return columns_.empty(); }
+    [[nodiscard]] bool empty() const { return columns_.empty() && pending_structures_.empty(); }
+    [[nodiscard]] const auto& structure_origins() const { return structure_origins_; }
+    bool claim_map_target(const contracts::VersionBundle&, const gameplay::StructureProgram&, const gameplay::MapTarget&);
+    [[nodiscard]] const auto& pending_structures() const { return pending_structures_; }
+    [[nodiscard]] std::size_t pending_bytes() const noexcept { return pending_bytes_; }
+    // Whether the last published tick changed the unfinished columns.
+    [[nodiscard]] bool pending_changed() const { return pending_changed_; }
 
     // A tracked store remembers what it last published of each loaded
     // column, its image. publish() compares the touched columns with their
@@ -304,6 +329,16 @@ private:
     [[maybe_unused]] contracts::DimensionId dimension_;
     void visit(contracts::ChunkPos pos) const;
     std::unordered_map<contracts::ChunkPos, Entities> awaiting_;
+    gameplay::StructureOrigins structure_origins_;
+    gameplay::PendingStructures pending_structures_;
+    std::size_t pending_bytes_{};
+    // As last published, once this tick edits them. An explored world has
+    // too many of them to copy or compare on every tick.
+    std::optional<gameplay::PendingStructures> pending_before_;
+    bool pending_changed_{};
+    void edit_pending() {
+        if (tracked_ && !pending_before_) pending_before_ = pending_structures_;
+    }
     std::unordered_map<contracts::ChunkPos, Column> columns_;
 
     // What the last publish said of one column. The sections are shared

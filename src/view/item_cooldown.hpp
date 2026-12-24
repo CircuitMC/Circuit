@@ -11,7 +11,7 @@ namespace circuit::server { class Wire; }
 namespace circuit::view {
 
 struct ItemCooldown {
-    enum class Trigger { direct, projectile, bow };
+    enum class Trigger { direct, projectile, bow, trident };
     std::string group;
     std::int32_t ticks{};
     Trigger trigger{Trigger::direct};

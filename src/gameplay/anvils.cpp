@@ -4,7 +4,9 @@
 // and "Anvil mechanics"; compared with both official servers through a
 // protocol client).
 #include "internal.hpp"
+#include "item_wear.hpp"
 #include "level_cost.hpp"
+#include <circuit/contracts/workstation.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -95,13 +97,13 @@ Forged forge(const GameData& data, const ItemStack& left, const ItemStack& right
     if (!right.empty()) {
         const auto stored = data.enchantments_of(right.components, true);
         const bool book = right.item == items::enchanted_book && !stored.empty();
-        const int most = items::max_damage(left);
+        const int most = item_wear::limit(left);
         const auto repairs = data.repair_materials.find(left.item);
         if (most > 0 && repairs != data.repair_materials.end() && std::ranges::binary_search(repairs->second, right.item)) {
             int repair = std::min<int>(made.damage, most / 4);
             if (repair <= 0) return {};
             for (; repair > 0 && materials < right.count; ++materials, ++cost) {
-                made.damage = static_cast<std::uint16_t>(made.damage - repair);
+                if (!items::set_damage(made, made.damage - repair)) return {};
                 repair = std::min<int>(made.damage, most / 4);
             }
         } else {
@@ -109,7 +111,7 @@ Forged forge(const GameData& data, const ItemStack& left, const ItemStack& right
             if (most > 0 && !book) {
                 const int damage = std::max(0, most - ((most - left.damage) + (most - right.damage) + most * 12 / 100));
                 if (damage < made.damage) {
-                    made.damage = static_cast<std::uint16_t>(damage);
+                    if (!items::set_damage(made, damage)) return {};
                     cost += 2;
                 }
             }
@@ -219,15 +221,22 @@ void use_anvil(RuleContext& ctx, PlayerInventory& inv, std::optional<BlockPos> a
     // Outside creative mode the anvil wears with a chance of 12%, by an
     // unseeded random on the official servers and by one of Circuit's own
     // from the tick, the player and the place.
+    auto cue = contracts::WorkstationUse::forge;
     if (!creative && at && is_anvil(ctx.block(*at))) {
         auto chance = Rng::derive({ctx.now(), inv.player.hi, inv.player.lo, static_cast<std::uint64_t>(static_cast<std::uint32_t>(at->x)),
                                    static_cast<std::uint64_t>(static_cast<std::uint32_t>(at->y)),
                                    static_cast<std::uint64_t>(static_cast<std::uint32_t>(at->z)), 0x414E56494CULL});
         if (static_cast<float>(chance.bounded(1u << 24)) / static_cast<float>(1u << 24) < 0.12f) {
             if (const auto next = worn_anvil(ctx.block(*at))) set_block_quiet(ctx, *at, *next);
-            else set_block(ctx, *at, blocks::air());
+            else {
+                set_block(ctx, *at, blocks::air());
+                cue = contracts::WorkstationUse::break_anvil;
+            }
         }
     }
+    if (at && ctx.bundle().rules->id == contracts::portal_rules)
+        ctx.record(TraceKind::workstation_use, *at, inv.player.hi, inv.player.lo,
+                   contracts::WorkstationEvent{cue}.payload());
     set_anvil_result(ctx, inv, creative);
 }
 

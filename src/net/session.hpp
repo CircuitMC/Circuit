@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "listener.hpp"
+#include <circuit/auth/chat_key.hpp>
 
 namespace circuit::net {
 
@@ -19,6 +20,9 @@ struct SessionOptions {
 // Supply to ListenerConfig::verify_session to enable HTTPS verification.
 // All copies share a TLS context and a limit on outstanding verifications.
 // Overload fails closed immediately, without queueing more login attempts.
-[[nodiscard]] VerifySession session_verifier(SessionOptions options = {});
+// A supplied trust object also requires a valid player certificate
+// directory. Its HTTPS origin is independent of hasJoined.
+[[nodiscard]] VerifySession session_verifier(SessionOptions options = {},
+    std::shared_ptr<auth::ChatTrust> directory = {}, std::optional<SessionOptions> key_service = {});
 
 } // namespace circuit::net

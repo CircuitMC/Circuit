@@ -7,11 +7,14 @@
 #include <optional>
 
 namespace circuit::gameplay::detail {
+// The next state of a respawn anchor that can still take glowstone.
+std::optional<BlockState> charged_anchor(BlockState);
 using SpawnPlan = contracts::Result<std::function<void()>>;
 std::optional<SpawnPlan> plan_spawn_block(RuleContext&, const contracts::PlayerUse&, const PlayerInventory&, BlockState);
 
 enum class WakeReason { manual, morning, interrupted, death };
 void leave_bed(RuleContext&, contracts::PlayerKey, PlayerAvatar&, WakeReason);
+bool villager_bed(RuleContext&, contracts::EntityId, bool entering);
 void tick_sleep(RuleContext&, contracts::PlayerKey, PlayerAvatar&, bool skipped);
 bool finish_night(RuleContext&, const std::map<contracts::PlayerKey, Presence>&, Weather&, std::int64_t& day_time);
 bool sync_bed_position(RuleContext&, const contracts::CommandBody&, std::map<contracts::PlayerKey, Presence>&);

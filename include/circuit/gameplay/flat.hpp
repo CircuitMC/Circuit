@@ -121,7 +121,7 @@ private:
     };
     std::vector<std::array<FlatDecorations, 4>> variants_;
 
-    [[nodiscard]] RandomSequence stream(std::uint64_t x, std::uint64_t z) const noexcept;
+    [[nodiscard]] RandomSequence stream(std::uint64_t x, std::uint64_t z, unsigned feature = 0) const noexcept;
     [[nodiscard]] std::int32_t draw_count(RandomSequence&) const noexcept;
     [[nodiscard]] Site draw_position(RandomSequence&) const noexcept;
     void draw_shape(RandomSequence&, Site&) const noexcept;

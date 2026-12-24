@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "woodland.hpp"
+#include "bees.hpp"
 #include "internal.hpp"
 #include <algorithm>
 #include <array>
@@ -128,6 +130,41 @@ void pitcher_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
             if (k == "half") v = "upper";
         set_block(ctx, up, BlockState::registered(registry::state_of(*block_id(next), props).value()));
     }
+}
+
+bool woodland::ripe(BlockState s, bool berry) {
+    if (!s.is(BlockType::other)) return false;
+    if (berry) return name_of(s) == "sweet_berry_bush" && age_of(s) >= 2;
+    return name_of(s) == "carrots" && age_of(s) == 7;
+}
+
+int woodland::harvest(RuleContext& ctx, BlockPos pos, bool berry) {
+    const auto s = ctx.block(pos);
+    if (!ctx.game_rule("mobGriefing") || !ripe(s,berry)) return 0;
+    const int age = age_of(s);
+    if (!set_block(ctx,pos,with_age(s,berry ? 1 : age-1))) return 0;
+    return berry ? 1 + ctx.random_int(2) + (age == 3) : 1;
+}
+
+bool bees::grow(RuleContext& ctx, BlockPos pos) {
+    const auto s = ctx.block(pos);
+    if (s.is_unloaded()) return false;
+    const auto name = name_of(s);
+    if (name == "cave_vines" || name == "cave_vines_plant") {
+        auto props = registry::properties(s.registry_state());
+        for (auto& [key,value] : props) if (key == "berries" && value == "false") {
+            value = "true";
+            set_block_quiet(ctx, pos, BlockState::registered(registry::state_of(*block_id(s), props).value()));
+            return true;
+        }
+        return false;
+    }
+    if ((!is_crop(s) && !is_stem(s) && name != "sweet_berry_bush") || name == "pitcher_crop") return false;
+    const auto max = name == "beetroots" || name == "sweet_berry_bush" ? 3 : name == "torchflower_crop" ? 2 : 7;
+    const auto age = age_of(s);
+    if (age >= max) return false;
+    set_block_quiet(ctx, pos, name == "torchflower_crop" && age + 1 == max ? named(ctx,"torchflower") : with_age(s,age+1));
+    return true;
 }
 
 void crop_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {

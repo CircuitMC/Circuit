@@ -2,6 +2,8 @@
 #include "sessions.hpp"
 #include "summon_arguments.hpp"
 #include "title.hpp"
+#include "../server/dialog.hpp"
+#include "../server/server_data.hpp"
 #include "command_feedback.hpp"
 #include "../server/functions.hpp"
 #include "../server/command_target.hpp"
@@ -69,7 +71,7 @@ bool preview(gameplay::LivingState& state, const PlayerEffect& e) {
 } // namespace
 
 void Sessions::component_command(Player& sender, std::string_view text, net::Outbox& out) {
-    if (!config_.allow_local_commands || !avatars() || config_.chunk_projection != ChunkProjection::current) return;
+    if (permission(sender) < 2 || !avatars() || config_.chunk_projection != ChunkProjection::current) return;
     using namespace command_feedback;
     const bool modern = bundle_.protocol == 772;
     const auto fail = [&](const CommandError& error) {
@@ -85,10 +87,36 @@ void Sessions::component_command(Player& sender, std::string_view text, net::Out
     if (end == text.npos) return fail({translated("command.unknown.command"), text.size()});
     if (end + 1 == text.size()) return fail({translated("command.unknown.argument"), end});
     const auto payload = text.substr(end + 1);
-    const auto name = text.substr(start + 1, end - start - 1);
+    const bool dialog = modern && text.substr(0, start) == "dialog";
+    const auto target_end = dialog ? text.find(' ', end + 1) : end;
+    const auto name = dialog ? text.substr(end + 1, target_end - end - 1) : text.substr(start + 1, end - start - 1);
+    const auto verb = dialog ? text.substr(start + 1, end - start - 1) : payload.substr(0, payload.find(' '));
     const bool message = text.substr(0, start) == "tellraw";
     net::Bytes packet;
-    if (message) {
+    if (dialog) {
+        if (verb != "clear" && verb != "show") return fail({translated("command.unknown.argument"), start + 1});
+        if (name.empty()) return fail({translated("command.unknown.argument"), end + 1});
+        if (verb == "clear") {
+            if (target_end != text.npos) return fail({translated("command.unknown.argument"), target_end + 1});
+            packet = wire_.clear_dialog();
+        } else {
+            if (target_end == text.npos || target_end + 1 >= text.size())
+                return fail({translated("command.unknown.command"), text.size()});
+            const auto& registry = config_.data ? config_.data->registries : *server::synced_registries(bundle_.protocol);
+            server::dialog::Registry context{registry};
+            if (config_.data) context.tags = config_.data->tags;
+            const auto show = server::dialog::parse(context, text.substr(target_end + 1));
+            if (!show) {
+                const auto& error = show.error();
+                if (!error.missing.empty())
+                    return fail({translated("argument.resource_or_id.no_such_element",
+                                            strings({error.missing, "minecraft:dialog"})), text.size()});
+                return fail({translated("argument.resource_or_id.failed_to_parse", strings({error.reason})), text.size()});
+            }
+            packet = std::visit([&](const auto& value) { return wire_.show_dialog(value); }, *show);
+        }
+    } else if (message) {
+
         auto component = command_component(payload, end + 1, modern);
         if (!component) return fail(component.error());
         packet = wire_.system_chat(*component);
@@ -121,9 +149,9 @@ void Sessions::component_command(Player& sender, std::string_view text, net::Out
     }
     if (message) return;
 
-    const auto verb = payload.substr(0, payload.find(' '));
-    std::string key = "commands.title.";
-    if (verb == "clear") key += "cleared";
+    std::string key = dialog ? "commands.dialog." : "commands.title.";
+    if (dialog) key += verb;
+    else if (verb == "clear") key += "cleared";
     else if (verb == "reset" || verb == "times") key += verb;
     else key.append("show.").append(verb);
     key += single ? ".single" : ".multiple";
@@ -146,7 +174,7 @@ void Sessions::component_command(Player& sender, std::string_view text, net::Out
 
 bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args, net::Outbox& out,
                              const runtime::Engine& engine) {
-    if (!config_.allow_local_commands || args.empty()) return false;
+    if (permission(p) < 2 || args.empty()) return false;
     const auto action = args.front();
     const auto target = [&](std::string_view name) -> Player* {
         if (name == "@s" || name == "@p") return &p;
@@ -175,7 +203,7 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
                 out.send(p.id, wire_.system_chat(command_feedback::red_line(command_feedback::translated(std::move(key)))));
                 return true;
             };
-            auto animal = animal_summon(bundle_, *species, std::span(args).subspan(2), level, p.position);
+            auto animal = animal_summon(bundle_, *species, std::span(args).subspan(2), level, p.position, &wire_);
             if (!animal) {
                 if (!current || *species != AnimalSpecies::cow) return false;
                 Vec3 pos{};
@@ -213,7 +241,7 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
             if (!engine.block(level, block_of(animal->position))) return reject("commands.summon.failed");
             const auto admission = commands_.admit(*animal, level);
             if (!admission) return reject("commands.summon.failed");
-            if (walking) actions_.emplace(*admission, Action{.id = p.id, .mobile_summon = true});
+            if (current) track_summon(*admission, p.id);
             return true;
         }
         if (count < 5) return false;
@@ -256,8 +284,8 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
             return true;
         };
         if (!experience_settled() || !commands_.all_pending([](auto, const CommandBody& body, auto) {
-            return !std::holds_alternative<PlayerHurt>(body) && !std::holds_alternative<PlayerAttack>(body) &&
-                   !std::holds_alternative<PlayerAttackAnimal>(body);
+            return !contracts::holds_alternative<PlayerHurt>(body) && !contracts::holds_alternative<PlayerAttack>(body) &&
+                   !contracts::holds_alternative<PlayerAttackAnimal>(body);
         })) return unsettled();
         const auto* chosen = command_target(p, args[2]);
         if (!chosen) return error("argument.entity.notfound.player");

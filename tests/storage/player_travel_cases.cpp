@@ -4,7 +4,9 @@
 #include "../support/engine_under_test.hpp"
 #include "../support/scenario.hpp"
 #include "memory_fs.hpp"
+#include <circuit/gameplay/items.hpp>
 #include <circuit/storage/world_directory.hpp>
+#include <limits>
 
 namespace {
 using namespace circuit::test;
@@ -29,6 +31,122 @@ Checkpoint travelers(const char* id) {
         s.level(d).chunks.push_back({{-1, 1}, 1, ChunkLevel::unloaded, 34, 34});
     }
     return c;
+}
+
+CIRCUIT_TEST("player motion marker 132 preserves the spin weapon and independent recent displacements") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = travelers(id);
+        const auto previous = storage::encode_checkpoint(c);
+        const auto sum = digest(c.state);
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto legacy = storage::detail::saving_format(c).value();
+        const auto body_size = storage::checkpoint_body(c).size();
+        auto redundant = legacy;
+        redundant.player_motion = true;
+        require(!storage::decode_checkpoint(storage::detail::encode_header(c, redundant)), "unused motion marker");
+        auto& first = *c.state.players.at(0).avatar;
+        auto& second = *c.state.players.at(1).avatar;
+        auto& third = *c.state.players.at(2).avatar;
+        first.recent_motion = {6, -0., -8};
+        const auto moved = storage::encode_checkpoint(c);
+        require(moved.at(11) == std::byte{132} && moved.at(15) == std::byte{55} &&
+                storage::checkpoint_body(c).size() == body_size + 3 + 3 * sizeof(double) &&
+                storage::decode_checkpoint(moved) == c, "length ten and a one-byte absence for each other avatar");
+        require(digest(c.state) != sum, "recent motion affects state identity");
+        second.spin_ticks = 20;
+        second.spin_slot = offhand_slot;
+        second.spin_weapon = {items::trident, 1, 17, ComponentPatch::make(bundle.protocol,
+            {{0, {std::byte{10}, std::byte{0}}}}, {}, {})};
+        third.spin_ticks = 1;
+        third.spin_slot = hotbar_first;
+        third.spin_weapon = {items::trident, 1, 1};
+        third.recent_motion = {.25, -.125, 1.5};
+        third.portal.cooldown = 6;
+        const auto encoded = storage::encode_checkpoint(c);
+        const auto read = storage::decode_checkpoint(encoded);
+        require(encoded.at(11) == std::byte{132} && encoded.at(15) == std::byte{77} &&
+                encoded.at(19) == std::byte{55} && read == c && storage::encode_checkpoint(*read) == encoded,
+                "movement, spin and independent travel extensions");
+        require(restore_engine(bundle, c.seed, c.state)->dump() == c.state, "active spin survives a cold engine restore");
+        const auto resting = digest(c.state);
+        const auto bytes = storage::checkpoint_body(c).size();
+        second.spin_motion = {0, -.005, 2.25};
+        const auto boosted = storage::encode_checkpoint(c);
+        require(storage::checkpoint_body(c).size() == bytes + 3 * sizeof(double), "one displacement vector");
+        require(digest(c.state) != resting, "unspent impulse affects state identity");
+        require(storage::decode_checkpoint(boosted) == c, "initial Riptide impulse is independent of recent motion");
+        require(restore_engine(bundle, c.seed, c.state)->dump() == c.state, "unspent impulse survives cold restore");
+        const auto offhand = storage::checkpoint_body(c);
+        const auto held = digest(c.state);
+        second.spin_slot = offhand_slot - 1;
+        const auto main = storage::checkpoint_body(c);
+        require(main.size() == offhand.size() && digest(c.state) != held, "the starting hand affects identity");
+        std::size_t changed = 0;
+        for (std::size_t i = 0; i < main.size(); ++i) {
+            if (main[i] == offhand[i]) continue;
+            ++changed;
+            require(offhand[i] == std::byte{45} && main[i] == std::byte{44}, "the spin slot occupies one byte");
+        }
+        require(changed == 1 && storage::decode_checkpoint(storage::encode_checkpoint(c)) == c, "last hotbar slot");
+        second.spin_slot = offhand_slot;
+        for (bool columns : {false, true}) {
+            MemoryFilesystem files;
+            const Path path = "/spin";
+            {
+                WorldDirectory writer(files, path, id, c.rules_id, world_id);
+                require(!writer.recover().value(), "empty world");
+                if (columns) writer.checkpoint_columns(c).value();
+                else writer.checkpoint(c).value();
+            }
+            WorldDirectory reader(files, path, id, c.rules_id, world_id);
+            const auto got = reader.recover();
+            require(got && *got && (**got).checkpoint == c, got ? "full spin state" : got.error());
+        }
+        bool refused{};
+        try { (void)storage::detail::encode_header(c, legacy); }
+        catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "an earlier envelope cannot discard motion");
+        for (auto& p : c.state.players) p.avatar->clear_motion();
+        third.portal.cooldown = 0;
+        require(storage::encode_checkpoint(c) == previous && digest(c.state) == sum, "old bytes and digest restored");
+    }
+}
+
+CIRCUIT_TEST("player motion refuses a foreign spin weapon, stale timer, invalid speed or earlier rules") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        for (int k = 0; k < 18; ++k) {
+            auto c = travelers(id);
+            auto& a = *c.state.players.front().avatar;
+            a.spin_ticks = 1;
+            a.spin_slot = hotbar_first;
+            a.spin_weapon = {items::trident, 1, 3};
+            switch (k) {
+            case 0: a.recent_motion.x = 10.001; break;
+            case 1: a.recent_motion.y = std::numeric_limits<double>::quiet_NaN(); break;
+            case 2: a.recent_motion.z = std::numeric_limits<double>::infinity(); break;
+            case 3: a.spin_ticks = 21; break;
+            case 4: a.spin_ticks = 0; break;
+            case 5: a.spin_weapon = {}; break;
+            case 6: a.spin_weapon.item = items::bow; break;
+            case 7: a.spin_weapon.count = 2; break;
+            case 8:
+                a.spin_weapon.components = ComponentPatch::make(bundle.protocol == 769 ? 772 : 769,
+                    {{0, {std::byte{10}, std::byte{0}}}}, {}, {});
+                break;
+            case 9: c.rules_id = player_rules; break;
+            case 10: a.spin_slot = hotbar_first - 1; break;
+            case 11: a.spin_slot = offhand_slot + 1; break;
+            case 12: a.spin_slot = 0; break;
+            case 13: a.spin_ticks = 0; a.spin_weapon = {}; break;
+            case 14: a.spin_motion.z = 2.25; break;
+            case 15: a.spin_ticks = 20; a.spin_motion.z = 194; break;
+            case 16: a.spin_ticks = 20; a.spin_motion.x = std::numeric_limits<double>::quiet_NaN(); break;
+            case 17: a.clear_motion(); a.spin_motion.y = -.005; break;
+            }
+            require(!storage::detail::saving_format(c), "reject incompatible motion before publication");
+        }
+    }
 }
 
 CIRCUIT_TEST("portal progress, interrupted credits and death locations survive full and split world saves") {
@@ -249,6 +367,47 @@ CIRCUIT_TEST("adventure checkpoints require v15 and mark only snapshots with an 
         c.state.players.front().avatar->portal.cooldown = 0;
         c.state.players.front().avatar->game_mode = original;
         require(previous == storage::encode_checkpoint(c), "last adventure player left the mode");
+    }
+}
+
+CIRCUIT_TEST("vertical motion marker 138 preserves pending fall without a displacement or a spin") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = travelers(id);
+        const auto old = storage::encode_checkpoint(c);
+        const auto old_digest = digest(c.state);
+        const auto bytes = storage::checkpoint_body(c).size();
+        auto& first = *c.state.players.at(0).avatar;
+        first.vertical_motion = -1.554418620911162;
+        auto layout = storage::detail::saving_format(c).value();
+        require(layout.vertical_motion && layout.player_motion, "fall extends player motion");
+        layout.player_motion = false;
+        require(!layout.valid(), "cannot omit motion byte");
+        auto encoded = storage::encode_checkpoint(c);
+        require(encoded.at(11) == std::byte{138} && encoded.at(15) == std::byte{132} &&
+                storage::checkpoint_body(c).size() == bytes + 3 + sizeof(double) &&
+                storage::decode_checkpoint(encoded) == c, "one fall among three players");
+        require(digest(c.state) != old_digest, "fall affects state identity");
+        encoded.erase(encoded.begin() + 8, encoded.begin() + 12);
+        require(!storage::decode_checkpoint(encoded), "previous motion layout rejects an unmarked fall");
+        c.state.players.at(1).avatar->recent_motion.z = .25;
+        for (bool columns : {false, true}) {
+            MemoryFilesystem files;
+            const Path path = "/fall";
+            {
+                WorldDirectory writer(files, path, id, c.rules_id, world_id);
+                if (columns) writer.checkpoint_columns(c).value();
+                else writer.checkpoint(c).value();
+            }
+            WorldDirectory reader(files, path, id, c.rules_id, world_id);
+            const auto got = reader.recover();
+            require(got && *got && (**got).checkpoint == c, got ? "fall state recovered" : got.error());
+        }
+        for (double v : {1., -4.01, -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()}) {
+            first.vertical_motion = v;
+            require(!storage::detail::saving_format(c), "invalid fall refused");
+        }
+        for (auto& p : c.state.players) p.avatar->clear_motion();
+        require(storage::encode_checkpoint(c) == old && digest(c.state) == old_digest, "older bytes and digest restored");
     }
 }
 } // namespace

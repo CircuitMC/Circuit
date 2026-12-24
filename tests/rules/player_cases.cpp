@@ -13,6 +13,63 @@ using namespace circuit::gameplay;
 using circuit::test::require;
 using contracts::ErrorCode;
 
+CIRCUIT_TEST("creeper explosions use the living blast registration in both releases") {
+    static_assert(static_cast<unsigned>(Harm::player_explosion) == 26 &&
+                  static_cast<unsigned>(Harm::explosion) == 27 && harm_count == 37);
+    require(player::damage_type(Harm::explosion) == "minecraft:explosion" &&
+            player::damage_type(Harm::player_explosion) == "minecraft:player_explosion" &&
+            player::damage_type(Harm::bad_respawn_point) == "minecraft:bad_respawn_point" &&
+            living::damage_rule(Harm::player_explosion).empty(), "distinct explosion sources");
+}
+
+static_assert(static_cast<unsigned>(Harm::trident) == 23);
+CIRCUIT_TEST("warden sonic booms ignore armor and enchantment protection and keep ordinary hurt protection") {
+    static_assert(static_cast<unsigned>(Harm::sonic_boom) == 28);
+    require(player::damage_type(Harm::sonic_boom) == "minecraft:sonic_boom" &&
+            living::damage_rule(Harm::sonic_boom).empty(), "registered sound damage");
+    LivingState victim;
+    living::Equipment armor{};
+    armor[static_cast<std::size_t>(equipment::Slot::chest)] = {items::netherite_chestplate, 1};
+    auto first = living::hurt(victim, Harm::sonic_boom, 10, armor, {.protection = 20.f});
+    require(first.fresh && !first.armor_wear && victim.health == 10, "no wear and no reduction");
+    require(!living::hurt(victim, Harm::sonic_boom, 10).applied, "ordinary hurt guard");
+}
+
+CIRCUIT_TEST("wind charge damage does not depend on fire damage") {
+    static_assert(static_cast<unsigned>(Harm::spit) == 33);
+    require(player::damage_type(Harm::spit) == "minecraft:spit" && living::damage_rule(Harm::spit).empty(),
+            "spit does not borrow the wind charge damage type");
+    static_assert(static_cast<unsigned>(Harm::wind_charge) == 32 && Harm::wind_charge != Harm::arrow);
+    require(player::damage_type(Harm::wind_charge) == "minecraft:wind_charge" &&
+            living::damage_rule(Harm::wind_charge).empty(), "independent damage type");
+    LivingState body;
+    living::give(body, effects::id("fire_resistance").value(), effects::Level{0, 80});
+    require(living::hurt(body, Harm::wind_charge, 1).fresh && body.health == 19, "non-burning contact");
+}
+
+CIRCUIT_TEST("directional projectiles retain their own damage keys and share the fire gate") {
+    static_assert(static_cast<unsigned>(Harm::fireball) == 29 &&
+                  static_cast<unsigned>(Harm::unattributed_fireball) == 30 &&
+                  static_cast<unsigned>(Harm::dragon_breath) == 31);
+    require(player::damage_type(Harm::fireball) == "minecraft:fireball" &&
+            player::damage_type(Harm::unattributed_fireball) == "minecraft:unattributed_fireball" &&
+            player::damage_type(Harm::dragon_breath) == "minecraft:indirect_magic", "direct and cloud source");
+    LivingState s;
+    living::give(s, effects::id("fire_resistance").value(), effects::Level{0, 80});
+    for (auto h : {Harm::fireball, Harm::unattributed_fireball}) {
+        require(living::damage_rule(h) == "fireDamage" && !living::hurt(s, h, 5).applied,
+                "fire resistance prevents the direct hit");
+    }
+    require(living::damage_rule(Harm::dragon_breath).empty() &&
+            living::hurt(s, Harm::dragon_breath, 6).fresh && s.health == 14, "magic bypasses fire resistance");
+}
+
+CIRCUIT_TEST("trident damage is an indirect armored hit with a dedicated damage type") {
+    require(player::damage_type(Harm::trident) == "minecraft:trident" &&
+            player::damage_type(Harm::fireworks) == "minecraft:fireworks" &&
+            living::damage_rule(Harm::trident).empty(), "trident damage registration");
+}
+
 struct Scene final : test::rules::RuleStub {
     using RuleContext::enter;
     explicit Scene(const contracts::VersionBundle& version, const GameData* data = nullptr)
@@ -248,6 +305,7 @@ CIRCUIT_TEST("avatar: armor wear, cooldown, immunity, game rule and invalid comm
         require(s.hurt(Harm::in_fire, 1).has_value() && s.events.empty() && s.p == before, "disabled");
         require(!s.hurt(Harm::magic, std::numeric_limits<float>::infinity()) &&
                 !s.hurt(Harm::mob_attack, 2) &&
+                !s.hurt(Harm::trident, 8) &&
                 !s.hurt(static_cast<Harm>(harm_count), 1) && !s.effect("speed", 256, 1) &&
                 !s.effect("speed", 0, -2) && s.p == before, "invalid inputs");
         s.off = {};
@@ -261,6 +319,38 @@ CIRCUIT_TEST("avatar: armor wear, cooldown, immunity, game rule and invalid comm
         require(s.effect("fire_resistance", 0, 0).has_value() && s.hurt(Harm::lava, 4).has_value() &&
                 s.events.size() == 4 && s.p.living.last_hurt == 4, "effect cleared");
     });
+}
+
+CIRCUIT_TEST("avatar: item resistance spares armor by damage type before the wear random draw") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        GameData data;
+        data.item_resists = [](const contracts::ItemStack& item, std::string_view type) {
+            return (item.item == items::iron_chestplate && type == "minecraft:lava") ||
+                   (item.item == items::leather_boots && type == "minecraft:cactus");
+        };
+        const auto& version = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        for (auto harm : {Harm::lava, Harm::cactus}) {
+            Scene s(version, &data);
+            s.inv.slots[5] = {items::iron_helmet, 1};
+            s.inv.slots[6] = {items::iron_chestplate, 1};
+            s.inv.slots[7] = {items::iron_leggings, 1};
+            s.inv.slots[8] = {items::iron_boots, 1};
+            require(s.hurt(harm, 12).has_value() && s.p.living.health == 12.32f, "resistant piece still supplies armor");
+            require(s.inv.slots[5].damage == 3 && s.inv.slots[6].damage == (harm == Harm::lava ? 0 : 3) &&
+                    s.inv.slots[7].damage == 3 && s.inv.slots[8].damage == 3, "only the matching piece is spared");
+        }
+        data.enchantments_of = [](const auto&, bool) { return std::vector<std::pair<std::uint32_t, int>>{{7, 1}}; };
+        auto& e = data.enchantment_effects[7];
+        e.slots = enchantments::slot_bit(equipment::Slot::feet);
+        e.item_damage.emplace_back().chance.a = 1;
+        for (auto rules : {contracts::player_rules, contracts::portal_rules}) {
+            Scene s(**contracts::BundleRegistry::select_for_replay(id, rules), &data);
+            s.inv.slots[8] = {items::leather_boots, 1};
+            require(s.hurt(Harm::cactus, 1).has_value() && !s.inv.slots[8].damage &&
+                    s.random.draws() == (rules == contracts::portal_rules ? 0u : 1u),
+                    "only old replays take the guaranteed unbreaking roll");
+        }
+    }
 }
 
 CIRCUIT_TEST("avatar: enchantment protection, damage immunity and spared wear are equipment dependent") {

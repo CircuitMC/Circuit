@@ -8,10 +8,13 @@
 // "Damage").
 namespace circuit::gameplay::damage {
 
+// Additional base damage on a qualifying mace attack, before a possible critical hit.
+float smash_bonus(float fall, float density) noexcept;
+
 // What armor leaves of damage: its points take 4% each, less 2% per point
 // of damage over 1 + toughness / 8 (the target versions' float arithmetic),
 // but never less than a fifth of the points' 4% nor more than 80%.
-float after_armor(float damage, float armor, float toughness) noexcept;
+float after_armor(float damage, float armor, float toughness, float adjustment = 0) noexcept;
 // What the resistance effect leaves: 20% less per level (amplifier + 1),
 // nothing from level 5.
 float after_resistance(float damage, std::int32_t amplifier) noexcept;

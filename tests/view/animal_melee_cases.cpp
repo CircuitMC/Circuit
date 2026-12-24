@@ -46,7 +46,7 @@ CIRCUIT_TEST("animal melee resolves a live number once per attack and defers an 
         h.out.flush();
         const auto commands = h.queue.drain();
         require(commands.size() == 2 && commands.front().admission == first, "no stale target or speculative command");
-        const auto& initial = std::get<PlayerAttackAnimal>(commands.front().body);
+        const auto& initial = contracts::get<PlayerAttackAnimal>(commands.front().body);
         require(initial == PlayerAttackAnimal{player, {2}, initial.charge_ticks, false} && initial.charge_ticks > 0 &&
                 commands.back() == Command{first + 1, PlayerAttackAnimal{player, {2}, 0, false}},
                 "an immediate repeat uses zero charge and the same persistent target");
@@ -71,7 +71,7 @@ CIRCUIT_TEST("animal melee leaves older rules historical cameras and spectator c
             h.sessions.process(h.network, h.out, *h.engine);
             const auto commands = h.queue.drain();
             const auto hits = std::ranges::count_if(commands, [](const auto& cmd) {
-                return std::holds_alternative<PlayerAttackAnimal>(cmd.body);
+                return contracts::holds_alternative<PlayerAttackAnimal>(cmd.body);
             });
             require(hits == (path >= 3), "only active v15 creative and adventure paths admit a new strike here");
         }

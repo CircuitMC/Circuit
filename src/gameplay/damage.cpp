@@ -8,13 +8,23 @@
 
 namespace circuit::gameplay::damage {
 
+// The first three blocks earn four points each, the next five earn two,
+// and each remaining block earns one. Density applies across all bands.
+float smash_bonus(float fall, float density) noexcept {
+    if (!(fall > 1.5f)) return 0.f;
+    const float points = fall <= 3.f ? 4.f * fall : fall <= 8.f ? 12.f + (fall - 3.f) * 2.f : 22.f + (fall - 8.f);
+    return points + fall * density;
+}
+
 // minecraft.wiki "Armor": armor - 4 * damage / (toughness + 8), between a
 // fifth of the armor and 20, over 25 (client/fire: 13 armor and 5
 // toughness leave 0.49230766 of 1; 10 and 2 leave 0.616 of 1; 13 and 5
 // leave 2.1169229 of 4, to the float).
-float after_armor(float damage, float armor, float toughness) noexcept {
+float after_armor(float damage, float armor, float toughness, float adjustment) noexcept {
     const float effective = std::clamp(armor - 4.0f * damage / (toughness + 8.0f), armor / 5.0f, 20.0f);
-    return damage * (1.0f - effective / 25.0f);
+    // Breach subtracts from the fraction stopped, after the toughness
+    // calculation and before protection and resistance.
+    return damage * (1.0f - std::clamp(effective / 25.0f + adjustment, 0.f, 1.f));
 }
 
 // client/fire: resistance II leaves 0.6 of 1.
@@ -97,7 +107,11 @@ Breath breathe(std::int32_t air, bool losing) noexcept {
 // client/drown: 1 to 140 a tick in powder snow, 138 down to 0 by two out of
 // it; leather boots keep it at 0.
 std::int32_t frost(std::int32_t ticks, bool freezing) noexcept {
-    return freezing ? std::min(ticks + 1, frozen_max) : std::max(ticks - 2, 0);
+    // A release can load any signed int. Apply the bounds after
+    // advancing the tracked value, including signed wraparound.
+    const auto raw = static_cast<std::uint32_t>(ticks);
+    const auto step = std::bit_cast<std::int32_t>(freezing ? raw + 1U : raw - 2U);
+    return freezing ? std::min(step, frozen_max) : std::max(step, 0);
 }
 
 // client/drown: -0.0003571428533177823 at 1 tick, -0.05000000074505806 at

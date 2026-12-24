@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "boat.hpp"
 #include "internal.hpp"
+#include "cart_motion.hpp"
+#include "command_tick.hpp"
+#include "passive_spawn.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/sky.hpp>
 #include <circuit/gameplay/survival.hpp>
@@ -292,27 +296,7 @@ void relocate(RuleContext& ctx, EntityId id, Vec3 start, Vec3 to) {
 namespace {
 using blocks::RailShape;
 
-// The two ends of a rail shape, as offsets from its cell (a raised end a
-// block up is -1 at the other end: the shape's low end lies a block down
-// from its high one, seen from the cell above).
-struct Exits {
-    std::array<int, 3> a, b;
-};
-Exits exits(RailShape r) {
-    switch (r) {
-    case RailShape::north_south: return {{0, 0, -1}, {0, 0, 1}};
-    case RailShape::east_west: return {{-1, 0, 0}, {1, 0, 0}};
-    case RailShape::ascending_east: return {{-1, -1, 0}, {1, 0, 0}};
-    case RailShape::ascending_west: return {{-1, 0, 0}, {1, -1, 0}};
-    case RailShape::ascending_north: return {{0, 0, -1}, {0, -1, 1}};
-    case RailShape::ascending_south: return {{0, -1, -1}, {0, 0, 1}};
-    case RailShape::south_east: return {{0, 0, 1}, {1, 0, 0}};
-    case RailShape::south_west: return {{0, 0, 1}, {-1, 0, 0}};
-    case RailShape::north_west: return {{0, 0, -1}, {-1, 0, 0}};
-    case RailShape::north_east: return {{0, 0, -1}, {1, 0, 0}};
-    }
-    return {{0, 0, -1}, {0, 0, 1}};
-}
+using cart::exits;
 
 double horizontal(Vec3 v) { return std::sqrt(v.x * v.x + v.z * v.z); }
 
@@ -342,10 +326,42 @@ std::optional<Vec3> on_track(RuleContext& ctx, Vec3 p) {
     return out;
 }
 
+double cart_limit(const Entity& e, bool wet) {
+    if (e.minecart().load.type() == CartType::furnace) return wet ? .15 : .2;
+    return wet ? .2 : .4;
+}
+
+// The clipped step and the velocity are separate. Even after moving
+// just .2 blocks, the next push is applied to the full rail velocity.
+void power_cart(contracts::FurnaceCart& drive, Vec3& v, bool wet) {
+    const auto push = drive.push_x * drive.push_x + drive.push_y * drive.push_y + drive.push_z * drive.push_z;
+    if (push > 1.e-7) {
+        const auto speed = v.x * v.x + v.z * v.z;
+        if (speed > .001) {
+            // Project the push onto the moving cart. Gravity contributes
+            // to this direction even on a horizontal rail.
+            const double dot = drive.push_x * v.x + drive.push_y * v.y + drive.push_z * v.z;
+            const double scale = dot / (speed + v.y * v.y);
+            Vec3 projected{v.x * scale, v.y * scale, v.z * scale};
+            const auto length = std::sqrt(projected.x * projected.x + projected.y * projected.y +
+                                          projected.z * projected.z);
+            const auto magnitude = std::sqrt(push);
+            drive.push_x = length < .0001 ? 0. : projected.x / length * magnitude;
+            drive.push_y = length < .0001 ? 0. : projected.y / length * magnitude;
+            drive.push_z = length < .0001 ? 0. : projected.z / length * magnitude;
+        }
+        v = {.8 * v.x + drive.push_x, 0., .8 * v.z + drive.push_z};
+        if (wet) v = {v.x * .1, 0., v.z * .1};
+    } else v = {.98 * v.x, 0., .98 * v.z};
+    v = {v.x * .96, 0., v.z * .96};
+    if (wet) v = {v.x * .95f, 0., v.z * .95f};
+}
+
 // One tick along a rail at `pos`: the minecart follows the rail's line,
 // gains speed down a slope, brakes on an unpowered powered rail and is
 // pushed along by a powered one.
-void along_rail(RuleContext& ctx, Entity& e, Vec3& v, Vec3& p, BlockPos pos, BlockState rail, bool in_water) {
+void along_rail(RuleContext& ctx, Entity& e, Vec3& v, Vec3& p, BlockPos pos, BlockState rail, bool in_water,
+                contracts::FurnaceCart* drive, bool& collided) {
     const auto start = on_track(ctx, p);
     const auto shape = static_cast<RailShape>(rail.level());
     const bool powered_kind = rail.variant() == static_cast<std::uint8_t>(blocks::RailKind::powered);
@@ -365,7 +381,8 @@ void along_rail(RuleContext& ctx, Entity& e, Vec3& v, Vec3& p, BlockPos pos, Blo
     if (v.x * ex + v.z * ez < 0.0) ex = -ex, ez = -ez;
     const double speed = std::min(2.0, horizontal(v));
     v = {speed * ex / length, v.y, speed * ez / length};
-    if (brake) {
+    const bool pushed = cart::rider_input(ctx, e, v);
+    if (brake && !pushed) {
         if (horizontal(v) < 0.03) v = {};
         else v = {v.x * 0.5, v.y * 0.0, v.z * 0.5};
     }
@@ -377,10 +394,13 @@ void along_rail(RuleContext& ctx, Entity& e, Vec3& v, Vec3& p, BlockPos pos, Blo
     else if (dz == 0.0) t = p.x - pos.x;
     else t = ((p.x - x0) * dx + (p.z - z0) * dz) * 2.0;
     p = {x0 + dx * t, y, z0 + dz * t};
-    const double limit = in_water ? 0.2 : 0.4;
-    Vec3 step{std::clamp(v.x, -limit, limit), 0.0, std::clamp(v.z, -limit, limit)};
+    const double limit = cart_limit(e, in_water);
+    const bool occupied = e.minecart().ride.read().seats[0].occupied();
+    const double amount = occupied ? .75 : 1.;
+    Vec3 step{std::clamp(v.x * amount, -limit, limit), 0.0, std::clamp(v.z * amount, -limit, limit)};
     Vec3 moved{};
     e.on_ground = move_entity(ctx, p, v, step, static_cast<double>(0.98f), static_cast<double>(0.7f), &e, &moved);
+    collided = std::abs(moved.x - step.x) > 1.e-5 || std::abs(moved.z - step.z) > 1.e-5;
     entity_fell(ctx, e, p, moved, e.on_ground);
     // Reaching a raised end's cell, it climbs to it.
     const auto at_end = [&](const std::array<int, 3>& end) {
@@ -389,8 +409,22 @@ void along_rail(RuleContext& ctx, Entity& e, Vec3& v, Vec3& p, BlockPos pos, Blo
     if (at_end(a)) p.y += a[1];
     else if (at_end(b)) p.y += b[1];
     // Slowdown, then the speed a change of height gives or takes.
-    v = {v.x * 0.96, v.y * 0.0, v.z * 0.96};
-    if (in_water) v = {v.x * 0.95, v.y * 0.95, v.z * 0.95};
+    if (drive) power_cart(*drive, v, in_water);
+    else if (cart::inventory(e)) {
+        // The two container variants use a float multiplier based on
+        // the same 0..15 fullness signal used by a detector rail.
+        // Rolling over a rail is not an inventory read. A sealed cart
+        // gets no empty-slot bonus until an actual inventory access.
+        const auto& load = *e.minecart().load;
+        float drag = .98f;
+        if (!load.loot) drag += (15 - cart::fullness(load)) * .001f;
+        if (in_water) drag *= .95f;
+        v = {v.x * drag, v.y * 0.0, v.z * drag};
+    } else {
+        const auto drag = occupied ? .997 : .96;
+        v = {v.x * drag, v.y * 0.0, v.z * drag};
+        if (in_water) v = {v.x * 0.95, v.y * 0.95, v.z * 0.95};
+    }
     if (const auto end = on_track(ctx, p); end && start) {
         const double gain = (start->y - end->y) * 0.05;
         const double h = horizontal(v);
@@ -456,6 +490,18 @@ void push_minecart(RuleContext& ctx, EntityId pushed, EntityId pusher) {
     const auto facing = normalized(static_cast<double>(table_cos(radians)), static_cast<double>(table_sin(radians)));
     if (std::abs(toward.x * facing.x + toward.z * facing.z) < static_cast<double>(0.8f)) return;
     const auto vb = b->velocity, va = a->velocity;
+    const bool engine_a = a->minecart().load.type() == CartType::furnace;
+    const bool engine_b = b->minecart().load.type() == CartType::furnace;
+    if (engine_a != engine_b) {
+        // The heavier car retains its momentum even when out of fuel.
+        const auto engine = engine_a ? va : vb;
+        const auto trailer = engine_a ? vb : va;
+        const auto sign = engine_a ? -1. : 1.;
+        ctx.entity(engine_a ? pushed : pusher)->velocity =
+            {trailer.x * .2 + (engine.x + sign * dx), trailer.y, trailer.z * .2 + (engine.z + sign * dz)};
+        ctx.entity(engine_a ? pusher : pushed)->velocity = {engine.x * .95, engine.y, engine.z * .95};
+        return;
+    }
     const double ax = (va.x + vb.x) / 2.0, az = (va.z + vb.z) / 2.0;
     auto* bw = ctx.entity(pushed);
     bw->velocity = {vb.x * 0.2 + (ax - dx), vb.y, vb.z * 0.2 + (az - dz)};
@@ -470,17 +516,19 @@ void push_minecart(RuleContext& ctx, EntityId pushed, EntityId pusher) {
 // modeled (riding).
 void after_move(RuleContext& ctx, EntityId id, Vec3 start, float yaw_before) {
     auto* e = ctx.entity(id);
-    const double dx = start.x - e->position.x, dz = start.z - e->position.z;
-    if (dx * dx + dz * dz > 0.001) {
-        e->minecart().yaw = static_cast<float>(std::atan2(dz, dx) * 180.0 / std::numbers::pi);
-        if (e->minecart().flipped) e->minecart().yaw += 180.0f;
+    if (!cart::improved(ctx)) {
+        const double dx = start.x - e->position.x, dz = start.z - e->position.z;
+        if (dx * dx + dz * dz > 0.001) {
+            e->minecart().yaw = static_cast<float>(std::atan2(dz, dx) * 180.0 / std::numbers::pi);
+            if (e->minecart().flipped) e->minecart().yaw += 180.0f;
+        }
+        const double swing = wrap_degrees(e->minecart().yaw - yaw_before);
+        if (swing < -170.0 || swing >= 170.0) {
+            e->minecart().yaw += 180.0f;
+            e->minecart().flipped = !e->minecart().flipped;
+        }
+        e->minecart().yaw = std::fmod(e->minecart().yaw, 360.0f);
     }
-    const double swing = wrap_degrees(e->minecart().yaw - yaw_before);
-    if (swing < -170.0 || swing >= 170.0) {
-        e->minecart().yaw += 180.0f;
-        e->minecart().flipped = !e->minecart().flipped;
-    }
-    e->minecart().yaw = std::fmod(e->minecart().yaw, 360.0f);
     const auto reach = entity_box(*e).inflate(0.2, 0.0, 0.2);
     for (const auto other : entities_in_section_order(ctx, entities_intersecting(ctx, reach))) {
         if (other == id) continue;
@@ -490,23 +538,52 @@ void after_move(RuleContext& ctx, EntityId id, Vec3 start, float yaw_before) {
 }
 } // namespace
 
+static void decay_damage(CartRecord& load) {
+    if (load && (load->hurt || load->damage > 0.f)) {
+        auto state = *load;
+        if (state.hurt) --state.hurt;
+        state.damage = std::max(0.f, state.damage - 1.f);
+        if (state.type == CartType::passenger && !state.reversed && !state.hurt &&
+            !state.damage && state.name.empty()) load = {};
+        else load = CartRecord(std::move(state));
+    }
+}
+
 void run_minecart(RuleContext& ctx, EntityId id, Entity& e) {
     ++e.tick_count;
+    decay_damage(e.minecart().load);
     // What water held it at the end of its last tick.
+    std::optional<contracts::FurnaceCart> drive;
+    if (e.minecart().load.type() == CartType::furnace)
+        drive = std::get<contracts::FurnaceCart>(e.minecart().load->device);
     const bool in_water = e.minecart().in_water;
     auto v = e.velocity;
     v.y -= in_water ? 0.005 : 0.04;
     const auto start = e.position;
     auto p = start;
-    if (const auto pos = rail_under(ctx, p)) {
-        along_rail(ctx, e, v, p, *pos, ctx.block(*pos), in_water);
+    bool activated = false, collided = false;
+    const auto fall = e.fall_distance;
+    if (cart::improved(ctx)) {
+        cart::roll(ctx, e, p, v, drive ? &*drive : nullptr, activated, collided);
+    } else if (const auto pos = rail_under(ctx, p)) {
+        const auto rail = ctx.block(*pos);
+        along_rail(ctx, e, v, p, *pos, rail, in_water, drive ? &*drive : nullptr, collided);
+        activated = rail.variant() == std::to_underlying(blocks::RailKind::activator) && rail.flag();
+        if (rail.variant() == std::to_underlying(blocks::RailKind::activator) &&
+            e.minecart().load.type() == CartType::hopper && rail.flag() != e.minecart().load->disabled) {
+            auto state = *e.minecart().load;
+            state.disabled = rail.flag();
+            e.minecart().load = CartRecord(std::move(state));
+        }
     } else {
-        const double limit = in_water ? 0.2 : 0.4;
+        const double limit = cart_limit(e, in_water);
         v.x = std::clamp(v.x, -limit, limit);
         v.z = std::clamp(v.z, -limit, limit);
         if (e.on_ground) v = {v.x * 0.5, v.y * 0.5, v.z * 0.5};
         Vec3 moved{};
+        const auto step = v;
         e.on_ground = move_entity(ctx, p, v, static_cast<double>(0.98f), static_cast<double>(0.7f), &e, &moved);
+        collided = std::abs(moved.x - step.x) > 1.e-5 || std::abs(moved.z - step.z) > 1.e-5;
         entity_fell(ctx, e, p, moved, e.on_ground);
         if (!e.on_ground) v = {v.x * 0.95, v.y * 0.95, v.z * 0.95};
         // A minecart that landed on a slime block loses horizontal speed
@@ -519,14 +596,36 @@ void run_minecart(RuleContext& ctx, EntityId id, Entity& e) {
         }
     }
     e.velocity = v;
+    if (drive) {
+        if (drive->fuel > 0) --drive->fuel;
+        if (drive->fuel <= 0) drive->push_x = drive->push_y = drive->push_z = 0.;
+        drive->burning = drive->fuel > 0;
+        if (*drive != std::get<contracts::FurnaceCart>(e.minecart().load->device)) {
+            auto data = *e.minecart().load;
+            data.device = *drive;
+            e.minecart().load = CartRecord(std::move(data));
+        }
+    }
     e.minecart().in_water = water_at(ctx, physics::box_at(p, static_cast<double>(0.98f), static_cast<double>(0.7f))).inside;
     const float yaw_before = e.minecart().yaw;
     relocate(ctx, id, start, p);
     after_move(ctx, id, start, yaw_before);
+    if (ctx.bundle().rules->id == contracts::portal_rules) boats::rail_seat(ctx, id, activated);
+    if (const auto* now = ctx.peek_entity(id); now && now->kind == EntityKind::minecart) {
+        if (now->minecart().load.type() == CartType::tnt)
+            cart::turn_explosive(ctx, id, activated, collided, now->on_ground ? fall : 0.);
+        else if (now->minecart().load.type() == CartType::hopper) cart::collect(ctx, *now);
+        else if (now->minecart().load.type() == CartType::spawner) animal::tick_cart_spawner(ctx, id);
+        else if (now->minecart().load.type() == CartType::command) command_cell::vehicle(ctx, id, activated);
+    }
 }
 
 void run_boat(RuleContext& ctx, EntityId id, Entity& e) {
     ++e.tick_count;
+    auto& hull = e.boat();
+    const bool live = ctx.bundle().rules->id == contracts::portal_rules;
+    hull.fittings.fresh_fire = false;
+    decay_damage(hull.load);
     const auto box = entity_box(e);
     auto v = e.velocity;
     if (const auto water = water_at(ctx, box); water.inside) v = {v.x + water.push.x, v.y + water.push.y, v.z + water.push.z};
@@ -542,6 +641,15 @@ void run_boat(RuleContext& ctx, EntityId id, Entity& e) {
     }
     const auto start = e.position;
     auto p = start;
+    const bool underwater = status == BoatStatus::under_water || status == BoatStatus::under_flowing_water;
+    if (live && hull.ride.read().seats[0].player != contracts::PlayerKey{}) {
+        // The controlling player supplies the hull transform.
+        hull.status = std::to_underlying(status);
+        hull.last_dy = 0;
+        e.velocity = {};
+        boats::passengers(ctx, id, underwater, status == BoatStatus::on_land);
+        return;
+    }
     // A boat just summoned or loaded has no state before (0).
     if (e.boat().status == static_cast<std::uint8_t>(BoatStatus::in_air) && status != BoatStatus::in_air && status != BoatStatus::on_land) {
         // Out of the air into water: it stands on the surface.
@@ -560,6 +668,7 @@ void run_boat(RuleContext& ctx, EntityId id, Entity& e) {
         case BoatStatus::in_air: break;
         case BoatStatus::on_land: friction = static_cast<double>(land); break;
         }
+        if (hull.fittings.no_gravity) gravity = 0.;
         v = {v.x * friction, v.y + gravity, v.z * friction};
         if (buoyancy > 0.0) v.y = (v.y + buoyancy * boat_lift) * 0.75;
     }
@@ -571,6 +680,7 @@ void run_boat(RuleContext& ctx, EntityId id, Entity& e) {
     e.boat().status = static_cast<std::uint8_t>(status);
     relocate(ctx, id, start, p);
     push_apart(ctx, id);
+    if (live) boats::passengers(ctx, id, underwater, status == BoatStatus::on_land);
 }
 
 } // namespace circuit::gameplay::detail

@@ -166,6 +166,20 @@ CIRCUIT_TEST("offline message commands match the per-recipient packet sequences 
     }
 }
 
+CIRCUIT_TEST("spaces between selector options change neither the audience nor the message") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Messages m(version);
+        const auto deliver = [&](std::string_view command) {
+            protocol::Writer out;
+            m.record(out, command);
+            return out.take();
+        };
+        const auto closed = deliver("tell @a[name=!alice,limit=2] hello @a[name=bob,limit=1]");
+        require(deliver("tell @a[ name = !alice, limit = 2 ] hello @a[name=bob, limit=1]") == closed, "same packets");
+        require(deliver("msg bob hello") != closed, "two recipients");
+    }
+}
+
 CIRCUIT_TEST("message permissions do not follow the target or an inactive cached menu") {
     for (int guard = 0; guard < 3; ++guard) {
         Messages m("java-1.21.8", guard != 0, guard != 1, false, guard == 2);

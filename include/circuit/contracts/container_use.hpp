@@ -8,7 +8,7 @@ namespace circuit::contracts {
 
 enum class ContainerUse : std::uint8_t {
     bottle_water = 1, bottle_honey = 2, shear_hive = 3, take_water = 4, take_lava = 5,
-    take_snow = 6, pour_water = 7, pour_lava = 8, place_snow = 9, evaporate = 10
+    take_snow = 6, pour_water = 7, pour_lava = 8, place_snow = 9, evaporate = 10, bottle_breath = 11
 };
 
 struct ContainerUseEvent {
@@ -23,7 +23,7 @@ struct ContainerUseEvent {
     // on both sides of zero. Only the offsets from the block are packed.
     [[nodiscard]] std::optional<std::uint64_t> payload(BlockPos block) const noexcept {
         if (!within_border(at) || at.y < -4096 || at.y > 4098 || slot < hotbar_first || slot > offhand_slot ||
-            action < ContainerUse::bottle_water || action > ContainerUse::evaporate ||
+            action < ContainerUse::bottle_water || action > ContainerUse::bottle_breath ||
             (broken && action != ContainerUse::shear_hive)) return {};
         std::uint64_t bits = static_cast<std::uint8_t>(action) | (std::uint64_t{broken} << 7) | (std::uint64_t{slot} << 8);
         const auto pack = [&](double value, std::int32_t cell, int shift) {

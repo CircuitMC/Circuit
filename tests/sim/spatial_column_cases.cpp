@@ -252,4 +252,99 @@ CIRCUIT_TEST("aquifer contacts and queued jobs survive reversed requests and a c
         for (int i = 0; i < 7; ++i) forward.advance({});
     }
 }
+
+CIRCUIT_TEST("spatial columns regenerate only unseen positions in each dimension across restarts") {
+    using Field = circuit::gameplay::BiomeField;
+    constexpr auto below = DimensionId::the_nether, outer = DimensionId::the_end;
+    for (auto game : versions) {
+        const auto& b = **BundleRegistry::select_for_replay(game, portal_rules);
+        const auto profile = [&](DimensionId id, std::string block, std::string name) {
+            auto projected = b;
+            projected.world = b.shape(id);
+            const auto height = static_cast<std::size_t>(projected.world.height);
+            const std::array biomes{std::move(name)};
+            const auto field = Field::create(projected, seed, biomes,
+                [height](ChunkPos) { return Field::Cells(4 * height); }).value();
+            const std::array palette{std::move(block)};
+            return Ground::create(projected, seed, palette, [height](ChunkPos pos) {
+                Ground::Cells out(height * 256);
+                out[pos.x < 0 ? 0 : 15] = 1;
+                out.back() = 1;
+                return out;
+            }, field).value();
+        };
+        auto root = profile(level, "minecraft:stone", "minecraft:plains");
+        root = Ground::with_dimension(b, root, outer, profile(outer, "minecraft:obsidian", "minecraft:the_end")).value();
+        root = Ground::with_dimension(b, root, below, profile(below, "minecraft:glass", "minecraft:nether_wastes")).value();
+        WorldDump start;
+        start.next_entity_id = 1;
+        start.entity_namespace = circuit::entity::Uuid{220, 49};
+        Pair pair(b, &start);
+        pair.options.terrain = root;
+        pair.open(&start);
+        const std::array order{outer, level, below};
+        const auto tag = [&](auto i) { return order[i]; };
+        const auto state = pair.advance(pair.admit({load(1, west.pos), load(2, west.pos), load(3, west.pos)}, tag));
+        require(state_at(state, {-16, -64, 0}) == blocks::stone() &&
+                state_at(state, {-16, 0, 0}, below) == blocks::glass() &&
+                state_at(state, {-16, 0, 0}, outer) == blocks::obsidian() &&
+                state_at(state, {-1, 255, 15}, outer) == blocks::obsidian(), "build bounds and palettes follow the ticket");
+        pair.advance(pair.admit({place({-16, 0, 0}, blocks::air())}, [](auto) { return below; }));
+        const auto saved = pair.advance(pair.admit({RemoveTicket{1}, RemoveTicket{2}, RemoveTicket{3}}, tag));
+        pair.open(&saved);
+        const auto back = pair.advance(pair.admit({load(4, east.pos), load(5, east.pos), load(6, west.pos)}, tag));
+        require(state_at(back, {15, 0, 0}, outer) == blocks::obsidian() &&
+                state_at(back, {15, -64, 0}) == blocks::stone() &&
+                state_at(back, {-16, 0, 0}, below).is_air() &&
+                state_at(back, {-1, 255, 15}, below) == blocks::glass(), "preserve edits while exploring two other levels");
+    }
+}
+
+CIRCUIT_TEST("initial water discharge crosses a seam once and preserves the surviving tick targets") {
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto build = [&] {
+            const std::array names{std::string("minecraft:stone"), std::string("minecraft:water"),
+                                   std::string("minecraft:lava")};
+            auto ground = Ground::create(b, seed, names, [](ChunkPos pos) {
+                Ground::Cells cells(384 * 256);
+                for (int z = 0; z < 16; ++z) for (int x = 0; x < 16; ++x) {
+                    const auto i = 20 * 256 + z * 16 + x;
+                    const int ax = pos.x * 16 + x, az = pos.z * 16 + z;
+                    cells[i - 256] = 1;
+                    cells[i] = 1;
+                    if (az == 2 && ax >= -1 && ax <= 1) cells[i] = ax ? 2 : 0;
+                    if (az == 6 && ax >= -1 && ax <= 1) cells[i] = ax < 0 ? 2 : 0;
+                    if (az == 10 && ax == -1) {
+                        cells[i] = 2;
+                        cells[i - 256] = 0;
+                    }
+                    if (az == 14 && ax >= -1 && ax <= 0) cells[i] = ax ? 2 : 0;
+                }
+                return cells;
+            }).value();
+            return Ground::with_fluid_contacts(ground, [](ChunkPos source) {
+                return [source](BlockPos p) {
+                    require(chunk_of(p) == source, "probe in its source column");
+                    return p.z < 14;
+                };
+            }, 4).value();
+        };
+        const auto a = build(), bwd = build();
+        Ground::FluidUpdates east_a, east_b, west_a, west_b;
+        const auto left = a->column(west.pos, &west_a);
+        const auto right = a->column(east.pos, &east_a);
+        require(bwd->column(east.pos, &east_b) == right && bwd->column(west.pos, &west_b) == left,
+                "loading the destination first preserves both sides");
+        require(east_a == east_b && west_a == west_b, "job order is independent of exploration");
+        const auto state = [&](int z, int x = 0) { return a->palette()[right[20 * 256 + z * 16 + x]]; };
+        require(state(2) == blocks::water_source(), "two sources replenish on solid rock");
+        require(state(6) == blocks::water_flowing(1) && state(6, 1).is_air(), "one side step before a real tick");
+        require(state(14).is_air(), "a sealed pool waits for an ordinary neighbour update");
+        require(a->palette()[left[19 * 256 + 10 * 16 + 15]] == blocks::water_falling(), "downward spill");
+        require(east_a.size() == 3 && west_a.size() == 4, "one job for each discharge and its wet neighbours");
+        for (const auto& job : east_a)
+            require(job.state == state(job.pos.z, job.pos.x), "queued target matches the new cell");
+    }
+}
 } // namespace

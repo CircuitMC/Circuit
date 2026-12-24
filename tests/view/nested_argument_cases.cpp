@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../support/check.hpp"
 #include "../../src/server/item_argument.hpp"
+#include "../../src/server/nested_argument.hpp"
 #include "../../src/server/item_predicate.hpp"
 #include <circuit/server/components.hpp>
 
@@ -41,6 +42,74 @@ const Tag& field(const Tag& parent, std::string_view key) {
     return *result;
 }
 
+CIRCUIT_TEST("equipment stack arguments use exact counts, active prototypes and a shared nested budget") {
+    for (int version : {769, 772}) {
+        const Nested arg(version);
+        server::nested_argument::Components input{arg.tables, arg.codec, arg.context};
+        const auto item = [](std::string id) {
+            auto tag = Tag::compound();
+            tag.set("id", Tag::string(std::move(id)));
+            return tag;
+        };
+        const auto stone = arg.parse("stone");
+        require(input.stack(item("stone")) == stone, "absent count is one");
+        for (const auto& count : {Tag::byte(2), Tag::short_(2), Tag::int_(2), Tag::long_(2)}) {
+            auto tag = item("minecraft:stone");
+            tag.set("count", count);
+            auto pair = stone;
+            pair.count = 2;
+            require(input.stack(tag) == pair, "integer counts at each width");
+        }
+        auto armor = item("iron_chestplate");
+        auto fields = Tag::compound();
+        fields.set("damage", Tag::int_(7));
+        auto protection = Tag::compound();
+        protection.set("types", Tag::string("#is_fire"));
+        fields.set("damage_resistant", std::move(protection));
+        armor.set("components", fields);
+        require(input.stack(armor) == arg.parse("iron_chestplate[damage=7,damage_resistant={types:'#is_fire'}]"),
+                "durability and versioned component patch");
+        auto helmet = item("netherite_helmet");
+        fields = Tag::compound();
+        fields.set("!minecraft:damage_resistant", Tag::compound());
+        helmet.set("components", fields);
+        require(input.stack(helmet) == arg.parse("netherite_helmet[!damage_resistant]"), "native protection removal");
+        const auto before = input.budget;
+        for (const auto& count : {Tag::byte(0), Tag::short_(-1), Tag::int_(100), Tag::long_(1LL << 35),
+                                  Tag::float_(1), Tag::double_(1.5), Tag::string("1")}) {
+            auto bad = item("stone");
+            bad.set("count", count);
+            require(!input.stack(bad), "invalid count cannot default to one");
+        }
+        auto bad = item("stone");
+        bad.set("Count", Tag::byte(1));
+        armor.set("count", Tag::int_(2));
+        require(!input.stack(bad) && !input.stack(armor) && !input.stack(Tag::compound()) && !input.stack(Tag::string("stone")) &&
+                !input.stack(item("air")) && !input.stack(item("missing:test")), "strict keys, stack limits and registry");
+        bad = item("stone");
+        bad.set("components", Tag::int_(0));
+        require(!input.stack(bad) && input.budget.bytes == before.bytes && input.budget.slots == before.slots,
+                "rejections preserve the budget");
+        auto bag = item("bundle");
+        auto entries = Tag::list(TagType::compound);
+        entries.push(item("stone"));
+        entries.push(item("stick"));
+        fields = Tag::compound();
+        fields.set("bundle_contents", std::move(entries));
+        bag.set("components", std::move(fields));
+        input.budget.slots = 2;
+        require(!input.stack(bag) && input.budget.slots == 2, "outer item plus two children exceed two slots");
+        input.budget.slots = 3;
+        require(input.stack(bag) == arg.parse("bundle[bundle_contents=[{id:stone},{id:stick}]]") &&
+                input.budget.slots == 0 && !input.stack(item("stone")), "nested slots are charged exactly once");
+        input.budget = {.bytes = 1};
+        require(!input.stack(item("stone")) && input.budget.bytes == 1, "byte budget includes the root stack");
+        const auto& other = *ComponentCodec::for_protocol(version == 769 ? 772 : 769);
+        server::nested_argument::Components foreign{arg.tables, other, arg.context};
+        require(!foreign.stack(item("stone")), "mismatched item table");
+    }
+}
+
 CIRCUIT_TEST("nested item arguments validate every indexed occurrence and retain the last stack for each slot") {
     for (int version : {769, 772}) {
         const Nested arg(version);
@@ -66,7 +135,7 @@ CIRCUIT_TEST("nested item arguments validate every indexed occurrence and retain
                 "stone[container=[{slot:0,item:{id:air}},{slot:0,item:{id:dirt}}]]",
                 "stone[container=[{slot:1,item:{id:stone,count:65}}]]",
                 "stone[container=[{slot:1,item:{id:stone,count:6,components:{max_stack_size:5}}}]]",
-                "stone[container=[{slot:1,item:{id:diamond_sword,components:{damage:65536}}}]]",
+                "stone[container=[{slot:1,item:{id:diamond_sword,components:{max_damage:70000,damage:65536}}}]]",
                 "stone[container=[{slot:1,item:{id:stone,components:{custom_data:1}}}]]",
                 "stone[container=[{slot:1,item:{id:stone,components:{unknown:1}}}]]",
                 "stone[container=[{slot:1,item:{id:stone,components:{container:[],\"!container\":{}}}}]]",
@@ -192,6 +261,40 @@ CIRCUIT_TEST("custom data arguments retain finite scalars and distinguish legacy
         for (auto text : {"stone[custom_data={s:[I;1b]}]", "stone[custom_data={s:[L;2]}]", "stone[custom_data={s:-NaNf}]",
                           "stone[custom_data={s:+Infinityf}]", "stone[custom_data={s:1e999d}]"})
             require(!server::item_argument(text, arg.tables, arg.codec, arg.context), text);
+    }
+}
+
+CIRCUIT_TEST("preloaded crossbows preserve charge order and normalize only supported child fields") {
+    for (int version : {769, 772}) {
+        Nested arg(version);
+        const std::string body = "[charged_projectiles=[{id:arrow,count:99},{id:stone,count:100},"
+            "{id:tipped_arrow,components:{potion_contents:{potion:harming},intangible_projectile:{x:1}}},"
+            "{id:firework_rocket},{id:wooden_sword,count:2,components:{damage:11}}]]";
+        const auto stack = arg.parse("crossbow" + body);
+        const auto fields = arg.fields(stack);
+        const auto& shots = field(fields, "minecraft:charged_projectiles").items();
+        require(shots.size() == 5 && field(shots[0], "count") == Tag::int_(99) &&
+                field(shots[1], "count") == Tag::int_(1) && field(shots[4], "count") == Tag::int_(2),
+                "unbounded by the item limit, invalid command counts default to one");
+        const auto& arrow = field(shots[2], "components");
+        require(field(arrow, "minecraft:intangible_projectile") == Tag::compound() &&
+                field(field(arrow, "minecraft:potion_contents"), "potion") == Tag::string("minecraft:harming"),
+                "unit and instant potion coexist");
+        const auto exact = arg.predicate("*" + body).bind(nullptr, &arg.context).value();
+        require(exact.matches(stack) && !exact.matches(arg.parse("crossbow")), "charged predicate uses the entire list");
+        const auto plain = arg.parse("crossbow[charged_projectiles=[{id:arrow}]]");
+        require(arg.parse(R"(crossbow[charged_projectiles=[{id:arrow,components:{"!intangible_projectile":{}}}]])") == plain,
+                "removing a nondefault marker is a no-op");
+        for (auto bad : {"crossbow[charged_projectiles=[{}]]", "crossbow[charged_projectiles=[{id:air}]]",
+                         "crossbow[charged_projectiles=[{id:arrow,components:{intangible_projectile:0b}}]]"})
+            require(!server::item_argument(bad, arg.tables, arg.codec, arg.context), bad);
+        std::string many = "[{id:arrow}";
+        for (unsigned i = 1; i < 257; ++i) many += ",{id:arrow}";
+        many += "]]";
+        const auto all = arg.fields(arg.parse("crossbow[charged_projectiles=" + many));
+        require(field(all, "minecraft:charged_projectiles").items().size() == 257 &&
+                !server::item_argument("bundle[bundle_contents=" + many, arg.tables, arg.codec, arg.context),
+                "only charges can exceed 256 entries");
     }
 }
 } // namespace

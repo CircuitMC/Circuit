@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "registries.hpp"
+#include <circuit/auth/json.hpp>
+#include <circuit/contracts/knowledge.hpp>
+#include <optional>
 #include <circuit/contracts/ids.hpp>
 #include <circuit/contracts/version.hpp>
 #include <circuit/data/packs.hpp>
@@ -17,6 +20,7 @@
 // The recipe book as both official servers keep it (client/recipes): the
 // recipes of the data packs as clients show them, the advancements that
 // unlock them, and each player's book.
+namespace circuit::gameplay { struct GameData; }
 namespace circuit::server {
 
 // How a client shows a slot of a recipe (SlotDisplay of both protocols).
@@ -68,12 +72,32 @@ struct BookCriterion {
     std::vector<std::uint16_t> items{}; // inventory_changed: an item that changed is one of these
     std::int32_t occupied{};          // slots_occupied: at least this many of the inventory's slots
     std::size_t recipe{};             // recipe_unlocked
+    std::string event{};
+    std::optional<auth::Json> conditions{};
+
+};
+struct AdvancementDisplay {
+    contracts::ItemStack icon{};
+    auth::Json title, description;
+    std::string background;
+    std::int32_t frame{};
+    bool toast{true}, announce{true}, hidden{};
+    float x{}, y{};
 };
 struct BookAdvancement {
     std::string id;
     std::vector<BookCriterion> criteria{};
     std::vector<std::vector<std::size_t>> requirements{}; // each needs one of its criteria
     std::vector<std::size_t> rewards{};                   // recipes
+    std::string parent{};
+    std::optional<AdvancementDisplay> display{};
+    std::vector<std::size_t> children{};
+    std::optional<std::size_t> previous{};
+    std::int32_t experience{};
+    std::string function{};
+    std::vector<std::string> loot{};
+    bool telemetry{};
+
 };
 using CriterionRef = std::pair<std::size_t, std::size_t>; // (advancement, criterion)
 
@@ -85,6 +109,9 @@ struct RecipeBook {
     std::map<std::uint16_t, std::vector<CriterionRef>> by_item;
     std::vector<std::vector<CriterionRef>> by_recipe;        // recipe_unlocked criteria per recipe
     std::vector<CriterionRef> on_tick, in_water, occupied;
+    std::map<std::string, std::vector<CriterionRef>, std::less<>> events;
+    std::vector<std::size_t> roots, order;
+    bool journal{};
     std::size_t unsupported{}; // criteria the rules never trigger (other triggers and conditions)
     std::size_t all{};         // every recipe of the packs, special ones too (/recipe ... * names them)
     std::set<std::string, std::less<>> hidden{}; // valid keys without display numbers
@@ -104,13 +131,35 @@ struct PlayerBook {
     std::array<bool, 8> settings{};
     std::set<std::size_t> done;
     std::map<std::size_t, std::set<std::size_t>> progress;
+    std::map<CriterionRef, std::int64_t> acquired;
+    contracts::KnowledgeData unavailable;
+    std::set<std::size_t> changed;
+    std::vector<std::size_t> earned;
+    bool loaded{}, dirty{};
     bool operator==(const PlayerBook&) const = default;
 };
+
+struct AdvancementDelta {
+    std::vector<std::size_t> added, removed, progress;
+    bool reset{}, notify{true};
+    [[nodiscard]] bool empty() const { return added.empty() && removed.empty() && progress.empty(); }
+};
+[[nodiscard]] AdvancementDelta advancement_changes(const RecipeBook&, const PlayerBook&,
+                                                    std::set<std::size_t>& visible, bool reset);
+[[nodiscard]] bool satisfied(const BookAdvancement&, const std::set<std::size_t>&);
+[[nodiscard]] PlayerBook restore_book(const RecipeBook&, const contracts::Knowledge&);
+[[nodiscard]] std::optional<contracts::Knowledge> save_book(const RecipeBook&, const PlayerBook&);
+[[nodiscard]] bool revoke(const RecipeBook&, PlayerBook&, std::size_t, std::optional<std::size_t> criterion = {});
+void arrange_advancements(RecipeBook&);
+[[nodiscard]] std::vector<std::uint32_t> crafting_indices(const gameplay::GameData&, const contracts::Knowledge&);
 
 // What an event unlocks: for each advancement it completes (in id order) or
 // each award, the recipes new to the player, each list one packet. New
 // recipes trigger recipe_unlocked in turn.
 using Unlocks = std::vector<std::vector<std::size_t>>;
+[[nodiscard]] std::vector<std::size_t> advancement_group(const RecipeBook&, std::string_view how, std::size_t);
+bool change_advancement(const RecipeBook&, PlayerBook&, bool grant, std::size_t,
+                        std::optional<std::size_t> criterion, Unlocks&);
 Unlocks award(const RecipeBook& book, PlayerBook& player, std::span<const std::size_t> recipes);
 Unlocks trigger(const RecipeBook& book, PlayerBook& player, std::vector<CriterionRef> criteria);
 // The criteria items changed in the inventory meet, and those of how many slots it fills.

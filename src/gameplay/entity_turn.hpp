@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "footsteps.hpp"
 #include <bit>
 #include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/rules.hpp>
@@ -7,6 +8,8 @@
 #include "animal_environment.hpp"
 #include "animal_resistance.hpp"
 #include "plate_internal.hpp"
+#include "mount.hpp"
+#include "leash.hpp"
 
 namespace circuit::gameplay::animal {
 void check_cauldron(RuleContext&, contracts::EntityId, contracts::Vec3 opening);
@@ -36,6 +39,9 @@ void run_breeding_turn(RuleContext&, contracts::EntityId, EntityTurn);
 
 inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
     if (ctx.bundle().rules->id == contracts::portal_rules) {
+        footsteps::mob_step(ctx, id);
+        if (const auto* e = ctx.peek_entity(id); e && e->leash() && !e->returns && e->last_tick != ctx.now())
+            leads::advance(ctx, id);
         if (const auto* e = ctx.peek_entity(id); e && (animal_species(e->kind) || e->kind == EntityKind::endermite)) {
             if (e->last_tick == ctx.now()) return;
             const auto opening = e->position;
@@ -83,6 +89,15 @@ inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn
                 animal::check_cauldron(ctx, id, opening);
                 // A lethal contact can insert items and experience.
                 check_animal_plates(ctx, *ctx.peek_entity(id));
+                const auto* current = ctx.peek_entity(id);
+                if (current && current->kind == EntityKind::pig) {
+                    const auto& ride = current->animal().pig.read();
+                    if (ride.rider != contracts::PlayerKey{}) {
+                        auto& pig = *ctx.entity(id);
+                        if (ride.remaining && mounts::steered(ctx, pig)) --pig.animal().pig.edit().remaining;
+                        mounts::sync(ctx, pig);
+                    }
+                }
             }
             return;
         }

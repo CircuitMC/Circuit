@@ -156,6 +156,52 @@ int main() {
         require(data::DataPacks::load(bundle(), {}, lookup)->fingerprint() == "none", "no packs");
     });
 
+    suite.run("structure tags bind the filtered final registry and remain separate from other tag spaces", [] {
+        TempDir dir;
+        const auto low = dir.path / "low", high = dir.path / "high";
+        write(low / "pack.mcmeta", R"({"pack":{"pack_format":61,"supported_formats":[61,81]}})");
+        write(high / "pack.mcmeta", R"({"pack":{"pack_format":61,"supported_formats":[61,81]},
+            "filter":{"block":[{"namespace":"lab","path":"worldgen/structure/hidden\\.json"}]}})");
+        constexpr auto where = "data/lab/tags/worldgen/structure/all.json";
+        write(low / "data/lab/worldgen/structure/a.json", "{}");
+        write(low / "data/lab/worldgen/structure/hidden.json", "{}");
+        write(high / "data/lab/worldgen/structure/b.json", "{}");
+        write(low / where, R"({"values":["#lab:inner","lab:a",{"id":"lab:hidden","required":false}]})");
+        write(low / "data/lab/tags/worldgen/structure/inner.json", R"({"values":["lab:old"]})");
+        write(high / "data/lab/tags/worldgen/structure/inner.json", R"({"replace":true,"values":["lab:b"]})");
+        write(low / "data/lab/tags/function/all.json", R"({"values":["lab:f"]})");
+        write(low / "data/lab/function/f.mcfunction", "# independent");
+        write(low / "data/lab/tags/block/all.json", R"({"values":["minecraft:stone"]})");
+        write(low / "data/lab/tags/worldgen/biome/all.json", R"({"values":["minecraft:plains"]})");
+        write(low / "data/lab/worldgen/biome/all.json", "{}");
+        write(low / "data/lab/worldgen/placed_feature/all.json", "{}");
+        write(low / "data/lab/worldgen/configured_feature/all.json", "{}");
+        const data::RegistryLookup available = [](std::string_view key, std::string_view id) -> std::optional<bool> {
+            if (key == "worldgen/biome") return id.empty() || id == "minecraft:plains";
+            return lookup(key, id);
+        };
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& b = **circuit::contracts::BundleRegistry::select_for_simulation(version);
+            const auto load = [&] { return data::DataPacks::load(b, {{}, {low, high}}, available); };
+            write(high / where, R"({"values":["lab:b"]})");
+            const auto packs = load().value();
+            const auto* order = packs.ordered_tag("worldgen/structure", "lab:all");
+            const auto* list = packs.tag("worldgen/structure", "lab:all");
+            require(order && list && *order == std::vector<std::string>{"lab:b", "lab:a"} &&
+                    *list == std::vector<std::string>{"lab:a", "lab:b"}, "replacement and first membership order");
+            for (auto kind : {"worldgen/biome", "worldgen/placed_feature", "worldgen/configured_feature"})
+                require(packs.resources(kind) && packs.resources(kind)->contains("lab:all"), "two-part resource kind");
+            for (auto kind : {"worldgen/biome", "function", "block"})
+                require(packs.tag(kind, "lab:all") && packs.tag(kind, "lab:all")->size() == 1, "distinct registry");
+            write(high / where, R"({"values":["lab:hidden"]})");
+            require(!load(), "filters apply to required structure targets");
+            write(high / where, R"({"values":["lab:all"]})");
+            require(!load(), "a matching biome or feature cannot satisfy a required structure");
+            write(high / where, R"({"values":[{"id":"#lab:all","required":false}]})");
+            require(!load(), "optional tags do not hide cycles");
+        }
+    });
+
     suite.run("function tags merge final stack entries in order without an external registry", [] {
         TempDir dir;
         const auto low = dir.path / "low", top = dir.path / "top", archive = dir.path / "top.zip";
@@ -680,8 +726,13 @@ int main() {
                 "a later pack can restore a known resource");
         write(extra / "data/minecraft/dialog/unknown.json", "{}");
         write(base / tag, R"({"values":["unknown"]})");
+        const auto added = load();
+        require(added && added->ordered_tag("dialog", "a:choices") &&
+                *added->ordered_tag("dialog", "a:choices") == std::vector<std::string>{"minecraft:unknown"},
+                "a pack adds entries to the dialog registry, whatever the static lookup lists");
+        write(base / tag, R"({"values":["missing"]})");
         const auto unknown = load();
-        require(!unknown && unknown.error().contains("minecraft:unknown"), "existence does not override the registry lookup");
+        require(!unknown && unknown.error().contains("minecraft:missing"), "no pack defines the entry");
     });
 
     suite.run("pack filters reject malformed rules, unsupported expressions and excess work", [] {

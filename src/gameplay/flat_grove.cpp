@@ -73,9 +73,8 @@ std::expected<FlatGrove, std::string> FlatGrove::compile(
     return result;
 }
 
-RandomSequence FlatGrove::stream(std::uint64_t x, std::uint64_t z) const noexcept {
-    // First and only vegetation placement in a supported grove.
-    return decoration::stream(seed_, {x_weight_, z_weight_}, x, z, 9, 0);
+RandomSequence FlatGrove::stream(std::uint64_t x, std::uint64_t z, unsigned feature) const noexcept {
+    return decoration::stream(seed_, {x_weight_, z_weight_}, x, z, 9, feature);
 }
 
 FlatGrove::Site FlatGrove::sample(std::uint64_t x, std::uint64_t z) const noexcept {

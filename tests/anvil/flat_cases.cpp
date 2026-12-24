@@ -574,6 +574,45 @@ CIRCUIT_TEST("Anvil default game mode preserves all four v15 values and rejects 
         }
     }
 }
+
+
+CIRCUIT_TEST("Anvil preserves End fight identity and the remaining gateways across a seed change") {
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_replay(id, circuit::contracts::portal_rules);
+        const auto& old = **BundleRegistry::select_for_replay(id, circuit::contracts::player_rules);
+        TemporaryDirectory input, out;
+        auto saved = Tag::compound();
+        saved.set("NeedsStateScanning", Tag::boolean(false));
+        saved.set("DragonKilled", Tag::boolean(true));
+        saved.set("PreviouslyKilled", Tag::boolean(true));
+        saved.set("Dragon", Tag::int_array({-1, 0, 1, -2}));
+        saved.set("Gateways", Tag::int_array({17, 8, 2}));
+        saved.set("ExitPortalLocation", Tag::int_array({-3, 62, 5}));
+        const auto read = [&](const Tag& fight) {
+            auto root = Tag::compound();
+            root.set("DragonFight", fight);
+            write_level(input.path, b, std::move(root));
+            return anvil::import_world(input.path, b);
+        };
+        const auto first = read(saved);
+        require(first && first->state.end_fight && first->state.end_fight->dragon ==
+                circuit::entity::Uuid{0xffffffff00000000ULL, 0x1fffffffeULL} &&
+                first->state.end_fight->gateways == std::vector<std::uint8_t>{17,8,2}, "signed UUID words");
+        auto result = anvil::export_world(first->state, b, out.path / "complete", {.seed = 9});
+        require(result.has_value(), result ? "export" : result.error());
+        auto again = anvil::import_world(out.path / "complete", b);
+        require(again && again->state.end_fight == first->state.end_fight, "gateway order and portal retained");
+        require(!anvil::export_world(first->state, old, out.path / "legacy"), "no implicit downgrade");
+        saved.set("IsRespawning", Tag::boolean(true));
+        auto mid = read(saved);
+        require(mid && mid->state.end_fight && mid->state.end_fight->find_crystals, "reacquire offerings");
+        for (auto bad : {Tag::int_array({0,0}), Tag::int_array({20}), Tag::int_array({-1}), Tag::int_(8)}) {
+            auto invalid = saved;
+            invalid.set("Gateways", std::move(bad));
+            require(!read(invalid), "invalid ordered gateway pool");
+        }
+    }
+}
 } // namespace
 
 CIRCUIT_TEST("Anvil zero-layer platform data requires a feature-aware reader even in substitute mode") {

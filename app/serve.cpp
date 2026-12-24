@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "serve.hpp"
+#include "../src/view/command_feedback.hpp"
+#include <deque>
+#include <format>
+#include <set>
+#include "../src/server/access.hpp"
 #include "console.hpp"
 #include "tick_clock.hpp"
 #include "world.hpp"
 #include "../src/net/server.hpp"
+#include "../src/net/session.hpp"
 #include "../src/view/sessions.hpp"
 #include "../src/view/command_help.hpp"
 #include <algorithm>
@@ -22,22 +28,39 @@ namespace circuit::app {
 void serve(const Config& config, bool read_console) {
     using namespace std::chrono;
     using view::Sessions;
-    if (!config.offline) throw std::invalid_argument("offline login requires --offline or online-mode=false");
     const auto& bundle = config.bundle();
     net::ListenerConfig listener;
     listener.version = config.version;
     listener.motd = config.motd;
+    if (config.enable_query) {
+        listener.query_port = config.query_port;
+        const auto label = config.world.lexically_normal().filename().string();
+        if (!label.empty() && label != "." && label != "..") listener.query_map = label;
+    }
     listener.max_players = static_cast<std::uint32_t>(config.players);
     listener.max_connections = config.connections;
     listener.timeout = seconds(config.login_timeout);
-    listener.offline_login = true;
+    listener.offline_login = config.offline;
+    std::shared_ptr<auth::ChatTrust> chat_trust;
+    if (!config.offline) {
+        chat_trust = std::make_shared<auth::ChatTrust>();
+        listener.verify_session = net::session_verifier({}, chat_trust);
+    }
     listener.compression_threshold = config.compression;
     listener.play_input = true;
     listener.resource_pack = config.client_pack.resolve();
+    listener.bug_report_link = config.bug_report_link;
+    listener.accepts_transfers = config.accepts_transfers;
+    listener.secure_chat = !config.offline && config.enforce_secure_profile;
     listener.max_queued_bytes = config.queued_bytes;
     // Resolve any saved pack while holding the world lock. Bind before
     // publishing the startup checkpoint, including for a new world.
     World world(config, World::Open::prepare);
+    storage::PosixFilesystem access_disk;
+    auto access = config.world.empty() ? std::make_shared<server::access::Book>() :
+                  std::make_shared<server::access::Book>(access_disk, config.world);
+    access->configure(config.whitelist, config.idle_minutes);
+    listener.access = access;
     listener.data = world.loaded_data();
     const auto online = std::make_shared<std::atomic_uint32_t>(0);
     listener.online_players = online;
@@ -49,13 +72,17 @@ void serve(const Config& config, bool read_console) {
     auto out = server.outbox();
     world.start();
     auto& engine = world.engine();
-    const auto menu = config.allow_local_commands
-        ? view::operator_menu(bundle, config.difficulty, config.player_rules, true,
+    const auto menu_for = [&](std::uint8_t level) {
+        return view::operator_menu(bundle, config.difficulty, config.player_rules, true,
             {.effects = true, .spawnpoint = true,
              .recipes = listener.data && listener.data->game && listener.data->recipe_book, .spectate = true, .attributes = true, .items = true,
              .clear = true, .default_mode = true, .give = true, .block_source = true, .block_target = true, .data = true,
-             .player_data = true, .storage = true})
-        : view::OperatorMenu{};
+             .player_data = true, .storage = true, .entity_data = true, .advancements = true,
+             .loot = listener.data && listener.data->game && !listener.data->game->reward_tables.empty(), .locate = true, .teams = true,
+             .criteria = true, .minecart_improvements = listener.data && listener.data->experiment() == "minecart_improvements", .dialogs = true, .waypoints = true,
+             .transfer = true, .administration = true, .permission = level});
+    };
+    const auto menu = menu_for(4);
     Sessions::Config options{
         .max_players = config.players,
         .view_distance = config.view,
@@ -71,22 +98,56 @@ void serve(const Config& config, bool read_console) {
         .entity_occupied = [&](protocol::Uuid uuid) { return world.entity_occupied(uuid); },
         .allow_local_commands = config.allow_local_commands,
         .use_spawn_radius = config.player_rules,
-        .local_command_tree = config.allow_local_commands ? out->share(menu.packet) : net::Frame{},
+        .local_command_tree = out->share(menu.packet),
         .difficulty = config.difficulty,
         .hide_online_players = config.hide_online_players,
+        .query_enabled = config.enable_query,
         .flat_biome = world.flat_biome(),
         .void_preset = world.void_preset(),
         .biomes = world.biomes(),
         .stored_biomes = world.stored_biomes(),
         .hashed_seed = world.hashed_seed(),
         .allow_flight = config.allow_flight,
-        .local_seed = config.allow_local_commands ? std::optional{world.seed()} : std::nullopt,
+        .command_blocks = config.command_blocks,
+        .local_seed = world.seed(),
         .motd = config.motd,
         .spawn_angle = world.spawn_angle(),
         .command_help = menu.help,
         .force_game_mode = config.force_game_mode,
+        .verified_only = !config.offline,
+        .chat_trust = chat_trust,
+        .secure_chat = listener.secure_chat,
+        .access = access,
+        .enforce_whitelist = config.enforce_whitelist,
+        .op_level = config.op_level,
+        .local_operators = config.offline && (config.address == "127.0.0.1" || config.address == "::1"),
     };
+    // Each permission level shares immutable wire bytes and the same
+    // filtered command graph for help. No rebuild is needed on promotion.
+    for (std::uint8_t level : {0, 2, 3}) {
+        const auto scoped = menu_for(level);
+        options.permission_trees[level] = out->share(scoped.packet);
+        options.permission_help[level] = scoped.help;
+    }
+    options.permission_trees[1] = options.permission_trees[0];
+    options.permission_help[1] = options.permission_help[0];
+    options.permission_trees[4] = options.local_command_tree;
+    options.permission_help[4] = menu.help;
     if (read_console) options.console_reply = [](std::string_view text) { std::cout << text << std::endl; };
+    struct ControlRequest {
+        net::ConnId sender;
+        std::string root;
+        ConsoleCommand command;
+    };
+    std::deque<ControlRequest> requests;
+    options.control_request = [&](net::ConnId sender, std::string_view line) {
+        if (requests.size() >= 128) return false;
+        const auto root = line.substr(0, line.find(' '));
+        auto command = Console::parse(line);
+        if (!command || command->kind == ConsoleCommand::invalid) return false;
+        requests.push_back({sender, std::string(root), std::move(*command)});
+        return true;
+    };
     Sessions sessions(bundle, std::move(options), world.commands());
     sessions.restore(world.session_state());
     const auto publish_listing = [&] {
@@ -111,7 +172,7 @@ void serve(const Config& config, bool read_console) {
         world.advance();
     };
 
-    std::cerr << "Offline mode accepts unverified player identities.\n";
+    if (config.offline) std::cerr << "Offline mode accepts unverified player identities.\n";
     if (config.allow_local_commands) std::cerr << "Local commands are enabled for every connected player.\n";
     if (!listener.data->experiment().empty())
         std::cerr << "Built-in pack " << listener.data->experiment() << " selected for data and client configuration. "
@@ -120,9 +181,11 @@ void serve(const Config& config, bool read_console) {
     publish_listing();
     server.start();
     const auto& bound = server.endpoints().front();
-    std::cout << "Serving " << bundle.id << " strict offline at " << bound.address << ":" << bound.port
+    std::cout << "Serving " << bundle.id << (config.offline ? " strict offline at " : " strict online at ") << bound.address << ":" << bound.port
               << " tick " << engine.time() << std::endl;
     bool delayed_save = false;
+    bool saving = true;
+    std::set<net::ConnId> delayed_replies;
     const auto checkpoint = [&] {
         world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.forced_chunk_saves());
     };
@@ -199,6 +262,11 @@ void serve(const Config& config, bool read_console) {
             std::cout << "Target tick rate " << control.rate() << std::endl;
             break;
 
+        case ConsoleCommand::save_on:
+        case ConsoleCommand::save_off:
+            saving = command.kind == ConsoleCommand::save_on;
+            std::cout << (saving ? "Automatic saving enabled" : "Automatic saving disabled") << std::endl;
+            break;
         case ConsoleCommand::save:
             if (config.world.empty()) {
                 std::cout << "No world directory configured" << std::endl;
@@ -210,6 +278,12 @@ void serve(const Config& config, bool read_console) {
                 std::cout << "Saved at tick " << engine.time() << std::endl;
             }
             break;
+        case ConsoleCommand::admin:
+            sessions.console_admin(command.text, *out);
+            break;
+        case ConsoleCommand::transfer:
+            sessions.console_transfer(command.text, *out);
+            break;
         case ConsoleCommand::scoreboard:
             sessions.console_score(command.text, *out);
             break;
@@ -220,6 +294,79 @@ void serve(const Config& config, bool read_console) {
         return true;
     };
 
+    const auto poll_operators = [&] {
+        using namespace view::command_feedback;
+        for (int i = 0; i < 16 && !requests.empty(); ++i) {
+            auto request = std::move(requests.front());
+            requests.pop_front();
+            const auto id = request.sender;
+            if (!sessions.can_control(id, request.root)) continue;
+            const auto line = [&](std::string key, Tag args = {}, bool error = false) {
+                auto reply = translated(std::move(key), std::move(args));
+                if (error) reply = red_line(std::move(reply));
+                sessions.control_reply(id, reply, *out);
+            };
+            const auto kind = request.command.kind;
+            const bool before = saving;
+            const bool frozen = control.frozen(), sprinting = control.sprinting();
+            const bool stepping = frozen && control.remaining();
+            if (kind == ConsoleCommand::save) line("commands.save.saving");
+            if (kind == ConsoleCommand::stop) line("commands.stop.stopping");
+            const auto keep_running = handle(request.command);
+            switch (kind) {
+            case ConsoleCommand::save:
+                if (config.world.empty()) line("commands.save.failed", {}, true);
+                else if (delayed_save) delayed_replies.insert(id);
+                else line("commands.save.success");
+                break;
+            case ConsoleCommand::save_on:
+            case ConsoleCommand::save_off:
+                if (saving == before) line(saving ? "commands.save.alreadyOn" : "commands.save.alreadyOff", {}, true);
+                else line(saving ? "commands.save.enabled" : "commands.save.disabled");
+                break;
+            case ConsoleCommand::freeze: line("commands.tick.status.frozen"); break;
+            case ConsoleCommand::unfreeze: line("commands.tick.status.running"); break;
+            case ConsoleCommand::rate:
+                line("commands.tick.rate.success", strings({std::format("{:.1f}", control.rate())}));
+                break;
+            case ConsoleCommand::query: {
+                const auto sample = times.report();
+                line(control.frozen() ? "commands.tick.status.frozen" :
+                     control.sprinting() ? "commands.tick.status.sprinting" : "commands.tick.status.running");
+                line("commands.tick.query.rate.running", strings({std::format("{:.1f}", control.rate()),
+                     std::format("{:.1f}", sample.mean_ms), std::format("{:.1f}", 1000.0 / control.rate())}));
+                auto args = Tag::list(TagType::compound);
+                const auto argument = [&](Tag value) {
+                    auto field = Tag::compound();
+                    field.set("", std::move(value));
+                    args.push(std::move(field));
+                };
+                for (const auto timing : {sample.p50_ms, sample.p95_ms, sample.p99_ms})
+                    argument(Tag::string(std::format("{:.1f}", timing)));
+                argument(Tag::int_(static_cast<int>(sample.count)));
+                line("commands.tick.query.percentiles", std::move(args));
+                break;
+            }
+            case ConsoleCommand::step:
+                line(frozen ? "commands.tick.step.success" : "commands.tick.step.fail", {}, !frozen);
+                break;
+            case ConsoleCommand::cancel_step:
+                line(stepping ? "commands.tick.step.stop.success" : "commands.tick.step.stop.fail", {}, !stepping);
+                break;
+            case ConsoleCommand::sprint: line("commands.tick.sprint.start"); break;
+            case ConsoleCommand::cancel_sprint:
+                line(sprinting ? "commands.tick.sprint.stop.success" : "commands.tick.sprint.stop.fail", {}, !sprinting);
+                break;
+            default: break;
+            }
+            if (!keep_running) {
+                out->flush();
+                return false;
+            }
+            if (!request.command.clock()) break;
+        }
+        return true;
+    };
     std::optional<ConsoleCommand> deferred;
     const auto poll_console = [&] {
         // A short batch of controls can replace or cancel a request before
@@ -247,7 +394,8 @@ void serve(const Config& config, bool read_console) {
         // sleep is enough when the clock or the pending batch rules out a
         // synchronous relocation.
         const auto available = [&] {
-            return config.allow_local_commands && config.player_rules && sessions.size() &&
+            return (config.allow_local_commands || !access->entries().operators.empty()) &&
+                   config.player_rules && sessions.size() &&
                    !backlogged && !world.pending_commands() && !control.frozen() &&
                    !control.sprinting() && control.rate() == 20;
         };
@@ -259,6 +407,7 @@ void serve(const Config& config, bool read_console) {
         const auto prior_rate = control.rate();
         // Inspect the previous tick before admitting new player input.
         if (read_console && !poll_console()) break;
+        if (!requests.empty() && !poll_operators()) break;
         if (prior_rate != control.rate()) next = Clock::now();
         const bool sprint = control.sprinting();
         Clock::duration early_work{};
@@ -278,7 +427,7 @@ void serve(const Config& config, bool read_console) {
                 sessions.prepare_tick(world.read_engine());
                 prepared = true;
                 if (sessions.can_commit_teleports()) {
-                    if (auto group = world.apply_teleports(sessions.next_ticket())) {
+                    if (auto group = world.apply_teleports(sessions.next_ticket(), !access->entries().operators.empty())) {
                         sessions.commit_teleports(group->admitted, group->receipt, *out);
                         out->flush();
                     }
@@ -306,9 +455,14 @@ void serve(const Config& config, bool read_console) {
             if (delayed_save) {
                 checkpoint();
                 delayed_save = false;
+                for (const auto id : delayed_replies)
+                    sessions.control_reply(id, view::command_feedback::translated("commands.save.success"), *out);
+                delayed_replies.clear();
                 std::cout << "Saved at tick " << engine.time() << std::endl;
-            } else world.save_if_due(sessions.next_ticket(), sessions.forced_chunk_saves());
+            } else if (saving) world.save_if_due(sessions.next_ticket(), sessions.forced_chunk_saves());
         } else if (control.frozen()) {
+            sessions.prepare_frozen();
+            if (world.can_tick_frozen_players()) sessions.prepare_frozen_players(world.read_engine());
             if (auto group = world.apply_frozen(sessions.next_ticket()))
                 sessions.commit_prefix(group->admitted, group->receipt);
         }
@@ -317,7 +471,7 @@ void serve(const Config& config, bool read_console) {
         // Publishing can retire a player. Sample after both phases, even while paused.
         publish_listing();
         out->flush();
-        if (run && read_console) {
+        if (run) {
             const auto elapsed = early_work + (Clock::now() - work_start);
             times.record(elapsed);
             if (sprint) {

@@ -1,0 +1,706 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "mount.hpp"
+#include "cart_motion.hpp"
+#include "boat.hpp"
+#include "leash.hpp"
+#include "root_boat.hpp"
+#include "sensor.hpp"
+#include <circuit/gameplay/physics.hpp>
+#include <circuit/gameplay/player.hpp>
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <set>
+
+namespace circuit::gameplay::detail::boats {
+using namespace contracts;
+using Action = PlayerBoat::Action;
+// The support point is shared, but each passenger attaches to it at
+// a different height. Entity offsets use the precision of their pose.
+contracts::Vec3 rail_passenger(const Entity& cart, EntityKind kind) {
+    auto feet = cart.position;
+    feet.y += .1875;
+    using enum EntityKind;
+    switch (kind) {
+    case skeleton: case zombie: case zombie_villager: case stray: case husk: case drowned:
+    case bogged: case piglin: case piglin_brute: case zombified_piglin: feet.y -= .7f; break;
+    case wither_skeleton: feet.y -= .875; break;
+    case ghast: feet.y += .5; break;
+    case villager: case wandering_trader: feet.y -= .1875; break;
+    case pillager: case vindicator: case evoker: feet.y -= .6f; break;
+    case allay: case vex: feet.y += .04f; break;
+    case spider: feet.y -= .3125; break;
+    default: break;
+    }
+    return feet;
+}
+
+namespace {
+Vec3 rider_feet(const Entity& boat) {
+    auto feet = boat.position;
+    feet.y -= boat.kind == EntityKind::boat && boat.boat().raft() ? .1 : .4125;
+    return feet;
+}
+
+// A dying passenger keeps its seat for the nineteen ticks until it is
+// removed (both official servers).
+bool can_sit(const Entity& passenger, bool rail = false) {
+    if (passenger.jockey().value) return false;
+    // A boat only takes creatures narrower than its own collision box.
+    if (mounts::rideable(passenger.kind) && mounts::passengers(passenger)[0] != PlayerKey{}) return false;
+    if (animal_species(passenger.kind) || passenger.kind == EntityKind::endermite || passenger.undead_family())
+        return true;
+    if (!passenger.has_ground_body() || passenger.kind == EntityKind::warden) return false;
+    const auto box = entity_box(passenger);
+    return rail || box.max_x - box.min_x < 1.375;
+}
+
+bool can_carry(const Entity& passenger, bool rail = false) {
+    if (!can_sit(passenger, rail)) return false;
+    if (animal_species(passenger.kind)) return !passenger.animal().injury.dead(passenger.kind);
+    if (passenger.kind == EntityKind::endermite) return passenger.endermite().health > 0;
+    if (passenger.undead_family()) return passenger.undead().health > 0;
+    return passenger.hostile_mob().health > 0;
+}
+
+bool fits(RuleContext& ctx, const physics::Aabb& box) {
+    const auto world = ctx.world();
+    if (box.min_y < world.min_y || box.max_y > world.min_y + world.height) return false;
+    const auto low = std::max(world.min_y, static_cast<int>(std::floor(box.min_y)) - 1);
+    for (int x = static_cast<int>(std::floor(box.min_x)); x < box.max_x; ++x)
+        for (int z = static_cast<int>(std::floor(box.min_z)); z < box.max_z; ++z) {
+            if (!within_border(BlockPos{x, low, z})) return false;
+            for (int y = low; y < box.max_y; ++y) {
+                const auto cell = ctx.block({x, y, z});
+                if (cell.is_unloaded()) return false;
+                for (const auto& b : physics::collision_boxes(cell, ctx.bundle().schema.content_release))
+                    if (box.intersects({x + b.min_x, y + b.min_y, z + b.min_z,
+                                        x + b.max_x, y + b.max_y, z + b.max_z})) return false;
+            }
+        }
+    return true;
+}
+
+Vec3 rail_exit(RuleContext& ctx, const Entity& cart) {
+    const auto center = block_of(cart.position);
+    auto v = cart.velocity;
+    if (v.x * v.x + v.z * v.z < 1.e-7) {
+        const auto a = cart.minecart().yaw * std::numbers::pi / 180.;
+        v = {-std::cos(a), 0., std::sin(a)};
+    }
+    const int fx = std::abs(v.x) >= std::abs(v.z) ? (v.x < 0. ? -1 : 1) : 0;
+    const int fz = fx ? 0 : (v.z < 0. ? -1 : 1);
+    const int dx = cart::improved(ctx) ? -fx : -fz;
+    const int dz = cart::improved(ctx) ? -fz : fx;
+    const std::pair<int, int> offsets[]{{dx, dz}, {-dx, -dz}, {dx-dz, dz+dx}, {-dx-dz, -dz+dx},
+                                        {dx+dz, dz-dx}, {-dx+dz, -dz-dx}, {-dz, dx}, {dz, -dx}};
+    for (const int step : {0, 1, -1}) for (const auto& [x, z] : offsets) {
+        const BlockPos cell{center.x + x, center.y + step, center.z + z};
+        const auto below = cell.relative(Direction::down);
+        if (!ctx.world().contains_y(below.y) || !within_border(cell)) continue;
+        const auto support = ctx.block(below);
+        if (support.is_unloaded()) continue;
+        double h{};
+        for (const auto& box : physics::collision_boxes(support, ctx.bundle().schema.content_release))
+            h = std::max(h, box.max_y);
+        if (h <= 0.) continue;
+        const Vec3 p{cell.x + .5, below.y + h, cell.z + .5};
+        if (fits(ctx, player::body(p))) return p;
+    }
+    return {cart.position.x, cart.position.y + double(.7f), cart.position.z};
+}
+
+Vec3 exit_feet(RuleContext& ctx, const Entity& boat, float yaw) {
+    if (boat.kind == EntityKind::minecart) return rail_exit(ctx, boat);
+    const auto origin = boat.position;
+    const Vec3 above{origin.x, origin.y + .5625, origin.z};
+    const auto angle = static_cast<double>(yaw) * std::numbers::pi / 180.;
+    const auto dx = -std::sin(angle), dz = std::cos(angle);
+    constexpr double span = 1.2722768119620014;
+    const auto factor = span / std::max(std::abs(dx), std::abs(dz));
+    Vec3 target{origin.x + dx * factor, std::floor(above.y), origin.z + dz * factor};
+    if (!within_border(target)) return above;
+    auto test = block_of(target);
+    const auto under = ctx.block(test.relative(Direction::down));
+    if (under.is(BlockType::water) || holds_water_fluid(under)) return above;
+    for (const auto cell : {test, test.relative(Direction::down)}) {
+        const auto state = ctx.block(cell);
+        if (state.is_unloaded()) continue;
+        double floor = 0.;
+        for (const auto& box : physics::collision_boxes(state, ctx.bundle().schema.content_release))
+            floor = std::max(floor, box.max_y);
+        if (!(floor > 0)) continue;
+        target.y = cell.y + floor;
+        if (fits(ctx, player::body(target))) return target;
+    }
+    return above;
+}
+
+void steer(RuleContext& ctx, Entity& boat, std::uint8_t bits) {
+    auto& state = boat.vehicle_ride().edit();
+    if (state.paddles == bits) return;
+    ctx.record(TraceKind::boat_paddles, block_of(boat.position), boat.id.value, state.paddles, bits);
+    state.paddles = bits;
+    for (unsigned hand = 0; hand != 2; ++hand)
+        if (!(bits & (1U << hand))) state.strokes[hand] = 0;
+}
+
+void unseat(RuleContext& ctx, Entity& boat, std::size_t i, bool dismount) {
+    auto& seats = boat.vehicle_ride().edit().seats;
+    const auto seat = seats[i];
+    if (!seat.occupied()) return;
+    if (!i) {
+        if (boat.kind == EntityKind::boat) steer(ctx, boat, 0);
+        else boat.minecart().input = 0;
+        seats[0] = seats[1];
+    }
+    seats[1] = {};
+    const auto cell = block_of(boat.position);
+    if (seat.creature.value) {
+        ctx.bind_vehicle(seat.creature, {});
+        if (dismount && boat.kind == EntityKind::minecart) {
+            const auto feet = rail_exit(ctx, boat);
+            if (const auto* passenger = ctx.peek_entity(seat.creature); passenger && ctx.world().contains_position_y(feet.y)) {
+                const auto src = chunk_of(block_of(passenger->position)), dst = chunk_of(block_of(feet));
+                if (src != dst) ctx.record(TraceKind::entity_changed_chunk, block_of(feet), seat.creature.value,
+                                           pack_chunk(src), pack_chunk(dst));
+                ctx.relocate_entity(seat.creature, feet);
+            }
+        }
+        ctx.record(TraceKind::boat_release, cell, boat.id.value, seat.creature.value);
+        return;
+    }
+    const auto* prior = ctx.peek_player(seat.player);
+    if (prior && prior->avatar && prior->avatar->vehicle == boat.id) {
+        auto& owner = *ctx.player(seat.player).avatar;
+        owner.vehicle = {};
+        if (dismount && !owner.living.dead && owner.dimension == ctx.dimension()) {
+            owner.position = exit_feet(ctx, boat, owner.yaw);
+            owner.on_ground = false;
+            owner.fall_distance = 0;
+            ctx.relocate_player(seat.player, owner.position);
+        }
+    }
+    ctx.record(TraceKind::boat_leave, cell, boat.id.value, seat.player.hi, seat.player.lo);
+}
+
+void sync(RuleContext& ctx, Entity& boat) {
+    auto& seats = boat.vehicle_ride().edit().seats;
+    for (std::size_t i = 0; i < seats.size() && seats[i].occupied();) {
+        const auto& seat = seats[i];
+        if (seat.creature.value) {
+            const auto* body = ctx.peek_entity(seat.creature);
+            if (!body || !can_sit(*body, boat.kind == EntityKind::minecart)) {
+                unseat(ctx, boat, i, false);
+                continue;
+            }
+            follow(ctx, seat.creature);
+        } else {
+            const auto* inv = ctx.peek_player(seat.player);
+            if (!inv || !inv->avatar || inv->avatar->vehicle != boat.id || inv->avatar->living.dead ||
+                inv->avatar->dimension != ctx.dimension() || !ctx.presence_of(seat.player)) {
+                unseat(ctx, boat, i, false);
+                continue;
+            }
+            auto& a = *ctx.player(seat.player).avatar;
+            const auto p = rider_feet(boat);
+            if (a.position != p) {
+                a.position = p;
+                ctx.relocate_player(seat.player, p);
+            }
+            if (boat.kind == EntityKind::boat) constrain(a, boat.boat().yaw);
+        }
+        ++i;
+    }
+}
+
+Plan deploy(RuleContext& ctx, const PlayerBoat& use, const PlayerAvatar& actor) {
+    const auto* inv = ctx.peek_player(use.player);
+    if (actor.vehicle.value || actor.game_mode == 3 ||
+        (use.data != offhand_slot && use.data != hotbar_first + actor.held))
+        return std::unexpected(ErrorCode::not_usable);
+    const auto& stack = inv->slots[use.data];
+    Entity hull{EntityKind::boat};
+    if (stack.empty() || !from_item(hull, stack, ctx.bundle().protocol) || !ctx.can_spawn_linked(1))
+        return std::unexpected(ErrorCode::not_usable);
+    auto eye = actor.position;
+    const auto pose = ctx.player_pose(use.player);
+    eye.y += pose == 5 ? 1.27f : (pose == 1 || pose == 3 || pose == 4) ? .4f : 1.62f;
+    const auto contact = aim(ctx, eye, use.yaw, use.pitch, actor.game_mode == 1 ? 5. : 4.5);
+    if (!contact || !within_border(*contact)) return std::unexpected(ErrorCode::not_usable);
+    hull.position = *contact;
+    hull.boat().yaw = std::remainder(use.yaw, 360.f);
+    if (hull.boat().yaw >= 180.f) hull.boat().yaw -= 360.f;
+    const auto bound = entity_box(hull).deflate(1.e-7);
+    if (!fits(ctx, bound)) return std::unexpected(ErrorCode::not_usable);
+    for (const auto& p : ctx.presences())
+        if (!p.spectator && bound.intersects(player::body(p.position, ctx.player_pose(p.player))))
+            return std::unexpected(ErrorCode::not_usable);
+    for (auto id : entities_intersecting(ctx, bound)) {
+        const auto* other = ctx.peek_entity(id);
+        if (other && (other->kind == EntityKind::boat || other->kind == EntityKind::minecart || can_carry(*other)))
+            return std::unexpected(ErrorCode::not_usable);
+    }
+    return [&ctx, hull, use, spend = actor.game_mode != 1] {
+        record_spawn(ctx, ctx.spawn_entity(hull), hull);
+        vibration::block(ctx, vibration::Event::entity_place, block_of(hull.position), use.player);
+        if (spend) {
+            auto& inv = ctx.player(use.player);
+            auto& held = inv.slots[use.data];
+            if (!--held.count) held = {};
+            record_slot(ctx, inv, use.data);
+        }
+    };
+}
+} // namespace
+
+void constrain(PlayerAvatar& a, float boat_yaw) {
+    const auto delta = static_cast<double>(a.yaw) - boat_yaw;
+    auto diff = std::fmod(delta, 360.);
+    if (diff < -180.) diff += 360.;
+    if (diff >= 180.) diff -= 360.;
+    a.yaw += static_cast<float>(std::clamp(diff, -105., 105.) - diff);
+    a.on_ground = false;
+    a.fall_distance = 0;
+}
+
+void detach(RuleContext& ctx, PlayerKey player, bool dismount) {
+    const auto* inv = ctx.peek_player(player);
+    if (!inv || !inv->avatar || !inv->avatar->vehicle.value) return;
+    const auto id = inv->avatar->vehicle;
+    if (auto* boat = ctx.entity(id); boat && boat->is_vehicle()) {
+        const auto& seats = boat->vehicle_ride().read().seats;
+        for (std::size_t i = 0; i < seats.size(); ++i)
+            if (seats[i].player == player) {
+                unseat(ctx, *boat, i, dismount);
+                return;
+            }
+    } else if (boat && mounts::rideable(boat->kind)) {
+        mounts::leave(ctx, *boat, player, dismount);
+    }
+    ctx.player(player).avatar->vehicle = {};
+}
+
+void removed(RuleContext& ctx, EntityId id) {
+    if (const auto* e = ctx.peek_entity(id); e && e->is_vehicle()) {
+        if (!e->vehicle_ride().read().seats[0].occupied()) return;
+        auto& hull = *ctx.entity(id);
+        unseat(ctx, hull, 1, true);
+        unseat(ctx, hull, 0, true);
+    } else if (e && e->jockey().value) {
+        ctx.bind_vehicle(e->jockey(), {});
+        ctx.entity(id)->mob().edit_equipped().jockey = {};
+    } else if (e && mounts::rideable(e->kind) && mounts::passengers(*e)[0] != PlayerKey{}) {
+        mounts::release(ctx, *ctx.entity(id));
+    } else if (const auto boat = ctx.vehicle_of(id); boat.value) {
+        auto* hull = ctx.entity(boat);
+        if (hull && hull->jockey() == id) {
+            hull->mob().edit_equipped().jockey = {};
+            ctx.bind_vehicle(id, {});
+        } else if (hull && hull->is_vehicle())
+            unseat(ctx, *hull, hull->vehicle_ride().read().seats[0].creature == id ? 0 : 1, false);
+    }
+}
+
+void follow(RuleContext& ctx, EntityId passenger) {
+    const auto vehicle = ctx.vehicle_of(passenger);
+    if (!vehicle.value) return;
+    const auto* hull = ctx.peek_entity(vehicle);
+    auto* body = ctx.entity(passenger);
+    if (!body || !hull) return;
+    const bool horseman = hull->jockey() == passenger;
+    if (!horseman && !hull->is_vehicle()) return;
+    if (horseman ? !mounts::adult(*hull) || !mounts::valid_jockey(*hull, *body) :
+                    !can_sit(*body, hull->kind == EntityKind::minecart)) return removed(ctx, passenger);
+    const auto from = chunk_of(block_of(body->position));
+    auto feet = horseman ? mounts::jockey_seat(*hull) : hull->position;
+    if (hull->kind == EntityKind::minecart) feet = rail_passenger(*hull, body->kind);
+    else if (!horseman) feet.y += hull->boat().raft() ? .5 : .1875;
+    const auto cell = block_of(feet);
+    if (!ctx.world().contains_position_y(feet.y)) return removed(ctx, passenger);
+    const auto to = chunk_of(cell);
+    if (from != to) ctx.record(TraceKind::entity_changed_chunk, cell, passenger.value, pack_chunk(from), pack_chunk(to));
+    body->velocity = {};
+    if (horseman && body->skeleton_family() && !body->skeleton().no_ai && !body->skeleton().no_gravity)
+        body->velocity.y = -.08 * .98f;
+    body->on_ground = false;
+    body->fall_distance = 0;
+    if (body->position != feet) ctx.relocate_entity(passenger, feet);
+}
+
+void moved(RuleContext& ctx, EntityId id) {
+    if (ctx.vehicle_of(id).value) return follow(ctx, id);
+    auto* body = ctx.entity(id);
+    if (!body) return;
+    if (body->is_vehicle()) sync(ctx, *body);
+    else if (mounts::rideable(body->kind) || body->jockey().value) mounts::sync(ctx, *body);
+}
+
+Plan interact(RuleContext& ctx, const PlayerBoat& c) {
+    if (!c.valid() || ctx.bundle().rules->id != portal_rules) return std::unexpected(ErrorCode::invalid_argument);
+    const auto here = ctx.presence_of(c.player);
+    const auto* player = ctx.peek_player(c.player);
+    if (!here || !player || !player->avatar) return std::unexpected(ErrorCode::not_usable);
+    const auto& a = *player->avatar;
+    if (a.dimension != ctx.dimension() || a.position != here->position || a.held != here->held ||
+        a.sleeping_at || a.awaiting_credits || a.living.dead || !(a.living.health > 0))
+        return std::unexpected(ErrorCode::not_usable);
+    if (c.action == Action::place) return deploy(ctx, c, a);
+    const auto* hull = ctx.peek_entity(c.target);
+    if (!hull || !hull->is_vehicle() || hull->returns) return std::unexpected(ErrorCode::unknown_entity);
+    const bool rail = hull->kind == EntityKind::minecart;
+    if (rail && (hull->minecart().load.type() != CartType::passenger ||
+                 (c.action != Action::board && c.action != Action::leave && c.action != Action::rail_input)))
+        return std::unexpected(ErrorCode::not_usable);
+    const auto& ride = hull->vehicle_ride().read();
+    if (c.action == Action::open || c.action == Action::board) {
+        const auto bounds = entity_box(*hull);
+        const auto eye = a.position.y + (ctx.player_pose(c.player) == 5 ? 1.27f : 1.62f);
+        const auto sq = [](double d) { return d*d; };
+        if (sq(a.position.x - std::clamp(a.position.x, bounds.min_x, bounds.max_x)) +
+            sq(eye - std::clamp(eye, bounds.min_y, bounds.max_y)) +
+            sq(a.position.z - std::clamp(a.position.z, bounds.min_z, bounds.max_z)) > sq(a.game_mode == 1 ? 6. : 4.5))
+            return std::unexpected(ErrorCode::out_of_reach);
+        if (!rail && a.game_mode != 3 && a.held <= 8 && !here->spectator) {
+            const auto slot = c.data ? offhand_slot : static_cast<std::uint8_t>(hotbar_first + a.held);
+            const PlayerUseAnimal touch{c.player, c.target, c.data, true, c.action == Action::open};
+            if (auto plan = leads::use(ctx, touch, *hull, slot, player->slots[slot], a.game_mode == 1))
+                return std::move(*plan);
+        }
+        if (c.action == Action::open) {
+            if (!hull->boat().chest()) return std::unexpected(ErrorCode::not_usable);
+            return cart::open(ctx, c.player, c.target);
+        }
+        const auto index = static_cast<std::size_t>(ride.seats[0].occupied());
+        if (a.vehicle.value || a.game_mode == 3 || ride.submerged >= 60 ||
+            rider_feet(*hull).y < -4096 || rider_feet(*hull).y > 4096 ||
+            (index && (rail || hull->boat().chest())) || ride.seats[index].occupied())
+            return std::unexpected(ErrorCode::not_usable);
+        return [&ctx, c, index] {
+            auto& boat = *ctx.entity(c.target);
+            auto& actor = *ctx.player(c.player).avatar;
+            actor.clear_motion();
+            actor.vehicle = c.target;
+            boat.vehicle_ride().edit().seats[index].player = c.player;
+            sync(ctx, boat);
+            ctx.record(TraceKind::boat_board, block_of(boat.position), c.target.value, c.player.hi, c.player.lo);
+        };
+    }
+    if (a.vehicle != c.target) return std::unexpected(ErrorCode::not_usable);
+    if (c.action == Action::leave) return [&ctx, c] { detach(ctx, c.player, true); };
+    if (ride.seats[0].player != c.player) return std::unexpected(ErrorCode::not_usable);
+    if (c.action == Action::rail_input) {
+        if (!rail) return std::unexpected(ErrorCode::not_usable);
+        return [&ctx, c] { ctx.entity(c.target)->minecart().input = c.data; };
+    }
+    if (c.action == Action::paddles) return [&ctx, c] { steer(ctx, *ctx.entity(c.target), c.data); };
+    if (c.action != Action::move) return std::unexpected(ErrorCode::not_usable);
+    const auto p = hull->position;
+    const auto d = Vec3{c.position.x - p.x, c.position.y - p.y, c.position.z - p.z};
+    if (c.position.y < -4095 || d.x*d.x + d.y*d.y + d.z*d.z > 100.) return std::unexpected(ErrorCode::out_of_reach);
+    const auto steps = std::max(1, static_cast<int>(std::ceil(std::max({std::abs(d.x), std::abs(d.y), std::abs(d.z)}) * 4.)));
+    for (int i = 1; i <= steps; ++i) {
+        const auto t = static_cast<double>(i) / steps;
+        const Vec3 feet{p.x + t*d.x, p.y + t*d.y, p.z + t*d.z};
+        const auto box = physics::box_at(feet, 1.375, .5625).deflate(1.e-7);
+        if (!fits(ctx, box)) return std::unexpected(ErrorCode::not_usable);
+        for (const auto id : entities_intersecting(ctx, box)) {
+            const auto* other = ctx.peek_entity(id);
+            if (id != c.target && other && vehicle_collides(*hull, *other)) return std::unexpected(ErrorCode::not_usable);
+        }
+    }
+    return [&ctx, c, p] {
+        const auto from = chunk_of(block_of(p));
+        const auto cell = block_of(c.position);
+        const auto to = chunk_of(cell);
+        if (from != to) ctx.record(TraceKind::entity_changed_chunk, cell, c.target.value, pack_chunk(from), pack_chunk(to));
+        if (p != c.position) ctx.relocate_entity(c.target, c.position);
+        auto& boat = *ctx.entity(c.target);
+        boat.boat().yaw = c.yaw;
+        boat.boat().fittings.pitch = c.pitch;
+        boat.on_ground = c.data;
+        boat.velocity = {};
+        sync(ctx, boat);
+    };
+}
+
+void passengers(RuleContext& ctx, EntityId id, bool underwater, bool land) {
+    auto* hull = ctx.entity(id);
+    if (!hull || hull->kind != EntityKind::boat) return;
+    auto& payload = hull->boat();
+    auto& saved = payload.ride;
+    if (underwater) {
+        auto& r = saved.edit();
+        if (r.submerged < 60 && ++r.submerged == 60) {
+            unseat(ctx, *hull, 1, true);
+            unseat(ctx, *hull, 0, true);
+        }
+    } else if (saved.read().submerged) saved.edit().submerged = 0;
+    if (saved.read().seats[0].occupied()) sync(ctx, *hull);
+    if (saved.read().paddles) {
+        auto& r = saved.edit();
+        for (unsigned hand = 0; hand < 2; ++hand) {
+            if (!(r.paddles & (1U << hand))) continue;
+            auto& t = r.strokes[hand];
+            if (t == 1 && !payload.fittings.silent && (land || payload.status != 5)) {
+                const auto angle = payload.yaw * std::numbers::pi / 180.;
+                const auto sign = hand ? -1. : 1.;
+                const auto pos = hull->position;
+                projectile_sound(ctx, land ? TraceKind::boat_paddle_land : TraceKind::boat_paddle_water,
+                                 id, {pos.x + sign * std::cos(angle), pos.y, pos.z + sign * std::sin(angle)},
+                                 .8f + .4f * ctx.random_float());
+            }
+            t = static_cast<std::uint8_t>((t + 1) & 15);
+        }
+    }
+    if (underwater || saved.read().seats[0].player != PlayerKey{} ||
+        saved.read().seats[payload.chest() ? 0 : 1].occupied()) return;
+    const auto box = entity_box(*hull).inflate(.2, -.01, .2);
+    for (const auto candidate : entities_in_section_order(ctx, entities_intersecting(ctx, box))) {
+        if (candidate == id || ctx.vehicle_of(candidate).value) continue;
+        const auto* other = ctx.peek_entity(candidate);
+        if (!other || other->returns || other->leash() || !can_carry(*other)) continue;
+        const auto index = static_cast<std::size_t>(saved.read().seats[0].occupied());
+        saved.edit().seats[index].creature = candidate;
+        ctx.bind_vehicle(candidate, id);
+        ctx.record(TraceKind::boat_pickup, block_of(hull->position), id.value, candidate.value);
+        follow(ctx, candidate);
+        if (payload.chest() || index == 1) break;
+    }
+}
+
+void rail_seat(RuleContext& ctx, EntityId id, bool eject) {
+    const auto* body = ctx.peek_entity(id);
+    if (!body || body->kind != EntityKind::minecart || body->minecart().load.type() != CartType::passenger) return;
+    const auto present = body->vehicle_ride().read().seats[0];
+    if (present.occupied()) {
+        auto& car = *ctx.entity(id);
+        if (eject) unseat(ctx, car, 0, true);
+        else sync(ctx, car);
+        return;
+    }
+    if (eject || (!cart::improved(ctx) && body->velocity.x * body->velocity.x + body->velocity.z * body->velocity.z <= .01))
+        return;
+    const auto area = entity_box(*body).inflate(.2, 0., .2);
+    const auto pos = block_of(body->position);
+    for (auto rider : entities_in_section_order(ctx, entities_intersecting(ctx, area))) {
+        if (rider == id || ctx.vehicle_of(rider).value) continue;
+        const auto* other = ctx.peek_entity(rider);
+        if (!other || other->returns || other->leash() || !can_carry(*other, true)) continue;
+        ctx.entity(id)->vehicle_ride().edit().seats[0].creature = rider;
+        ctx.bind_vehicle(rider, id);
+        ctx.record(TraceKind::boat_pickup, pos, id.value, rider.value);
+        follow(ctx, rider);
+        return;
+    }
+}
+
+std::vector<Entity> parking(RuleContext& ctx, const CommandBody& body) {
+    const auto* leaving = contracts::get_if<PlayerPresence>(&body);
+    if (!leaving || leaving->present) return {};
+    const auto* owner = ctx.peek_player(leaving->player);
+    if (!owner || !owner->avatar || !owner->avatar->vehicle.value || owner->avatar->living.dead ||
+        owner->avatar->dimension != ctx.dimension()) return {};
+    const auto* hull = ctx.peek_entity(owner->avatar->vehicle);
+    if (hull && mounts::rideable(hull->kind)) {
+        // Any second passenger keeps the mount in the world.
+        const auto seats = mounts::passengers(*hull);
+        if (seats[0] != owner->player || seats[1] != PlayerKey{} ||
+            owner->avatar->position != mounts::seat(*hull) || !mounts::adult(*hull)) return {};
+        return {*hull};
+    }
+    if (!hull || !hull->is_vehicle() || owner->avatar->position != rider_feet(*hull)) return {};
+    const Entity* animal{};
+    unsigned passengers{};
+    for (const auto& seat : hull->vehicle_ride().read().seats) {
+        if (seat.player != PlayerKey{}) {
+            if (seat.player != owner->player) return {}; // another online player keeps this boat
+            ++passengers;
+        } else if (seat.creature.value) {
+            animal = ctx.peek_entity(seat.creature);
+            if (!animal || !can_sit(*animal)) return {};
+        }
+    }
+    if (passengers != 1) return {};
+    std::vector<Entity> group{*hull};
+    if (animal) group.push_back(*animal);
+    return group;
+}
+
+void park(RuleContext& ctx, PlayerKey key, std::vector<Entity> group, const std::function<void(EntityId)>& take) {
+    if (group.empty()) return;
+    if (group.front().is_vehicle()) {
+        if (group.front().kind == EntityKind::minecart) group.front().minecart().input = 0;
+        auto& ride = group.front().vehicle_ride().edit();
+        ride.strokes = {};
+        ride.paddles = 0;
+        for (auto& seat : ride.seats)
+            if (seat.creature.value) seat.creature = {2};
+    } else {
+        auto& state = group.front().mob().edit_equipped();
+        state.mate = {};
+        state.courtship = state.jump = 0;
+        state.saddled_jump = false;
+    }
+    // Move the records to private IDs, without retiring their UUIDs or scores.
+    std::uint64_t next = 1;
+    for (auto& body : group) {
+        take(body.id);
+        ctx.record(TraceKind::entity_removed, block_of(body.position), body.id.value,
+                   static_cast<std::uint64_t>(RemovalReason::unloaded));
+        body.id = {next++};
+    }
+    ctx.player(key).saved_boat = std::move(group);
+}
+
+bool hold_root(TicketSet& tickets, ChunkPos column, DimensionId level, Tick now, const RuleLimits& limits) {
+    // Sessions normally supply a loading ticket. A bare recorded resume
+    // still needs the one column for the turn that inserts the passengers.
+    std::uint32_t free = 2;
+    for (const auto& ticket : tickets.list()) {
+        if (ticket.dimension == level && ticket.loads() && ticket.level <= 33 &&
+            (!ticket.expires || ticket.expires > now) &&
+            chebyshev_distance(column, ticket.center) <= ticket.reach()) return true;
+        if (free == ticket.id) {
+            if (free == UINT32_MAX) return false;
+            ++free;
+        }
+    }
+    return now != UINT64_MAX &&
+           tickets.add({free, column, 0, TicketType::post_teleport, 33, 1}, level, now, limits).has_value();
+}
+
+std::vector<Entity> resume_root(PlayerInventory& player, DimensionId host, std::uint64_t& next) {
+    auto group = std::exchange(player.saved_boat, {});
+    if (group.empty()) return group;
+    if (group.size() > UINT64_MAX - next) throw std::overflow_error("boat return exhausted");
+    auto& avatar = player.avatar.value();
+    auto& hull = group.front();
+    for (auto& e : group) {
+        e.id = {next++};
+        e.tick_count = 0;
+    }
+    const bool mount = mounts::rideable(hull.kind);
+    const bool attached = avatar.dimension == host && avatar.position == (mount ? mounts::seat(hull) : rider_feet(hull)) && !avatar.living.dead &&
+        avatar.game_mode != 3 && !avatar.vehicle.value && !avatar.sleeping_at && !avatar.awaiting_credits;
+    if (attached) avatar.vehicle = hull.id;
+    if (mount) {
+        if (!attached) mounts::set_driver(hull, {});
+        return group;
+    }
+    auto& seats = hull.vehicle_ride().edit().seats;
+    for (auto& seat : seats) {
+        if (seat.creature.value) seat.creature = group.at(1).id;
+        if (!attached && seat.player == player.player) seat = {};
+    }
+    if (!seats[0].occupied()) std::swap(seats[0], seats[1]);
+    return group;
+}
+
+void recheck_root(RuleContext& ctx, Entity& hull) {
+    const auto left = [&](PlayerKey key) {
+        if (key == PlayerKey{}) return false;
+        const auto* owner = ctx.peek_player(key);
+        return !owner || !owner->avatar || owner->avatar->vehicle != hull.id;
+    };
+    if (mounts::rideable(hull.kind)) {
+        if (left(mounts::passengers(hull)[0])) mounts::set_driver(hull, {});
+    } else if (hull.is_vehicle() && std::ranges::any_of(hull.vehicle_ride().read().seats,
+                                                        [&](const auto& seat) { return left(seat.player); })) {
+        auto& seats = hull.vehicle_ride().edit().seats;
+        for (auto& seat : seats)
+            if (left(seat.player)) seat = {};
+        if (!seats[0].occupied()) std::swap(seats[0], seats[1]);
+    }
+}
+
+bool valid_parked(const PlayerInventory& owner) {
+    const auto& group = owner.saved_boat;
+    if (group.empty()) return true;
+    if (!owner.avatar || owner.avatar->vehicle.value || owner.avatar->living.dead ||
+        owner.avatar->awaiting_credits || owner.avatar->sleeping_at || owner.avatar->game_mode == 3 ||
+        group.size() > 2 || owner.player == PlayerKey{}) return false;
+    for (std::size_t i = 0; i != group.size(); ++i) {
+        const auto& e = group[i];
+        if (e.id.value != i + 1 || e.returns || !e.matches_kind() || e.uuid == entity::Uuid{} ||
+            !within_border(e.position) || !valid_velocity(e.velocity) || entity_payload_fault(e) ||
+            e.own_random >> 48 || (!e.seeded && e.own_random)) return false;
+    }
+    const auto& hull = group.front();
+    if (mounts::rideable(hull.kind)) {
+        const auto seats = mounts::passengers(hull);
+        return group.size() == 1 && mounts::adult(hull) && seats[0] == owner.player && seats[1] == PlayerKey{} &&
+               (hull.kind == EntityKind::pig || !hull.mob().equipped().mate.value) &&
+               owner.avatar->position == mounts::seat(hull);
+    }
+    if (!hull.is_vehicle() || owner.avatar->position != rider_feet(hull)) return false;
+    if (hull.kind == EntityKind::minecart && hull.minecart().input) return false;
+    const auto& ride = hull.vehicle_ride().read();
+    if (!ride.valid(hull.kind == EntityKind::minecart || hull.boat().chest()) || ride.paddles || ride.submerged >= 60) return false;
+    unsigned players{}, creatures{};
+    for (const auto& seat : ride.seats) {
+        if (seat.player == owner.player) ++players;
+        else if (seat.player != PlayerKey{}) return false;
+        if (seat.creature.value) {
+            if (group.size() != 2 || seat.creature != group[1].id || !can_sit(group[1]) ||
+                group[1].position.x != hull.position.x || group[1].position.z != hull.position.z)
+                return false;
+            ++creatures;
+        }
+    }
+    return players == 1 && creatures + 1 == group.size();
+}
+
+bool valid_links(const WorldDump& world) {
+    std::set<PlayerKey> seated;
+    std::set<EntityId> carried;
+    for (const auto& level : world.levels) {
+        for (const auto& boat : level.entities) {
+            if (mounts::rideable(boat.kind) || boat.kind == EntityKind::ravager) {
+                if (!boat.matches_kind()) return false;
+                if (const auto rider = boat.jockey(); rider.value) {
+                    const auto it = std::ranges::lower_bound(level.entities, rider, {}, &Entity::id);
+                    if (it == level.entities.end() || it->id != rider || !it->matches_kind() ||
+                        it->returns != boat.returns || !mounts::valid_jockey(boat, *it) ||
+                        !mounts::adult(boat) || !carried.insert(rider).second ||
+                        it->position != mounts::jockey_seat(boat)) return false;
+                }
+                for (auto key : mounts::passengers(boat)) {
+                    if (key == PlayerKey{}) continue;
+                    const auto presence = std::ranges::find(level.presences, key, &Presence::player);
+                    const auto player = std::ranges::lower_bound(world.players, key, {}, &PlayerInventory::player);
+                    if (player == world.players.end() || player->player != key || !player->avatar ||
+                        presence == level.presences.end() || presence->spectator || boat.returns || !mounts::adult(boat) ||
+                        player->avatar->vehicle != boat.id || player->avatar->dimension != level.dimension ||
+                        player->avatar->position != mounts::seat(boat) || !seated.insert(key).second) return false;
+                }
+                continue;
+            }
+            if (!boat.is_vehicle()) continue;
+            if (!boat.matches_kind()) return false;
+            const auto& ride = boat.vehicle_ride().read();
+            const bool rail = boat.kind == EntityKind::minecart;
+            if (rail ? !boat.minecart().valid_seat() : !ride.valid(boat.boat().chest())) return false;
+            for (const auto& seat : ride.seats) {
+                if (seat.player != PlayerKey{}) {
+                    const auto presence = std::ranges::find(level.presences, seat.player, &Presence::player);
+                    const auto player = std::ranges::lower_bound(world.players, seat.player, {}, &PlayerInventory::player);
+                    if (player == world.players.end() || player->player != seat.player || !player->avatar ||
+                        presence == level.presences.end() || presence->spectator || boat.returns ||
+                        player->avatar->vehicle != boat.id || player->avatar->dimension != level.dimension ||
+                        player->avatar->position != rider_feet(boat) || !seated.insert(seat.player).second) return false;
+                }
+                if (seat.creature.value) {
+                    const auto it = std::ranges::lower_bound(level.entities, seat.creature, {}, &Entity::id);
+                    if (it == level.entities.end() || it->id != seat.creature || !it->matches_kind() ||
+                        it->returns != boat.returns || !can_sit(*it, rail) || !carried.insert(seat.creature).second ||
+                        it->position.x != boat.position.x || it->position.z != boat.position.z) return false;
+                }
+            }
+        }
+    }
+    for (const auto& player : world.players)
+        if (player.avatar && player.avatar->vehicle.value && !seated.contains(player.player)) return false;
+    return true;
+}
+} // namespace circuit::gameplay::detail::boats

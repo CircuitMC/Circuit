@@ -17,7 +17,7 @@ struct Feeding final : rules::RuleStub {
     using RuleStub::RuleStub;
     Feeding(const VersionBundle& bundle, const PlayerAvatar& actor)
         : RuleStub(bundle), inv{.player = feeder, .cursor = {}, .anvil_name = {},
-                                .known_crafting = {}, .drag_slots = {}, .avatar = actor, .pearls = {}} {}
+                                .known_crafting = {}, .drag_slots = {}, .avatar = actor, .pearls = {}, .saved_boat = {}, .shoulders = {}} {}
     Entity cow{EntityKind::cow};
     PlayerInventory inv;
     std::vector<TraceRecord> events;

@@ -3,6 +3,8 @@
 #include "../support/density_pack.hpp"
 #include <circuit/protocol/nbt.hpp>
 #include <fstream>
+#include <cstdlib>
+#include <iostream>
 
 namespace {
 using namespace circuit;
@@ -61,6 +63,97 @@ CIRCUIT_TEST("Anvil density conversion rejects links and non-worldgen resources 
     pack.files["data/lab/recipe/other.json"] = "{}";
     pack.save();
     require(!select(), "export cannot silently drop a recipe");
+}
+
+CIRCUIT_TEST("vanilla noise presets bind to their release and reports without exporting archive data") {
+    for (auto release : {769, 772}) {
+        const char* id = release == 769 ? "java-1.21.4" : "java-1.21.8";
+        const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        const auto& legacy = **contracts::BundleRegistry::select_for_simulation(id);
+        const auto* jar = test::official_jar(release == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto* variable = release == 769 ? "CIRCUIT_BIOME_REPORTS_1_21_4" : "CIRCUIT_BIOME_REPORTS_1_21_8";
+        const auto* reports = std::getenv(variable);
+        const bool ready = reports && *reports;
+        data::PackOptions options{jar, {}, ready ? reports : ""};
+        const auto active = data::DataPacks::load(b, options, {}).value();
+        if (!ready) std::cerr << "Built-in preset conversion not verified without " << variable << '\n';
+        require(!WorldgenSource::select(b, options, active, "minecraft:overworld"), "a settings key cannot select a world");
+        for (const auto* name : {"minecraft:normal", "minecraft:large_biomes", "minecraft:amplified"}) {
+            require(!WorldgenSource::select(legacy, options, active, name), "no implicit v15 upgrade");
+            auto absent = options;
+            absent.biome_reports.clear();
+            require(!WorldgenSource::select(b, absent, active, name), "require the selected report directory");
+            absent = options;
+            absent.packs.emplace_back("extra-worldgen");
+            require(!WorldgenSource::select(b, absent, active, name), "reject another generator layer");
+            auto selected = WorldgenSource::select(b, options, active, name);
+            if (!ready) {
+                require(!selected, "names alone cannot stand in for verified parameter lists");
+                continue;
+            }
+            const auto& source = selected.value();
+            require(source.vanilla() && source.entry().empty() && source.label() == name &&
+                    source.matches(b) && !source.matches(legacy) && source.has_dimensions(), "bind the original pack");
+            const auto gen = source.generator(1234);
+            const auto* dims = gen.find("dimensions");
+            require(dims && dims->keys().size() == 3 && source.matches_generator(1234, gen) &&
+                    !source.matches_generator(1235, gen), "keep the complete triplet and seed");
+            for (const auto d : contracts::level_order) {
+                const auto key = contracts::dimension_name(d);
+                const auto* dim = dims->find(key);
+                const auto* g = dim->find("generator");
+                const bool end = d == contracts::DimensionId::the_end, nether = d == contracts::DimensionId::the_nether;
+                const auto* settings = end ? "minecraft:end" : nether ? "minecraft:nether" :
+                    std::string_view(name) == "minecraft:normal" ? "minecraft:overworld" : name;
+                const auto* biome = g->find("biome_source");
+                require(dim->find("type")->text() == key && g->find("type")->text() == "minecraft:noise" &&
+                        g->find("settings")->text() == settings, "dimension settings");
+                require(end ? biome->find("type")->text() == "minecraft:the_end" && !biome->find("preset") :
+                        biome->find("type")->text() == "minecraft:multi_noise" &&
+                        biome->find("preset")->text() == (nether ? "minecraft:nether" : "minecraft:overworld"),
+                        "all Overworld profiles use the same named biome source");
+            }
+            auto structures = gen;
+            structures.set("generate_features", protocol::nbt::Tag::boolean(true));
+            require(!source.matches_generator(1234, structures), "structures require an implementation");
+            DensityPack output;
+            require(source.write_pack(output.root) && source.check_pack(b, output.root) &&
+                    !fs::exists(output.root / "datapacks"), "no copy of vanilla data");
+            fs::create_directories(output.root / "datapacks/unused");
+            require(!source.check_pack(b, output.root), "do not discard unrelated packs");
+        }
+    }
+}
+
+CIRCUIT_TEST("Anvil preserves a configured carver referenced by a scalar or a feature list") {
+    constexpr auto path = "data/lab/worldgen/configured_carver/cave.json";
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        for (const auto* carvers : {R"("carvers":"lab:cave")", R"("carvers":["lab:cave"])"}) {
+            DensityPack pack, output;
+            pack.spatial();
+            pack.replace(pack.plains, R"("carvers":[])", carvers);
+            pack.files[path] = R"({"type":"minecraft:cave","config":{
+                "y":{"absolute":16},"lava_level":{"above_bottom":0},"replaceable":"minecraft:stone",
+                "probability":0.16,"yScale":1.0,"horizontal_radius_multiplier":1.0,
+                "vertical_radius_multiplier":1.0,"floor_level":-0.84}})";
+            pack.save();
+            const data::PackOptions options{{}, {pack.root}};
+            const auto select = [&] {
+                return WorldgenSource::select(b, options, data::DataPacks::load(b, options, {}).value(), "lab:hollow");
+            };
+            const auto source = select().value();
+            source.write_pack(output.root).value();
+            const auto copy = output.root / "datapacks" / pack.root.filename() / path;
+            require(source.check_pack(b, output.root) && fs::is_regular_file(copy), "archive every referenced carver");
+            std::ofstream(copy, std::ios::app) << ' ';
+            require(!source.check_pack(b, output.root), "changed carver bytes invalidate the snapshot");
+            pack.files["data/lab/worldgen/configured_carver/extra.json"] = pack.files[path];
+            pack.save();
+            require(!select(), "an unused carver must never disappear during conversion");
+        }
+    }
 }
 
 CIRCUIT_TEST("Anvil density conversion pins the selected pack and never writes a flat generator") {
@@ -396,6 +489,89 @@ CIRCUIT_TEST("woodland checkerboards export the explicit default scale and accep
         }
         pack.replace(pack.preset, R"("scale":2)", R"("scale":1)");
         require(!select().matches_generator(41, omitted), "a nondefault profile requires its scale");
+    }
+}
+
+CIRCUIT_TEST("Anvil density sources preserve the End biome selector without inventing a climate table") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_simulation(id);
+        DensityPack pack, dest;
+        pack.replace(pack.preset, R"({"type":"minecraft:fixed","biome":"minecraft:plains"})", R"({"type":"minecraft:the_end"})");
+        pack.replace(pack.settings, R"("erosion":0)", R"("erosion":{"type":"minecraft:end_islands"})");
+        for (const auto name : {"the_end", "small_end_islands", "end_barrens", "end_midlands", "end_highlands"})
+            pack.files[std::string{"data/minecraft/worldgen/biome/"} + name + ".json"] = pack.files.at(pack.plains);
+        pack.files.erase(pack.plains);
+        pack.save();
+        const data::PackOptions options{{}, {pack.root}};
+        auto active = data::DataPacks::load(bundle, options, {}).value();
+        const auto source = WorldgenSource::select(bundle, options, active, "lab:hollow").value();
+        const auto gen = source.generator(41);
+        const auto* over = gen.find("dimensions")->find("minecraft:overworld")->find("generator");
+        const auto* biome = over->find("biome_source");
+        require(biome->keys().size() == 1 && biome->find("type")->text() == "minecraft:the_end" &&
+                source.matches_generator(41, gen) && !source.matches_generator(42, gen), "exact named source");
+        source.write_pack(dest.root).value();
+        require(source.check_pack(bundle, dest.root).has_value(), "all dependencies survive export");
+        const auto regenerated = source.biomes(bundle, 41).value();
+        require(regenerated->column({64, 0}).front() == 0 && regenerated->column({65, 0}).front() != 0,
+                "the restored source retains the central boundary");
+    }
+}
+
+CIRCUIT_TEST("Anvil density profiles preserve secondary settings and omit only matching generated biome cells") {
+    using namespace server::anvil;
+    using contracts::DimensionId;
+    constexpr entity::Uuid space{4, 220};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        DensityPack pack, temp;
+        pack.dimensions();
+        pack.save();
+        const data::PackOptions options{{}, {pack.root}};
+        const auto active = data::DataPacks::load(bundle, options, {}).value();
+        const auto preset = WorldgenSource::select(bundle, options, active, "lab:hollow").value();
+        const auto generated = preset.generator(7654321);
+        const auto* dimensions = generated.find("dimensions");
+        require(preset.has_dimensions() && dimensions && dimensions->keys().size() == 3 &&
+                dimensions->find("minecraft:the_nether")->find("generator")->find("settings")->text() == "lab:nether" &&
+                dimensions->find("minecraft:the_end")->find("generator")->find("settings")->text() == "lab:end" &&
+                preset.matches_generator(7654321, generated), "each dimension keeps its own settings");
+        gameplay::WorldDump state{};
+        state.next_entity_id = 1;
+        state.entity_namespace = space;
+        constexpr contracts::ChunkPos spot{-34, 35};
+        for (const auto dimension : contracts::level_order) {
+            auto& level = state.level(dimension);
+            level.chunks.push_back({.pos = spot});
+            level.blocks.emplace_back(contracts::BlockPos{-544, 24, 560}, gameplay::blocks::glass().raw());
+        }
+        auto& below = state.level(DimensionId::the_nether);
+        const auto edit = gameplay::ColumnBiomes::create(DimensionId::the_nether, {"minecraft:plains"},
+            {}).value();
+        below.chunks.push_back({.pos = {-33, 35}, .biomes = edit});
+        const auto target = temp.root / "save";
+        ExportOptions out;
+        out.seed = 7654321;
+        out.spawn = {0, 47, 0};
+        out.expected_entity_namespace = space;
+        require(!export_pack_world(state, bundle, target, preset, out), "no overworld-only conversion");
+        out.write_dimensions = true;
+        const auto exported = export_pack_world(state, bundle, target, preset, out);
+        require(exported && exported->chunks == 4, "export all dimensions and the independent biome change");
+        require(!import_pack_world(target, bundle, preset), "no overworld-only import");
+        const ImportOptions in{.entity_namespace = space, .read_dimensions = true};
+        const auto actual = import_pack_world(target, bundle, preset, in).value();
+        for (auto dimension : contracts::level_order) {
+            const auto& level = actual.state.level(dimension);
+            require(level.blocks == state.level(dimension).blocks && !level.chunks.empty() &&
+                    level.chunks.front().pos == spot && !level.chunks.front().biomes,
+                    "do not store generated cells as edits");
+        }
+        const auto& columns = actual.state.level(DimensionId::the_nether).chunks;
+        require(columns.size() == 2 && columns.back().biomes == edit, "retain the independent biome edit");
+        std::ofstream(target / "datapacks" / pack.root.filename() / "data/lab/worldgen/noise_settings/end.json",
+                      std::ios::app) << ' ';
+        require(!import_pack_world(target, bundle, preset, in), "pin the secondary resources too");
     }
 }
 } // namespace

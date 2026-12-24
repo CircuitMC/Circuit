@@ -13,6 +13,7 @@ struct ArrowPlayerHit {
 
 // The segment starts at arrow.position and ends at position + velocity.
 // Fractions use that full segment even when a nearer block bounds the search.
+std::optional<double> segment_entry(Vec3 origin, Vec3 delta, physics::Aabb target, double margin) noexcept;
 double arrow_margin(const RuleContext&, const Entity& arrow) noexcept;
 std::optional<double> arrow_intersection(const Entity& arrow, physics::Aabb target, double margin) noexcept;
 std::optional<ArrowPlayerHit> first_arrow_player(RuleContext&, const Entity& arrow, double limit);
@@ -20,6 +21,7 @@ std::optional<ArrowPlayerHit> first_arrow_player(RuleContext&, const Entity& arr
 // Roll once for the closest target, after filtering and before applying damage.
 // On rejection the projectile driver handles the bounce instead of consuming it.
 int roll_arrow_damage(Entity& arrow);
+bool apply_arrow_effects(RuleContext&, LivingState&, const Entity& arrow);
 bool hit_arrow_player(RuleContext&, const Entity& arrow, contracts::PlayerKey victim,
                       contracts::Vec3 impact, int damage);
 

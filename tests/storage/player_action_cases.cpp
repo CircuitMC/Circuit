@@ -5,6 +5,7 @@
 #include "../rules/rule_stub.hpp"
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/rules.hpp>
+#include "format_records.hpp"
 #include "memory_fs.hpp"
 #include <circuit/contracts/animal_strike.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -1326,7 +1327,7 @@ CIRCUIT_TEST("a world default mode is global and independent of player modes acr
         w.step({PlayerPresence{who, {8.5, 1, 3.5}}, PlayerMode{who, 2, true}, SetDefaultGameMode{3}, SetDefaultGameMode{1}});
         const auto both = storage::encode_checkpoint(w.saved);
         require(w.server->globals().default_game_mode == 1 && w.server->player(who)->avatar->game_mode == 2 &&
-                both.at(11) == std::byte{113} && both.at(15) == std::byte{89} && both.at(19) == std::byte{88}, "last command wins without touching an avatar");
+                markers_beside_avatars(both) == std::vector{113, 89, 88}, "last command wins without touching an avatar");
         w.recover();
         w.step({SetDefaultGameMode{2}});
         w.recover();
@@ -1383,19 +1384,25 @@ CIRCUIT_TEST("a forced mode can change on the death screen without creating a pr
 CIRCUIT_TEST("a released bow consumes the live arrow and wear once and preserves the shot through the journal") {
     constexpr Vec3 feet{8.5, 1, 3.5};
     const ItemStack bow{items::bow, 1}, arrows{items::arrow, 2};
-    for (auto id : {"java-1.21.4", "java-1.21.8"}) for (std::uint8_t hand : {36, 45}) {
+    const auto check = [&](const char* id, std::uint8_t hand, bool grounded) {
         Actions w(id, {}, portal_rules);
         const auto other = static_cast<std::uint8_t>(hand == 36 ? 45 : 36);
         const auto release = [&](std::uint16_t ticks) { return PlayerBow{who, hand, ticks, 0, 0, 4198}; };
         const auto slot = [&](std::uint8_t idx) { return w.server->player(who)->slots[idx]; };
-        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, hand, bow}, SetPlayerSlot{who, other, arrows},
-                SetPlayerSlot{who, 9, arrows}, release(0), release(2)});
+        // The fixture has a floor at y=0. Joining at y=1 alone does not
+        // report a landing. Keep both histories at the same coordinates.
+        std::vector<CommandBody> setup{PlayerPresence{who, feet}, PlayerMode{who, 0}};
+        if (grounded) setup.push_back(PlayerMove{who, feet, 0, 0, true});
+        setup.insert(setup.end(), {SetPlayerSlot{who, hand, bow}, SetPlayerSlot{who, other, arrows},
+                                   SetPlayerSlot{who, 9, arrows}, release(0), release(2)});
+        w.step(std::move(setup));
         require(w.saved.state.next_entity_id == 1 && slot(hand) == bow && slot(other) == arrows,
                 "short draw leaves the inventory and entity sequence alone");
         w.step({release(3)});
         const auto partial = w.server->appearance(ow, {1}).value();
         require(partial.kind == EntityKind::arrow && partial.seeded && partial.arrow().shot &&
                 partial.arrow().shot->owner == who && !partial.arrow().shot->critical && !partial.arrow().shot->creative_only &&
+                partial.arrow().shot->has_origin && !partial.arrow().shot->launched && partial.arrow().shot->weapon == bow &&
                 partial.velocity.z > .31 && partial.velocity.z < .33 && partial.position.x == feet.x &&
                 partial.position.z == feet.z && partial.position.y == feet.y + static_cast<double>(1.62f) - 0.1f,
                 "the shortest useful pull starts at the eye with a small forward component");
@@ -1414,18 +1421,30 @@ CIRCUIT_TEST("a released bow consumes the live arrow and wear once and preserves
                 full.velocity.z > 2.94 && full.velocity.z < 3.06 && std::abs(full.position.y - 2.17) < 1e-6 &&
                 slot(hand).damage == 2 && slot(other).empty() && slot(9) == arrows, "adventure uses the crouched eye and last arrow");
         const auto arrow_header = storage::encode_checkpoint(w.saved);
-        require(arrow_header.at(11) == std::byte{113} && arrow_header.at(15) == std::byte{90} &&
-                arrow_header.at(19) == std::byte{88}, "inhabited time, arrow and adventure player");
+        const auto& avatar = w.saved.state.players.front().avatar.value();
+        require(avatar.on_ground == grounded && (avatar.vertical_motion < 0) == !grounded,
+                "only an unreported landing retains vertical motion");
+        require(std::ranges::contains(format_markers(arrow_header), 138) == !grounded,
+                "vertical inertia extends the motion record");
+        require(markers_beside_avatars(arrow_header) == std::vector{130, 113, 90, 88} &&
+                full.arrow().shot->weapon == ItemStack{items::bow, 1, 1},
+                "launch history, inhabited time, arrow and adventure player");
         w.step({SetPlayerSlot{who, hand, {items::bow, 1, 383}}, release(65535), release(20)});
         const auto broken = of_kind(w.server->events(), TraceKind::player_bow_broken);
         require(broken.size() == 1 && broken[0].a == who.hi && broken[0].b == who.lo && broken[0].c == hand &&
                 of_kind(w.server->events(), TraceKind::arrow_shot_sound).size() == 1,
                 "only the hand holding the broken bow reports a break and only one shot sounds");
         require(w.saved.state.next_entity_id == 4 && slot(hand).empty() && slot(9) == ItemStack{items::arrow, 1} &&
-                w.server->appearance(ow, {3})->velocity == full.velocity,
+                w.server->appearance(ow, {3})->velocity == full.velocity &&
+                w.server->appearance(ow, {3})->arrow().shot->weapon == ItemStack{items::bow, 1, 383},
                 "long draw saturates, a broken bow cannot release another arrow");
         w.recover();
-    }
+    };
+    for (auto id : {"java-1.21.4", "java-1.21.8"})
+        for (std::uint8_t hand : {36, 45}) {
+            check(id, hand, false);
+            check(id, hand, true);
+        }
 }
 
 CIRCUIT_TEST("a bow release rechecks the current mode, ammunition, slot and selected hand") {
@@ -2176,14 +2195,14 @@ CIRCUIT_TEST("a thrown egg recovers in flight then hatches and accepts seeds wit
         const auto flight = storage::encode_checkpoint(w.saved);
         require(w.server->player(who)->slots[36] == ItemStack{item, 1} &&
                 w.saved.state.level(ow).entities.at(0).kind == EntityKind::egg &&
-                flight.at(11) == std::byte{113} && flight.at(15) == std::byte{101}, "durable projectile before impact");
+                markers_beside_avatars(flight) == std::vector{113, 101}, "durable projectile before impact");
         w.recover();
         for (int i = 0; i < 3 && w.saved.state.level(ow).entities.at(0).kind == EntityKind::egg; ++i) w.step();
         const auto newborn = w.saved.state.level(ow).entities.at(0);
         const auto hatch = storage::encode_checkpoint(w.saved);
         require(newborn.id.value == 2 && newborn.kind == EntityKind::chicken && newborn.animal().hatched &&
                 newborn.animal().variant == variant && newborn.animal().timers.age == -24000 &&
-                w.saved.state.next_entity_id == 3 && hatch.at(11) == std::byte{113} && hatch.at(15) == std::byte{102},
+                w.saved.state.next_entity_id == 3 && markers_beside_avatars(hatch) == std::vector{113, 102, 72, 58},
                 "the egg becomes one fresh baby with its own identifier");
         w.recover();
         w.step({PlayerUseAnimal{who, newborn.id, 1, true}});
@@ -2202,6 +2221,11 @@ CIRCUIT_TEST("eggs hatch in the thrower's level across two restarts and keep con
     for (const auto version : {"java-1.21.4", "java-1.21.8"})
         for (const auto host : {DimensionId::the_nether, DimensionId::the_end}) {
             Actions w(version, {}, portal_rules);
+            // An open End also keeps its fight (179).
+            const auto markers = [&](std::vector<std::int32_t> own) {
+                if (host == DimensionId::the_end) own.insert(own.begin(), 179);
+                return own;
+            };
             const auto item = w.bundle.protocol == 772 ? items::brown_egg : items::egg;
             const auto variant = w.bundle.protocol == 772 ? ChickenVariant::warm : ChickenVariant::temperate;
             w.step({ticket(2, {}, 0)}, host);
@@ -2214,7 +2238,7 @@ CIRCUIT_TEST("eggs hatch in the thrower's level across two restarts and keep con
             w.step({use}, host);
             const auto before = storage::encode_checkpoint(w.saved);
             require(w.saved.state.level(host).entities.at(0).kind == EntityKind::egg &&
-                    before.at(11) == std::byte{113} && before.at(15) == std::byte{103} && before.at(19) == std::byte{101} &&
+                    markers_beside_avatars(before) == markers({113, 103, 101}) &&
                     w.server->player(who)->slots[36] == ItemStack{item, 1}, "one local flight and one debit");
             w.recover();
             for (int i = 0; i < 3 && w.saved.state.level(host).entities.at(0).kind == EntityKind::egg; ++i) w.step();
@@ -2222,7 +2246,7 @@ CIRCUIT_TEST("eggs hatch in the thrower's level across two restarts and keep con
             const auto after = storage::encode_checkpoint(w.saved);
             require(chick.kind == EntityKind::chicken && chick.id.value == 2 && chick.animal().hatched &&
                     chick.animal().variant == variant && chick.animal().timers.age == -24000 &&
-                    after.at(11) == std::byte{113} && after.at(15) == std::byte{103} && after.at(19) == std::byte{102} &&
+                    markers_beside_avatars(after) == markers({113, 103, 102, 72, 58}) &&
                     w.saved.state.level(ow).entities.empty(), "one hatch in the correct dimension");
             w.recover();
             const PlayerUseAnimal feed{who, chick.id, 1, true};
@@ -2476,6 +2500,57 @@ CIRCUIT_TEST("splash potion launch validates the held item and decoded contents 
                 of_kind(w.server->events(), TraceKind::splash_throw_sound).size() == 2 &&
                 w.server->appearance(ow, {2})->splash().thrown->projectile == plain,
                 "creative throws keep the original and launch separate stacks");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("fishing WAL replays frozen casts and cuts only lines present at disconnect or restart") {
+    constexpr Vec3 feet{6.5, 1, 3.5};
+    constexpr PlayerFishing use{who, 36, 0, 0, 372};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(game, {}, portal_rules);
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0},
+                SetPlayerSlot{who, 36, {items::fishing_rod, 1}}});
+        w.recover();
+        auto live = runtime::server_engine_factory()(w.bundle, 13, w.options, &w.saved.state);
+        w.step({use, use, use});
+        const auto& input = w.journal.back().commands;
+        const auto cast = live->apply_command_prefix({input[0]});
+        const auto reel = live->apply_command_prefix({input[1]});
+        const auto recast = live->apply_command_prefix({input[2]});
+        require(cast.fishing_entities.size() == 1 && recast.fishing_entities.size() == 1 &&
+                reel.fishing_entities.empty() && cast.fishing_entities[0].id.value == 1 &&
+                recast.fishing_entities[0].id.value == 2 && recast.fishing_entities[0].tick_count == 0 &&
+                recast.fishing_entities[0].fishing().owner == who &&
+                of_kind(reel.events, TraceKind::entity_removed).size() == 1 &&
+                of_kind(reel.events, TraceKind::fishing_reel).size() == 1, "one line across three frozen inputs");
+        live->advance({});
+        const auto& bodies = w.saved.state.level(ow).entities;
+        require(live->dump() == w.saved.state && live->events() == w.server->events() &&
+                bodies.size() == 1 && bodies.front().id.value == 2 && bodies.front().tick_count == 1,
+                "the surviving line advances once when time resumes");
+        w.recover();
+        live = runtime::server_engine_factory()(w.bundle, 13, w.options, &w.saved.state);
+        w.step({PlayerPresence{who, {}, false, false}, PlayerPresence{who, feet}});
+        const auto& reconnect = w.journal.back().commands;
+        (void)live->apply_command_prefix({reconnect.front()});
+        (void)live->apply_command_prefix({reconnect.back()});
+        live->advance({});
+        const auto cuts = of_kind(live->events(), TraceKind::entity_removed);
+        require(cuts.size() == 1 && cuts[0].a == 2 && cuts[0].key.phase == Phase::chunks &&
+                cuts[0].key.root == 6 && live->dump() == w.saved.state && w.saved.state.level(ow).entities.empty() &&
+                of_kind(live->events(), TraceKind::fishing_reel).empty(), "reconnect does not inherit a stale line");
+        w.recover();
+        w.step({use});
+        w.recover();
+        require(w.saved.state.level(ow).entities.size() == 1, "journal replay alone preserves the active line");
+        w.step({LevelsStarted{}});
+        require(w.saved.state.level(ow).entities.empty() && w.server->player(who)->slots[36].damage == 0 &&
+                of_kind(w.server->events(), TraceKind::fishing_reel).empty(), "a server restart silently cuts the line");
+        w.recover();
+        w.step({use});
+        require(of_kind(w.server->events(), TraceKind::fishing_cast).size() == 1,
+                "the restored owner index permits a new cast");
         w.recover();
     }
 }

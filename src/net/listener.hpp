@@ -16,7 +16,7 @@
 #include <optional>
 #include <string>
 
-namespace circuit::server { struct ServerData; }
+namespace circuit::server { struct ServerData; namespace access { class Book; } }
 
 namespace circuit::net {
 
@@ -58,6 +58,12 @@ struct ListenerConfig {
     std::shared_ptr<const PlayerListingSource> player_listing{};
     // Independent of the server data packs selected during configuration.
     std::optional<ResourcePackOffer> resource_pack{};
+    bool accepts_transfers{};
+    bool secure_chat{};
+    std::shared_ptr<const server::access::Book> access{};
+    std::string bug_report_link{};
+    std::optional<std::uint16_t> query_port{};
+    std::string query_map{"world"};
 };
 
 // Start and stop on the owning reactor. Both calls are idempotent and

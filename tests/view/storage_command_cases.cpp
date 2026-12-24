@@ -226,4 +226,90 @@ CIRCUIT_TEST("storage refuses malformed paths, split surrogate pairs and excessi
     rejected("data remove storage audit:sample text more");
     rejected("data modify storage audit:sample text insert -1.5 value 2");
 }
+
+CIRCUIT_TEST("storage edits count changed leaves and destination lists against both operator traces") {
+    // Each row starts with the same compound. The two counts are the
+    // observed execute store results for 1.21.4 and 1.21.8. Compare
+    // feedback separately, including failures that still leave a list.
+    struct Case { std::string_view op; int earlier, later; };
+    constexpr Case cases[]{
+        {R"(merge storage probe:s {q:{name:"changed",add:1}})", 1, 1},
+        {R"(merge storage probe:s {q:{name:"word",obj:{a:1}}})", 0, 0},
+        {R"(remove storage probe:s q.name)", 1, 1},
+        {R"(remove storage probe:s q.rows[].n)", 3, 3},
+        {R"(remove storage probe:s q.rows[{n:2}])", 2, 2},
+        {R"(remove storage probe:s q.xs[-2])", 1, 1},
+        {R"(remove storage probe:s q.missing)", 0, 0},
+        {R"(remove storage probe:s q.xs[])", 4, 4},
+        {R"(remove storage probe:s q.aa[])", 3, 3},
+        {R"(remove storage probe:s q.rows[].x[])", 3, 3},
+        {R"(modify storage probe:s q.name set value "new")", 1, 1},
+        {R"(modify storage probe:s q.name set value "word")", 0, 0},
+        {R"(modify storage probe:s q.foo set value {})", 1, 1},
+        {R"(modify storage probe:s q.list[1] set value 5)", 0, 0},
+        {R"(modify storage probe:s q.xs[] set value 2)", 2, 2},
+        {R"(modify storage probe:s q.xs[] set value 3)", 4, 4},
+        {R"(modify storage probe:s q.xs[] set value "new")", 4, 4},
+        {R"(modify storage probe:s q.aa[] set value 2)", 2, 2},
+        {R"(modify storage probe:s q.rows[].n set value 2)", 1, 1},
+        {R"(modify storage probe:s q.rows[{n:2}].n set value 7)", 2, 2},
+        {R"(modify storage probe:s q.xs[1] set value "new")", 0, 1},
+        {R"(modify storage probe:s q.xs[9] set value 3)", 0, 0},
+        {R"(modify storage probe:s q.rows[] merge value {n:2})", 1, 1},
+        {R"(modify storage probe:s q.rows[] merge value {z:1})", 3, 3},
+        {R"(modify storage probe:s q.rows[].n merge value {z:1})", 0, 0},
+        {R"(modify storage probe:s q.obj merge value {a:1})", 0, 0},
+        {R"(modify storage probe:s q.obj merge from storage probe:s q.rows[])", 1, 1},
+        {R"(modify storage probe:s q.xs insert -1 from storage probe:s q.xs[])", 1, 1},
+        {R"(modify storage probe:s q.xs insert 12 value 1)", 0, 0},
+        {R"(modify storage probe:s q.rows[].x prepend from storage probe:s q.xs[])", 3, 3},
+        {R"(modify storage probe:s q.rows[].x append from storage probe:s q.xs[])", 3, 3},
+        {R"(modify storage probe:s q.xs append from storage probe:s q.xs[])", 1, 1},
+        {R"(modify storage probe:s q.xs append value "new")", 0, 1},
+        {R"(modify storage probe:s q.name append value "new")", 0, 0},
+        {R"(modify storage probe:s q.dst set from storage probe:s q.xs[])", 1, 1},
+        {R"(modify storage probe:s q.dst set from storage probe:s gone)", 0, 0},
+        {R"(modify storage probe:s q.dst set string storage probe:s q.name 1 -1)", 1, 1},
+        {R"(modify storage probe:s q.dst set string storage probe:s q.name 1 12)", 0, 0},
+        {R"(modify storage probe:s q.dst set string storage probe:s q.xs[])", 1, 1},
+        {R"(modify storage probe:s q.xs[] set value 0.25d)", 4, 4},
+        {R"(modify storage probe:s q.rows[{n:5}].n set value 5)", 0, 0},
+        {R"(modify storage probe:s q.rows[{n:5}] set value {n:5})", 0, 0},
+        {R"(modify storage probe:s q.list[] set value {})", 1, 1},
+        {R"(modify storage probe:s q.list[] set value 1)", 1, 1},
+        {R"(modify storage probe:s q.aa[] set value 2b)", 3, 3},
+        {R"(modify storage probe:s q.aa[0] set value 1.0d)", 1, 1},
+        {R"(modify storage probe:s q.aa[] set value -2.5d)", 3, 3},
+        {R"(modify storage probe:s q.aa[] set value "X")", 0, 0},
+        {R"(modify storage probe:s q.aa[-1] set value 3b)", 1, 1},
+        {R"(modify storage probe:s q.rows[].x[] set value 3)", 2, 2},
+        {R"(modify storage probe:s q.aa append from storage probe:s q.xs[])", 1, 1},
+        {R"(modify storage probe:s q.new merge value {})", 0, 0},
+        {R"(modify storage probe:s q.rows[].new merge value {})", 0, 0},
+        {R"(modify storage probe:s q.list insert 0 value 8)", 1, 1},
+        {R"(modify storage probe:s q.list insert 1 value 8)", 0, 0},
+        {R"(modify storage probe:s q.dest set string storage probe:s q.rows[].n)", 1, 1},
+        {R"(modify storage probe:s q.dest set string storage probe:s q.rows)", 0, 0},
+    };
+    constexpr auto initial = R"(data modify storage probe:s q set value )"
+        R"({xs:[1,2,2,4],rows:[{n:1,x:[1]},{n:2,x:[2]},{n:2,x:[3]}],name:"word",obj:{a:1},aa:[I;1,2,3]})";
+    for (int protocol : {769, 772}) {
+        Probe probe(protocol);
+        for (const auto& [op, earlier, later] : cases) {
+            Probe item(protocol);
+            item.run(initial);
+            const auto text = std::string("data ") + std::string(op);
+            const auto result = view::storage_command(text, server::command_words(text), item.modern, item.view, {});
+            require((result ? result->modified : 0) == (item.modern ? later : earlier), op);
+            if (result) probe.packets.raw(probe.wire.system_chat(result->message));
+            else {
+                const auto error = view::command_feedback::diagnostic(text, result.error(), item.modern);
+                require(!error.context, op);
+                probe.packets.raw(probe.wire.system_chat(error.message));
+            }
+        }
+        probe.check("0e438732e332602e2d1d2a0011a9b76dc8406f22203a0fa3726bb86fb58bb59d",
+                    "5497cb7ae288781f08dc1b34c1a06a1490e84b5bc139fead6b14959d26c7ab94");
+    }
+}
 } // namespace

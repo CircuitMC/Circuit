@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
+#include <expected>
 #include <format>
 #include <functional>
 #include <iostream>
@@ -162,6 +163,10 @@ public:
                 if (times)
                     std::cout << std::format("  [{:.1f} s] {}\n",
                                              std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), c.name);
+            } catch (const std::bad_expected_access<std::string>& e) {
+                // The text of an unexpected refusal says more than what().
+                ++failed;
+                std::cerr << "FAIL " << name_ << "/" << c.name << ": unexpected error: " << e.error() << '\n';
             } catch (const std::exception& e) {
                 ++failed;
                 std::cerr << "FAIL " << name_ << "/" << c.name << ": " << e.what() << '\n';

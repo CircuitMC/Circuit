@@ -373,6 +373,37 @@ constexpr PlayerKey traveler{75, 23}, observer{75, 24};
 constexpr auto nether = DimensionId::the_nether, finale = DimensionId::the_end;
 constexpr Vec3 first_door{8.5, 64, 0.5}, exit_door{1.5, 64, 0.5};
 
+CIRCUIT_TEST("Nether lava schedules ten ticks and loses one level in the v15 channel") {
+    constexpr BlockPos start{5, 66, 5};
+    for (auto id : releases) {
+        for (int mode = 0; mode < 3; ++mode) {
+            const bool hot = mode == 0;
+            Frames world(id, mode == 1 ? surface : nether, mode == 2 ? player_rules : portal_rules);
+            Input input;
+            for (int x = -1; x <= 9; ++x) {
+                const auto p = start.relative(east, x);
+                input.push_back(place(p.relative(Direction::down), blocks::stone()));
+                input.push_back(place(p.relative(Direction::north), blocks::stone()));
+                input.push_back(place(p.relative(Direction::south), blocks::stone()));
+            }
+            input.push_back(place(start.relative(Direction::west), blocks::stone()));
+            input.push_back(place(start, lava_source()));
+            // The command reads the clock before the tick, so its delay ends
+            // one tick earlier than counted from the tick it is applied in.
+            const auto due = world.strict->time() + (hot ? 10 : 30);
+            world.step(std::move(input));
+            const auto checkpoint = world.strict->dump();
+            world.restore(checkpoint);
+            while (world.strict->time() + 1 < due) world.step();
+            const auto at = start.relative(east);
+            require(world.read(at).is_air(), "pending source survived checkpoint");
+            world.step();
+            require(world.read(at) == registry_block("lava", {{"level", hot ? "1" : "2"}}) &&
+                    world.read(at.relative(east)).is_air(), "only the first horizontal cell");
+        }
+    }
+}
+
 PlayerAvatar traveler_at(const Frames& w, DimensionId level, bool present = true) {
     const auto s = w.strict->dump();
     const auto p = std::ranges::find(s.players, traveler, &PlayerInventory::player);

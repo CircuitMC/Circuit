@@ -26,11 +26,14 @@ struct SessionViewProbe {
         std::vector<Sessions::PistonAction> actions;
         Sessions::CageUpdates cages;
         Sessions::BucketUpdates buckets;
+        std::vector<EntityView::ShotUpdate> volley;
+        std::vector<EntityView::BirthUpdate> released;
         sessions.view_.publish(engine, out, [&](const auto& changes) {
             sessions.blocks(engine, out, changes, actions, cages, buckets);
         }, [&] {
-            sessions.ordered(engine, out, {}, slots, actions, cages, {});
+            sessions.ordered(engine, out, {}, slots, actions, cages, {}, volley, released);
         });
+        test::require(volley.empty() && released.empty(), "no projectile or birth in this world projection");
         test::require(cages.empty() && buckets.empty(), "no cage or bucket updates in the fixture");
         test::require(slots.empty(), "no inventory action in this world projection");
     }

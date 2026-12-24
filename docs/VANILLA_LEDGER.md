@@ -59,8 +59,8 @@ Feature counts per implementation state, then the number of features with compar
 | V29 Bosses and progression | C8 | 11 | 0 / 0 | 0 / 0 | 4 / 4 | 7 / 7 | 0 / 0 | 0 / 0 |
 | V30 Data-pack execution | C1, C5, C9 | 8 | 0 / 0 | 1 / 1 | 0 / 0 | 6 / 7 | 1 / 0 | 0 / 0 |
 | V31 Commands and administration | C9 | 117 | 0 / 0 | 3 / 3 | 16 / 20 | 90 / 94 | 8 / 0 | 3 / 3 |
-| V32 Client-visible world state | C10 | 287 | 0 / 0 | 5 / 5 | 78 / 79 | 197 / 202 | 7 / 1 | 5 / 5 |
-| V33 Communication and connection lifecycle | C10 | 85 | 0 / 0 | 4 / 4 | 13 / 13 | 60 / 68 | 8 / 0 | 4 / 4 |
+| V32 Client-visible world state | C10 | 287 | 0 / 0 | 5 / 5 | 94 / 95 | 181 / 186 | 7 / 1 | 5 / 5 |
+| V33 Communication and connection lifecycle | C10 | 85 | 0 / 0 | 4 / 4 | 17 / 20 | 56 / 61 | 8 / 0 | 4 / 4 |
 | V34 Save compatibility | C11 | 6 | 1 / 1 | 2 / 2 | 0 / 0 | 2 / 2 | 1 / 1 | 2 / 2 |
 | V35 Version-specific gameplay and optional profiles | C12 | 6 | 0 / 0 | 0 / 0 | 1 / 3 | 3 / 3 | 2 / 0 | 0 / 0 |
 | V36 Integration, endurance and operating limits | C12 | 6 | 0 / 0 | 1 / 1 | 0 / 0 | 5 / 5 | 0 / 0 | 0 / 0 |
@@ -81,7 +81,7 @@ One feature per name. Inventories marked approximate come from a minecraft-data 
 | biome | minecraft-data pc/1.21.4/biomes.json / minecraft-data pc/1.21.8/biomes.json | 65 / 65 | 0 / 0 | 1 / 1 | 64 / 64 | 0 / 0 |
 | particle | minecraft-data pc/1.21.4/particles.json / minecraft-data pc/1.21.8/particles.json | 112 / 114 | 0 / 0 | 0 / 0 | 0 / 0 | 112 / 114 |
 | command | approximate: minecraft-data pc/1.20.5/commands.json + official commands.json / approximate: minecraft-data pc/1.21.6/commands.json | 84 / 88 | 0 / 0 | 1 / 1 | 0 / 0 | 83 / 87 |
-| packet | src/protocol/packets_769.cpp (minecraft.wiki protocol tables) / src/protocol/packets_772.cpp (minecraft.wiki protocol tables) | 234 / 244 | 0 / 0 | 5 / 5 | 91 / 92 | 138 / 147 |
+| packet | src/protocol/packets_769.cpp (minecraft.wiki protocol tables) / src/protocol/packets_772.cpp (minecraft.wiki protocol tables) | 234 / 244 | 0 / 0 | 5 / 5 | 111 / 115 | 118 / 124 |
 | block_state | minecraft-data pc/1.21.4/blocks.json / minecraft-data pc/1.21.8/blocks.json | 27866 / 27946 | — | — | — | — |
 | sound_event | minecraft-data pc/1.21.4/sounds.json / minecraft-data pc/1.21.8/sounds.json | 1651 / 1728 | — | — | — | — |
 | recipe | minecraft-data pc/1.21.4/recipes.json / minecraft-data pc/1.21.8/recipes.json | 1557 / 1607 | — | — | — | — |

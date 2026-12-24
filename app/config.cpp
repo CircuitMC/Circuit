@@ -134,6 +134,8 @@ struct FlatSettings {
     std::string biome;
     std::optional<gameplay::VoidPreset> void_preset{};
     bool features{};
+    std::vector<std::string> sets{};
+    bool scalar{};
 };
 
 FlatSettings parse_flat_settings(std::string_view text) {
@@ -160,14 +162,31 @@ FlatSettings parse_flat_settings(std::string_view text) {
     if (json->members().size() != (structures ? 5u : 4u))
         throw std::invalid_argument("unexpected or duplicate flat generator setting");
     const bool features = field(*json, "features", Json::Kind::boolean).as_bool();
-    if (field(*json, "lakes", Json::Kind::boolean).as_bool() ||
-        (structures && !field(*json, "structure_overrides", Json::Kind::array).items().empty()))
-        throw std::invalid_argument("flat generation does not support lakes or structures");
+    if (field(*json, "lakes", Json::Kind::boolean).as_bool())
+        throw std::invalid_argument("flat generation does not support lakes");
+    gameplay::StructureSettings selection;
+    if (const auto* refs = json->find("structure_overrides")) {
+        const auto put = [&](const Json& item) {
+            if (item.kind() != Json::Kind::string || selection.flat_sets.size() >= gameplay::StructureSettings::max_sets)
+                throw std::invalid_argument("expected bounded structure set IDs");
+            auto id = item.as_string();
+            if (!id.contains(':')) id = "minecraft:" + id;
+            selection.flat_sets.push_back(std::move(id));
+        };
+        if (refs->kind() == Json::Kind::array) {
+            for (const auto& item : refs->items()) put(item);
+        } else {
+            put(*refs);
+            selection.scalar = true;
+        }
+        if (!selection.valid() || (!selection.flat_sets.empty() && (features || layers.empty())))
+            throw std::invalid_argument("invalid or incompatible flat structure sets");
+    }
     if (layers.empty()) {
         if (biome != "minecraft:the_void") throw std::invalid_argument("empty layers require minecraft:the_void");
         return {{}, biome, gameplay::VoidPreset{structures, features}};
     }
-    if (!structures) throw std::invalid_argument("positive flat layers require empty structure_overrides");
+    if (!structures) throw std::invalid_argument("positive flat layers require explicit structure_overrides");
     gameplay::FlatLayers result;
     result.reserve(layers.size());
     for (const auto& layer : layers) {
@@ -177,7 +196,7 @@ FlatSettings parse_flat_settings(std::string_view text) {
         if (height < 1 || height > INT32_MAX) throw std::invalid_argument("flat layer height outside supported range");
         result.push_back({block, static_cast<std::int32_t>(height)});
     }
-    return {std::move(result), biome, {}, features};
+    return {std::move(result), biome, {}, features, std::move(selection.flat_sets), selection.scalar};
 }
 
 entity::Uuid world_namespace(const std::string& text) {
@@ -239,6 +258,22 @@ void Config::set(std::string_view key, const std::string& value) {
         if (field) throw std::invalid_argument("duplicate " + std::string(key));
         field = std::move(parsed);
     };
+    if (key == "accepts-transfers") {
+        accepts_transfers = choice(value, {"false", "true"}) == 1;
+        return;
+    }
+    if (key == "bug-report-link") {
+        if (!value.empty()) {
+            const std::string_view url(value);
+            const auto prefix = url.starts_with("https://") ? 8U : url.starts_with("http://") ? 7U : 0U;
+            if (!prefix || url.substr(prefix).find_first_of("/?#") == 0 || url.size() == prefix ||
+                std::ranges::any_of(url, [](unsigned char ch) { return ch <= 32 || ch == 127 || ch == 92; }))
+                throw std::invalid_argument("expected an HTTP(S) URL for bug-report-link");
+            protocol::Writer().string(value);
+        }
+        bug_report_link = value;
+        return;
+    }
     if (key == "resource-pack") return once(client_pack.url, value);
     if (key == "resource-pack-id") return once(client_pack.id, value);
     if (key == "resource-pack-sha1") return once(client_pack.sha1, value);
@@ -248,6 +283,7 @@ void Config::set(std::string_view key, const std::string& value) {
     if (key == "bind-address") address = value;
     else if (key == "port") port = number<std::uint16_t>(value, 0, 65535);
     else if (key == "allow-local-commands") allow_local_commands = choice(value, {"false", "true"}) == 1;
+    else if (key == "enable-command-block") command_blocks = choice(value, {"false", "true"}) == 1;
     else if (key == "allow-flight") allow_flight = choice(value, {"false", "true"}) == 1;
     else if (key == "player-rules") {
         const auto mode = choice(value, {"false", "true", "v15"});
@@ -256,8 +292,15 @@ void Config::set(std::string_view key, const std::string& value) {
     } else if (key == "entity-namespace") entity_namespace = world_namespace(value);
     else if (key == "game-version") version = value;
     else if (key == "motd") motd = value;
+    else if (key == "enable-query") enable_query = choice(value, {"false", "true"}) == 1;
+    else if (key == "query.port") query_port = number<std::uint16_t>(value, 1, 65535);
     else if (key == "hide-online-players") hide_online_players = choice(value, {"false", "true"}) == 1;
     else if (key == "online-mode") offline = choice(value, {"true", "false"}) == 1;
+    else if (key == "enforce-secure-profile") enforce_secure_profile = choice(value, {"false", "true"}) == 1;
+    else if (key == "white-list") return once(whitelist, choice(value, {"false", "true"}) == 1);
+    else if (key == "enforce-whitelist") enforce_whitelist = choice(value, {"false", "true"}) == 1;
+    else if (key == "op-permission-level") op_level = number<std::uint8_t>(value, 0, 4);
+    else if (key == "player-idle-timeout") return once(idle_minutes, number<std::int32_t>(value, 0, INT32_MAX));
     else if (key == "force-game-mode") force_game_mode = choice(value, {"false", "true"}) == 1;
     else if (key == "game-mode") game_mode = choice(value, {"survival", "creative", "adventure", "spectator"});
     else if (key == "difficulty") difficulty = choice(value, {"peaceful", "easy", "normal", "hard"});
@@ -271,6 +314,18 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "login-timeout") login_timeout = number(value, 1, 600);
     else if (key == "keep-alive-timeout") keep_alive_timeout = number(value, 1, 600);
     else if (key == "world-directory") world = value;
+    else if (key == "bonus-chest") {
+        if (bonus_chest) throw std::invalid_argument("duplicate bonus-chest");
+        bonus_chest = choice(value, {"false", "true"}) == 1;
+    }
+    else if (key == "spawn-water-ambient") {
+        if (spawn_water_ambient) throw std::invalid_argument("duplicate spawn-water-ambient");
+        spawn_water_ambient = choice(value, {"false", "true"}) == 1;
+    }
+    else if (key == "spawn-monsters") {
+        if (spawn_monsters) throw std::invalid_argument("duplicate spawn-monsters");
+        spawn_monsters = choice(value, {"false", "true"}) == 1;
+    }
     else if (key == "experimental-passive-spawning") {
         if (passive_spawning) throw std::invalid_argument("duplicate experimental-passive-spawning");
         passive_spawning = choice(value, {"false", "true"}) == 1;
@@ -279,6 +334,10 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "autosave-ticks") autosave = number(value, 20, 1728000);
     else if (key == "log-sync-ticks") sync = number(value, 1, 1200);
     else if (key == "vanilla-server-jar") packs.vanilla_jar = value;
+    else if (key == "biome-reports") {
+        if (!packs.biome_reports.empty() || value.empty()) throw std::invalid_argument("choose one biome reports directory");
+        packs.biome_reports = value;
+    }
     else if (key == "builtin-pack") {
         if (!builtin_pack.empty()) throw std::invalid_argument("choose one built-in pack");
         builtin_pack = value;
@@ -289,10 +348,11 @@ void Config::set(std::string_view key, const std::string& value) {
     } else if (key == "level-type") {
         if (flat_type || !density_preset.empty()) throw std::invalid_argument("duplicate level-type");
         if (value == "minecraft:flat") flat_type = true;
-        else if (server::density_preset_name(value)) density_preset = value;
-        else throw std::invalid_argument("expected minecraft:flat or a custom world preset");
+        else if (server::world_preset_name(value)) density_preset = value;
+        else throw std::invalid_argument("expected minecraft:flat, a supported built-in level type or a custom world preset");
     } else if (key == "generate-structures") {
-        if (value != "false") throw std::invalid_argument("structure generation is unavailable");
+        if (generate_structures) throw std::invalid_argument("duplicate generate-structures");
+        generate_structures = choice(value, {"false", "true"}) == 1;
     } else if (key == "generator-settings") {
         if (void_preset || !flat_layers.empty()) throw std::invalid_argument("duplicate generator-settings");
         auto settings = parse_flat_settings(value);
@@ -300,6 +360,8 @@ void Config::set(std::string_view key, const std::string& value) {
         flat_biome = std::move(settings.biome);
         void_preset = settings.void_preset;
         flat_features = settings.features;
+        structure_sets = std::move(settings.sets);
+        scalar_structure_set = settings.scalar;
     } else if (key == "seed" || key == "level-seed") {
         const auto source = key == "seed" ? SeedSource::numeric : SeedSource::level;
         if (seed_source != SeedSource::implicit && seed_source != source)
@@ -312,20 +374,49 @@ void Config::set(std::string_view key, const std::string& value) {
     else throw std::invalid_argument("unknown config key " + std::string(key));
 }
 
+// Used at both initial selection and recovery, when level-type may be
+// omitted and the saved name is the only description of the generator.
+bool Config::preset_source(std::string_view name) const {
+    if (server::builtin_world_preset(name))
+        return use_v15 && packs.packs.empty() && !packs.vanilla_jar.empty() && !packs.biome_reports.empty() &&
+            (builtin_pack.empty() || server::world_experiment(builtin_pack));
+    return builtin_pack.empty() && server::density_preset_name(name) && !packs.packs.empty();
+}
+
 const contracts::VersionBundle& Config::bundle() const {
     (void)client_pack.resolve();
     if (allow_local_commands && (!offline || (address != "127.0.0.1" && address != "::1")))
         throw std::invalid_argument("allow-local-commands requires offline login and a loopback address");
     if (player_rules && !entity_namespace) throw std::invalid_argument("--player-rules requires --entity-namespace");
     if (use_v15 && !player_rules) throw std::invalid_argument("v15 requires player rules");
+    if (command_blocks && !use_v15) throw std::invalid_argument("enable-command-block requires --player-rules=v15");
     if (force_game_mode && !use_v15) throw std::invalid_argument("force-game-mode requires --player-rules=v15");
     if (game_mode > 3) throw std::invalid_argument("unknown game mode");
     if (game_mode == 3 && !use_v15)
         throw std::invalid_argument("spectator requires --player-rules=v15");
     if (game_mode == 2 && !use_v15) throw std::invalid_argument("adventure requires --player-rules=v15");
+    if (generate_structures.value_or(false) || !structure_sets.empty() || scalar_structure_set) {
+        const gameplay::StructureSettings selection{generate_structures.value_or(false), false,
+                                                    structure_sets, scalar_structure_set};
+        const bool flat = flat_type && !flat_layers.empty() && density_preset.empty() &&
+                          !structure_sets.empty() && !packs.packs.empty();
+        const bool spatial = !flat_type && !density_preset.empty() && structure_sets.empty() &&
+            (server::builtin_world_preset(density_preset) ? preset_source(density_preset) :
+             packs.vanilla_jar.empty() && packs.packs.size() == 1);
+        if (!use_v15 || (!flat && !spatial) || void_preset || flat_features || bonus_chest.value_or(false) ||
+            (!builtin_pack.empty() && !server::builtin_world_preset(density_preset)) || !selection.valid())
+            throw std::invalid_argument("structures require v15 and either explicit flat sets or one verified spatial generator");
+    }
+    if (bonus_chest.value_or(false) && !use_v15)
+        throw std::invalid_argument("bonus-chest requires --player-rules=v15");
+    if (spawn_water_ambient.value_or(false) && !use_v15)
+        throw std::invalid_argument("spawn-water-ambient requires --player-rules=v15");
+    if (spawn_monsters.value_or(false) && !use_v15)
+        throw std::invalid_argument("spawn-monsters requires --player-rules=v15");
     if (passive_spawning.value_or(false) && (!use_v15 || flat_biome != "minecraft:plains" || flat_features ||
-            void_preset || !density_preset.empty() || !builtin_pack.empty() || !packs.packs.empty()))
-        throw std::invalid_argument("experimental-passive-spawning requires plain v15 terrain without custom packs");
+            void_preset || (!builtin_pack.empty() && !server::builtin_world_preset(density_preset)) ||
+            (density_preset.empty() && !packs.packs.empty())))
+        throw std::invalid_argument("experimental-passive-spawning requires v15 plains or a spatial biome profile");
     const auto rules_id = use_v15 ? contracts::portal_rules :
                           player_rules ? contracts::player_rules : contracts::identity_rules;
     const auto selected = entity_namespace ? contracts::BundleRegistry::select_for_replay(version, rules_id)
@@ -333,9 +424,10 @@ const contracts::VersionBundle& Config::bundle() const {
     if (!selected) throw std::invalid_argument("no executable rules for " + version);
     const auto& b = **selected;
     if (!density_preset.empty() &&
-        (!server::density_preset_name(density_preset) || packs.packs.empty() || !builtin_pack.empty() ||
-         flat_type || explicit_floor || flat_features || !flat_layers.empty() || void_preset))
-        throw std::invalid_argument("custom world presets require an external pack and no generator overrides");
+        (!preset_source(density_preset) || flat_type || explicit_floor || flat_features || !flat_layers.empty() || void_preset))
+        throw std::invalid_argument(server::builtin_world_preset(density_preset)
+            ? "built-in noise presets require v15, vanilla-server-jar, biome-reports and no external packs or generator overrides"
+            : "custom world presets require an external pack and no generator overrides");
     if (flat_features && (packs.packs.empty() || flat_layers.empty() || flat_layers.back().block != "minecraft:dirt" ||
                           void_preset || !builtin_pack.empty()))
         throw std::invalid_argument("flat tree features require a data pack and a dirt surface");
@@ -355,7 +447,7 @@ const contracts::VersionBundle& Config::bundle() const {
     } else if (!b.world.contains_y(floor_y) || !b.world.contains_y(floor_y + 2))
         throw std::invalid_argument("floor-y must leave room for spawn");
     for (const auto& [name, value] : rules)
-        if (!gameplay::check_game_rule(b, {name, value}))
+        if (!gameplay::check_game_rule(b, {name, value}, builtin_pack == "minecart_improvements"))
             throw std::invalid_argument("invalid game-rule." + name);
     return b;
 }

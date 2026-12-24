@@ -18,7 +18,8 @@ namespace circuit::protocol { class ContentTables; struct ComponentContext; }
 namespace circuit::server {
 
 struct ItemSlot {
-    int number; // Command number, not a personal menu index.
+    int number; // Command number, separate from the menu and the receipt.
+    bool extra{}; // A protocol 772 body or saddle slot.
     [[nodiscard]] std::optional<std::uint8_t> index(std::uint8_t held) const;
     [[nodiscard]] bool allows(const contracts::ItemStack&) const;
     [[nodiscard]] const contracts::ItemStack* read(const gameplay::PlayerInventory&, std::uint8_t held) const;
@@ -72,6 +73,7 @@ parse_item_predicate(std::string_view word, const protocol::ContentTables& table
 
 struct ItemSlots {
     int first, last;
+    bool extra{}; // Includes the body in armor.* or addresses one extra slot.
     [[nodiscard]] std::optional<int> count(const gameplay::PlayerInventory&, std::uint8_t held,
                                            const ItemMatcher&) const;
 };

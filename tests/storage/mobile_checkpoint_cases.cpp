@@ -4,6 +4,8 @@
 #include "memory_fs.hpp"
 #include <circuit/storage/world_directory.hpp>
 #include <circuit/protocol/codec.hpp>
+#include <circuit/protocol/framing.hpp>
+#include <circuit/runtime/strict.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <algorithm>
@@ -1174,6 +1176,214 @@ CIRCUIT_TEST("marker 87 isolates configured spawners and reconstructs cold clock
     }
 }
 
+CIRCUIT_TEST("configured spawners in every dimension survive columns and the world directory") {
+    constexpr BlockPos pos{-2, 70, 6};
+    using contracts::AnimalSpecies;
+    using contracts::PassiveSpawner;
+    using contracts::SpawnerMob;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (const auto dimension : contracts::level_order) {
+        storage::Checkpoint c{game, std::string(contracts::portal_rules), 41, {}, {}};
+        constexpr circuit::entity::Uuid ns{14, 55};
+        c.state.entity_namespace = ns;
+        c.state.time = 39;
+        c.state.next_entity_id = 1;
+        auto& level = c.state.level(dimension);
+        level.chunks.push_back({home.pos, 1, circuit::gameplay::ChunkLevel::unloaded, 34, 34});
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(game, contracts::portal_rules);
+        const auto block = registry::find_block(bundle.schema.content_release, "spawner").value();
+        level.blocks.emplace_back(pos, BlockState::registered(registry::block(block).default_state).raw());
+        auto& box = level.block_entities.emplace_back(pos, BlockEntity{}).second;
+        box.kind = BlockType::other;
+        level.next_block_entity_order = 1;
+        for (auto mob : {SpawnerMob{}, SpawnerMob::blaze, SpawnerMob::zombie, SpawnerMob::cave_spider}) {
+            box.spawner = PassiveSpawner{mob == SpawnerMob{} ? AnimalSpecies::cow : AnimalSpecies{}, 1273, 256, 720, 5, 7, 12, 3};
+            box.spawner->mob = mob;
+            const contracts::ChunkKey key{dimension, home.pos};
+            auto payload = level;
+            payload.next_block_entity_order = 0;
+            require(decode_column(encode_column(level, 55), key, 55) == payload, "column row");
+            require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c, "whole checkpoint");
+            circuit::test::MemoryFilesystem fs;
+            const storage::Path root{"/cages"};
+            storage::WorldDirectory(fs, root, game, c.rules_id, ns).checkpoint_columns(c).value();
+            auto image = fs.crashed();
+            const auto back = storage::WorldDirectory(image, root, game, c.rules_id, ns).recover().value().value();
+            require(back.checkpoint == c, "saved world");
+        }
+        c.rules_id = contracts::player_rules;
+        bool written = true;
+        try { (void)storage::encode_checkpoint(c); } catch (const std::invalid_argument&) { written = false; }
+        require(!written, "earlier rules still refuse a configured spawner");
+    }
+}
+
+CIRCUIT_TEST("spawner marker 152 requires a new target and preserves mixed columns and passive bytes") {
+    constexpr BlockPos pos{-2, -59, 6};
+    constexpr BlockPos second{-1, -59, 6};
+    using contracts::AnimalSpecies;
+    using contracts::PassiveSpawner;
+    using contracts::SpawnerMob;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = snapshot(game);
+        auto& level = c.state.level(ow);
+        level.entities.clear();
+        level.next_block_entity_order = 1;
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(game, contracts::portal_rules);
+        const auto block = registry::find_block(bundle.schema.content_release, "spawner").value();
+        const auto raw = BlockState::registered(registry::block(block).default_state).raw();
+        level.blocks.emplace_back(pos, raw);
+        BlockEntity entry;
+        entry.kind = BlockType::other;
+        entry.spawner = PassiveSpawner{AnimalSpecies::cow, 1273, 256, 720, 5, 7, 12, 3};
+        level.block_entities.emplace_back(pos, entry);
+        const auto passive = encode_column(level, 55);
+        const auto old = storage::encode_checkpoint(c);
+        require(passive.at(11) == std::byte{87} && old.at(11) == std::byte{87}, "no extra marker for a cow");
+        const std::array signature{std::byte{2}, std::byte{4}, std::byte{249}, std::byte{1}, std::byte{0},
+            std::byte{2}, std::byte{208}, std::byte{0}, std::byte{5}, std::byte{0}, std::byte{7}, std::byte{0},
+            std::byte{12}, std::byte{0}, std::byte{3}};
+        const auto marker = std::array{std::byte{0}, std::byte{0}, std::byte{0}, std::byte{152}};
+        const auto with_marker = [&](auto bytes, unsigned code) {
+            const auto field = std::ranges::search(bytes, signature);
+            require(!field.empty(), "old seven-short payload");
+            *field.begin() = static_cast<std::byte>(code);
+            bytes.insert(bytes.begin() + 8, marker.begin(), marker.end());
+            return bytes;
+        };
+        // Column rows contain the raw profile. Whole checkpoints compress
+        // the body and cover the entire envelope with a digest.
+        const auto body = storage::checkpoint_body(c);
+        const auto prefix = old.size() - 32 - circuit::protocol::deflate_bytes(body, 1).size() - 8;
+        const auto checkpoint = [&](unsigned code) {
+            auto changed = body;
+            const auto field = std::ranges::search(changed, signature);
+            require(!field.empty(), "old checkpoint body has the same seven-short profile");
+            *field.begin() = static_cast<std::byte>(code);
+            const auto packed = circuit::protocol::deflate_bytes(changed, 1);
+            auto sealed = circuit::protocol::Writer().raw(std::span(old).first(8)).raw(marker)
+                .raw(std::span(old).subspan(8, prefix - 8)).i64(static_cast<std::int64_t>(packed.size())).raw(packed).take();
+            const auto hex = storage::sha256_hex(sealed);
+            for (std::size_t i = 0; i < 32; ++i)
+                sealed.push_back(static_cast<std::byte>(std::stoi(hex.substr(2 * i, 2), nullptr, 16)));
+            return sealed;
+        };
+        for (unsigned code = 5; code <= 16; ++code) {
+            auto& target = *level.block_entities.front().second.spawner;
+            target.species = {};
+            target.mob = static_cast<SpawnerMob>(code);
+            const auto row = encode_column(level, 55);
+            const auto wire = storage::encode_checkpoint(c);
+            auto payload = level;
+            payload.next_block_entity_order = 0;
+            require(row == with_marker(passive, code) && decode_column(row, home, 55) == payload,
+                    "only the outer marker and target byte change");
+            require(wire == checkpoint(code) && storage::decode_checkpoint(wire) == c,
+                    "full checkpoint and column agree on the clock and target");
+            auto hidden = row;
+            hidden.erase(hidden.begin() + 8, hidden.begin() + 12);
+            require(!decode_column(hidden, home, 55), "a mob may not use marker 87 alone");
+        }
+        for (unsigned bad : {0u, 2u, 17u, 18u, 19u, 20u, 21u, 22u, 23u, 24u, 25u, 26u, 255u})
+            require(!decode_column(with_marker(passive, bad), home, 55) &&
+                    !storage::decode_checkpoint(checkpoint(bad)), "no unused marker or unknown target");
+        auto missing = encode_column(level, 55);
+        missing.erase(missing.begin() + 12, missing.begin() + 16);
+        require(!decode_column(missing, home, 55), "marker 152 cannot replace 87");
+        auto older = c;
+        older.rules_id = contracts::player_rules;
+        require(!saving_format(older), "v14 cannot receive a v15 cage");
+        auto duplicate = encode_column(level, 55);
+        duplicate.insert(duplicate.begin() + 8, marker.begin(), marker.end());
+        require(!decode_column(duplicate, home, 55), "duplicate marker");
+        // A spider profile needs both discriminators even in an empty cage.
+        const std::array spiders{std::byte{}, std::byte{}, std::byte{}, std::byte{155}};
+        for (auto mob : {SpawnerMob::spider, SpawnerMob::cave_spider}) {
+            level.block_entities.front().second.spawner->mob = mob;
+            auto expected = with_marker(passive, static_cast<unsigned>(mob));
+            expected.insert(expected.begin() + 8, spiders.begin(), spiders.end());
+            const auto row = encode_column(level, 55);
+            auto payload = level;
+            payload.next_block_entity_order = 0;
+            require(row == expected && decode_column(row, home, 55) == payload,
+                    "checkpoint marker 155 wraps 152 for a spider cage without a live spider");
+            require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,
+                    "whole snapshot preserves the target");
+            auto lost = row;
+            lost.erase(lost.begin() + 12, lost.begin() + 16);
+            require(!decode_column(lost, home, 55), "spider marker cannot replace the mob marker");
+        }
+        for (const auto mob : {SpawnerMob::silverfish, SpawnerMob::iron_golem, SpawnerMob::slime,
+                               SpawnerMob::magma_cube, SpawnerMob::husk, SpawnerMob::wither_skeleton,
+                               SpawnerMob::enderman, SpawnerMob::blaze, SpawnerMob::ghast,
+                               SpawnerMob::witch, SpawnerMob::cat, SpawnerMob::villager,
+                           SpawnerMob::zombie_villager, SpawnerMob::breeze,
+                           SpawnerMob::horse, SpawnerMob::armor_stand, SpawnerMob::camel,
+                           SpawnerMob::allay, SpawnerMob::hoglin, SpawnerMob::piglin,
+                           SpawnerMob::piglin_brute, SpawnerMob::zoglin, SpawnerMob::strider,
+                           SpawnerMob::donkey, SpawnerMob::mule, SpawnerMob::skeleton_horse,
+                           SpawnerMob::zombie_horse, SpawnerMob::llama, SpawnerMob::trader_llama}) {
+            level.block_entities.front().second.spawner->mob = mob;
+            const auto tag = mob == SpawnerMob::silverfish ? std::byte{160} :
+                             mob == SpawnerMob::enderman ? std::byte{173} :
+                             mob == SpawnerMob::blaze ? std::byte{184} :
+                             mob == SpawnerMob::ghast ? std::byte{185} :
+                             mob == SpawnerMob::witch ? std::byte{193} :
+                             mob == SpawnerMob::cat ? std::byte{194} :
+                             mob == SpawnerMob::villager ? std::byte{196} :
+                             mob == SpawnerMob::zombie_villager ? std::byte{197} :
+                             mob == SpawnerMob::horse ? std::byte{212} :
+                             mob == SpawnerMob::armor_stand ? std::byte{213} :
+                             mob == SpawnerMob::camel ? std::byte{214} :
+                             mob == SpawnerMob::allay ? std::byte{215} :
+                             mob == SpawnerMob::hoglin ? std::byte{216} :
+                             mob == SpawnerMob::piglin ? std::byte{217} :
+                             mob == SpawnerMob::piglin_brute ? std::byte{218} :
+                             mob == SpawnerMob::strider ? std::byte{226} :
+                             mob == SpawnerMob::donkey ? std::byte{227} :
+                             mob == SpawnerMob::mule ? std::byte{228} :
+                             mob == SpawnerMob::skeleton_horse ? std::byte{229} :
+                             mob == SpawnerMob::zombie_horse ? std::byte{230} :
+                             mob == SpawnerMob::llama ? std::byte{231} :
+                             mob == SpawnerMob::trader_llama ? std::byte{232} :
+                             mob == SpawnerMob::zoglin ? std::byte{223} :
+                             mob == SpawnerMob::breeze ? std::byte{199} :
+                             mob == SpawnerMob::iron_golem ? std::byte{161} :
+                             mob == SpawnerMob::slime || mob == SpawnerMob::magma_cube ?
+                             std::byte{166} : std::byte{169};
+            auto expected = with_marker(passive, static_cast<unsigned>(mob));
+            expected.insert(expected.begin() + 8, {std::byte{}, std::byte{}, std::byte{}, tag});
+            auto payload = level;
+            payload.next_block_entity_order = 0;
+            require(encode_column(level, 55) == expected && decode_column(expected, home, 55) == payload,
+                    "a configured but empty cage still needs the matching species marker");
+            require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,
+                    "whole checkpoint keeps the empty ground mob cage");
+            expected[11] = tag == std::byte{160} ? std::byte{161} : std::byte{160};
+            require(!decode_column(expected, home, 55), "the other species marker cannot grant this code");
+        }
+        level.block_entities.front().second.spawner->mob = SpawnerMob::cave_spider;
+        level.blocks.emplace_back(second, raw);
+        entry.order = level.next_block_entity_order++;
+        level.block_entities.emplace_back(second, entry);
+        circuit::test::MemoryFilesystem fs;
+        const storage::Path root{"/mob_cages"};
+        storage::WorldDirectory writer(fs, root, game, c.rules_id, ns);
+        writer.checkpoint_columns(c).value();
+        const contracts::TickInput tick{40, {{3, contracts::SetBlock{pos, raw, std::nullopt, true,
+                                                          level.block_entities.front().second.spawner}}}};
+        writer.append(tick, true).value();
+        auto image = fs.crashed();
+        const auto restored = storage::WorldDirectory(image, root, game, c.rules_id, ns).recover().value().value();
+        require(restored.checkpoint == c && restored.inputs == std::vector{tick}, "mixed column and pending command");
+        level.next_block_entity_order = 1;
+        level.blocks.pop_back();
+        level.block_entities.pop_back();
+        level.block_entities.front().second.spawner = entry.spawner;
+        require(encode_column(level, 55) == passive && storage::encode_checkpoint(c) == old,
+                "the last mob leaving the profile restores the original bytes");
+    }
+}
+
 CIRCUIT_TEST("marker 87 preserves spawner adults after the host is gone and composes with ambient groups") {
     for (auto game : {"java-1.21.4", "java-1.21.8"})
         for (auto kind : {EntityKind::cow, EntityKind::pig, EntityKind::sheep, EntityKind::chicken}) {
@@ -2048,7 +2258,10 @@ CIRCUIT_TEST("eggs and chicken descendants require their actual host in checkpoi
             require(refused, "cannot demote this history");
         };
         verify(102);
+        // A thrown chick flies above the ceiling, as on both official servers.
         actor.position.y = 256;
+        verify(102);
+        actor.position.y = 4352;
         require(!saving_format(c), "top is exclusive");
         actor.position.y = 255.875;
         verify(102);
@@ -2401,6 +2614,198 @@ CIRCUIT_TEST("animal effect profile keeps raw high hits independent of credit an
         (mite ? body.endermite().hurt_time : body.animal().injury.hurt_time) = 0;
         require(!saving_format(c) && !body.valid_animal_effect_profile(body.animal_effect_profile()),
                 "an expired protection window cannot carry a raw high impact");
+    }
+}
+
+CIRCUIT_TEST("animal effect profile stores signed follow bonuses separately from movement and persistence") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = snapshot(game);
+        auto& level = c.state.level(ow);
+        auto& mobile = level.entities.front();
+        auto& fixed = level.entities.back();
+        const auto legacy = storage::encode_checkpoint(c);
+        const auto old = encode_column(level, 55);
+        const auto prior = saving_format(c).value();
+        const auto hash = digest(c.state);
+        require(!prior.animal_traits && prior.wire() == 69, "ordinary steering still uses the original marker");
+        const AnimalTraits walk{true, false, false, -0.028910469358539175};
+        const AnimalTraits stay{false, true, true, 0.004799806537431766};
+        require(mobile.set_animal_traits(walk) && fixed.set_animal_traits(stay), "two independent origins");
+        require(mobile.fields().animal_traits == walk && fixed.fields().animal_traits == stay &&
+                digest(c.state) != hash, "the typed projection and replay identity include these traits");
+        const auto layout = saving_format(c).value();
+        const auto row = encode_column(level, 55);
+        require(layout.animal_traits && layout.wire() == 119 && row.at(11) == std::byte{119} &&
+                row.size() == old.size() + 22 && decode_column(row, home, 55) == level &&
+                storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,
+                "two signed doubles follow the two flag bytes under one marker");
+        bool refused{};
+        try { (void)encode_header(c, prior); } catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "the header cannot conceal the traits marker");
+        const auto pattern = circuit::protocol::Writer().u8(11).f64(*walk.follow_bonus).take();
+        const auto match = std::ranges::search(row, pattern);
+        require(match.begin() != row.end(), "exact double bytes after the mobile flags");
+        const auto offset = match.begin() - row.begin();
+        for (unsigned flags : {10, 27, 139}) {
+            auto bad = row;
+            bad.at(offset) = static_cast<std::byte>(flags);
+            require(!decode_column(bad, home, 55), "missing, unknown or incompatible trait flags");
+        }
+        // Clearing the last bonus leaves eight bytes at the end of
+        // the entity table. No later field can absorb the extra bytes.
+        auto single = level;
+        single.entities.pop_back();
+        single.entities.front().animal().activity.cancel();
+        auto trailing = encode_column(single, 55);
+        const auto entry = std::ranges::search(trailing, pattern);
+        require(entry.begin() != trailing.end(), "single actor with an explicit bonus");
+        *entry.begin() = std::byte{3};
+        require(!decode_column(trailing, home, 55), "no undeclared bonus at the end of the section");
+        // In the two-actor example each byte of the negative double
+        // continues a VarLong. The next ID completes a different, legal
+        // column encoding. Only the world knows the ID allocation limit.
+        auto shifted = row;
+        shifted.at(offset) = std::byte{3};
+        const auto parsed = decode_column(shifted, home, 55);
+        require(parsed && parsed->entities.size() == 2 &&
+                parsed->entities.back().id.value == 186561852023934655ULL,
+                "the shifted ID is a valid VarLong in an isolated column");
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(game, contracts::portal_rules);
+        const auto engine = circuit::runtime::strict_engine_factory();
+        auto world = c.state;
+        require(engine(bundle, c.seed, {}, &world) != nullptr, "the complete starting world restores");
+        world.level(ow) = *parsed;
+        bool rejected_id{};
+        try { (void)engine(bundle, c.seed, {}, &world); }
+        catch (const std::invalid_argument& error) { rejected_id = std::string_view(error.what()).contains("entity id"); }
+        require(rejected_id, "a valid column cannot introduce an ID above the world's allocation limit");
+        for (double value : {std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()}) {
+            auto bad = row;
+            const auto bytes = circuit::protocol::Writer().f64(value).take();
+            std::ranges::copy(bytes, bad.begin() + offset + 1);
+            require(!decode_column(bad, home, 55), "reject nonfinite amounts in the binary reader");
+            auto fields = mobile.fields();
+            fields.animal_traits.follow_bonus = value;
+            auto trial = mobile;
+            require(!trial.set_animal_traits(fields.animal_traits) && !trial.restore_fields(mobile.kind, fields) &&
+                    trial == mobile, "a rejected projection cannot erase the previous double");
+        }
+        auto unmarked = row;
+        unmarked.erase(unmarked.begin() + 8, unmarked.begin() + 12);
+        require(!decode_column(unmarked, home, 55), "the column must declare the marker");
+        const auto previous = mobile;
+        require(mobile.set_animal_traits({true, false, false, 0.}), "positive zero");
+        auto positive = mobile;
+        const auto zero = digest(c.state);
+        require(mobile.set_animal_traits({true, false, false, -0.}) && mobile != positive &&
+                digest(c.state) != zero && decode_column(encode_column(level, 55), home, 55) == level,
+                "signed zeros are different records");
+        require(mobile.set_animal_traits({true, false, false, {}}) && mobile != positive && mobile != previous &&
+                encode_column(level, 55).size() == row.size() - 8, "absence is not a zero modifier");
+        require(fixed.set_animal_traits({}) && mobile.set_animal_traits({}) &&
+                digest(c.state) == hash && encode_column(level, 55) == old &&
+                storage::encode_checkpoint(c) == legacy, "removal restores old checkpoint and column bytes");
+    }
+}
+
+CIRCUIT_TEST("animal effect profile keeps loaded traits across shared wound data and cold column restart") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = breeding_pair(game, EntityKind::sheep);
+        auto& level = c.state.level(ow);
+        auto& fixed = level.entities.back();
+        const AnimalTraits traits{false, false, true, -0.020684182984383313};
+        require(!level.entities.front().set_animal_traits(traits) && fixed.set_animal_traits(traits),
+                "an explicit record is distinct from a speed override");
+        auto old = fixed;
+        fixed.animal().timers.in_love = 0;
+        require(fixed.set_animal_health(3.25f, 4.75f) && fixed.set_splash_effects({{0, {{1, 600}}}}) &&
+                fixed.set_animal_effect_profile({.detached = 1, .expired_poison = {}}) &&
+                fixed.set_animal_attacker({.mob_stamp = 7}) && fixed.animal_traits() == traits &&
+                old.animal_health() == 8.f && old.animal_effects().empty(), "shared records detach before updates");
+        const auto layout = saving_format(c).value();
+        require(layout.wire() == 119 && layout.animal_profile && layout.animal_attacker &&
+                decode_column(encode_column(level, 55), home, 55) == level,
+                "the origin, attributes and injury source survive one combined column");
+        circuit::test::MemoryFilesystem fs;
+        const storage::Path root{"/traits"};
+        storage::WorldDirectory writer(fs, root, game, c.rules_id, ns);
+        writer.checkpoint_columns(c, nullptr, storage::FlatColumns{}).value();
+        auto copy = fs.crashed();
+        const auto restored = storage::WorldDirectory(copy, root, game, c.rules_id, ns).recover().value().value();
+        require(restored.checkpoint == c && restored.notes.empty() && restored.inputs.empty(),
+                "cold startup keeps the sparse traits with the whole animal");
+        require(fixed.set_animal_attacker({}) && fixed.set_splash_effects({}) &&
+                fixed.set_animal_health(8.f, 0.f) && fixed.animal_traits() == traits,
+                "the final fraction, modifier and attacker can disappear without losing the traits");
+        auto trial = old;
+        trial.set_kind(EntityKind::endermite);
+        auto fields = trial.fields();
+        fields.animal_traits = traits;
+        require(!trial.animal_traits().present() && !trial.set_animal_traits(traits) &&
+                !trial.restore_fields(trial.kind, fields), "a species change cannot reinterpret livestock traits");
+    }
+}
+
+CIRCUIT_TEST("animal effect profile checks signed angles and independent gravity flags in both native readers") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = snapshot(game);
+        auto& level = c.state.level(ow);
+        auto& mobile = level.entities.front();
+        auto& held = level.entities.back();
+        mobile.animal().no_gravity = true;
+        held.animal().no_gravity = false;
+        held.velocity = {.125, -.25, .0625};
+        held.fall_distance = 2.25;
+        const AnimalTraits walk{.mobile = true, .floating = true, .yaw = -179.5f, .pitch = -12.25f};
+        const AnimalTraits stay{.held_motion = true, .yaw = -0.f, .pitch = 24.5f};
+        require(mobile.set_animal_traits(walk) && held.set_animal_traits(stay) &&
+                walk.steering_yaw() == mobile.animal().activity.yaw, "the steering yaw stays normalized");
+        const auto column = encode_column(level, 55);
+        const auto checkpoint = storage::encode_checkpoint(c);
+        require(column.at(11) == std::byte{119} && decode_column(column, home, 55) == level &&
+                storage::decode_checkpoint(checkpoint) == c, "preserve signed and normalized angles");
+        const auto pattern = circuit::protocol::Writer().u8(81).f32(-179.5f).f32(-12.25f).take();
+        const auto probe = [&](const auto& data, auto read) {
+            const auto match = std::ranges::search(data, pattern);
+            require(match.begin() != data.end(), "flags precede the two binary32 values");
+            const auto offset = match.begin() - data.begin();
+            const auto reject = [&](unsigned flags, float yaw, float pitch) {
+                const auto bytes = circuit::protocol::Writer().u8(flags).f32(yaw).f32(pitch).take();
+                auto bad = data;
+                std::ranges::copy(bytes, bad.begin() + offset);
+                require(!read(bad), "an impossible pose cannot supersede the native record");
+            };
+            for (unsigned flags : {17, 49, 80, 113, 209}) reject(flags, walk.yaw, walk.pitch);
+            reject(81, 0.f, 0.f);
+            reject(81, 12.f, walk.pitch);
+            reject(81, walk.yaw, -90.125f);
+            reject(81, 540.5f, walk.pitch);
+            reject(81, std::numeric_limits<float>::quiet_NaN(), walk.pitch);
+            reject(81, walk.yaw, std::numeric_limits<float>::infinity());
+        };
+        probe(column, [](const auto& bytes) { return decode_column(bytes, home, 55); });
+        // Mutate the uncompressed payload, then rebuild its envelope.
+        // The rejection must come from the record reader.
+        const auto raw = storage::checkpoint_body(c);
+        const auto prefix = checkpoint.size() - 32 - circuit::protocol::deflate_bytes(raw, 1).size() - 8;
+        const auto read = [&](const auto& bytes) {
+            const auto packed = circuit::protocol::deflate_bytes(bytes, 1);
+            auto sealed = circuit::protocol::Writer().raw(std::span(checkpoint).first(prefix))
+                .i64(static_cast<std::int64_t>(packed.size())).raw(packed).take();
+            const auto hex = storage::sha256_hex(sealed);
+            for (std::size_t i = 0; i < 32; ++i)
+                sealed.push_back(static_cast<std::byte>(std::stoi(hex.substr(2 * i, 2), nullptr, 16)));
+            return storage::decode_checkpoint(sealed);
+        };
+        require(read(raw) == c, "the original body survives resealing");
+        probe(raw, read);
+        const auto before = digest(c.state);
+        const auto signed_zero = held;
+        require(held.set_animal_traits({.held_motion = true, .pitch = 24.5f}) && held != signed_zero &&
+                digest(c.state) != before && encode_column(level, 55) != column, "a signed zero is observable");
+        require(!held.set_animal_traits({.mobile = true, .held_motion = true}) &&
+                !mobile.set_animal_traits({.mobile = true, .floating = true, .yaw = 180.25f}),
+                "only the loaded walking pose may match the saved steering");
     }
 }
 

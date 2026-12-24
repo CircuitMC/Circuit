@@ -106,6 +106,46 @@ CIRCUIT_TEST("arrow pickup restrictions are independent of effects, decoration a
     }
 }
 
+CIRCUIT_TEST("stray and bogged ammunition is an ordinary arrow with one saved custom effect") {
+    for (auto version : {769, 772}) {
+        const auto& codec = *protocol::ComponentCodec::for_protocol(version);
+        GameData data;
+        require(server::load_skeleton_arrows(codec, data), "registered ammunition");
+        const auto check = [&](const contracts::ItemStack& ammo, std::string_view name, int ticks) {
+            const auto id = gameplay::effects::id(name).value();
+            const auto potion = codec.potion_contents_of(ammo.components);
+            require(ammo.item == arrow && ammo.count == 1 && !ammo.damage && potion && !potion->potion &&
+                    potion->effects == std::vector<protocol::ComponentCodec::ItemEffect>{{id, 0, ticks}},
+                    "the saved arrow carries the full duration");
+            const auto resolved = server::arrow_effects(codec, ammo);
+            require(resolved && resolved->color && !resolved->intangible &&
+                    resolved->effects == GameData::ItemEffects{{id, {0, ticks}}}, "ordinary arrow custom effect");
+            auto tip = ammo;
+            tip.item = tipped_arrow;
+            const auto tipped = server::arrow_effects(codec, tip);
+            require(tipped && tipped->color == resolved->color &&
+                    tipped->effects == GameData::ItemEffects{{id, {0, version == 769 ? ticks : ticks / 8}}},
+                    "the tipped version has its own duration scale");
+            const auto& other = *protocol::ComponentCodec::for_protocol(version == 769 ? 772 : 769);
+            require(!server::arrow_effects(other, ammo), "foreign ammunition");
+        };
+        check(data.stray_arrow, "slowness", 600);
+        check(data.bogged_arrow, "poison", 100);
+        const auto loot = [&](const contracts::ItemStack& stack, std::string_view name) {
+            const auto preset = gameplay::potions::id(name).value();
+            require(stack == contracts::ItemStack{tipped_arrow, 1, 0, codec.with_potion({}, preset, {}).value()},
+                    "the dropped tipped arrow has only the named potion");
+        };
+        loot(data.stray_drop, "minecraft:slowness");
+        loot(data.bogged_drop, "minecraft:poison");
+        const auto speed = arrow_component(codec, "potion_contents", {0, 0, 1, 0, 0, 96, 0, 1, 1, 0, 0});
+        const auto custom = server::arrow_effects(codec, {arrow, 1, 0, speed});
+        require(custom && custom->effects == GameData::ItemEffects{{0, {0, 96}}}, "ordinary arrow custom speed");
+        const auto plain = server::arrow_effects(codec, {arrow, 1});
+        require(plain && !plain->color && plain->effects.empty(), "plain arrow remains inert");
+    }
+}
+
 CIRCUIT_TEST("arrow components reject malformed or unsupported data before effect projection") {
     for (auto version : {769, 772}) {
         const auto& codec = *protocol::ComponentCodec::for_protocol(version);
@@ -116,7 +156,12 @@ CIRCUIT_TEST("arrow components reject malformed or unsupported data before effec
                                            "potion_contents", {1, 13, 0, 0, 0});
         require(bad({}) && bad({gameplay::items::bow, 1}) && bad({arrow, 65}) && bad({spectral_arrow, 1, 1}),
                 "invalid arrow stack");
-        require(bad({arrow, 1, 0, speed}) && bad({spectral_arrow, 1, 0, speed}) && bad({tipped_arrow, 1, 0, other}) &&
+        const auto regular = server::arrow_effects(codec, {arrow, 1, 0, speed});
+        require(regular && regular->effects == GameData::ItemEffects{{0, {0, version == 769 ? 450 : 3600}}} &&
+                regular->color == std::bit_cast<std::int32_t>(0xff33ebffu), "ordinary swiftness arrow");
+        require(bad({arrow, 1, 0, other}) && bad({arrow, 1, 0, remove}) &&
+                    bad({arrow, 1, 0, arrow_component(codec, "potion_contents", {1, 13, 0, 0})}) &&
+                    bad({spectral_arrow, 1, 0, speed}) && bad({tipped_arrow, 1, 0, other}) &&
                     bad({tipped_arrow, 1, 0, remove}) && bad({arrow, 1, 0, arrow_component(codec, "custom_data", {10})}),
                 "incompatible or incomplete components");
         require(bad({tipped_arrow, 1, 0, arrow_component(codec, "potion_contents", {1, 46, 0, 0, 0})}) &&

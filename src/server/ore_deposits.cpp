@@ -79,6 +79,7 @@ void modifiers(const Json& placement, contracts::WorldShape shape, OreDeposit& d
             height = true;
         } else if (kind == "minecraft:biome") {
             step = 4;
+            deposit.biome_filter = true;
         } else unsupported("ore modifier");
         if (step <= previous || entry.members().size() != (step == 2 || step == 4 ? 1u : 2u))
             unsupported("ore modifier order or shape");
@@ -125,17 +126,16 @@ void replace(const contracts::VersionBundle& bundle, const data::DataPacks& pack
 } // namespace
 
 std::vector<OreDeposit> read_ores(const contracts::VersionBundle& bundle, const data::DataPacks& packs,
-                                  const std::vector<std::string>& ids, std::vector<std::string>& materials) {
+                                  const FeatureSchedule& schedule, std::vector<std::string>& materials) {
     using namespace density_json;
     std::vector<OreDeposit> deposits;
     int work = 0;
-    if (ids.size() > 64) unsupported("ore placement count");
-    for (const auto& id : ids) {
-        if (std::ranges::count(ids, id) != 1) unsupported("repeated ore placement");
-        const auto placed = feature(packs, "worldgen/placed_feature", id);
+    for (const auto& item : feature_order(schedule)) {
+        const auto placed = feature(packs, "worldgen/placed_feature", item.id);
         const auto configured = feature(packs, "worldgen/configured_feature", text(placed, "feature"));
         const auto& kind = text(configured, "type");
         auto& deposit = deposits.emplace_back();
+        if (item.biomes.count() != schedule.size()) deposit.eligible = item.biomes;
         if (kind == "minecraft:scattered_ore") deposit.scattered = true;
         else if (kind != "minecraft:ore") unsupported("underground feature");
         modifiers(field(placed, "placement"), bundle.world, deposit);

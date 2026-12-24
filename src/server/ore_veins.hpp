@@ -2,12 +2,14 @@
 #pragma once
 #include "spatial_density.hpp"
 #include "terrain_noise.hpp"
+#include <circuit/gameplay/terrain.hpp>
 #include <array>
 #include <optional>
 #include <span>
 #include <vector>
 
 namespace circuit::server {
+enum class AquiferCell : std::uint8_t;
 
 // The router determines the shape of a vein. Material choice is a
 // separate positional stream and never depends on chunk admission order.
@@ -15,8 +17,10 @@ class OreVeins {
 public:
     using Definitions = SpatialDensity::Definitions;
     OreVeins(const auth::Json& router, const Definitions& functions, const Definitions& noises,
-             std::int64_t seed, contracts::WorldShape shape, int width, int height, std::vector<std::string>& materials);
-    void apply(contracts::ChunkPos pos, std::span<const double> density, std::span<std::uint8_t> result) const;
+             std::int64_t seed, contracts::WorldShape shape, int width, int height,
+             std::vector<std::string>& materials, NoiseRandom mode = NoiseRandom::modern);
+    void apply(contracts::ChunkPos pos, std::span<const double> density, std::span<const AquiferCell> local,
+               std::span<gameplay::Terrain::MaterialId> result) const;
 
 private:
     struct Channel {

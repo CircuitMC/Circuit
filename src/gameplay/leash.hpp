@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/gameplay/context.hpp>
+#include <functional>
+
+namespace circuit::gameplay::detail::leads {
+using Plan = contracts::Result<std::function<void()>>;
+
+// "No plan" lets the same click continue to normal feeding, mounting
+// or item use. A rejected plan consumes the attempted leash action.
+[[nodiscard]] std::optional<Plan> use(RuleContext&, const contracts::PlayerUseAnimal&, const Entity&,
+                                      std::uint8_t slot, const ItemStack&, bool creative);
+[[nodiscard]] Plan knot(RuleContext&, const contracts::PlayerUseAnimal&);
+[[nodiscard]] std::optional<Plan> fence(RuleContext&, const contracts::PlayerUse&, BlockState);
+[[nodiscard]] bool dispense(RuleContext&, BlockPos, EntityId);
+void release(RuleContext&, contracts::PlayerKey, contracts::Vec3);
+void advance(RuleContext&, EntityId);
+void lose(RuleContext&, EntityId, bool drop = true);
+} // namespace circuit::gameplay::detail::leads

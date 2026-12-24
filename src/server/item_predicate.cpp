@@ -2,6 +2,7 @@
 #include "item_predicate.hpp"
 #include <circuit/contracts/commands.hpp>
 #include <circuit/data/packs.hpp>
+#include <circuit/gameplay/equip_use.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/world_types.hpp>
@@ -17,15 +18,18 @@ namespace items = gameplay::items;
 namespace equipment = gameplay::equipment;
 
 std::optional<std::uint8_t> ItemSlot::index(std::uint8_t held) const {
+    if (number >= 200 && number < 200 + ender_slots) return ender_first + number - 200;
     if (number >= 0 && number < 9) return hotbar_first + number;
     if (number >= 9 && number < hotbar_first) return number;
     if (number == 98 && held < 9) return hotbar_first + held;
     if (number == 99) return offhand_slot;
+    if (extra && (number == 105 || number == 106)) return extra_equipment_first + (number - 105);
     if (number >= 100 && number <= 103) return 8 - (number - 100);
     return {};
 }
 
 bool ItemSlot::allows(const ItemStack& stack) const {
+    if (extra) return equipment::accepts_extra(index(0).value_or(0), stack);
     // The head slot accepts arbitrary stacks. The three other wearable
     // slots check the item's designated equipment slot.
     if (stack.empty() || number < 100 || number > 102) return true;
@@ -34,8 +38,11 @@ bool ItemSlot::allows(const ItemStack& stack) const {
 }
 
 const ItemStack* ItemSlot::read(const gameplay::PlayerInventory& inventory, std::uint8_t held) const {
-    if (const auto slot = index(held)) return &inventory.slots[*slot];
-    if (number >= 200 && number < 200 + ender_slots) return &inventory.ender[number - 200];
+    if (const auto slot = index(held)) {
+        if (*slot >= extra_equipment_first) return &inventory.extra_equipment[*slot - extra_equipment_first];
+        if (*slot >= ender_first) return &inventory.ender[*slot - ender_first];
+        return &inventory.slots[*slot];
+    }
     return nullptr;
 }
 
@@ -46,7 +53,8 @@ std::optional<ItemSlot> parse_item_slot(std::string_view word, bool modern) {
     if (word == "armor.legs") return ItemSlot{101};
     if (word == "armor.chest") return ItemSlot{102};
     if (word == "armor.head") return ItemSlot{103};
-    if (word == "armor.body") return ItemSlot{105};
+    if (word == "armor.body") return ItemSlot{105, modern};
+    if (modern && word == "saddle") return ItemSlot{106, true};
     if (!modern && word == "horse.saddle") return ItemSlot{400};
     const auto indexed = [&](std::string_view prefix, int start, int size) -> std::optional<ItemSlot> {
         if (!word.starts_with(prefix)) return {};
@@ -129,24 +137,26 @@ std::optional<ItemSlots> parse_item_slots(std::string_view word, bool modern) {
     if (word == "container.*") return ItemSlots{0, 35};
     if (word == "inventory.*") return ItemSlots{9, 35};
     if (word == "weapon.*") return ItemSlots{98, 99};
-    if (word == "armor.*") return ItemSlots{100, 103};
+    if (word == "armor.*") return ItemSlots{100, 103, modern};
     if (word == "enderchest.*") return ItemSlots{200, 200 + ender_slots - 1};
     const auto slot = parse_item_slot(word, modern);
     if (!slot || word == "horse.saddle") return {};
-    return ItemSlots{slot->number, slot->number};
+    return ItemSlots{slot->number, slot->number, slot->extra};
 }
 
 std::optional<int> ItemSlots::count(const gameplay::PlayerInventory& inventory, std::uint8_t held,
                                      const ItemMatcher& predicate) const {
     int matches{};
     for (int number = first; number <= last; ++number) {
-        const auto* stack = ItemSlot{number}.read(inventory, held);
-        // Container slots beyond the personal inventory and armor.body
-        // are valid names but have no storage on a player.
+        const auto* stack = ItemSlot{number, extra && number >= 105}.read(inventory, held);
+        // Long container ranges and older armor.body have no storage on a player.
         if (!stack && ((number >= 36 && number < 54) || number == 105)) continue;
         if (!stack) return {};
         if (predicate.matches(*stack)) matches += stack->count;
     }
+    // The armor wildcard includes body but skips saddle and slot 104.
+    if (extra && first == 100 && last == 103 && predicate.matches(inventory.extra_equipment[0]))
+        matches += inventory.extra_equipment[0].count;
     return matches;
 }
 

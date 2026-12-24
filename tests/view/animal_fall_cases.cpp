@@ -20,23 +20,9 @@ WorldDump ledge(const char* version, EntityKind species, double height, bool loo
     return state;
 }
 
-struct Fall : Host {
-    int animal{};
-    std::vector<int> events{packet("damage_event"), packet("entity_event"), packet("remove_entities"),
-                            packet("add_entity"), packet("set_entity_motion"), packet("set_entity_data"),
-                            packet("entity_position_sync")};
-
-    Fall(const char* version, const WorldDump& state, runtime::EngineFactory factory,
-         view::ChunkProjection camera = view::ChunkProjection::current)
-        : Host(version, portal_rules, &state, 0, true, {}, false, 2, false, factory,
-               std::numeric_limits<std::size_t>::max(), camera) {
-        join();
-        tick();
-        tick();
-        const auto adds = selected({packet("add_entity")});
-        require(adds.size() == 1, "one tracked animal");
-        animal = protocol::open_packet(adds[0])->fields.varint().value();
-    }
+struct LandingHost : Host {
+    using Host::Host;
+    std::unique_ptr<runtime::Engine> reference;
 
     void tick() {
         // A slow reference lighting pass must not expire the witness
@@ -44,10 +30,40 @@ struct Fall : Host {
         const auto now = view::Sessions::Clock::time_point{} + std::chrono::milliseconds(50 * engine->time());
         sessions.process(network, out, *engine, {}, now);
         sessions.prepare_tick(*engine);
-        engine->advance(queue.drain());
+        const auto commands = queue.drain();
+        engine->advance(commands);
+        if (reference) {
+            reference->advance(commands);
+            require(engine->dump() == reference->dump() && engine->trace() == reference->trace() &&
+                    engine->events() == reference->events(), "both engines agree on the entire fall");
+        }
         sessions.publish(*engine, out);
         out.flush();
         require(!network.delivered(id).kicked, "the witness remains connected during the fall");
+    }
+};
+
+struct Fall : LandingHost {
+    int animal{};
+    std::vector<int> events{packet("damage_event"), packet("entity_event"), packet("remove_entities"),
+                            packet("add_entity"), packet("set_entity_motion"), packet("set_entity_data"),
+                            packet("entity_position_sync")};
+
+    Fall(const char* version, const WorldDump& state, runtime::EngineFactory factory,
+         view::ChunkProjection camera = view::ChunkProjection::current, bool compare = false)
+        : LandingHost(version, portal_rules, &state, 0, true, {}, false, 2, false, factory,
+                      std::numeric_limits<std::size_t>::max(), camera) {
+        if (compare) {
+            runtime::EngineOptions options;
+            options.overworld_floor_y = -1;
+            reference = oracle::oracle_engine_factory()(bundle, 7, options, &state);
+        }
+        join();
+        tick();
+        tick();
+        const auto adds = selected({packet("add_entity")});
+        require(adds.size() == 1, "one tracked animal");
+        animal = protocol::open_packet(adds[0])->fields.varint().value();
     }
 
     std::vector<Bytes> frames() {
@@ -155,10 +171,10 @@ CIRCUIT_TEST("landing dust uses the original support, pre-contact distance and a
         add(EntityKind::cow, 9.5, 2.875);
         const bool older = seed.bundle.protocol == 769;
         for (bool legacy : {false, true}) {
-            Host h(version, portal_rules, &state, 0, true, {}, false, 2, false,
-                   older != legacy ? runtime::strict_engine_factory() : oracle::oracle_engine_factory(),
-                   std::numeric_limits<std::size_t>::max(),
-                   legacy ? view::ChunkProjection::first_generation : view::ChunkProjection::current);
+            LandingHost h(version, portal_rules, &state, 0, true, {}, false, 2, false,
+                          older != legacy ? runtime::strict_engine_factory() : oracle::oracle_engine_factory(),
+                          std::numeric_limits<std::size_t>::max(),
+                          legacy ? view::ChunkProjection::first_generation : view::ChunkProjection::current);
             h.join();
             h.tick();
             unsigned dust{}, injuries{};
@@ -195,7 +211,10 @@ CIRCUIT_TEST("animal effect profile marks a fully resisted landing with the exac
         auto state = ledge(version, EntityKind::cow, 4, false);
         require(state.level(level).entities.front().set_splash_effects({{10, {{amp, 60}}}}),
                 "apply complete resistance before a four block fall");
-        Fall h(version, state, amp == 4 ? runtime::strict_engine_factory() : oracle::oracle_engine_factory());
+        // Compare both simulations on identical input, with a single
+        // observer. The light and fatal impacts above also project the
+        // oracle through a separate client.
+        Fall h(version, state, runtime::strict_engine_factory(), view::ChunkProjection::current, true);
         for (int t = 3; t <= 10; ++t) h.tick();
         (void)h.frames();
         h.tick();
@@ -210,5 +229,96 @@ CIRCUIT_TEST("animal effect profile marks a fully resisted landing with the exac
                 "the fall still has a single visible source");
     }
 }
+CIRCUIT_TEST("creature air produces drowning event 67 only in 772 even during damage protection") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool guarded : {false, true}) {
+        Host start(version, portal_rules);
+        start.tick({ticket(7, {}, 1), SetGameRule{"doMobLoot", 0}});
+        start.tick({place({4, 0, 5}, blocks::water_source()), place({4, 1, 5}, blocks::water_source())});
+        auto state = start.engine->dump();
+        for (int y : {0, 1})
+            require(state_at(state, {4, y, 5}) == blocks::water_source(), "load the column before placing water");
+        auto& cow = state.level(level).entities.emplace_back(EntityKind::cow);
+        cow.assign_spawn_id({state.next_entity_id++});
+        cow.uuid = {93, 44};
+        cow.position = {4.5, 0, 5.5};
+        cow.air = -17;
+        auto& p = cow.animal();
+        p.timers.no_ai = p.no_gravity = true;
+        if (guarded) {
+            require(cow.set_animal_health(8.f, 2.f), "a protected cow");
+            p.injury.hurt_time = 8;
+        }
+        Fall h(version, state, runtime::strict_engine_factory(), view::ChunkProjection::current, true);
+        require(h.engine->dump().level(level).entities.front().air == -19, "one turn before drowning");
+        h.tick();
+        auto frames = h.frames();
+        h.tick();
+        const auto continuation = h.frames();
+        frames.insert(frames.end(), continuation.begin(), continuation.end());
+        const auto pulse = h.wire.entity_event(h.animal, 67);
+        const auto damage = h.wire.damage_event(h.animal, 6);
+        protocol::Writer data;
+        data.varint(h.packet("set_entity_data")).varint(h.animal).u8(1).varint(1).varint(0);
+        if (!guarded) data.u8(9).u8(3).f32(8);
+        const auto body = data.u8(255).take();
+        const bool modern = h.bundle.protocol == 772;
+        require(std::ranges::count(frames, pulse) == (modern ? 1 : 0) &&
+                std::ranges::count(frames, damage) == (guarded ? 0 : 1) &&
+                std::ranges::count(frames, body) == 1, "one pulse and only an accepted wound");
+        const auto at = std::ranges::find(frames, body);
+        const auto first = guarded ? at : std::ranges::find(frames, damage);
+        require((guarded || first < at) && (!modern || std::ranges::find(frames, pulse) < first),
+                "bubbles before damage and air before health");
+    }
+}
+
+CIRCUIT_TEST("creature air reports separate unattributed wall, cactus and hot floor damage to the observer") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host start(version, portal_rules);
+        start.tick({ticket(7, {}, 1), SetDifficulty{2}, SetGameRule{"doMobLoot", 0}});
+        auto state = start.engine->dump();
+        for (int i = 0; i < 3; ++i) {
+            auto& e = state.level(level).entities.emplace_back(i == 2 ? EntityKind::endermite : EntityKind::cow);
+            e.assign_spawn_id({state.next_entity_id++});
+            e.uuid = {93, e.id.value};
+            e.position = {3.5 + 4 * i, 0, 5.5};
+            e.on_ground = true;
+            if (i == 2) {
+                e.seeded = true;
+                e.endermite().traits = {true, true, true};
+            } else {
+                e.animal().timers.no_ai = true;
+                e.animal().no_gravity = true;
+            }
+        }
+        LandingHost h(version, portal_rules, &state, 0, true, {}, false, 2, false,
+                      runtime::strict_engine_factory());
+        h.join();
+        h.tick();
+        h.tick();
+        std::vector<int> visible;
+        for (const auto& bytes : h.selected({h.packet("add_entity")}))
+            visible.push_back(protocol::open_packet(bytes)->fields.varint().value());
+        require(visible.size() == 3, "all creature sources have visible targets");
+        h.queue.admit(place({3, 1, 5}, blocks::stone())).value();
+        h.queue.admit(place({7, -1, 5}, registry_block("magma_block"))).value();
+        h.queue.admit(place({11, -2, 5}, blocks::stone())).value();
+        h.queue.admit(place({11, -1, 5}, registry_block("sand"))).value();
+        h.queue.admit(place({11, 0, 5}, registry_block("cactus"))).value();
+        h.tick();
+        auto expected = std::vector<int>{2, 20, 22};
+        for (const auto& bytes : h.selected({h.packet("damage_event")})) {
+            auto packet = protocol::open_packet(bytes).value();
+            const auto id = packet.fields.varint().value();
+            const auto type = packet.fields.varint().value();
+            require(std::erase(visible, id) == 1 && std::erase(expected, type) == 1 &&
+                    bytes == h.wire.damage_event(id, type), "one environmental source and no direct or owner entity");
+        }
+        require(visible.empty() && expected.empty(), "one hit per source");
+        h.tick();
+        require(h.selected({h.packet("damage_event")}).empty(), "the protected turn sends no more hits");
+    }
+}
+
 } // namespace
 } // namespace circuit::test::avatar

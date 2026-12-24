@@ -6,6 +6,8 @@
 #include <optional>
 #include <string_view>
 
+namespace circuit::gameplay { class RuleContext; }
+
 // What players wear and hold (client/armor): the items worn in the armor
 // slots with the armor, toughness and knockback resistance they give and the
 // sound they make when put on, and what weapons and tools give in the main
@@ -41,6 +43,10 @@ const Wearable* wearable(std::uint16_t item);
 // damage of the is_fire tag, which leaves netherite alone): its stack, empty
 // once broken at its durability; nullopt when it does not wear.
 std::optional<contracts::ItemStack> worn_down(const contracts::ItemStack& piece, std::int32_t amount, bool fire);
+// The source-aware form checks active damage type tags. Older replays
+// and worlds without loaded tags use the material's prototype.
+std::optional<contracts::ItemStack> worn_down(const contracts::ItemStack& piece, std::int32_t amount, const RuleContext& ctx,
+                                              std::string_view damage_type);
 // The attribute modifier id of an armor slot's item ("armor.helmet" to
 // "armor.boots").
 std::string_view armor_modifier(Slot s) noexcept;

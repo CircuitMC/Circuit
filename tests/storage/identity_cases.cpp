@@ -4,6 +4,7 @@
 #include "../support/scenario.hpp"
 #include "memory_fs.hpp"
 #include <circuit/entity/identity.hpp>
+#include <circuit/entity/identity_index.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/runtime/engine.hpp>
 #include <circuit/storage/world_directory.hpp>
@@ -371,6 +372,109 @@ CIRCUIT_TEST("entity identity: full width birth vectors and bounded retries") {
             "stop after four attempts");
     for (const auto uuid : attempts)
         require((uuid.high & 0xf000) == 0x8000 && (uuid.low >> 62) == 2, "version 8 and RFC variant");
+}
+
+CIRCUIT_TEST("a trident cannot change its owner between a distant player and a mob") {
+    WorldDump w;
+    w.entity_namespace = world_namespace;
+    w.next_entity_id = 3;
+    constexpr Uuid identity{51, 77};
+    constexpr PlayerKey player{identity.high, identity.low};
+    auto& projectile = w.level(DimensionId::overworld).entities.emplace_back(EntityKind::trident);
+    projectile.id = {1};
+    projectile.uuid = {12, 9};
+    auto& shot = projectile.trident();
+    shot.projectile = {items::trident, 1, 2};
+    shot.mob_owner = identity;
+    auto& away = w.level(DimensionId::the_nether);
+    auto& mob = away.entities.emplace_back(EntityKind::drowned);
+    mob.id = {2};
+    mob.uuid = identity;
+    require(restore_occupied_uuids(w).has_value(), "the matching mob can be in another dimension");
+    shot.mob_owner = {};
+    shot.owner = player;
+    shot.pickup = 1;
+    require(!restore_occupied_uuids(w), "an absent player cannot share a UUID with the mob");
+    away.entities.clear();
+    require(restore_occupied_uuids(w).value().contains(identity), "the projectile retains a player reservation");
+    shot.owner = {};
+    shot.mob_owner = identity;
+    shot.pickup = 0;
+    require(!restore_occupied_uuids(w, std::array{player}), "externally reserved offline player");
+    w.players.emplace_back().player = player;
+    require(!restore_occupied_uuids(w), "persisted inventory owner");
+    w.players.clear();
+    away.presences.emplace_back().player = player;
+    require(!restore_occupied_uuids(w), "online in another level");
+    away.presences.front().player = {51, 78};
+    require(restore_occupied_uuids(w).has_value(), "an unrelated player and departed mob do not conflict");
+}
+
+CIRCUIT_TEST("mob arrow references survive removal, rejoin and cross-level reservations") {
+    WorldDump w;
+    w.entity_namespace = world_namespace;
+    w.next_entity_id = 5;
+    const auto owner = birth_identity(world_namespace, {5}, [](Uuid) { return false; }).value().uuid;
+    const PlayerKey player{owner.high, owner.low};
+    // Establish both levels before retaining a reference to either one.
+    w.level(DimensionId::overworld);
+    auto& away = w.level(DimensionId::the_nether);
+    auto& arrows = w.level(DimensionId::overworld).entities;
+    for (std::uint64_t i = 1; i <= 2; ++i) {
+        auto& e = arrows.emplace_back(EntityKind::arrow);
+        e.id = {i};
+        e.uuid = {21, i};
+        auto& shot = e.arrow().shot.emplace();
+        shot.set_mob_owner(owner);
+        shot.has_origin = shot.pickup_disabled = true;
+        shot.weapon = {items::bow, 1};
+    }
+    auto& other = away.entities.emplace_back(EntityKind::trident);
+    other.id = {3};
+    other.uuid = {22, 3};
+    other.trident().mob_owner = owner;
+    other.trident().projectile = {items::trident, 1};
+    auto& shooter = away.entities.emplace_back(EntityKind::skeleton);
+    shooter.id = {4};
+    shooter.uuid = owner;
+    require(restore_occupied_uuids(w).value().size() == 4, "multiple references to one live mob are valid");
+    IdentityIndex warm(w);
+    warm.remove(owner);
+    away.entities.pop_back();
+    require(restore_occupied_uuids(w).value().size() == 4, "the missing shooter still reserves its identity");
+    IdentityIndex cold(w);
+    const PlayerPresence join{player, {}};
+    for (auto* index : {&cold, &warm}) {
+        index->begin(w);
+        require(index->entity_occupied(owner) && !index->admit(join), "reconnect cannot steal an absent shooter");
+        require(index->admit(PlayerPresence{{owner.high, owner.low + 1}, {}}), "distinct player admitted");
+        require(index->birth({5}) != owner, "the first birth candidate is still referenced");
+    }
+    require(!restore_occupied_uuids(w, std::array{player}), "offline player collides with a mob reference");
+    away.entities.clear();
+    away.presences.emplace_back().player = player;
+    require(!restore_occupied_uuids(w), "an away player cannot be an arrow mob owner");
+    away.presences.clear();
+    w.players.emplace_back().player = player;
+    require(!restore_occupied_uuids(w), "inventory after logout still prevents aliasing");
+    auto& inventory = w.players.front();
+    inventory.player = {77, 88};
+    inventory.profile.contact.attacker = owner;
+    require(restore_occupied_uuids(w).has_value(), "a living attacker can share the shooter's identity");
+    inventory.profile.contact.player = player;
+    require(!restore_occupied_uuids(w), "detached player credit cannot alias a mob reference");
+    inventory.profile.contact.player = {};
+    require(restore_occupied_uuids(w).has_value(), "a released credit no longer blocks the owner");
+    w.players.clear();
+    arrows.front().arrow().shot->mob = false;
+    arrows.front().arrow().shot->pickup_disabled = false;
+    require(!restore_occupied_uuids(w), "projectiles cannot name a UUID as both player and mob");
+    arrows.pop_back();
+    cold.begin(w);
+    require(!cold.entity_occupied(owner) && cold.admit(join), "last mob reference gone, matching player can rejoin");
+    require(restore_occupied_uuids(w).value().contains(owner), "a lone player's arrow reserves that player for births");
+    IdentityIndex rejoined(w);
+    require(rejoined.admit(join) && rejoined.birth({5}) != owner, "player reservation is independent of entity admission");
 }
 
 CIRCUIT_TEST("entity identity: returning a newborn preserves both halves and requires a fresh id") {

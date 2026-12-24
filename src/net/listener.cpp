@@ -104,6 +104,7 @@ Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost&
     if (!config.max_queued_bytes || !config.max_staged_bytes || config.write_timeout.count() <= 0)
         throw std::invalid_argument("play output limits must be positive");
     if (config.offline_login && config.verify_session) throw std::invalid_argument("conflicting login modes");
+    if (config.secure_chat && !config.verify_session) throw std::invalid_argument("secure chat requires online login");
     if (config.offline_login || config.verify_session) login_ = std::make_unique<Login>(**bundle, config);
     if (login_ && config.play_input) output_ = std::make_shared<Output>(io, ids->protocol(), config);
     intention_ = ids->id(State::handshaking, Bound::serverbound, "intention");
@@ -119,7 +120,7 @@ Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost&
     // Preserve the fixed empty array for count-only embedders.
     if (!player_listing_) after_online_ = R"(,"sample":[])";
     after_online_ += std::format(
-        R"(}},"description":{{"text":"{}"}},"enforcesSecureChat":false}})", server::json_escape(config.motd));
+        R"(}},"description":{{"text":"{}"}},"enforcesSecureChat":{}}})", server::json_escape(config.motd), config.secure_chat);
     // Validate the escaped text before accepting any connections. An
     // initially empty server must also fit the widest count it can publish.
     const auto widest = online_players_ || player_listing_ ? std::to_string(UINT32_MAX) : "0";
@@ -384,7 +385,8 @@ pace::task<std::optional<JoinRequest>> Listener::negotiate(PacketStream& stream)
     if (!version || !fields.string(255) || !fields.u16()) co_return std::nullopt;
     const auto intent = fields.varint();
     if (!intent || fields.remaining()) co_return std::nullopt;
-    if (login_ && (*intent == 2 || *intent == 3)) co_return co_await login_->run(stream, decoder, *version);
+    if (login_ && (*intent == 2 || *intent == 3))
+        co_return co_await login_->run(stream, decoder, *version, *intent == 3);
     if (*intent != 1) co_return std::nullopt;
 
     // One optional status request, then a ping. A ping can also arrive

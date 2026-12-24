@@ -18,6 +18,11 @@ using runtime::hashed_world_seed;
     contracts::ChunkPos pos, contracts::WorldShape shape, std::int64_t hashed_seed,
     std::span<const std::uint8_t> window);
 
+// A single candidate inside the column, in local horizontal coordinates
+// and absolute block Y. Use the same jittered sites as the full column.
+[[nodiscard]] std::uint8_t block_biome(contracts::ChunkPos pos, contracts::WorldShape shape, std::int64_t hashed_seed,
+                                       std::span<const std::uint8_t> window, int x, int y, int z);
+
 // Sample only one altitude per horizontal cell. Heights are offsets
 // from min_y, in Z,X order. The input window is the same as above.
 [[nodiscard]] std::array<std::uint8_t, 256> height_biomes(

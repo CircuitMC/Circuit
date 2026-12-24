@@ -66,6 +66,52 @@ struct DensityPack {
     }
     static constexpr auto ridge = "data/lab/worldgen/noise/ridge.json";
 
+    void dimensions() {
+        constexpr auto nether = "data/lab/worldgen/noise_settings/nether.json";
+        constexpr auto end = "data/lab/worldgen/noise_settings/end.json";
+        files["data/minecraft/worldgen/biome/nether_wastes.json"] = files[plains];
+        files["data/minecraft/worldgen/biome/crimson_forest.json"] = files[plains];
+        for (auto name : {"the_end", "end_highlands", "end_midlands", "end_barrens", "small_end_islands"})
+            files[std::string("data/minecraft/worldgen/biome/") + name + ".json"] = files[plains];
+        replace(preset, R"("type":"minecraft:overworld"}}})", R"("type":"minecraft:overworld"},
+           "minecraft:the_nether":{"type":"minecraft:the_nether","generator":{
+                "type":"minecraft:noise","settings":"lab:nether","biome_source":{"type":"minecraft:checkerboard",
+                "scale":0,"biomes":["minecraft:nether_wastes","minecraft:crimson_forest"]}}},
+           "minecraft:the_end":{"type":"minecraft:the_end","generator":{
+                "type":"minecraft:noise","settings":"lab:end","biome_source":{"type":"minecraft:the_end"}}}}})");
+        for (auto profile : {nether, end}) {
+            files[profile] = files[settings];
+            replace(profile, R"("sea_level":-64)", R"("sea_level":0)");
+            replace(profile, R"("height":384,"min_y":-64)", R"("height":256,"min_y":0)");
+        }
+        replace(nether, "minecraft:stone", "minecraft:netherrack");
+        replace(end, "minecraft:stone", "minecraft:end_stone");
+        replace(end, R"("erosion":0)", R"("erosion":{"type":"minecraft:end_islands"})");
+    }
+
+    // Three distinct uses of the legacy source. Only the overworld uses
+    // a named noise resource. The End paints the otherwise uniform fill.
+    void legacy_dimensions() {
+        constexpr auto nether = "data/lab/worldgen/noise_settings/nether.json";
+        constexpr auto end = "data/lab/worldgen/noise_settings/end.json";
+        replace(settings, R"("legacy_random_source":false)", R"("legacy_random_source":true)");
+        dimensions();
+        files[ridge] = R"({"firstOctave":-4,"amplitudes":[1,0,0.75]})";
+        files[shape] = R"({"type":"minecraft:add",
+            "argument1":{"type":"minecraft:y_clamped_gradient","from_y":-64,"to_y":192,"from_value":0.61,"to_value":-0.61},
+            "argument2":{"type":"minecraft:noise","noise":"lab:ridge","xz_scale":1.25,"y_scale":0.625}})";
+        for (auto key : {nether, end}) replace(key, R"("height":256)", R"("height":128)");
+        replace(nether, R"("lab:shape")", R"({"type":"minecraft:add",
+            "argument1":{"type":"minecraft:y_clamped_gradient","from_y":0,"to_y":128,"from_value":0.22,"to_value":-0.22},
+            "argument2":{"type":"minecraft:interpolated","argument":{"type":"minecraft:old_blended_noise",
+                "xz_scale":1.125,"y_scale":1.2,"xz_factor":55,"y_factor":80,"smear_scale_multiplier":3}}})");
+        replace(end, R"("lab:shape")", R"({"type":"minecraft:y_clamped_gradient",
+            "from_y":0,"to_y":120,"from_value":1,"to_value":-1})");
+        replace(end, R"({"type":"minecraft:sequence","sequence":[]})", R"({"type":"minecraft:condition",
+            "if_true":{"type":"minecraft:vertical_gradient","random_name":"lab:layers",
+                "true_at_and_below":{"absolute":5},"false_at_and_above":{"absolute":53}},
+            "then_run":{"type":"minecraft:block","result_state":{"Name":"minecraft:glass"}}})");
+    }
     void spatial() {
         files[ridge] = R"({"firstOctave":-3,"amplitudes":[1]})";
         files[gradient] = R"({"type":"minecraft:y_clamped_gradient","from_y":-64,"to_y":319,"from_value":1.5,"to_value":-1.5})";

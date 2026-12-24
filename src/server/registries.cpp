@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "registries.hpp"
+#include <circuit/gameplay/effects.hpp>
 #include <circuit/protocol/content.hpp>
 #include <memory>
 
@@ -352,10 +353,15 @@ protocol::ComponentContext component_context(const contracts::VersionBundle& bun
         return r ? std::optional(static_cast<std::uint32_t>(r->entries.size())) : std::nullopt;
     };
     ctx.name_of = [find](std::string_view registry, std::uint32_t id) -> std::optional<std::string_view> {
+        if (registry == "mob_effect") {
+            const auto names = gameplay::effects::names();
+            return id < names.size() ? std::optional(names[id]) : std::nullopt;
+        }
         const auto* r = find(registry);
         return r && id < r->entries.size() ? std::optional(r->entries[id]) : std::nullopt;
     };
     ctx.id_of = [find](std::string_view registry, std::string_view entry) -> std::optional<std::uint32_t> {
+        if (registry == "mob_effect") return gameplay::effects::id(entry);
         const auto* r = find(registry);
         if (!r) return std::nullopt;
         const auto full = entry.find(':') == std::string_view::npos ? "minecraft:" + std::string(entry) : std::string(entry);

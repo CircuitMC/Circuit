@@ -27,7 +27,7 @@ struct BarWorld {
     }
 };
 
-CIRCUIT_TEST("Anvil refuses a lossy global boss bar conversion even when substituting unsupported blocks") {
+CIRCUIT_TEST("Anvil preserves visible and hidden global boss bars and rejects unsupported components") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
         const auto& old = **BundleRegistry::select_for_replay(id, player_rules);
@@ -64,14 +64,24 @@ CIRCUIT_TEST("Anvil refuses a lossy global boss bar conversion even when substit
         world.next_entity_id = 1;
         world.level(DimensionId::overworld).chunks.push_back({.pos = {0, 0}});
         BossBar bar;
-        bar.name.text = "hidden";
+        bar.name = {"hidden \"title\"\n", "#BA55DF", 17, 1};
+        bar.value = 73;
+        bar.maximum = 81;
         bar.visible = false;
-        world.bossbars = BossSnapshot({{{"a:dormant", bar}}});
+        bar.color = BossColor::purple;
+        bar.overlay = BossOverlay::notched_12;
+        bar.darken_screen = bar.play_music = bar.create_fog = true;
+        bar.players = {{1, 2}, {UINT64_MAX, 0x8000000000000000ULL}};
+        BossBar plain;
+        plain.name.text = "Simple";
+        world.bossbars = BossSnapshot({{{"a:dormant", bar}, {"demo:plain", plain}}});
         const auto output = temp.root / "out";
-        for (const auto* rules : {&bundle, &old}) {
-            const auto failed = anvil::export_world(world, *rules, output, {.expected_entity_namespace = ns});
-            require(!failed && failed.error().contains("boss bars") && !fs::exists(output), "no partial output");
-        }
+        const auto failed = anvil::export_world(world, old, output, {.expected_entity_namespace = ns});
+        require(!failed && failed.error().contains("boss bars") && !fs::exists(output), "no partial legacy output");
+        const auto written = anvil::export_world(world, bundle, output, {.expected_entity_namespace = ns});
+        require(written.has_value(), "v15 saves global bars");
+        const auto back = anvil::import_world(output, bundle, {.entity_namespace = ns});
+        require(back && back->state.bossbars == world.bossbars, "title style, dormant membership and default fields");
     }
 }
 } // namespace

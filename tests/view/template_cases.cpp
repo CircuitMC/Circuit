@@ -155,6 +155,32 @@ CIRCUIT_TEST("structure template placement checks transformed extents against th
     }
 }
 
+CIRCUIT_TEST("fossil geometry and ore overlays keep independent order, orientations and v15 bounds") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        const auto& old = **BundleRegistry::select_for_replay(game, player_rules);
+        auto geometry = asymmetric(bundle);
+        geometry.set("palette", entries({state("bone_block", "x"), state("bone_block", "y"),
+                                         state("bone_block", "z"), state("structure_void")}));
+        const auto bytes = encode(geometry);
+        const auto turned = place_template(bundle, bytes, world, pivot, R::clockwise_90);
+        require(turned && turned->size() == 3 &&
+                turned->at(0).state == registry_block("bone_block", {{"axis","z"}}).raw() &&
+                turned->at(1).state == registry_block("bone_block", {{"axis","y"}}).raw() &&
+                turned->at(2).state == registry_block("bone_block", {{"axis","x"}}).raw() &&
+                !place_template(old, bytes, world, pivot), "only horizontal bone axes change");
+        for (auto name : {"coal_ore", "deepslate_coal_ore", "diamond_ore", "deepslate_diamond_ore"}) {
+            geometry.set("palette", entries({state(name), state("air"), state("air"), state("structure_void")}));
+            const auto overlay = place_template(bundle, encode(geometry), world, pivot, R::clockwise_90);
+            require(overlay && overlay->front().pos == turned->front().pos &&
+                    overlay->front().state == registry_block(name, {}).raw(), "the overlay uses the same pivot");
+        }
+        geometry.set("palette", entries({state("bone_block", "bad"), state("air"), state("air"),
+                                          state("structure_void")}));
+        require(!place_template(bundle, encode(geometry), world, pivot), "no fallback axis");
+    }
+}
+
 CIRCUIT_TEST("prepared structures keep empty columns and do not depend on the source buffer") {
     const auto& a = **BundleRegistry::select_for_replay("java-1.21.4", player_rules);
     const auto& b = **BundleRegistry::select_for_replay("java-1.21.8", player_rules);

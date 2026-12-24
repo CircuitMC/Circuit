@@ -112,11 +112,10 @@ void use_block_tool(RuleContext& ctx, const contracts::PlayerUse& use, ToolChang
     const contracts::ToolUseEvent event{change.action, use.slot, broken};
     ctx.record(TraceKind::tool_use, use.pos, use.player.hi, use.player.lo, event.payload());
     if (use.survival && (consume || damage)) {
-        if (consume || broken) {
+        if (consume) {
             if (--stack.count == 0) stack = {};
-            else if (broken) stack.damage = 0;
-        } else ++stack.damage;
-        record_slot(ctx, inv, use.slot);
+            record_slot(ctx, inv, use.slot);
+        } else if (item_wear::one(stack)) record_slot(ctx, inv, use.slot);
     }
     set_block(ctx, use.pos, change.state);
     if (change.drops_roots) roots(ctx, use.pos, use.face);

@@ -13,6 +13,13 @@ struct GameData;
 [[nodiscard]] std::optional<std::uint8_t> bow_ammunition(const PlayerInventory& inventory);
 [[nodiscard]] bool can_draw_bow(const PlayerInventory& inventory, std::uint8_t slot, bool creative,
                                 const GameData* data = nullptr);
+struct CrossbowUse {
+    bool charged{};
+    std::uint16_t ticks{};
+    std::uint8_t quick_charge{};
+};
+[[nodiscard]] std::optional<CrossbowUse> crossbow_use(const PlayerInventory&, std::uint8_t slot, bool creative,
+                                                       const GameData*);
 // The view suggests pickups, the simulation checks them again in order.
 [[nodiscard]] bool in_arrow_pickup_range(contracts::Vec3 feet, std::int32_t pose, contracts::Vec3 arrow) noexcept;
 } // namespace circuit::gameplay

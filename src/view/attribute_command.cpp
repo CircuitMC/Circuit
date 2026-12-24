@@ -112,7 +112,7 @@ std::optional<gameplay::PlayerInventory> Sessions::command_inventory(const Playe
         client.avatar->respawning || !commands_.all_pending([&](auto, const contracts::CommandBody& body, auto) {
             // Gear, the held stack and active effects can change before the
             // next publication. A different player's motion cannot change them.
-            return std::visit([&](const auto& action) {
+            return contracts::visit([&](const auto& action) {
                 using T = std::decay_t<decltype(action)>;
                 if constexpr (std::same_as<T, contracts::PlayerMove> || std::same_as<T, contracts::PlayerSneak>)
                     return true;
@@ -140,7 +140,7 @@ std::optional<attr::Instance> Sessions::player_attribute(const Player& player, a
 
 void Sessions::attribute_command(Player& sender, std::string_view text, std::span<const std::string_view> args,
                                  const runtime::Engine& engine, net::Outbox& out) {
-    if (!offline_roster(sender) || illegal_chat_text(text)) return;
+    if (!current_roster(sender) || illegal_chat_text(text)) return;
     const auto fail = [&](const CommandError& reason) {
         const auto error = diagnostic(text, reason, bundle_.protocol == 772);
         out.send(sender.id, wire_.system_chat(error.message));
@@ -149,7 +149,7 @@ void Sessions::attribute_command(Player& sender, std::string_view text, std::spa
     const auto query = parse(text, args);
     if (!query) return fail(query.error());
     auto* player = command_target(sender, query->target);
-    if (!player || !offline_roster(*player)) return fail({translated("argument.entity.notfound.entity")});
+    if (!player || !current_roster(*player)) return fail({translated("argument.entity.notfound.entity")});
     const auto current = player_attribute(*player, query->attribute, engine);
     if (!current) {
         out.send(sender.id, wire_.system_chat(protocol::nbt::colored_text("Player attributes are not yet available", "red")));
@@ -188,7 +188,7 @@ void Sessions::attribute_command(Player& sender, std::string_view text, std::spa
 void Sessions::attribute_matches(Player& sender, const server::Wire::Completion& input, const runtime::Engine& engine,
                                  net::Outbox& out) {
     const auto empty = [&] { out.send(sender.id, wire_.suggestions(input.transaction, 0, 0, {})); };
-    if (!config_.allow_local_commands || !offline_roster(sender) || illegal_chat_text(input.text) ||
+    if (permission(sender) < 2 || !current_roster(sender) || illegal_chat_text(input.text) ||
         std::ranges::any_of(input.text, [](unsigned char c) { return c >= 128; })) return empty();
     std::string_view line = input.text;
     if (line.starts_with('/')) line.remove_prefix(1);
@@ -207,7 +207,7 @@ void Sessions::attribute_matches(Player& sender, const server::Wire::Completion&
     const auto property = attr::by_name(words[2]);
     if (!property) return empty();
     const auto* player = command_target(sender, words[1]);
-    if (!player || !offline_roster(*player)) return empty();
+    if (!player || !current_roster(*player)) return empty();
     const auto current = player_attribute(*player, *property, engine);
     if (!current) return empty();
     const auto token = line.substr(cursor + 1);

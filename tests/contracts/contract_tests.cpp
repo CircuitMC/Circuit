@@ -307,7 +307,7 @@ int main() {
                 4 + 2 + 2 + one.bundle_id.size() + 2 + one.rules_id.size() + 2 + one.block_registry_id.size() + 8 + 4 + 8 + 4 + 8;
             require(current[tag] == std::byte{25}, "uses are written with tag 25");
             auto facing_yaw = one;
-            std::get<PlayerUse>(facing_yaw.ticks[0].commands[0].body).yaw = 90.0f;
+            circuit::contracts::get<PlayerUse>(facing_yaw.ticks[0].commands[0].body).yaw = 90.0f;
             auto twenty_four = current;
             twenty_four[tag] = std::byte{24};
             twenty_four.resize(twenty_four.size() - 4);
@@ -316,11 +316,11 @@ int main() {
             seven[tag] = std::byte{7};
             seven.resize(seven.size() - 16);
             auto middle = facing_yaw;
-            std::get<PlayerUse>(middle.ticks[0].commands[0].body).cursor_x = 0.5f;
-            std::get<PlayerUse>(middle.ticks[0].commands[0].body).cursor_y = 0.5f;
-            std::get<PlayerUse>(middle.ticks[0].commands[0].body).cursor_z = 0.5f;
+            circuit::contracts::get<PlayerUse>(middle.ticks[0].commands[0].body).cursor_x = 0.5f;
+            circuit::contracts::get<PlayerUse>(middle.ticks[0].commands[0].body).cursor_y = 0.5f;
+            circuit::contracts::get<PlayerUse>(middle.ticks[0].commands[0].body).cursor_z = 0.5f;
             require(decode_replay(seven).value() == middle, "a tag 7 use reads as a click in the middle");
-            std::get<PlayerUse>(one.ticks[0].commands[0].body).cursor_y = 1.5f;
+            circuit::contracts::get<PlayerUse>(one.ticks[0].commands[0].body).cursor_y = 1.5f;
             require(decode_replay(encode_replay(one).value()).error() == ErrorCode::malformed_record, "a click outside the block is refused");
         }
 
@@ -466,7 +466,7 @@ int main() {
             const auto encoded = encode_replay(with).value();
             const auto decoded = decode_replay(encoded).value();
             require(decoded == with, "components round-trip");
-            const auto& got = std::get<InsertItem>(decoded.ticks[0].commands[0].body).stack.components;
+            const auto& got = circuit::contracts::get<InsertItem>(decoded.ticks[0].commands[0].body).stack.components;
             require(got.typed().max_stack_size == 16 && got.added().size() == 2 && got.removed()[0] == 9, "typed fields round-trip");
             for (std::size_t cut = 1; cut < 12; ++cut) {
                 auto truncated = encoded;

@@ -12,6 +12,15 @@ enum class AnimalSpecies : std::uint8_t { chicken = 1, cow = 2, sheep = 3, pig =
 // Stable state values, independent of client registry order.
 enum class AnimalVariant : std::uint8_t { temperate, warm, cold };
 
+// Additional pig NBT has its own replay tag. Old summons do not
+// acquire a saddle or an implicit gravity override on decode.
+struct PigOptions {
+    bool saddled{}, silent{}, fixed_gravity{};
+    float drop{};
+    ComponentPatch components{};
+    bool operator==(const PigOptions&) const = default;
+};
+
 struct SpawnAnimal {
     AnimalSpecies species{};
     Vec3 position;
@@ -38,6 +47,7 @@ struct SpawnAnimal {
     // Tag 98 carries only species and position. World rules determine
     // the mobile profile, variant, and initial chicken egg timer.
     bool natural{};
+    std::optional<PigOptions> pig{};
     bool operator==(const SpawnAnimal&) const = default;
 };
 
@@ -51,19 +61,63 @@ struct SpawnAnimal {
     return false;
 }
 
-// One unmodified adult, without weighted alternatives. The finite
-// limits bound both placement work and the region inspected per tick.
+// Stable cage codes. Values 1 through 4 already belong to AnimalSpecies.
+// The cage chooses exactly one target. These codes never identify a live
+// animal, a network entity type or a general-purpose summon command.
+enum class SpawnerMob : std::uint8_t {
+    none = 0, endermite = 5, creeper, zombie, drowned, zombified_piglin,
+    skeleton, stray, bogged, cod, salmon, tropical_fish, pufferfish, spider, cave_spider, silverfish, iron_golem, slime, magma_cube, husk, wither_skeleton, enderman,
+    blaze, ghast, witch, cat, villager, zombie_villager, breeze,
+    horse, armor_stand, camel, allay, hoglin, piglin, piglin_brute, zoglin, strider,
+    donkey, mule, skeleton_horse, zombie_horse, llama, trader_llama, happy_ghast,
+    pillager, vindicator, evoker, ravager, vex, illusioner,
+    wither, snow_golem, shulker, guardian, elder_guardian, phantom,
+    bat, parrot, wolf, ocelot, turtle, squid,
+    glow_squid, dolphin, axolotl, frog, tadpole, bee,
+    armadillo, goat, panda, fox, rabbit, polar_bear,
+    mooshroom, sniffer, wandering_trader, giant, creaking
+};
+
+// A single target with no weighted alternatives or custom entity data.
+// Keep the original passive initializer and its seven bounds. The second
+// discriminator uses the padding before the first timer.
 struct PassiveSpawner {
     AnimalSpecies species{};
+    SpawnerMob mob{};
     std::int16_t delay{20}, min_delay{200}, max_delay{800}, count{4}, nearby{6}, activation_range{16}, spawn_range{4};
 
+    constexpr PassiveSpawner() = default;
+    explicit constexpr PassiveSpawner(AnimalSpecies target) : species(target) {}
+    explicit constexpr PassiveSpawner(SpawnerMob target) : mob(target) {}
+    constexpr PassiveSpawner(AnimalSpecies target, std::int16_t wait, std::int16_t low, std::int16_t high,
+                             std::int16_t attempts, std::int16_t limit, std::int16_t reach, std::int16_t radius)
+        : species(target), delay(wait), min_delay(low), max_delay(high), count(attempts), nearby(limit),
+          activation_range(reach), spawn_range(radius) {}
+
+    [[nodiscard]] constexpr bool extended() const noexcept { return mob != SpawnerMob::none; }
+    [[nodiscard]] constexpr bool spider() const noexcept {
+        return mob == SpawnerMob::spider || mob == SpawnerMob::cave_spider;
+    }
+    [[nodiscard]] constexpr bool slime() const noexcept {
+        return mob == SpawnerMob::slime || mob == SpawnerMob::magma_cube;
+    }
+    [[nodiscard]] constexpr bool undead_variant() const noexcept {
+        return mob == SpawnerMob::husk || mob == SpawnerMob::wither_skeleton;
+    }
+    [[nodiscard]] constexpr std::uint8_t code() const noexcept {
+        return extended() ? static_cast<std::uint8_t>(mob) : static_cast<std::uint8_t>(species);
+    }
     [[nodiscard]] constexpr bool valid() const noexcept {
-        return valid_animal(species, species == AnimalSpecies::chicken) &&
+        const bool target = extended() ? species == AnimalSpecies{} &&
+                    (mob >= SpawnerMob::endermite && mob <= SpawnerMob::creaking)
+                                       : valid_animal(species, species == AnimalSpecies::chicken);
+        return target &&
                delay >= -1 && min_delay >= 1 && min_delay <= max_delay &&
                count >= 1 && count <= 16 && nearby >= 1 && nearby <= 64 &&
                activation_range >= 1 && activation_range <= 32 && spawn_range >= 1 && spawn_range <= 8;
     }
     bool operator==(const PassiveSpawner&) const = default;
 };
+static_assert(sizeof(PassiveSpawner) == 16);
 
 } // namespace circuit::contracts

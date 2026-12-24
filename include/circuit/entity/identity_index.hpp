@@ -17,14 +17,15 @@ struct Presence;
 
 namespace circuit::entity {
 
-// The players that records of the state refer to, with repetitions.
+// The players and the shooting mobs that records of the state refer to,
+// with repetitions.
 struct References {
-    std::vector<Uuid> players;
+    std::vector<Uuid> players, mobs;
     void add(const gameplay::PlayerInventory& inventory);
     void add(const gameplay::MapData& map);
     void add(const gameplay::Presence& presence);
     void add(const gameplay::BlockEntity& block);
-    void add(const gameplay::Entity&) {} // no kind refers to a player's UUID yet
+    void add(const gameplay::Entity& entity);
     void add(const gameplay::WorldDump& state);
 };
 
@@ -34,7 +35,9 @@ class IdentityIndex {
 public:
     explicit IdentityIndex(const gameplay::WorldDump& state);
     [[nodiscard]] Uuid world_namespace() const { return namespace_; }
-    [[nodiscard]] bool entity_occupied(Uuid uuid) const { return entities_.contains(uuid); }
+    [[nodiscard]] bool entity_occupied(Uuid uuid) const {
+        return entities_.contains(uuid) || mob_owners_.contains(uuid);
+    }
     // Reserve player references from the tick boundary and commands in
     // admission order. No transient reservation carries into another tick.
     void begin(const gameplay::WorldDump& state);
@@ -52,7 +55,9 @@ private:
     Uuid namespace_;
     [[nodiscard]] bool player_reserved(Uuid uuid) const { return held_.contains(uuid) || admitted_.contains(uuid); }
     std::set<Uuid> entities_, admitted_; // admitted: players of this tick's commands
-    std::map<Uuid, std::size_t> held_;   // references from the state at the tick's start
+    // References from the state at the tick's start. A projectile retains
+    // its shooter after the mob itself disappears.
+    std::map<Uuid, std::size_t> held_, mob_owners_;
 };
 
 } // namespace circuit::entity

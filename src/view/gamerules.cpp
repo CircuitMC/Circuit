@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "../server/server_data.hpp"
 #include "command_feedback.hpp"
 #include <charconv>
 #include <expected>
@@ -75,7 +76,8 @@ void Sessions::gamerule_command(const Player& sender, std::string_view input, ne
     const auto tail = input.substr(++cursor);
     const auto name = tail.substr(0, tail.find(' '));
     const auto* rule = bundle_.schema.game_rule(name);
-    if (!rule || rule->experimental) return fail(translated("command.unknown.argument"));
+    const bool minecarts = config_.data && config_.data->experiment() == "minecart_improvements";
+    if (!rule || !gameplay::game_rule_enabled(*rule, minecarts)) return fail(translated("command.unknown.argument"));
     cursor += name.size();
     const bool flag = rule->type == contracts::GameRuleType::boolean;
     const auto text = [flag](std::int32_t value) {
@@ -95,7 +97,7 @@ void Sessions::gamerule_command(const Player& sender, std::string_view input, ne
         return fail(translated("command.unknown.argument"));
     }
     const contracts::SetGameRule set{std::string(name), *value};
-    if (!gameplay::check_game_rule(bundle_, set)) return;
+    if (!gameplay::check_game_rule(bundle_, set, minecarts)) return;
     constexpr auto level = contracts::DimensionId::overworld;
     if (name == "spawnChunkRadius" && *value > 0) {
         // Test the full footprint before admitting the rule. Zero removes

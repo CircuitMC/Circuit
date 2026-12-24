@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "item_text.hpp"
 #include "storage_order.hpp"
+#include "text_admission.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/protocol/nbt_list.hpp>
 #include <algorithm>
@@ -141,6 +142,22 @@ std::optional<Tag> normalized(const Tag& value, bool legacy, int depth = 0) {
 }
 } // namespace
 
+std::optional<Tag> pack_text(const auth::Json& source, std::int32_t protocol) {
+    std::size_t budget = 4096;
+    const auto raw = json_value(source, budget);
+    if (!raw) return {};
+    if (auto text = normalized(*raw, false)) return text;
+    // Rich components outside item-name syntax can still carry translation
+    // arguments, events and nested formatting on an advancement.
+    const auto* codec = ComponentCodec::for_protocol(protocol);
+    if (!codec || raw->type() != TagType::compound) return {};
+    return admit_text(*raw, *codec, {});
+}
+
+Tag display_text(const auth::Json& source, std::int32_t protocol) {
+    return pack_text(source, protocol).value_or(Tag::string(""));
+}
+
 // The text codec writes content before formatting. This affects /data
 // when several field names occupy the same storage-order bucket.
 Tag text_fields(const Tag& tag) {
@@ -160,8 +177,8 @@ Tag text_fields(const Tag& tag) {
 }
 
 std::optional<Bytes> text_value(const ComponentCodec& codec, std::uint16_t type, const Tag& value,
-                                const ComponentContext& context) {
-    const bool legacy = codec.protocol() == 769;
+                                const ComponentContext& context, bool structured) {
+    const bool legacy = codec.protocol() == 769 && !structured;
     const bool lore = codec.type_name(type) == "lore";
     if (lore && (value.type() != TagType::list || value.items().size() > 256)) return {};
     const auto lines = lore ? std::span{value.items()} : std::span{&value, 1};

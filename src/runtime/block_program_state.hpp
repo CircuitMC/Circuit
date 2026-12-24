@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/runtime/engine.hpp>
+#include <circuit/gameplay/context.hpp>
+#include <circuit/gameplay/avatars.hpp>
+
+namespace circuit::runtime::detail {
+
+// Both executors supply their live global state and update streams. The
+// interpreter receives only the read side plus a restricted write entry.
+struct BlockProgramState {
+    gameplay::RuleContext& ctx;
+    const BlockInterpreter& interpreter;
+    std::map<std::string, std::int32_t>& rules;
+    std::int64_t& day;
+    gameplay::Weather& weather;
+    gameplay::Rng& random;
+    std::uint8_t& difficulty;
+    std::optional<std::uint8_t>& default_mode;
+    std::optional<contracts::SetWorldSpawn>& world_spawn;
+    gameplay::Scoreboard& board;
+    gameplay::CommandStore& store;
+    gameplay::PlacementBudget& budget;
+    gameplay::StorageWriter write;
+    std::vector<ScoreUpdate>& scores;
+    std::vector<StorageUpdate>& storage;
+    std::vector<PlacementUpdate>& placements;
+    std::size_t bars{};
+    BlockEffects& effects;
+    gameplay::AvatarPoses& poses;
+    gameplay::AttackHands& hands;
+    [[nodiscard]] gameplay::command_cell::Reply run(contracts::BlockPos pos, const contracts::CommandMemory& memory,
+                                                    contracts::EntityId vehicle);
+private:
+    [[nodiscard]] BlockSource::Result apply(const contracts::Command&);
+};
+} // namespace circuit::runtime::detail

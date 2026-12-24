@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/flat.hpp>
+#include <circuit/gameplay/structure_settings.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/components.hpp>
 #include <circuit/protocol/nbt.hpp>
@@ -26,7 +27,24 @@
 // unsupported blocks by a stand-in of the same coarse shape (air, stone,
 // glass or obsidian) and drops unsupported block entities, items and
 // entities, reporting each kind. The source world is only read.
+namespace circuit::gameplay { struct GameData; }
+namespace circuit::server { struct RecipeBook; }
+
 namespace circuit::server::anvil {
+
+// Opt in to the two v15 player directories together. Both pointers are
+// borrowed for the call. Named recipes survive a temporarily absent pack.
+// Advancement completion and crafting indices require matching pack data.
+struct PlayerFiles {
+    const RecipeBook* book{};
+    const gameplay::GameData* game{};
+    std::size_t max_players{65536};
+    std::size_t max_file_bytes{16u << 20};  // per .dat or .json, also after inflation
+    std::size_t max_total_bytes{1u << 30}; // decoded player NBT, advancement and statistics JSON
+    // Only this explicit mapping may read or produce level.dat Data.Player.
+    // Its UUID cannot also have an independent playerdata file on input.
+    std::optional<contracts::PlayerKey> local_player{};
+};
 
 // Default for legacy callers. World conversion uses VersionBundle::data_version.
 inline constexpr std::int32_t supported_data_version = 4440; // Java Edition 1.21.8
@@ -73,6 +91,19 @@ struct ImportOptions {
     // Activate simple passive spawners only on explicit v15 import.
     // Other imports retain their uninterpreted block entity data.
     bool read_passive_spawners{};
+    // Opt into every supported single-target cage, including the
+    // passive set. The original flag alone still excludes mob targets.
+    bool read_mob_spawners{};
+    std::optional<PlayerFiles> players{};
+    // Optional when players already names the same game data. A sealed
+    // named inventory may be activated only under a complete table.
+    const gameplay::GameData* loot_data{};
+    // Requires v15. Preserve the generator flag and any flat override
+    // list independently from the actual structures stored in columns.
+    bool read_structure_settings{};
+    [[nodiscard]] bool active_spawners() const noexcept {
+        return read_passive_spawners || read_mob_spawners;
+    }
 };
 
 // Reported only by explicit single-experiment conversion. A report
@@ -105,6 +136,11 @@ struct ImportReport {
     std::optional<gameplay::VoidPreset> void_preset{};
     float spawn_angle{}; // degrees, independent of the spawn block
     std::vector<contracts::ChunkKey> other_forced{}; // ordered Nether and End forced chunks
+    // The original world creation option. Never schedule another chest
+    // when importing an existing world, even if it has been removed.
+    bool bonus_chest{};
+    std::size_t players{};
+    gameplay::StructureSettings structures{};
 };
 
 struct ImportResult {
@@ -141,12 +177,16 @@ struct ExportOptions {
     // palettes. Requires v15 and a matching world namespace.
     bool write_dimensions{};
     std::vector<contracts::ChunkKey> other_forced{};
+    bool bonus_chest{};
+    std::optional<PlayerFiles> players{};
+    gameplay::StructureSettings structures{};
 };
 
 struct ExportReport {
     std::size_t chunks{}, regions{}, block_entities{}, entities{}, scheduled_ticks{};
     std::vector<std::string> notes;
     std::optional<ExperimentIdentity> experiment{};
+    std::size_t players{};
 };
 
 // Writes `state` as a new world at `target`, which must not exist. Fails

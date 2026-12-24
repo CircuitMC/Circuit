@@ -127,4 +127,36 @@ CIRCUIT_TEST("ground travel charges cardinal, diagonal and vertical edges before
     const auto exposed = ground_path(course(0), local, {-5, 0, 0}, {1, 0, 0});
     require(exposed.nodes == bounded.nodes, "loading the distant column cannot uncover a longer route");
 }
+
+CIRCUIT_TEST("ground step rejects a newly blocked diagonal even when a detour exists") {
+    auto map = course(0);
+    require(ground_step(map, cow, {}, 1, 1) == BlockPos{1, 0, 1}, "open diagonal");
+    map.read = [base = map.read](BlockPos p) {
+        return p == BlockPos{1, 0, 0} ? GroundCell::barrier : base(p);
+    };
+    const auto path = ground_path(map, cow, {}, {1, 0, 1});
+    require(path.end == PathEnd::reached && path.nodes.size() == 3 && path.nodes[1] == BlockPos{0, 0, 1},
+            "a two-edge route still exists");
+    require(!ground_step(map, cow, {}, 1, 1), "the old heading would cut the new corner");
+    require(ground_step(course(1), cow, {-1, 0, 0}, 1, 0) == BlockPos{0, 1, 0} &&
+            ground_step(course(-3), cow, {-1, 0, 0}, 1, 0) == BlockPos{0, -3, 0} &&
+            !ground_step(course(-4), cow, {-1, 0, 0}, 1, 0), "height is resolved on the current surface");
+}
+
+CIRCUIT_TEST("ground step bounds a cached route before any out-of-range read") {
+    auto map = course(0);
+    map.available = [](ChunkPos c) { return c.x == 0 && c.z == 0; };
+    map.read = [base = map.read](BlockPos p) {
+        require(chunk_of(p) == ChunkPos{}, "no neighboring column read");
+        return base(p);
+    };
+    auto limited = cow;
+    limited.travel = 1;
+    require(!ground_step(map, limited, {15, 0, 15}, 1, 0) &&
+            !ground_step(map, limited, {10, 0, 10}, 1, 1) &&
+            !ground_step(map, limited, {10, 0, 10}, INT32_MIN, INT32_MAX) &&
+            !ground_step(map, limited, {10, 0, 10}, 0, 0) &&
+            !ground_step(map, limited, {INT32_MIN, 0, 0}, -1, 0), "limit any caller-provided offset");
+    require(ground_step(map, limited, {10, 0, 10}, 0, 1).has_value(), "one cardinal step remains valid");
+}
 } // namespace

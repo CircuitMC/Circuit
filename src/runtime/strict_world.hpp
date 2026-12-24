@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <bit>
 #include <circuit/entity/identity_index.hpp>
 #include "projection.hpp"
 #include "ticket_levels.hpp"
@@ -7,6 +8,7 @@
 #include "world_store.hpp"
 #include "../gameplay/item_travel.hpp"
 #include <circuit/gameplay/avatars.hpp>
+#include <circuit/gameplay/structure_program.hpp>
 #include <circuit/gameplay/weather.hpp>
 #include <circuit/gameplay/light.hpp>
 #include <circuit/runtime/strict.hpp>
@@ -54,7 +56,23 @@ struct StrictLevel {
     void update_activity(ChunkPos pos);
     std::unordered_map<EntityId, Entity*> by_id;
     std::set<EntityId> pearls; // includes suspended columns, in current ID order
+    std::set<EntityId> wardens; // includes suspended columns, filtered by find() on read
+    std::map<PlayerKey, EntityId> lines;
+    std::map<EntityId, EntityId> riders;
+    std::map<entity::Uuid, EntityId> shooters; // potential projectile owners, including suspended columns
     std::map<PlayerKey, Presence> players;
+    auto section_occupants() {
+        return [this](contracts::Vec3 at, auto accept) {
+            const auto column = contracts::chunk_of(contracts::block_of(at));
+            const auto* data = store.payload(column);
+            if (!data) return;
+            // Only an unloaded column needs its mark before the change.
+            if (!store.generation(column)) store.touch(column);
+            bool changed{};
+            for (const auto& e : data->entities) changed |= accept(*e);
+            if (changed) store.touch(column);
+        };
+    }
     std::deque<BlockEvent> events;
     std::set<BlockEvent> queued;
     std::set<std::tuple<TickList, BlockPos, BlockType, std::uint32_t>> scheduled;
@@ -99,6 +117,7 @@ class StrictWorld final : public gameplay::RuleContext {
 public:
     StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options,
                 const WorldDump* initial);
+    [[nodiscard]] WorldDump create_bonus_chest(std::int64_t creation_seed);
     [[nodiscard]] CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands, const ChangeFeed& changes);
     [[nodiscard]] bool open() const noexcept { return pending.has_value(); }
     [[nodiscard]] bool entity_occupied(entity::Uuid uuid) const { return identities && identities->entity_occupied(uuid); }
@@ -109,10 +128,25 @@ public:
 
     bool full_trace{true};
     std::map<std::pair<DimensionId, EntityId>, Entity> appearances;
+    std::map<contracts::OrderKey, gameplay::food::Protection> protections;
+    gameplay::CartPaths cart_paths;
+    void cart_path(contracts::EntityId id, std::vector<gameplay::CartStep> path) override {
+        cart_paths.insert_or_assign(std::pair{dimension(), id}, std::move(path));
+    }
+    std::vector<gameplay::Criterion> criteria;
+    std::map<contracts::OrderKey, contracts::DispensedEquipment> fitted;
+    std::map<contracts::OrderKey, contracts::ItemStack> granted;
     std::vector<contracts::TraceRecord> records;
     std::vector<ScoreUpdate> score_updates;
+    BlockEffects block_effects;
+    std::vector<ScoreRelease> score_releases;
     std::vector<BossUpdate> boss_updates;
     std::vector<StorageUpdate> storage_updates;
+    gameplay::StorageWriter store_number{};
+    BlockInterpreter block_interpreter{};
+    const gameplay::StructurePrograms structure_programs;
+    gameplay::PlacementBudget placement_budget{};
+    std::vector<PlacementUpdate> placement_updates;
     // The world and level headers at both ends of the last tick, or at its
     // start while one is open. They leave out what the columns, inventories
     // and maps hold; dump() adds it.
@@ -122,6 +156,85 @@ public:
     [[nodiscard]] WorldDump dump() const;
     [[nodiscard]] const MapData* saved_map(std::int32_t id) const { return maps.find(id); }
     [[nodiscard]] std::optional<PlayerInventory> saved_player(PlayerKey key) const;
+    std::string_view biome_at(DimensionId id, BlockPos pos) const;
+    [[nodiscard]] bool has_spawn_costs() const noexcept override {
+        const auto* terrain = spatial ? spatial->select(dimension()) : nullptr;
+        return terrain && terrain->has_spawn_costs();
+    }
+    [[nodiscard]] const gameplay::BiomePopulation* biome_population(std::string_view biome) const noexcept override {
+        const auto* terrain = spatial ? spatial->select(dimension()) : nullptr;
+        return terrain ? terrain->population(biome) : nullptr;
+    }
+    [[nodiscard]] const gameplay::BiomePopulation::Pool* structure_population(
+        BlockPos pos, gameplay::BiomePopulation::Category category) override {
+        const auto& source = structure_programs[static_cast<std::size_t>(dimension())];
+        const auto cell = contracts::chunk_of(pos);
+        if (!source || !active().store.generation(cell)) return nullptr;
+        const auto* saved = active().store.record(cell);
+        if (!saved) return nullptr;
+        return source->saved_population(saved->structures, pos, category,
+            [&](contracts::ChunkPos origin) -> const gameplay::ColumnStructures* {
+                const auto& store = active().store;
+                if (const auto* target = store.record(origin)) return &target->structures;
+                const auto& pending = store.pending_structures();
+                const auto it = pending.find(origin);
+                return it == pending.end() ? nullptr : &it->second.structures();
+            }, source->population_needs_floor() && category == gameplay::BiomePopulation::Category::monster &&
+               pos.y > INT32_MIN ? block({pos.x,pos.y-1,pos.z}) : gameplay::BlockState{});
+    }
+    std::optional<BlockPos> dolphin_site(BlockPos pos) const override {
+        const auto& source = structure_programs[static_cast<std::size_t>(dimension())];
+        if (!source) return {};
+        return source->dolphin_site(pos,
+            [&](contracts::ChunkPos origin) -> const gameplay::ColumnStructures* {
+                const auto& store = active().store;
+                if (const auto* target = store.record(origin)) return &target->structures;
+                const auto& pending = store.pending_structures();
+                const auto it = pending.find(origin);
+                return it == pending.end() ? nullptr : &it->second.structures();
+            });
+    }
+    std::optional<gameplay::MapTarget> map_target(BlockPos pos, std::span<const std::string> names, bool unused) const override {
+        const auto& source = structure_programs[static_cast<std::size_t>(dimension())];
+        if (!source) return {};
+        return source->map_target(pos, names, unused,
+            [&](contracts::ChunkPos origin) -> const gameplay::ColumnStructures* {
+                const auto& store = active().store;
+                if (const auto* target = store.record(origin)) return &target->structures;
+                const auto& pending = store.pending_structures();
+                const auto it = pending.find(origin);
+                return it == pending.end() ? nullptr : &it->second.structures();
+            });
+    }
+    bool claim_map_target(const gameplay::MapTarget& target) override {
+        const auto& source = structure_programs[static_cast<std::size_t>(dimension())];
+        return source && active().store.claim_map_target(bundle(), *source, target);
+    }
+    std::optional<BlockPos> eye_site(BlockPos pos) const override {
+        const auto& source = structure_programs[static_cast<std::size_t>(dimension())];
+        if (!source) return {};
+        return source->eye_site(pos,
+            [&](contracts::ChunkPos origin) -> const gameplay::ColumnStructures* {
+                const auto& store = active().store;
+                if (const auto* target = store.record(origin)) return &target->structures;
+                const auto& pending = store.pending_structures();
+                const auto it = pending.find(origin);
+                return it == pending.end() ? nullptr : &it->second.structures();
+            });
+    }
+    [[nodiscard]] bool black_cat_site(BlockPos pos) const noexcept override {
+        const auto& source = structure_programs[static_cast<std::size_t>(dimension())];
+        const auto cell = contracts::chunk_of(pos);
+        if (!source || !active().store.generation(cell)) return false;
+        const auto* saved = active().store.record(cell);
+        return saved && source->black_cat_site(saved->structures, pos);
+    }
+    [[nodiscard]] const gameplay::BiomeWeather* overworld_weather(std::string_view biome) const noexcept override {
+        return spatial ? spatial->weather(biome) : nullptr;
+    }
+    std::int32_t overworld_sea_level() const noexcept override {
+        return spatial ? spatial->sea_level() : bundle().world.min_y + 1;
+    }
 
 private:
     StrictLevel& active() const { return level(dimension()); }
@@ -136,12 +249,17 @@ private:
         gameplay::AvatarPoses poses;
         gameplay::AttackHands hands;
         std::uint64_t next_root{};
-        std::set<PlayerKey> pearl_returns;
+        // Each with the level of its login. A later command of the same
+        // batch can take the player elsewhere, but not the saved vehicle.
+        std::map<PlayerKey, DimensionId> pearl_returns;
+        // The hook can outlive the socket until the level resumes.
+        std::set<entity::Uuid> cut_lines;
     };
     void begin_tick(const ChangeFeed& changes);
     void commands(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes);
     void scheduled(TickList list);
     void update_levels(std::span<const gameplay::Ticket> before, bool arriving = false);
+    void set_column_levels(ChunkPos, gameplay::ChunkLevels, bool temporary, gameplay::StructureBirth* = nullptr);
     void return_entities();
     void suspend_pearls(PlayerKey);
     void detach_entity(EntityId, bool release_uuid);
@@ -163,24 +281,47 @@ private:
     BlockState load_block(BlockPos pos) override;
     void write_block(BlockPos pos, BlockState state) override;
     std::int32_t game_rule(std::string_view name) override;
+    const gameplay::score_events::Roster* score_players() const noexcept override { return &inventories.read(); }
+    void report_score(gameplay::ScoreNotice change) override {
+        const auto preceding = score_updates.size() + boss_updates.size() +
+                               storage_updates.size() + placement_updates.size();
+        score_releases.emplace_back(preceding, entity::Uuid{}, std::move(change));
+    }
+    gameplay::Scoreboard* active_scores() noexcept override {
+        return bundle().rules->id == contracts::portal_rules ? &scoreboard : nullptr;
+    }
     std::uint8_t light(BlockPos pos) override;
     std::uint8_t sky_light(BlockPos pos) override;
     std::uint8_t block_light(BlockPos pos) override;
+    [[nodiscard]] std::int64_t inhabited_time(ChunkPos pos) const override {
+        const auto* saved = active().store.record(pos);
+        return saved ? saved->inhabited_time : 0;
+    }
+    [[nodiscard]] bool spawn_light_ready(ChunkPos pos) const override;
     bool player_near(ChunkPos chunk) override;
     std::optional<Presence> nearest_player(contracts::Vec3 pos, double range) override;
     std::optional<Presence> presence_of(PlayerKey player) override;
     bool final_ids() const noexcept override { return true; }
     bool hold_pearl(ChunkPos pos) override;
+    bool hold_gateway(ChunkPos pos) override;
     bool section_ticks_randomly(ChunkPos chunk, std::int32_t section) override;
     std::uint8_t difficulty() override { return header.difficulty; }
-    Sky sky() override { return {header.day_time, darken}; }
+    bool command_blocks() const override { return header.command_blocks; }
+    bool force_game_mode() const override { return header.forced_modes; }
+    contracts::ChunkPos world_spawn_column() const override { return contracts::chunk_of(shared_spawn()); }
+    gameplay::command_cell::Reply run_command_block(BlockPos, const contracts::CommandMemory&, EntityId) override;
+    Sky sky() override { return {header.day_time, darken, header.weather.rain_visible(), header.weather.thunder_visible()}; }
     std::optional<contracts::Generation> chunk_generation(ChunkPos chunk) override;
+    bool runs_entities(ChunkPos chunk) override { return active().runs(chunk, header.time, true); }
+    gameplay::RaidState* raid_state() override { return &header.raids; }
+    bool placement_columns(std::span<const ChunkPos>, PlacementPass, gameplay::StructureWindow&) override;
     [[nodiscard]] std::uint32_t tick_target(TickList list, BlockPos pos, BlockType& type);
     bool has_tick(TickList list, BlockPos pos, BlockType block) override;
     void add_tick(TickList list, BlockPos pos, BlockType block, Tick due, std::int8_t priority, std::uint32_t) override;
     bool has_block_event(const BlockEvent& e) override { return active().queued.contains(e); }
     std::size_t torch_turn_offs(BlockPos pos, Tick since, bool add) override;
     void add_block_event(const BlockEvent& event, std::uint32_t) override;
+    std::vector<BlockPos> vibration_listeners(BlockPos source) override;
     const BlockEntity* peek_block_entity(BlockPos pos) override { return active().find(pos); }
     BlockEntity* block_entity(BlockPos pos) override;
     bool available_block_entity_order() const noexcept override { return active().next_block_entity != UINT64_MAX; }
@@ -188,27 +329,73 @@ private:
     void remove_block_entity(BlockPos pos) override;
     std::vector<EntityId> entities_in_cell(BlockPos cell) override;
     std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) override;
+    std::vector<EntityId> warden_listeners(BlockPos low, BlockPos high) override;
     const Entity* peek_entity(EntityId id) override { return active().find(id); }
+    EntityId vehicle_of(EntityId passenger) override {
+        const auto& rides = active().riders;
+        const auto it = rides.find(passenger);
+        return it == rides.end() ? EntityId{} : it->second;
+    }
+    void bind_vehicle(EntityId passenger, EntityId vehicle) override {
+        auto& rides = active().riders;
+        if (!vehicle.value) rides.erase(passenger);
+        else if (!rides.emplace(passenger, vehicle).second) throw std::logic_error("duplicate vehicle passenger");
+    }
+    EntityId fishing_line(PlayerKey owner) override {
+        const auto& lines = active().lines;
+        const auto it = lines.find(owner);
+        return it == lines.end() ? EntityId{} : it->second;
+    }
+    EntityId shooter_id(circuit::entity::Uuid owner) override {
+        const auto& index = active().shooters;
+        const auto it = index.find(owner);
+        return it == index.end() ? EntityId{} : it->second;
+    }
     Entity* entity(EntityId id) override;
     bool can_spawn_linked(unsigned count) const override {
         return identities && identities->can_birth({header.next_entity_id}, count);
     }
     EntityId spawn_entity(const Entity& prototype) override;
+    bool can_transfer(unsigned count) const override {
+        return identities && count <= UINT64_MAX - header.next_entity_id;
+    }
+    void park_entity(EntityId id) override { detach_entity(id, false); }
+    EntityId resume_entity(const Entity& e) override { return enter_entity(e, true); }
+    EntityId enter_entity(const Entity& prototype, bool returning);
     void relocate_entity(EntityId id, contracts::Vec3 position) override;
     void remove_entity(EntityId id) override;
     const PlayerInventory* peek_player(PlayerKey player) override;
     PlayerInventory& player(PlayerKey player) override;
     const MapData* peek_map(std::int32_t id) override;
     MapData* map(std::int32_t id) override;
+    void track_frame(std::int32_t id, gameplay::MapFrame frame, bool remove) override;
     std::vector<std::int32_t> map_ids() override;
     std::int32_t add_map(MapData data) override;
     std::int32_t last_map_id() override { return header.last_map_id; }
     std::vector<Presence> presences() override;
+    std::uint64_t end_seed() const noexcept override { return seed; }
+    gameplay::EndFight* end_fight(bool initialize = false) override {
+        if (dimension() != contracts::DimensionId::the_end || bundle().rules->id != contracts::portal_rules)
+            return nullptr;
+        if (!header.end_fight && initialize)
+            header.end_fight = gameplay::EndFight::initial(std::bit_cast<std::int64_t>(seed));
+        return header.end_fight ? &*header.end_fight : nullptr;
+    }
     std::int32_t player_pose(PlayerKey) const override;
     std::optional<std::uint8_t> raised_shield(PlayerKey) const override;
+    void disable_guard(PlayerKey) override;
     bool land_pearl(PlayerKey, contracts::Vec3, EntityId) override;
     void remove_dead_player(PlayerKey) override;
+    void relocate_player(PlayerKey, contracts::Vec3) override;
+    bool transport_player(const contracts::PlayerTransport&, DimensionId) override;
+    void spectator_status(PlayerKey, bool) override;
     std::optional<std::int32_t> column_top(std::int32_t x, std::int32_t z) override;
+    std::vector<BlockPos> lightning_rods(ChunkPos low, ChunkPos high) const override;
+    std::vector<BlockPos> village_sites(ChunkPos low, ChunkPos high) const override;
+    void attach_protection(gameplay::food::Protection) override;
+    void observe_criterion(gameplay::Criterion fact) override { criteria.push_back(std::move(fact)); }
+    void attach_equipment(contracts::DispensedEquipment) override;
+    void attach_loot(contracts::ItemStack) override;
     std::uint32_t record(contracts::TraceKind kind, BlockPos pos, std::uint64_t a, std::uint64_t b, std::uint64_t c) override;
     std::optional<gameplay::RandomSequence>
     preview_random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) const override {
@@ -226,6 +413,8 @@ private:
     const bool void_start_platform;
     const BlockPos overworld_spawn;
     const float overworld_spawn_angle;
+    BlockPos shared_spawn() const noexcept { return header.world_spawn ? header.world_spawn->position : overworld_spawn; }
+    float shared_yaw() const noexcept { return header.world_spawn ? header.world_spawn->angle : overworld_spawn_angle; }
     const bool native_plains_habitat;
     const std::string flat_biome;
     const std::int64_t biome_seed;

@@ -20,9 +20,9 @@
 //   frosted neighbor (down, up, north, south, west, east), drawing a delay
 //   of 20 + nextInt(21) for each that did not melt; otherwise it draws that
 //   delay for itself.
-// Snow layers' support is a block's need (support.cpp). Not modeled: melting
-// and freezing by light and weather in random ticks, snow layers stacked by
-// players.
+// Snow layers use the support and placement rules. Random-tick melting
+// and weather accumulation live in weathering.cpp and precipitation.cpp.
+// Enchanted boots create frosted ice through the normal placement path.
 namespace circuit::gameplay::detail {
 namespace {
 std::string_view name_of(BlockState s) {

@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "explorer_chart.hpp"
+#include "loot_grant.hpp"
+#include "internal.hpp"
+#include "item_wear.hpp"
+#include <circuit/gameplay/bonus_chest.hpp>
+#include <circuit/gameplay/living.hpp>
+#include <circuit/gameplay/reward_loot.hpp>
+#include <algorithm>
+#include <limits>
+#include <map>
+#include <stdexcept>
+
+namespace circuit::gameplay::detail {
+namespace {
+using contracts::ErrorCode;
+using contracts::LootGrant;
+using contracts::PlayerKey;
+using Mode = LootGrant::Mode;
+using contracts::TraceKind;
+
+struct Batch {
+    struct Stream {
+        SequenceIdHash hash;
+        RandomSequence next;
+    };
+    std::map<std::string, Stream> streams;
+    LevelRandom level;
+    std::vector<ItemStack> stacks;
+    unsigned overflow{};
+    LootCharts charts;
+
+    bool collect(RuleContext& ctx, const LootGrant& c, const PlayerAvatar* source, BlockPos pos) {
+        level = ctx.preview_level_random();
+        if (c.tables.empty()) return true;
+        const auto* data = ctx.data();
+        if (!data) return false;
+        const auto sky = ctx.sky();
+        const auto strength = [&](std::string_view name) {
+            const auto amp = living::amplifier(source->living, *effects::id(name));
+            return amp ? 1 + *amp : 0;
+        };
+        RewardContext environment;
+        if (source) environment.subject.type = "minecraft:player";
+        if (c.mode == Mode::reward) environment.luck = static_cast<float>(strength("luck") - strength("unluck"));
+        environment.day_time = sky.day_time;
+        environment.raining = sky.raining;
+        environment.thundering = sky.thundering;
+        environment.biome = ctx.biome_at(pos);
+        environment.dimension = ctx.dimension();
+        charts.bind(environment, ctx, pos);
+        std::size_t bytes = 0;
+        for (const auto& id : c.tables) {
+            const auto it = data->reward_tables.find(id);
+            if (it == data->reward_tables.end() || !it->second) return false;
+            const auto& table = *it->second;
+            const auto& key = table.sequence();
+            RewardRandom rng{level};
+            if (!key.empty()) {
+                auto cursor = streams.find(key);
+                if (cursor == streams.end()) {
+                    const auto state = ctx.preview_random_sequence(key, table.sequence_hash());
+                    if (!state) return false;
+                    cursor = streams.emplace(key, Stream{table.sequence_hash(), *state}).first;
+                }
+                rng.named = cursor->second.next;
+            }
+            auto result = table.roll(*data, rng, environment);
+            if (!result || stacks.size() + result->size() > 4096) return false;
+            if (key.empty()) level = rng.level;
+            else streams.at(key).next = *rng.named;
+            for (auto& stack : *result) {
+                bytes += stack.components.value_bytes();
+                if (bytes > 2u << 20 || !item_wear::fits(stack, ctx.bundle().protocol)) return false;
+                stacks.push_back(std::move(stack));
+            }
+        }
+        return true;
+    }
+
+    void commit_sequences(RuleContext& ctx) const {
+        if (level.draws() != ctx.preview_level_random().draws()) {
+            ctx.random_draws([&](LevelRandom& state) { state = level; return true; });
+        }
+        for (const auto& [key, stream] : streams) ctx.random_sequence(key, stream.hash) = stream.next;
+    }
+};
+
+struct Counts {
+    std::uint64_t stacks{}, items{};
+    ItemStack first{};
+    void accept(const ItemStack& stack, int amount) {
+        if (amount <= 0) return;
+        if (!stacks) {
+            first = stack;
+            first.count = static_cast<std::uint8_t>(amount);
+        }
+        ++stacks;
+        items += static_cast<unsigned>(amount);
+    }
+};
+
+void drop(RuleContext& ctx, Vec3 at, ItemStack item, std::optional<PlayerKey> owner) {
+    Entity entity;
+    entity.position = at;
+    entity.last_tick = ctx.now();
+    entity.item().stack = std::move(item);
+    entity.item().pickup_delay = owner ? 0 : 10;
+    if (owner && !entity.set_item_owner(owner)) throw std::logic_error("invalid reward recipient");
+    entity.velocity = ctx.random_draws([](LevelRandom& random) {
+        return Vec3{random.next_double() * 0.2 - 0.1, 0.2, random.next_double() * 0.2 - 0.1};
+    });
+    const auto id = ctx.spawn_entity(entity);
+    record_spawn(ctx, id, entity);
+}
+
+void distribute(RuleContext* ctx, const Batch& batch, BlockPos at, std::vector<ItemStack>& slots, Counts& counts) {
+    for (const auto& stack : batch.stacks) {
+        bool matched{};
+        auto rest = stack;
+        for (std::size_t i = 0; i < slots.size() && !rest.empty(); ++i) {
+            auto& slot = slots[i];
+            if (!slot.empty() && !slot.same_kind(rest)) continue;
+            matched = true;
+            const auto before = slot;
+            const auto n = std::min<int>(items::max_stack(rest) - slot.count, rest.count);
+            if (n <= 0) continue;
+            if (slot.empty()) slot = rest;
+            slot.count = static_cast<std::uint8_t>(before.count + n);
+            rest.count -= static_cast<std::uint8_t>(n);
+            if (ctx) ctx->record(TraceKind::inventory_changed, at, i, contracts::pack_stack(before), contracts::pack_stack(slot));
+        }
+        // Even a full matching slot counts the original stack. An
+        // incompatible full container succeeds with no accepted stacks.
+        if (matched) counts.accept(stack, stack.count);
+    }
+}
+
+void deliver(RuleContext& ctx, const Batch& batch, PlayerKey recipient, bool reward, Counts& counts) {
+    auto& inventory = ctx.player(recipient);
+    const auto& a = *inventory.avatar;
+    const auto selected = static_cast<std::uint8_t>(contracts::hotbar_first + a.held);
+    for (const auto& stack : batch.stacks) {
+        const auto rest = add_to_player(ctx, inventory, stack, selected);
+        if (reward && !rest.empty()) drop(ctx, a.position, rest, recipient);
+        // A player keeps a partial insertion, but only a complete
+        // stack contributes to the command result.
+        if (reward || rest.empty()) counts.accept(stack, stack.count);
+    }
+}
+} // namespace
+
+contracts::Result<LootPlan> prepare_loot(RuleContext& ctx, const LootGrant& c, std::optional<BlockPos> origin,
+                                          std::size_t budget) {
+    if (ctx.bundle().rules->id != contracts::portal_rules || !c.valid(origin.has_value()))
+        return std::unexpected(ErrorCode::invalid_argument);
+    const auto* player = c.source == PlayerKey{} ? nullptr : ctx.peek_player(c.source);
+    if (c.source != PlayerKey{} && (!player || !player->avatar || player->avatar->held > 8 ||
+        (!origin && player->avatar->dimension != ctx.dimension()) ||
+        (c.mode != Mode::reward && !origin && !ctx.presence_of(c.source))))
+        return std::unexpected(ErrorCode::not_usable);
+    const auto* source = player ? &*player->avatar : nullptr;
+    const auto from = origin ? *origin : contracts::block_of(source->position);
+    auto target = from;
+    if (c.mode == Mode::spawn || c.mode == Mode::insert) target = contracts::block_of(c.destination);
+    if (!in_world(ctx.world(), target)) return std::unexpected(ErrorCode::out_of_bounds);
+    if (!ctx.chunk_generation(contracts::chunk_of(target))) return std::unexpected(ErrorCode::unloaded_chunk);
+    if (c.mode == Mode::give) {
+        for (const auto key : c.recipients) {
+            const auto* inv = ctx.peek_player(key);
+            if (!inv || !inv->avatar || inv->avatar->held > 8 || inv->avatar->dimension != ctx.dimension() ||
+                !ctx.presence_of(key)) return std::unexpected(ErrorCode::not_usable);
+        }
+    } else if (c.mode == Mode::insert) {
+        const auto* box = ctx.peek_block_entity(target);
+        if (!box || (box->kind != BlockType::chest && box->kind != BlockType::barrel) || !ctx.block(target).is(box->kind) ||
+            box->slots.size() != 27) return std::unexpected(ErrorCode::not_a_container);
+        if (box->loot && (!box->valid_loot() || !can_open_loot(ctx.data(), box->loot)))
+            return std::unexpected(ErrorCode::unsupported);
+    }
+
+    Batch batch;
+    if (!batch.collect(ctx, c, source, from)) return std::unexpected(ErrorCode::unsupported);
+    const auto work = std::max<std::size_t>(batch.stacks.size(), 1) * std::max<std::size_t>(c.recipients.size(), 1);
+    if (work > budget) return std::unexpected(ErrorCode::capacity_exceeded);
+    // Preview distribution against the same private roll. Callbacks must
+    // be valid before either a named sequence or a live slot advances.
+    Counts preview;
+    if (c.mode == Mode::reward) {
+        auto copy = *player;
+        const auto selected = static_cast<std::uint8_t>(contracts::hotbar_first + source->held);
+        for (const auto& stack : batch.stacks)
+            if (!add_unrecorded(copy, stack, selected).empty()) ++batch.overflow;
+    } else if (c.mode == Mode::spawn) {
+        batch.overflow = static_cast<unsigned>(batch.stacks.size());
+        preview.stacks = batch.overflow;
+        if (preview.stacks == 1) preview.first = batch.stacks.front();
+    } else if (origin && c.mode == Mode::give) {
+        for (const auto key : c.recipients) {
+            auto copy = *ctx.peek_player(key);
+            const auto selected = static_cast<std::uint8_t>(contracts::hotbar_first + copy.avatar->held);
+            for (const auto& stack : batch.stacks) {
+                const auto rest = add_unrecorded(copy, stack, selected);
+                if (rest.empty()) preview.accept(stack, stack.count);
+            }
+        }
+    } else if (origin && c.mode == Mode::insert) {
+        const auto* box = ctx.peek_block_entity(target);
+        LootCharts charts;
+        RewardContext env;
+        if (box->loot) charts.bind(env, ctx, target, batch.charts.count());
+        auto slots = box->loot ? bonus_contents(ctx.data(), box->loot, box->slots.size(), &env) : box->slots;
+        distribute(nullptr, batch, target, slots, preview);
+    }
+    if (batch.overflow && (!ctx.final_ids() || !ctx.can_spawn_linked(batch.overflow)))
+        return std::unexpected(ErrorCode::not_usable);
+    const auto accepted = static_cast<std::uint32_t>(preview.stacks);
+    return LootPlan{work, accepted, accepted == 1 ? preview.first : ItemStack{},
+        [&ctx, c, target, batch = std::move(batch), origin, accepted] {
+        batch.charts.publish(ctx);
+        batch.commit_sequences(ctx);
+        Counts counts;
+        switch (c.mode) {
+        case Mode::reward: deliver(ctx, batch, c.source, true, counts); break;
+        case Mode::give:
+            for (const auto key : c.recipients) deliver(ctx, batch, key, false, counts);
+            break;
+        case Mode::spawn:
+            for (const auto& stack : batch.stacks) {
+                drop(ctx, c.destination, stack, {});
+                counts.accept(stack, stack.count);
+            }
+            break;
+        case Mode::insert:
+            open_bonus(ctx, target);
+            distribute(&ctx, batch, target, ctx.block_entity(target)->slots, counts);
+            if (counts.stacks) container_changed(ctx, target);
+            break;
+        }
+        if (origin && counts.stacks != accepted) throw std::logic_error("loot distribution changed after preview");
+        ctx.record(TraceKind::loot_granted, target, counts.stacks, batch.stacks.size(), counts.items);
+        if (counts.stacks == 1) ctx.attach_loot(std::move(counts.first));
+    }};
+}
+
+contracts::Result<std::function<void()>> plan_loot_grant(RuleContext& ctx, const LootGrant& c) {
+    auto plan = prepare_loot(ctx, c, {}, std::numeric_limits<std::size_t>::max());
+    if (!plan) return std::unexpected(plan.error());
+    return std::move(plan->apply);
+}
+} // namespace circuit::gameplay::detail

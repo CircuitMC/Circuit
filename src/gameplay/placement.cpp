@@ -1,11 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "sensor.hpp"
+#include "catalyst.hpp"
+#include "campfire_use.hpp"
+#include "sign_use.hpp"
+#include "pottery.hpp"
+#include "bell.hpp"
 // Blocks that items place, as the server's placement used them since M4,
 // oriented by the player and the clicked face.
 #include "internal.hpp"
+#include <circuit/gameplay/copper_bulb.hpp>
+#include "tripwire.hpp"
+#include "cake.hpp"
 #include <circuit/gameplay/player.hpp>
 #include <algorithm>
 #include <bit>
+#include <charconv>
 #include <cmath>
+#include <circuit/gameplay/game_data.hpp>
 #include <string>
 #include <vector>
 
@@ -130,6 +141,7 @@ void play_sound(RuleContext& ctx, BlockPos pos, contracts::SoundEvent sound, flo
 
 void record_slot(RuleContext& ctx, const PlayerInventory& inventory, std::uint8_t slot) {
     const auto stack = slot == contracts::player_slots ? inventory.cursor
+                     : slot >= contracts::extra_equipment_first ? inventory.extra_equipment[slot - contracts::extra_equipment_first]
                      : slot >= contracts::beacon_first ? inventory.beacon[slot - contracts::beacon_first]
                      : slot >= contracts::cartography_first ? inventory.cartography[slot - contracts::cartography_first]
                      : slot >= contracts::ender_first ? inventory.ender[slot - contracts::ender_first]
@@ -217,7 +229,7 @@ namespace circuit::gameplay::player {
 contracts::ItemStack insert(PlayerInventory& inv, contracts::ItemStack stack, std::uint8_t selected) {
     if (selected < contracts::hotbar_first || selected >= contracts::offhand_slot ||
         stack.empty() || !items::valid(stack.item) || stack.count > items::max_stack(stack) ||
-        stack.damage > items::max_damage(stack) || (stack.damage && stack.count != 1))
+        !items::valid_damage(stack) || (stack.damage && stack.count != 1))
         return stack;
     return detail::add_unrecorded(inv, stack, selected);
 }
@@ -262,6 +274,8 @@ Building building_kind(std::uint32_t block) {
         return std::ranges::all_of(keys, [&](const std::string& k) { return std::ranges::find(allowed, k) != allowed.end(); });
     };
     const auto has = [&](std::string_view k) { return std::ranges::find(keys, k) != keys.end(); };
+    if (name == "turtle_egg" || name == "sniffer_egg") return Building::plain;
+    if (name == "dried_ghast") return Building::toward_player;
     if (name.ends_with("_stairs") && has("shape")) return Building::stairs;
     // Blocks that face the player, look back at them, or face the clicked face,
     // and blocks placed as they are (those with block entities keep an empty
@@ -367,9 +381,22 @@ std::optional<std::uint32_t> building_block(RuleContext& ctx, std::uint16_t item
     if (!info) return std::nullopt;
     // Bamboo is planted as a bamboo shoot, glow berries as cave vines
     // (tests/fixtures/placement).
-    const auto name = info->name == "minecraft:bamboo" ? "bamboo_sapling" : info->name == "minecraft:glow_berries" ? "cave_vines" : info->name;
+    const auto name = item == items::string ? "tripwire" : info->name == "minecraft:bamboo" ? "bamboo_sapling"
+                    : info->name == "minecraft:glow_berries" ? "cave_vines" : info->name;
     const auto block = registry::find_block(ctx.bundle().schema.content_release, name);
     if (!block || !BlockState::decode(BlockState::registered(registry::block(*block).default_state).raw())) return std::nullopt;
+    if (bulb::present(BlockState::registered(registry::block(*block).default_state)) ||
+        cake::placeable(*block) || item == items::flower_pot || item == items::decorated_pot ||
+        item == items::string || item == items::tripwire_hook || item == items::bell ||
+        item == items::sponge || item == items::wet_sponge ||
+        item == items::creaking_heart || item == items::resin_clump ||
+        item == items::conduit || item == items::sculk_vein || item == items::sculk_catalyst ||
+        item == items::sculk_sensor || item == items::calibrated_sculk_sensor || item == items::sculk_shrieker ||
+        item == items::campfire || item == items::soul_campfire) {
+        if (ctx.bundle().rules->id != contracts::portal_rules) return std::nullopt;
+        return block;
+    }
+    if (ctx.bundle().rules->id == contracts::portal_rules && name.ends_with("_hanging_sign")) return block;
     if (building_kind(*block) == Building::none) return std::nullopt;
     return block;
 }
@@ -415,10 +442,39 @@ bool doubles_slab(std::uint32_t block, BlockState s, const contracts::PlayerUse&
 std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block, const contracts::PlayerUse& c, BlockPos target) {
     const auto here = ctx.block(target);
     auto s = BlockState::registered(registry::block(block).default_state);
+    if (nests::stack(here) && registry::game_name(block) == "turtle_egg") return nests::add(here);
+    if (hooks::strand(s) || hooks::hook(s)) return hooks::place(ctx, target, s, c.face);
+    if (ctx.bundle().rules->id == contracts::portal_rules && hanging_sign(s)) return signs::mount(ctx, target, s, c);
+    if (bell::present(s)) return bell::mount(ctx, target, c);
+    if (cake::placeable(block)) {
+        if (!cake::supported(ctx, target, s)) return std::nullopt;
+        return cake::placed(s, here);
+    }
     // Snow placed into snow is a layer more.
     if (registry::game_name(block) == "snow" && snow_replaced(block, here, c.face, false))
         return with(here, {{"layers", std::to_string(std::stoi(value_of(here, "layers")) + 1)}});
     const std::string water = here == blocks::water_source() ? "true" : "false";
+    if (is_dried_ghast(s)) {
+        if (ctx.bundle().protocol != 772 || ctx.bundle().rules->id != contracts::portal_rules) return std::nullopt;
+        return with(s, {{"facing", std::string(name_of(contracts::opposite(c.horizontal)))}, {"waterlogged", water}});
+    }
+    if (conduit::block(s))
+        return with(s, {{"waterlogged", conduit::starts_wet(here) ? "true" : "false"}});
+    if (catalyst::block(s) || bulb::present(s)) return s;
+    if (heart_block(s))
+        return with(s,{{"axis",std::string(axis_of(c.face))},{"natural","false"}});
+    if (registry::game_name(block) == "resin_clump") return catalysts::mount(ctx,target,s,c);
+    if (catalysts::vein(s)) return catalysts::mount(ctx, target, s, c);
+    if (vibration::shrieker(s)) return with(s, {{"waterlogged", water}});
+    if (vibration::sensor(s))
+        return with(s, {{"waterlogged", water}, {"facing", std::string(name_of(c.horizontal))}});
+    if (is_campfire(s)) {
+        const auto below = ctx.block(target.relative(Direction::down));
+        return with(s, {{"facing", std::string(name_of(c.horizontal))}, {"waterlogged", water},
+                        {"lit", here == blocks::water_source() ? "false" : "true"},
+                        {"signal_fire", camp::hay(below) ? "true" : "false"}});
+    }
+    if (is_decorated_pot(s)) return with(s, {{"facing", std::string(name_of(c.horizontal))}, {"waterlogged", water}});
     const auto stays = [&](BlockState placed) -> std::optional<BlockState> {
         if (supported_at(ctx, target, placed)) return placed;
         return std::nullopt;
@@ -530,4 +586,77 @@ std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block,
     }
 }
 
+namespace {
+// A numeric block property accepts a signed decimal spelling, including
+// leading zeroes. Enum and boolean values use their exact registry spelling.
+std::string placement_value(std::string_view current, std::string_view requested) {
+    if (!current.empty() && current.front() >= '0' && current.front() <= '9' && !requested.empty()) {
+        auto digits = requested;
+        if (digits.front() == '+') digits.remove_prefix(1);
+        if (!digits.empty() && (digits.front() != '-' || requested.front() == '-')) {
+            int number{};
+            const auto [last, ec] = std::from_chars(digits.data(), digits.data() + digits.size(), number);
+            if (ec == std::errc{} && last == digits.data() + digits.size()) return std::to_string(number);
+        }
+    }
+    return std::string(requested);
+}
+} // namespace
+
+std::optional<BlockState> item_placement(RuleContext& ctx, BlockState initial, const contracts::ComponentPatch& patch,
+                                         bool empty_entity, contracts::apiary::Record* hive) {
+    // Older recordings never applied the patch. A generic block entity
+    // cannot preserve extra components on a subsequent break.
+    if (patch.empty()) return initial;
+    if (ctx.bundle().rules->id != contracts::portal_rules) return empty_entity ? std::nullopt : std::optional(initial);
+    if (patch.protocol() != ctx.bundle().protocol) return {};
+    const auto state_type = patch.protocol() == 769 ? 63 : 67;
+    const auto bees_type = state_type + 1;
+    bool has_state = false;
+    for (const auto& field : patch.added()) {
+        if (field.type == state_type) has_state = true;
+        else if (field.type == bees_type) {
+            if (field.value.size() == 1 && field.value.front() == std::byte{}) continue;
+            const auto* data = ctx.data();
+            if (!hive || !hive_block(initial) || !data || !data->hive_occupants) return {};
+            auto loaded = data->hive_occupants(patch);
+            if (!loaded) return {};
+            *hive = std::move(*loaded);
+        } else if (empty_entity) return {};
+    }
+    if (empty_entity)
+        for (const auto type : patch.removed())
+            if (type != state_type && type != bees_type) return {};
+    if (!has_state) return initial;
+    const auto* data = ctx.data();
+    if (!data || !data->block_state_of) return {};
+    const auto overrides = data->block_state_of(patch);
+    if (!overrides) return {};
+    if (overrides->empty()) return initial;
+    const auto original = physics::registry_state_of(initial);
+    if (!original) return {};
+    const auto block = registry::block_of(*original);
+    if (!block) return {};
+    auto properties = registry::properties(*original);
+    auto result = *original;
+    for (const auto& [name, value] : *overrides) {
+        const auto property = std::ranges::find(properties, name, &registry::Property::first);
+        if (property == properties.end()) continue;
+        auto candidate = placement_value(property->second, value);
+        if (candidate == property->second) continue;
+        candidate.swap(property->second);
+        if (const auto state = registry::state_of(*block, properties)) result = *state;
+        else candidate.swap(property->second);
+    }
+    if (result == *original) return initial;
+    if (initial.is(BlockType::other)) {
+        const auto registered = BlockState::registered(result);
+        return BlockState::decode(registered.raw()) ? std::optional(registered) : std::nullopt;
+    }
+    // A dedicated rule must keep its own block type. A state the compact
+    // model cannot express must not silently fall back to decoration.
+    const auto modeled = physics::modeled_state_of(result);
+    if (!modeled || modeled->type() != initial.type()) return {};
+    return modeled;
+}
 } // namespace circuit::gameplay::detail

@@ -6,12 +6,14 @@
 #include <span>
 #include <string_view>
 
+namespace circuit::server { class Wire; }
+
 namespace circuit::view {
 
 std::optional<contracts::AnimalSpecies> summon_species(std::string_view name);
 std::optional<contracts::SpawnAnimal> animal_summon(const contracts::VersionBundle& bundle,
     contracts::AnimalSpecies species, std::span<const std::string_view> arguments,
     contracts::DimensionId level = contracts::DimensionId::overworld,
-    std::optional<contracts::Vec3> source = {});
+    std::optional<contracts::Vec3> source = {}, const server::Wire* wire = nullptr);
 
 } // namespace circuit::view

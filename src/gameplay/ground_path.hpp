@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <vector>
 
 namespace circuit::gameplay::animal {
@@ -37,6 +38,11 @@ struct GroundPath {
     std::vector<contracts::BlockPos> nodes{};
     std::size_t expanded{};
 };
+
+// Revalidate a single cached heading. Finding a route around a new
+// obstacle would not make the old edge traversable.
+[[nodiscard]] std::optional<contracts::BlockPos> ground_step(
+    const GroundView&, GroundLimits, contracts::BlockPos start, int dx, int dz);
 
 // Foot positions are the centers of cells at integral Y. Cardinal edges
 // test the swept body above both endpoints, including the top of a drop.

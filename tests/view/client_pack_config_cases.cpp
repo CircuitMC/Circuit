@@ -20,6 +20,16 @@ void reject_offer(const std::string& text) {
     require(false, "invalid client pack accepted");
 }
 
+CIRCUIT_TEST("inbound transfers and the bug report link are independent listener settings") {
+    const auto defaults = app::parse_config("bug-report-link=\n");
+    require(!defaults.accepts_transfers && defaults.bug_report_link.empty(), "no transfer or link by default");
+    const auto config = app::parse_config("bug-report-link=https://test.invalid/help?a=b\naccepts-transfers=true\n");
+    require(config.accepts_transfers && config.bug_report_link == "https://test.invalid/help?a=b", "preserve URL query");
+    reject_offer("accepts-transfers=on\n");
+    reject_offer("bug-report-link=file:///test\n");
+    reject_offer("bug-report-link=https:///missing\n");
+}
+
 CIRCUIT_TEST("a single client resource pack has no dependency on property order or the game data pack stack") {
     const std::array<std::string, 5> keys{
         address,

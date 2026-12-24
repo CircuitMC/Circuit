@@ -1,17 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "server_data.hpp"
+#include <circuit/contracts/villager.hpp>
+#include "banner_data.hpp"
+#include "banner_io.hpp"
 #include "registry_projection.hpp"
+#include "dialog_pack.hpp"
+#include <circuit/contracts/command_storage.hpp>
 #include <circuit/server/data_report.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <circuit/gameplay/block.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/enchantments.hpp>
 #include <circuit/gameplay/equipment.hpp>
+#include <circuit/gameplay/item_resistance.hpp>
 #include "arrow_effects.hpp"
+#include "egg_data.hpp"
+#include "fish_bucket.hpp"
+#include "hive_data.hpp"
+#include "fishing_loot.hpp"
+#include "bonus_loot.hpp"
+#include "reward_tables.hpp"
+#include "trial_data.hpp"
+#include "item_argument.hpp"
+#include "placed_container.hpp"
 #include "instruments.hpp"
+#include "jukebox_songs.hpp"
 #include "splash_effects.hpp"
 #include "potion_label.hpp"
 #include "consumption.hpp"
+#include "item_consumption.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/gameplay/potions.hpp>
 #include <circuit/protocol/content.hpp>
@@ -21,6 +38,7 @@
 #include <cctype>
 #include <format>
 #include <initializer_list>
+#include <map>
 #include <set>
 #include <span>
 #include <stdexcept>
@@ -126,11 +144,28 @@ const CoreRegistry additional_772[]{
     }},
 };
 
-std::expected<void, std::string> append_core_registries(const data::DataPacks& packs, std::vector<RegistryEntries>& registries) {
+std::expected<void, std::string> append_core_registries(const data::DataPacks& packs, std::vector<RegistryEntries>& registries,
+                                                       dialog::Pack& dialogs) {
     for (const auto& core : additional_772) {
         const auto* defined = packs.resources(core.registry.substr(core.registry.find(':') + 1));
         if (!defined || defined->empty()) continue;
         RegistryEntries sent{core.registry, {}};
+        if (core.registry == "minecraft:dialog") {
+            if (defined->size() > 4096) return std::unexpected("dialog registry entry budget exceeded");
+            dialogs.names.reserve(defined->size());
+            for (const auto& [name, json] : *defined) {
+                if (!contracts::valid_storage_id(name)) return std::unexpected("invalid dialog id: " + name);
+                const auto entry = std::ranges::find(core.entries, name, &CoreEntry::name);
+                const bool original = entry != core.entries.end() &&
+                    storage::sha256_hex(std::as_bytes(std::span(json))) == entry->sha256;
+                dialogs.names.push_back(name);
+                dialogs.core.push_back(original);
+                dialogs.extended |= !original;
+            }
+            for (const auto& name : dialogs.names) sent.entries.push_back(name);
+            registries.push_back(std::move(sent));
+            continue;
+        }
         for (const auto& [name, json] : *defined) {
             const auto entry = std::ranges::find(core.entries, name, &CoreEntry::name);
             if (entry == core.entries.end())
@@ -462,8 +497,8 @@ std::optional<gameplay::enchantments::ValueOperation> value_operation(const auth
 // a slot group, attribute, value form or requirement Circuit does not know,
 // or such an effect it cannot read. Other post-attack effects (other entity
 // effects, or damage of other types, alone or among others) are not acted
-// on yet (bane of arthropods' slowness, whose requirement no player meets;
-// channeling's lightning and wind burst's explosion). Its item_damage
+// on by the player damage handler. Melee effects include changes to
+// armor effectiveness and falling smash attacks. Its item_damage
 // effects of the form remove_binomial (unbreaking) with requirements on the
 // item are read; another form refuses the packs. Its repair_with_xp effects
 // (mending) of every value effect form, with requirements on the item, are
@@ -516,6 +551,10 @@ std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(
     if (auto v = values("minecraft:damage_protection", "damage protection", false, out.protection); !v) return std::unexpected(v.error());
     if (auto v = values("minecraft:damage", "damage", true, out.damage); !v) return std::unexpected(v.error());
     if (auto v = values("minecraft:knockback", "knockback", true, out.knockback); !v) return std::unexpected(v.error());
+    if (auto v = values("minecraft:smash_damage_per_fallen_block", "smash damage", true, out.smash_per_block); !v)
+        return std::unexpected(v.error());
+    if (auto v = values("minecraft:armor_effectiveness", "armor effectiveness", true, out.armor_effectiveness); !v)
+        return std::unexpected(v.error());
     if (const auto* list = effects ? effects->find("minecraft:damage_immunity") : nullptr) {
         if (list->kind() != auth::Json::Kind::array) return std::unexpected(std::format("enchantment {}: damage immunity is not a list", name));
         for (const auto& e : list->items()) {
@@ -523,6 +562,44 @@ std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(
             if (!r) return std::unexpected(r.error());
             out.immunity.push_back(std::move(*r));
         }
+    }
+    // A pack may redefine the enchantment without any attack effect.
+    if ((name == "minecraft:wind_burst" || name == "wind_burst") && effects && effects->find("minecraft:post_attack")) {
+        const auto read = [&]() -> std::optional<en::WindBurst> {
+            using J = auth::Json;
+            const auto get = [](const J* j, std::string_view key) { return j ? j->find(key) : nullptr; };
+            const auto named = [&](const J* j, std::string_view key, std::string_view value) {
+                const auto* field = get(j, key);
+                return field && field->kind() == J::Kind::string && field->as_string() == value;
+            };
+            const auto* list = get(effects, "minecraft:post_attack");
+            if (!list || list->kind() != J::Kind::array || list->items().size() != 1) return {};
+            const auto* event = &list->items().front();
+            const auto* effect = get(event, "effect");
+            const auto* check = get(event, "requirements");
+            const auto* test = get(check, "predicate");
+            const auto* flight = get(get(test, "flags"), "is_flying");
+            const auto* fall = get(get(get(test, "movement"), "fall_distance"), "min");
+            const auto* radius = get(effect, "radius");
+            const auto* multiplier = get(effect, "knockback_multiplier");
+            if (!named(event, "affected", "attacker") || !named(event, "enchanted", "attacker") ||
+                !named(effect, "type", "minecraft:explode") || !named(effect, "block_interaction", "trigger") ||
+                !named(effect, "immune_blocks", "#minecraft:blocks_wind_charge_explosions") ||
+                !named(effect, "sound", "minecraft:entity.wind_charge.wind_burst") ||
+                !named(get(effect, "large_particle"), "type", "minecraft:gust_emitter_large") ||
+                !named(get(effect, "small_particle"), "type", "minecraft:gust_emitter_small") ||
+                !named(check, "condition", "minecraft:entity_properties") || !named(check, "entity", "direct_attacker") ||
+                !flight || flight->kind() != J::Kind::boolean || flight->as_bool() ||
+                !fall || fall->kind() != J::Kind::number || !(fall->as_number() >= 0 && fall->as_number() <= 2048) ||
+                !radius || radius->kind() != J::Kind::number || !(radius->as_number() > 0 && radius->as_number() <= 32) ||
+                !multiplier) return {};
+            auto value = level_value(*multiplier);
+            if (!value) return {};
+            return en::WindBurst{std::move(*value), static_cast<float>(radius->as_number()),
+                                 static_cast<float>(fall->as_number())};
+        };
+        out.burst = read();
+        if (!out.burst) return std::unexpected("unsupported Wind Burst attack condition");
     }
     if (const auto* list = effects ? effects->find("minecraft:post_attack") : nullptr) {
         if (list->kind() != auth::Json::Kind::array) return std::unexpected(std::format("enchantment {}: post-attack effects are not a list", name));
@@ -648,6 +725,126 @@ std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(
             return std::unexpected(std::format("enchantment {}: a {} effect Circuit cannot read", name, component));
         out.*flag = true;
     }
+    if (const auto* locations = effects ? effects->find("minecraft:location_changed") : nullptr;
+        locations && (name == "minecraft:frost_walker" || name == "frost_walker")) {
+        // Only the two target packs' supported disk, predicate and
+        // grounding rule. Other programs must not silently freeze water.
+        const auto disk = [&]() -> std::optional<en::LevelValue> {
+            if (locations->kind() != auth::Json::Kind::array || locations->items().size() != 1) return {};
+            const auto& row = locations->items().front();
+            const auto* action = row.find("effect");
+            const auto* test = row.find("requirements");
+            if (!action || !test) return {};
+            const auto named = [](const auth::Json* v, std::string_view key, std::string_view expected) {
+                const auto* field = v ? v->find(key) : nullptr;
+                return field && field->kind() == auth::Json::Kind::string && field->as_string() == expected;
+            };
+            const auto shift = [](const auth::Json* values, double y) {
+                if (!values || values->kind() != auth::Json::Kind::array || values->items().size() != 3) return false;
+                const auto& s = values->items();
+                return std::ranges::all_of(s, [](const auto& f) { return f.kind() == auth::Json::Kind::number; }) &&
+                       s[0].as_number() == 0 && s[1].as_number() == y && s[2].as_number() == 0;
+            };
+            const auto* height = action->find("height");
+            const auto* form = action->find("block_state");
+            if (!named(action, "type", "minecraft:replace_disk") || !shift(action->find("offset"), -1) ||
+                !height || height->kind() != auth::Json::Kind::number || height->as_number() != 1 ||
+                !named(form, "type", "minecraft:simple_state_provider") ||
+                !named(form->find("state"), "Name", "minecraft:frosted_ice") ||
+                !named(action, "trigger_game_event", "minecraft:block_place")) return {};
+            const auto* match = action->find("predicate");
+            const auto* conditions = match ? match->find("predicates") : nullptr;
+            if (!named(match, "type", "minecraft:all_of") || !conditions || conditions->items().size() != 4) return {};
+            const auto& parts = conditions->items();
+            if (!named(&parts[0], "type", "minecraft:matching_block_tag") ||
+                !named(&parts[0], "tag", "minecraft:air") || !shift(parts[0].find("offset"), 1) ||
+                !named(&parts[1], "type", "minecraft:matching_blocks") || !named(&parts[1], "blocks", "minecraft:water") ||
+                !named(&parts[2], "type", "minecraft:matching_fluids") || !named(&parts[2], "fluids", "minecraft:water") ||
+                !named(&parts[3], "type", "minecraft:unobstructed")) return {};
+            const auto* terms = test->find("terms");
+            if (!named(test, "condition", "minecraft:all_of") || !terms || terms->items().size() != 2) return {};
+            const auto& first = terms->items()[0];
+            const auto& second = terms->items()[1];
+            const auto* rule = first.find("predicate");
+            const auto* flags = rule ? rule->find("flags") : nullptr;
+            const auto* ground = flags ? flags->find("is_on_ground") : nullptr;
+            const auto* inverted = second.find("term");
+            const auto* riding = inverted ? inverted->find("predicate") : nullptr;
+            if (!named(&first, "condition", "minecraft:entity_properties") || !named(&first, "entity", "this") ||
+                !ground || !ground->as_bool() || !named(&second, "condition", "minecraft:inverted") ||
+                !named(inverted, "condition", "minecraft:entity_properties") || !named(inverted, "entity", "this") ||
+                !riding || !riding->find("vehicle")) return {};
+            const auto* radius = action->find("radius");
+            return radius ? level_value(*radius) : std::nullopt;
+        };
+        out.ice_radius = disk();
+        if (!out.ice_radius) return std::unexpected("unsupported Frost Walker location rule");
+    }
+    if (const auto* locations = effects ? effects->find("minecraft:location_changed") : nullptr;
+        locations && (name == "minecraft:soul_speed" || name == "soul_speed")) {
+        // Read the conditional modifiers separately. Treating them as
+        // permanent would leave the speed boost active on ordinary ground.
+        const auto program = [&]() -> std::optional<en::SoulSpeed> {
+            using J = auth::Json;
+            const auto entry = [](const J* array, std::size_t i) -> const J* {
+                return array && array->kind() == J::Kind::array && array->items().size() > i ? &array->items()[i] : nullptr;
+            };
+            const auto get = [](const J* j, std::string_view key) { return j ? j->find(key) : nullptr; };
+            const auto named = [&](const J* j, std::string_view key, std::string_view value) {
+                const auto* field = get(j, key);
+                return field && field->kind() == J::Kind::string && field->as_string() == value;
+            };
+            en::SoulSpeed result;
+            const auto* mods = get(entry(locations, 0), "effect");
+            const auto* fields = get(mods, "effects");
+            if (!named(mods, "type", "minecraft:all_of") || !fields || fields->items().size() != 2) return {};
+            for (const auto& field : fields->items()) {
+                const auto* amount = field.find("amount");
+                if (!named(&field, "type", "minecraft:attribute") || !named(&field, "operation", "add_value") ||
+                    !named(&field, "id", "minecraft:enchantment.soul_speed") || !amount) return {};
+                auto value = level_value(*amount);
+                if (!value) return {};
+                en::AttributeEffect* target{};
+                if (named(&field, "attribute", "minecraft:movement_speed")) {
+                    target = &result.speed;
+                    target->attribute = at::Attribute::movement_speed;
+                } else if (named(&field, "attribute", "minecraft:movement_efficiency")) {
+                    target = &result.efficiency;
+                    target->attribute = at::Attribute::movement_efficiency;
+                } else return {};
+                auto& key = target->ids[static_cast<std::size_t>(gameplay::equipment::Slot::feet)];
+                if (!key.empty()) return {};
+                key = "enchantment.soul_speed/feet";
+                target->amount = std::move(*value);
+                target->operation = at::Operation::add_value;
+            }
+            const auto* cost = entry(locations, 1);
+            if (!named(get(cost, "effect"), "type", "minecraft:change_item_damage")) return {};
+            const auto* wear = entry(get(get(cost, "requirements"), "terms"), 0);
+            const auto* chance = get(get(wear, "chance"), "amount");
+            const auto* per_tick = effects->find("minecraft:tick");
+            const auto* particles = entry(per_tick, 0);
+            const auto* interval = get(get(get(particles, "requirements"), "predicate"), "periodic_tick");
+            const auto* sound = entry(per_tick, 1);
+            const auto* sound_chance = get(entry(get(get(sound, "requirements"), "terms"), 0), "chance");
+            if (!named(get(sound, "effect"), "sound", "minecraft:particle.soul_escape") ||
+                !named(get(get(particles, "effect"), "particle"), "type", "minecraft:soul") ||
+                !interval || interval->kind() != J::Kind::number || !chance || chance->kind() != J::Kind::number ||
+                !sound_chance || sound_chance->kind() != J::Kind::number) return {};
+            const auto ticks = interval->as_number();
+            if (!(ticks >= 1 && ticks <= 255) || static_cast<int>(ticks) != ticks) return {};
+            result.interval = static_cast<std::uint8_t>(ticks);
+            result.damage_chance = static_cast<float>(chance->as_number());
+            result.sound_chance = static_cast<float>(sound_chance->as_number());
+            if (!(result.damage_chance >= 0 && result.damage_chance <= 1 &&
+                  result.sound_chance >= 0 && result.sound_chance <= 1)) return {};
+            if (const auto* tag = packs.tag("block", "minecraft:soul_speed_blocks"))
+                result.surfaces.assign(tag->begin(), tag->end());
+            return result;
+        };
+        out.soul = program();
+        if (!out.soul) return std::unexpected("unsupported Soul Speed location rule");
+    }
     const auto* list = effects ? effects->find("minecraft:attributes") : nullptr;
     if (!list) return out;
     if (list->kind() != auth::Json::Kind::array) return std::unexpected(std::format("enchantment {}: attributes are not a list", name));
@@ -687,7 +884,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
     const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
     if (!base || !tables) return std::unexpected(std::format("no registries for {}", bundle.id));
     out.registries = *base;
-    if (!options.vanilla_jar.empty() || !options.packs.empty() || !experiment.empty()) {
+    if (!options.vanilla_jar.empty() || !options.packs.empty() || !options.biome_reports.empty() || !experiment.empty()) {
         // Tags may list entries of these registries; others are not loaded.
         auto listed = out.registries;
         listed.push_back(enchantment_registry());
@@ -714,8 +911,9 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             const auto songs = std::ranges::find(out.registries, "minecraft:jukebox_song", &RegistryEntries::registry);
             out.registries.insert(songs, enchantment_registry());
         }
+        auto dialogs = std::make_shared<dialog::Pack>();
         if (bundle.protocol == 772) {
-            if (auto ok = append_core_registries(*packs, out.registries); !ok) return std::unexpected(ok.error());
+            if (auto ok = append_core_registries(*packs, out.registries, *dialogs); !ok) return std::unexpected(ok.error());
         }
         for (const auto& [registry, tags] : packs->tags()) {
             if (registry == "function" || !lists_tags(registry, bundle.protocol, out.registries)) continue;
@@ -736,6 +934,11 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             }
             out.tags.push_back(std::move(numbered));
         }
+        if (!dialogs->names.empty()) {
+            if (auto result = dialogs->compile(*packs, {out.registries, out.tags}); !result)
+                return std::unexpected(result.error());
+            out.dialogs = std::move(dialogs);
+        }
         auto predicates = component_context(bundle, out.registries);
         // A command context can outlive a reload. Keep the names, including
         // empty tags, without borrowing a pointer into the old pack stack.
@@ -746,6 +949,9 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         out.functions = Functions::compile(bundle, *packs, &predicates);
         auto game = std::make_shared<gameplay::GameData>();
         game->fingerprint = packs->fingerprint();
+        game->trade_rebalance = experiment == "trade_rebalance";
+        game->redstone_experiments = experiment == "redstone_experiments";
+        game->minecart_improvements = experiment == "minecart_improvements";
         // Use the same validated and flattened block tags as the client.
         // Never derive permissions from the fallback configuration packet.
         game->block_tag_protocol = bundle.protocol;
@@ -763,8 +969,14 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             }
         }
         if (const auto group = packs->tags().find("entity_type"); group != packs->tags().end()) {
-            for (const auto& [name, entries] : group->second)
+            for (const auto& [name, entries] : group->second) {
                 if (std::ranges::binary_search(entries, "minecraft:player")) game->player_type_tags.insert(name);
+                auto& ids = game->equipment_entity_tags[name];
+                for (const auto& entry : entries) {
+                    if (const auto id = tables->entity_type(entry)) ids.push_back(*id);
+                }
+                std::ranges::sort(ids);
+            }
         }
         game->block_tools = block_tools(*packs, bundle.schema.content_release);
         out.loot = compile_block_loot(*packs, bundle, out.registries);
@@ -831,6 +1043,30 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             if (const auto* patterns = packs->ordered_tag("banner_pattern", tag)) game->pattern_item_patterns.emplace(item, *patterns);
         }
         if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
+            if (const auto type = codec->type_id("damage_resistant")) {
+                // Hold the resolved membership across ticks. Reload builds
+                // another GameData with the replacement pack's tags.
+                std::map<std::string, std::vector<std::string>, std::less<>> tags;
+                if (const auto known = packs->tags().find("damage_type"); known != packs->tags().end())
+                    tags.insert(known->second.begin(), known->second.end());
+                game->item_resists = [codec, type = *type, tags = std::move(tags)](
+                                         const contracts::ItemStack& stack, std::string_view damage) {
+                    const auto& patch = stack.components;
+                    if (stack.empty() || (!patch.empty() && patch.protocol() != codec->protocol()) ||
+                        std::ranges::contains(patch.removed(), type)) return false;
+                    auto group = tags.find(gameplay::items::native_resistance(stack.item));
+                    for (const auto& part : patch.added()) {
+                        if (part.type != type) continue;
+                        protocol::Reader reader(part.value);
+                        const auto name = reader.identifier();
+                        if (!name || reader.remaining() || !name->contains(':') || name->starts_with(':')) return false;
+                        group = tags.find(*name);
+                        break;
+                    }
+                    return group != tags.end() && std::ranges::contains(group->second, damage);
+                };
+            }
+            game->captain_banner = banners::captain(bundle, *packs, *codec, component_context(bundle, out.registries));
             game->with_banner_layer = [codec, ctx = component_context(bundle, out.registries)](
                                           const contracts::ComponentPatch& base, std::string_view pattern,
                                           std::uint32_t color) -> std::optional<contracts::ComponentPatch> {
@@ -842,11 +1078,79 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         }
         if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
             bind_instruments(*game, *packs, *codec, predicates);
+            bind_jukebox_songs(*game, *packs, *codec, predicates);
+            const auto bees = codec->type_id("bees");
+            const auto honey = codec->type_id("block_state");
+            game->hive_components = [codec, bees, honey](const contracts::apiary::Hive& hive, int level)
+                -> std::optional<contracts::ComponentPatch> {
+                using protocol::nbt::Tag;
+                using Patch = contracts::ComponentPatch;
+                if (!bees || !honey || *bees <= *honey || !hive.valid() || level < 0 || level > 5) return {};
+                std::vector<Patch::Added> fields;
+                if (level || codec->protocol() == 769) {
+                    auto state = Tag::compound();
+                    state.set("honey_level", Tag::string(std::to_string(level)));
+                    auto encoded = codec->from_save(*honey, state, {});
+                    if (!encoded) return {};
+                    fields.push_back({*honey, std::move(*encoded)});
+                }
+                if (!hive.bees.empty()) {
+                    const auto data = hive_tag(hive, codec->protocol());
+                    auto residents = codec->from_save(*bees, *data.find("bees"), {});
+                    if (!residents) return {};
+                    fields.push_back({*bees, std::move(*residents)});
+                }
+                if (fields.empty()) return Patch{};
+                return Patch::make(codec->protocol(), std::move(fields), {}, {});
+            };
+            game->hive_occupants = [codec, bees](const contracts::ComponentPatch& patch)
+                -> std::optional<contracts::apiary::Record> {
+                if (!bees || (!patch.empty() && patch.protocol() != codec->protocol())) return {};
+                auto tag = protocol::nbt::Tag::compound();
+                for (const auto& field : patch.added()) {
+                    if (field.type != *bees) continue;
+                    if (tag.find("bees") || std::ranges::find(patch.removed(), *bees) != patch.removed().end()) return {};
+                    auto residents = codec->to_save(*bees, field.value, {});
+                    if (!residents || codec->from_save(*bees, *residents, {}) != field.value) return {};
+                    tag.set("bees", std::move(*residents));
+                }
+                auto parsed = read_hive(tag, codec->protocol());
+                if (!parsed) return {};
+                return std::move(parsed->hive);
+            };
+            game->block_state_of = [codec, type = codec->type_id("block_state")](
+                const contracts::ComponentPatch& patch) -> std::optional<gameplay::GameData::BlockProperties> {
+                if (!type || (!patch.empty() && patch.protocol() != codec->protocol())) return {};
+                gameplay::GameData::BlockProperties properties;
+                bool seen = false;
+                for (const auto& field : patch.added()) {
+                    if (field.type != *type) continue;
+                    if (seen || std::ranges::find(patch.removed(), *type) != patch.removed().end()) return {};
+                    seen = true;
+                    const auto tag = codec->to_save(*type, field.value, {});
+                    if (!tag || codec->from_save(*type, *tag, {}) != field.value) return {};
+                    properties.reserve(tag->keys().size());
+                    for (std::size_t i = 0; i < tag->keys().size(); ++i)
+                        properties.emplace_back(tag->keys()[i], tag->items()[i].text());
+                }
+                return properties;
+            };
+            if (!load_skeleton_arrows(*codec, *game))
+                return std::unexpected("unsupported skeleton ammunition");
             game->arrow_effects_of = [codec](const contracts::ItemStack& stack) {
                 return arrow_effects(*codec, stack);
             };
             game->splash_effects_of = [codec](const contracts::ItemStack& stack) {
-                return splash_effects(*codec, stack);
+                return thrown_effects(*codec, stack, false);
+            };
+            game->lingering_effects_of = [codec](const contracts::ItemStack& stack) {
+                return thrown_effects(*codec, stack, true);
+            };
+            game->consumption_of = [codec, ctx = component_context(bundle, out.registries)](const contracts::ItemStack& stack) {
+                return item_consumption::resolve(*codec, ctx, stack);
+            };
+            game->death_protection_of = [codec, ctx = component_context(bundle, out.registries)](const contracts::ItemStack& stack) {
+                return item_consumption::protection(*codec, ctx, stack);
             };
             game->item_effects_of = [codec](const contracts::ItemStack& stack) {
                 return consumed_effects(*codec, stack);
@@ -930,10 +1234,21 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 const auto json = auth::Json::parse(text);
                 const auto id = ctx.id_of("enchantment", name);
                 if (!json || !id) continue;
+                if (name == "minecraft:bane_of_arthropods") game->bane_of_arthropods = *id;
+                if (name == "minecraft:looting") game->looting = *id;
                 if (name == "minecraft:infinity") game->bow.infinity = *id;
                 if (name == "minecraft:flame") game->bow.flame = *id;
                 if (name == "minecraft:power") game->bow.power = *id;
                 if (name == "minecraft:punch") game->bow.punch = *id;
+                if (name == "minecraft:quick_charge") game->crossbow.quick_charge = *id;
+                if (name == "minecraft:multishot") game->crossbow.multishot = *id;
+                if (name == "minecraft:piercing") game->crossbow.piercing = *id;
+                if (name == "minecraft:loyalty") game->trident.loyalty = *id;
+                if (name == "minecraft:riptide") game->trident.riptide = *id;
+                if (name == "minecraft:impaling") game->trident.impaling = *id;
+                if (name == "minecraft:channeling") game->trident.channeling = *id;
+                if (name == "minecraft:luck_of_the_sea") game->fishing.luck = *id;
+                if (name == "minecraft:lure") game->fishing.lure = *id;
                 gameplay::GameData::EnchantmentRules rules;
                 if (const auto* cost = json->find("anvil_cost")) rules.anvil_cost = static_cast<std::int32_t>(cost->as_number());
                 if (const auto* level = json->find("max_level")) rules.max_level = static_cast<std::int32_t>(level->as_number());
@@ -963,9 +1278,26 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             if (const auto* bypassing = packs->tag("damage_type", tag))
                 game->damage_bypassing_enchantments.insert(game->damage_bypassing_enchantments.end(), bypassing->begin(), bypassing->end());
         std::ranges::sort(game->damage_bypassing_enchantments);
+        if (const auto* tag = packs->tag("damage_type", "minecraft:bypasses_wolf_armor")) {
+            auto& bypass = game->damage_bypassing_wolf_armor.emplace(tag->begin(), tag->end());
+            std::ranges::sort(bypass);
+        }
+        if (const auto* tag = packs->tag("damage_type", "minecraft:bypasses_armor")) {
+            auto& armor = game->damage_bypassing_armor.emplace(tag->begin(), tag->end());
+            std::ranges::sort(armor);
+        }
+        for (const auto* name : {"minecraft:bypasses_resistance", "minecraft:bypasses_effects"}) {
+            if (const auto* tag = packs->tag("damage_type", name)) {
+                auto& list = game->damage_bypassing_resistance;
+                list.insert(list.end(), tag->begin(), tag->end());
+            }
+        }
+        std::ranges::sort(game->damage_bypassing_resistance);
         // Enchanting tables: the enchantments they offer, in the tag's order,
         // and the blocks that power them and let the power through.
-        if (const auto* offered = packs->ordered_tag("enchantment", "minecraft:in_enchanting_table"))
+        const auto levels = [&](std::string_view tag, std::vector<gameplay::GameData::TableEnchantment>& choices) {
+            const auto* offered = packs->ordered_tag("enchantment", tag);
+            if (!offered) return;
             if (const auto* defined = packs->resources("enchantment")) {
                 const auto ctx = component_context(bundle, out.registries);
                 const auto pair_of = [](const auth::Json* cost) {
@@ -988,9 +1320,76 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                     e.max_cost = pair_of(json->find("max_cost"));
                     const auto* primary = json->find("primary_items");
                     e.primary = items_of(primary ? primary : json->find("supported_items"));
-                    game->table_enchantments.push_back(std::move(e));
+                    choices.push_back(std::move(e));
                 }
             }
+        };
+        levels("minecraft:in_enchanting_table", game->table_enchantments);
+        levels("minecraft:on_traded_equipment", game->trades.equipment);
+        {
+            const auto ctx = component_context(bundle, out.registries);
+            const auto* twice = packs->tag("enchantment", "minecraft:double_trade_price");
+            auto books = [&](std::string_view key, auto& pool, int fixed = 0) {
+                const auto* names = packs->ordered_tag("enchantment", key);
+                if (!names) return;
+                for (const auto& name : *names) {
+                    const auto id = ctx.id_of("enchantment", name);
+                    if (!id) continue;
+                    const auto it = game->enchantment_rules.find(*id);
+                    if (it == game->enchantment_rules.end()) continue;
+                    const auto max = it->second.max_level;
+                    if (max < 1 || max > 255 || fixed > max) continue;
+                    pool.push_back({*id, fixed ? fixed : max, twice && std::ranges::binary_search(*twice, name)});
+                }
+            };
+            books("minecraft:tradeable", game->trades.books);
+            if (game->trade_rebalance) {
+                // One master level per VillagerType, independent of book price.
+                constexpr int master[]{3, 3, 2, 3, 1, 1, 2};
+                static_assert(std::size(master) == std::size(contracts::villager_types));
+                for (std::size_t i = 0; i < std::size(master); ++i) {
+                    const auto prefix = "minecraft:trades/" + std::string(contracts::villager_types[i]);
+                    books(prefix + "_common", game->trades.common[i]);
+                    books(prefix + "_special", game->trades.special[i], master[i]);
+                }
+                if (const auto* entries = packs->resources("enchantment_provider")) {
+                    for (const auto& [name, text] : *entries) {
+                        if (!name.starts_with("minecraft:trades/")) continue;
+                        const auto json = auth::Json::parse(text);
+                        if (!json) continue;
+                        const auto* kind = json->string("type");
+                        const auto* effect = json->string("enchantment");
+                        const auto* level = json->find("level");
+                        if (!kind || *kind != "minecraft:single" || !effect || !level ||
+                            level->kind() != auth::Json::Kind::number) continue;
+                        const auto id = ctx.id_of("enchantment", *effect);
+                        const auto value = level->as_number();
+                        if (!id || !(value >= 1 && value <= 255) || int(value) != value) continue;
+                        const auto rule = game->enchantment_rules.find(*id);
+                        if (rule != game->enchantment_rules.end() && value <= rule->second.max_level)
+                            game->trades.armor.emplace(name, std::pair{*id, int(value)});
+                    }
+                }
+            }
+        }
+        levels("minecraft:on_random_loot", game->fishing.enchantments);
+        game->fishing.pools = fishing_loot(*packs, *tables, *game);
+        if (bundle.rules && bundle.rules->id == contracts::portal_rules) {
+            game->bonus_chest = bonus_loot(*packs, *tables);
+            // A named trial profile uses the same fields as the inline
+            // NBT form. An unavailable profile cannot fall back to a
+            // different set of mob or reward probabilities.
+            if (const auto* profiles = packs->resources("trial_spawner")) {
+                for (const auto& [name, text] : *profiles) {
+                    if (text.size() > 128 * 1024 || !auth::Json::parse(text)) continue;
+                    const auto body = storage_literal(text, bundle.protocol == 772);
+                    if (body) if (auto cfg = read_trial_config(*body))
+                        game->trial_profiles.emplace(name, std::move(*cfg));
+                }
+            }
+            if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema))
+                compile_reward_tables(*game, *packs, *tables, *codec, component_context(bundle, out.registries));
+        }
         const auto blocks_of = [&](std::string_view tag) {
             std::vector<std::uint32_t> blocks;
             if (const auto* members = packs->tag("block", tag))
@@ -1009,6 +1408,10 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             for (const auto& member : *ingredients)
                 if (const auto id = gameplay::items::by_name(member)) game->pot_ingredients.push_back(*id);
         std::ranges::sort(game->pot_ingredients);
+        if (const auto* tools = packs->tag("item", "minecraft:breaks_decorated_pots"))
+            for (const auto& member : *tools)
+                if (const auto id = gameplay::items::by_name(member)) game->pot_breakers.push_back(*id);
+        std::ranges::sort(game->pot_breakers);
         // Lecterns: the books they take, and a book's pages.
         if (const auto* books = packs->tag("item", "minecraft:lectern_books"))
             for (const auto& member : *books)
@@ -1041,19 +1444,96 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 const auto* info = gameplay::items::info(item);
                 return info ? tables->item_id(info->name) : std::nullopt;
             };
-            game->container_of = [codec, item_of, ctx = component_context(bundle, out.registries)](
-                                     const contracts::ComponentPatch& patch) -> std::optional<std::vector<contracts::ItemStack>> {
-                auto stacks = codec->container_of(patch, ctx, item_of);
+            game->placed_container = [codec, ctx = component_context(bundle, out.registries)](
+                                         const contracts::ComponentPatch& rest) {
+                return placed_container(*codec, ctx, rest);
+            };
+            using List = protocol::ComponentCodec::StackList;
+            const auto read_stacks = [codec, item_of, ctx = component_context(bundle, out.registries)](
+                                         List list, const contracts::ComponentPatch& patch)
+                                             -> std::optional<std::vector<contracts::ItemStack>> {
+                auto stacks = codec->container_of(patch, ctx, item_of,
+                    [](contracts::ItemStack& stack, std::int32_t protocol, std::optional<std::int32_t> damage) noexcept {
+                        if (!gameplay::items::assign_damage(stack, protocol, damage)) return false;
+                        // An explicit zero on an already durable item would be
+                        // indistinguishable from its absent wire delta.
+                        return damage != 0 || !gameplay::items::info(stack.item)->max_damage;
+                    }, list);
                 if (!stacks) return {};
-                for (const auto& stack : *stacks)
-                    if (!stack.empty() && (stack.count > gameplay::items::max_stack(stack) ||
-                                           stack.damage > gameplay::items::max_damage(stack))) return {};
+                for (const auto& stack : *stacks) {
+                    // Saved charges keep counts up to 99 even on otherwise
+                    // unstackable items. The dense codec checks this range.
+                    if (stack.empty()) continue;
+                    if (list != List::charged_projectiles && stack.count > gameplay::items::max_stack(stack)) return {};
+                    if (stack.damage > gameplay::items::max_damage(stack)) return {};
+                }
                 return std::move(*stacks);
             };
-            game->with_container = [codec, wire_of, ctx = component_context(bundle, out.registries)](
-                                       const contracts::ComponentPatch& base, std::span<const contracts::ItemStack> stacks) -> std::optional<contracts::ComponentPatch> {
-                auto patch = codec->with_container(base, stacks, ctx, wire_of);
+            const auto write_stacks = [codec, wire_of, ctx = component_context(bundle, out.registries)](
+                                          List list, const contracts::ComponentPatch& base,
+                                          std::span<const contracts::ItemStack> stacks) -> std::optional<contracts::ComponentPatch> {
+                auto patch = codec->with_container(base, stacks, ctx, wire_of,
+                    [](const contracts::ItemStack& stack) noexcept -> std::optional<protocol::WirePatch> {
+                        auto parts = gameplay::items::split_damage(stack);
+                        if (!parts) return {};
+                        return protocol::WirePatch{parts->damage, std::move(parts->rest)};
+                    }, list);
                 return patch ? std::optional(std::move(*patch)) : std::nullopt;
+            };
+            game->container_of = std::bind_front(read_stacks, List::container);
+            game->with_container = std::bind_front(write_stacks, List::container);
+            game->bundle_of = std::bind_front(read_stacks, List::bundle);
+            game->with_bundle = std::bind_front(write_stacks, List::bundle);
+            game->charged_projectiles_of = std::bind_front(read_stacks, List::charged_projectiles);
+            game->with_charged_projectiles = std::bind_front(write_stacks, List::charged_projectiles);
+            game->trident.glint_override = codec->type_id("enchantment_glint_override");
+            if (const auto type = codec->type_id("intangible_projectile")) {
+                const auto marker = contracts::ComponentPatch::make(codec->protocol(), {{*type, {std::byte{10}, std::byte{0}}}}, {}, {});
+                game->intangible_projectile_of = [marker](const contracts::ComponentPatch& patch) {
+                    return patch.protocol() == marker.protocol() && std::ranges::contains(patch.added(), marker.added().front());
+                };
+                game->with_intangible_projectile = [codec, marker, ctx = component_context(bundle, out.registries)](
+                                                      const contracts::ItemStack& stack) -> std::optional<contracts::ItemStack> {
+                    const auto& base = stack.components;
+                    if (stack.empty() || stack.count > contracts::max_stack_size ||
+                        (!base.empty() && base.protocol() != codec->protocol())) return {};
+                    const auto parts = gameplay::items::split_damage(stack);
+                    if (!parts) return {};
+                    const auto checked = codec->check(parts->rest, ctx);
+                    if (!checked || *checked != parts->rest) return {};
+                    for (const auto& part : base.added())
+                        if (part.type == marker.added().front().type && part.value != marker.added().front().value) return {};
+                    auto patch = codec->with_component_from(base, marker, "intangible_projectile");
+                    if (!patch) return {};
+                    return contracts::ItemStack{stack.item, stack.count, stack.damage, std::move(*patch)};
+                };
+            }
+            game->place_pot = [codec, ctx = component_context(bundle, out.registries)](
+                    const contracts::ComponentPatch& patch, std::array<std::uint16_t, 4>& sides)
+                    -> std::optional<contracts::ComponentPatch> {
+                const auto type = codec->type_id("pot_decorations");
+                if (!type || (!patch.empty() && patch.protocol() != codec->protocol())) return {};
+                sides.fill(gameplay::items::brick);
+                std::vector<contracts::ComponentPatch::Added> rest;
+                for (const auto& part : patch.added()) {
+                    // State properties have already been applied to the placed block.
+                    if (codec->type_name(part.type) == "block_state") continue;
+                    if (part.type != *type) {
+                        rest.push_back(part);
+                        continue;
+                    }
+                    const auto tag = codec->to_save(part.type, part.value, ctx);
+                    if (!tag || tag->items().size() != sides.size()) return {};
+                    for (std::size_t i = 0; i < sides.size(); ++i) {
+                        const auto item = gameplay::items::by_name(tag->items()[i].text());
+                        if (!item) return {};
+                        sides[i] = *item;
+                    }
+                }
+                std::vector<std::uint16_t> removed;
+                for (auto id : patch.removed()) if (id != *type) removed.push_back(id);
+                return contracts::ComponentPatch::make(codec->protocol(), std::move(rest),
+                                                       std::move(removed), patch.typed());
             };
             // Decorated pots' decorations: the version's item ids too.
             game->pot_decorations = [codec, wire_of, ctx = component_context(bundle, out.registries)](
@@ -1096,6 +1576,20 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
             game->repair_cost_of = [codec](const contracts::ComponentPatch& patch) { return codec->repair_cost_of(patch); };
             game->int_component = [codec](const contracts::ComponentPatch& patch, std::string_view component) { return codec->varint_of(patch, component); };
+            // Survey tags are resolved from the selected pack stack,
+            // including changes made by an operator to site membership.
+            for (const auto name : {"plains_village", "desert_village", "savanna_village", "snowy_village",
+                                    "taiga_village", "jungle_explorer", "swamp_explorer", "woodland_explorer",
+                                    "ocean_explorer", "trial_chambers", "treasure"}) {
+                const auto tag = "minecraft:on_" + std::string(name) + "_maps";
+                if (const auto* targets = packs->tag("worldgen/structure", tag))
+                    game->map_targets.emplace(name, *targets);
+            }
+            if (const auto* water = packs->tag("worldgen/biome", "minecraft:water_on_map_outlines"))
+                game->water_on_maps.insert(water->begin(), water->end());
+            game->explorer_map = [codec, ctx = component_context(bundle, out.registries)](
+                std::int32_t id, std::int32_t color, std::string_view label, contracts::BlockPos site,
+                std::string_view type) { return codec->explorer_map(id, color, label, site, type, ctx); };
             game->with_int_component = [codec, ctx = component_context(bundle, out.registries)](
                                            const contracts::ComponentPatch& base, std::string_view component,
                                            std::optional<std::int32_t> value) -> std::optional<contracts::ComponentPatch> {
@@ -1103,7 +1597,27 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 return patch ? std::optional(std::move(*patch)) : std::nullopt;
             };
             game->custom_name_of = [codec](const contracts::ComponentPatch& patch) { return codec->custom_name_of(patch); };
+            install_fish_buckets(*game, *codec, component_context(bundle, out.registries));
+            game->egg_data_of = [codec, ctx = component_context(bundle, out.registries)](
+                                    const contracts::ComponentPatch& patch) { return egg_data(*codec, ctx, patch); };
             game->banner_layers = [codec](const contracts::ComponentPatch& patch) { return codec->banner_layers(patch); };
+            game->place_banner = [codec, ctx = component_context(bundle, out.registries)](const contracts::ComponentPatch& patch) {
+                return banners::place(patch, *codec, ctx);
+            };
+            game->collect_banner = [codec, ctx = component_context(bundle, out.registries)](const contracts::Blob& saved) {
+                return banners::collect(saved, *codec, ctx);
+            };
+            game->banner_label = [codec, ctx = component_context(bundle, out.registries)](
+                                     const contracts::Blob& saved) -> contracts::Blob {
+                protocol::Reader input(saved.bytes());
+                const auto block = protocol::nbt::read_network(input);
+                if (!block || input.remaining()) return {};
+                const auto* name = block->find("CustomName");
+                if (!name) return {};
+                auto bytes = codec->from_save(*codec->type_id("custom_name"), *name, ctx);
+                if (!bytes || bytes->size() > gameplay::map_name_limit) return {};
+                return contracts::Blob(std::move(*bytes));
+            };
             game->dyed_color_of = [codec](const contracts::ComponentPatch& patch) { return codec->dyed_color_of(patch); };
             game->with_dyed_color = [codec, ctx = component_context(bundle, out.registries)](
                                         const contracts::ComponentPatch& base, std::int32_t rgb) -> std::optional<contracts::ComponentPatch> {
@@ -1125,6 +1639,25 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                                          const contracts::ComponentPatch& base, std::span<const std::int32_t> fades) -> std::optional<contracts::ComponentPatch> {
                 auto patch = codec->with_fade_colors(base, fades, ctx);
                 return patch ? std::optional(std::move(*patch)) : std::nullopt;
+            };
+            game->fireworks_of = [codec, type = codec->type_id("fireworks")](
+                                     const contracts::ComponentPatch& patch) -> std::optional<gameplay::GameData::Fireworks> {
+                using Fireworks = gameplay::GameData::Fireworks;
+                if (!type || (!patch.empty() && patch.protocol() != codec->protocol())) return {};
+                if (std::ranges::contains(patch.removed(), *type)) return Fireworks{0};
+                for (const auto& part : patch.added()) {
+                    if (part.type != *type) continue;
+                    // Validate the full list before exposing either counter.
+                    const auto value = codec->to_save(*type, part.value, {});
+                    if (!value) return {};
+                    Fireworks result{0};
+                    if (const auto* flight = value->find("flight_duration"))
+                        result.flight = static_cast<std::uint8_t>(flight->integer());
+                    if (const auto* stars = value->find("explosions"))
+                        result.explosions = static_cast<std::uint16_t>(stars->items().size());
+                    return result;
+                }
+                return Fireworks{};
             };
             game->firework_rocket = [codec, ctx = component_context(bundle, out.registries)](
                                         std::int32_t flight, std::span<const contracts::ComponentPatch> stars) -> std::optional<contracts::ComponentPatch> {
@@ -1201,6 +1734,28 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 if (const auto id = ctx.id_of("enchantment", name)) game->curses.push_back(*id);
             std::ranges::sort(game->curses);
         }
+        if (const auto* keeps = packs->tag("enchantment", "minecraft:prevents_decorated_pot_shattering")) {
+            const auto ctx = component_context(bundle, out.registries);
+            for (const auto& name : *keeps)
+                if (const auto id = ctx.id_of("enchantment", name)) game->keeps_pot.push_back(*id);
+        }
+        if (const auto* smelts = packs->tag("enchantment", "minecraft:smelts_loot")) {
+            const auto ctx = component_context(bundle, out.registries);
+            for (const auto& name : *smelts)
+                if (const auto id = ctx.id_of("enchantment", name)) game->smelts_loot.push_back(*id);
+        }
+        if (const auto* keeps = packs->tag("enchantment", "minecraft:prevents_infested_spawns")) {
+            const auto ctx = component_context(bundle, out.registries);
+            for (const auto& name : *keeps)
+                if (const auto id = ctx.id_of("enchantment", name)) game->keeps_infested.push_back(*id);
+        }
+        {
+            const auto ctx = component_context(bundle, out.registries);
+            game->silk_touch = ctx.id_of("enchantment", "minecraft:silk_touch");
+            if (const auto* keeps = packs->tag("enchantment", "minecraft:prevents_bee_spawns_when_mining"))
+                for (const auto& name : *keeps)
+                    if (const auto id = ctx.id_of("enchantment", name)) game->keeps_bees.push_back(*id);
+        }
         if (const auto* keeps = packs->tag("enchantment", "minecraft:prevents_ice_melting")) {
             const auto ctx = component_context(bundle, out.registries);
             for (const auto& name : *keeps)
@@ -1271,6 +1826,8 @@ std::optional<std::int32_t> ServerData::experiment_protocol() const noexcept {
 }
 
 std::span<const protocol::Bytes> ServerData::registry_packets() const {
+    if (dialogs && (!packs || !dialogs->matches(packs->fingerprint(), {registries, tags})))
+        throw std::invalid_argument("configured data does not match the prepared dialog registry");
     if (packs && packs->builtin_experiment() != experiment())
         throw std::invalid_argument("experimental data requires a matching prepared configuration");
     if (!complete_) return {};

@@ -29,12 +29,14 @@ public:
           oracle_(state ? std::make_unique<Oracle>(bundle, seed, *state, options.data, options.level_random_seed, options.sequence_seed,
                                                   options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live,
                                                   options.flat_layers, options.void_start_platform, options.flat_tree, options.overworld_spawn, options.overworld_spawn_angle, options.terrain,
-                                                  options.native_plains_habitat, options.flat_biome)
+                                                  options.native_plains_habitat, options.flat_biome, options.store_number,
+                                                  options.structure_programs)
                         : std::make_unique<Oracle>(bundle, seed, options.data, options.level_random_seed, options.sequence_seed,
                                                   options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live,
                                                   options.flat_layers, options.void_start_platform, options.flat_tree, options.overworld_spawn, options.overworld_spawn_angle, options.terrain,
-                                                  options.native_plains_habitat, options.flat_biome)),
-          after_(oracle_->dump()), before_(after_) {}
+                                                  options.native_plains_habitat, options.flat_biome, options.store_number,
+                                                  options.structure_programs)),
+          after_(oracle_->dump()), before_(after_) { oracle_->interpreter(options.block_interpreter); }
 
     runtime::CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands) override {
         return oracle_->apply_command_prefix(commands);
@@ -56,6 +58,7 @@ public:
         });
         before_ = std::move(after_);
         after_ = oracle_->dump();
+        directories_.clear();
         // The light observed this tick comes from the preceding tick's
         // final blocks. Retain that change set even if nobody read it.
         previous_ = std::move(feed_);
@@ -89,9 +92,21 @@ public:
         require_complete();
         return oracle_->storage_updates();
     }
+    std::span<const runtime::PlacementUpdate> placement_updates() const override {
+        require_complete();
+        return oracle_->placement_updates();
+    }
     gameplay::ScoreSnapshot score_snapshot() const override {
         require_complete();
         return after_.scores;
+    }
+    std::span<const runtime::ScoreRelease> score_releases() const override {
+        require_complete();
+        return oracle_->score_releases();
+    }
+    const runtime::BlockEffects& block_effects() const override {
+        require_complete();
+        return oracle_->block_effects();
     }
     std::span<const runtime::ScoreUpdate> score_updates() const override {
         require_complete();
@@ -100,7 +115,7 @@ public:
     runtime::Globals globals() const override {
         require_complete();
         return {after_.weather, after_.day_time, gameplay::game_rule_value(bundle_, after_.game_rules, "doDaylightCycle") != 0,
-                after_.default_game_mode};
+                after_.default_game_mode, after_.world_spawn};
     }
     const gameplay::MapData* map(std::int32_t id) const override {
         require_complete();
@@ -143,6 +158,37 @@ public:
         }
         return *candidates_;
     }
+    const gameplay::StructureProgram* structure_program(DimensionId id) const override {
+        require_complete();
+        return oracle_->structure_program(id);
+    }
+
+    const gameplay::StructureOrigins& structure_origins(DimensionId id) const override {
+        require_complete();
+        if (id > DimensionId::the_end) throw std::out_of_range("structure directory dimension");
+        auto [entry, inserted] = directories_.try_emplace(id);
+        if (inserted) {
+            if (const auto* level = find_level(after_, id)) {
+                for (const auto& column : level->chunks)
+                    if (!column.structures.starts().empty()) entry->second.emplace(column.pos, column.structures);
+                for (const auto& [pos, data] : level->pending_structures)
+                    if (!data.structures().starts().empty()) entry->second.emplace(pos, data.structures());
+            }
+        }
+        return entry->second;
+    }
+    std::optional<gameplay::ColumnStructures> structure_index(ChunkKey key) const override {
+        require_complete();
+        const auto* level = find_level(after_, key.dimension);
+        if (!level) return std::nullopt;
+        const auto& columns = level->chunks;
+        const auto it = std::ranges::lower_bound(columns, key.pos, {}, &gameplay::LevelDump::Chunk::pos);
+        if (it != columns.end() && it->pos == key.pos) return it->structures;
+        const auto pending = level->pending_structures.find(key.pos);
+        if (pending != level->pending_structures.end()) return pending->second.structures();
+        return std::nullopt;
+    }
+
     std::optional<runtime::ColumnSnapshot> column(ChunkKey key) const override {
         require_complete();
         const auto& level = after_.level(key.dimension);
@@ -228,6 +274,18 @@ public:
         if (entity.kind != gameplay::BlockType::moving_piston) return std::nullopt;
         return gameplay::Motion::unpack(entity.motion);
     }
+    const gameplay::BiomeWeather* overworld_weather(std::string_view biome) const override {
+        require_complete();
+        return oracle_->overworld_weather(biome);
+    }
+    std::optional<std::int32_t> overworld_sea_level() const override {
+        require_complete();
+        return oracle_->overworld_sea_level();
+    }
+    std::string_view biome_at(DimensionId level, BlockPos pos) const override {
+        require_complete();
+        return oracle_->biome_at(level, pos);
+    }
     contracts::Result<gameplay::BlockState> block(DimensionId level, BlockPos pos) const override {
         require_complete();
         const auto& shape = bundle_.shape(level);
@@ -248,12 +306,46 @@ public:
         if (it == l->block_entities.end() || it->first != pos) return std::optional<gameplay::BlockEntity>{};
         return std::optional(it->second);
     }
+    const contracts::DispensedEquipment* dispensed_equipment(contracts::OrderKey key) const override {
+        const auto& fitted = oracle_->fitted();
+        const auto it = fitted.find(key);
+        return it == fitted.end() ? nullptr : &it->second;
+    }
+    const contracts::ItemStack* granted_item(contracts::OrderKey key) const override {
+        const auto& granted = oracle_->granted();
+        const auto it = granted.find(key);
+        return it == granted.end() ? nullptr : &it->second;
+    }
+    std::span<const gameplay::Criterion> criteria() const override { return oracle_->criteria(); }
+    std::span<const gameplay::CartStep> cart_path(contracts::DimensionId level,
+                                                  contracts::EntityId id) const override {
+        const auto& paths = oracle_->cart_paths();
+        const auto it = paths.find({level, id});
+        if (it == paths.end()) return {};
+        return it->second;
+    }
+    const gameplay::food::Protection* death_protection(contracts::OrderKey key) const override {
+        const auto& protections = oracle_->protections();
+        const auto it = protections.find(key);
+        return it == protections.end() ? nullptr : &it->second;
+    }
     std::optional<gameplay::Entity> appearance(DimensionId level, contracts::EntityId id) const override {
         require_complete();
         const auto& appearances = oracle_->appearances();
         const auto it = appearances.find({level, id});
         if (it == appearances.end()) return std::nullopt;
         return it->second;
+    }
+    std::optional<DragonBar> dragon_bar() const override {
+        require_complete();
+        const auto& fight = after_.end_fight;
+        if (!fight || fight->killed || !fight->dragon) return {};
+        std::optional<DragonBar> result;
+        visit_loaded_entities(DimensionId::the_end, [&](const gameplay::Entity& actor) {
+            if (actor.kind == gameplay::EntityKind::ender_dragon && actor.uuid == *fight->dragon && !actor.returns)
+                result = DragonBar{actor.uuid, actor.dragon().health / 200.f, !fight->audience_clock};
+        });
+        return result;
     }
     std::optional<gameplay::Entity> entity(DimensionId level, contracts::EntityId id) const override {
         require_complete();
@@ -263,6 +355,15 @@ public:
         if (it == l->entities.end() || it->id != id || it->returns != 0) return std::nullopt;
         if (!loaded(*l, contracts::chunk_of(contracts::block_of(it->position)))) return std::nullopt;
         return *it;
+    }
+    bool visit_loaded_entities(DimensionId id, const std::function<void(const gameplay::Entity&)>& visit) const override {
+        require_complete();
+        if (!visit || !contracts::valid_dimension(static_cast<std::uint8_t>(id))) return false;
+        if (const auto* level = find_level(after_, id)) {
+            for (const auto& e : level->entities)
+                if (!e.returns && loaded(*level, contracts::chunk_of(contracts::block_of(e.position)))) visit(e);
+        }
+        return true;
     }
     // From the blocks at the end of the tick before the last, from scratch
     // around the column read (a column's light depends only on the columns
@@ -311,6 +412,7 @@ private:
     const contracts::VersionBundle& bundle_;
     std::unique_ptr<Oracle> oracle_;
     gameplay::WorldDump after_, before_;
+    mutable std::map<DimensionId, gameplay::StructureOrigins> directories_;
     runtime::ChangeFeed feed_, previous_;
     mutable std::optional<std::vector<contracts::TraceRecord>> events_;
     mutable std::optional<runtime::PersistenceChanges> dirty_;

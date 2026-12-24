@@ -47,6 +47,7 @@ CIRCUIT_TEST("equippable command arguments reproduce the official stone stack bo
         require(contracts::removes_equippable(removed.components) && saved && saved->find("!minecraft:equippable") &&
                 body("iron_helmet[!equippable]") == "00011c", "explicit removal and hover representation");
         require(body("stone[!equippable]") == "0000", "nothing to remove");
+        require(body("iron_helmet[!damage]") == "000103", "removing wear leaves the equipment component alone");
     }
 }
 
@@ -60,7 +61,7 @@ CIRCUIT_TEST("equippable item arguments validate nested resources and keep other
             "stone[equippable={slot:head,allowed_entities:[player,missing]}]", "stone[equippable={slot:head,allowed_entities:1}]",
             "stone[equippable={slot:head,equip_sound:{sound_id:missing,range:1e100f}}]",
             R"(stone[equippable={slot:head,equip_sound:{sound_id:"UP:bad"}}])",
-            "stone[equippable={slot:head},custom_data={value:1e100f}]", "stone[!equippable={}]", "iron_helmet[!damage]",
+            "stone[equippable={slot:head},custom_data={value:1e100f}]", "stone[!equippable={}]", "iron_helmet[!damage={}]",
             "iron_helmet[!equippable,!minecraft:equippable]", "iron_helmet[equippable={slot:head},!equippable]"})
             require(!server::item_argument(malformed, tables, codec, {}), malformed);
         const auto signed_range = server::item_argument(

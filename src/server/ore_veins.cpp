@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "ore_veins.hpp"
 #include "density_json.hpp"
-#include <circuit/gameplay/random_sequence.hpp>
+#include "aquifer.hpp"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -10,8 +10,8 @@ namespace circuit::server {
 
 OreVeins::OreVeins(const auth::Json& router, const Definitions& functions, const Definitions& noises,
                    std::int64_t seed, contracts::WorldShape shape, int width, int height,
-                   std::vector<std::string>& materials)
-    : source_(seed, "minecraft:ore"), shape_(shape), window_(shape) {
+                   std::vector<std::string>& materials, NoiseRandom mode)
+    : source_(seed, "minecraft:ore", mode), shape_(shape), window_(shape) {
     using namespace density_json;
     // The ore bands all fit within eight sections. Restrict the density
     // graphs only if their original interpolation lattice stays aligned.
@@ -19,7 +19,7 @@ OreVeins::OreVeins(const auth::Json& router, const Definitions& functions, const
         window_ = {-64, 128};
     const auto load = [&](std::string_view key) -> Channel {
         const auto& value = field(router, key);
-        auto graph = SpatialDensity::compile(value, functions, noises, seed, window_, width, height);
+        auto graph = SpatialDensity::compile(value, functions, noises, seed, window_, width, height, mode);
         if (!graph) throw std::invalid_argument(graph.error());
         if (value.kind() == Kind::number) return {{}, value.as_number()};
         return {std::move(*graph), 0.};
@@ -37,8 +37,10 @@ OreVeins::OreVeins(const auth::Json& router, const Definitions& functions, const
     iron_ = {reserve("minecraft:tuff"), reserve("minecraft:deepslate_iron_ore"), reserve("minecraft:raw_iron_block")};
 }
 
-void OreVeins::apply(contracts::ChunkPos pos, std::span<const double> density, std::span<std::uint8_t> result) const {
-    if (density.size() != static_cast<std::size_t>(shape_.height) * 256 || result.size() != density.size())
+void OreVeins::apply(contracts::ChunkPos pos, std::span<const double> density, std::span<const AquiferCell> local,
+                     std::span<gameplay::Terrain::MaterialId> result) const {
+    if (density.size() != static_cast<std::size_t>(shape_.height) * 256 || result.size() != density.size() ||
+        (!local.empty() && local.size() != density.size()))
         throw std::invalid_argument("incorrect vein column size");
     const auto origin = contracts::chunk_origin(pos, shape_.min_y);
     if ((!channels_[0].field && std::abs(channels_[0].constant) < .4) ||
@@ -62,7 +64,9 @@ void OreVeins::apply(contracts::ChunkPos pos, std::span<const double> density, s
             const double taper = edge < 20 ? -.2 + (edge / 20.) * .2 : 0.;
             for (int i = 0; i < 256; ++i) {
                 const int target = (y - shape_.min_y) * 256 + i;
-                if (density[target] <= 0.) continue;
+                // Aquifer pressure can close a cavity. The wall participates
+                // in vein placement even where the original density was negative.
+                if (local.empty() ? density[target] <= 0. : local[target] != AquiferCell::solid) continue;
                 const int offset = (y - window_.min_y) * 256 + i;
                 const double toggle = at(0, offset);
                 const double strength = std::abs(toggle);
