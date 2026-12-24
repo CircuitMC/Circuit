@@ -60,4 +60,32 @@ CIRCUIT_TEST("Anvil keeps structure blocks, jigsaw blocks and the structures of 
         require(back && back->size == t.size && back->cells == t.cells && back->palettes == t.palettes, "the same structure");
     }
 }
+
+CIRCUIT_TEST("structures whose names are no file names do not stop an export") {
+    constexpr circuit::entity::Uuid space{72, 54};
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        WorldDump world;
+        world.entity_namespace = space;
+        world.next_entity_id = 1;
+        world.level(DimensionId::overworld).chunks.push_back({.pos = {0, 0}});
+        ed::Template t;
+        t.size = {1, 1, 1};
+        t.palettes = {{blocks::stone().raw()}};
+        t.cells = {{0, 0, 0, 0}};
+        const auto value = std::make_shared<const ed::Template>(t);
+        // As redstone saves them.
+        for (const auto& name : {std::string("t:a"), std::string("t:a.nbt/b"), "t:" + std::string(300, 'y'), std::string("t:z")})
+            require(world.templates.store(name, value), "a structure in memory");
+        fixture::Directory dir;
+        const auto path = dir.root / "core";
+        const auto saved = anvil::export_world(world, bundle, path, {.expected_entity_namespace = space});
+        require(saved.has_value(), saved ? "" : saved.error());
+        const auto skipped = std::ranges::count_if(saved->notes, [](const auto& n) { return n.contains("was not written"); });
+        require(skipped == 2, "both are named in the report");
+        const auto cold = anvil::import_world(path, bundle, {.entity_namespace = space, .read_flat_biome = true});
+        require(cold && cold->state.templates.entries().size() == 2 && cold->state.templates.find("t:a") && cold->state.templates.find("t:z"),
+                "the others are there");
+    }
+}
 } // namespace

@@ -295,6 +295,19 @@ CIRCUIT_TEST("a player in creative mode places both blocks") {
         b.step({use});
         require(b.at({4, 5, 4}).is_air(), "not in survival");
         use.survival = false;
+        use.barred = true;
+        for (const bool cooling : {false, true}) for (const bool spared : {false, true}) {
+            use.cooling = cooling;
+            use.spared = spared;
+            b.step({use});
+            require(b.at({4, 5, 4}).is_air(), "not without the rights");
+        }
+        use.spared = false;
+        use.wear_stream = 0;
+        b.step({use});
+        require(b.at({4, 5, 4}).is_air(), "with every form of the command");
+        use.wear_stream.reset();
+        use.barred = use.cooling = false;
         b.step({use});
         const auto s = b.structure({4, 5, 4});
         require(s.mode == ed::Mode::load && s.author == "alice", "placed to load, with its author: " + s.author);
@@ -519,6 +532,281 @@ CIRCUIT_TEST("the button of a jigsaw block builds the recorded pieces") {
         for (const auto& [target, pool, levels] : std::array{std::tuple{"t:nope", "t:next", 2}, std::tuple{"t:in", "t:nope", 2},
                                                             std::tuple{"t:in", "minecraft:empty", 2}, std::tuple{"t:in", "t:next", 0}})
             expect(build("east_up", target, pool, levels, false), "0 20,5,20 jigsaw ");
+    }
+}
+
+circuit::net::Bytes window_edit(live::Live& s, BlockPos at, int action, int mode, std::string_view name, int side) {
+    auto w = s.packets.play("set_structure_block");
+    w.position({at.x, at.y, at.z}).varint(action).varint(mode).string(name, 32767);
+    for (const int v : {0, 1, 0, side, side, side}) w.i8(static_cast<std::int8_t>(v));
+    return w.varint(0).varint(0).string("", 128).f32(1).varlong(0).u8(1).take();
+}
+
+// The contents of a block as a template holds them.
+Blob saved_contents(const circuit::protocol::nbt::Tag& tag) {
+    circuit::protocol::Writer w;
+    circuit::protocol::nbt::write_network(w, circuit::protocol::nbt::canonical(tag));
+    return Blob(w.take());
+}
+
+// 48 blocks to a side, each a sign with two full texts.
+ed::Template signs() {
+    using circuit::protocol::nbt::Tag;
+    const auto text = [] {
+        auto side = Tag::compound(), lines = Tag::list(circuit::protocol::nbt::TagType::string);
+        for (int n = 0; n < 4; ++n) lines.push(Tag::string("\"\""));
+        side.set("messages", std::move(lines));
+        side.set("color", Tag::string("black"));
+        side.set("has_glowing_text", Tag::boolean(false));
+        return side;
+    };
+    auto sign = Tag::compound();
+    sign.set("id", Tag::string("minecraft:sign"));
+    sign.set("is_waxed", Tag::boolean(false));
+    sign.set("front_text", text());
+    sign.set("back_text", text());
+    const auto contents = saved_contents(sign);
+    ed::Template t;
+    t.size = {48, 48, 48};
+    t.palettes = {{registry_block("oak_sign").raw()}};
+    for (std::uint16_t y = 0; y < 48; ++y) for (std::uint16_t x = 0; x < 48; ++x) for (std::uint16_t z = 0; z < 48; ++z) {
+        t.data.push_back(contents);
+        t.cells.push_back({x, y, z, 0, static_cast<std::uint32_t>(t.data.size())});
+    }
+    return t;
+}
+
+CIRCUIT_TEST("the largest structure of a button is read back with the contents of every block") {
+    const live::Directory dir;
+    for (const auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        auto t = signs();
+        require(t.valid(), "within the limits");
+        // Items in items in items: deeper than any structure of the game.
+        auto deep = circuit::protocol::nbt::Tag::compound();
+        for (int n = 0; n < 40; ++n) {
+            auto outer = circuit::protocol::nbt::Tag::compound();
+            outer.set("item", std::move(deep));
+            deep = std::move(outer);
+        }
+        t.data.front() = saved_contents(deep);
+        require(host::store_template_file(bundle, dir.path, "t:full", t).has_value(), "written");
+        const auto back = host::find_template_file(bundle, dir.path, "t:full");
+        require(back.has_value(), back ? "" : back.error());
+        require(*back && (**back).size == t.size && (**back).cells.size() == t.cells.size() && (**back).data == t.data, "all of it");
+        ed::TemplateLibrary library;
+        require(library.store("t:full", *back), "the world keeps it");
+    }
+}
+
+CIRCUIT_TEST("many presses of the load button fit into one record of the log") {
+    for (const auto* version : live::releases) {
+        live::Live s(version, nullptr);
+        s.command("gamemode creative");
+        s.turn();
+        s.command("setblock 9 0 8 structure_block[mode=load]");
+        s.turn();
+        auto t = signs();
+        t.data.clear();
+        for (auto& c : t.cells) c.data = 0;
+        require(host::store_template_file(s.config.bundle(), s.dir.path, "t:big", t).has_value(), "a file");
+        for (int round = 0; round < 2; ++round) {
+            for (int n = 0; n < 60; ++n) s.input(window_edit(s, {9, 0, 8}, 2, 1, "t:big", 0));
+            s.turn();
+            require(s.here(), "the server goes on");
+        }
+        require(s.world->read_engine().structure_templates().find("t:big") != nullptr, "loaded");
+    }
+}
+
+CIRCUIT_TEST("a frozen clock does not hold up the edits of a structure block") {
+    constexpr BlockPos box{9, 0, 8};
+    for (const auto* version : live::releases) {
+        live::Live s(version, nullptr);
+        s.command("gamemode creative");
+        s.turn();
+        s.command("setblock 9 0 8 structure_block");
+        s.command("setblock 9 1 8 stone");
+        s.turn();
+        s.turn();
+        s.freeze();
+        s.frozen_turn();
+        std::size_t from = s.network->delivered(s.id).frames.size();
+        const auto press = [&](int action, int mode, std::string_view name, int side) {
+            s.input(window_edit(s, box, action, mode, name, side));
+            require(s.frozen_turn() && s.here(), "nothing waits for the next tick");
+            return heard(s, from);
+        };
+        auto answer = press(0, 2, "t:q", 0);
+        require(answer.names == "block_update block_entity_data " && answer.bytes.contains("t:q"), "Done: " + answer.names);
+        s.use(box);
+        s.frozen_turn();
+        answer = heard(s, from);
+        require(answer.names.starts_with("block_entity_data") && answer.bytes.contains("t:q"), "the window shows the edit: " + answer.names);
+        answer = press(1, 0, "t:a/one", 1);
+        require(answer.names.contains("system_chat") && answer.names.contains("block_update block_entity_data") &&
+                answer.bytes.contains("structure_block.save_success"), "Save: " + answer.names);
+        answer = press(1, 0, "", 1);
+        require(answer.bytes.contains("invalid_structure_name"), "a refused edit");
+        s.freeze(false);
+        s.turn();
+        answer = heard(s, from);
+        require(!answer.names.contains("system_chat"), "the tick does not answer again: " + answer.names);
+        require(std::filesystem::exists(s.dir.path / "generated/t/structures/a/one.nbt"), "the file follows with the tick");
+        s.restart(false);
+    }
+}
+
+CIRCUIT_TEST("a creative player without rights neither places nor breaks the blocks of operators") {
+    constexpr BlockPos box{9, 0, 8};
+    for (const auto* version : live::releases) {
+        live::Live s(version, nullptr);
+        s.command("gamemode creative");
+        s.turn();
+        s.command("setblock 9 0 8 stone");
+        s.command("setblock 7 0 8 chest");
+        s.turn();
+        s.turn();
+        s.operators = false;
+        s.restart(true);
+        const auto at = [&](BlockPos p) { return s.world->read_engine().block(DimensionId::overworld, p).value_or(blocks::air()); };
+        const auto hold = [&](std::string_view name) {
+            const auto item = items::by_name(std::format("minecraft:{}", name));
+            require(item.has_value(), "the item exists");
+            s.turn({SetPlayerSlot{live::player, 36, {*item, 1}}});
+            s.turn();
+        };
+        constexpr BlockPos chest{7, 0, 8};
+        // The block comes from a chest into the hand and is used before the
+        // click has run, so the session does not know the stack yet.
+        std::size_t opened = s.network->delivered(s.id).frames.size();
+        const auto take_and_place = [&](std::string_view name) {
+            s.turn({SetPlayerSlot{live::player, 36, {}}, SetPlayerSlot{live::player, 9, {*items::by_name(std::format("minecraft:{}", name)), 1}}});
+            s.turn();
+            s.use(chest);
+            s.turn();
+            s.turn();
+            const auto screens = s.selected(s.id, opened, "open_screen");
+            require(screens.size() == 1, "the chest opens");
+            const auto window = std::to_integer<int>(screens[0].at(1));
+            s.input(s.packets.play("container_click").varint(window).varint(0).i16(27).i8(0).varint(2).varint(0).u8(0).take());
+            s.use(box);
+            s.turn();
+            require(!s.slot(36).empty(), "the stack is in the hand");
+            s.input(s.packets.play("container_close").varint(window).take());
+            s.turn();
+        };
+        for (const auto* name : {"structure_block", "jigsaw", "command_block", "repeating_command_block", "chain_command_block"}) {
+            hold(name);
+            s.use(box);
+            s.turn();
+            require(at({9, 1, 8}).is_air(), std::format("{} is not placed", name));
+            take_and_place(name);
+            require(at({9, 1, 8}).is_air(), std::format("{} is not placed after a click", name));
+        }
+        // Other blocks are, also after a click.
+        take_and_place("stone");
+        require(at({9, 1, 8}) == blocks::stone(), "stone is placed");
+        for (const auto* name : {"structure_block", "jigsaw", "command_block"}) {
+            s.operators = true;
+            s.restart(true);
+            s.command(std::format("setblock 9 1 8 {}", name));
+            s.turn();
+            s.turn();
+            s.operators = false;
+            s.restart(true);
+            const auto before = at({9, 1, 8});
+            require(!before.is_air() && before != blocks::stone(), "a block to break");
+            std::size_t from = s.network->delivered(s.id).frames.size();
+            s.input(s.packets.play("player_action").varint(0).position({9, 1, 8}).u8(1).varint(++s.sequence).take());
+            s.turn();
+            const auto answer = heard(s, from);
+            require(at({9, 1, 8}) == before, std::format("{} is not broken", name));
+            require(answer.names == (std::string_view(name) == "command_block" ? "block_update " : "block_update block_entity_data "),
+                    std::format("{} comes back: {}", name, answer.names));
+        }
+    }
+}
+
+CIRCUIT_TEST("a structure is not saved under a name that no file can have") {
+    for (const auto id : versions) {
+        Bench b(id);
+        b.step({b.cell(desk, "structure_block"), place({5, 4, 4}, blocks::stone())});
+        ed::Structure s;
+        s.mode = ed::Mode::save;
+        s.offset = {1, 0, 0};
+        s.size = {1, 1, 1};
+        const auto save = [&](std::string name) { s.name = std::move(name); return b.press(ed::Action::save, s); };
+        require(save("t:a") == ed::Answer::save_success && save("t:a.nbt/b") == ed::Answer::save_failure &&
+                save("t:d.nbt/b") == ed::Answer::save_success && save("t:d") == ed::Answer::save_failure &&
+                save("t:d/e") == ed::Answer::save_success, "a file is no directory");
+        require(save("t:" + std::string(251, 'x')) == ed::Answer::save_success &&
+                save("t:" + std::string(252, 'x')) == ed::Answer::save_failure &&
+                save("t:" + std::string(256, 'x') + "/b") == ed::Answer::save_failure, "255 bytes with the extension");
+    }
+}
+
+// Recorded: a pillager of a raid that goes on takes part in it again. Without
+// that raid only the number of the wave remains.
+CIRCUIT_TEST("a raider from a structure belongs to its raid as long as there is one") {
+    using circuit::protocol::nbt::Tag;
+    for (const auto id : versions) for (const auto* kind : {"pillager", "witch"}) for (const bool raid : {false, true}) {
+        Bench b(id);
+        b.step({SetDifficulty{2}, b.cell(desk, "structure_block")});
+        if (raid) {
+            auto state = b.strict->dump();
+            Raid r;
+            r.id = 7;
+            r.center = desk;
+            r.groups = 2;
+            r.waves = 3;
+            r.started = true;
+            state.raids.levels[0].last_id = 8;
+            state.raids.levels[0].events.push_back(r);
+            b.restore(state);
+        }
+        // The full record of the body as a saved structure holds it.
+        Bench maker(id);
+        SpawnGroundMob born;
+        born.species = std::string_view(kind) == "witch" ? GroundSpecies::witch : GroundSpecies::pillager;
+        born.position = {4.5, 7., 4.5};
+        born.health = 20.f;
+        if (born.species == GroundSpecies::pillager) born.equipment = EquipmentProfile::initial(born.species);
+        born.no_ai = born.no_gravity = born.persistent = true;
+        maker.step({SetDifficulty{2}, born});
+        const auto source = maker.strict->dump();
+        require(source.overworld().entities.size() == 1, "a body to save");
+        const std::array<const Entity*, 1> group{&source.overworld().entities[0]};
+        const auto blob = maker.options.templates->save(DimensionId::overworld, group);
+        circuit::protocol::Reader fields(blob.bytes());
+        auto body = circuit::protocol::nbt::read_network(fields).value();
+        body.set("RaidId", Tag::int_(7));
+        body.set("Wave", Tag::int_(1));
+        auto t = std::make_shared<ed::Template>();
+        t->size = {1, 1, 1};
+        t->palettes = {{blocks::air().raw()}};
+        t->cells = {{0, 0, 0, 0, 0}};
+        t->actors.push_back({{.5, 0., .5}, {}, saved_contents(body)});
+        ed::Structure s;
+        s.name = "t:raid";
+        s.mode = ed::Mode::load;
+        s.offset = {2, 0, 0};
+        s.size = {1, 1, 1};
+        s.ignore_entities = false;
+        require(b.press(ed::Action::load, s, {}, t) == ed::Answer::load_success, "loaded");
+        const auto state = b.strict->dump();
+        const auto& bodies = state.overworld().entities;
+        require(bodies.size() == 1, std::format("one {}", kind));
+        if (bodies[0].kind == EntityKind::pillager) {
+            const auto& role = std::get<RaiderData>(bodies[0].mob().equipped().profile.data);
+            require(role.raid == (raid ? 7 : 0) && role.wave == 1, std::format("raid {} wave {}", role.raid, role.wave));
+        }
+        if (raid) {
+            const auto& events = state.raids.levels[0].events;
+            require(events.size() == 1 && events[0].members.size() == (bodies[0].kind == EntityKind::pillager), "the raid counts it");
+        }
+        b.save();
+        b.step();
     }
 }
 } // namespace
