@@ -393,30 +393,31 @@ CIRCUIT_TEST("a trade that ends in a dropped root closes its window") {
     }
 }
 
-CIRCUIT_TEST("two colors of a sheep in one turn stay linked after the first one was dropped") {
+CIRCUIT_TEST("three colors of a sheep in one turn stay linked after the second one was dropped") {
     for (auto version : releases) {
         std::vector<std::string> reports;
         Scene h(version, 0, [&](std::string_view text) { reports.emplace_back(text); });
         Mirror client(h);
         h.tick({SpawnAnimal{AnimalSpecies::sheep, {1.5, 0, 1.5}}});
-        h.tick({SetPlayerSlot{player, hotbar_first, {items::red_dye, 1}},
+        h.tick({SetPlayerSlot{player, hotbar_first, {items::red_dye, 2}},
                 SetPlayerSlot{player, offhand_slot, {items::blue_dye, 1}}});
         client.read();
         require(client.bodies.size() == 1, "a visible sheep");
-        for (int hand : {0, 1})
+        for (int hand : {0, 1, 0})
             h.input(h.play("interact").varint(client.bodies.begin()->first).varint(0).varint(hand).boolean(false).take());
         int dyes{};
         turn(h, [&](Tampered& world) {
             dyes = static_cast<int>(std::ranges::count(world.records, TraceKind::sheep_dyed, &TraceRecord::kind));
-            // The first dye is read and its root fails after that.
-            const auto first = std::ranges::find(world.records, TraceKind::sheep_wool_changed, &TraceRecord::kind);
-            if (first == world.records.end()) return;
-            auto bad = *first;
+            const auto first = std::ranges::find(world.records, TraceKind::sheep_dyed, &TraceRecord::kind);
+            const auto second = std::find_if(first == world.records.end() ? first : first + 1, world.records.end(),
+                                             [](const auto& e) { return e.kind == TraceKind::sheep_dyed; });
+            if (second == world.records.end()) return;
+            auto bad = *second;
             bad.kind = TraceKind::gateway_pulse;
             bad.a = 1;
-            world.records.insert(first + 1, bad);
+            world.records.insert(second, bad);
         });
-        require(dyes == 2, std::format("{} dyes in one turn on {}", dyes, version));
+        require(dyes == 3, std::format("{} dyes in one turn on {}", dyes, version));
         require(reports.size() == 1, std::format("only the dropped root is reported on {}: {}", version, reports.back()));
     }
 }
