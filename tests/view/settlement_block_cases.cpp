@@ -84,7 +84,7 @@ CIRCUIT_TEST("a column keeps its pieces when an earlier neighbour asks for too m
     const auto registry = server::compile_structure_registry(packs,3523,DimensionId::overworld,palette,
         [](int,int,int) { return std::string_view("minecraft:plains"); },{},{.seed = {},.fixed_biome = true}).value();
     const auto catalog = server::jigsaw::resolve(version,packs,registry,palette,std::nullopt);
-    const server::jigsaw::Piece flower{&catalog.pools.at("lab:garden")->entries.front(),TemplateRotation::none,
+    const server::jigsaw::Piece flower{&catalog.pools.at("lab:garden")->entries.front(),server::TemplateRotation::none,
                                        {8,120,8},{{8,120,8},{8,120,8}},{}};
     for (const bool costly : {false,true}) {
         const auto layer = server::jigsaw::settlements(version,packs,{ground->biomes(),{},{},true,true},3523,catalog,ground,
