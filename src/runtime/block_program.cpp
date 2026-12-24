@@ -91,7 +91,8 @@ BlockSource::Result BlockProgramState::apply(const Command& command) {
         return gameplay::apply_spawnpoint(ctx, *spawn, command.dimension) ? BlockSource::Result{true, 1} : BlockSource::Result{};
     if (const auto* move = contracts::get_if<PlayerTransport>(&body))
         return ctx.transport_player(*move, command.dimension) ? BlockSource::Result{true, 1} : BlockSource::Result{};
-    if (ctx.dimension() != command.dimension) return {};
+    // `execute in` reaches the other levels as well.
+    const gameplay::CommandActorLevel scope(ctx, command.dimension);
     if (const auto* block = contracts::get_if<SetBlock>(&body)) {
         if (!block->command_placement) return {};
         const auto result = gameplay::detail::placement_cell(ctx, *block, false);

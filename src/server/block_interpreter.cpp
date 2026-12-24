@@ -62,15 +62,18 @@ public:
     std::optional<gameplay::Motion> piston_motion_at_start(DimensionId, BlockPos) const override { return {}; }
 
     Result<gameplay::BlockState> block(DimensionId level, BlockPos pos) const override {
-        if (level != ctx.dimension() || !ctx.chunk_generation(chunk_of(pos))) return std::unexpected(ErrorCode::unloaded_chunk);
+        const gameplay::CommandActorLevel scope(ctx, level);
+        if (!ctx.chunk_generation(chunk_of(pos))) return std::unexpected(ErrorCode::unloaded_chunk);
         if (!gameplay::in_world(ctx.world(), pos)) return std::unexpected(ErrorCode::out_of_bounds);
         return ctx.block(pos);
     }
     std::string_view biome_at(DimensionId level, BlockPos pos) const override {
-        return level == ctx.dimension() ? ctx.biome_at(pos) : std::string_view{};
+        const gameplay::CommandActorLevel scope(ctx, level);
+        return ctx.biome_at(pos);
     }
     Result<std::optional<gameplay::BlockEntity>> block_entity(DimensionId level, BlockPos pos) const override {
         if (auto ok = block(level, pos); !ok) return std::unexpected(ok.error());
+        const gameplay::CommandActorLevel scope(ctx, level);
         if (auto* be = ctx.peek_block_entity(pos)) return std::optional{*be};
         return std::optional<gameplay::BlockEntity>{};
     }
@@ -85,6 +88,7 @@ public:
     }
     std::pair<std::uint8_t, std::uint8_t> light(DimensionId level, BlockPos pos) const override {
         if (!block(level, pos)) return {};
+        const gameplay::CommandActorLevel scope(ctx, level);
         return {ctx.sky_light(pos), ctx.block_light(pos)};
     }
     bool visit_loaded_entities(DimensionId level, const std::function<void(const gameplay::Entity&)>& visit) const override {
