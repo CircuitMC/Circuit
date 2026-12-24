@@ -204,8 +204,8 @@ inline void ColumnStore::visit([[maybe_unused]] ChunkPos pos) const {
 ColumnStore::Entities& ColumnStore::entities(ChunkPos pos) {
     touch(pos);
     visit(pos);
-    const auto it = columns_.find(pos);
-    return it == columns_.end() ? awaiting_[pos] : it->second.data().entities;
+    auto* column = find_column(pos);
+    return column ? column->data().entities : awaiting_[pos];
 }
 
 ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial, Import mode)
@@ -282,11 +282,19 @@ ColumnStore::Column& ColumnStore::owner(BlockPos pos) {
     return it->second;
 }
 
+ColumnStore::Column* ColumnStore::search_column(ChunkPos pos) const {
+    const auto it = columns_.find(pos);
+    if (it == columns_.end()) return nullptr;
+    // The map is only const here; its columns belong to the store.
+    auto* column = const_cast<Column*>(&it->second);
+    near(pos) = {pos, column};
+    return column;
+}
+
 const ColumnStore::Column* ColumnStore::loaded(ChunkPos pos) const {
     visit(pos);
-    const auto it = columns_.find(pos);
-    if (it == columns_.end() || it->second.record.level == ChunkLevel::unloaded) return nullptr;
-    return &it->second;
+    const auto* column = find_column(pos);
+    return column && column->record.level != ChunkLevel::unloaded ? column : nullptr;
 }
 
 bool ColumnStore::inhabit(ChunkPos pos) {
@@ -306,14 +314,14 @@ void ColumnStore::set_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) {
 
 const LevelDump::Chunk* ColumnStore::record(ChunkPos pos) const {
     visit(pos);
-    const auto it = columns_.find(pos);
-    return it == columns_.end() ? nullptr : &it->second.record;
+    const auto* column = find_column(pos);
+    return column ? &column->record : nullptr;
 }
 
 ColumnStore::Payload* ColumnStore::payload(ChunkPos pos) {
     visit(pos);
-    const auto it = columns_.find(pos);
-    return it == columns_.end() ? nullptr : it->second.payload.get();
+    const auto* column = find_column(pos);
+    return column ? column->payload.get() : nullptr;
 }
 
 ColumnStore::Payload& ColumnStore::ensure_payload(ChunkPos pos) {
