@@ -237,6 +237,9 @@ void Sessions::take_pick(Player& p, ItemStack wanted, const runtime::Engine& eng
 }
 
 void Sessions::pick(Player& p, const server::intent::Pick& target, const runtime::Engine& engine, net::Outbox& out) {
+    // While ticks are frozen the readable inventory is that of the last closed
+    // tick, and a stack dropped since then would come back.
+    if (ticking_.frozen && !ticking_.steps) return;
     // Another change of this inventory may still be waiting in this turn.
     if (!command_inventory(p, engine)) return;
     auto item = target.block ? block_pick(p, {target.block->x, target.block->y, target.block->z}, target.data, engine) :

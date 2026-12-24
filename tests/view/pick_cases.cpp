@@ -111,11 +111,11 @@ CIRCUIT_TEST("blocks without an item of their name give the recorded one or none
             "a piston head by its kind");
     for (auto version : versions) {
         Picker h(version);
-        h.tick({place(target, h.named("wheat")), place({1, -1, 2}, h.named("farmland"))});
-        if (h.engine->block(level, target) == h.named("wheat")) {
-            h.pick();
-            require(h.slot(36) == ItemStack{items::wheat_seeds, 1}, "seeds from the crop");
-        }
+        h.tick({place(target, blocks::air()), place({1, -1, 2}, h.named("farmland"))});
+        h.tick({place(target, h.named("wheat"))});
+        require(h.engine->block(level, target) == h.named("wheat"), "a crop on its field");
+        h.pick();
+        require(h.slot(36) == ItemStack{items::wheat_seeds, 1}, "seeds from the crop");
         h.selected({});
         h.tick({place(target, blocks::air())});
         h.pick();
