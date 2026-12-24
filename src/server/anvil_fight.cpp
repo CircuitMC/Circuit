@@ -17,10 +17,15 @@ read_end_fight(const Tag& tag, std::uint64_t seed) {
             return std::unexpected("level.dat: duplicate DragonFight." + key);
         const auto& item = *tag.find(key);
         if (key == "Gateways") {
-            if (item.type() != TagType::int_array || item.array().size() > 20)
-                return std::unexpected("level.dat: invalid DragonFight.Gateways");
+            // 1.21.4 saves an array and 1.21.8 a list.
+            std::vector<std::int64_t> slots;
+            if (item.type() == TagType::int_array) slots.assign(item.array().begin(), item.array().end());
+            else if (item.type() == TagType::list && (item.element() == TagType::int_ || item.items().empty()))
+                for (const auto& entry : item.items()) slots.push_back(entry.integer());
+            else return std::unexpected("level.dat: invalid DragonFight.Gateways");
+            if (slots.size() > 20) return std::unexpected("level.dat: invalid DragonFight.Gateways");
             state.gateways.clear();
-            for (auto slot : item.array()) {
+            for (auto slot : slots) {
                 if (slot < 0 || slot >= 20) return std::unexpected("level.dat: invalid DragonFight gateway index");
                 state.gateways.push_back(static_cast<std::uint8_t>(slot));
             }
@@ -52,7 +57,7 @@ read_end_fight(const Tag& tag, std::uint64_t seed) {
     return state;
 }
 
-Tag save_end_fight(const std::optional<gameplay::EndFight>& state) {
+Tag save_end_fight(const std::optional<gameplay::EndFight>& state, bool modern) {
     auto tag = Tag::compound();
     tag.set("NeedsStateScanning", Tag::boolean(!state || state->needs_scan));
     tag.set("DragonKilled", Tag::boolean(state && state->killed));
@@ -69,7 +74,11 @@ Tag save_end_fight(const std::optional<gameplay::EndFight>& state) {
         const auto p = *state->portal;
         tag.set("ExitPortalLocation", Tag::int_array({p.x, p.y, p.z}));
     }
-    tag.set("Gateways", Tag::int_array({state->gateways.begin(), state->gateways.end()}));
+    if (modern) {
+        auto slots = Tag::list(TagType::end);
+        for (const auto slot : state->gateways) slots.push(Tag::int_(slot));
+        tag.set("Gateways", std::move(slots));
+    } else tag.set("Gateways", Tag::int_array({state->gateways.begin(), state->gateways.end()}));
     // Vanilla has no slot for the native tick cursor or per-crystal identity.
     if (state->summoning()) tag.set("IsRespawning", Tag::boolean(true));
     return tag;

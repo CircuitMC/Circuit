@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// What the official servers saved, read and written again.
+#include "saved_world.hpp"
+#include "../../src/server/server_data.hpp"
+#include <circuit/server/anvil.hpp>
+
+namespace {
+using namespace circuit::test;
+using circuit::contracts::BundleRegistry;
+using circuit::contracts::DimensionId;
+using circuit::contracts::VersionBundle;
+using saved_world::Tag;
+using saved_world::TagType;
+namespace fs = std::filesystem;
+namespace server = circuit::server;
+namespace anvil = server::anvil;
+using Directory = column_fixture::Directory;
+constexpr circuit::entity::Uuid realm{42, 9};
+
+const VersionBundle& bundle_of(std::string_view release) {
+    return **BundleRegistry::select_for_replay("java-" + std::string(release), circuit::contracts::portal_rules);
+}
+
+// A level with nothing but the given field of an official one.
+Tag bare_level(const VersionBundle& bundle, std::string_view key, const Tag& value) {
+    auto data = Tag::compound(), root = Tag::compound();
+    data.set("DataVersion", Tag::int_(bundle.data_version));
+    data.set(std::string(key), value);
+    root.set("Data", std::move(data));
+    return root;
+}
+
+CIRCUIT_TEST("the End fight of each official release reads and is written in its own form") {
+    for (const std::string release : {"1.21.4", "1.21.8"}) {
+        const auto& bundle = bundle_of(release);
+        const auto level = saved_world::load(saved_world::directory(release) / "level.dat");
+        const auto* fight = level.find("Data")->find("DragonFight");
+        const auto type = release == "1.21.4" ? TagType::int_array : TagType::list;
+        require(fight->find("Gateways")->type() == type, "the recorded form");
+        Directory dir;
+        saved_world::save(dir.root / "world/level.dat", bare_level(bundle, "DragonFight", *fight));
+        const auto read = anvil::import_world(dir.root / "world", bundle);
+        require(read.has_value(), read ? "" : read.error());
+        require(read->state.end_fight && read->state.end_fight->gateways.size() == 20 && read->state.end_fight->gateways[0] == 2 &&
+                read->state.end_fight->gateways[1] == 17, "gateway order");
+        const auto out = anvil::export_world(read->state, bundle, dir.root / "copy");
+        require(out.has_value(), out ? "" : out.error());
+        const auto copy = saved_world::load(dir.root / "copy/level.dat");
+        const auto* gateways = copy.find("Data")->find("DragonFight")->find("Gateways");
+        require(*gateways == *fight->find("Gateways"), "the same type and order");
+    }
+}
+
+CIRCUIT_TEST("a level without raids reads as each official release saves it") {
+    for (const std::string release : {"1.21.4", "1.21.8"}) {
+        const auto& bundle = bundle_of(release);
+        const auto file = fs::path("DIM1/data/raids_end.dat");
+        const auto saved = saved_world::load(saved_world::directory(release) / file);
+        require(!saved.find("data")->find("raids") && (saved.find("data")->find("Raids") != nullptr) == (release == "1.21.4"),
+                "the recorded form");
+        Directory dir;
+        const auto level = saved_world::load(saved_world::directory(release) / "level.dat");
+        saved_world::save(dir.root / "world/level.dat", bare_level(bundle, "Time", *level.find("Data")->find("Time")));
+        saved_world::save(dir.root / "world" / file, saved);
+        const anvil::ImportOptions in{.entity_namespace = realm, .read_dimensions = true};
+        const auto read = anvil::import_world(dir.root / "world", bundle, in);
+        require(read.has_value(), read ? "" : read.error());
+        const auto& raids = read->state.raids.levels[1];
+        require(raids.events.empty() && raids.clock > 0, "the clock of a level without raids");
+        const auto out = anvil::export_world(read->state, bundle, dir.root / "copy",
+                                             {.expected_entity_namespace = realm, .write_dimensions = true});
+        require(out.has_value(), out ? "" : out.error());
+        require(saved_world::load(dir.root / "copy" / file) == saved, "the same file");
+    }
+}
+} // namespace

@@ -5354,7 +5354,8 @@ private:
             const auto motion = gameplay::Motion::unpack(be.motion);
             t.set("id", Tag::string("minecraft:piston"));
             t.set("blockState", state_tag(content_.info(BlockState::decode(be.moving).value())));
-            t.set("facing", Tag::int_(static_cast<std::int32_t>(motion.facing)));
+            const auto facing = static_cast<std::int32_t>(motion.facing);
+            t.set("facing", bundle_.protocol == 769 ? Tag::int_(facing) : Tag::byte(facing));
             t.set("progress", Tag::float_(static_cast<float>(be.progress) * 0.5f));
             t.set("extending", Tag::boolean(motion.extending));
             t.set("source", Tag::boolean(motion.source));
@@ -5769,7 +5770,7 @@ private:
         if (report_.experiment) data.set("enabled_features", feature_list(selected));
         data.set("WorldGenSettings", external_ ? external_->generator(options_.seed, options_.bonus_chest, options_.structures)
                                                 : flat_generator(bundle_.world.min_y, options_, false));
-        data.set("DragonFight", save_end_fight(world_.end_fight));
+        data.set("DragonFight", save_end_fight(world_.end_fight, bundle_.protocol != 769));
         auto root = Tag::compound();
         root.set("Data", std::move(data));
         return root;
