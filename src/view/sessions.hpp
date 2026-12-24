@@ -863,6 +863,13 @@ private:
     void stale(net::ConnId id);
     void settle(const contracts::TraceRecord& verdict);
     void refresh_stale(net::Outbox& out);
+    void catch_up(std::span<const contracts::TraceRecord> root, std::size_t shown, const runtime::Engine&, net::Outbox&);
+    void acknowledge(const contracts::TraceRecord& verdict, const Action&, const runtime::Engine&, net::Outbox&);
+    [[nodiscard]] static const contracts::TraceRecord* loot_receipt(std::span<const contracts::TraceRecord> events, std::size_t i);
+    void summon_failure(net::ConnId, net::Outbox&);
+    [[nodiscard]] protocol::Bytes summon_success(const gameplay::Entity& born) const;
+    void arrive(net::ConnId, contracts::DimensionId, contracts::Vec3 at, net::Outbox&);
+    void dismiss(net::ConnId, contracts::EntityId merchant, net::Outbox&);
     recovery::Bundles* bundles_{}; // during a recoverable publish()
     std::set<std::string> faults_;
     std::uint64_t publications_{};

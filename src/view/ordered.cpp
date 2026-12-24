@@ -1107,7 +1107,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             throw std::logic_error("invalid warden turn");
         auto actor = engine.entity(cue.dimension, {source});
         if (!actor) actor = engine.appearance(cue.dimension, {source});
-        if (!actor || actor->kind != EntityKind::warden) throw std::logic_error("invalid warden identity");
+        // A command minecart can remove it later in the same phase.
+        if (actor && actor->kind != EntityKind::warden) throw std::logic_error("invalid warden identity");
     };
     const auto attack_sound = [&](const TraceRecord& source) {
         auto body = engine.entity(source.dimension, {source.a});
@@ -1147,15 +1148,46 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         powering.reset();
         hand.reset();
         shot_timer.reset();
+        // The body of a pending reply exists.
+        if (summon_reply) out.send(summon_reply->first, std::move(summon_reply->second));
         summon_reply.reset();
         command_wound_.reset();
         pickup = {};
+        // What waits for the end of the turn can belong to other roots.
+        for (const auto& e : root) {
+            const EntityView::Target target{e.dimension, {e.a}};
+            if (e.kind == TraceKind::sheep_dyed) dyes.erase(target);
+            if (e.kind == TraceKind::workstation_use) heard.erase(PlayerKey{e.a, e.b});
+            if (e.kind != TraceKind::entity_spawned) continue;
+            std::erase_if(volley, [&](const auto& shot) { return shot.target == target; });
+            std::erase_if(released, [&](const auto& birth) { return birth.target == target; });
+        }
         view_.finish_crystal();
         cage_effect = assembled = newborn = reward = events.size();
         hatch = hatch_end = bottle_end = 0;
     };
     std::size_t current = 0, observed = 0;
     bool finishing{};
+    // The queue follows every record, shown or not. An executed event takes
+    // the parameter of the first one that waits with the same identity.
+    std::optional<std::uint8_t> queued;
+    const auto visit = [&](std::size_t i) {
+        const auto& e = events[i];
+        observed = i + 1;
+        queued.reset();
+        if (projects(e.dimension) && e.kind == TraceKind::block_event_queued)
+            queued_[{e.dimension, e.pos, e.a, e.b}].push_back(static_cast<std::uint8_t>(e.c));
+        if (projects(e.dimension) && e.kind == TraceKind::block_event_executed) {
+            const auto it = queued_.find({e.dimension, e.pos, e.a, e.b});
+            if (it != queued_.end()) {
+                queued = it->second.front();
+                it->second.pop_front();
+                if (it->second.empty()) queued_.erase(it);
+            }
+        }
+        if (observe) observe(e);
+    };
+    const auto alive = [&](const TraceRecord& e) { return engine.entity(e.dimension, {e.a}).has_value(); };
     const auto same_root = [&](std::size_t a, std::size_t b) {
         return events[a].key.level == events[b].key.level && events[a].key.phase == events[b].key.phase &&
                events[a].key.root == events[b].key.root;
@@ -1191,8 +1223,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             finish_dispensed();
         if (!melee.empty()) finish_melee(&e);
         finishing = false;
-        observed = i + 1;
-        if (observe) observe(e);
+        visit(i);
         // Frozen player turns, fishing and block interactions have delivered their
         // own inventory, births and removals while the world was paused.
         if (prefix_ && i < prefix_->records && e.key.phase == Phase::commands &&
@@ -1219,30 +1250,9 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const auto& a = action.mapped();
             if (!find(a.id)) break;
             auto& client = clients_.at(a.id);
-            if (a.command_edit && e.kind == command_applied)
-                out.send(a.id, wire_.system_chat(command_feedback::translated("advMode.setCommand.success",
-                    command_feedback::strings({*a.command_edit}))));
-            if (a.boat_move.value && e.kind == command_rejected) {
-                const auto hull = cart_image(engine, {players_.at(a.id).dimension, a.boat_move});
-                if (hull && hull->kind == EntityKind::boat)
-                    out.send(a.id, wire_.move_vehicle(hull->position, hull->boat().yaw, hull->boat().fittings.pitch));
-                else if (hull && (gameplay::equine(hull->kind) || hull->kind == EntityKind::camel))
-                    out.send(a.id, wire_.move_vehicle(hull->position, hull->mob().yaw, hull->mob().pitch));
-            }
-            if (a.cart.value && e.kind == command_applied)
-                open_cart(players_.at(a.id), a.cart, engine, out);
+            acknowledge(e, a, engine, out);
             if (a.loot_reply) {
-                const TraceRecord* receipt = nullptr;
-                for (auto j = i + 1; j < events.size() && events[j].key.phase == e.key.phase &&
-                     events[j].key.root == e.key.root; ++j) {
-                    if (events[j].kind != loot_granted) continue;
-                    if (receipt || events[j].dimension != e.dimension)
-                        throw std::logic_error("inconsistent loot receipt");
-                    receipt = &events[j];
-                }
-                if ((e.kind == command_applied) != (receipt != nullptr))
-                    throw std::logic_error("missing or unexpected loot receipt");
-                loot_reply(a.id, receipt, engine, a.loot_at, out);
+                loot_reply(a.id, loot_receipt(events, i), engine, a.loot_at, out);
             }
             if (client.avatar && client.avatar->crossbow_pending) crossbow_result(a.id, e.a, e.kind == command_applied);
             if (client.avatar && client.avatar->trident_pending == e.a) client.avatar->trident_pending.reset();
@@ -1289,9 +1299,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             } else if (a.summon != Action::Summon::none) {
                 // The ground can change after parsing. A denied spawn has
                 // no predicted inventory or block changes to correct.
-                if (e.kind == command_rejected)
-                    out.send(a.id, wire_.system_chat(command_feedback::red_line(
-                        command_feedback::translated("commands.summon.failed"))));
+                if (e.kind == command_rejected) summon_failure(a.id, out);
                 else if (a.summon == Action::Summon::all) {
                     // The entity can disappear on its first turn. Use the
                     // birth record in the command's execution dimension.
@@ -1300,23 +1308,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                         throw std::logic_error("missing summoned entity");
                     const auto born = engine.appearance(level, {events[i + 1].a});
                     if (!born || born->uuid == entity::Uuid{}) throw std::logic_error("missing summon identity");
-                    const bool modern = bundle_.protocol == 772;
-                    const bool spectral = born->kind == EntityKind::arrow && born->arrow().shot &&
-                                          born->arrow().shot->projectile.item == gameplay::items::spectral_arrow;
-                    const auto type = !modern && born->kind == EntityKind::splash ? "minecraft:potion" :
-                                      born->kind == EntityKind::splash && born->splash().lingering ?
-                                      "minecraft:lingering_potion" :
-                                      born->kind == EntityKind::minecart ? server::cart_data::id(born->minecart().load.type()) :
-                                      spectral ? "minecraft:spectral_arrow" : gameplay::entity_kind_name(born->kind);
-                    auto with = protocol::nbt::Tag::list(protocol::nbt::TagType::compound);
-                    auto shown = config_.command_help && operation_commands(*config_.command_help)
-                        ? data_entity_name(*born, tables_) : std::nullopt;
-                    with.push(shown ? std::move(*shown) : born->village_family() ? command_feedback::village_label(*born, modern) :
-                        command_feedback::entity_name({born->uuid.high, born->uuid.low}, type.substr(10), modern));
-                    auto text = protocol::nbt::Tag::compound();
-                    text.set("with", std::move(with));
-                    text.set("translate", protocol::nbt::Tag::string("commands.summon.success"));
-                    summon_reply.emplace(a.id, wire_.system_chat(text));
+                    summon_reply.emplace(a.id, summon_success(*born));
                 }
             } else if (e.kind == command_rejected) {
                 if (!a.use_on && players_.at(a.id).dimension == level)
@@ -2673,14 +2665,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (!current_projection) break;
             if ((!e.a && !e.b) || !e.c) throw std::logic_error("invalid merchant session");
             if (const auto user = online_.find({e.a, e.b}); user != online_.end()) {
-                auto& c = clients_.at(user->second);
-                c.refresh_hands = true;
-                if (e.kind == merchant_closed && c.window && c.window->merchant.value == e.c) {
-                    out.send(user->second, wire_.close_screen(c.window->id));
-                    c.window.reset();
-                    c.grid_resends = 0;
-                    c.highlights.erase(c.highlights.lower_bound(player_slots), c.highlights.end());
-                }
+                clients_.at(user->second).refresh_hands = true;
+                if (e.kind == merchant_closed) dismiss(user->second, {e.c}, out);
             }
             break;
         }
@@ -3759,13 +3745,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 e.key.phase != Phase::block_entities)
                 throw std::logic_error("invalid gateway destination");
             const auto who = online_.find({e.a, e.b});
-            if (who == online_.end()) break;
-            auto& p = players_.at(who->second);
-            auto& c = clients_.at(p.id);
-            if (p.dimension != level || c.transfer_slot) break;
-            if (c.teleport == INT32_MAX) throw std::overflow_error("teleport number exhausted");
-            p.awaiting_position = true;
-            out.send(p.id, wire_.player_position(++c.teleport, {pos.x+.5, double(pos.y), pos.z+.5}, 0, 0, 504));
+            if (who != online_.end()) arrive(who->second, level, {pos.x+.5, double(pos.y), pos.z+.5}, out);
             break;
         }
         case pearl_arrival: {
@@ -3776,14 +3756,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 throw std::logic_error("invalid pearl destination");
             landed = &e;
             const auto who = online_.find({key.hi, key.lo});
-            if (who == online_.end()) break;
-            auto& p = players_.at(who->second);
-            auto& c = clients_.at(p.id);
-            // A cross-level respawn already carried this relocation.
-            if (p.dimension != level || c.transfer_slot) break;
-            if (c.teleport == INT32_MAX) throw std::overflow_error("teleport number exhausted");
-            p.awaiting_position = true;
-            out.send(p.id, wire_.player_position(++c.teleport, at, 0, 0, 504));
+            if (who != online_.end()) arrive(who->second, level, at, out);
             break;
         }
         case player_strike: case player_hurt: {
@@ -4191,17 +4164,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             } else send(ids, packet);
             break;
         }
-        case block_event_queued:
-            queued_[{level, pos, e.a, e.b}].push_back(static_cast<std::uint8_t>(e.c));
-            break;
         case block_event_executed: {
-            const auto it = queued_.find({level, pos, e.a, e.b});
-            std::optional<std::uint8_t> param;
-            if (it != queued_.end()) {
-                param = it->second.front();
-                it->second.pop_front();
-                if (it->second.empty()) queued_.erase(it);
-            }
+            const auto param = queued;
             if (!pistons.empty() && pistons.front().event == i) {
                 const auto& action = pistons.front();
                 // The open radius starts at the integer cell, independent of
@@ -4588,12 +4552,16 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         auto first = at, last = at + 1;
         while (first && same_root(first - 1, at)) --first;
         while (last < events.size() && same_root(last, at)) ++last;
-        abandon(std::span{events}.subspan(first, last - first));
-        for (auto j = std::max(first, observed); observe && j < last; ++j) observe(events[j]);
-        observed = std::max(observed, last);
+        const auto root = std::span{events}.subspan(first, last - first);
+        catch_up(root, at - first, engine, out);
+        abandon(root);
+        for (auto j = std::max(first, observed); j < last; ++j) visit(j);
         for (auto j = first; j < last; ++j) {
             const auto& skipped = events[j];
             if (skipped.kind == TraceKind::command_applied || skipped.kind == TraceKind::command_rejected) settle(skipped);
+            // Only the end of a body frees what the view keeps about it.
+            if (skipped.kind == TraceKind::entity_removed && projects(skipped.dimension) && !alive(skipped))
+                (void)view_.retire({skipped.dimension, {skipped.a}}, out, {});
         }
         // Later movements match the head of this list.
         while (!pistons.empty() && pistons.front().event < last) pistons = pistons.subspan(1);

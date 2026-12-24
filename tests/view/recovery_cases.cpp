@@ -272,6 +272,174 @@ CIRCUIT_TEST("an End crystal still explodes after the records of another one wer
     }
 }
 
+// Puts a record that cannot be shown before the first root with this record.
+// Returns whether there is one.
+bool spoil(Tampered& world, TraceKind kind) {
+    auto& all = world.records;
+    auto at = std::ranges::find(all, kind, &TraceRecord::kind);
+    if (at == all.end()) return false;
+    const auto root = [&](const TraceRecord& e) {
+        return e.key.level == at->key.level && e.key.phase == at->key.phase && e.key.root == at->key.root;
+    };
+    auto bad = *at;
+    auto first = at - all.begin();
+    while (first && root(all[static_cast<std::size_t>(first) - 1])) --first;
+    bad.kind = TraceKind::gateway_pulse;
+    bad.a = 1;
+    all.insert(all.begin() + first, bad);
+    return true;
+}
+
+CIRCUIT_TEST("a dropped root still delivers the messages that no later state repeats") {
+    for (auto version : releases) {
+        std::vector<std::string> reports;
+        Scene h(version, 0, [&](std::string_view text) { reports.emplace_back(text); });
+        Mirror client(h);
+        const auto fresh = [&](std::string_view name) { return h.selected({h.packet(name)}); };
+        int sequence{};
+        const auto use = [&](const char* packet, BlockPos at) {
+            auto w = h.play(packet).varint(0);
+            if (packet == std::string_view("use_item_on"))
+                w.position({at.x, at.y, at.z}).varint(1).f32(.5f).f32(1).f32(.5f).boolean(false).boolean(false).varint(++sequence);
+            else w.varint(++sequence).f32(0).f32(60);
+            h.input(w.take());
+        };
+        const auto dropped = [&](TraceKind kind) {
+            bool seen{};
+            for (int i = 0; i < 40 && !seen; ++i) turn(h, [&](Tampered& world) { seen = spoil(world, kind); });
+            require(seen, std::format("a record {} on {}", static_cast<int>(kind), version));
+        };
+        h.run("fill -3 -1 -3 6 -1 6 stone");
+
+        // The reply of a command.
+        h.drain();
+        h.command("summon minecraft:pig 4.5 0 4.5");
+        dropped(TraceKind::entity_spawned);
+        require(fresh("system_chat").size() == 1, "the reply to a summon");
+
+        // The window that the rules opened, and the lid that follows later.
+        // Both are the same as without a mismatch.
+        std::vector<std::string> lids;
+        for (bool broken : {false, true}) {
+            const BlockPos chest{broken ? 3 : 2, 0, 2};
+            h.tick({h.cell(chest, "chest")});
+            h.drain();
+            use("use_item_on", chest);
+            auto mark = h.read;
+            if (broken) dropped(TraceKind::container_opened);
+            else h.tick();
+            const auto screens = h.selected(h.id, mark, {h.packet("open_screen")});
+            require(screens.size() == 1, std::format("the window of the chest on {}", version));
+            h.tick(), h.tick();
+            h.input(h.play("container_close").varint(protocol::open_packet(screens.front())->fields.varint().value()).take());
+            for (int i = 0; i < 12; ++i) h.tick();
+            auto& seen = lids.emplace_back();
+            for (const auto& bytes : fresh("block_event")) {
+                auto opened = protocol::open_packet(bytes).value();
+                (void)opened.fields.i64().value();
+                const auto action = opened.fields.u8().value();
+                seen += std::format(" {}/{}", action, opened.fields.u8().value());
+            }
+        }
+        require(lids[0].starts_with(" 1/1") && lids[0].ends_with(" 1/0") && lids[1] == lids[0],
+                std::format("the lid on {}:{} and{}", version, lids[0], lids[1]));
+
+        // The place the player was moved to.
+        h.tick({SetPlayerSlot{player, hotbar_first, {items::ender_pearl, 1}}});
+        h.drain();
+        use("use_item", {});
+        dropped(TraceKind::pearl_arrival);
+        const auto moves = fresh("player_position");
+        require(moves.size() == 1, std::format("the arrival of a pearl on {}", version));
+        h.confirm(protocol::open_packet(moves.front())->fields.varint().value());
+        h.tick();
+        for (int i = 0; i < 45; ++i) h.tick();
+        h.drain();
+        turn(h, [&](Tampered& world) {
+            TraceRecord e{};
+            e.key = {world.time(), Phase::block_entities, 7, 0};
+            e.kind = TraceKind::gateway_pulse;
+            e.a = 1;
+            world.records.push_back(e);
+            ++e.key.seq;
+            e.kind = TraceKind::gateway_arrival;
+            e.pos = {1, 0, 1};
+            e.a = player.hi, e.b = player.lo;
+            world.records.push_back(e);
+        });
+        require(fresh("player_position").size() == 1, std::format("the arrival at a gateway on {}", version));
+    }
+}
+
+CIRCUIT_TEST("a trade that ends in a dropped root closes its window") {
+    for (auto version : releases) {
+        Scene h(version, 0, [](std::string_view) {});
+        Mirror client(h);
+        h.run("fill -3 -1 -3 6 -1 6 stone");
+        h.run("summon minecraft:villager 1.5 0 1.5 {VillagerData:{profession:\"minecraft:farmer\",level:1,type:\"minecraft:plains\"},NoAI:1b}");
+        h.tick();
+        client.read();
+        require(client.bodies.size() == 1, "a visible villager");
+        h.drain();
+        h.input(h.play("interact").varint(client.bodies.begin()->first).varint(0).varint(0).boolean(false).take());
+        h.tick(), h.tick();
+        require(h.selected({h.packet("open_screen")}).size() == 1, std::format("the trades on {}", version));
+        // The rules can end it without the client.
+        bool seen{};
+        turn(h, [&](Tampered& world) { seen = spoil(world, TraceKind::merchant_closed); },
+             {CloseContainer{player, {.5, 1, .5}, {}, false}});
+        require(seen, "the rules end the trade");
+        require(h.selected({h.packet("container_close")}).size() == 1, std::format("the window closes on {}", version));
+    }
+}
+
+CIRCUIT_TEST("two colors of a sheep in one turn stay linked after the first one was dropped") {
+    for (auto version : releases) {
+        std::vector<std::string> reports;
+        Scene h(version, 0, [&](std::string_view text) { reports.emplace_back(text); });
+        Mirror client(h);
+        h.tick({SpawnAnimal{AnimalSpecies::sheep, {1.5, 0, 1.5}}});
+        h.tick({SetPlayerSlot{player, hotbar_first, {items::red_dye, 1}},
+                SetPlayerSlot{player, offhand_slot, {items::blue_dye, 1}}});
+        client.read();
+        require(client.bodies.size() == 1, "a visible sheep");
+        for (int hand : {0, 1})
+            h.input(h.play("interact").varint(client.bodies.begin()->first).varint(0).varint(hand).boolean(false).take());
+        int dyes{};
+        turn(h, [&](Tampered& world) {
+            dyes = static_cast<int>(std::ranges::count(world.records, TraceKind::sheep_dyed, &TraceRecord::kind));
+            // The first dye is read and its root fails after that.
+            const auto first = std::ranges::find(world.records, TraceKind::sheep_wool_changed, &TraceRecord::kind);
+            if (first == world.records.end()) return;
+            auto bad = *first;
+            bad.kind = TraceKind::gateway_pulse;
+            bad.a = 1;
+            world.records.insert(first + 1, bad);
+        });
+        require(dyes == 2, std::format("{} dyes in one turn on {}", dyes, version));
+        require(reports.size() == 1, std::format("only the dropped root is reported on {}: {}", version, reports.back()));
+    }
+}
+
+CIRCUIT_TEST("a warden that left the world in its own phase does not stop the view") {
+    for (auto version : releases) {
+        Scene h(version);
+        turn(h, [&](Tampered& world) {
+            TraceRecord e{};
+            e.key = {world.time(), Phase::entities, 999, 0};
+            e.kind = TraceKind::warden_status;
+            e.a = 999, e.b = 61;
+            world.records.push_back(e);
+            ++e.key.seq;
+            e.kind = TraceKind::entity_removed;
+            e.b = std::to_underlying(gameplay::RemovalReason::command);
+            e.c = std::to_underlying(EntityKind::warden);
+            world.records.push_back(e);
+        });
+        require(!h.network.delivered(h.id).kicked, "the player stays");
+    }
+}
+
 CIRCUIT_TEST("a frozen world shows the state after a receipt that cannot be checked") {
     for (auto version : releases) for (bool strict : {false, true}) {
         int reports{};
