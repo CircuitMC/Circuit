@@ -496,12 +496,27 @@ bool bounded_id(std::string_view id) {
     return false;
 }
 
+// A pack's name in messages: the external ones are files of the world.
+std::string pack_label(std::string_view name, std::string_view experiment) {
+    return name == "vanilla" || name == experiment ? std::string(name) : "file/" + std::string(name);
+}
+
 // A tag file's values, before flattening: entries and "#tag" references,
 // each required or not.
 struct TagValue {
     std::string id;
     bool required{true};
+    std::size_t pack{}; // the stack's index of the pack that lists it
 };
+
+// The registries a server builds before it reads any pack. Their tags, and
+// the functions', cannot keep it from starting: a tag that lists what is
+// absent is left out as a whole, as after a reload. A registry read from the
+// packs at the start refuses such a tag (phase3-20261223/packs/broken_packs).
+bool fixed_registry(std::string_view kind, std::int32_t protocol) {
+    return kind == "block" || kind == "item" || kind == "entity_type" || kind == "fluid" || kind == "game_event" ||
+           kind == "point_of_interest_type" || kind == "function" || (kind == "cat_variant" && protocol == 769);
+}
 std::expected<std::pair<bool, std::vector<TagValue>>, std::string> parse_tag(
     const std::string& text, const std::string& where, bool strict) {
     const auto json = Json::parse(text);
@@ -682,7 +697,13 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                 continue;
             }
             auto parsed = parse_tag(text, std::format("{} ({})", path, pack.info.name), local);
-            if (!parsed) return std::unexpected(parsed.error());
+            if (!parsed) {
+                if (!fixed_registry(at->kind, bundle.protocol)) return std::unexpected(parsed.error());
+                out.notes_.push_back(std::format("Couldn't read tag list {} in data pack {}: {}", at->id,
+                                                 pack_label(pack.info.name, experiment), parsed.error()));
+                continue;
+            }
+            for (auto& value : parsed->second) value.pack = out.packs_.size();
             if (local) {
                 auto& limit = at->kind == "function" ? function_limit : at->kind == "dialog" ? dialog_limit : structure_tag_limit;
                 if (!bounded_id(at->id)) return std::unexpected(std::format("{}: invalid {} tag path", path, at->kind));
@@ -701,8 +722,9 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                     if (value.kind() == Json::Kind::string) out.language_[key] = value.as_string();
     }
     for (const auto& s : skipped) out.notes_.push_back(std::format("tags of {} are not loaded: Circuit cannot list that registry", s));
-    // Flattening: references resolve recursively; a cycle or a missing
-    // required entry fails the load, as it fails a reload in the target version.
+    // Flattening: references resolve recursively. A cycle or a missing
+    // required entry leaves out the tag, and with it those that require it,
+    // or refuses the load for a registry the packs define.
     std::map<std::pair<std::string, std::string>, std::vector<std::string>> resolved;
     // The same entries in the order the files list them, each at its first place.
     std::map<std::pair<std::string, std::string>, std::vector<std::string>> in_order;
@@ -713,23 +735,38 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
     // Check both active recursion and the depth of already resolved inputs.
     // Charge duplicate nested traversals too, even when the result is tiny.
     constexpr std::size_t max_resource_depth = 32;
-    std::function<std::expected<const std::vector<std::string>*, std::string>(const std::pair<std::string, std::string>&)> resolve;
-    resolve = [&](const std::pair<std::string, std::string>& key) -> std::expected<const std::vector<std::string>*, std::string> {
+    std::set<std::pair<std::string, std::string>> left_out;
+    struct Fault {
+        std::string text;
+        bool absent{}; // the tag alone is missing; else the load fails
+    };
+    using Resolved = std::expected<const std::vector<std::string>*, Fault>;
+    const auto refuse = [](std::string text) { return std::unexpected(Fault{std::move(text), false}); };
+    std::function<Resolved(const std::pair<std::string, std::string>&)> resolve;
+    resolve = [&](const std::pair<std::string, std::string>& key) -> Resolved {
         if (const auto it = resolved.find(key); it != resolved.end()) return &it->second;
+        const bool fixed = fixed_registry(key.first, bundle.protocol);
         const auto raw = raw_tags.find(key);
-        if (raw == raw_tags.end()) return std::unexpected(std::format("tag #{} of {} does not exist", key.second, key.first));
-        if (!resolving.insert(key).second) return std::unexpected(std::format("tag #{} of {} refers to itself", key.second, key.first));
+        if (raw == raw_tags.end() || left_out.contains(key))
+            return std::unexpected(Fault{std::format("tag #{} of {} does not exist", key.second, key.first), fixed});
+        if (!resolving.insert(key).second)
+            return std::unexpected(Fault{std::format("tag #{} of {} refers to itself", key.second, key.first), fixed});
         const bool local = key.first == "function" || key.first == "worldgen/structure" ||
                            (bundle.protocol == 772 && key.first == "dialog" && registries);
         const auto* resources = key.first == "function" ? functions : key.first == "dialog" ? dialogs : structures;
         auto& limit = key.first == "function" ? function_limit : key.first == "dialog" ? dialog_limit : structure_tag_limit;
         std::size_t depth = 1;
         if (local && resolving.size() > max_resource_depth)
-            return std::unexpected(std::format("{} tag #{} exceeds nesting depth", key.first, key.second));
+            return refuse(std::format("{} tag #{} exceeds nesting depth", key.first, key.second));
         std::set<std::string> entries;
         std::vector<std::string> ordered;
         const auto add = [&](const std::string& id) {
             if (entries.insert(id).second) ordered.push_back(id);
+        };
+        std::string missing;
+        const auto lacks = [&](const TagValue& v, std::string_view id) {
+            const auto from = v.pack < out.packs_.size() ? pack_label(out.packs_[v.pack].name, experiment) : std::string("?");
+            missing += std::format("{}{} (from {})", missing.empty() ? "" : ", ", id, from);
         };
         for (const auto& v : raw->second) {
             if (v.id.starts_with('#')) {
@@ -738,14 +775,18 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                 if (!sub) {
                     // Optional references may omit a missing tag. They must
                     // not conceal a cycle, malformed target or budget error.
-                    if (v.required || (local && raw_tags.contains(sub_key))) return std::unexpected(sub.error());
+                    if (!sub.error().absent) {
+                        if (v.required || (local && raw_tags.contains(sub_key))) return std::unexpected(sub.error());
+                    } else if (v.required || resolving.contains(sub_key)) {
+                        lacks(v, "#" + sub_key.second);
+                    }
                     continue;
                 }
                 const auto& nested = in_order.at(sub_key);
                 if (local) {
                     depth = std::max(depth, 1 + limit.depth.at(sub_key.second));
                     if (depth > max_resource_depth || nested.size() > limit.visits)
-                        return std::unexpected(std::format("{} tag #{} exceeds nesting budget", key.first, key.second));
+                        return refuse(std::format("{} tag #{} exceeds nesting budget", key.first, key.second));
                     limit.visits -= nested.size();
                 }
                 for (const auto& id : nested) add(id);
@@ -757,13 +798,21 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                 // still distinguishes optional from required members.
                 const bool present = key.first != "dialog" || (dialogs && dialogs->contains(id));
                 if (known && *known && present) add(id);
+                else if (v.required && fixed) lacks(v, id);
                 else if (v.required)
-                    return std::unexpected(std::format("tag #{} of {} lists {}, which the registry does not have", key.second, key.first, id));
+                    return refuse(std::format("tag #{} of {} lists {}, which the registry does not have", key.second, key.first, id));
             }
+        }
+        if (!missing.empty()) {
+            resolving.erase(key);
+            left_out.insert(key);
+            auto text = std::format("Couldn't load tag {} as it is missing following references: {}", key.second, missing);
+            out.notes_.push_back(text);
+            return std::unexpected(Fault{std::move(text), true});
         }
         if (local) {
             if (ordered.size() > limit.members)
-                return std::unexpected(std::format("{} tag #{} exceeds member budget", key.first, key.second));
+                return refuse(std::format("{} tag #{} exceeds member budget", key.first, key.second));
             limit.members -= ordered.size();
             limit.depth.emplace(key.second, depth);
         }
@@ -773,7 +822,8 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
     };
     for (const auto& [key, values] : raw_tags) {
         auto r = resolve(key);
-        if (!r) return std::unexpected(r.error());
+        if (!r && r.error().absent) continue;
+        if (!r) return std::unexpected(r.error().text);
         out.tags_[key.first][key.second] = **r;
         out.ordered_tags_[key.first][key.second] = in_order[key];
     }
