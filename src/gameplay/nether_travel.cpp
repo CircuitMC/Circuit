@@ -53,18 +53,21 @@ bool nether_closed(RuleContext& ctx) {
     return ctx.dimension() == contracts::DimensionId::overworld && !ctx.host_rules().nether;
 }
 
-PortalSearch::PortalSearch(contracts::DimensionId destination, Vec3 position, std::int32_t limit) {
+PortalSearch::PortalSearch(contracts::DimensionId destination, Vec3 position, std::int32_t limit, contracts::BorderEdges border)
+    : border_(border) {
     const bool entering = destination == contracts::DimensionId::the_nether;
     const double scale = entering ? 0.125 : 8.;
     radius_ = entering ? 16 : 128;
     const auto horizontal = [scale, bound = double(std::min(arrival_edge, limit))](double n) {
-        return static_cast<int>(std::floor(std::clamp(n * scale, -bound, bound - 1.)));
+        return std::clamp(n * scale, -bound, bound - 1.);
     };
-    target_ = {horizontal(position.x), static_cast<int>(std::floor(position.y)), horizontal(position.z)};
+    // First the scale, then the nearest point inside the border. A border
+    // beyond the last arrival columns cannot take the target there.
+    target_ = arrival_site(contracts::block_of(border.clamp({horizontal(position.x), position.y, horizontal(position.z)})));
 }
 
 void PortalSearch::consider(BlockPos p) {
-    if (!arrival_fits(p)) return;
+    if (!arrival_fits(p) || !border_.contains(p)) return;
     if (std::abs(p.x - target_.x) > radius_ || std::abs(p.z - target_.z) > radius_) return;
     const auto key = [this](BlockPos a) {
         const auto dx = a.x - target_.x, dz = a.z - target_.z;
@@ -107,12 +110,16 @@ NetherOpening build_nether_gate(RuleContext& ctx, BlockPos target, Direction alo
         return p.x >= -limit && p.x < limit && p.z >= -limit && p.z < limit;
     };
     std::optional<BlockPos> open, narrow;
+    const auto border = ctx.border();
     // Visit concentric rings. Once the next ring cannot beat an open
     // site there is no need to read any more columns.
     const auto inspect = [&](int dx, int dz) {
         if (open && dx * dx + dz * dz >= distance(*open)) return;
         const int x = target.x + dx, z = target.z + dz;
-        if (!inside({x, 0, z}) || !inside(BlockPos{x, 0, z}.relative(along))) return;
+        // Both columns of the opening lie inside the border (observed: 88 and
+        // not 89 for an edge at 90, while the frame stands on the edge).
+        const BlockPos column{x, 0, z};
+        if (!inside(column) || !inside(column.relative(along)) || !border.contains(column) || !border.contains(column.relative(along))) return;
         int clearance{};
         for (int y = ceiling; y >= shape.min_y; --y) {
             const BlockPos base{x, y + 1, z};

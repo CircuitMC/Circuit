@@ -242,6 +242,7 @@ private:
     bool forced_modes_{};
     contracts::HostRules host_rules_{};
     std::optional<contracts::SetWorldSpawn> world_spawn_{};
+    contracts::WorldBorder border_{};
     contracts::BlockPos shared_spawn() const noexcept { return world_spawn_ ? world_spawn_->position : overworld_spawn_; }
     float shared_yaw() const noexcept { return world_spawn_ ? world_spawn_->angle : overworld_spawn_angle_; }
     runtime::BlockInterpreter interpreter_{};

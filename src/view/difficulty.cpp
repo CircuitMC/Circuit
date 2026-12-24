@@ -40,15 +40,13 @@ void Sessions::difficulty_command(const Player& sender, std::string_view input, 
         return fail();
     }
     const auto value = static_cast<std::uint8_t>(match - difficulty_names.begin());
-    // A hardcore world confirms the change and stays hard.
-    if (config_.host_rules.hardcore) {
-        current = value;
-        reply("commands.difficulty.success");
-        current = contracts::max_difficulty;
-        broadcast(difficulty_packet(), out);
-        return;
-    }
     if (value == current) return send(red_line(translated("commands.difficulty.failure", strings({name}))));
+    if (config_.host_rules.hardcore) {
+        // The official servers confirm the change and keep the world hard.
+        auto args = Tag::list(TagType::compound);
+        args.push(translated("options.difficulty." + std::string(name)));
+        return send(translated("commands.difficulty.success", std::move(args)));
+    }
     const auto admission = commands_.admit(contracts::SetDifficulty{value});
     if (!admission) return send(protocol::nbt::colored_text("Circuit could not queue the difficulty change.", "red"));
     actions_.emplace(*admission, Action{sender.id});

@@ -210,6 +210,7 @@ struct GameData {
     // minimal rules fixture. The latter uses the built-in damage class.
     std::optional<std::vector<std::string>> damage_bypassing_armor;
     std::optional<std::vector<std::string>> damage_bypassing_wolf_armor;
+    std::optional<std::vector<std::string>> damage_bypassing_shields;
     std::vector<std::string> damage_bypassing_resistance;
     // The held, equipped or dropped stack's damage_resistant tag, resolved
     // against a fully qualified damage type in the active data packs.

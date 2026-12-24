@@ -528,9 +528,13 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
     text.set("with", std::move(with));
     const auto key = splash ? "indirectMagic" : keys[static_cast<unsigned>(harm)];
     text.set("translate", Tag::string(fell ? "death.fell.accident.generic" : std::string("death.attack.") + key));
-    out.send(p.id, wire_.combat_kill(p.number, text));
+    // Teams hide the message from the chat only, the rule also from the
+    // victim's screen.
+    const bool shown = config_.chunk_projection != ChunkProjection::current || rule_set("showDeathMessages");
+    out.send(p.id, wire_.combat_kill(p.number, shown ? text : Tag::string("")));
     const auto chat = wire_.system_chat(text);
     for (const auto& [id, _] : clients_) {
+        if (!shown) break;
         if (scores_) {
             const auto recipient = players_.find(id);
             if (recipient == players_.end() ||
@@ -558,7 +562,22 @@ void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, Bloc
     if (static_cast<unsigned>(harm) >= gameplay::harm_count) throw std::logic_error("unknown hurt event");
     auto& a = AvatarView::of(clients_.at(p.id).avatar);
     const bool killed = flags & hurt_event::killed;
-    if (!(flags & (hurt_event::sound_only | hurt_event::blocked))) combat_damage(p, out, false);
+    if (flags & hurt_event::blocked) {
+        // A shield stopped the wound of a command.
+        if (bundle_.protocol < 772) {
+            const auto packet = wire_.entity_event(p.number, 29);
+            out.send(p.id, packet);
+            if (const auto seen = followers_.find(p.id); seen != followers_.end())
+                for (const auto viewer : seen->second) out.send(viewer, packet);
+        } else {
+            const auto seed = static_cast<std::int64_t>(sound_seed_++);
+            const auto pitch = .8f + .4f * gameplay::LevelRandom(seed).next_float();
+            out.send(nearby(position, 16, p.dimension),
+                     out.share(wire_.player_sound(Sound::shield_block, position, 1, pitch, seed)));
+        }
+        return;
+    }
+    if (!(flags & hurt_event::sound_only)) combat_damage(p, out, false);
     if (flags & (hurt_event::fresh | hurt_event::sound_only)) {
         const auto sound = [&](Sound kind) {
             auto audience = nearby(position, 16, p.dimension);

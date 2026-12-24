@@ -133,7 +133,7 @@ void wild_school(RuleContext& ctx, BlockPos spawn, int sea, std::span<const Pres
             const Vec3 feet{site.x + .5, double(y), site.z + .5};
             const auto owner = contracts::chunk_of(site);
             if (!std::ranges::binary_search(ticking, owner) || !cap.open(owner) ||
-                !natural_range(players, spawn, feet) || !nearest_player(players, feet, 128.)) continue;
+                !natural_range(ctx, players, spawn, feet) || !nearest_player(players, feet, 128.)) continue;
             const auto* table = ctx.biome_population(ctx.biome_at(site));
             if (!table) continue;
             const auto& pool = table->pool(category);
@@ -189,7 +189,7 @@ bool school(RuleContext& ctx, BlockPos source, BlockPos spawn, std::span<const P
         const auto chunk = contracts::chunk_of(site);
         const Vec3 feet{site.x + .5, static_cast<double>(site.y), site.z + .5};
         if (!std::ranges::binary_search(ticking, chunk) || !census.open(chunk) ||
-            !natural_range(players, spawn, feet) || !nearest_player(players, feet, 64.)) continue;
+            !natural_range(ctx, players, spawn, feet) || !nearest_player(players, feet, 64.)) continue;
         const auto biome = ctx.biome_at(site);
         const auto habitat = fish_habitat(biome);
         const auto* table = ctx.biome_population(biome);

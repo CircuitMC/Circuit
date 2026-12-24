@@ -1276,7 +1276,10 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (const auto home = engine.globals().world_spawn) publish_world_spawn(*home, out);
     if (advanced) {
         const auto& commands = engine.block_effects();
-        for (const auto& rule : commands.rules) gameplay::set_game_rule(bundle_, game_rules_, rule);
+        for (const auto& rule : commands.rules) {
+            gameplay::set_game_rule(bundle_, game_rules_, rule);
+            announce_rule(rule, out);
+        }
         if (!commands.rules.empty() && config_.use_spawn_radius)
             spawn_radius_ = gameplay::game_rule_value(bundle_, game_rules_, "spawnRadius");
         if (commands.difficulty && difficulty_ != commands.difficulty) {
@@ -1298,6 +1301,7 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
         // out of the queue without becoming visible in the read engine.
         settled_admission_ = commands_.next_admission();
         weather(engine, out);
+        dig_stages(engine, out);
         read_wounds(engine);
         if (avatars()) update_avatars(engine, out);
         else {

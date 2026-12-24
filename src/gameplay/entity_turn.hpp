@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "cramming.hpp"
 #include "footsteps.hpp"
+#include "grudge.hpp"
 #include <bit>
 #include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/rules.hpp>
@@ -38,6 +40,9 @@ void run_breeding_turn(RuleContext&, contracts::EntityId, EntityTurn);
 
 inline void run_actor_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
     if (ctx.bundle().rules->id == contracts::portal_rules) {
+        cram(ctx, id);
+        if (!ctx.peek_entity(id)) return;
+        forgive(ctx, id);
         footsteps::mob_step(ctx, id);
         if (const auto* e = ctx.peek_entity(id); e && e->leash() && !e->returns && e->last_tick != ctx.now())
             leads::advance(ctx, id);

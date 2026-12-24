@@ -351,6 +351,7 @@ Plan plan(RuleContext& ctx, const contracts::EditCommandBlock& edit) {
 
 Plan plan(RuleContext&, const contracts::PlayerTransport&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetWorldSpawn&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::WorldBorderChange&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetCommandBlocks&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetHostRules&) { return std::unexpected(ErrorCode::unknown_command); }
 
@@ -2366,6 +2367,27 @@ Plan plan(RuleContext& ctx, const contracts::SwapHands& c) {
     };
 }
 
+Plan plan(RuleContext& ctx, const contracts::PlayerPick& c) {
+    if (ctx.bundle().rules->id != contracts::portal_rules || !c.valid()) return std::unexpected(ErrorCode::invalid_argument);
+    const auto* inv = ctx.peek_player(c.player);
+    if (!inv || !inv->avatar || inv->avatar->living.dead || inv->avatar->awaiting_credits)
+        return std::unexpected(ErrorCode::not_usable);
+    const auto hand = static_cast<std::uint8_t>(contracts::hotbar_first + c.hotbar);
+    if (inv->slots[hand] != c.old) return std::unexpected(ErrorCode::not_usable);
+    if (c.source != c.none) {
+        if (inv->slots[c.source] != c.stack) return std::unexpected(ErrorCode::not_usable);
+    } else if (inv->avatar->game_mode != 1 || !item_wear::fits(c.stack, ctx.bundle().protocol) ||
+               (c.spare != c.none && !inv->slots[c.spare].empty())) return std::unexpected(ErrorCode::not_usable);
+    return [&ctx, c, hand] {
+        auto& inv = ctx.player(c.player);
+        inv.slots[hand] = c.stack;
+        const auto other = c.source != c.none ? c.source : c.spare;
+        if (other != c.none) inv.slots[other] = c.old;
+        detail::record_slot(ctx, inv, hand);
+        if (other != c.none) detail::record_slot(ctx, inv, other);
+    };
+}
+
 // An item eaten or drunk (client/eat): outside creative mode one is used
 // up, and what it leaves takes its place or, with some of the stack left,
 // goes into the inventory (thrown from below the eyes without room, as a
@@ -2831,7 +2853,9 @@ void player_death(RuleContext& ctx, contracts::PlayerKey key, PlayerAvatar& a) {
         if (a.sleeping_at) detail::leave_bed(ctx, key, a, detail::WakeReason::death);
         a.sleep_timer = 0;
     }
-    const bool keep = ctx.game_rule("keepInventory");
+    // A spectator keeps everything, as under the rule.
+    const bool keep = ctx.game_rule("keepInventory") ||
+                      (ctx.bundle().rules->id == contracts::portal_rules && a.game_mode == 3);
     bool absorbed = false;
     if (ctx.bundle().rules->id == contracts::portal_rules && a.game_mode != 3) {
         const auto xp = keep ? 0 : static_cast<int>(std::min<std::int64_t>(

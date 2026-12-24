@@ -45,7 +45,8 @@ bool in_reach(const PlayerAvatar& actor, const PlayerAvatar& victim, double rang
     return dx * dx + dy * dy + dz * dz < range * range;
 }
 
-bool facing(const PlayerAvatar& victim, Vec3 origin) {
+bool facing(const PlayerAvatar& victim, Vec3 origin, bool modern) {
+    if (origin.x == victim.position.x && origin.z == victim.position.z) return modern;
     const double yaw = victim.yaw * std::numbers::pi / 180.0;
     return (origin.z - victim.position.z) * std::cos(yaw) > (origin.x - victim.position.x) * std::sin(yaw);
 }
@@ -240,7 +241,7 @@ struct Attack {
             const auto& stack = to.slots[shield];
             static const auto id = items::by_name("minecraft:shield").value();
             if (!stack.empty() && stack.item == id && (shield == offhand_slot || shield == hotbar_first + victim.held)) {
-                const bool blocked = facing(victim, source);
+                const bool blocked = facing(victim, source, modern && ctx.bundle().rules->id == contracts::portal_rules);
                 if (blocked || modern) motion.knock(victim, 0.5 * scale, -dx, -dz);
                 if (blocked) {
                     const auto& held = from.slots[hotbar_first + actor.held];

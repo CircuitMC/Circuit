@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/contracts/border.hpp>
 #include <circuit/net/link.hpp>
 
 namespace circuit::server {
@@ -17,6 +18,7 @@ struct RespawnLevel {
     bool frozen{};
     std::uint32_t steps{};
     std::int32_t portal_limit{29'999'984};
+    contracts::WorldBorder border{};
 };
 
 // The uninterrupted level update shared by a live respawn after death

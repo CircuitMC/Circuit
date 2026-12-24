@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/hardcore_cases.cpp",
+  "status": "passing",
+  "description": "The login flag of a hardcore world, /difficulty in it, and the return of a dead player as a spectator, as recorded on both official servers."
+}

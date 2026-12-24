@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/sim/border_cases.cpp",
+  "status": "passing",
+  "description": "Bodies, arrows, snowballs, pistons, hoppers and players at the edge of the world border, and the wounds beyond its buffer. The expected values are those of recordings of both official servers."
+}

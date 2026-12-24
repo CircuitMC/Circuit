@@ -2,9 +2,13 @@
 #pragma once
 #include <circuit/contracts/errors.hpp>
 #include <circuit/gameplay/living.hpp>
+#include <functional>
 #include <optional>
+#include <string_view>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/survival.hpp>
+
+namespace circuit::contracts { struct VersionBundle; }
 
 namespace circuit::gameplay {
 class RuleContext;
@@ -62,7 +66,13 @@ using Attributes = std::array<attributes::Instance, attributes::count>;
                                           float yaw, float pitch, bool on_ground, bool sprinting, Pose pose = {});
 // The part of that check which depends on the blocks and the distance alone,
 // for a caller that has to foresee it. The command decides.
-[[nodiscard]] bool refuses(const PlayerAvatar&, contracts::Vec3 destination, std::int32_t pose, const physics::ShapeAt&);
+using RuleValue = std::function<bool(std::string_view)>;
+// The longest move of one tick, squared. No game rule lifts it further than
+// 32 chunks, the widest view.
+inline constexpr double widest_move = 512;
+[[nodiscard]] double furthest_move(const contracts::VersionBundle&, const PlayerAvatar&, const RuleValue&);
+[[nodiscard]] bool refuses(const PlayerAvatar&, contracts::Vec3 destination, std::int32_t pose, const physics::ShapeAt&,
+                           double furthest = 100);
 [[nodiscard]] contracts::Result<void> hurt(RuleContext&, PlayerInventory&, PlayerAvatar&, Harm, float amount);
 // Duration in ticks, -1 for indefinite, 0 to clear the given effect.
 [[nodiscard]] contracts::Result<void> effect(RuleContext&, PlayerInventory&, PlayerAvatar&, std::uint8_t id,
@@ -71,6 +81,8 @@ using Attributes = std::array<attributes::Instance, attributes::count>;
 // Once per completed use. The inventory command owns the remainder. Only
 // effects defined by the item itself are available from its numeric id.
 void consume(RuleContext&, PlayerAvatar&, std::uint16_t item);
+// Whether the feet are in a block to climb on.
+[[nodiscard]] bool on_ladder(RuleContext&, contracts::Vec3 feet);
 void tick(RuleContext&, PlayerInventory&, PlayerAvatar&, TickState, bool raining = false);
 } // namespace player
 } // namespace circuit::gameplay

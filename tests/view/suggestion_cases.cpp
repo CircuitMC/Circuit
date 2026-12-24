@@ -30,13 +30,12 @@ std::string digest(const std::vector<view::Suggestion>& matches) {
 
 // Commands the tree does not declare (docs/SERVER.md). The official lists
 // that name them are compared without them.
-constexpr std::string_view absent[]{"datapack", "reload", "test", "worldborder"};
+constexpr std::string_view absent[]{"datapack", "reload", "test"};
 // Requests with a known different answer.
 constexpr std::string_view open[]{
     "datapack ", "test ", "/test ",
     "item ",                          // no `item modify`
     "place ", "place structure ig", "place feature oa", "place jigsaw",
-    "worldborder ",
     "debug ",                         // no `debug function`
     "tag @e remove ",                 // `summon pig` takes no Tags
     "tellraw @s {", "tellraw @a ", "data modify storage t:s v set value ", // 1.21.8 suggests SNBT punctuation

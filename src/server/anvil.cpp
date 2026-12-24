@@ -1248,6 +1248,41 @@ std::optional<float> spawn_angle(const Tag& level) {
     return angle;
 }
 
+// A missing field has its default. At rest the target is ignored (both
+// official servers). They cannot load a negative diameter, and neither do we.
+// Every other value they load is brought into the range that a border can have.
+std::optional<contracts::WorldBorder> read_border(const Tag& level) {
+    contracts::WorldBorder border;
+    bool good = true;
+    const auto field = [&](std::string_view key, double fallback) {
+        if (!level.find(key)) return fallback;
+        const auto value = real(level, key);
+        if (!value || !std::isfinite(*value)) good = false;
+        return value.value_or(fallback) + 0.;
+    };
+    const auto whole = [&](std::string_view key, std::int32_t fallback) {
+        const auto value = field(key, fallback);
+        if (!(value >= INT32_MIN && value <= INT32_MAX)) good = false;
+        return good ? static_cast<std::int32_t>(value) : fallback;
+    };
+    constexpr auto farthest = contracts::WorldBorder::farthest;
+    border.x = std::clamp(field("BorderCenterX", 0), -farthest, farthest);
+    border.z = std::clamp(field("BorderCenterZ", 0), -farthest, farthest);
+    using Border = contracts::WorldBorder;
+    border.rest(std::min(field("BorderSize", Border::widest), Border::longest));
+    border.damage = std::clamp(field("BorderDamagePerBlock", border.damage), -Border::strongest, Border::strongest);
+    border.buffer = std::clamp(field("BorderSafeZone", border.buffer), -Border::strongest, Border::strongest);
+    border.warning_blocks = whole("BorderWarningBlocks", border.warning_blocks);
+    border.warning_seconds = whole("BorderWarningTime", border.warning_seconds);
+    if (const auto* time = level.find("BorderSizeLerpTime")) {
+        if (!is_integral(time->type())) good = false;
+        else if (time->integer() > 0) border.move(std::clamp(field("BorderSizeLerpTarget", border.to), 0., Border::longest),
+                                                    std::min(time->integer(), Border::slowest));
+    }
+    if (!good || !border.valid()) return std::nullopt;
+    return border;
+}
+
 bool valid_void_spawn(BlockPos ground, const contracts::WorldShape& world, const gameplay::VoidPreset& preset) {
     return contracts::within_border(ground) &&
            static_cast<std::int64_t>(ground.y) - world.min_y == (preset.start_platform ? 3 : -1);
@@ -2550,6 +2585,19 @@ private:
     }
     // What level.dat holds of features Circuit does not have yet.
     void name_level_losses(const Tag& level) {
+        if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules) name_old_level_losses(level);
+        if (integer(level, "DifficultyLocked").value_or(0)) unsupported("locked difficulty");
+        if (external_ || report().experiment) return;
+        const auto* packs = child(level, "DataPacks", TagType::compound);
+        if (const auto* enabled = packs ? child(*packs, "Enabled", TagType::list) : nullptr)
+            for (const auto& pack : enabled->items())
+                // The pack itself is a choice of the server, which may well have it.
+                if (pack.type() == TagType::string && pack.text() != "vanilla")
+                    note("the world selects the data pack " + pack.text() + "; select it in the server configuration too");
+    }
+
+    // The border and the hardcore flag, which only v15 worlds keep.
+    void name_old_level_losses(const Tag& level) {
         constexpr std::pair<std::string_view, double> border[]{
             {"BorderCenterX", 0}, {"BorderCenterZ", 0}, {"BorderSize", 59999968}, {"BorderSizeLerpTarget", 59999968},
             {"BorderSizeLerpTime", 0}, {"BorderSafeZone", 5}, {"BorderDamagePerBlock", .2}, {"BorderWarningBlocks", 5},
@@ -2563,14 +2611,6 @@ private:
         }
         if (!changed.empty()) unsupported("world border", 1, changed);
         if (integer(level, "hardcore").value_or(0)) unsupported("hardcore mode");
-        if (integer(level, "DifficultyLocked").value_or(0)) unsupported("locked difficulty");
-        if (external_ || report().experiment) return;
-        const auto* packs = child(level, "DataPacks", TagType::compound);
-        if (const auto* enabled = packs ? child(*packs, "Enabled", TagType::list) : nullptr)
-            for (const auto& pack : enabled->items())
-                // The pack itself is a choice of the server, which may well have it.
-                if (pack.type() == TagType::string && pack.text() != "vanilla")
-                    note("the world selects the data pack " + pack.text() + "; select it in the server configuration too");
     }
 
     std::expected<void, std::string> read_level(const fs::path& source) {
@@ -2651,13 +2691,15 @@ private:
                 else result_.state.default_game_mode = static_cast<std::uint8_t>(mode->integer());
             }
         }
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules)
+            result_.state.host_rules.hardcore = integer(*level, "hardcore").value_or(0) != 0;
         // Normal when the file does not say.
         auto difficulty = integer(*level, "Difficulty").value_or(2);
         if (difficulty < 0 || difficulty > contracts::max_difficulty) {
             unsupported("difficulty", 1, std::to_string(difficulty) + "; read as normal");
             difficulty = 2;
         }
-        result_.state.difficulty = static_cast<std::uint8_t>(difficulty);
+        result_.state.difficulty = result_.state.host_rules.hardcore ? contracts::max_difficulty : static_cast<std::uint8_t>(difficulty);
         // The weather's flags and timers; its levels follow the flags, as when
         // the official servers load a world.
         auto& weather = result_.state.weather;
@@ -2791,6 +2833,9 @@ private:
                 if (fight) result_.state.end_fight = std::move(*fight);
                 else unsupported("End fight", 1, fight.error());
             }
+            const auto border = read_border(*level);
+            if (!border) return std::unexpected("level.dat: invalid world border");
+            result_.state.border = *border;
         }
         // Missing coordinates have defaults. A supplied coordinate must fit
         // both the Int written to level.dat and the stored ground position.
@@ -4891,6 +4936,9 @@ public:
         }
         if (auto ok = check_dimensions(); !ok) return std::unexpected(ok.error());
         if (auto ok = validate_level(); !ok) return std::unexpected(ok.error());
+        if (world_.border != contracts::WorldBorder{} && (!world_.border.valid() || !bundle_.rules ||
+                                                          bundle_.rules->id != contracts::portal_rules))
+            return std::unexpected("invalid world border");
         if (world_.world_spawn && (!world_.world_spawn->valid() || !bundle_.rules ||
                                    bundle_.rules->id != contracts::portal_rules))
             return std::unexpected("invalid shared world spawn");
@@ -6525,6 +6573,16 @@ private:
             data.set("WanderingTraderSpawnDelay",Tag::int_(timer.delay));
             data.set("WanderingTraderSpawnChance",Tag::int_(timer.chance));
             if (timer.last != entity::Uuid{}) data.set("WanderingTraderId",end_actor_id(timer.last));
+            const auto& border = world_.border;
+            data.set("BorderCenterX", Tag::double_(border.x));
+            data.set("BorderCenterZ", Tag::double_(border.z));
+            data.set("BorderSize", Tag::double_(border.size()));
+            data.set("BorderSizeLerpTime", Tag::long_(border.left()));
+            data.set("BorderSizeLerpTarget", Tag::double_(border.to));
+            data.set("BorderSafeZone", Tag::double_(border.buffer));
+            data.set("BorderDamagePerBlock", Tag::double_(border.damage));
+            data.set("BorderWarningBlocks", Tag::double_(border.warning_blocks));
+            data.set("BorderWarningTime", Tag::double_(border.warning_seconds));
         }
         data.set("clearWeatherTime", Tag::int_(world_.weather.clear_time));
         data.set("rainTime", Tag::int_(world_.weather.rain_time));

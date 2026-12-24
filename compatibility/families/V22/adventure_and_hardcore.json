@@ -4,6 +4,13 @@
   "packages": [
     "PL3"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "observation/hardcore_world"
+  ],
+  "note": "A hardcore world names itself in the login, stays hard and returns its dead as spectators; level.dat keeps the flag.",
+  "deviations": [
+    "adventure mode was not compared here"
+  ]
 }

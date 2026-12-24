@@ -15,6 +15,7 @@
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/item_ids.hpp>
+#include <circuit/gameplay/light.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/protocol/framing.hpp>
 #include <algorithm>
@@ -87,8 +88,10 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
       dimension_type_(server::registry_index(config_.data ? config_.data->registries : *server::synced_registries(bundle.protocol),
                                              "minecraft:dimension_type", "minecraft:overworld").value()),
       next_ticket_(config_.first_ticket) {
+    if (config_.chunk_feedback) view_.pace_chunks();
     if (config_.keep_alive_interval.count() <= 0 || config_.keep_alive_timeout.count() <= 0 ||
         (difficulty_ && *difficulty_ > max_difficulty) ||
+        (config_.host_rules.hardcore && (difficulty_ != max_difficulty || !bundle.rules || bundle.rules->id != portal_rules)) ||
         (config_.verified_only && config_.allow_local_commands) ||
         (config_.secure_chat && (!config_.verified_only || !config_.chat_trust)) ||
         !config_.spawn || (config_.initial_game_mode == 3 && (!bundle.rules || bundle.rules->id != portal_rules)) ||
@@ -169,6 +172,7 @@ void Sessions::tickets(const Player& p, ChunkPos center, bool moving) {
 }
 
 void Sessions::leave(ConnId id, net::Outbox& out) {
+    std::erase_if(waiting_joins_, [&](const auto& late) { return late.id == id; });
     auto it = players_.find(id);
     if (it == players_.end()) return;
     const auto& p = it->second;
@@ -215,6 +219,44 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     const auto removed = wire_.player_info_remove({uuid});
     for (const auto& [other, _] : players_) out.send(other, removed);
     if (announce) broadcast(wire_.system_chat(protocol::nbt::colored_text(name + " left the game", "yellow")), out);
+}
+
+// The first spectator that a hardcore world takes back turns off the chunks
+// of spectators. A full queue delays the change until there is room.
+void Sessions::retire(Player& p) {
+    if (!commands_.can_admit(1)) return;
+    clients_.at(p.id).avatar->retiring = false;
+    if (!rule_set("spectatorsGenerateChunks")) return;
+    const SetGameRule rule{"spectatorsGenerateChunks", 0};
+    commands_.admit(rule).value();
+    gameplay::set_game_rule(bundle_, game_rules_, rule);
+}
+
+// A world spawn outside the border gives way to the middle of the border, on
+// the surface there. Both official servers tell clients the same place, with
+// the lowest height while its column is not loaded.
+Sessions::Landing Sessions::world_home(Vec3 home, const runtime::Engine& engine) {
+    if (inside_border(level, block_of(home))) return {home};
+    const auto center = block_of({border_.x, 0, border_.z});
+    const auto& shape = bundle_.world;
+    Vec3 feet{center.x + .5, static_cast<double>(shape.min_y), center.z + .5};
+    if (!fits_tickets(feet, config_)) return {home};
+    for (auto y = shape.min_y + shape.height - 1; y >= shape.min_y; --y) {
+        const auto state = engine.block(level, {center.x, y, center.z});
+        if (!state) return {feet, false};
+        if (!gameplay::motion_blocking(*state)) continue;
+        feet.y = y + 1;
+        break;
+    }
+    return {feet};
+}
+
+bool Sessions::load_landing(const Landing& place) {
+    if (next_ticket_ >= INT32_MAX) return false;
+    const AddTicket load{static_cast<std::uint32_t>(next_ticket_), chunk_of(block_of(place.feet)), 0, TicketType::post_teleport, 32, 5};
+    if (!commands_.admit(load, level)) return false;
+    ++next_ticket_;
+    return true;
 }
 
 // Draw from the same bounded square for new bodies and respawns. The
@@ -291,13 +333,15 @@ void Sessions::publish_world_spawn(const SetWorldSpawn& home, net::Outbox& out) 
     }
 }
 
-void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const runtime::Engine* engine) {
-    const auto slot = std::pair{id.reactor, id.slot};
-    if (const auto it = latest_.find(slot); it != latest_.end()) {
-        if (id.generation <= it->second) return;
-        leave({id.reactor, id.slot, it->second}, out);
+void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const runtime::Engine* engine, int waited) {
+    if (!waited) {
+        const auto slot = std::pair{id.reactor, id.slot};
+        if (const auto it = latest_.find(slot); it != latest_.end()) {
+            if (id.generation <= it->second) return;
+            leave({id.reactor, id.slot, it->second}, out);
+        }
+        latest_[slot] = id.generation;
     }
-    latest_[slot] = id.generation;
     const auto& identity = request.identity;
     if (config_.verified_only && !identity.verified) {
         out.kick(id, "Unverified player profile");
@@ -360,7 +404,20 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         home = {pos.x + .5, static_cast<double>(pos.y), pos.z + .5};
         config_.spawn_angle = override->angle;
     }
-    const auto spawn = saved ? saved->position : engine && avatars() ? spawn_point(home, *engine) : home;
+    const auto shared = engine ? world_home(home, *engine) : Landing{home};
+    if (!shared.loaded && avatars() && !saved && waited < max_landing_turns && next_ticket_ < INT32_MAX - 2) {
+        // Its height is known once the column in the middle of the border is.
+        if (!waited && load_landing(shared)) {
+            waiting_joins_.push_back({id, std::move(request), 1});
+            return;
+        }
+        if (waited) {
+            waiting_joins_.push_back({id, std::move(request), waited + 1});
+            return;
+        }
+    }
+    const auto landing = shared.loaded ? shared.feet : home;
+    const auto spawn = saved ? saved->position : engine && avatars() ? spawn_point(landing, *engine) : home;
     const auto radius = camera_radius(request.view_distance, config_.view_distance);
     if (!fits_tickets(spawn, config_)) {
         out.kick(id, "Invalid session spawn");
@@ -439,7 +496,13 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         p.presence_dirty = false;
     }
 
-    out.send(id, wire_.join_game(player_level(bundle_, config_, dimension_type_, p, saved ? &*saved : nullptr)));
+    auto login = player_level(bundle_, config_, dimension_type_, p, saved ? &*saved : nullptr);
+    if (config_.chunk_projection == ChunkProjection::current) {
+        login.reduced_debug_info = rule_set("reducedDebugInfo");
+        login.respawn_screen = !rule_set("doImmediateRespawn");
+        login.limited_crafting = rule_set("doLimitedCrafting");
+    }
+    out.send(id, wire_.join_game(login));
     // Deliver the new player's identity before introducing the body to
     // clients already tracking its column.
     if (avatars() && !players_.empty()) out.flush();
@@ -484,13 +547,13 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
             for (const auto& packet : scores_->join()) out.send(id, packet);
             bar_join(p, out);
         }
-        const auto base = block_of(home);
+        const auto base = block_of(shared.feet);
         const auto shared_spawn = wire_.spawn_position({base.x, base.y, base.z}, config_.spawn_angle);
         if (current) {
             out.send(id, teleport);
             if (client.live_settings) out.send(id, server_data_);
             roster();
-            if (client.live_settings) out.send(id, wire_.initialize_border(config_.host_rules.size));
+            if (client.live_settings) out.send(id, wire_.initialize_border(present_border(), config_.host_rules.size));
         } else out.send(id, shared_spawn);
         const auto sky = engine->globals();
         out.send(id, wire_.set_time(engine->time(), day_time_.value_or(sky.day_time), daylight_.value_or(sky.daylight_cycle)));
@@ -633,6 +696,9 @@ void Sessions::request_animal(Player& p, const server::intent::Interact& use, co
               std::move(action));
         return;
     }
+    // Both official servers let a player hit a creature beyond the world
+    // border, but not feed it. Vehicles there were not tried.
+    if (animal && !inside_border(p.dimension, block_of(animal->position))) return;
     // Hostile targets can receive name tags. The simulation still checks
     // the current hand and rejects all feeding or milking actions on them.
     if (!animal || (!animal->hanging() && animal->kind != gameplay::EntityKind::interaction &&
@@ -689,7 +755,11 @@ void Sessions::report_move(Player& p, const server::intent::Move& move, const ru
             if (!state) return {};
             return gameplay::physics::collision_boxes(*state, at, bundle_);
         };
-        if (gameplay::player::refuses(from, c.motion->position, pose.id(), shapes)) c.withheld.push_back(move);
+        const auto furthest = gameplay::player::furthest_move(bundle_, from, [&](std::string_view name) { return rule_set(name); });
+        // The engine refuses a move into an unloaded column by itself.
+        const auto feet = block_of(c.motion->position);
+        const bool loaded = within_border(feet) && engine.block(p.dimension, {feet.x, bundle_.shape(p.dimension).min_y, feet.z});
+        if (!loaded || gameplay::player::refuses(from, c.motion->position, pose.id(), shapes, furthest)) c.withheld.push_back(move);
     } else if (!c.withheld.empty()) c.withheld.push_back(move);
     if (!c.withheld.empty()) return;
     c.departure = c.motion ? Client::Departure{c.motion->position, c.motion->on_ground}
@@ -814,10 +884,10 @@ bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, 
     out.send(p.id, wire_.player_position(++c.teleport, p.position, yaw, pitch, flags));
     view_.send_center(p.id, out);
     out.send(p.id, wire_.player_abilities(avatar.game_mode == 3 ? 7 : avatar.game_mode == 1 ? 0x0d : 0, .05f, .1f));
-    const auto base = block_of(a.spawn.value_or(p.position));
+    const auto base = block_of(a.spawn ? world_home(*a.spawn, engine).feet : p.position);
     const auto sky = engine.globals();
     send_respawn_level(wire_, p.id, {{base.x, base.y, base.z}, config_.spawn_angle, static_cast<std::int64_t>(engine.time()),
-                                     sky.day_time, sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps, config_.host_rules.size}, out);
+                                     sky.day_time, sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps, config_.host_rules.size, present_border()}, out);
     if (p.dimension == level && sky.weather.rain_visible()) {
         out.send(p.id, wire_.game_event(1, 0));
         out.send(p.id, wire_.game_event(7, sky.weather.rain_level));
@@ -905,6 +975,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         // spectator mode follows it.
         const bool ghost = respawn && previous->living.dead && config_.host_rules.hardcore && avatar.game_mode == 3;
         if (p.profile.game_mode != avatar.game_mode && !ghost) publish_mode(p, avatar.game_mode, out);
+        const bool fallen = respawn && previous->living.dead;
         if (c.transfer && c.transfer->destination != avatar.dimension) {
             // A preceding lethal command can invalidate the relocation.
             // Restore the original pair without exposing a false respawn.
@@ -963,7 +1034,6 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                 }
                 p.presence_dirty = false;
                 c.motion.reset();
-                c.digging.reset();
                 c.hit.reset();
                 c.pending_camera.reset();
                 if (c.camera) {
@@ -1128,7 +1198,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         if (health_after_position) out.send(id, wire_.set_health(health, avatar.food, avatar.saturation));
         if (!rider && flight_expired(*c.avatar, avatar)) floating.push_back(id);
         if (respawn) {
-            const auto base = block_of(c.avatar->spawn.value_or(avatar.position));
+            const auto base = block_of(c.avatar->spawn ? world_home(*c.avatar->spawn, engine).feet : avatar.position);
             const auto spawn = wire_.spawn_position({base.x, base.y, base.z}, config_.spawn_angle);
             out.send(id, spawn);
             if (c.live_settings && difficulty_) out.send(id, difficulty_packet());
@@ -1137,7 +1207,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                 const auto sky = engine.globals();
                 send_respawn_level(wire_, id, {{base.x, base.y, base.z}, config_.spawn_angle,
                                               static_cast<std::int64_t>(engine.time()), sky.day_time,
-                                              sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps, config_.host_rules.size}, out);
+                                              sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps, config_.host_rules.size, present_border()}, out);
             } else {
                 out.send(id, spawn);
                 out.send(id, wire_.game_event(13, 0));
@@ -1146,7 +1216,9 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             // Respawn can discard the client chunk cache even at the same center.
             view_.resend_chunks(id);
             if (ghost && p.profile.game_mode != avatar.game_mode) publish_mode(p, avatar.game_mode, out);
+            c.avatar->retiring |= fallen && config_.host_rules.hardcore;
         }
+        if (c.avatar->retiring && !avatar.living.dead) retire(p);
         if (const auto from = std::exchange(c.avatar->fruit_origin, {})) {
             const auto particle = wire_.entity_event(p.number, 46);
             out.send(id, particle);
@@ -1355,6 +1427,10 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         if (confirmation->id == clients_.at(event.from).teleport) p.awaiting_position = false;
         return;
     }
+    if (const auto* rate = std::get_if<server::intent::ChunkRate>(&intent)) {
+        view_.received_chunks(event.from, rate->chunks);
+        return;
+    }
     if (const auto* settings = std::get_if<server::intent::ClientInformation>(&intent)) {
         // A preference change resizes only the camera at its accepted
         // position. It can't change the world's loading or simulation.
@@ -1443,6 +1519,8 @@ std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispa
             throw std::logic_error("mismatched play peer");
     }
     if (batch.cutoff != expected) throw std::logic_error("incorrect play cutoff");
+    if (engine)
+        for (auto& late : std::exchange(waiting_joins_, {})) join(late.id, std::move(late.request), out, engine, late.turns);
     for (auto& event : batch.events) {
         if (auto* request = std::get_if<net::JoinRequest>(&event.payload)) join(event.from, std::move(*request), out, engine);
         else if (std::holds_alternative<net::Leave>(event.payload)) leave(event.from, out);

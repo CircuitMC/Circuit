@@ -590,6 +590,14 @@ std::vector<Presence> StrictWorld::presences() {
     return players;
 }
 
+// Every body in a crowd asks this in each tick, so nothing far away is copied.
+std::vector<Presence> StrictWorld::presences_between(contracts::Vec3 low, contracts::Vec3 high) {
+    std::vector<Presence> result;
+    for (const auto& [key, p] : active().players)
+        if (lies_between(p.position, low, high)) result.push_back(p);
+    return result;
+}
+
 std::vector<BlockPos> StrictWorld::lightning_rods(ChunkPos low, ChunkPos high) const {
     return active().store.lightning_rods(low, high);
 }

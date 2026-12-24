@@ -73,7 +73,7 @@ Bytes Wire::join_game(const JoinGame& j) const {
         w.string(key);
     }
     w.varint(j.max_players).varint(j.view_distance).varint(j.simulation_distance);
-    w.boolean(false).boolean(true).boolean(false); // reduced debug info, respawn screen, limited crafting
+    w.boolean(j.reduced_debug_info).boolean(j.respawn_screen).boolean(j.limited_crafting);
     spawn_info(w, j);
     w.boolean(j.secure_chat);
     return packet(id_->login, w);
@@ -111,6 +111,9 @@ Bytes Wire::damage_event(std::int32_t entity_id, std::int32_t damage_type, std::
 }
 Bytes Wire::hurt_animation(std::int32_t entity_id, float angle) const {
     return packet(id_->hurt_animation, Writer().varint(entity_id).f32(angle));
+}
+Bytes Wire::block_destruction(std::int32_t digger, WirePosition at, std::int32_t stage) const {
+    return packet(id_->block_destruction, Writer().varint(digger).position(at).u8(static_cast<std::uint8_t>(stage)));
 }
 Bytes Wire::particles(Particle particle, Vec3 at, Vec3 offset, float speed, std::int32_t count) const {
     // Particle type ids of each protocol (PrismarineJS minecraft-data
@@ -214,11 +217,37 @@ Bytes Wire::server_data(std::string_view motd) const {
     return packet(id_->server_data, w);
 }
 
-Bytes Wire::initialize_border(std::int32_t limit) const {
+Bytes Wire::initialize_border(const contracts::WorldBorder& border, std::int32_t limit) const {
     Writer w;
-    w.f64(0).f64(0).f64(59'999'968).f64(59'999'968);
-    w.varlong(0).varint(limit).varint(5).varint(15);
+    w.f64(border.x).f64(border.z).f64(border.size()).f64(border.to);
+    w.varlong(border.left()).varint(limit)
+        .varint(border.warning_blocks).varint(border.warning_seconds);
     return packet(id_->initialize_border, w);
+}
+Bytes Wire::border_size(double diameter) const {
+    Writer w;
+    w.f64(diameter);
+    return packet(id_->border_size, w);
+}
+Bytes Wire::border_lerp(double from, double to, std::int64_t milliseconds) const {
+    Writer w;
+    w.f64(from).f64(to).varlong(milliseconds);
+    return packet(id_->border_lerp, w);
+}
+Bytes Wire::border_center(double x, double z) const {
+    Writer w;
+    w.f64(x).f64(z);
+    return packet(id_->border_center, w);
+}
+Bytes Wire::border_warning_distance(std::int32_t blocks) const {
+    Writer w;
+    w.varint(blocks);
+    return packet(id_->border_warning_distance, w);
+}
+Bytes Wire::border_warning_delay(std::int32_t seconds) const {
+    Writer w;
+    w.varint(seconds);
+    return packet(id_->border_warning_delay, w);
 }
 
 Bytes Wire::ticking_state(float rate, bool frozen) const {

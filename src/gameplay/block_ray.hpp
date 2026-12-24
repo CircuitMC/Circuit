@@ -12,11 +12,16 @@ struct BlockIntersection {
     contracts::BlockPos block;
     int axis{}; // X, Y or Z
     double fraction{};
+    bool border{}; // the world border, and no block: `block` is the cell inside it
 };
 
 enum class RayPurpose { projectile, item };
 // Item rays also stop at the first unknown cell. That cell cannot be a target.
 std::optional<BlockIntersection> first_block(RuleContext&, contracts::Vec3 from, contracts::Vec3 to, RayPurpose);
+
+// What stops a projectile: a block, or the world border that it would leave.
+// One that flies outside passes freely, also back in.
+std::optional<BlockIntersection> flight_stop(RuleContext&, contracts::Vec3 from, contracts::Vec3 to);
 
 // Share item targeting with the session's per-turn brush input. The
 // observer supplies its committed view, including any frozen edits.

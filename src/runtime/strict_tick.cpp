@@ -214,6 +214,8 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
             header.default_game_mode = mode->mode;
         } else if (const auto* home = contracts::get_if<contracts::SetWorldSpawn>(&body)) {
             header.world_spawn = *home;
+        } else if (const auto* change = contracts::get_if<contracts::WorldBorderChange>(&body)) {
+            change->apply(header.border);
         } else if (const auto* setting = contracts::get_if<contracts::SetCommandBlocks>(&body)) {
             header.command_blocks = setting->enabled;
             header.forced_modes = setting->force_modes;
@@ -757,7 +759,7 @@ void StrictWorld::change_level(EntityId id, bool& return_ready) {
     // The overworld has already completed its own entity phase. Only
     // activate the landing and publish the traveller.
     enter(DimensionId::overworld);
-    const auto site = gameplay::detail::arrival_site(shared_spawn());
+    const auto site = gameplay::detail::arrival_site(gameplay::detail::spawn_in_border(*this, shared_spawn()));
     if (!return_ready) {
         const auto old = tickets.list();
         gameplay::detail::request_return_column(tickets, header.time, bundle().limits, site);
@@ -816,7 +818,11 @@ void StrictWorld::tick_block_entities() {
         for (const auto& [pos, be] : data->block_entities) order.emplace_back(be->order, pos);
     }
     std::ranges::sort(order);
+    // Those beyond the world border rest, each by its own position (both
+    // official servers), while blocks and entities around them go on.
+    const auto inside = border();
     for (const auto& [index, pos] : order) {
+        if (!inside.contains(pos)) continue;
         root(Phase::block_entities, index);
         gameplay::run_block_entity(*this, pos);
     }
@@ -1066,7 +1072,8 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                         const auto key = entry.first;
                         auto& avatar = player(key).avatar.value();
                         auto trip = gameplay::detail::player_portal_turn(
-                            *this, key, avatar, pending->poses.get(key).pose, shared_spawn());
+                            *this, key, avatar, pending->poses.get(key).pose,
+                            gameplay::detail::spawn_in_border(*this, shared_spawn()));
                         if (!trip) return avatar.awaiting_credits;
                         const auto to = trip->destination;
                         auto& dst = level(to);

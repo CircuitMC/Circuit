@@ -1916,8 +1916,8 @@ contracts::Result<std::function<void()>> plan_death(RuleContext& ctx, const cont
         if (!ctx.peek_player(c.player)) return; // nothing to drop
         auto& inv = ctx.player(c.player);
         reset_drag(inv);
-        // The target version's order: hotbar, main inventory, armor from the
-        // feet up, off hand. The crafting grids, an open workstation's inputs
+        // Hotbar, main inventory, armor from the feet up, off hand. On 1.21.8
+        // the off hand comes before the armor. The crafting grids, an open workstation's inputs
         // and the carried stack stay with the window until the body goes
         // (a CloseContainer that throws them; client/ench_curses), and so
         // does the viewing of an open container (Circuit's choice, as the
@@ -1925,8 +1925,10 @@ contracts::Result<std::function<void()>> plan_death(RuleContext& ctx, const cont
         std::vector<std::uint8_t> order;
         for (std::uint8_t s = contracts::hotbar_first; s < contracts::offhand_slot; ++s) order.push_back(s);
         for (std::uint8_t s = 9; s < contracts::hotbar_first; ++s) order.push_back(s);
+        const bool hand_first = ctx.bundle().rules->id == contracts::portal_rules && ctx.bundle().protocol >= 770;
+        if (hand_first) order.push_back(contracts::offhand_slot);
         for (std::uint8_t s = 8; s >= 5; --s) order.push_back(s);
-        order.push_back(contracts::offhand_slot);
+        if (!hand_first) order.push_back(contracts::offhand_slot);
         for (std::uint8_t i = 0; i < inv.extra_equipment.size(); ++i)
             if (!inv.extra_equipment[i].empty()) order.push_back(contracts::extra_equipment_first + i);
         std::size_t n = 0;

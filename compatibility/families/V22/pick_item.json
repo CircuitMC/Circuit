@@ -1,0 +1,18 @@
+{
+  "name": "Picking blocks and entities",
+  "milestone": "C6",
+  "packages": [
+    "PL3"
+  ],
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "observation/pick_item"
+  ],
+  "note": "The middle button selects, swaps or, in creative mode, creates the item of a block or an entity.",
+  "deviations": [
+    "the block entity data of furnaces, brewing stands and crafters is not copied",
+    "the distance at which survival players can pick entities was not recorded",
+    "picks are refused while ticks are frozen"
+  ]
+}

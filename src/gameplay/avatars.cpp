@@ -362,7 +362,7 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
             profile.enter();
             profile.entered_nether.reset();
             if (prior.living.dead) profile.contact = {};
-            if (prior.living.dead && !ctx.game_rule("keepInventory")) {
+            if (prior.living.dead && !ctx.game_rule("keepInventory") && prior.game_mode != 3) {
                 profile.score = 0;
                 // A dead player imported before respawn can still carry the
                 // original experience counters, even after the orbs dropped.

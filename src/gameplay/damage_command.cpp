@@ -10,6 +10,8 @@
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/damage.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
+#include <algorithm>
+#include <limits>
 #include <optional>
 
 // `damage`: the wound a named damage type would leave. The reply depends on
@@ -57,14 +59,75 @@ void announce(RuleContext& ctx, Vec3 feet, Harm cause, const Origin& source) {
                source.actor.id.high, source.actor.id.low);
 }
 
+// Players take more or less by the difficulty: always from these types,
+// from the others when a creature that is not a player answers for them.
+float scaled(RuleContext& ctx, float amount, Harm cause, const Origin& source) {
+    const auto type = player::damage_type(cause);
+    const bool always = type == "minecraft:bad_respawn_point" || type == "minecraft:explosion" ||
+                        type == "minecraft:player_explosion" || type == "minecraft:sonic_boom";
+    if (!always && (source.actor.id == entity::Uuid{} || source.actor.human)) return amount;
+    switch (ctx.difficulty()) {
+    case 0: return 0;
+    case 1: return std::min(amount / 2 + 1, amount);
+    case 3: return std::min(amount, std::numeric_limits<float>::max() / 1.5f) * 1.5f;
+    default: return amount;
+    }
+}
+
+// Damage types that a raised shield lets through: the tag
+// bypasses_shield, or the official one of either version without data.
+bool passes_shields(const RuleContext& ctx, std::string_view type) {
+    if (const auto* data = ctx.data(); data && data->damage_bypassing_shields)
+        return std::ranges::binary_search(*data->damage_bypassing_shields, type);
+    constexpr std::string_view both[]{
+        "minecraft:cramming", "minecraft:dragon_breath", "minecraft:drown", "minecraft:ender_pearl",
+        "minecraft:fall", "minecraft:falling_anvil", "minecraft:falling_stalactite", "minecraft:fly_into_wall",
+        "minecraft:freeze", "minecraft:generic", "minecraft:generic_kill", "minecraft:in_wall",
+        "minecraft:indirect_magic", "minecraft:magic", "minecraft:on_fire", "minecraft:out_of_world",
+        "minecraft:outside_border", "minecraft:sonic_boom", "minecraft:stalagmite", "minecraft:starve", "minecraft:wither"};
+    constexpr std::string_view later[]{
+        "minecraft:cactus", "minecraft:campfire", "minecraft:dry_out", "minecraft:hot_floor", "minecraft:in_fire",
+        "minecraft:lava", "minecraft:lightning_bolt", "minecraft:sweet_berry_bush"};
+    return std::ranges::binary_search(both, type) || (ctx.bundle().protocol >= 772 && std::ranges::binary_search(later, type));
+}
+
+// A shield stops the wound completely. The command then answers that the
+// player is invulnerable, although the shield wears.
+Plan guarded(RuleContext& ctx, const DamageAction& op, PlayerKey key, Harm cause, float amount, std::uint8_t slot) {
+    auto plan = refused(OperationFault::invulnerable);
+    plan.always = true;
+    plan.apply = [&ctx, level = op.target.level, key, cause, amount, slot] {
+        const CommandActorLevel scope(ctx, level);
+        auto& live = ctx.player(key);
+        player::wear_guard(ctx, live, slot, amount);
+        auto& body = live.avatar->living;
+        if (body.hurt_cooldown <= 10) {
+            body.hurt_cooldown = 20;
+            body.last_hurt = 0;
+        }
+        ctx.record(TraceKind::player_hurt, block_of(live.avatar->position), key.hi, key.lo,
+                   static_cast<std::uint64_t>(cause) | hurt_event::blocked);
+    };
+    return plan;
+}
+
 Planned hurt_user(RuleContext& ctx, const DamageAction& op, const PlayerInventory& user) {
     const auto cause = player::harm_of(op.type);
     const auto source = origin(ctx, op);
     if (!cause) return refused(OperationFault::unsupported);
     if (!source || user.avatar->living.dead || user.avatar->awaiting_credits) return refused(OperationFault::missing);
-    if (!player::vulnerable(ctx, user, *user.avatar, *cause, op.amount)) return refused(OperationFault::invulnerable);
+    const auto amount = scaled(ctx, op.amount, *cause, *source);
+    if (source->from && !passes_shields(ctx, player::damage_type(*cause))) {
+        // The shield comes before the short immunity after a wound.
+        auto rested = *user.avatar;
+        rested.living.hurt_cooldown = 0;
+        if (const auto slot = player::guard_against(ctx, user, *source->from);
+            slot && player::vulnerable(ctx, user, rested, *cause, amount))
+            return guarded(ctx, op, user.player, *cause, amount, *slot);
+    }
+    if (!player::vulnerable(ctx, user, *user.avatar, *cause, amount)) return refused(OperationFault::invulnerable);
     Plan plan{true, 1};
-    plan.apply = [&ctx, level = op.target.level, key = user.player, cause = *cause, amount = op.amount, source = *source] {
+    plan.apply = [&ctx, level = op.target.level, key = user.player, cause = *cause, amount, source = *source] {
         const CommandActorLevel scope(ctx, level);
         auto& live = ctx.player(key);
         if (source.actor.id != entity::Uuid{}) announce(ctx, live.avatar->position, cause, source);

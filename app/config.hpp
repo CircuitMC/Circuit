@@ -42,6 +42,7 @@ struct Config {
     std::optional<gameplay::VoidPreset> void_preset{};
     bool allow_flight{};
     bool command_blocks{};
+    // Hardcore is for new worlds. A saved or imported world keeps its own.
     contracts::HostRules host_rules{};
 
     // Keep the raw properties independent so the order in the file is immaterial.

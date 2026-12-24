@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/sim/border_cases.cpp",
+  "status": "passing",
+  "description": "The wound of a body in a pit with one body more than maxEntityCramming allows, as recorded on both official servers."
+}

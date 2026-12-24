@@ -50,6 +50,11 @@ Wire::Wire(std::int32_t protocol, protocol::ComponentContext components) : proto
     ids->set_time = cb(State::play, "set_time");
     ids->server_data = cb(State::play, "server_data");
     ids->initialize_border = cb(State::play, "initialize_border");
+    ids->border_size = cb(State::play, "set_border_size");
+    ids->border_lerp = cb(State::play, "set_border_lerp_size");
+    ids->border_center = cb(State::play, "set_border_center");
+    ids->border_warning_distance = cb(State::play, "set_border_warning_distance");
+    ids->border_warning_delay = cb(State::play, "set_border_warning_delay");
     ids->ticking_state = cb(State::play, "ticking_state");
     ids->ticking_step = cb(State::play, "ticking_step");
     ids->chunk_center = cb(State::play, "set_chunk_cache_center");
@@ -148,6 +153,7 @@ Wire::Wire(std::int32_t protocol, protocol::ComponentContext components) : proto
     ids->set_equipment = cb(State::play, "set_equipment");
     ids->animate = cb(State::play, "animate");
     ids->hurt_animation = cb(State::play, "hurt_animation");
+    ids->block_destruction = cb(State::play, "block_destruction");
     ids->level_particles = cb(State::play, "level_particles");
     ids->sb_swing = sb(State::play, "swing");
     ids->sb_interact = sb(State::play, "interact");
@@ -168,6 +174,10 @@ Wire::Wire(std::int32_t protocol, protocol::ComponentContext components) : proto
     ids->sb_use_item_on = sb(State::play, "use_item_on");
     ids->sb_use_item = sb(State::play, "use_item");
     ids->sb_set_carried_item = sb(State::play, "set_carried_item");
+    ids->sb_chunk_batch_received = sb(State::play, "chunk_batch_received");
+    ids->sb_change_game_mode = protocol == 772 ? sb(State::play, "change_game_mode") : -1;
+    ids->sb_pick_block = sb(State::play, "pick_item_from_block");
+    ids->sb_pick_entity = sb(State::play, "pick_item_from_entity");
     ids->sb_set_creative_slot = sb(State::play, "set_creative_mode_slot");
     ids->sb_chat_command = sb(State::play, "chat_command");
     ids->sb_chat_session = sb(State::play, "chat_session_update");

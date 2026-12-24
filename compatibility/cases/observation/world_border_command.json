@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/world_border_cases.cpp",
+  "status": "passing",
+  "description": "The replies, refusals and packets of /worldborder, a border that moves in real time, and blocks beyond the border that are neither dug nor used, as recorded on both official servers."
+}

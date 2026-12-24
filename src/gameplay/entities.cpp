@@ -380,6 +380,24 @@ bool move_entity_by(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movem
     return move_body(ctx,position,velocity,movement,width,height,self,moved,0.f);
 }
 
+// The world border as a moving body meets it (both official servers,
+// measured with edges at 10, 10.4 and 10.5 and bodies 0.25 to 4 wide): its
+// edges rounded outward to whole blocks. It stops a body that lies inside on
+// both axes, also one that touches it. One that crosses it moves freely.
+static void add_border(RuleContext& ctx, const physics::Aabb& body, const physics::Aabb& swept, std::vector<physics::Aabb>& walls) {
+    const auto edge = ctx.border();
+    const double west = std::floor(edge.min_x), north = std::floor(edge.min_z), east = std::ceil(edge.max_x), south = std::ceil(edge.max_z);
+    const auto inside = [&](const physics::Aabb& b, double slack) {
+        return b.min_x >= west - slack && b.max_x <= east + slack && b.min_z >= north - slack && b.max_z <= south + slack;
+    };
+    if (inside(swept, 0) || !inside(body, 1.0e-7)) return;
+    constexpr double far = 1.0e9;
+    walls.push_back({-far, -far, -far, west, far, far});
+    walls.push_back({east, -far, -far, far, far, far});
+    walls.push_back({-far, -far, -far, far, far, north});
+    walls.push_back({-far, -far, south, far, far, far});
+}
+
 static bool move_body(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement, double width, double height,
                       const Entity* self, Vec3* moved, float reach, std::optional<BlockPos> support) {
     const auto box = physics::box_at(position,width,height);
@@ -393,6 +411,7 @@ static bool move_body(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 mov
             // cart's extremity can overlap it while its centre climbs.
             if (support) std::erase_if(solids, [&](const auto& cell) { return cell.pos == *support; });
             auto result = physics::flatten(solids);
+            add_border(ctx, box, area, result);
             if (self) {
                 std::vector<physics::Aabb> entities;
                 for (const auto id : entities_intersecting(ctx,area.inflate(1.e-7,1.e-7,1.e-7)))

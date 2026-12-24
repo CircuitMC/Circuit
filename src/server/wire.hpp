@@ -290,6 +290,21 @@ struct PlaceRecipe {
     std::int32_t display{};
     bool all{};
 };
+// The mode menu of protocol 772 asks for a mode without a command.
+struct ModeRequest {
+    std::uint8_t mode{};
+};
+// How many chunks per tick the client asks for after a batch.
+struct ChunkRate {
+    float chunks{};
+};
+// The middle mouse button: ask for the item of a block or of an entity.
+// `data` asks for the block's own data too, which only creative grants.
+struct Pick {
+    std::optional<protocol::WirePosition> block{};
+    std::int32_t entity{};
+    bool data{};
+};
 } // namespace intent
 using Intent = std::variant<intent::Move, intent::ConfirmTeleport, intent::Dig, intent::UseOn, intent::Use,
                             intent::HeldSlot, intent::CreativeSlot, intent::Command, intent::Chat, intent::Sneak,
@@ -298,7 +313,7 @@ using Intent = std::variant<intent::Move, intent::ConfirmTeleport, intent::Dig, 
                             intent::AdvancementTab, intent::RecipeSeen, intent::RecipeBookSettings, intent::PlaceRecipe, intent::EditBook,
                             intent::SetBeacon, intent::ClientInformation, intent::Attack, intent::TeleportToEntity, intent::Swing,
                             intent::Interact, intent::Glide, intent::SignUpdate, intent::CommandBlock, intent::EditorBlock, intent::JigsawGenerate,
-                            intent::MoveVehicle, intent::PaddleBoat, intent::VehicleInventory, intent::MountJump>;
+                            intent::MoveVehicle, intent::PaddleBoat, intent::VehicleInventory, intent::MountJump, intent::Pick, intent::ChunkRate, intent::ModeRequest>;
 
 // Told of a part of a packet that cannot be encoded, by its name. True lets
 // the packet go out without the data of that part.
@@ -411,6 +426,9 @@ public:
         };
         std::optional<DeathLocation> last_death{};
         bool secure_chat{};
+        // Login only. Later changes of the rules behind the last three
+        // arrive as events.
+        bool hardcore{}, reduced_debug_info{}, respawn_screen{true}, limited_crafting{};
     };
     Bytes join_game(const JoinGame& j) const;
     // Respawning in the current world or switching worlds.
@@ -429,6 +447,9 @@ public:
     // A hurt's animation for the one hurt (hurt_animation): the angle to
     // what hurt them, less their yaw (client/combat).
     Bytes hurt_animation(std::int32_t entity_id, float angle) const;
+    // How far a player has dug into a block, for everyone else. Nothing
+    // caps the stage, and -1 removes it.
+    Bytes block_destruction(std::int32_t digger, WirePosition at, std::int32_t stage) const;
     // Particles at a place (level_particles): `count` of them spread by
     // `offset` at `speed`, or with a count of 0 one moving along `offset`.
     enum class Particle : std::uint8_t { damage_indicator, sweep_attack, splash, bubble, fishing, note, dust_plume };
@@ -446,7 +467,12 @@ public:
     Bytes spawn_position(WirePosition pos, float angle) const;
     Bytes server_data(std::string_view motd) const;
     // Portals lead no farther out than `limit`.
-    Bytes initialize_border(std::int32_t limit = 29'999'984) const;
+    Bytes initialize_border(const contracts::WorldBorder& border = {}, std::int32_t limit = 29'999'984) const;
+    Bytes border_size(double diameter) const;
+    Bytes border_lerp(double from, double to, std::int64_t milliseconds) const;
+    Bytes border_center(double x, double z) const;
+    Bytes border_warning_distance(std::int32_t blocks) const;
+    Bytes border_warning_delay(std::int32_t seconds) const;
     Bytes ticking_state(float rate, bool frozen) const;
     Bytes ticking_step(std::int32_t steps) const;
     Bytes set_time(std::int64_t world_age, std::int64_t time_of_day, bool advancing) const;

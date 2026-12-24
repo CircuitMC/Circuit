@@ -87,14 +87,13 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     net::Server server({{config.address, config.port}}, inbox, listener, true);
     auto out = server.outbox();
     world.start();
-    const auto difficulty = world.host_rules().hardcore ? contracts::max_difficulty : config.difficulty;
     // Only a started world may share its directory with these files.
     access->settle();
     warn();
     if (properties) if (const auto status = properties->save(); !status) std::cerr << status.error() << '\n';
     auto& engine = world.engine();
     const auto menu_for = [&](std::uint8_t level) {
-        return view::operator_menu(bundle, difficulty, config.player_rules, true,
+        return view::operator_menu(bundle, world.difficulty(), config.player_rules, true,
             {.effects = true, .spawnpoint = true,
              .recipes = listener.data && listener.data->game && listener.data->recipe_book, .spectate = true, .attributes = true, .items = true,
              .clear = true, .default_mode = true, .give = true, .block_source = true, .block_target = true, .data = true,
@@ -120,9 +119,10 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         .allow_local_commands = config.allow_local_commands,
         .use_spawn_radius = config.player_rules,
         .local_command_tree = out->share(menu.packet),
-        .difficulty = difficulty,
+        .difficulty = world.difficulty(),
         .hide_online_players = config.hide_online_players,
         .query_enabled = config.enable_query,
+        .chunk_feedback = true,
         .flat_biome = world.flat_biome(),
         .void_preset = world.void_preset(),
         .biomes = world.biomes(),
@@ -533,7 +533,9 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     take();
     if (sessions.size() || inbox.pending()) throw std::logic_error("undrained play sessions after shutdown");
     publish_listing();
-    if (world.pending_commands()) advance();
+    // One more tick records what still waits, also the time that the border
+    // moved during a pause or a freeze without players.
+    if (world.pending_commands() || sessions.border_waits()) advance();
     world.save(sessions.next_ticket(), World::SavePoint::shutdown, sessions.forced_chunk_saves());
     save_names();
     std::cout << "Stopped at tick " << engine.time() << std::endl;

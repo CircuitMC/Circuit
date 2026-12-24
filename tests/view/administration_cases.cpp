@@ -176,7 +176,7 @@ CIRCUIT_TEST("a hardcore player respawns in the old mode, then becomes a spectat
         h.join();
         h.tick({contracts::SetHostRules{rules}, contracts::PlayerMode{player, 0}});
         const auto login = h.selected({h.packet("login"), h.packet("initialize_border")});
-        require(login.size() == 2 && login[0].at(5) == std::byte{1} && login[1] == h.wire.initialize_border(50),
+        require(login.size() == 2 && login[0].at(5) == std::byte{1} && login[1] == h.wire.initialize_border({}, 50),
                 "the login flag and the bound of portals");
         h.tick();
         h.selected({});

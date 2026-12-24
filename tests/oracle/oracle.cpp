@@ -227,6 +227,8 @@ public:
     bool force_game_mode() const override { return o_.forced_modes_; }
     contracts::HostRules host_rules() const override { return o_.host_rules_; }
     contracts::ChunkPos world_spawn_column() const override { return contracts::chunk_of(o_.shared_spawn()); }
+    contracts::BorderEdges border() const override { return bundle().rules->id == contracts::portal_rules ? contracts::edges(o_.border_, dimension()) : contracts::BorderEdges{}; }
+    const contracts::WorldBorder& world_border() const override { return o_.border_; }
     runtime::detail::BlockProgramState command_program() {
         return {*this, o_.interpreter_, o_.game_rules_, o_.day_time_, o_.weather_,
             o_.batch_->weather, o_.difficulty_, o_.default_game_mode_, o_.world_spawn_, o_.scoreboard_, o_.command_store_,
@@ -827,6 +829,8 @@ void Oracle::restore(const WorldDump& state) {
     host_rules_ = state.host_rules;
     if (state.world_spawn && (!extended_players || !state.world_spawn->valid())) bad("overworld spawn");
     world_spawn_ = state.world_spawn;
+    if (state.border != contracts::WorldBorder{} && (!extended_players || !state.border.valid())) bad("world border");
+    border_ = state.border;
     default_game_mode_ = state.default_game_mode;
     spawn_monsters_ = state.spawn_monsters;
     traders_ = state.traders;
@@ -1326,6 +1330,8 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
             default_game_mode_ = choice->mode;
         } else if (const auto* home = contracts::get_if<contracts::SetWorldSpawn>(&c.body)) {
             world_spawn_ = *home;
+        } else if (const auto* change = contracts::get_if<contracts::WorldBorderChange>(&c.body)) {
+            change->apply(border_);
         } else if (const auto* setting = contracts::get_if<contracts::SetCommandBlocks>(&c.body)) {
             command_blocks_ = setting->enabled;
             forced_modes_ = setting->force_modes;
@@ -1590,7 +1596,8 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
                     const auto key = it->first;
                     auto& avatar = ctx_->player(key).avatar.value();
                     auto trip = gameplay::detail::player_portal_turn(
-                        *ctx_, key, avatar, batch_->poses.get(key).pose, shared_spawn());
+                        *ctx_, key, avatar, batch_->poses.get(key).pose,
+                        gameplay::detail::spawn_in_border(*ctx_, shared_spawn()));
                     if (!trip && !avatar.awaiting_credits) {
                         ++it;
                         continue;
@@ -2187,14 +2194,14 @@ void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
     ctx_->use_level(target);
     if (trip || !spawn_held) {
         if (!trip) {
-            gameplay::detail::request_return_column(tickets_, time_, bundle_.limits, gameplay::detail::arrival_site(shared_spawn()));
+            gameplay::detail::request_return_column(tickets_, time_, bundle_.limits, gameplay::detail::arrival_site(gameplay::detail::spawn_in_border(*ctx_, shared_spawn())));
             spawn_held = true;
         }
         apply_levels(target);
         at(target).last_active = time_;
     }
     const auto turned = trip ? gameplay::detail::finish_trip(*ctx_, party.front(), *trip)
-                             : gameplay::detail::return_arrival(*ctx_, party.front(), gameplay::detail::arrival_site(shared_spawn()), shared_yaw());
+                             : gameplay::detail::return_arrival(*ctx_, party.front(), gameplay::detail::arrival_site(gameplay::detail::spawn_in_border(*ctx_, shared_spawn())), shared_yaw());
     settle_party(target, party, turned);
     ctx_->use_level(from);
 }
@@ -2267,6 +2274,7 @@ void Oracle::run_block_entities(DimensionId level) {
             order.push_back({be.order, pos});
     std::ranges::sort(order);
     for (const auto& [o, pos] : order) {
+        if (!ctx_->border().contains(pos)) continue;
         ctx_->begin_root(Phase::block_entities, o);
         run_block_entity(*ctx_, pos);
     }
@@ -2289,6 +2297,7 @@ WorldDump Oracle::dump() const {
     d.forced_modes = forced_modes_;
     d.host_rules = host_rules_;
     d.world_spawn = world_spawn_;
+    d.border = border_;
     d.default_game_mode = default_game_mode_;
     d.spawn_monsters = spawn_monsters_;
     d.traders = traders_;

@@ -554,7 +554,11 @@ std::optional<Vec3> goal(RuleContext& ctx, Entity& actor) {
         end_target(actor);
         if (bear) {
             auto& b = edit<PolarBear>(actor);
-            if (!b.anger || !ctx.presence_of(b.angry_at)) {
+            // It remembers a player who died, unless the rule forgives them
+            // (both official servers; see forgive).
+            const auto* foe = ctx.peek_player(b.angry_at);
+            const bool fallen = foe && foe->avatar && foe->avatar->living.dead;
+            if (!b.anger || (!fallen && !ctx.presence_of(b.angry_at))) {
                 b.angry_at = {};
                 b.anger = 0;
             }

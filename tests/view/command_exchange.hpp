@@ -202,7 +202,7 @@ struct Server {
     view::Suggestions offer{-1, -1, {}};
 
     explicit Server(const char* version, std::shared_ptr<const server::ServerData> data = {},
-                    std::shared_ptr<server::access::Book> access = {})
+                    std::shared_ptr<server::access::Book> access = {}, bool hardcore = false)
         : bundle(**BundleRegistry::select_for_replay(version, portal_rules)),
           sessions(bundle, [&] {
               view::Sessions::Config config{4, 2, 1, 64, 1000, [](const auto&) { return Vec3{0.5, 0, 0.5}; }, 0};
@@ -221,7 +221,8 @@ struct Server {
               }
               config.data = data;
               config.access = access;
-              config.difficulty = 2;
+              config.difficulty = hardcore ? 3 : 2;
+              config.host_rules.hardcore = hardcore;
               config.command_blocks = true;
               config.local_seed = 1;
               config.max_players = 20;
@@ -230,6 +231,8 @@ struct Server {
         WorldDump initial{};
         initial.next_entity_id = 1;
         initial.entity_namespace = avatar::ns;
+        initial.host_rules.hardcore = hardcore;
+        if (hardcore) initial.difficulty = 3;
         options.overworld_floor_y = -61;
         if (data) {
             options.data = data->game;
@@ -241,7 +244,7 @@ struct Server {
         sessions.restore(engine->dump());
         id = join("alice", {0x8e28915920343a16ULL, 0x96b99fa637848b3bULL});
         // The recorder sets the same rules on its servers.
-        (void)queue.admit(contracts::SetDifficulty{2});
+        (void)queue.admit(contracts::SetDifficulty{static_cast<std::uint8_t>(hardcore ? 3 : 2)});
         (void)queue.admit(contracts::SetCommandBlocks{true});
         for (const auto* rule : {"doDaylightCycle false", "doWeatherCycle false", "doMobSpawning false", "randomTickSpeed 0"})
             network.receive(id, play("chat_command").string(std::string("gamerule ") + rule, 32767).take());

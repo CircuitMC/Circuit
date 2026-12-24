@@ -18,5 +18,9 @@
     "client/drown",
     "client/combat"
   ],
-  "note": "Both versions matched the damage reports from the nine-block and fatal 25-block falls and the void sequence. The void test groups elapsed times equivalent to 30 through 90 ticks into one interval. Other damage sources and the hurt cooldown need separate checks."
+  "note": "Both versions matched the damage reports from the nine-block and fatal 25-block falls and the void sequence. The void test groups elapsed times equivalent to 30 through 90 ticks into one interval. Other damage sources and the hurt cooldown need separate checks.",
+  "deviations": [
+    "damage at a given place by /damage sends no push and no hurt animation to a player without a shield",
+    "damage from /damage that names a mob with an axe does not disable the shield"
+  ]
 }

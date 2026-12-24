@@ -719,8 +719,10 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
         const auto* write = contracts::get_if<ScoreMutation>(&command.body);
         const auto* change = contracts::get_if<BossMutation>(&command.body);
         const auto* storage = contracts::get_if<CommandStorage>(&command.body);
-        const auto owner = (write || change || storage || place || reveal || data_write) ? PlayerKey{} : actor(command.body, used);
-        if (reveal || data_write) used = true;
+        const auto* wall = contracts::get_if<WorldBorderChange>(&command.body);
+        if (wall && (bundle_.rules->id != portal_rules || !wall->valid())) throw std::logic_error("invalid frozen border");
+        const auto owner = (write || change || storage || wall || place || reveal || data_write) ? PlayerKey{} : actor(command.body, used);
+        if (reveal || data_write || wall) used = true;
         const runtime::PlacementUpdate* placement{};
         if (place) {
             if (!scores_ || bundle_.rules->id != portal_rules || !place->valid(command.dimension) ||
@@ -792,7 +794,7 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
                     throw std::logic_error("contradictory frozen boss bar outcome");
                 if (stored && stored->result.has_value() != may_feed)
                     throw std::logic_error("contradictory frozen storage outcome");
-            } else if (score || bar || stored || reveal || stat || horn) throw std::logic_error("foreign event for a private command root");
+            } else if (score || bar || stored || wall || reveal || stat || horn) throw std::logic_error("foreign event for a private command root");
             if (event.kind == TraceKind::lead_change) {
                 if (!verdict || (!touch && !boat && !boost) || !event.a || event.b || event.c ||
                     bundle_.rules->id != portal_rules || receipt.events[start].kind != TraceKind::command_applied)

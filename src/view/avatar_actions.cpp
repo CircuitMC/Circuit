@@ -30,8 +30,22 @@ std::uint8_t raised_shield(const Sessions::Player& p, const AvatarView& a) {
 }
 } // namespace
 
+// Shields are an input of each tick and follow the packets of the players.
+// A command among those packets already meets the shields that are up.
+void Sessions::raise_guards(const runtime::Engine& engine) {
+    if (!avatars() || bundle_.rules->id != portal_rules || ticking_.frozen || guards_raised_ == engine.time()) return;
+    guards_raised_ = engine.time();
+    for (const auto& [id, p] : players_) {
+        const auto& avatar = clients_.at(id).avatar;
+        if (!avatar || !avatar->previous || avatar->previous->living.dead) continue;
+        if (const auto slot = raised_shield(p, *avatar); slot != 255) (void)commands_.admit(PlayerShield{p.key(), slot}, p.dimension);
+    }
+}
+
 bool Sessions::request_respawn(Player& p, const runtime::Engine& engine) {
     auto& a = *clients_.at(p.id).avatar;
+    const auto home = world_home(*a.spawn, engine);
+    const bool find_home = !home.loaded && !a.waiting_for_spawn;
     const auto& point = a.previous->respawn;
     if (point && gameplay::detail::can_load_spawn(bundle_, *point)) {
         const auto dim = point->dimension;
@@ -51,12 +65,17 @@ bool Sessions::request_respawn(Player& p, const runtime::Engine& engine) {
             const AddTicket load{static_cast<std::uint32_t>(next_ticket_), chunk_of(at), 0, TicketType::post_teleport, 32, 5};
             if (!commands_.admit(load, dim)) return false;
             ++next_ticket_;
+            if (find_home) (void)load_landing(home);
             a.waiting_for_spawn = engine.time();
             return true;
         }
     }
+    if (find_home && load_landing(home)) {
+        a.waiting_for_spawn = engine.time();
+        return true;
+    }
     a.waiting_for_spawn.reset();
-    admit(PlayerRespawn{p.key(), spawn_point(*a.spawn, engine)}, {p.id});
+    admit(PlayerRespawn{p.key(), spawn_point(home.loaded ? home.feet : *a.spawn, engine)}, {p.id});
     return true;
 }
 

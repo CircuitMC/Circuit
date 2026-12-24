@@ -1,0 +1,20 @@
+{
+  "name": "World border",
+  "milestone": "C6",
+  "packages": [
+    "PL3"
+  ],
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "observation/world_border",
+    "observation/world_border_command"
+  ],
+  "note": "Under the v15 rules the border has a center, a size that moves in real time, a buffer, damage and warnings. It stops bodies, projectiles, pistons, portals and spawns, wounds players beyond its buffer and is kept in checkpoints and level.dat.",
+  "deviations": [
+    "the center as the landing of repeated returns from the End is inferred from the recorded first return",
+    "whether a spawn radius keeps to the border was not recorded",
+    "/worldborder is not accepted from the console, functions, execute or command blocks",
+    "patrols and phantoms near the border were not recorded"
+  ]
+}

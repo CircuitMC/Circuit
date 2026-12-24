@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/dig_stage_cases.cpp",
+  "status": "passing",
+  "description": "The ticks at which other players see the cracks of a dig, their end on a cancel or a replaced block, and the distance they reach, as recorded on both official servers."
+}

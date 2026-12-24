@@ -38,14 +38,18 @@ inline constexpr int arrival_edge = contracts::world_border - 3 * 16;
 
 class PortalSearch {
 public:
-    // The target stays within `limit` of the origin (HostRules::size).
-    PortalSearch(contracts::DimensionId destination, contracts::Vec3 position, std::int32_t limit = contracts::HostRules::max_size);
+    // `border` as it lies in the destination. The target also stays within
+    // `limit` of the origin (HostRules::size).
+    PortalSearch(contracts::DimensionId destination, contracts::Vec3 position, std::int32_t limit, contracts::BorderEdges border = {});
+    PortalSearch(contracts::DimensionId destination, contracts::Vec3 position, contracts::BorderEdges border = {})
+        : PortalSearch(destination, position, contracts::HostRules::max_size, border) {}
     [[nodiscard]] BlockPos target() const { return target_; }
     [[nodiscard]] int radius() const { return radius_; }
     void consider(BlockPos cell);
     [[nodiscard]] std::optional<BlockPos> nearest() const { return nearest_; }
 
 private:
+    contracts::BorderEdges border_;
     BlockPos target_;
     int radius_;
     std::optional<BlockPos> nearest_;

@@ -4259,6 +4259,28 @@ CIRCUIT_TEST("bad omen locks the village origin, expires into a raid and can be 
     }
 }
 
+CIRCUIT_TEST("bad omen turns and runs out while raids are disabled but starts none") {
+    using namespace circuit::contracts;
+    using namespace circuit::gameplay::detail;
+    for (auto version : {"java-1.21.4", "java-1.21.8"})
+        for (const bool stop : {true, false}) {
+            GameData data;
+            RaidScene s(**BundleRegistry::select_for_replay(version, portal_rules), &data);
+            s.settle();
+            s.stop = stop;
+            auto& life = s.inv.avatar->living;
+            living::give(life, 30, {0, 120000});
+            raids::tick(s);
+            require(!living::amplifier(life, 30) && living::amplifier(life, 34) == 0 &&
+                    life.effects.front().levels.front().duration == 600, "the omen turns");
+            raids::tick(s);
+            require(living::amplifier(life, 34) == 0 && s.state.marks.size() == 1, "and stays");
+            life.effects.front().levels.front().duration = 1;
+            raids::tick(s);
+            require(s.state.marks.empty() && s.state.levels[0].events.empty() == stop, "a raid only when they are enabled");
+        }
+}
+
 CIRCUIT_TEST("a witch switches from instant aid to regeneration above four points") {
     using circuit::gameplay::detail::remedy;
     require(remedy(3.f) == "minecraft:healing" && remedy(4.f) == "minecraft:healing", "critical");

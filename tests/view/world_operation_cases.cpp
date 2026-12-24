@@ -112,6 +112,96 @@ CIRCUIT_TEST("damage gives every damage type its official message") {
     both("dtypes");
     both("dtypes2");
 }
+CIRCUIT_TEST("damage to players follows the difficulty for the types that scale") {
+    // Eight points on both official servers. Zero stands for an immune player.
+    struct Trial { const char* type; float peaceful, easy, normal, hard; };
+    constexpr const char* levels[]{"peaceful", "easy", "normal", "hard"};
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"})
+        for (const auto& t : {Trial{"explosion", 0, 5, 8, 12}, Trial{"player_explosion", 0, 5, 8, 12},
+                              Trial{"bad_respawn_point", 0, 5, 8, 12}, Trial{"sonic_boom", 0, 5, 8, 12},
+                              Trial{"generic", 8, 8, 8, 8}, Trial{"mob_attack", 8, 8, 8, 8}, Trial{"arrow", 8, 8, 8, 8}})
+            for (int i = 0; i < 4; ++i) {
+                Server server(version);
+                (void)server.command("gamerule naturalRegeneration false");
+                (void)server.command(std::string("difficulty ") + levels[i]);
+                (void)server.command("gamemode survival");
+                (void)server.command(std::string("damage @s 8 ") + t.type);
+                const auto lost = 20 - server.engine->dump().players.at(0).avatar->living.health;
+                require(lost == std::array{t.peaceful, t.easy, t.normal, t.hard}[i], std::string(levels[i]) + " " + t.type + " " + std::to_string(lost));
+            }
+}
+CIRCUIT_TEST("a raised shield stops the damage of a command by its type and place") {
+    // Seen on both official servers. The shield faces south.
+    struct Trial { const char* wound; int older, newer; }; // wear of the shield, 0 when the player is hurt
+    constexpr Trial trials[]{
+        {"5 mob_attack at ~ ~ ~4", 6, 6},   {"5 mob_attack at ~ ~ ~-4", 0, 0}, {"5 mob_attack at ~ ~9 ~", 0, 6},
+        {"5 mob_attack at ~ ~ ~", 0, 6},    {"5 mob_attack", 0, 0},            {"5 generic at ~ ~ ~4", 0, 0},
+        {"5 lava at ~ ~ ~4", 6, 0},         {"5 in_fire at ~ ~ ~4", 6, 0},     {"5 cactus at ~ ~ ~4", 6, 0},
+        {"5 sweet_berry_bush at ~ ~ ~4", 6, 0}, {"5 falling_anvil at ~ ~ ~4", 0, 0}, {"5 thrown at ~ ~ ~4", 6, 6},
+        {"5 trident at ~ ~ ~4", 6, 6},      {"5 sonic_boom at ~ ~ ~4", 0, 0},  {"100 mob_attack at ~ ~ ~4", 101, 101}};
+    for (const bool modern : {false, true})
+        for (const auto& t : trials) {
+            Server server(modern ? "java-1.21.8" : "java-1.21.4");
+            for (const auto* line : {"gamerule naturalRegeneration false", "item replace entity @s weapon.mainhand with shield",
+                                     "tp @s 0.5 0 0.5 0 0"}) (void)server.command(line);
+            server.tick(3);
+            server.network.receive(server.id, server.play("use_item").varint(0).varint(1).f32(0).f32(0).take());
+            server.tick(8);
+            const auto said = joined(server.command(std::string("damage @s ") + t.wound));
+            server.tick(1);
+            const auto state = server.engine->dump();
+            const auto& user = state.players.at(0);
+            const int wear = modern ? t.newer : t.older;
+            const auto label = std::string(modern ? "1.21.8 " : "1.21.4 ") + t.wound + ": " + said;
+            require((user.avatar->living.health == 20) == (wear != 0), label);
+            require(user.slots[hotbar_first].damage == wear, label);
+            require(said.contains("commands.damage.invulnerable") == (wear != 0), label);
+        }
+}
+CIRCUIT_TEST("a wound after a blocked one lands in full") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        Server server(version);
+        for (const auto* line : {"gamerule naturalRegeneration false", "item replace entity @s weapon.mainhand with shield",
+                                 "tp @s 0.5 0 0.5 0 0"}) (void)server.command(line);
+        server.tick(3);
+        server.network.receive(server.id, server.play("use_item").varint(0).varint(1).f32(0).f32(0).take());
+        server.tick(8);
+        (void)server.command("damage @s 5 mob_attack at ~ ~ ~4");
+        (void)server.command("damage @s 4 magic");
+        require(server.engine->dump().players.at(0).avatar->living.health == 16, "four points on both official servers");
+    }
+}
+CIRCUIT_TEST("a raised shield does not stand in the way of other commands") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        Server server(version);
+        for (const auto* line : {"item replace entity @s weapon.mainhand with shield", "tp @s 0.5 0 0.5 0 0"}) (void)server.command(line);
+        server.tick(3);
+        server.network.receive(server.id, server.play("use_item").varint(0).varint(1).f32(0).f32(0).take());
+        server.tick(8);
+        for (const auto& [line, reply] : {std::pair{"give @s stone", "commands.give.success.single"},
+                                         {"item replace entity @s hotbar.5 with dirt", "commands.item.entity.set.success.single"},
+                                         {"attribute @s max_health get", "commands.attribute.value.get.success"},
+                                         {"data get entity @s Health", "commands.data.entity.query"},
+                                         {"clear @s stone", "commands.clear.success.single"},
+                                         {"damage @s 1 mob_attack at ~ ~ ~4", "commands.damage.invulnerable"}}) {
+            const auto said = joined(server.command(line));
+            require(said.contains(reply), std::string(line) + ": " + said);
+        }
+    }
+}
+CIRCUIT_TEST("a command block leaves a hardcore world hard") {
+    for (const bool modern : {false, true}) {
+        const auto data = content(modern);
+        if (!data) continue;
+        Server server(modern ? "java-1.21.8" : "java-1.21.4", data, {}, true);
+        (void)server.command("setblock 0 -60 9 command_block{auto:1b,Command:\"difficulty peaceful\"}");
+        server.tick(3);
+        const auto state = server.engine->dump();
+        const auto box = std::ranges::find(state.overworld().block_entities, BlockPos{0, -60, 9}, [](const auto& b) { return b.first; });
+        require(box != state.overworld().block_entities.end() && box->second.program, "a command block");
+        require((*box->second.program).success == 1 && state.difficulty == 3, "it reports the change, and the world stays hard");
+    }
+}
 CIRCUIT_TEST("a player named by damage gets the rewards of a kill") { both("credit"); }
 CIRCUIT_TEST("schedule plans, replaces and clears functions like the official servers") { both("schedule"); }
 CIRCUIT_TEST("scheduled functions run at the official ticks") { both("sched2"); }

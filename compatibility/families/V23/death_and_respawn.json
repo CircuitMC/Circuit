@@ -14,7 +14,8 @@
     "client/player_data",
     "client/xp_death",
     "client/ench_curses",
-    "client/ench_curses_table"
+    "client/ench_curses_table",
+    "observation/player_deaths"
   ],
   "note": "Both versions matched the fall and void death message keys. The fatal fall dropped one iron pickaxe and ten redstone. Respawn restored health and food to 20 at Y -60. The client sorts the drops and masks the horizontal respawn coordinates. Other loot, inventory rules and dimensions remain outside this comparison."
 }

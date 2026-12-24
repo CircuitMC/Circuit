@@ -45,6 +45,8 @@ public:
     void move(net::ConnId id, Camera camera);
     void send_center(net::ConnId id, net::Outbox& out) { chunks_.send_center(id, out); }
     void resend_chunks(net::ConnId id) { chunks_.resend(id); }
+    void pace_chunks() { chunks_.pace(); }
+    void received_chunks(net::ConnId id, float rate) { chunks_.received(id, rate); }
     void resend_chunk(net::ConnId id, contracts::ChunkKey key) { chunks_.resend(id, key); }
     // Hides everything this client was shown. The next pass over the
     // observers introduces what is in range again.

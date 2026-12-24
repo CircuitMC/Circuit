@@ -14,6 +14,7 @@
 #include "cauldron_contact.hpp"
 #include "rain_contact.hpp"
 #include <circuit/contracts/cauldron_contact.hpp>
+#include "cramming.hpp"
 #include "player_internal.hpp"
 #include "fall.hpp"
 #include "glide.hpp"
@@ -71,7 +72,6 @@ constexpr std::uint8_t spectator = 3;
 constexpr std::int32_t gliding = 1, crawling = 3, spinning = 4, crouching = 5;
 double eye_height(std::int32_t pose) { return pose == gliding || pose == crawling || pose == spinning ? 0.4 : pose == crouching ? 1.27 : 1.62; }
 double horizontal(Vec3 v) { return v.x * v.x + v.z * v.z; }
-constexpr double furthest_move = 100; // squared
 Vec3 between(Vec3 a, Vec3 b) { return {b.x - a.x, b.y - a.y, b.z - a.z}; }
 bool newer(const RuleContext& ctx) { return ctx.bundle().protocol >= 772; }
 void exhaust(PlayerAvatar& p, float amount) {
@@ -109,6 +109,8 @@ Vec3 resolve(const Aabb& from, Vec3 delta, bool grounded, const physics::ShapeAt
     const auto moved = physics::collide(from, delta, shapes);
     const bool landed = moved.y != delta.y && delta.y < 0;
     if ((!landed && !grounded) || (moved.x == delta.x && moved.z == delta.z)) return moved;
+    // The game rules allow moves whose steps would read a wide plane.
+    if (physics::swept_cells(from, {delta.x, 0.6, delta.z}) > physics::wide_sweep) return moved;
     const auto base = landed ? from.move(0, moved.y, 0) : from;
     auto area = base.expand_towards(delta.x, 0.6, delta.z);
     if (!landed) area = area.expand_towards(0, -1e-5, 0);
@@ -120,6 +122,7 @@ Vec3 resolve(const Aabb& from, Vec3 delta, bool grounded, const physics::ShapeAt
             if (h >= 0 && h <= 0.6f && h != static_cast<float>(moved.y)) heights.push_back(h);
         }
     std::ranges::sort(heights);
+    heights.erase(std::ranges::unique(heights).begin(), heights.end());
     for (const auto h : heights) {
         const auto step = physics::collide_with({delta.x, h, delta.z}, base, boxes);
         if (horizontal(step) > horizontal(moved)) return step;
@@ -305,7 +308,7 @@ std::int32_t forced_pose(Vec3 feet, const physics::ShapeAt& shapes) {
     return pose;
 }
 
-static bool climbing(RuleContext& ctx, Vec3 feet) {
+bool on_ladder(RuleContext& ctx, Vec3 feet) {
     constexpr std::string_view climbable[]{"ladder", "vine", "scaffolding", "weeping_vines", "weeping_vines_plant",
                                             "twisting_vines", "twisting_vines_plant", "cave_vines", "cave_vines_plant"};
     const auto name = name_of(read(ctx, contracts::block_of(feet)));
@@ -315,7 +318,7 @@ static bool climbing(RuleContext& ctx, Vec3 feet) {
 bool can_crit(RuleContext& ctx, const PlayerAvatar& p) {
     static const auto blindness = effects::id("blindness").value();
     if (p.on_ground || p.fall_distance <= 0 || living::amplifier(p.living, blindness)) return false;
-    return !climbing(ctx, p.position) && !contact(ctx, p.position).water;
+    return !on_ladder(ctx, p.position) && !contact(ctx, p.position).water;
 }
 
 // Unbreaking spares individual points. Keep a single traced random use
@@ -530,16 +533,18 @@ living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm ha
     if (!result.armor_wear) return result;
     const auto type = actor.smash ? "minecraft:mace_smash" :
                           direct && harm == Harm::magic ? "minecraft:indirect_magic" : damage_type(harm);
-    for (std::uint8_t slot = 5; slot <= 8; ++slot) {
+    const auto use = [&](std::uint8_t slot, std::int32_t amount) {
         auto& piece = inv.slots[slot];
         // Test resistance before drawing any Unbreaking samples.
-        if (!equipment::worn_down(piece, 1, ctx, type)) continue;
-        const auto after = equipment::worn_down(piece, wear(ctx, piece, result.armor_wear), false);
-        if (!after) continue;
+        if (!equipment::worn_down(piece, 1, ctx, type)) return;
+        const auto after = equipment::worn_down(piece, wear(ctx, piece, amount), false);
+        if (!after) return;
         if (after->empty()) statistics::item(ctx, inv, statistics::broken, piece.item);
         piece = *after;
         detail::record_slot(ctx, inv, slot);
-    }
+    };
+    if (result.helmet_wear) use(5, result.helmet_wear);
+    for (std::uint8_t slot = 5; slot <= 8; ++slot) use(slot, result.armor_wear);
     return result;
 }
 
@@ -643,7 +648,7 @@ void footsteps(RuleContext& ctx, const PlayerInventory& inv, PlayerAvatar& p, Po
     water_entry(ctx, inv, p, wet);
     if (pose.sneaking) return;
     auto& stride = p.stride;
-    const auto length = horizontal(delta) + (delta.y != 0 && climbing(ctx, p.position) ? delta.y * delta.y : 0.);
+    const auto length = horizontal(delta) + (delta.y != 0 && on_ladder(ctx, p.position) ? delta.y * delta.y : 0.);
     stride.distance += .6f * static_cast<float>(std::sqrt(length));
     // Keep wet/air transitions and the fractional distance if the float
     // counter would lose single-step precision in a very long session.
@@ -720,6 +725,17 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose p
     if (c.lava) p.fall_distance *= 0.5;
     if (p.position.y < ctx.world().min_y - 64.0) hit(ctx, inv, p, Harm::void_, 4);
     if (suffocates(ctx, p.position, pose.id())) hit(ctx, inv, p, Harm::in_wall, 1);
+    if (ctx.bundle().rules->id == contracts::portal_rules) {
+        // Measured on both official servers: by the feet, not the box.
+        const auto& border = ctx.world_border();
+        const auto beyond = -ctx.border().distance(p.position.x, p.position.z) - border.buffer;
+        if (beyond > 0 && border.damage > 0)
+            hit(ctx, inv, p, Harm::outside_border, static_cast<float>(
+                std::clamp(std::floor(beyond * border.damage), 1.0, static_cast<double>(std::numeric_limits<float>::max()))));
+        if (!s.dead && !on_ladder(ctx, p.position) &&
+            detail::crammed(ctx, body(p.position, pose.id()), {}, inv.player, {}))
+            hit(ctx, inv, p, Harm::cramming, detail::cramming_wound);
+    }
     if (s.dead) return;
 
     static const auto breathing = effects::id("water_breathing").value(), conduit = effects::id("conduit_power").value();
@@ -743,9 +759,20 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose p
 }
 } // namespace
 
-bool refuses(const PlayerAvatar& p, Vec3 to, std::int32_t pose, const physics::ShapeAt& shapes) {
+// Both official servers accept a glide of 300 squared blocks per tick and
+// any other move of 100. Two game rules lift the check, one for glides alone.
+// Circuit still ends such a move within the widest view, so that a client
+// cannot choose how much of the world one packet reads.
+double furthest_move(const contracts::VersionBundle& bundle, const PlayerAvatar& p, const RuleValue& rule) {
+    if (bundle.rules->id != contracts::portal_rules) return 100;
+    if (rule("disablePlayerMovementCheck") || (p.glide && rule("disableElytraMovementCheck")))
+        return widest_move * widest_move;
+    return p.glide ? 300 : 100;
+}
+
+bool refuses(const PlayerAvatar& p, Vec3 to, std::int32_t pose, const physics::ShapeAt& shapes, double furthest) {
     const auto delta = between(p.position, to);
-    return delta.x * delta.x + delta.y * delta.y + delta.z * delta.z > furthest_move || blocked(p, to, delta, pose, shapes);
+    return delta.x * delta.x + delta.y * delta.y + delta.z * delta.z > furthest || blocked(p, to, delta, pose, shapes);
 }
 
 Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 to, float yaw, float pitch,
@@ -756,7 +783,8 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
     if (!std::isfinite(yaw) || !std::isfinite(pitch)) return std::unexpected(ErrorCode::invalid_argument);
     const auto delta = between(p.position, to);
     const auto squared = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
-    if (squared > furthest_move) return std::unexpected(ErrorCode::out_of_reach);
+    if (squared > furthest_move(ctx.bundle(), p, [&](std::string_view name) { return ctx.game_rule(name) != 0; }))
+        return std::unexpected(ErrorCode::out_of_reach);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(to)))) return std::unexpected(ErrorCode::unloaded_chunk);
     if (blocked(p, to, delta, pose.id(), [&](BlockPos b) {
             return physics::collision_boxes(read(ctx, b), b, ctx.bundle());
@@ -787,7 +815,7 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
         if (c.submerged) measure(sprinting ? "minecraft:swim_one_cm" : "minecraft:walk_under_water_one_cm",
                                  std::sqrt(squared));
         else if (c.water) measure("minecraft:walk_on_water_one_cm", std::sqrt(horizontal(delta)));
-        else if (delta.y > 0 && climbing(ctx, to)) measure("minecraft:climb_one_cm", delta.y);
+        else if (delta.y > 0 && on_ladder(ctx, to)) measure("minecraft:climb_one_cm", delta.y);
         else if (on_ground) measure(sprinting ? "minecraft:sprint_one_cm" :
                                     pose.sneaking ? "minecraft:crouch_one_cm" : "minecraft:walk_one_cm",
                                     std::sqrt(horizontal(delta)));

@@ -350,6 +350,8 @@ private:
     bool force_game_mode() const override { return header.forced_modes; }
     contracts::HostRules host_rules() const override { return header.host_rules; }
     contracts::ChunkPos world_spawn_column() const override { return contracts::chunk_of(shared_spawn()); }
+    contracts::BorderEdges border() const override { return bundle().rules->id == contracts::portal_rules ? contracts::edges(header.border, dimension()) : contracts::BorderEdges{}; }
+    const contracts::WorldBorder& world_border() const override { return header.border; }
     gameplay::command_cell::Reply run_command_block(BlockPos, const contracts::CommandMemory&, EntityId) override;
     Sky sky() override { return {header.day_time, darken, header.weather.rain_visible(), header.weather.thunder_visible()}; }
     std::optional<contracts::Generation> chunk_generation(ChunkPos chunk) override;
@@ -415,6 +417,7 @@ private:
     std::int32_t add_map(MapData data) override;
     std::int32_t last_map_id() override { return header.last_map_id; }
     std::vector<Presence> presences() override;
+    std::vector<Presence> presences_between(contracts::Vec3 low, contracts::Vec3 high) override;
     std::uint64_t end_seed() const noexcept override { return seed; }
     gameplay::EndFight* end_fight(bool initialize = false) override {
         if (dimension() != contracts::DimensionId::the_end || bundle().rules->id != contracts::portal_rules)

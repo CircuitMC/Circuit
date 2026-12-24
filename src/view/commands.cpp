@@ -360,7 +360,8 @@ std::uint8_t Sessions::publish_mode(Player& p, std::uint8_t mode, net::Outbox& o
     p.profile.game_mode = mode;
     if (hidden != (mode == 3)) moved_.insert(p.id);
     auto& client = clients_.at(p.id);
-    client.digging.reset();
+    // Watchers keep seeing a dig that a change of mode interrupts.
+    if (mode == 3 || (client.digging && client.digging->delayed)) client.digging.reset();
     client.sprinting = false;
     if (client.avatar && (mode == 1 || mode == 3)) {
         client.avatar->flight = {};
@@ -423,6 +424,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return;
     }
     const Selecting selecting(selecting_, engine);
+    // Only a wound meets a shield. Any other command finds the queue as it is.
+    if (text.contains("damage") || text.contains("function")) raise_guards(engine);
     // The dispatcher checks the caller against the required root permission.
     // Use complete tokens and never interpret an arbitrary target as the sender.
     // The packet itself carries at most 32,767 UTF-16 units.
@@ -435,6 +438,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return difficulty_command(sender, text, out);
     if (text == "forceload" || text.starts_with("forceload ")) return forceload_command(sender, sender.dimension, sender.position, text, out);
     if (text == "gamerule" || text.starts_with("gamerule ")) return gamerule_command(sender, text, out);
+    if (bundle_.rules->id == portal_rules && (text == "worldborder" || text.starts_with("worldborder ")))
+        return border_command(sender, text, sender.position, out);
     // Without modifiers "execute run" is the command that follows it.
     if (text.starts_with("execute run ") && !reward && avatars() && config_.command_help && operation_commands(*config_.command_help))
         return local_command(sender, text.substr(12), out, engine, reward);
@@ -1026,6 +1031,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 if (const auto* rule = std::get_if<SetGameRule>(&update.value)) {
                     if (update.admission) {
                         gameplay::set_game_rule(bundle_, game_rules_, *rule);
+                        announce_rule(*rule, out);
                         if (rule->name == "doDaylightCycle") daylight_ = rule->value != 0;
                         if (config_.use_spawn_radius && rule->name == "spawnRadius") spawn_radius_ = rule->value;
                     }
@@ -1374,7 +1380,6 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         done();
         if (stationary) view_.move(p.id, {p.dimension, to, p.view_distance, config_.tracking_distance});
         auto& c = clients_.at(p.id);
-        c.digging.reset();
         c.hit.reset();
         c.pending_camera.reset();
         if (c.camera) {

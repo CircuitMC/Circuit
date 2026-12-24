@@ -1000,6 +1000,16 @@ Replay tag 303 records one world operation: an id byte from the list in `include
 
 Anvil keeps the schedule in `Data.ScheduledEvents` of `level.dat`, sorted by time. The list is present even when it is empty. Tags use the `Tags` list of each entity and player.
 
+### World border
+
+Marker 296 selects a world border that differs from the default. It requires v15 and precedes the markers above. The state then holds the center, the diameters before and after a movement, its length and the time that passed in milliseconds, the damage per block, the buffer and both warning values. A border at rest has equal diameters and no times.
+
+The border moves with real time, also while ticks are frozen, so replay tag 304 records the milliseconds that passed and, after a command, the new border. The three dimensions share one border. Readers refuse the tag in another dimension and in any rule set before v15.
+
+Replay tag 311 records a middle click that moves stacks: the player, the hotbar slot, the row slot that holds the item, the empty row slot that takes the old stack in creative mode (255 for none), then the stack and the old stack as the click saw them. The engine refuses it for a dead player and when a slot holds something else. It requires v15.
+
+In `level.dat` the border uses the `Border` fields of `Data`, with the remaining time of a movement. As on the official servers, a missing field has its default, a center beyond 29,999,984 is moved there, and a target without a time is ignored. A negative diameter, which stops the official servers, is refused.
+
 ## Anvil import and export
 
 **Player files.** The v15 server conversion path includes offline player records. The library opts in with `ImportOptions::players` or `ExportOptions::players` and a persistent entity namespace. An empty option preserves the older world-only behavior. `PlayerFiles` defaults to 65,536 players, 16 MiB per file and 1 GiB total decoded player data. Import checks the compressed and decoded sizes, unique keys, exact data version and complete gzip and NBT boundaries. It rejects links, duplicate slots, an unpaired advancement file or a UUID different from the file name. A previous `.dat_old` backup does not replace the current record. Export stages all files with the world and publishes them together.

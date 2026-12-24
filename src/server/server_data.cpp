@@ -1308,6 +1308,10 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             auto& armor = game->damage_bypassing_armor.emplace(tag->begin(), tag->end());
             std::ranges::sort(armor);
         }
+        if (const auto* tag = packs->tag("damage_type", "minecraft:bypasses_shield")) {
+            auto& shields = game->damage_bypassing_shields.emplace(tag->begin(), tag->end());
+            std::ranges::sort(shields);
+        }
         for (const auto* name : {"minecraft:bypasses_resistance", "minecraft:bypasses_effects"}) {
             if (const auto* tag = packs->tag("damage_type", name)) {
                 auto& list = game->damage_bypassing_resistance;

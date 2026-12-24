@@ -203,6 +203,7 @@ struct Hit {
     std::int32_t armor_wear{}; // before enchantments, for the owner to apply to its slots
     bool fire{};
     DamageStatistics statistics{};
+    std::int32_t helmet_wear{}; // of the helmet alone, before that of all armor
     bool operator==(const Hit&) const = default;
 };
 

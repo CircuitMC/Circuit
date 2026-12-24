@@ -9,7 +9,8 @@
   "evidence": "compared",
   "cases": [
     "registries/official",
-    "observation/gamerule_command"
+    "observation/gamerule_command",
+    "observation/rule_packets"
   ],
   "note": "The local /gamerule command queries and sets the non-experimental rules of the selected version (52 in 1.21.4 and 55 in 1.21.8). Valid changes are logged as world state and are visible to later queries in the same batch. Replies include the version-specific suggestion and error context.",
   "deviations": [

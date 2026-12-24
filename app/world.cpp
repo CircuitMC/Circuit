@@ -766,6 +766,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
         restore(**recovered, mode != Open::existing);
     } else {
         creating_ = directory_ != nullptr;
+        if (config_.host_rules.hardcore) config_.difficulty = max_difficulty;
         density_preset_.swap(config_.density_preset);
         if (bundle_.rules->id == portal_rules) revision_ = config_.newest_generator;
         select_data(gameplay::ClimateTies::column, config_.generate_structures.value_or(false));
@@ -830,6 +831,11 @@ void World::restore(storage::Recovery& recovery, bool play) {
     for (const auto& note : recovery.notes) std::cerr << "world recovery: " << note << '\n';
     config_.seed = recovery.checkpoint.seed;
     extras_ = std::move(recovery.checkpoint.extras);
+    // A world is made hardcore or not. The setting counts for a new one.
+    const bool hard = recovery.checkpoint.state.host_rules.hardcore;
+    if (play && config_.host_rules.hardcore && !hard) std::cerr << "This world stays without hardcore, as it was made.\n";
+    config_.host_rules.hardcore = hard;
+    if (hard) config_.difficulty = max_difficulty;
     std::uint64_t admission = 1;
     std::string fingerprint = "none";
     std::string experiment;
@@ -1204,8 +1210,6 @@ void World::start() {
     // with no explicit override already uses the configured fallback.
     if (state.default_game_mode && *state.default_game_mode != config_.game_mode)
         enqueue(SetDefaultGameMode{config_.game_mode});
-    // A world is born hardcore or not. The setting counts for a new one.
-    if (!creating_ && !config_.world.empty()) config_.host_rules.hardcore = state.host_rules.hardcore;
     if (state.host_rules != config_.host_rules) enqueue(SetHostRules{config_.host_rules});
     if (!config_.host_rules.hardcore && state.difficulty != config_.difficulty) enqueue(SetDifficulty{config_.difficulty});
     const bool force_modes = config_.command_blocks && config_.force_game_mode;
@@ -1389,7 +1393,7 @@ World::FrozenBatch World::frozen_batch() const {
         const bool hand = (action && action->inspect_hand) || modern;
         const bool global = bundle_.rules->id == portal_rules &&
             (contracts::holds_alternative<ScoreMutation>(body) || contracts::holds_alternative<BossMutation>(body) ||
-             contracts::holds_alternative<CommandStorage>(body));
+             contracts::holds_alternative<CommandStorage>(body) || contracts::holds_alternative<WorldBorderChange>(body));
         use |= hand || global;
         const bool input = contracts::holds_alternative<PlayerMove>(body) ||
                            contracts::holds_alternative<PlayerSneak>(body) || contracts::holds_alternative<PlayerResume>(body);
@@ -1841,8 +1845,9 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     storage::WorldDirectory directory(files, config.world, std::string(bundle.id), std::string(bundle.rules->id), config.entity_namespace);
     require(directory.acquire());
     if (files.exists(config.world / "manifest")) throw std::invalid_argument("destination already holds a world");
+    std::map<std::string, std::vector<std::byte>> extras{{metadata, std::move(extra)}};
     require(directory.checkpoint_columns({std::string(bundle.id), std::string(bundle.rules->id), imported->report.seed,
-                                          std::move(imported->state), {{metadata, std::move(extra)}}},
+                                          std::move(imported->state), std::move(extras)},
                                          nullptr, std::move(profile)));
     if (!imported->report.losses.empty()) {
         // The world is complete without this list. It is for its operator.

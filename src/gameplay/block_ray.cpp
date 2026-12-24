@@ -94,6 +94,19 @@ std::optional<BlockIntersection> first_block(RuleContext& ctx, Vec3 from, Vec3 t
     });
 }
 
+std::optional<BlockIntersection> flight_stop(RuleContext& ctx, Vec3 from, Vec3 to) {
+    auto hit = first_block(ctx, from, to, RayPurpose::projectile);
+    const auto edges = ctx.border();
+    const auto end = hit ? hit->at : to;
+    if (!edges.contains(from.x, from.z) || edges.contains(end.x, end.z)) return hit;
+    // Observed on both official servers: only the coordinate beyond the edge
+    // is held back, the others make their whole move.
+    const auto at = edges.clamp(end);
+    const auto share = [](double a, double b, double held) { return b == a ? 1. : (held - a) / (b - a); };
+    const double x = at.x == end.x ? 1. : share(from.x, to.x, at.x), z = at.z == end.z ? 1. : share(from.z, to.z, at.z);
+    return BlockIntersection{at, contracts::block_of(at), x <= z ? 0 : 2, std::clamp(std::min(x, z), 0., 1.), true};
+}
+
 std::optional<contracts::BlockHit> brush_hit(Vec3 eye, float yaw, float pitch, double reach,
                                              std::string_view release, const std::function<BlockState(BlockPos)>& read) {
     if (!std::isfinite(yaw) || !std::isfinite(pitch) || !contracts::within_border(eye) ||

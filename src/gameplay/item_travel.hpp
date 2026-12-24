@@ -26,6 +26,11 @@ struct NetherTrip {
     PortalSearch search;
 };
 
+// The world border as it lies in another level of this world.
+[[nodiscard]] contracts::BorderEdges arrival_border(const RuleContext& ctx, contracts::DimensionId target);
+// The column for bodies that return to the world spawn. The middle of the
+// border replaces a spawn outside it (both official servers).
+[[nodiscard]] contracts::BlockPos spawn_in_border(const RuleContext& ctx, contracts::BlockPos spawn);
 [[nodiscard]] NetherTrip plan_trip(RuleContext& ctx, const Entity& e);
 void request_gate_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits,
                          contracts::DimensionId target, const PortalSearch& search);

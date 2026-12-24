@@ -82,6 +82,9 @@ std::size_t population_limit(std::span<const Presence> players, std::size_t per_
     return area * per_player / (diameter * diameter);
 }
 
+bool natural_range(const RuleContext& ctx, std::span<const Presence> players, BlockPos spawn, Vec3 feet) {
+    return natural_range(players, spawn, feet) && ctx.border().contains(contracts::block_of(feet));
+}
 bool natural_range(std::span<const Presence> players, BlockPos spawn, Vec3 feet) {
     if (!contracts::within_border(feet) || !contracts::within_border(spawn)) return false;
     const auto dx = feet.x - (spawn.x + .5), dy = feet.y - (spawn.y + .5), dz = feet.z - (spawn.z + .5);

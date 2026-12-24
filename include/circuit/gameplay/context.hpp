@@ -233,6 +233,13 @@ public:
     virtual bool force_game_mode() const { return false; }
     virtual contracts::HostRules host_rules() const { return {}; }
     virtual contracts::ChunkPos world_spawn_column() const { return {}; }
+    // The world border where it lies in this level, at its present size.
+    virtual contracts::BorderEdges border() const { return {}; }
+    // The same as the world keeps it, unscaled.
+    virtual const contracts::WorldBorder& world_border() const {
+        static constexpr contracts::WorldBorder open{};
+        return open;
+    }
     virtual command_cell::Reply run_command_block(BlockPos, const contracts::CommandMemory&, EntityId = {}) { return {}; }
     // The overworld's day time, and the darkening of its sky (0-11) as its
     // last tick computed it (gameplay/sky.hpp).
@@ -412,6 +419,15 @@ public:
     virtual std::int32_t last_map_id() = 0; // -1 before the first
     // The players in the current level, by key (contracts::PlayerPresence).
     virtual std::vector<Presence> presences() = 0;
+    // Those of them with their feet in this box.
+    virtual std::vector<Presence> presences_between(contracts::Vec3 low, contracts::Vec3 high) {
+        auto result = presences();
+        std::erase_if(result, [&](const Presence& p) { return !lies_between(p.position, low, high); });
+        return result;
+    }
+    static bool lies_between(contracts::Vec3 p, contracts::Vec3 low, contracts::Vec3 high) noexcept {
+        return p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y && p.z >= low.z && p.z <= high.z;
+    }
     // The simulation owns the state. Looking up a fight in a dimension
     // without one does not allocate an End level or create a ticket.
     // Like an entity, the level-owned fight is stable within the current

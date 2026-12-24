@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/sim/death_cases.cpp",
+  "status": "passing",
+  "description": "The order of a dead player's drops in both versions, a dead spectator who keeps everything, and six kinds of creatures that forgive a dead player. The expected values are those of recordings of both official servers."
+}

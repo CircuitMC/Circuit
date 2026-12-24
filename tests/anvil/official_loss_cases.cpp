@@ -302,16 +302,16 @@ CIRCUIT_TEST("settings without a counterpart are named") {
              {"DataPacks", object({{"Enabled", list(TagType::string, {s("vanilla"), s("file/arena")})},
                                    {"Disabled", Tag::list(TagType::end)}})}});
     const auto read = w.read();
-    for (const auto* text : {"level.dat: hardcore mode", "level.dat: locked difficulty", "level.dat: world border (BorderSize 500)",
-                             "level.dat: game rule randomTickSpeed ("})
+    for (const auto* text : {"level.dat: locked difficulty", "level.dat: game rule randomTickSpeed ("})
         named(read.report, text);
     require(std::ranges::any_of(read.report.notes, [](const auto& note) { return note.contains("data pack file/arena"); }),
             "a remark on the selected pack");
+    require(read.state.host_rules.hardcore && read.state.border.size() == 500, "hardcore and the border are kept");
     require(read.state.game_rules.contains("keepInventory"), "the valid rule");
     auto strict = options();
     strict.unsupported = anvil::Unsupported::reject;
     const auto refused = anvil::import_world(w.root, w.bundle, strict);
-    require(!refused && refused.error().contains("level.dat: hardcore mode"), "the default refuses and names the place");
+    require(!refused && refused.error().contains("level.dat: locked difficulty"), "the default refuses and names the place");
 }
 
 CIRCUIT_TEST("an unknown property, biome or section leaves the rest of the column") {

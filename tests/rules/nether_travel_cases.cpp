@@ -33,6 +33,19 @@ CIRCUIT_TEST("portal points measure one uninterrupted rectangle through the sele
     }
 }
 
+CIRCUIT_TEST("an arrival fits its ticket when the border lies at the end of the world") {
+    using circuit::contracts::WorldBorder;
+    for (const double side : {-1., 1.}) {
+        WorldBorder border;
+        border.x = border.z = side * WorldBorder::farthest;
+        border.rest(1);
+        for (const auto to : {DimensionId::overworld, DimensionId::the_nether}) {
+            const PortalSearch search(to, {10, 70, 10}, edges(border, to));
+            require(arrival_fits(search.target()), "the columns around the target exist");
+        }
+    }
+}
+
 CIRCUIT_TEST("portal lookup scales before flooring and compares all eligible cells in three dimensions") {
     PortalSearch into{DimensionId::the_nether, {-79.75, 72.999, -0.125}};
     require(into.target() == BlockPos{-10, 72, -1} && into.radius() == 16, "negative world coordinates floor");

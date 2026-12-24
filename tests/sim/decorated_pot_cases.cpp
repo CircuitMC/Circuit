@@ -245,4 +245,60 @@ CIRCUIT_TEST("decorated pots shatter for snowballs and eggs but keep experience 
         } else require(m.at().slots[0] == ItemStack{items::apple, 2}, "the slot stays intact");
     }
 }
+
+// Both official servers, one shot from above for each pair.
+CIRCUIT_TEST("projectiles break pots, chorus flowers and dripstone only while their rule allows it") {
+    struct Pair { const char* block; const char* shot; bool breaks; };
+    for (auto version : versions) for (const bool allowed : {true, false})
+        for (const auto& pair : {Pair{"decorated_pot", "arrow", true}, Pair{"decorated_pot", "trident", true},
+                                 Pair{"decorated_pot", "snowball", true}, Pair{"decorated_pot", "small_fireball", true},
+                                 Pair{"decorated_pot", "wind_charge", true}, Pair{"chorus_flower", "arrow", true},
+                                 Pair{"chorus_flower", "snowball", true}, Pair{"chorus_flower", "trident", true},
+                                 Pair{"chorus_flower", "wind_charge", true}, Pair{"pointed_dripstone", "trident", true},
+                                 Pair{"pointed_dripstone", "arrow", false}, Pair{"glass", "arrow", false}}) {
+            Pots m(version);
+            const auto type = registry::find_block(m.bundle.schema.content_release, pair.block).value();
+            // A block with rules of its own is placed in that form.
+            const auto usual = [](std::uint32_t block) {
+                const auto state = registry::block(block).default_state;
+                return circuit::gameplay::physics::modeled_state_of(state).value_or(BlockState::registered(state));
+            };
+            const auto target = usual(type);
+            const std::string_view name = pair.block;
+            const auto floor = registry::find_block(m.bundle.schema.content_release, name == "chorus_flower" ? "end_stone" : "stone").value();
+            m.step({SetGameRule{"projectilesCanBreakBlocks", allowed},
+                    place(pot.relative(Direction::down), usual(floor)),
+                    place(pot, target)});
+            require(m.strict->block(m.level, pot) == target, std::string("placed ") + pair.block);
+            SummonEntity shot{std::string("minecraft:") + pair.shot, {8.5, 66.5, 8.5}, {0, -1, 0}};
+            if (std::string_view(pair.shot) == "trident") {
+                shot.projectile.emplace().item = {items::trident, 1};
+                shot.projectile->flight.emplace();
+            }
+            if (std::string_view(pair.shot) == "small_fireball" || std::string_view(pair.shot) == "wind_charge") {
+                shot.projectile.emplace().directional.emplace();
+                if (std::string_view(pair.shot) == "small_fireball") shot.projectile->item = {items::fire_charge, 1};
+            }
+            m.step({shot});
+            require(of_kind(m.strict->events(), TraceKind::command_rejected).empty(), std::string("a valid ") + pair.shot);
+            for (int i = 0; i < 12; ++i) m.step();
+            const auto left = m.strict->block(m.level, pot).value();
+            const auto now = registry::block_of(circuit::gameplay::physics::registry_state_of(left).value());
+            require((now && *now == type) != (allowed && pair.breaks), std::string(pair.shot) + " on " + pair.block + (allowed ? "" : " (forbidden)"));
+        }
+}
+
+// Its packed state equals the registry number of a chorus flower.
+CIRCUIT_TEST("a projectile leaves a note block alone whatever its note") {
+    for (auto version : versions) for (int note = 0; note < 25; ++note) {
+        Pots m(version);
+        const auto target = blocks::note_block(static_cast<std::uint8_t>(registry::Instrument::bit), static_cast<std::uint8_t>(note));
+        const auto below = registry::find_block(m.bundle.schema.content_release, "emerald_block").value();
+        m.step({place(pot.relative(Direction::down), BlockState::registered(registry::block(below).default_state)), place(pot, target)});
+        const SummonEntity arrow{"minecraft:arrow", {8.5, 66.5, 8.5}, {0, -1, 0}};
+        m.step({arrow});
+        for (int i = 0; i < 12; ++i) m.step();
+        require(m.strict->block(m.level, pot) == target, "note " + std::to_string(note));
+    }
+}
 } // namespace
