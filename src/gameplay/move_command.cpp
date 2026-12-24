@@ -18,6 +18,13 @@ bool turn(Entity& e, float yaw, float pitch) {
     else if (e.undead_family()) body(e.undead());
     else if (e.kind == EntityKind::endermite) body(e.endermite());
     else if (e.kind == EntityKind::item) e.item().rotation = {yaw, pitch};
+    else if (e.kind == EntityKind::minecart) {
+        e.minecart().yaw = yaw;
+        e.minecart().pitch = pitch;
+    } else if (e.kind == EntityKind::boat) {
+        e.boat().yaw = yaw;
+        e.boat().fittings.pitch = pitch;
+    }
     else if (animal_species(e.kind)) {
         auto traits = e.animal_traits();
         traits.yaw = yaw;
@@ -71,13 +78,18 @@ Planned move(RuleContext& ctx, const MoveActors& op) {
     }
     Plan plan{true, static_cast<std::int32_t>(op.targets.size()), {}, op.targets.size()};
     plan.apply = [&ctx, op, level] {
-        const CommandActorLevel inside(ctx, level);
         for (std::size_t i = 0; i < op.targets.size(); ++i) {
             const auto id = op.targets[i].id;
+            const CommandActorLevel inside(ctx, level);
+            if (op.level && !ctx.entity(id)) {
+                // Its vehicle has taken it along. It stays seated and turns.
+                const CommandActorLevel arrival(ctx, *op.level);
+                if (auto* rider = ctx.entity(id); rider && !op.looks.empty()) (void)turn(*rider, op.looks[i].yaw, op.looks[i].pitch);
+                continue;
+            }
             if (!op.looks.empty()) (void)turn(*ctx.entity(id), op.looks[i].yaw, op.looks[i].pitch);
             if (!op.to) continue;
             if (op.level) {
-                if (!ctx.entity(id)) continue;
                 if (ctx.vehicle_of(id).value) detail::boats::leave_seat(ctx, id);
                 forget_gate(*ctx.entity(id));
                 ctx.transfer_entity(id, *op.level, *op.to);

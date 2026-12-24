@@ -5,6 +5,7 @@
 #include "mount.hpp"
 #include "world_operation.hpp"
 #include <circuit/gameplay/bonus_chest.hpp>
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/entity_host.hpp>
 #include <circuit/gameplay/entity_loader.hpp>
 #include <limits>
@@ -26,7 +27,7 @@ OperationFault admission(RuleContext& ctx, const Entity& future) {
     const HostScope scope{ctx.bundle(), ctx.dimension(), ctx.now(), std::numeric_limits<std::uint64_t>::max()};
     bool column{};
     if (!detail::active_in_level(body, ctx.bundle().rules->id, ctx.dimension(), true) ||
-        saved_fault(body, scope, column) || opened_fault(body, scope)) return OperationFault::unsupported;
+        saved_fault(body, scope, column) || body.fall_distance > fall_limit) return OperationFault::unsupported;
     if ((body.kind == EntityKind::minecart || body.kind == EntityKind::boat) && body.vehicle_load() &&
         body.vehicle_load()->loot && !can_open_vehicle(ctx.data(), body.vehicle_load()->loot)) return OperationFault::unsupported;
     return OperationFault::none;

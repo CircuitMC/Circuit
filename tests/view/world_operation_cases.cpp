@@ -123,6 +123,7 @@ CIRCUIT_TEST("tp and rotate move entities like the official servers") { both("mo
 CIRCUIT_TEST("tp moves entities between dimensions like the official servers") { both("tpdim"); }
 CIRCUIT_TEST("summon reads the data of an entity like the official servers") { both("sdata"); }
 CIRCUIT_TEST("summon and tp admit what the official servers do") { both("adm"); }
+CIRCUIT_TEST("tp moves a vehicle and its rider named together like the official servers") { both("party"); }
 CIRCUIT_TEST("item replace changes entities like the official servers") { both("irep"); }
 CIRCUIT_TEST("fillbiome fills cells and refuses like the official servers") { both("fillbiome"); }
 CIRCUIT_TEST("spreadplayers places targets like the official servers") { both("spread"); }

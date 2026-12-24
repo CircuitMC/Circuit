@@ -231,6 +231,20 @@ bool loses(const Tag& data, const Tag& saved, const Tag& normal, const Tag& writ
 }
 
 struct Loader {
+    // The same question for a body that has no saved form of its own: whether
+    // it would be the same without one of the given fields.
+    bool ignores(const Tag& data, const Tag& saved, const Tag& normal, const gameplay::Entity& body) const {
+        for (const auto& key : data.keys()) {
+            const auto* base = normal.find(key);
+            if (key == "Pos" || key == "UUID" || !loses(data, saved, normal, without(saved, key))) continue;
+            auto other = without(saved, key);
+            if (base) other.set(key, *base);
+            const auto plain = anvil::read_entity(bundle, components, origin.level, other, origin.now, origin.player);
+            if (plain && *plain == body) return true;
+        }
+        return false;
+    }
+
     const contracts::VersionBundle& bundle;
     const protocol::ComponentContext& components;
     const gameplay::EntityOrigin& origin;
@@ -283,8 +297,9 @@ struct Loader {
         if (!named) saved->set("UUID", Tag::int_array({0, 0, 0, static_cast<std::int32_t>(party.size() + 1)}));
         auto body = anvil::read_entity(bundle, components, origin.level, *saved, origin.now, origin.player);
         if (!body || !storage::valid_components(*body)) return std::unexpected(unsupported);
+        const auto normal = *saved_entity(kind, Tag::compound(), bundle.protocol);
         if (const auto written = anvil::write_entity(bundle, components, origin.level, {&*body});
-            written && loses(data, *saved, *saved_entity(kind, Tag::compound(), bundle.protocol), *written)) return std::unexpected(unsupported);
+            written ? loses(data, *saved, normal, *written) : ignores(data, *saved, normal, *body)) return std::unexpected(unsupported);
         if (!named) body->uuid = {};
         body->id = {};
         const auto own = party.size();

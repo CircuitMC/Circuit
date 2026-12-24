@@ -6,6 +6,7 @@
 #include <circuit/gameplay/entity_loader.hpp>
 #include <circuit/gameplay/population_traits.hpp>
 #include <set>
+#include <utility>
 
 // `summon` with data. The host reads the bodies, the rules place them.
 namespace circuit::gameplay::operation {
@@ -42,8 +43,15 @@ Planned summon(RuleContext& ctx, const SummonData& op) {
     plan.apply = [&ctx, random, bodies = std::make_shared<std::vector<LoadedEntity>>(std::move(*loaded))] {
         ctx.random_draws([&](LevelRandom& stream) { return stream = *random, 0; });
         std::vector<EntityId> ids;
-        for (const auto& [body, vehicle] : *bodies) {
+        for (auto& [body, vehicle] : *bodies) {
+            // The host read every body as entity 1. Its stream begins with its own id.
+            const bool seeded = std::exchange(body.seeded, false);
+            body.own_random = 0;
             const auto id = body.uuid == entity::Uuid{} ? ctx.spawn_entity(body) : ctx.claim_entity(body);
+            if (auto& born = *ctx.entity(id); seeded && !born.seeded) {
+                born.own_random = animal::birth_random(id);
+                born.seeded = true;
+            }
             detail::record_spawn(ctx, id, *ctx.entity(id));
             ids.push_back(id);
             if (ids.size() == 1) continue;
