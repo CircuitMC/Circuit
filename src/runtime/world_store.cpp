@@ -648,6 +648,12 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
     }
 }
 
+void ColumnStore::save_moving_blocks(ChunkPos pos, const contracts::VersionBundle& bundle) {
+    visit(pos);
+    if (auto& payload = columns_.at(pos).payload)
+        for (auto& [p, e] : payload->block_entities) gameplay::save_moving_block(*e, bundle);
+}
+
 void ColumnStore::return_entities(const contracts::VersionBundle& bundle, Tick now, std::uint64_t& next_id,
                                   const std::function<void(contracts::EntityId, const gameplay::Entity&)>& observe) {
     std::vector<std::pair<ChunkPos, gameplay::Entity*>> due;

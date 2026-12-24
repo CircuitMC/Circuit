@@ -5,6 +5,13 @@
 
 namespace circuit::gameplay {
 
+// A block a piston moves is saved where its last tick began: a column that
+// unloads in the middle of a move makes that tick again when it returns
+// (engine_leaves_west, engine_leaves_east).
+inline void save_moving_block(BlockEntity& e, const contracts::VersionBundle& bundle) noexcept {
+    if (e.kind == BlockType::moving_piston && e.progress && bundle.rules->id == contracts::portal_rules) --e.progress;
+}
+
 // A real column return recreates the actor with age zero. Checkpoint
 // recovery alone never passes through this transition. In 772 the
 // player reference retains its remaining ticks, whereas the saved age

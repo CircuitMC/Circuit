@@ -218,6 +218,8 @@ public:
                     gameplay::Terrain::FluidUpdates* pending = nullptr,
                     std::uint64_t* next_order = nullptr,
                     gameplay::StructureBirth* birth = nullptr);
+    // After set_levels unloaded the column.
+    void save_moving_blocks(contracts::ChunkPos pos, const contracts::VersionBundle& bundle);
     [[nodiscard]] std::optional<std::size_t> pending_after(
         contracts::ChunkPos, const gameplay::StructureBirth&) const;
 

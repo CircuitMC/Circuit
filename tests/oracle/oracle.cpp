@@ -1711,6 +1711,8 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
             if (e.returns != 0) e.returns = 0;
             else ctx_->record(TraceKind::entity_removed, cell, id.value, static_cast<std::uint64_t>(gameplay::RemovalReason::unloaded), 0);
         }
+        for (auto& [p, e] : lv.block_entities)
+            if (contracts::chunk_of(p) == c) gameplay::save_moving_block(e, bundle_);
         lv.chunks[c].level = ChunkLevel::unloaded;
         lv.chunks[c].saved_at = (temporary || live_columns_) ? time_ : time_ + 1;
         lv.chunks[c].resumes = 0;

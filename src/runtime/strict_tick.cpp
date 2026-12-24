@@ -369,6 +369,7 @@ void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, 
     lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); }, temporary || live_columns,
                         terrain, &fluids, &lv.next_block_entity,
                         structures ? &*structures : nullptr);
+    if (status == ChunkLevel::unloaded) lv.store.save_moving_blocks(pos, bundle());
     if (structures)
         for (const auto& [p, state] : structures->writes)
             lv.store.write(p, state, [this] { drop_cursor(); });
