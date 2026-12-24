@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// World states that ordinary play reaches and that once ended a tick, a
+// save or a restore with an exception.
+#include "../oracle/oracle_engine.hpp"
+#include "../support/check.hpp"
+#include "../support/scenario.hpp"
+#include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/level_random.hpp>
+#include <circuit/runtime/strict.hpp>
+#include <circuit/storage/checkpoint.hpp>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <format>
+#include <map>
+
+namespace {
+using namespace circuit::test;
+namespace rt = circuit::runtime;
+namespace disk = circuit::storage;
+constexpr PlayerKey player{17, 20};
+constexpr Vec3 feet{56.5, 64., 8.5};
+constexpr auto level = DimensionId::overworld;
+constexpr std::array games{"java-1.21.4", "java-1.21.8"};
+
+struct Field {
+    const VersionBundle& bundle;
+    rt::EngineOptions options;
+    std::unique_ptr<rt::Engine> strict, oracle;
+    Admissions admit;
+    std::vector<TraceRecord> trace; // of the last tick; a restart clears the engine's own
+
+    explicit Field(std::string_view game) : bundle(**BundleRegistry::select_for_replay(game, portal_rules)) {
+        WorldDump seed;
+        seed.entity_namespace = circuit::entity::Uuid{161, 83};
+        seed.next_entity_id = 1;
+        open(seed);
+        step({ticket(11, {3, 0}, 1), SetGameRule{"randomTickSpeed", 0}, SetGameRule{"doMobSpawning", 0},
+              SetGameRule{"doMobLoot", 0}, SetGameRule{"mobGriefing", 0}, SetDifficulty{2}});
+    }
+    void open(const WorldDump& state) {
+        strict = rt::strict_engine_factory()(bundle, 41, options, &state);
+        oracle = circuit::oracle::oracle_engine_factory()(bundle, 41, options, &state);
+        require(strict->dump() == oracle->dump(), "same actors at restart");
+    }
+    WorldDump run(const std::vector<Command>& actions) {
+        strict->advance(actions);
+        oracle->advance(actions);
+        auto state = strict->dump();
+        const auto reference = oracle->dump();
+        require(state == reference && digest(state) == digest(reference) && strict->trace() == oracle->trace() &&
+                strict->events() == oracle->events() && strict->changes() == oracle->changes() &&
+                strict->persistence() == oracle->persistence(), "both engines agree");
+        trace.assign(strict->trace().begin(), strict->trace().end());
+        return state;
+    }
+    WorldDump step(std::vector<CommandBody> input = {}) { return run(admit(std::move(input))); }
+    // A server may save after any tick and must then open what it saved.
+    void save(const WorldDump& state) {
+        const disk::Checkpoint c{std::string(bundle.id), std::string(portal_rules), 41, state, {}};
+        const auto back = disk::decode_checkpoint(disk::encode_checkpoint(c));
+        require(back.has_value(), back ? "" : "unreadable checkpoint: " + back.error());
+        require(*back == c, "the checkpoint keeps the whole state");
+        open(back->state);
+        require(strict->dump() == state, "the restored world is the saved one");
+    }
+    WorldDump saved_step(std::vector<CommandBody> input = {}) {
+        auto state = step(std::move(input));
+        save(state);
+        return state;
+    }
+};
+
+BlockState part(const Field& field, std::string_view name) {
+    const auto block = registry::find_block(field.bundle.schema.content_release, name).value();
+    return BlockState::registered(registry::block(block).default_state);
+}
+
+Entity& put(WorldDump& state, EntityKind kind, Vec3 position = feet) {
+    auto& e = state.level(level).entities.emplace_back(kind);
+    e.position = position;
+    e.assign_spawn_id({state.next_entity_id++});
+    e.uuid = {21, e.id.value};
+    e.seeded = true;
+    e.own_random = LevelRandom(4411).state();
+    return e;
+}
+
+Entity& creature(WorldDump& state, EntityKind kind, Vec3 position = feet) {
+    auto& e = put(state, kind, position);
+    e.mob().persistent = true;
+    return e;
+}
+
+Entity& cow(WorldDump& state, Vec3 position, std::int32_t age, animal::CowOrigin origin = animal::CowOrigin::born) {
+    auto& e = put(state, EntityKind::cow, position);
+    e.animal().timers.age = age;
+    e.animal().timers.no_ai = false;
+    e.animal().no_gravity = false;
+    e.animal().activity.origin = origin;
+    return e;
+}
+
+const Entity* find(const WorldDump& state, EntityId id) { return entity_in(state, id); }
+
+CIRCUIT_TEST("a creaking bound to its heart ignores a fall, a cactus, lava and lightning") {
+    constexpr BlockPos root{60, 65, 12};
+    for (auto game : games) for (const std::string_view hazard : {"fall", "cactus", "lava", "wall", "lightning"}) {
+        Field f(game);
+        const auto log = part(f, "pale_oak_log");
+        std::vector<CommandBody> build{SetDayTime{18000}, place(root.relative(Direction::down), log),
+                                       place(root.relative(Direction::up), log), place(root, part(f, "creaking_heart"))};
+        for (int x = 54; x < 59; ++x) for (int z = 6; z < 11; ++z) build.push_back(place({x, 63, z}, blocks::stone()));
+        auto state = f.step(std::move(build));
+        auto& actor = creature(state, EntityKind::creaking, {hazard == "cactus" ? 56.68 : 56.5, hazard == "fall" ? 79. : 64., 8.5});
+        std::get<CreakingData>(actor.mob().edit_equipped().profile.data).home = root;
+        actor.mob().health = 1.f;
+        const auto id = actor.id;
+        for (auto& [pos, cell] : state.level(level).block_entities)
+            if (pos == root) {
+                auto& link = cell.heart.edit();
+                link.high = actor.uuid.high;
+                link.low = actor.uuid.low;
+            }
+        f.open(state);
+        if (hazard == "cactus") f.step({place({57, 62, 8}, blocks::stone()), place({57, 63, 8}, part(f, "sand")), place({57, 64, 8}, part(f, "cactus"))});
+        if (hazard == "lava") f.step({place({56, 64, 8}, part(f, "lava"))});
+        if (hazard == "wall") f.step({place({56, 66, 8}, blocks::stone())});
+        for (int i = 0; i < 30; ++i) {
+            state = i == 2 && hazard == "lightning" ? f.saved_step({SummonEntity{"minecraft:lightning_bolt", feet, {}}}) :
+                    i % 9 == 0 ? f.saved_step() : f.step();
+            const auto* now = find(state, id);
+            require(now && now->mob().health == 1.f && !now->mob().hurt_time && !now->mob().death_time,
+                    std::format("{} leaves a bound creaking untouched", hazard));
+        }
+        require(hazard != "fall" || find(state, id)->position.y == 64., "the fall ends on the floor");
+    }
+}
+
+CIRCUIT_TEST("a curled armadillo survives several contacts within one hurt window") {
+    for (auto game : games) for (bool wall : {false, true}) {
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone()), place({57, 62, 8}, blocks::stone()), place({57, 63, 8}, part(f, "sand")),
+                             place(wall ? BlockPos{56, 64, 8} : BlockPos{57, 64, 8}, wall ? blocks::stone() : part(f, "cactus"))});
+        auto& actor = creature(state, EntityKind::armadillo, {wall ? 56.5 : 56.8, 64., 8.5});
+        actor.mob().no_ai = true;
+        actor.mob().health = 12.f;
+        wildlife::as<wildlife::Armadillo>(actor.mob().edit_equipped().profile).state = 2;
+        const auto id = actor.id;
+        f.open(state);
+        // A wall leaves it curled at 12 points. A cactus opens the shell, so
+        // that the next contact is stronger than the absorbed one.
+        std::vector<float> health{12.f};
+        unsigned hits{};
+        std::uint8_t window{};
+        for (int i = 0; i < 24; ++i) {
+            state = i < 4 ? f.saved_step() : f.step();
+            const auto* now = find(state, id);
+            require(now != nullptr, "alive");
+            if (now->mob().health != health.back()) health.push_back(now->mob().health);
+            hits += now->mob().hurt_time > window;
+            window = now->mob().hurt_time;
+            require(hits || now->mob().health == 12.f, "nothing before the first hit");
+            if (hits == 1 && i == 0) require(now->mob().health == 12.f, "the shell absorbs one point");
+        }
+        require(hits >= 2, std::format("each window starts with a hit: {} in {}, at {}", hits, health.size(), find(state, id)->position.x));
+        require(wall ? health.size() == 1 : health.size() > 1 && health[1] == 11.f, "the health seen on the official servers");
+    }
+}
+
+CIRCUIT_TEST("a charging wither ignores a cactus, a wall and lightning") {
+    for (auto game : games) for (const std::string_view hazard : {"cactus", "wall", "lightning"}) {
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone()), place({57, 62, 8}, blocks::stone()), place({57, 63, 8}, part(f, "sand"))});
+        auto& boss = creature(state, EntityKind::wither, feet);
+        boss.mob().health = 100.f;
+        boss.mob().no_ai = true;
+        std::get<WitherData>(boss.mob().edit_equipped().profile.data).invulnerable = 100;
+        const auto id = boss.id;
+        f.open(state);
+        if (hazard == "cactus") f.step({place({57, 64, 8}, part(f, "cactus"))});
+        if (hazard == "wall") f.step({place({56, 66, 8}, blocks::stone()), place({56, 67, 8}, blocks::stone())});
+        for (int i = 0; i < 12; ++i) {
+            state = i == 1 && hazard == "lightning" ? f.saved_step({SummonEntity{"minecraft:lightning_bolt", feet, {}}}) : f.saved_step();
+            const auto* now = find(state, id);
+            require(now && now->mob().health >= 100.f && !now->mob().hurt_time, "the charge protects it");
+        }
+    }
+}
+
+CIRCUIT_TEST("a creature set on fire late in a tick can be saved at once") {
+    // The bolt is newer than the creature and so strikes after its turn.
+    for (auto game : games)
+        for (auto kind : {EntityKind::horse, EntityKind::wolf, EntityKind::armadillo, EntityKind::hoglin, EntityKind::panda,
+                          EntityKind::camel, EntityKind::iron_golem, EntityKind::cat, EntityKind::spider, EntityKind::villager,
+                          EntityKind::zombie, EntityKind::skeleton, EntityKind::cow}) {
+            Field f(game);
+            auto state = f.step({place({56, 63, 8}, blocks::stone())});
+            const auto id = kind == EntityKind::cow ? cow(state, feet, 6000, animal::CowOrigin::walking_born).id : put(state, kind).id;
+            f.open(state);
+            f.saved_step();
+            state = f.saved_step({SummonEntity{"minecraft:lightning_bolt", feet, {}}});
+            require(!of_kind(f.trace, TraceKind::entity_spawned).empty(), "a strike");
+            for (int i = 0; i < 4; ++i) state = f.saved_step();
+            require(find(state, id) || kind == EntityKind::villager, std::format("{} survives one strike", entity_kind_name(kind)));
+        }
+}
+
+CIRCUIT_TEST("a burning arrow wounds and lights a horse") {
+    for (auto game : games) {
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone())});
+        const auto id = put(state, EntityKind::horse).id;
+        const auto whole = find(state, id)->mob().health;
+        f.open(state);
+        state = f.saved_step();
+        auto& arrow = put(state, EntityKind::arrow, {54.5, 65., 8.5});
+        arrow.velocity = {2., 0., 0.};
+        arrow.arrow().fire = 100;
+        PlayerArrow shot;
+        shot.has_origin = shot.ownerless = shot.launched = shot.recorded_air = true;
+        arrow.arrow().shot = shot;
+        f.open(state);
+        for (int i = 0; i < 3; ++i) state = f.saved_step();
+        require(find(state, id)->mob().health < whole && find(state, id)->mob().activity.arrow_fire > 80, "wounded and alight");
+    }
+}
+} // namespace
