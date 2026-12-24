@@ -944,6 +944,8 @@ enum class TraceKind : std::uint16_t {
     // A creature makes the sound of its kind at the start of its turn. pos =
     // its feet, a = creature, b/c = mob_voice::place and mob_voice::tone.
     mob_voice = 722,
+    // Shears took the armor off a horse; the fields of saddle_shear.
+    armor_shear = 725,
 };
 
 // In the low word of animal_arrow_sound.c only a magic or environment

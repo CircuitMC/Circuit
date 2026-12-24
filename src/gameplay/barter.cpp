@@ -3,6 +3,7 @@
 #include "gifts.hpp"
 #include "block_ray.hpp"
 #include "entity_bearing.hpp"
+#include "criteria.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/game_data.hpp>
@@ -142,6 +143,7 @@ void collect(RuleContext& ctx, Entity& e, EntityId id) {
     nether::clear(e);
     const auto receiver = e.id;
     ctx.record(TraceKind::mob_collect, pos, id.value, receiver.value, 1);
+    criteria::given(ctx, *ctx.peek_entity(id), *ctx.peek_entity(receiver));
     if (before.count == 1) {
         ctx.record(TraceKind::entity_removed, pos, id.value, std::to_underlying(RemovalReason::picked_up));
         ctx.remove_entity(id);

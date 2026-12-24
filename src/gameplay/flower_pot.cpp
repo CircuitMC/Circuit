@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "flower_pot_use.hpp"
+#include "statistics.hpp"
 #include "sensor.hpp"
 #include "cake.hpp"
 #include "container_use.hpp"
@@ -59,6 +60,7 @@ std::optional<contracts::Result<std::function<void()>>> detail::flower_pot_use(
         return [&ctx, use, pot = *filled] {
             set_block(ctx, use.pos, pot);
             vibration::block(ctx, vibration::Event::block_change, use.pos, use.player);
+            statistics::award(ctx, ctx.player(use.player), "minecraft:pot_flower");
             if (use.survival) {
                 auto& inventory = ctx.player(use.player);
                 auto& hand = inventory.slots[use.slot];

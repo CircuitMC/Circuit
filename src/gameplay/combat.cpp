@@ -267,8 +267,13 @@ struct Attack {
         attacker.armor_adjustment = armor_adjustment;
         attacker.smash = flags & strike::player_smash;
         const auto result = player::hit(ctx, to, victim, Harm::player_attack, amount, true, 0., {}, {}, attacker);
-        if (result.applied && !(flags & strike::secondary))
+        if (result.applied && !(flags & strike::secondary)) {
             statistics::award(ctx, from, "minecraft:damage_dealt", living::damage_units(result.health_lost));
+            if (result.statistics.absorbed)
+                statistics::award(ctx, from, "minecraft:damage_dealt_absorbed", result.statistics.absorbed);
+            if (result.statistics.resisted)
+                statistics::award(ctx, from, "minecraft:damage_dealt_resisted", result.statistics.resisted);
+        }
         if (result.fresh) motion.knock(victim, 0.4 * scale, dx, dz);
         if (result.applied) {
             if (flags & strike::secondary) {

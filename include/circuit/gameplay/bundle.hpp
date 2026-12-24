@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/gameplay/items.hpp>
+#include <span>
+#include <vector>
+
+namespace circuit::gameplay { struct GameData; }
 
 namespace circuit::gameplay::bundles {
 
@@ -21,5 +25,9 @@ namespace circuit::gameplay::bundles {
         if (id == type) return false;
     return true;
 }
+
+// The contents of an empty bundle after each stack is put in, the last on
+// top. What does not fit stays out.
+[[nodiscard]] std::vector<contracts::ItemStack> filled(const GameData&, std::span<const contracts::ItemStack>);
 
 } // namespace circuit::gameplay::bundles

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "criteria.hpp"
 #include "sensor.hpp"
 #include "player_internal.hpp"
 #include <circuit/contracts/game_mode.hpp>
@@ -12,8 +13,12 @@ namespace circuit::gameplay::detail {
 namespace {
 using contracts::TraceKind;
 
-void ignite(RuleContext& ctx, BlockPos where) {
-    if (contracts::within_border(where) && ctx.world().contains_y(where.y)) ignite_blast_cell(ctx, where);
+// Whether it lit a fire.
+bool ignite(RuleContext& ctx, BlockPos where) {
+    if (!contracts::within_border(where) || !ctx.world().contains_y(where.y)) return false;
+    const auto before = ctx.block(where);
+    ignite_blast_cell(ctx, where);
+    return ctx.block(where) != before;
 }
 
 void contact_fire(std::int32_t& ticks) {
@@ -21,14 +26,17 @@ void contact_fire(std::int32_t& ticks) {
     else if (ticks < 32767) ++ticks;
 }
 
-void discharge(RuleContext& ctx, EntityId id, Vec3 at) {
+void discharge(RuleContext& ctx, EntityId id, Vec3 at, contracts::PlayerKey cause) {
     // Overlap is strict at each face. A body can extend into the column
     // even when its feet are below it or outside it horizontally.
     const physics::Aabb area{at.x - 3., at.y - 3., at.z - 3., at.x + 3., at.y + 9., at.z + 3.};
+    std::vector<Criterion::Actor> victims;
     for (const auto target : entities_intersecting(ctx, area)) {
         if (target == id) continue;
         const auto* body = ctx.peek_entity(target);
         if (!body) continue;
+        // A villager is still one for the trigger, though the strike turns it.
+        if (cause != contracts::PlayerKey{}) victims.push_back({.type = entity_kind_name(body->kind), .position = body->position});
         if (animal_species(body->kind) || body->kind == EntityKind::endermite || body->undead_family() ||
             body->fish_family() || body->has_ground_body()) {
             strike_creature(ctx, target, id);
@@ -46,6 +54,7 @@ void discharge(RuleContext& ctx, EntityId id, Vec3 at) {
         const auto* current = ctx.peek_player(p.player);
         if (!current || !current->avatar || current->avatar->living.dead ||
             !survival_like(current->avatar->game_mode)) continue;
+        if (cause != contracts::PlayerKey{}) victims.push_back({.type = "minecraft:player", .position = p.position});
         auto& inv = ctx.player(p.player);
         auto& avatar = *inv.avatar;
         if (player::hit(ctx, inv, avatar, Harm::lightning_bolt, 5.f).lethal) {
@@ -53,6 +62,7 @@ void discharge(RuleContext& ctx, EntityId id, Vec3 at) {
             ctx.remove_dead_player(p.player);
         }
     }
+    ctx.credit(cause, {.trigger = "minecraft:channeled_lightning", .victims = std::move(victims)});
 }
 } // namespace
 
@@ -70,10 +80,11 @@ bool channeling_sky(RuleContext& ctx, BlockPos cell) {
     return true;
 }
 
-EntityId spawn_lightning(RuleContext& ctx, Vec3 position, bool summoned, bool visual) {
+EntityId spawn_lightning(RuleContext& ctx, Vec3 position, bool summoned, bool visual, contracts::PlayerKey cause) {
     Entity bolt{EntityKind::lightning_bolt};
     bolt.position = position;
     bolt.lightning().visual = visual;
+    bolt.lightning().cause = cause;
     if (!summoned) bolt.lightning().yaw = ctx.random_float() * 360.f;
     const auto id = ctx.spawn_entity(bolt);
     if (!summoned) {
@@ -98,6 +109,7 @@ void run_lightning(RuleContext& ctx, EntityId id, Entity& entity) {
     bool flash = false;
     if (bolt.life < 0) {
         if (!bolt.flashes) {
+            criteria::struck(ctx, entity);
             ctx.record(TraceKind::entity_removed, cell, id.value, static_cast<unsigned>(RemovalReason::despawned));
             ctx.remove_entity(id);
             return;
@@ -116,13 +128,14 @@ void run_lightning(RuleContext& ctx, EntityId id, Entity& entity) {
         strike_copper(ctx, struck, random);
     }
     if (!bolt.visual && (first || flash) && ctx.difficulty() >= 2 && ctx.game_rule("doFireTick")) {
-        ignite(ctx, cell);
+        if (ignite(ctx, cell)) ++bolt.fires;
         if (first) for (int i = 0; i < 4; ++i) {
-            ignite(ctx, {cell.x + random.next_int(3) - 1, cell.y + random.next_int(3) - 1,
-                         cell.z + random.next_int(3) - 1});
+            const BlockPos beside{cell.x + random.next_int(3) - 1, cell.y + random.next_int(3) - 1,
+                                  cell.z + random.next_int(3) - 1};
+            if (ignite(ctx, beside)) ++bolt.fires;
         }
     }
     keep_random(entity, random);
-    if (!bolt.visual && bolt.life >= 0) discharge(ctx, id, at);
+    if (!bolt.visual && bolt.life >= 0) discharge(ctx, id, at, bolt.cause);
 }
 } // namespace circuit::gameplay::detail

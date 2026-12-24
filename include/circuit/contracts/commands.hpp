@@ -1469,6 +1469,16 @@ struct PlayerTrident {
 };
 // A client-only action already observed by the server. Each accepted
 // record represents exactly one occurrence, never an arbitrary counter.
+// The first blow against a block that answers it before it breaks: a note
+// block plays. The breaking itself stays PlayerBreak.
+struct PlayerHitBlock {
+    PlayerKey player{};
+    BlockPos pos{};
+    bool operator==(const PlayerHitBlock&) const = default;
+    [[nodiscard]] constexpr bool valid() const noexcept {
+        return player != PlayerKey{} && within_border(pos) && pos.y >= -4096 && pos.y <= 4095;
+    }
+};
 enum class StatisticAction : std::uint8_t { leave, death_screen };
 
 // Boarding and feeding share PlayerUseAnimal. Only the controlling
@@ -1664,7 +1674,7 @@ struct CommandKinds : Alternatives<SetBlock, UseBlock, InsertItem, SpawnItem, Re
                                    PlayerGive, PlayerAttackAnimal, PlayerSnowball, PlayerEgg, PlayerBottle, PlayerPearl, CommandStorage,
                                    PlayerSplash, SpawnZombie, PlayerCrossbow, PlayerTrident, PlayerSpinTick, SpawnSkeleton, SpawnFish, PlayerFrozenTick,
                                    PlayerGlide, PlayerBoost, SpawnCreeper, PlayerIgniteCreeper, StoredPlacement, PlayerFishing, SpawnSpider,
-                                   SpawnGroundMob, ResolveLoot, PlayerStatistic, LootGrant, PlayerSignUpdate, PlayerHorn, PlayerCart, SetCommandBlocks, EditCommandBlock, BindPlayerName, ChangeBlockData, PlayerWindCharge, PlayerLingering, PlayerTransport, SetWorldSpawn, PlayerBoat, SpawnResident, PlayerVisit, PlayerMerchant, PlayerMount, WaypointChange, SetHostRules, EditEditor, WorldBorderChange, PlayerPick> {};
+                                   SpawnGroundMob, ResolveLoot, PlayerStatistic, LootGrant, PlayerSignUpdate, PlayerHorn, PlayerCart, SetCommandBlocks, EditCommandBlock, BindPlayerName, ChangeBlockData, PlayerWindCharge, PlayerLingering, PlayerTransport, SetWorldSpawn, PlayerBoat, SpawnResident, PlayerVisit, PlayerMerchant, PlayerMount, WaypointChange, SetHostRules, EditEditor, WorldBorderChange, PlayerPick, PlayerHitBlock> {};
 using CommandBody = OneOf<CommandKinds>;
 extern template class OneOf<CommandKinds>; // commands.cpp
 
@@ -1697,7 +1707,8 @@ struct Command {
     if (contracts::holds_alternative<WaypointChange>(body)) return true;
     if (contracts::holds_alternative<EditEditor>(body)) return true;
     if (contracts::holds_alternative<PlayerHorn>(body)) return true;
-    if (contracts::holds_alternative<ResolveLoot>(body) || contracts::holds_alternative<PlayerStatistic>(body)) return true;
+    if (contracts::holds_alternative<ResolveLoot>(body) || contracts::holds_alternative<PlayerStatistic>(body) ||
+        contracts::holds_alternative<PlayerHitBlock>(body)) return true;
     if (contracts::holds_alternative<PlayerFishing>(body)) return true;
     if (contracts::holds_alternative<StoredPlacement>(body)) return true;
     if (contracts::holds_alternative<PlayerGive>(body) || contracts::holds_alternative<PlayerAttackAnimal>(body)) return true;
@@ -1769,6 +1780,7 @@ struct Command {
     if (const auto* sign = contracts::get_if<PlayerSignUpdate>(&body)) return level && sign->valid();
     if (const auto* horn = contracts::get_if<PlayerHorn>(&body)) return level && horn->valid();
     if (const auto* stat = contracts::get_if<PlayerStatistic>(&body)) return level && stat->valid();
+    if (const auto* hit = contracts::get_if<PlayerHitBlock>(&body)) return level && hit->valid();
     if (const auto* loot = contracts::get_if<ResolveLoot>(&body))
         return level && within_border(loot->pos) && loot->expected_seed != 0;
     if (const auto* item = contracts::get_if<InsertItem>(&body); item && item->replace) {
@@ -2062,7 +2074,8 @@ struct Command {
     if ((contracts::holds_alternative<SetCommandBlocks>(command.body) || contracts::holds_alternative<EditCommandBlock>(command.body))
         && rules != portal_rules) return false;
     if (contracts::holds_alternative<PlayerHorn>(command.body) && rules != portal_rules) return false;
-    if (contracts::holds_alternative<PlayerStatistic>(command.body) && rules != portal_rules) return false;
+    if ((contracts::holds_alternative<PlayerStatistic>(command.body) || contracts::holds_alternative<PlayerHitBlock>(command.body)) &&
+        rules != portal_rules) return false;
     if (contracts::holds_alternative<ResolveLoot>(command.body) && rules != portal_rules) return false;
     if (const auto* item = contracts::get_if<InsertItem>(&command.body); item && item->replace && rules != portal_rules)
         return false;

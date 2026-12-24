@@ -737,6 +737,7 @@ void Sessions::mount_event(const TraceRecord& e, const runtime::Engine& engine,
         if (e.kind == knot_place) return {sound_cue("entity.leash_knot.place", "item.lead.tied"), 1, 1};
         if (e.kind == knot_break) return {sound_cue("entity.leash_knot.break", "item.lead.untied"), 1, 1};
         if (e.kind == ghast_harness) return {sound_cue("", "entity.happy_ghast.equip"), 1, 1};
+        if (e.kind == armor_shear) return {sound_cue("", "item.horse_armor.unequip"), 1, 1};
         if (e.kind == ghast_shear) return {sound_cue("", "entity.happy_ghast.unequip"), 1, 1};
         if (e.kind == goggles_up) return {sound_cue("", "entity.happy_ghast.harness_goggles_up"), 1, 1};
         if (e.kind == goggles_down) return {sound_cue("", "entity.happy_ghast.harness_goggles_down"), 1, 1};
@@ -2685,7 +2686,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case ghast_harness: case ghast_shear: case goggles_down: case goggles_up:
         case lead_tie: case lead_untie: case lead_snap: case lead_cut: case knot_place: case knot_break:
         case horse_eat: case horse_angry: case camel_eat: case horse_saddle: case horse_dress:
-        case camel_saddle: case horse_jump: case camel_dash: case camel_dash_ready: case camel_sit: case camel_stand: case saddle_shear: case pig_saddle: case pig_boost: case camel_pose:
+        case camel_saddle: case horse_jump: case camel_dash: case camel_dash_ready: case camel_sit: case camel_stand: case saddle_shear: case armor_shear: case pig_saddle: case pig_boost: case camel_pose:
         case donkey_chest: case mule_chest: case llama_chest: case llama_dress:
         case donkey_eat: case mule_eat: case llama_eat: case donkey_angry: case mule_angry: case llama_angry:
         case pack_chest: case pack_slot: case llama_spit:

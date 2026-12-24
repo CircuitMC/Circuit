@@ -100,7 +100,7 @@ const std::array<Pool, creature_pool_count> pools{{
 }
 
 unsigned CreatureDrops::reserve() const noexcept {
-    unsigned bound = count;
+    unsigned bound = count + (replacement ? static_cast<unsigned>(replacement->stacks.size()) : 0);
     // One point per size unit for a credited slime, up to 127.
     int left = experience;
     for (const auto value : {73, 37, 17, 7, 3, 1}) {
@@ -268,6 +268,8 @@ static CreatureDrops roll_equipment(const Entity& body, RandomSequence sequence,
         if (kind == EntityKind::strider) add(items::string, increased(2 + out.sequence.next_int(4)));
         if (kind == EntityKind::zoglin) add(items::rotten_flesh, increased(1 + out.sequence.next_int(3)));
     }
+    out.table_first = kind == EntityKind::wither ? 1 : 0;
+    out.table_last = out.count;
     // Allays and pack animals release their cargo even without mob loot.
     // A legacy saddle is inventory, not part of the equipment roll.
     if (loot || kind == EntityKind::allay || pack_kind(kind))
@@ -358,6 +360,7 @@ CreatureDrops ground_drops(const Entity& body, RandomSequence sequence, bool cre
     }
     if (body.kind == EntityKind::enderman) {
         scaled(result, looting, items::ender_pearl, result.sequence.next_int(2));
+        result.table_last = result.count;
         // Block cargo is recovered independently of the pearl roll.
         // A grass block returns itself, while a grass plant does not.
         const auto carried = body.mob().enderman.carried;
@@ -479,6 +482,7 @@ CreatureDrops zombie_drops(const Entity& body, RandomSequence sequence, bool cre
             append_count(result, rare[result.sequence.next_int(3)], 1);
         }
     }
+    result.table_last = result.count;
     auto local = own_random(body);
     if (credited) result.experience = body.zombie_family() && body.zombie().baby ? 12 : 5;
     if (z.loadout.present()) {
@@ -514,20 +518,11 @@ std::optional<CreatureDrops> preview_creature_drops(RuleContext& ctx, const Enti
     return preview_weapon_drops(ctx, body, credited, previous, archer, nullptr, false);
 }
 
-std::optional<CreatureDrops> preview_weapon_drops(RuleContext& ctx, const Entity& body, bool credited,
-                                                 const RandomSequence* previous, bool archer,
-                                                 const contracts::ItemStack* weapon, bool direct) {
+static std::optional<CreatureDrops> own_drops(RuleContext& ctx, const Entity& body, bool credited,
+                                              const RandomSequence* previous, bool archer, int level, bool smelt) {
     if (body.kind == EntityKind::silverfish || body.kind == EntityKind::villager)
         return ground_drops(body, {}, credited);
     const auto* data = ctx.data();
-    int level{};
-    bool smelt{};
-    if (weapon && !weapon->empty() && data && data->enchantment_level) {
-        if (data->looting) level = static_cast<int>(std::clamp(data->enchantment_level(*weapon, *data->looting), 0L, 255L));
-        smelt = direct && std::ranges::any_of(data->smelts_loot, [&](auto id) {
-            return data->enchantment_level(*weapon, id) > 0;
-        });
-    }
     if (equipped_kind(body.kind) && !equipment_table(body))
         return roll_equipment(body, {}, credited, true, ctx.bundle().protocol == 769, data, level, smelt);
     const auto& key = pools[creature_pool(body.kind)];
@@ -550,16 +545,49 @@ std::optional<CreatureDrops> preview_weapon_drops(RuleContext& ctx, const Entity
     return drops;
 }
 
+static std::optional<CreatureDrops> own_drops(RuleContext&, const Entity&, bool credited, const RandomSequence* previous,
+                                              bool archer, int level, bool smelt);
+
+std::optional<CreatureDrops> preview_weapon_drops(RuleContext& ctx, const Entity& body, bool credited,
+                                                 const RandomSequence* previous, bool archer,
+                                                 const contracts::ItemStack* weapon, bool direct,
+                                                 const mob_loot::Rolled* earlier) {
+    const auto* data = ctx.data();
+    int level{};
+    bool smelt{};
+    if (weapon && !weapon->empty() && data && data->enchantment_level) {
+        if (data->looting) level = static_cast<int>(std::clamp(data->enchantment_level(*weapon, *data->looting), 0L, 255L));
+        smelt = direct && std::ranges::any_of(data->smelts_loot, [&](auto id) {
+            return data->enchantment_level(*weapon, id) > 0;
+        });
+    }
+    auto drops = own_drops(ctx, body, credited, previous, archer, level, smelt);
+    if (!drops) return {};
+    auto local = drops->launch ? LevelRandom::from_state(drops->launch) : own_random(body);
+    if (mob_loot::replaced(ctx, body.kind)) {
+        drops->replacement = std::make_shared<mob_loot::Rolled>(mob_loot::roll(
+            ctx, body, {credited, weapon, level, smelt, direct, archer}, earlier, local));
+        drops->launch = local.state();
+    }
+    if (credited) {
+        const auto points = mob_loot::experience(ctx, body.kind, drops->experience, weapon, local);
+        if (points != drops->experience) drops->launch = local.state();
+        drops->experience = points;
+    }
+    return drops;
+}
+
 static void emit_creature_items(RuleContext& ctx, contracts::Vec3 feet, const CreatureDrops& drops) {
     const auto& key = pools[creature_pool(drops.kind)];
-    if (drops.kind == EntityKind::villager) return;
-    if (drops.kind != EntityKind::silverfish && (!equipped_kind(drops.kind) || drops.named))
+    if (drops.replacement) mob_loot::commit(ctx, *drops.replacement);
+    else if (drops.kind == EntityKind::villager) return;
+    else if (drops.kind != EntityKind::silverfish && (!equipped_kind(drops.kind) || drops.named))
         ctx.random_sequence(key.table, key.hash) = drops.sequence;
     auto local = LevelRandom::from_state(drops.launch);
-    for (unsigned i = 0; i < drops.count; ++i) {
+    drops.each([&](const contracts::ItemStack& stack) {
         Entity drop;
         drop.position = feet;
-        drop.item().stack = drops.stacks[i];
+        drop.item().stack = stack;
         if (drops.kind == EntityKind::wither && drop.item().stack.item == items::nether_star)
             drop.item().age = -item_despawn_age;
         drop.item().pickup_delay = 10;
@@ -568,7 +596,7 @@ static void emit_creature_items(RuleContext& ctx, contracts::Vec3 feet, const Cr
         drop.velocity = {local.next_double() * .2 - .1, .2, local.next_double() * .2 - .1};
         keep_random(drop, local);
         record_spawn(ctx, ctx.spawn_entity(drop), drop);
-    }
+    });
 }
 
 void finish_creature_death(RuleContext& ctx, const Entity& body, contracts::Vec3 feet, const CreatureDrops* drops) {

@@ -662,7 +662,13 @@ struct LightningPayload {
     std::int8_t life{2};
     std::uint8_t flashes{};
     bool visual{};
-    bool operator==(const LightningPayload&) const = default;
+    // For the advancements of the few ticks a bolt lasts. Neither is state:
+    // a restored bolt starts without them.
+    contracts::PlayerKey cause{};
+    std::uint16_t fires{};
+    bool operator==(const LightningPayload& o) const noexcept {
+        return yaw == o.yaw && life == o.life && flashes == o.flashes && visual == o.visual;
+    }
 };
 
 struct TridentPayload {

@@ -4,6 +4,7 @@
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/player.hpp>
 #include "internal.hpp"
+#include "criteria.hpp"
 #include "companions.hpp"
 #include "flock.hpp"
 #include "sensor.hpp"
@@ -352,10 +353,7 @@ void damage_slot(RuleContext& ctx, PlayerInventory& inv, std::uint8_t slot, std:
     if (!amount || stack.empty() || !survival_like(inv.avatar->game_mode)) return;
     const auto lost = player::wear(ctx, stack, amount);
     const auto item = stack.item;
-    if (item_wear::apply(stack, lost)) {
-        if (stack.empty()) statistics::item(ctx, inv, statistics::broken, item);
-        detail::record_slot(ctx, inv, slot);
-    }
+    if (detail::criteria::wear_slot(ctx, inv, slot, lost) && stack.empty()) statistics::item(ctx, inv, statistics::broken, item);
 }
 
 // A missing component and a present component with no effects are
@@ -646,7 +644,12 @@ void footsteps(RuleContext& ctx, const PlayerInventory& inv, PlayerAvatar& p, Po
                bool landed, bool wet) {
     if (p.game_mode == 3) return;
     water_entry(ctx, inv, p, wet);
-    if (pose.sneaking) return;
+    if (pose.sneaking) {
+        const auto floor = landed && !wet ? read(ctx, below(p.position)) : blocks::air();
+        if (!floor.is_air() && !floor.is_unloaded() && !floor.is(BlockType::water) && !is_lava(floor) && !vibration::dampens(floor))
+            vibration::avoided(ctx, p.position, inv.player);
+        return;
+    }
     auto& stride = p.stride;
     const auto length = horizontal(delta) + (delta.y != 0 && on_ladder(ctx, p.position) ? delta.y * delta.y : 0.);
     stride.distance += .6f * static_cast<float>(std::sqrt(length));

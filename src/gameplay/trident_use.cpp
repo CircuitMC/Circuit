@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "criteria.hpp"
 #include "trident_use.hpp"
 #include "entity_bearing.hpp"
 #include <circuit/gameplay/shifted_shapes.hpp>
@@ -113,6 +114,7 @@ contracts::Result<std::function<void()>> spin(RuleContext& ctx, const contracts:
         auto& avatar = *inventory.avatar;
         statistics::item(ctx, inventory, statistics::used, items::trident);
         if (inventory.slots[action.slot] != weapon) {
+            criteria::worn(ctx, action.player, inventory.slots[action.slot], weapon);
             inventory.slots[action.slot] = weapon;
             record_slot(ctx, inventory, action.slot);
         }
@@ -247,6 +249,7 @@ contracts::Result<std::function<void()>> plan_trident(
         auto& inventory = ctx.player(action.player);
         statistics::item(ctx, inventory, statistics::used, items::trident);
         if (!creative) {
+            criteria::worn(ctx, action.player, inventory.slots[action.slot], spear.trident().projectile);
             inventory.slots[action.slot] = hand;
             record_slot(ctx, inventory, action.slot);
         }

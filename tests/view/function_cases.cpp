@@ -10,6 +10,7 @@
 #include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/spawner.hpp>
 #include <circuit/runtime/strict.hpp>
+#include <circuit/storage/world_directory.hpp>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
@@ -1538,6 +1539,45 @@ CIRCUIT_TEST("local execute chains keep command access and the former repeated-c
                     contracts::get<SetDayTime>(batch[0].body).time == 1000 && batch[1].admission == first + 1 &&
                     contracts::get<SetBlock>(batch[1].body).pos == BlockPos{2, 3, 1}, "conditional time and placement stay ordered");
         }
+    }
+}
+
+CIRCUIT_TEST("changed packs cannot renumber the recipe or pattern of a window that was saved open") {
+    for (const auto field : {0, 1, 2}) {
+        FunctionPack pack;
+        pack.write("data/probe/tags/block/test.json", R"({"values":["minecraft:stone"]})");
+        auto config = app::parse_config("floor-y=0\nseed=41\ngame-rule.spawnChunkRadius=0\n");
+        config.world = pack.root / "world";
+        config.packs.packs.push_back(pack.pack);
+        using World = app::World;
+        {
+            World initial(config, World::Open::play);
+            initial.advance();
+            initial.save(initial.next_ticket(), World::SavePoint::shutdown);
+        }
+        {
+            // A crash between a checkpoint and the next tick leaves no log.
+            storage::PosixFilesystem files;
+            storage::WorldDirectory saved(files, config.world, std::string(config.bundle().id), std::string(config.bundle().rules->id), config.entity_namespace);
+            auto snapshot = saved.recover().value().value().checkpoint;
+            auto& player = snapshot.state.players.emplace_back();
+            player.player = {1, 2};
+            if (field == 0) player.table_recipe = 3;
+            if (field == 1) player.cutter_recipe = 3;
+            if (field == 2) player.loom_pattern = 3;
+            saved.checkpoint_columns(std::move(snapshot)).value();
+        }
+        pack.write("data/probe/tags/block/other.json", R"({"values":["minecraft:dirt"]})");
+        bool refused = false;
+        try {
+            World changed(config, World::Open::existing);
+        } catch (const std::runtime_error& error) {
+            refused = std::string_view(error.what()).contains("saved open window");
+        }
+        require(refused, "another stack must not reinterpret the saved position");
+        fs::remove(pack.pack / "data/probe/tags/block/other.json");
+        World original(config, World::Open::existing);
+        require(original.engine().dump().players.size() == 1, "the original packs still open the world");
     }
 }
 

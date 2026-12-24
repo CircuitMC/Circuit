@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "nbt_path.hpp"
 #include "reward_program.hpp"
+#include <charconv>
 
 namespace circuit::server::rewards {
 namespace {
@@ -21,7 +23,8 @@ Number Compiler::number(const Json& node, int depth) {
         const bool raw = node.kind() == Json::Kind::number;
         if (!raw) fields(node, {"type", "value"});
         return [value = scalar(raw ? node : field(node, "value"))](Draw&, bool whole) {
-            return whole ? std::floor(value) : value;
+            // Both servers round a count of 2.5 to 3 and one of 3.5 to 4.
+            return whole ? std::floor(value + .5f) : value;
         };
     }
     if (type(node) == "uniform") {
@@ -48,7 +51,118 @@ Number Compiler::number(const Json& node, int depth) {
             return static_cast<float>(successes);
         };
     }
+    if (type(node) == "score") {
+        fields(node, {"type", "target", "score", "scale"});
+        const auto& target = field(node, "target");
+        const auto* objective = node.string("score");
+        require(objective != nullptr);
+        std::string holder;
+        gameplay::RewardSource role{};
+        if (target.kind() == Json::Kind::string) role = entity_role(target.as_string());
+        else if (type(target) == "fixed") {
+            fields(target, {"type", "name"});
+            require(target.string("name") && !target.string("name")->empty());
+            holder = *target.string("name");
+        } else {
+            fields(target, {"type", "target"});
+            require(type(target) == "context" && target.string("target"));
+            role = entity_role(*target.string("target"));
+        }
+        const float scale = node.find("scale") ? scalar(field(node, "scale")) : 1.f;
+        return [holder, role, objective = *objective, scale](Draw& d, bool whole) {
+            std::string_view name = holder;
+            if (name.empty()) {
+                const auto* e = entity_in(d.context, role);
+                if (!e) return 0.f;
+                name = e->holder;
+            }
+            require(d.context.queries.score && !name.empty());
+            const auto score = d.context.queries.score(name, objective);
+            const auto value = static_cast<float>(score.value_or(0)) * scale;
+            require(std::abs(value) <= 1'000'000.f);
+            return whole ? std::floor(value + .5f) : value;
+        };
+    }
+    if (type(node) == "storage") {
+        fields(node, {"type", "storage", "path"});
+        const auto* text = node.string("path");
+        require(text != nullptr);
+        auto path = nbt_path::parse(*text);
+        require(path && !path->empty() && path->back().prefix == text->size());
+        return [id = key(field(node, "storage")), path = std::move(*path)](Draw& d, bool whole) {
+            require(static_cast<bool>(d.context.queries.storage));
+            const auto root = read_tag(d.context.queries.storage(id).bytes());
+            const auto found = nbt_path::select(root, path);
+            if (!found) {
+                require(found.error() != 0);
+                return 0.f;
+            }
+            // Only one number counts.
+            if (found->size() != 1) return 0.f;
+            using enum protocol::nbt::TagType;
+            const auto& tag = found->front();
+            double value{};
+            if (tag.type() == float_ || tag.type() == double_) value = tag.real();
+            else if (tag.type() == byte_ || tag.type() == short_ || tag.type() == int_ || tag.type() == long_)
+                value = static_cast<double>(tag.integer());
+            require(std::abs(value) <= 1'000'000.);
+            // How a stored fraction rounds was not observed.
+            require(!whole || std::trunc(value) == value);
+            return static_cast<float>(value);
+        };
+    }
+    if (type(node) == "enchantment_level") {
+        fields(node, {"type", "amount"});
+        return [amount = level_value(field(node, "amount"), depth + 1)](Draw& d, bool whole) {
+            require(d.context.enchantment_level.has_value());
+            const auto value = amount(*d.context.enchantment_level);
+            require(std::abs(value) <= 1'000'000.f);
+            return whole ? std::floor(value + .5f) : value;
+        };
+    }
     throw Unavailable{};
+}
+
+// The values by level of minecraft.wiki "Enchantment definition".
+LevelValue Compiler::level_value(const Json& node, int depth) {
+    consume(depth);
+    if (node.kind() == Json::Kind::number) return [value = scalar(node)](int) { return value; };
+    const auto kind = type(node);
+    if (kind == "linear") {
+        fields(node, {"type", "base", "per_level_above_first"});
+        return [base = scalar(field(node, "base")), step = scalar(field(node, "per_level_above_first"))](int level) {
+            return base + step * static_cast<float>(level - 1);
+        };
+    }
+    if (kind == "levels_squared") {
+        fields(node, {"type", "added"});
+        return [added = scalar(field(node, "added"))](int level) { return static_cast<float>(level * level) + added; };
+    }
+    if (kind == "clamped") {
+        fields(node, {"type", "value", "min", "max"});
+        const float lo = scalar(field(node, "min")), hi = scalar(field(node, "max"));
+        require(lo <= hi);
+        return [value = level_value(field(node, "value"), depth + 1), lo, hi](int level) {
+            return std::clamp(value(level), lo, hi);
+        };
+    }
+    if (kind == "fraction") {
+        fields(node, {"type", "numerator", "denominator"});
+        return [top = level_value(field(node, "numerator"), depth + 1),
+                bottom = level_value(field(node, "denominator"), depth + 1)](int level) {
+            const float n = bottom(level);
+            return n == 0.f ? 0.f : top(level) / n;
+        };
+    }
+    require(kind == "lookup");
+    fields(node, {"type", "values", "fallback"});
+    std::vector<float> values;
+    const auto& list = field(node, "values");
+    require(list.kind() == Json::Kind::array);
+    for (const auto& v : list.items()) values.push_back(scalar(v));
+    return [values = std::move(values), fallback = level_value(field(node, "fallback"), depth + 1)](int level) {
+        return level > 0 && std::cmp_less_equal(level, values.size()) ? values[level - 1] : fallback(level);
+    };
 }
 
 Compiler::Bounds Compiler::bounds(const Json& v, int depth) {
@@ -95,12 +209,9 @@ Condition Compiler::condition(const Json& node, int depth) {
     }
     if (kind == "reference") {
         fields(node, {"condition", "name"});
-        const auto* definitions = packs.resources("predicate");
-        require(definitions != nullptr);
-        const auto it = definitions->find(key(field(node, "name")));
-        require(it != definitions->end() && it->second.size() <= 65536);
-        const auto root = Json::parse(it->second);
-        require(root.has_value());
+        // A reference to nothing never holds.
+        const auto root = resource("predicate", key(field(node, "name")));
+        if (!root) return [](Draw&) { return false; };
         if (root->kind() != Json::Kind::array) return condition(*root, depth + 1);
         Conditions tests;
         for (const auto& v : root->items()) tests.push_back(condition(v, depth + 1));
@@ -191,7 +302,110 @@ Condition Compiler::condition(const Json& node, int depth) {
         fields(node, {"condition", "entity", "predicate"});
         const auto* target = node.string("entity");
         require(target != nullptr);
-        return entity(field(node, "predicate"), *target, depth + 1);
+        if (const auto* p = node.find("predicate")) return entity(*p, *target, depth + 1);
+        return [role = entity_role(*target)](Draw& d) { return entity_in(d.context, role) != nullptr; };
+    }
+    if (kind == "entity_scores") {
+        fields(node, {"condition", "entity", "scores"});
+        const auto* target = node.string("entity");
+        const auto& scores = field(node, "scores");
+        require(target && scores.kind() == Json::Kind::object);
+        std::vector<std::pair<std::string, Bounds>> tests;
+        for (const auto& [objective, range] : scores.members()) tests.emplace_back(objective, bounds(range, depth + 1));
+        return [role = entity_role(*target), tests = std::move(tests)](Draw& d) {
+            const auto* e = entity_in(d.context, role);
+            if (!e) return false;
+            for (const auto& [objective, range] : tests) {
+                require(d.context.queries.score && !e->holder.empty());
+                const auto score = d.context.queries.score(e->holder, objective);
+                if (!score || !within(d, range, *score)) return false;
+            }
+            return true;
+        };
+    }
+    if (kind == "enchantment_active_check") {
+        fields(node, {"condition", "active"});
+        (void)field(node, "active");
+        return [active = flag(node, "active")](Draw& d) {
+            require(d.context.enchantment_active.has_value());
+            return *d.context.enchantment_active == active;
+        };
+    }
+    if (kind == "survives_explosion") {
+        fields(node, {"condition"});
+        // Blocks alone drop with the radius of an explosion.
+        return [](Draw&) { return true; };
+    }
+    if (kind == "match_tool") {
+        fields(node, {"condition", "predicate"});
+        StackTest test = [](Draw&, const ItemStack&, int) { return true; };
+        if (const auto* p = node.find("predicate")) test = stack_test(*p, depth + 1);
+        return [test = std::move(test)](Draw& d) {
+            return d.context.tool && !d.context.tool->empty() && test(d, *d.context.tool, d.context.tool->count);
+        };
+    }
+    if (kind == "block_state_property") {
+        fields(node, {"condition", "block", "properties"});
+        struct Test {
+            std::string name;
+            std::optional<std::string> exact{}, min{}, max{};
+        };
+        std::vector<Test> tests;
+        const auto text = [](const Json& v) {
+            if (v.kind() == Json::Kind::boolean) return std::string(v.as_bool() ? "true" : "false");
+            if (v.kind() == Json::Kind::number) return std::to_string(integer(v, -1'000'000, 1'000'000));
+            require(v.kind() == Json::Kind::string);
+            return v.as_string();
+        };
+        if (const auto* list = node.find("properties")) {
+            require(list->kind() == Json::Kind::object);
+            for (const auto& [name, value] : list->members()) {
+                auto& test = tests.emplace_back(name);
+                if (value.kind() != Json::Kind::object) {
+                    test.exact = text(value);
+                    continue;
+                }
+                fields(value, {"min", "max"});
+                if (const auto* v = value.find("min")) test.min = text(*v);
+                if (const auto* v = value.find("max")) test.max = text(*v);
+            }
+        }
+        return [block = key(field(node, "block")), tests = std::move(tests)](Draw& d) {
+            const auto* at = d.context.block;
+            if (!at || at->id != block) return false;
+            const auto number = [](const std::string& v) {
+                int n{};
+                const auto [end, ec] = std::from_chars(v.data(), v.data() + v.size(), n);
+                require(ec == std::errc{} && end == v.data() + v.size()); // only integers have a known order
+                return n;
+            };
+            for (const auto& test : tests) {
+                const auto it = std::ranges::find(at->state, test.name, &std::pair<std::string, std::string>::first);
+                if (it == at->state.end() || (test.exact && it->second != *test.exact)) return false;
+                if (test.min && number(it->second) < number(*test.min)) return false;
+                if (test.max && number(it->second) > number(*test.max)) return false;
+            }
+            return true;
+        };
+    }
+    if (kind == "table_bonus") {
+        fields(node, {"condition", "enchantment", "chances"});
+        require(static_cast<bool>(context.id_of));
+        const auto enchantment = context.id_of("enchantment", key(field(node, "enchantment")));
+        require(enchantment.has_value());
+        std::vector<float> chances;
+        const auto& list = field(node, "chances");
+        require(list.kind() == Json::Kind::array && !list.items().empty());
+        for (const auto& v : list.items()) chances.push_back(scalar(v));
+        return [id = *enchantment, chances = std::move(chances)](Draw& d) {
+            std::size_t level{};
+            if (d.context.tool && !d.context.tool->empty()) {
+                require(static_cast<bool>(d.data.enchantments_of));
+                for (const auto& [other, n] : d.data.enchantments_of(d.context.tool->components, false))
+                    if (other == id) level = static_cast<std::size_t>(std::max(n, 0));
+            }
+            return d.random.next_float() < chances[std::min(level, chances.size() - 1)];
+        };
     }
     if (kind == "damage_source_properties") {
         fields(node, {"condition", "predicate"});

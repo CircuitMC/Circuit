@@ -3,6 +3,8 @@
 #include <circuit/contracts/ids.hpp>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace circuit::gameplay {
@@ -11,6 +13,21 @@ namespace circuit::gameplay {
 // prefix until completion of that simulation tick. Nothing here grants a
 // reward directly. The named result and its clock enter the normal log.
 struct Criterion {
+    // An entity a condition reads by name, besides the one in `type`.
+    struct Actor {
+        std::string_view role{}; // the condition's field ("villager"); empty for a victim
+        std::string_view type{};
+        std::string_view variant{};
+        std::optional<contracts::Vec3> position{};
+        std::optional<bool> baby{};
+        std::optional<std::uint16_t> fires{}; // blocks a lightning bolt set on fire
+        bool operator==(const Actor&) const = default;
+    };
+    struct Start {
+        contracts::DimensionId dimension{contracts::DimensionId::overworld};
+        contracts::Vec3 position{};
+        bool operator==(const Start&) const = default;
+    };
     // Views refer only to literals or entries of the static type table.
     std::string_view trigger;
     std::string_view type{};
@@ -30,6 +47,12 @@ struct Criterion {
     std::vector<contracts::ItemStack> ingredients{};
     std::optional<std::int32_t> value{};
     std::optional<std::uint32_t> block_state{};
+    std::vector<Actor> actors{}, victims{};
+    // Creatures of which one has to fit the `bystander` condition.
+    std::vector<Actor> bystanders{};
+    // Numeric conditions by name ("signal_strength").
+    std::vector<std::pair<std::string_view, double>> numbers{};
+    std::optional<Start> start{};
     bool operator==(const Criterion&) const = default;
 };
 

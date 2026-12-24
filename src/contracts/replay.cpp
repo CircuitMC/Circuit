@@ -381,6 +381,7 @@ std::uint16_t tag_of(const CommandBody& body) {
     if (contracts::holds_alternative<PlayerSignUpdate>(body)) return 146;
     if (const auto* use = contracts::get_if<PlayerUse>(&body); use && (use->sign_only || use->place_sign_only)) return 145;
     if (contracts::holds_alternative<PlayerStatistic>(body)) return 142;
+    if (contracts::holds_alternative<PlayerHitBlock>(body)) return 312;
     if (contracts::holds_alternative<LootGrant>(body)) return 143;
     if (contracts::holds_alternative<ResolveLoot>(body)) return 135;
     if (const auto* item = contracts::get_if<InsertItem>(&body)) return item->replace ? 89 : 2;
@@ -1431,6 +1432,9 @@ void encode_command(Writer& w, const Command& c) {
                 w.put(static_cast<std::uint16_t>(line.size()));
                 for (unsigned char c : line) w.put(c);
             }
+        } else if constexpr (std::is_same_v<T, PlayerHitBlock>) {
+            w.player(body.player);
+            w.pos(body.pos);
         } else if constexpr (std::is_same_v<T, PlayerStatistic>) {
             w.player(body.player);
             w.put(static_cast<std::uint8_t>(body.action));
@@ -3069,6 +3073,12 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
         LootGrant grant;
         if (!decode_grant(r, grant, false)) return false;
         c.body = std::move(grant);
+        return valid_extension(c);
+    }
+    case 312: {
+        PlayerHitBlock hit;
+        if (!r.player(hit.player) || !r.pos(hit.pos)) return false;
+        c.body = hit;
         return valid_extension(c);
     }
     case 142: {

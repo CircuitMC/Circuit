@@ -29,6 +29,7 @@ struct Entity {
     const Entity* vehicle{};
     const Entity* passenger{};
     const Entity* looking_at{};
+    std::optional<int> fires{}; // blocks a lightning bolt set on fire
 };
 struct Damage {
     double dealt{}, taken{};
@@ -53,6 +54,7 @@ struct Event {
     const Damage* damage{};
     std::span<const contracts::ItemStack> inventory{}, ingredients{};
     std::span<const Entity> victims{};
+    std::optional<std::span<const Entity>> bystanders{};
     std::span<const gameplay::effects::Effect> effects{};
     // The active data pack supplies tag membership and component-specific
     // tests which need registries outside this predicate interpreter.

@@ -2,6 +2,7 @@
 #include "gifts.hpp"
 #include "block_ray.hpp"
 #include "entity_bearing.hpp"
+#include "criteria.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/game_data.hpp>
@@ -57,6 +58,7 @@ void take(RuleContext& ctx, EntityId id, EntityId source) {
     if (!count) p.inventory.push_back(before);
     p.inventory.front().count = static_cast<std::uint8_t>(count + add);
     ctx.record(TraceKind::mob_collect, pos, source.value, id.value, add);
+    criteria::given(ctx, *ctx.peek_entity(source), *ctx.peek_entity(id));
     if (add == before.count) {
         ctx.record(TraceKind::entity_removed, pos, source.value, std::to_underlying(RemovalReason::picked_up));
         ctx.remove_entity(source);
@@ -74,6 +76,8 @@ void offer(RuleContext& ctx, Entity& actor, Vec3 target) {
     if (!--p.inventory.front().count) p.inventory.clear();
     p.pickup = false;
     std::get<AllayData>(p.data).pickup_delay = 59;
+    ctx.credit(std::get<AllayData>(p.data).liked_player,
+               {.trigger = "minecraft:allay_drop_item_on_block", .at = block_of(target), .stack = gift});
     const auto origin = actor.position;
     target.y += 1;
     const auto d = range(origin, target);

@@ -41,7 +41,21 @@ struct Batch {
             return amp ? 1 + *amp : 0;
         };
         RewardContext environment;
-        if (source) environment.subject.type = "minecraft:player";
+        if (source) {
+            const auto& profile = ctx.peek_player(c.source)->profile;
+            environment.subject.type = "minecraft:player";
+            environment.subject.player = c.source;
+            environment.subject.holder = profile.command_name;
+            environment.subject.burning = source->living.fire_ticks > 0;
+        }
+        environment.queries.score = [&ctx](std::string_view holder, std::string_view objective) -> std::optional<std::int32_t> {
+            const auto* board = ctx.active_scores();
+            if (!board) return {};
+            const auto found = board->objectives().find(objective);
+            if (found == board->objectives().end()) return {};
+            const auto score = found->second.scores.find(holder);
+            return score == found->second.scores.end() ? std::nullopt : std::optional{score->second};
+        };
         if (c.mode == Mode::reward) environment.luck = static_cast<float>(strength("luck") - strength("unluck"));
         environment.day_time = sky.day_time;
         environment.raining = sky.raining;

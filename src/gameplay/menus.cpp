@@ -433,6 +433,16 @@ public:
         be->slots[s.index] = stack;
         ctx_.record(TraceKind::inventory_changed, s.pos, s.index, contracts::pack_stack(before), contracts::pack_stack(stack));
         if (furnace_ && s.index == 0) furnace_input_set(ctx_, s.pos, before);
+        // A bottle that leaves the stand, or gives its place to another. An
+        // empty bottle holds no potion.
+        if (brewing_ && s.index < 3 && !before.empty() && before.item != items::glass_bottle &&
+            (stack.empty() || !stack.same_kind(before))) {
+            Criterion fact{.trigger = "minecraft:brewed_potion"};
+            const auto* data = ctx_.data();
+            if (const auto potion = data && data->potion_of ? data->potion_of(before.components) : std::nullopt)
+                fact.id = std::string(*potion);
+            ctx_.credit(inv_.player, std::move(fact));
+        }
         // Taking from a furnace's result gives its experience.
         if (furnace_ && s.index == 2 && stack.count < before.count) {
             statistics::item(ctx_, inv_, statistics::crafted, before.item, before.count - stack.count);

@@ -555,6 +555,12 @@ void detonate(RuleContext& ctx, Vec3 center, float power, bool respawn, bool flo
         }
         emit();
         for (const auto& [key, v] : pushes) {
+            // Both servers fired the fall that follows for a wind charge and
+            // not for TNT.
+            if (const auto who = ctx.presence_of(key); who && detonator && detonator->wind_charge())
+                ctx.credit(key, {.trigger = "minecraft:fall_after_explosion",
+                                 .actors = {{.role = "cause", .type = entity_kind_name(detonator->kind), .position = center}},
+                                 .start = Criterion::Start{ctx.dimension(), who->position}});
             ctx.record(TraceKind::player_blast, cell, key.hi, key.lo);
             ctx.record(TraceKind::player_impulse, cell, contracts::double_bits(v.x), contracts::double_bits(v.y),
                        contracts::double_bits(v.z));

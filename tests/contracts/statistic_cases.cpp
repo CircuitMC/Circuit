@@ -69,4 +69,23 @@ CIRCUIT_TEST("player statistics tag 142 accepts only a session departure and a d
         }
     }
 }
+CIRCUIT_TEST("the first blow against a note block has replay tag 312 in v15") {
+    constexpr PlayerKey key{47, 9};
+    CommandQueue queue;
+    require(!queue.admit(PlayerHitBlock{}) && !queue.admit(PlayerHitBlock{key, {0, 5000, 0}}), "a player and a cell of the world");
+    for (auto level : {DimensionId::overworld, DimensionId::the_nether, DimensionId::the_end}) {
+        const TickInput input{1, {Command{3, PlayerHitBlock{key, {4, -60, -9}}, level}}};
+        auto bytes = encode_tick_input(input);
+        require(decode_tick_input(bytes) == input, "the player and the block");
+        for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+            ReplayLog replay{game, std::string(portal_rules), 3, {input}, std::string(bundle.rules->block_registry)};
+            require(decode_replay(encode_replay(replay).value()) == replay, "versioned replay");
+            replay.rules_id = player_rules;
+            require(!encode_replay(replay), "earlier rules have no such blow");
+        }
+        bytes.pop_back();
+        require(!decode_tick_input(bytes), "a cut position");
+    }
+}
 } // namespace

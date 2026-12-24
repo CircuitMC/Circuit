@@ -2,6 +2,7 @@
 #include "leash.hpp"
 #include "entity_travel.hpp"
 #include "internal.hpp"
+#include "criteria.hpp"
 #include "item_wear.hpp"
 #include <circuit/gameplay/actor_action.hpp>
 #include <circuit/gameplay/block_registry.hpp>
@@ -155,7 +156,7 @@ bool drops_fit(RuleContext& ctx, std::size_t count) {
 void wear(RuleContext& ctx, PlayerKey who, std::uint8_t slot, bool creative) {
     if (creative) return;
     auto& inv = ctx.player(who);
-    if (item_wear::one(inv.slots[slot])) record_slot(ctx, inv, slot);
+    criteria::wear_slot(ctx, inv, slot);
 }
 
 Group snippable(RuleContext& ctx, const Entity& e) {

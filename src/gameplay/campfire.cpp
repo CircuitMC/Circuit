@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "campfire_use.hpp"
+#include "statistics.hpp"
 #include "sensor.hpp"
 #include "cake.hpp"
 #include "internal.hpp"
@@ -85,6 +86,7 @@ std::optional<Plan> interact(RuleContext& ctx, const contracts::PlayerUse& use,
     return [&ctx, use, block, index, total = recipe->time, initialize = !be] {
         if (initialize) create(ctx, use.pos);
         auto& player = ctx.player(use.player);
+        statistics::award(ctx, player, "minecraft:interact_with_campfire");
         auto& stack = player.slots[use.slot];
         auto& current = *ctx.block_entity(use.pos);
         auto& input = current.slots[index];

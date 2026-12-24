@@ -107,7 +107,7 @@ bool detail::visible(contracts::TraceKind kind) {
     case mount_board: case mount_leave: case mount_open: case mount_equipment: case mount_status:
     case horse_eat: case horse_angry: case camel_eat: case horse_saddle: case horse_dress:
     case camel_saddle: case horse_jump: case camel_dash:
-    case camel_dash_ready: case camel_sit: case camel_stand: case saddle_shear:
+    case camel_dash_ready: case camel_sit: case camel_stand: case saddle_shear: case armor_shear:
     case pig_saddle: case pig_boost: case camel_pose:
     case strider_hurt: case strider_saddle: case strider_boost:
     case strider_eat: case strider_retreat: case strider_happy:

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "advancement_watch.hpp"
 #include "bossbar.hpp"
 #include "storage_command.hpp"
 #include "suggestions.hpp"
@@ -613,6 +614,7 @@ private:
         contracts::DimensionId criterion_dimension{contracts::DimensionId::overworld};
         std::vector<std::pair<std::uint8_t, std::int32_t>> criterion_effects{};
         std::vector<gameplay::Criterion> criteria{};
+        CriterionWatch criterion_watch{};
         std::optional<std::size_t> advancement_tab{};
         std::array<contracts::ItemStack, contracts::player_slots - 5> book_items{};
         std::vector<std::size_t> used{};

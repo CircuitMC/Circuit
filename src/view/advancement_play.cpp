@@ -2,6 +2,7 @@
 #include "sessions.hpp"
 #include "avatar.hpp"
 #include "../server/advancement_event.hpp"
+#include "../server/reward_tables.hpp"
 #include <circuit/runtime/structures.hpp>
 #include "../server/server_data.hpp"
 #include "../server/world_codec.hpp"
@@ -22,8 +23,10 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
     const auto* avatar = c.avatar && c.avatar->previous ? &*c.avatar->previous : nullptr;
     const auto point = avatar ? avatar->position : p.position;
     const bool visit = step && (avatar ? avatar->living.ticks_alive : tick) % 20 == 0;
+    auto& watch = c.criterion_watch;
+    const bool primed = std::exchange(watch.primed, true);
     const auto before = std::exchange(c.criterion_dimension, p.dimension);
-    const bool travel = before != p.dimension;
+    const bool travel = primed && before != p.dimension;
     const bool active = c.avatar && c.avatar->use.has_value();
     std::vector<std::pair<std::uint8_t, std::int32_t>> levels;
     if (avatar) for (const auto& effect : avatar->living.effects) {
@@ -31,9 +34,54 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
     }
     const bool effects_changed = levels != c.criterion_effects;
     if (effects_changed) c.criterion_effects = std::move(levels);
-    const bool custom_tick = step && book.events.contains("minecraft:tick");
-    if (!visit && !travel && !effects_changed && !active && !custom_tick && changed.empty() &&
-        c.criteria.empty()) return;
+    const auto wanted = [&](std::string_view trigger) { return book.events.contains(trigger); };
+    const bool custom_tick = step && wanted("minecraft:tick");
+    // Continuing movements (phase3-20261223/packs/advancement_triggers): a
+    // fall starts at the position after its first downward step and counts
+    // when its distance is reset, also by water or a ladder; levitation
+    // starts where the effect was first seen, a ride where its mount was
+    // first over lava.
+    const auto continuing = [&](std::optional<CriterionWatch::Since>& since, bool now) {
+        if (now && !since) since = CriterionWatch::Since{p.dimension, point, tick};
+        return now;
+    };
+    const bool sinks = primed && step && avatar && !travel && !p.awaiting_position && point.y < watch.last.y;
+    const bool resumed = watch.fall.has_value();
+    const bool falling = avatar && avatar->fall_distance > 0;
+    if (avatar) continuing(watch.fall, falling || sinks);
+    const bool landed = step && avatar && !falling && watch.fall;
+    const bool floats = avatar && step && gameplay::living::amplifier(avatar->living, *gameplay::effects::id("levitation"));
+    const bool levitates = continuing(watch.levitation, floats);
+    if (step && !floats) watch.levitation.reset();
+    std::optional<gameplay::Entity> mount;
+    if (avatar && avatar->vehicle.value && (step || travel)) mount = engine.entity(p.dimension, avatar->vehicle);
+    const bool mounted = mount && watch.vehicle != mount->id;
+    if (step) watch.vehicle = avatar ? avatar->vehicle : EntityId{};
+    const auto lava_at = [&](Vec3 at) {
+        const auto found = engine.block(p.dimension, block_of(at));
+        return found && gameplay::is_lava(*found);
+    };
+    const bool over_lava = step && mount &&
+        (lava_at(mount->position) || lava_at({mount->position.x, mount->position.y - .2, mount->position.z}));
+    const bool lava_ride = continuing(watch.lava, over_lava);
+    if (step && !over_lava) watch.lava.reset();
+    const bool in_nether = p.dimension == DimensionId::the_nether;
+    std::optional<Vec3> nether_from;
+    if (in_nether && (travel || !primed)) {
+        const auto self = engine.player(p.key());
+        watch.nether_entry = self ? self->profile.entered_nether : std::nullopt;
+        // A command's teleport counts too, though no portal noted it.
+        if (!watch.nether_entry && travel && before == DimensionId::overworld) watch.nether_entry = watch.last;
+    } else if (!in_nether) {
+        const auto entry = std::exchange(watch.nether_entry, std::nullopt);
+        if (travel && before == DimensionId::the_nether && p.dimension == DimensionId::overworld) nether_from = entry;
+    }
+    watch.last = point;
+    const bool inside = step && wanted("minecraft:enter_block");
+    const bool slides = step && tick % 20 == 0 && avatar && !avatar->on_ground &&
+                        wanted("minecraft:slide_down_block");
+    if (!visit && !travel && !effects_changed && !active && !custom_tick && !landed && !levitates && !mounted &&
+        !lava_ride && !inside && !slides && !(watch.knock && step) && changed.empty() && c.criteria.empty()) return;
 
     auto dimension = p.dimension;
     const auto locate = [&](BlockPos cell, std::optional<std::uint32_t> state) -> std::optional<adv::Location> {
@@ -83,6 +131,15 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
         player.flags.emplace("is_on_fire", avatar->living.fire_ticks > 0);
         player.flags.emplace("is_on_ground", avatar->on_ground);
     }
+    adv::Entity ride;
+    adv::Location ride_at;
+    if (mount) {
+        ride.type = entity_kind_name(mount->kind);
+        ride_at.position = mount->position;
+        ride_at.dimension = at.dimension;
+        ride.location = &ride_at;
+        player.vehicle = &ride;
+    }
     player.equipment = {{"head", c.items[5]}, {"chest", c.items[6]}, {"legs", c.items[7]}, {"feet", c.items[8]},
                         {"mainhand", c.items[hotbar_first + p.held]}, {"offhand", c.items[offhand_slot]}};
     const auto facts = [&](std::string_view trigger) {
@@ -92,6 +149,14 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
         event.location = &at;
         event.effects = player.effects;
         event.lookup = lookup;
+        event.component = [this](const ItemStack& stack, std::string_view type, const auth::Json& expected,
+                                 bool partial) -> std::optional<bool> {
+            const auto& data = *config_.data;
+            if (!data.game || !data.packs) return {};
+            const auto test = server::compile_component_test(type, expected, partial, *data.game, *data.packs, tables_,
+                                                             wire_.components(), data.components);
+            return test ? std::optional{test(stack)} : std::nullopt;
+        };
         return event;
     };
     std::vector<server::CriterionRef> found;
@@ -108,6 +173,60 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
         event.ids["to"] = at.dimension;
         test(event);
     }
+    adv::Location origin;
+    const auto test_from = [&](std::string_view trigger, DimensionId from, Vec3 where, std::optional<double> duration = {}) {
+        if (!wanted(trigger)) return;
+        origin = {};
+        origin.position = where;
+        origin.dimension = dimension_name(from);
+        auto event = facts(trigger);
+        event.start = &origin;
+        if (duration) event.numbers["duration"] = *duration;
+        test(event);
+    };
+    if (nether_from) test_from("minecraft:nether_travel", DimensionId::overworld, *nether_from);
+    if (landed) {
+        test_from("minecraft:fall_from_height", watch.fall->dimension, watch.fall->position);
+        // Sinking on without ground is a short fall of its own.
+        if (resumed && sinks && !avatar->on_ground) test_from("minecraft:fall_from_height", p.dimension, point);
+        watch.fall.reset();
+    }
+    if (levitates)
+        test_from("minecraft:levitation", watch.levitation->dimension, watch.levitation->position,
+                  static_cast<double>(tick - watch.levitation->tick));
+    if (lava_ride) test_from("minecraft:ride_entity_in_lava", watch.lava->dimension, watch.lava->position);
+    if (mounted && wanted("minecraft:started_riding")) test(facts("minecraft:started_riding"));
+    if (inside || slides) {
+        // The blocks whose cells the player's box reaches.
+        constexpr double half = .3, skin = 1e-5;
+        const double height = avatar && avatar->glide ? .6 : p.sneaking ? 1.5 : 1.8;
+        const auto low = block_of({point.x - half + skin, point.y + skin, point.z - half + skin});
+        const auto high = block_of({point.x + half - skin, point.y + height - skin, point.z + half - skin});
+        bool slid{};
+        for (auto x = low.x; x <= high.x; ++x)
+            for (auto y = low.y; y <= high.y; ++y)
+                for (auto z = low.z; z <= high.z; ++z) {
+                    const auto cell = engine.block(p.dimension, {x, y, z});
+                    if (!cell || cell->is_air()) continue;
+                    const auto met = locate({x, y, z}, {});
+                    if (!met || met->block.empty()) continue;
+                    const auto touch = [&](std::string_view trigger) {
+                        auto event = facts(trigger);
+                        event.location = &*met;
+                        event.ids["block"] = met->block;
+                        test(event);
+                    };
+                    if (inside) touch("minecraft:enter_block");
+                    // Beside the honey, a sixteenth narrower than its cell and
+                    // below its top, as honey_slide has it for entities.
+                    const bool beside = point.y <= y + .9375 - 1e-7 &&
+                        std::max(std::abs(x + .5 - point.x), std::abs(z + .5 - point.z)) + 1e-7 > .4375 + half;
+                    if (slides && !slid && beside && cell->is(gameplay::BlockType::honey_block)) {
+                        slid = true;
+                        touch("minecraft:slide_down_block");
+                    }
+                }
+    }
     if (active && step) {
         auto event = facts("minecraft:using_item");
         event.items["item"] = c.avatar->use->stack;
@@ -121,6 +240,16 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
             test(event);
         }
     }
+    // The fall that an explosion caused counts from its first step down, once
+    // and still in the air. A player it did not lift has no such fall.
+    constexpr std::string_view thrown = "minecraft:fall_after_explosion";
+    std::optional<gameplay::Criterion> fall;
+    if (watch.knock && sinks) fall = std::move(watch.knock->first);
+    if (fall || (watch.knock && step && avatar && avatar->on_ground && tick - watch.knock->second > 10)) watch.knock.reset();
+    for (auto& pending : c.criteria)
+        if (pending.trigger == thrown) watch.knock.emplace(std::move(pending), tick);
+    std::erase_if(c.criteria, [&](const auto& pending) { return pending.trigger == thrown; });
+    if (fall) c.criteria.push_back(std::move(*fall));
     for (const auto& pending : c.criteria) {
         if (!book.events.contains(pending.trigger)) continue;
         dimension = pending.player == PlayerKey{} ? p.dimension : pending.dimension;
@@ -143,6 +272,37 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
         }
         if (!pending.stack.empty()) event.items["item"] = pending.stack;
         if (!pending.weapon.empty()) event.items["fired_from_weapon"] = pending.weapon;
+        // The other entities the condition names, and those it lists.
+        std::vector<adv::Location> spots;
+        std::vector<adv::Entity> others, victims, bystanders;
+        spots.reserve(pending.actors.size() + pending.victims.size() + pending.bystanders.size());
+        others.reserve(pending.actors.size());
+        const auto body_of = [&](const gameplay::Criterion::Actor& who) {
+            adv::Entity result;
+            result.type = who.type;
+            result.variant = who.variant;
+            if (who.baby) result.flags["is_baby"] = *who.baby;
+            if (who.fires) result.fires = *who.fires;
+            if (who.position) {
+                auto spot = locate(block_of(*who.position), {}).value_or(adv::Location{});
+                spot.position = *who.position;
+                spot.dimension = dimension_name(dimension);
+                result.location = &spots.emplace_back(std::move(spot));
+            }
+            return result;
+        };
+        for (const auto& who : pending.actors) event.actors[who.role] = &others.emplace_back(body_of(who));
+        for (const auto& who : pending.victims) victims.push_back(body_of(who));
+        for (const auto& who : pending.bystanders) bystanders.push_back(body_of(who));
+        if (pending.trigger == "minecraft:lightning_strike") event.bystanders = bystanders;
+        if (pending.trigger == "minecraft:villager_trade" && !pending.type.empty()) event.actors["villager"] = &actor;
+        for (const auto& [name, number] : pending.numbers) event.numbers[name] = number;
+        if (pending.start) {
+            origin = {};
+            origin.position = pending.start->position;
+            origin.dimension = dimension_name(pending.start->dimension);
+            event.start = &origin;
+        }
         adv::Entity direct;
         adv::Damage damage;
         if (!pending.damage.empty()) {
@@ -159,15 +319,17 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
                 damage.direct = damage.source && damage.source->type == direct.type ? damage.source : &direct;
             }
             event.damage = &damage;
-            if (pending.trigger == "minecraft:killed_by_arrow") {
+            if (pending.trigger == "minecraft:killed_by_arrow" && victims.empty()) {
                 event.victims = std::span{&actor, 1};
                 event.numbers["unique_entity_types"] = 1;
             }
         }
         if (!pending.id.empty()) {
-            const auto key = pending.trigger == "minecraft:player_generates_container_loot" ? "loot_table" : "recipe_id";
+            const auto key = pending.trigger == "minecraft:player_generates_container_loot" ? "loot_table" :
+                             pending.trigger == "minecraft:brewed_potion" ? "potion" : "recipe_id";
             event.ids[key] = pending.id;
         }
+        if (!victims.empty()) event.victims = victims;
         event.ingredients = pending.ingredients;
         if (pending.value) event.numbers["level"] = *pending.value;
         test(event);

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/gameplay/context.hpp>
+#include "mob_loot.hpp"
 #include <array>
+#include <climits>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -139,6 +142,19 @@ struct CreatureDrops {
     std::uint64_t launch{};
     EntityKind kind{EntityKind::zombie};
     bool named{};
+    // Where the stacks of the kind's own table end, and where they begin.
+    // The rest is worn, carried or always left.
+    unsigned table_first{}, table_last{UINT_MAX};
+    // What a pack's table gave instead of them.
+    std::shared_ptr<mob_loot::Rolled> replacement{};
+    template <typename F>
+    void each(F&& f) const {
+        for (unsigned i = 0; i < count; ++i) {
+            if (replacement && i == table_first) for (const auto& stack : replacement->stacks) f(stack);
+            if (!replacement || i < table_first || i >= table_last) f(stacks[i]);
+        }
+        if (replacement && count <= table_first) for (const auto& stack : replacement->stacks) f(stack);
+    }
     [[nodiscard]] unsigned reserve() const noexcept;
     [[nodiscard]] bool can_emit(const RuleContext& ctx) const {
         // The identity allocator rejects a zero-size request. A lethal
@@ -161,7 +177,8 @@ struct CreatureDrops {
                                                               bool archer = false);
 [[nodiscard]] std::optional<CreatureDrops> preview_weapon_drops(RuleContext&, const Entity&, bool credited,
                                                               const RandomSequence* previous, bool archer,
-                                                              const contracts::ItemStack* weapon, bool direct);
+                                                              const contracts::ItemStack* weapon, bool direct,
+                                                              const mob_loot::Rolled* earlier = nullptr);
 // A death can charge sculk even when no item or experience roll ran.
 void finish_creature_death(RuleContext&, const Entity&, contracts::Vec3 feet, const CreatureDrops*);
 } // namespace circuit::gameplay::detail

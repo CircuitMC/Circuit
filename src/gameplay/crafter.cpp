@@ -20,10 +20,13 @@
 // empty, or holds its kind with room while no other enabled slot is empty
 // or holds fewer of it, so that they fill the grid evenly. A comparator
 // reads the slots that hold something or are disabled.
+#include "criteria.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/jukebox.hpp>
 #include <circuit/gameplay/game_data.hpp>
+#include <algorithm>
 #include <array>
+#include <iterator>
 #include <vector>
 
 namespace circuit::gameplay::detail {
@@ -116,6 +119,9 @@ void tick_crafter(RuleContext& ctx, BlockPos pos, BlockState s) {
     container_changed(ctx, pos);
     deliver(ctx, pos, s.facing(), result);
     for (const auto& r : remainders) deliver(ctx, pos, s.facing(), r);
+    std::vector<ItemStack> parts;
+    std::ranges::copy_if(grid, std::back_inserter(parts), [](const ItemStack& part) { return !part.empty(); });
+    criteria::crafted(ctx, pos, made ? std::string_view(made->recipe->id) : special->id, std::move(parts));
 }
 
 void tick_crafter_entity(RuleContext& ctx, BlockPos pos, BlockState s) {

@@ -147,6 +147,7 @@ void hit_body(RuleContext& ctx, EntityId id, Entity& e, Contact contact) {
     vibration::Projectile{e.uuid, e.trident().owner, e.trident().mob_owner}.contact(ctx, at);
     // Resistance, immunity and a successful block still consume the hit.
     const bool channel = trident_attributes(e.trident().projectile, ctx.data()).channeling;
+    const auto owner = e.trident().owner;
     std::optional<Vec3> strike;
     if (contact.animal.value) {
         // A successful dodge consumes the trident's one live hit, but
@@ -180,7 +181,7 @@ void hit_body(RuleContext& ctx, EntityId id, Entity& e, Contact contact) {
         if (hit_trident_player(ctx, contact.player, e, at) && target) strike = target->position;
     }
     if (channel && strike && channeling_sky(ctx, contracts::block_of(*strike)))
-        spawn_lightning(ctx, *strike, false);
+        spawn_lightning(ctx, *strike, false, false, owner);
     auto* live = ctx.entity(id);
     if (!live) return;
     auto& t = live->trident();
@@ -263,7 +264,7 @@ void step(RuleContext& ctx, EntityId id, Entity& e) {
         const bool burning = t.fire > 0;
         const auto thrower = t.mob_owner != entity::Uuid{} ? t.mob_owner : entity::Uuid{t.owner.hi, t.owner.lo};
         if (channel) {
-            spawn_lightning(ctx, hit->at, false);
+            spawn_lightning(ctx, hit->at, false, false, t.owner);
             projectile_sound(ctx, TraceKind::trident_thunder_sound, id, hit->at, 1.f);
         }
         pottery::shatter(ctx, hit->block, true);
@@ -271,7 +272,7 @@ void step(RuleContext& ctx, EntityId id, Entity& e) {
         burn(ctx, at, ctx.entity(id)->trident().fire, true);
         moved(ctx, id, start, at);
         if (burning && is_tnt(ctx.block(hit->block))) prime_by_fire(ctx, hit->block, thrower);
-        target_hit(ctx, hit->block, hit->at, hit->axis, true);
+        target_hit(ctx, hit->block, hit->at, hit->axis, true, EntityKind::trident, emitter.player);
         dripleaf_hit(ctx, hit->block);
         return;
     }

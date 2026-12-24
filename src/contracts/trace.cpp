@@ -95,6 +95,7 @@ std::string_view kind_name(TraceKind kind) {
     case TraceKind::camel_sit: return "camel_sit";
     case TraceKind::camel_stand: return "camel_stand";
     case TraceKind::saddle_shear: return "saddle_shear";
+    case TraceKind::armor_shear: return "armor_shear";
     case TraceKind::pig_saddle: return "pig_saddle";
     case TraceKind::pig_boost: return "pig_boost";
     case TraceKind::camel_pose: return "camel_pose";

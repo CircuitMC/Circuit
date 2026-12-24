@@ -85,7 +85,7 @@ Result<std::function<void()>> launch(RuleContext& ctx, const PlayerUseItem& c, c
     d.aim = destination(shot.position,*target);
     d.fire = ctx.bundle().protocol == 769 ? -1 : 0;
     if (!shot.supports_eye(ctx.bundle())) return std::unexpected(ErrorCode::invalid_argument);
-    return [&ctx,c,feet,shot=std::move(shot)]() mutable {
+    return [&ctx,c,feet,site=*target,shot=std::move(shot)]() mutable {
         auto random = LevelRandom(ctx.random_draws([](auto& source){return source.next_long();}));
         shot.eye().survives = random.next_int(5) != 0;
         const float pitch = .4f / (.8f+.4f*random.next_float());
@@ -95,6 +95,8 @@ Result<std::function<void()>> launch(RuleContext& ctx, const PlayerUseItem& c, c
         ctx.record(TraceKind::eye_launch,block_of(feet),id.value,std::bit_cast<std::uint32_t>(pitch),offset(feet));
         auto& player = ctx.player(c.player);
         statistics::item(ctx,player,statistics::used,items::ender_eye);
+        ctx.credit(c.player,{.trigger="minecraft:used_ender_eye",
+                             .numbers={{"distance",std::hypot(site.x-feet.x,site.z-feet.z)}}});
         if (c.survival) {
             auto& slot = player.slots[c.slot];
             if (!--slot.count) slot = {};

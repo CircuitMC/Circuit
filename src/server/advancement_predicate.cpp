@@ -207,6 +207,10 @@ class Matcher {
             if (key == "type_specific") return fields(value, [&](auto field, const auto& expected) {
                 if (field == "type") return name(text(expected)) == actor.type;
                 if (field == "variant") return !actor.variant.empty() && name(text(expected)) == actor.variant;
+                if (field == "blocks_set_on_fire") {
+                    require(actor.fires.has_value());
+                    return range(expected, *actor.fires);
+                }
                 if (field == "looking_at") return actor.looking_at && entity(expected, *actor.looking_at);
                 throw Unknown{};
             });
@@ -324,6 +328,9 @@ public:
             if (key == "player") return context(value, &read(event.player));
             if (key == "start_position") return location(value, read(event.start));
             if (key == "location") return context(value, nullptr);
+            // A trigger that measures a distance of its own compares the number.
+            if (const auto own = event.numbers.find("distance"); key == "distance" && own != event.numbers.end())
+                return range(value, own->second);
             if (key == "distance") return coordinates(value, read(read(event.player).location).position, &read(event.start).position);
             if (key == "effects") return effects(value, event.effects);
             if (key == "killing_blow") return damage_type(value, read(event.damage));
@@ -335,6 +342,10 @@ public:
                 return distinct(value, event.ingredients, [&](const auto& expected, const auto& part) { return item(expected, part); });
             if (key == "victims")
                 return distinct(value, event.victims, [&](const auto& expected, const auto& victim) { return context(expected, &victim); });
+            if (key == "bystander") {
+                require(event.bystanders.has_value());
+                return std::ranges::any_of(*event.bystanders, [&](const Entity& one) { return context(value, &one); });
+            }
             if (const auto it = event.items.find(key); it != event.items.end()) return item(value, it->second);
             if (const auto it = event.ids.find(key); it != event.ids.end()) return name(text(value)) == it->second;
             if (const auto it = event.actors.find(key); it != event.actors.end()) return it->second && context(value, it->second);

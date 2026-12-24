@@ -270,6 +270,7 @@ Result<Harvest> prepare_break(RuleContext& ctx, const PlayerBreak& c, BlockState
     const auto type = registry::game_name(*registry::block_of(state.registry_state()));
     Harvest action{};
     action.free = !keep && !hive.bees.empty();
+    if (keep) action.bees = static_cast<std::uint8_t>(hive.bees.size());
     if (ctx.game_rule("doTileDrops") &&
         (c.survival ? (silk || type == "beehive") : (level || !hive.bees.empty()))) {
         const auto id = items::by_name(std::string("minecraft:").append(type));

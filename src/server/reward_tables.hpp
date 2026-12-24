@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/auth/json.hpp>
 #include <circuit/data/packs.hpp>
 #include <circuit/gameplay/reward_loot.hpp>
 #include <circuit/protocol/components.hpp>
@@ -9,5 +10,17 @@ namespace circuit::server {
 
 void compile_reward_tables(gameplay::GameData&, const data::DataPacks&, const protocol::ContentTables&,
                            const protocol::ComponentCodec&, const protocol::ComponentContext&);
+
+// An item modifier: a function or a list of functions. No program when a
+// part of it is not supported or not valid.
+[[nodiscard]] std::shared_ptr<const gameplay::ItemModifier> compile_item_modifier(
+    const auth::Json&, const gameplay::GameData&, const data::DataPacks&, const protocol::ContentTables&,
+    const protocol::ComponentCodec&, const protocol::ComponentContext&);
+
+// A test of one component in an item predicate: of its whole value, or, for
+// an entry of "predicates", of parts. Empty when it is not supported.
+[[nodiscard]] std::function<bool(const contracts::ItemStack&)> compile_component_test(
+    std::string_view name, const auth::Json& expected, bool partial, const gameplay::GameData&, const data::DataPacks&,
+    const protocol::ContentTables&, const protocol::ComponentCodec&, const protocol::ComponentContext&);
 
 } // namespace circuit::server

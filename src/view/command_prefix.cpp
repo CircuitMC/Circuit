@@ -115,6 +115,10 @@ PlayerKey actor(const CommandBody& body, bool& used) {
         used = true;
         return action->player;
     }
+    if (const auto* hit = contracts::get_if<PlayerHitBlock>(&body)) {
+        used = true;
+        return hit->player;
+    }
     if (const auto* binding = contracts::get_if<BindPlayerName>(&body)) {
         used = true;
         return binding->player;
@@ -668,6 +672,9 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
         if (stat && (bundle_.rules->id != portal_rules || stat->action != StatisticAction::death_screen ||
                      !valid_player_extension(command.body, command.dimension) || !turns.insert(stat->player).second))
             throw std::logic_error("invalid frozen statistics input");
+        const auto* hit = contracts::get_if<PlayerHitBlock>(&command.body);
+        if (hit && (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension)))
+            throw std::logic_error("unsupported frozen blow against a block");
         const auto* boat = contracts::get_if<PlayerBoat>(&command.body);
         const auto* cart = contracts::get_if<PlayerCart>(&command.body);
         const auto* click = contracts::get_if<ContainerClick>(&command.body);
@@ -682,7 +689,7 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
                              contracts::holds_alternative<PlayerVisit>(command.body);
         if (counter && (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen merchant request");
-        const bool local = programming || mobile || (touch && touch->inspect_hand) || counter || horn || edit || stat || place || reveal || grant || glide || boost || ignite || rod || interaction ||
+        const bool local = programming || mobile || (touch && touch->inspect_hand) || counter || horn || edit || stat || hit || place || reveal || grant || glide || boost || ignite || rod || interaction ||
                            contracts::holds_alternative<PlayerMove>(command.body) ||
                            contracts::holds_alternative<PlayerSneak>(command.body) ||
                            contracts::holds_alternative<PlayerResume>(command.body) ||

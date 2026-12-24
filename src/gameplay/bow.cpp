@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "splash.hpp"
 #include "internal.hpp"
+#include "criteria.hpp"
 #include "wind_charge.hpp"
 #include "bow_effects.hpp"
 #include "item_wear.hpp"
@@ -356,7 +357,7 @@ contracts::Result<std::function<void()>> plan_bow(RuleContext& ctx, const contra
         statistics::item(ctx, inventory, statistics::used, items::bow);
         if (wear) {
             auto& hand = inventory.slots[bow.slot];
-            if (item_wear::one(hand)) record_slot(ctx, inventory, bow.slot);
+            criteria::wear_slot(ctx, inventory, bow.slot);
             if (hand.empty()) {
                 statistics::item(ctx, inventory, statistics::broken, items::bow);
                 ctx.record(TraceKind::player_bow_broken, contracts::block_of(origin), bow.player.hi, bow.player.lo, bow.slot);

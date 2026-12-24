@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "mount.hpp"
 #include "internal.hpp"
+#include "criteria.hpp"
 #include "item_wear.hpp"
 #include <circuit/gameplay/survival.hpp>
 #include <bit>
@@ -59,6 +60,7 @@ Plan boost(RuleContext& ctx, const PlayerMount& c, bool creative) {
                     block_of(body.position), body.id.value, ticks, slot);
         if (rod != hand) {
             auto& inventory = ctx.player(c.player);
+            criteria::worn(ctx, c.player, hand, rod);
             inventory.slots[slot] = rod;
             record_slot(ctx, inventory, slot);
             if (rod.item == items::fishing_rod)

@@ -3,6 +3,7 @@
 #include "container_use.hpp"
 #include "sensor.hpp"
 #include "internal.hpp"
+#include "criteria.hpp"
 #include "item_wear.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/survival.hpp>
@@ -122,8 +123,7 @@ ContainerPlan plan_shear_hive(RuleContext& ctx, const contracts::PlayerUse& use,
         }
         if (!wear) return;
         auto& inv = ctx.player(use.player);
-        auto& stack = inv.slots[use.slot];
-        if (item_wear::one(stack)) record_slot(ctx, inv, use.slot);
+        criteria::wear_slot(ctx, inv, use.slot);
     };
 }
 

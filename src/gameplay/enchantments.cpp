@@ -90,4 +90,13 @@ float ValueOperation::apply(float input, std::int32_t level, const std::function
     return input;
 }
 
+float mob_experience(const Effects& effects, float points, const ExperienceContext& context) {
+    static const std::function<float()> none;
+    DamageContext test{.type = {}, .entity = context.victim, .level = context.level, .draw = context.draw};
+    for (const auto& effect : effects.mob_experience)
+        if (!effect.requirement || effect.requirement->matches(test))
+            points = effect.operation.apply(points, context.level, context.draw ? *context.draw : none);
+    return points;
+}
+
 } // namespace circuit::gameplay::enchantments

@@ -2,6 +2,7 @@
 #include "wild_care.hpp"
 #include "container_use.hpp"
 #include "internal.hpp"
+#include "criteria.hpp"
 #include "leash.hpp"
 #include "item_wear.hpp"
 #include <circuit/gameplay/animal_bounds.hpp>
@@ -199,7 +200,10 @@ std::optional<Plan> products(RuleContext& ctx, const PlayerUseAnimal& c, const E
             int cost{};
             for (int i = 0; i < wear; ++i)
                 if (!spares_durability(hand, ctx.data(), stream + i)) ++cost;
-            if (cost && item_wear::apply(hand, cost)) record_slot(ctx, inventory, slot);
+            if (cost) criteria::wear_slot(ctx, inventory, slot, cost);
+            if (cue == TraceKind::wolf_shear && ctx.bundle().protocol == 772)
+                ctx.credit(c.player, {.trigger = "minecraft:player_sheared_equipment", .type = "minecraft:wolf",
+                                      .at = cell, .stack = drop, .target = next.position});
             return;
         }
         const bool replace = hand.count == 1;

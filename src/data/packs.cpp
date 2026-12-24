@@ -642,9 +642,16 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
         if (!pack) return std::unexpected(pack.error());
         packs.push_back(std::move(*pack));
     }
+    // Read before a filter hides any of them.
+    std::map<std::string, std::string> mob_tables;
+    if (!options.vanilla_jar.empty())
+        for (const auto& [path, text] : packs.front().files)
+            if (const auto at = locate(path); at && !at->tag && at->kind == "loot_table" && at->id.starts_with("minecraft:entities/"))
+                mob_tables.emplace(at->id, text);
     if (auto ok = filter_files(packs); !ok) return std::unexpected(ok.error());
     DataPacks out;
     out.builtin_experiment_ = experiment;
+    out.base_mob_tables_ = std::move(mob_tables);
     if (!options.vanilla_jar.empty()) {
         out.base_version_ = bundle.id;
         out.templates_ = std::move(packs.front().templates);
@@ -861,6 +868,19 @@ const std::vector<std::string>* DataPacks::ordered_tag(std::string_view registry
     if (r == ordered_tags_.end()) return nullptr;
     const auto t = r->second.find(with_namespace(name));
     return t == r->second.end() ? nullptr : &t->second;
+}
+
+std::vector<std::string> DataPacks::replaced_mob_tables() const {
+    std::vector<std::string> names;
+    const auto* tables = resources("loot_table");
+    for (const auto& [id, text] : base_mob_tables_) {
+        const auto now = tables ? tables->find(id) : decltype(tables->find(id)){};
+        if (!tables || now == tables->end() || now->second != text) names.push_back(id);
+    }
+    if (tables && !base_mob_tables_.empty())
+        for (auto it = tables->lower_bound("minecraft:entities/"); it != tables->end() && it->first.starts_with("minecraft:entities/"); ++it)
+            if (!base_mob_tables_.contains(it->first)) names.push_back(it->first);
+    return names;
 }
 
 const std::string* DataPacks::biome_parameters(const contracts::VersionBundle& bundle, std::string_view preset) const {
