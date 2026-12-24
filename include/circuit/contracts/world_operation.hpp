@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/bound_actor.hpp>
+#include <circuit/contracts/ids.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -31,6 +32,8 @@ enum class WorldOperationId : std::uint8_t {
     move_actors = 11,
     fill_blocks = 12,
     run_command = 13,
+    summon_data = 14,
+    set_actor_item = 15,
 };
 
 // The limits apply when the command is admitted. The log and the checkpoint
@@ -40,6 +43,7 @@ inline constexpr std::size_t max_operation_name = 256;
 inline constexpr std::size_t max_operation_tag = 65535;
 inline constexpr std::size_t max_scheduled_functions = 4096;
 inline constexpr std::size_t max_operation_command = 65535;
+inline constexpr std::size_t max_summon_data = 65535;
 inline constexpr std::size_t max_running_commands = 256; // in one tick
 inline constexpr std::size_t max_biome_filters = 256;
 inline constexpr std::size_t max_state_filter_bytes = 4096;
@@ -150,13 +154,14 @@ struct ClearSchedule {
 // All of them go to one place. Each has its own angles, because it may face
 // a point. Without angles an entity keeps the way it looks.
 struct MoveActors {
-    std::optional<Vec3> to{}; // within the level of the targets
+    std::optional<Vec3> to{};
     struct Look {
         float yaw{}, pitch{};
         bool operator==(const Look&) const = default;
     };
     std::vector<BoundActor> targets;
     std::vector<Look> looks{}; // empty, or one per target
+    std::optional<DimensionId> level{}; // of `to`, when the targets leave theirs
     bool operator==(const MoveActors&) const = default;
 };
 
@@ -183,14 +188,33 @@ struct RunCommand {
     bool operator==(const RunCommand&) const = default;
 };
 
+// `summon` with data, or of a kind without a rule for its plain form. `data`
+// is the tag as it was typed, as a nameless network tag. Bodies are built
+// from it when the operation runs.
+struct SummonData {
+    std::string kind; // with a namespace
+    Vec3 at;
+    std::string data;
+    bool operator==(const SummonData&) const = default;
+};
+
+// `item replace` on entities that are not players. The slot has the number
+// that the command's reply shows.
+struct SetActorItem {
+    std::vector<BoundActor> targets;
+    std::uint16_t slot{};
+    ItemStack stack{};
+    bool operator==(const SetActorItem&) const = default;
+};
+
 // The alternatives follow the ids, which start at one.
 using WorldOperation = std::variant<EditTags, RideAction, DamageAction, EnchantAction, CloneAction, FillBiome,
-                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand>;
+                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand, SummonData, SetActorItem>;
 
 [[nodiscard]] constexpr WorldOperationId operation_id(const WorldOperation& op) noexcept {
     return static_cast<WorldOperationId>(op.index() + 1);
 }
-static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::run_command));
+static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::set_actor_item));
 
 [[nodiscard]] bool valid_operation(const WorldOperation&) noexcept;
 // Actors named by the operation, at least one. They share the tick's budget.
