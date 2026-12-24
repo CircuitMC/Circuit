@@ -245,4 +245,30 @@ CIRCUIT_TEST("decorated pots shatter for snowballs and eggs but keep experience 
         } else require(m.at().slots[0] == ItemStack{items::apple, 2}, "the slot stays intact");
     }
 }
+
+// Both official servers, one shot from above for each pair.
+CIRCUIT_TEST("projectiles break pots, chorus flowers and dripstone only while their rule allows it") {
+    struct Pair { const char* block; const char* shot; bool breaks; };
+    for (auto version : versions) for (const bool allowed : {true, false})
+        for (const auto& pair : {Pair{"decorated_pot", "arrow", true}, Pair{"decorated_pot", "trident", true},
+                                 Pair{"decorated_pot", "snowball", true}, Pair{"decorated_pot", "small_fireball", true},
+                                 Pair{"decorated_pot", "wind_charge", true}, Pair{"chorus_flower", "arrow", true},
+                                 Pair{"chorus_flower", "snowball", true}, Pair{"chorus_flower", "trident", true},
+                                 Pair{"chorus_flower", "wind_charge", true}, Pair{"pointed_dripstone", "trident", true},
+                                 Pair{"pointed_dripstone", "arrow", false}, Pair{"glass", "arrow", false}}) {
+            Pots m(version);
+            const auto type = registry::find_block(m.bundle.schema.content_release, pair.block).value();
+            const auto target = BlockState::registered(registry::block(type).default_state);
+            const std::string_view name = pair.block;
+            const auto floor = registry::find_block(m.bundle.schema.content_release, name == "chorus_flower" ? "end_stone" : "stone").value();
+            m.step({SetGameRule{"projectilesCanBreakBlocks", allowed},
+                    place(pot.relative(Direction::down), BlockState::registered(registry::block(floor).default_state)),
+                    place(pot, target)});
+            m.step({SummonEntity{std::string("minecraft:") + pair.shot, {8.5, 66.5, 8.5}, {0, -1, 0}}});
+            for (int i = 0; i < 12; ++i) m.step();
+            const auto left = m.strict->block(m.level, pot).value();
+            const auto now = registry::block_of(left.registry_state());
+            require((now && *now == type) != (allowed && pair.breaks), std::string(pair.shot) + " on " + pair.block);
+        }
+}
 } // namespace

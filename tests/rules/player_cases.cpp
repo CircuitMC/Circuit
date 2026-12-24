@@ -35,6 +35,27 @@ CIRCUIT_TEST("warden sonic booms ignore armor and enchantment protection and kee
     require(!living::hurt(victim, Harm::sonic_boom, 10).applied, "ordinary hurt guard");
 }
 
+CIRCUIT_TEST("a helmet takes a quarter of what falls on it and wears by the whole") {
+    // Eight points on both official servers: health lost, helmet and boots worn.
+    struct Trial { Harm harm; bool all; double lost; int helmet, armor; };
+    living::Equipment helmet{}, suit{};
+    helmet[static_cast<std::size_t>(equipment::Slot::head)] = {items::iron_helmet, 1};
+    suit[static_cast<std::size_t>(equipment::Slot::head)] = {items::diamond_helmet, 1};
+    suit[static_cast<std::size_t>(equipment::Slot::chest)] = {items::diamond_chestplate, 1};
+    suit[static_cast<std::size_t>(equipment::Slot::legs)] = {items::diamond_leggings, 1};
+    suit[static_cast<std::size_t>(equipment::Slot::feet)] = {items::diamond_boots, 1};
+    for (const auto& t : {Trial{Harm::falling_anvil, false, 5.904, 2, 1}, Trial{Harm::falling_block, true, 1.56, 2, 1},
+                          Trial{Harm::falling_stalactite, true, 1.56, 2, 1}, Trial{Harm::cactus, false, 7.872, 0, 2},
+                          Trial{Harm::cactus, true, 2.24, 0, 2}}) {
+        LivingState body;
+        const auto hit = living::hurt(body, t.harm, 8, t.all ? suit : helmet);
+        require(std::abs(20 - body.health - t.lost) < 1e-4 && hit.helmet_wear == t.helmet && hit.armor_wear == t.armor,
+                "lost " + std::to_string(20 - body.health));
+    }
+    LivingState bare;
+    require(living::hurt(bare, Harm::falling_anvil, 8).helmet_wear == 0 && bare.health == 12, "without one");
+}
+
 CIRCUIT_TEST("wind charge damage does not depend on fire damage") {
     static_assert(static_cast<unsigned>(Harm::spit) == 33);
     require(player::damage_type(Harm::spit) == "minecraft:spit" && living::damage_rule(Harm::spit).empty(),

@@ -131,9 +131,24 @@ std::vector<ItemStack> drops(RuleContext& ctx, BlockPos pos, BlockState state) {
     return {std::move(pot)};
 }
 
-bool shatter(RuleContext& ctx, BlockPos pos) {
+bool fragile(RuleContext& ctx, BlockState block) {
+    return ctx.bundle().rules->id == contracts::portal_rules && is_decorated_pot(block) &&
+           ctx.game_rule("projectilesCanBreakBlocks");
+}
+
+bool shatter(RuleContext& ctx, BlockPos pos, bool trident) {
     const auto block = ctx.block(pos);
-    if (ctx.bundle().rules->id != contracts::portal_rules || !is_decorated_pot(block)) return false;
+    if (ctx.bundle().rules->id != contracts::portal_rules || !ctx.game_rule("projectilesCanBreakBlocks")) return false;
+    if (const auto id = registry::block_of(block.registry_state()); id && !is_decorated_pot(block)) {
+        const auto name = registry::game_name(*id);
+        if (name != "chorus_flower" && !(trident && name == "pointed_dripstone")) return false;
+        if (!ctx.final_ids() || !ctx.can_spawn_linked(1)) return false;
+        ctx.record(TraceKind::level_event, pos, 2001, block.raw());
+        drop_items(ctx, pos, block, {}, true);
+        set_block(ctx, pos, waterlogged(block) ? blocks::water_source() : blocks::air());
+        return true;
+    }
+    if (!is_decorated_pot(block)) return false;
     const auto* be = ctx.peek_block_entity(pos);
     if (be && !be->pot_sherds) return false;
     const auto count = be && be->loot ? bonus_contents(ctx.data(), be->loot, 1).front().count :
