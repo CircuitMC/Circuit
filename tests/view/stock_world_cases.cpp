@@ -106,18 +106,24 @@ void same_layers(const gameplay::Terrain& field, ChunkPos at, int bottom, const 
 // /place jigsaw minecraft:ancient_city/city_center minecraft:city_anchor 7 8 200 8
 // in the official 1.21.8 world of this seed, twice with the same layout. Only
 // the sculk differs between the two, and with it the blocks that it replaces.
-void placed_city(const VersionBundle& bundle, const data::DataPacks& packs, const gameplay::Terrain::Handle& world) {
+gameplay::GenerationWindow open_air() {
+    return {[](ChunkPos) { return true; }, [](BlockPos) { return gameplay::blocks::air(); },
+            [](BlockPos) { return std::string_view("minecraft:plains"); }, 0};
+}
+gameplay::GeneratedPlacement city(const VersionBundle& bundle, const data::DataPacks& packs, const gameplay::Terrain::Handle& world) {
     const auto service = server::world_generator(bundle, packs, world, 20261223);
-    const gameplay::GenerationWindow open{[](ChunkPos) { return true; }, [](BlockPos) { return gameplay::blocks::air(); },
-                                          [](BlockPos) { return std::string_view("minecraft:plains"); }, 0};
     gameplay::LevelRandom random(1);
     const auto placed = service->jigsaw(DimensionId::overworld,
-        {"minecraft:ancient_city/city_center", "minecraft:city_anchor", 7, {8, 200, 8}}, open, random);
+        {"minecraft:ancient_city/city_center", "minecraft:city_anchor", 7, {8, 200, 8}}, open_air(), random);
     require(placed.has_value(), placed ? "" : placed.error().message);
+    return *placed;
+}
+void placed_city(const VersionBundle& bundle, const data::DataPacks& packs, const gameplay::Terrain::Handle& world) {
+    const auto placed = city(bundle, packs, world);
     BlockPos low{INT32_MAX, INT32_MAX, INT32_MAX}, high{INT32_MIN, INT32_MIN, INT32_MIN};
     std::map<std::string_view, int> count;
     int seam = 0;
-    for (const auto& [p, state, object] : placed->blocks) {
+    for (const auto& [p, state, object] : placed.blocks) {
         const auto name = registry::game_name(*registry::block_of(gameplay::physics::registry_state_of(state).value()));
         if (name == "air" || name == "cave_air") continue;
         ++count[name];
@@ -150,9 +156,10 @@ void charted(const gameplay::StructureProgram& structures) {
 }
 
 // Fossils in columns that the bounds of a neighbour's ruined portal reach.
-void shared_columns(const gameplay::Terrain& nether) {
+void shared_columns(const gameplay::Terrain& nether, int expected) {
     const auto palette = nether.palette();
-    for (const auto& [pos, expected] : {std::pair{ChunkPos{-308, 442}, 21}}) {
+    {
+        const ChunkPos pos{-308, 442};
         const auto cells = nether.column(pos);
         const auto bones = std::ranges::count_if(cells, [&](auto cell) {
             const auto state = gameplay::physics::registry_state_of(palette[cell]);
@@ -162,6 +169,31 @@ void shared_columns(const gameplay::Terrain& nether) {
     }
 }
 
+// A command starts a village in any biome. Generation has asked for the same
+// site before and does so again, and the two must not see each other's answer.
+void placed_village(const VersionBundle& bundle, const data::DataPacks& packs, const gameplay::Terrain::Handle& world) {
+    const std::string village = "minecraft:village_plains";
+    const auto& structures = *world->structures();
+    const auto sets = structures.layout().sets();
+    const auto set = std::ranges::find(sets, "minecraft:villages", &gameplay::StructureSet::name);
+    require(set != sets.end(), "the villages");
+    const auto any = [](std::string_view) { return true; };
+    const auto service = server::world_generator(bundle, packs, world, 20261223);
+    gameplay::LevelRandom random(1);
+    for (int region = 1; region < 100; ++region) {
+        const auto site = set->candidate(structures.layout().seed(), {region * set->spacing, 0});
+        const auto index = static_cast<std::size_t>(set - sets.begin());
+        if (!site || structures.predict_member(*site, index, any).value()) continue;
+        const auto placed = service->structure(DimensionId::overworld, village, {site->x * 16 + 8, 64, site->z * 16 + 8},
+                                               open_air(), random);
+        require(placed.has_value(), placed ? "" : "a command after generation refused the site: " + placed.error().message);
+        require(!structures.predict_member(*site, index, any).value() &&
+                !structures.initial(*site).value().structures().start(village), "the placed village stays out of generation");
+        return;
+    }
+    require(false, "a site without a village");
+}
+
 // The presets of the official jar with every feature and structure of their
 // data packs, none left out. The seed is one of the recorded official worlds.
 struct Stock {
@@ -169,7 +201,8 @@ struct Stock {
     data::DataPacks packs;
     gameplay::Terrain::Handle world;
 };
-std::optional<Stock> load_stock(std::string_view preset, bool older) {
+std::optional<Stock> load_stock(std::string_view preset, bool older,
+                                server::GeneratorRevision revision = server::GeneratorRevision::latest) {
     const auto& bundle = **BundleRegistry::select_for_replay(older ? "java-1.21.4" : "java-1.21.8", portal_rules);
     const auto* jar = official_jar(older ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
     const char* reports = official_reports(older ? "CIRCUIT_BIOME_REPORTS_1_21_4" : "CIRCUIT_BIOME_REPORTS_1_21_8");
@@ -177,7 +210,7 @@ std::optional<Stock> load_stock(std::string_view preset, bool older) {
     auto data = server::load_server_data(bundle, {jar, {}, reports});
     require(data.has_value(), data ? "" : data.error());
     const auto world = server::read_spatial_preset(bundle, *data->packs, std::string(preset), 20261223, true,
-                                                   gameplay::ClimateTies::column, true, server::GeneratorRevision::latest);
+                                                   gameplay::ClimateTies::column, true, revision);
     require(world.has_value(), world ? "" : std::string(preset) + " of " + std::string(bundle.id) + ": " + world.error());
     return Stock{bundle, std::move(*data->packs), *world};
 }
@@ -295,7 +328,8 @@ CIRCUIT_TEST("the default preset of 1.21.8 places a city, keeps shared columns a
     const auto loaded = load_stock("minecraft:normal", false);
     if (!loaded) return;
     charted(*loaded->world->structures());
-    shared_columns(*loaded->world->select(DimensionId::the_nether));
+    shared_columns(*loaded->world->select(DimensionId::the_nether), 21);
+    placed_village(loaded->bundle, loaded->packs, loaded->world);
     placed_city(loaded->bundle, loaded->packs, loaded->world);
 }
 CIRCUIT_TEST("the default preset of 1.21.4 loads with its features and structures") {

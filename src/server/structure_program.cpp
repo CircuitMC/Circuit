@@ -323,8 +323,11 @@ class TemplateProgram final : public StructureProgram, public StructurePlacer {
     std::shared_ptr<const Only> only_;
     const gameplay::Terrain* terrain() const noexcept { return sites_ ? sites_->terrain() : nullptr; }
 
-    // The start that a member of a set has at its site, if any.
-    std::optional<jigsaw::Assembly> begin(const gameplay::StructureSet::Member& member, jigsaw::Root root, ChunkPos pos) const {
+    // The start that a member of a set has at its site, if any. The caches know
+    // a start by structure and column alone, so a start under other rules, as a
+    // command asks for in any biome, must neither read nor fill them.
+    std::optional<jigsaw::Assembly> begin(const gameplay::StructureSet::Member& member, jigsaw::Root root, ChunkPos pos,
+                                          bool natural = true) const {
         // Every start has the same allowance. A shared one would let the
         // starts around a column decide whether a further one exists, and the
         // answer would differ from one column to the next.
@@ -345,7 +348,10 @@ class TemplateProgram final : public StructureProgram, public StructurePlacer {
         if (root.treasure)
             return settled([&] { return jigsaw::treasure_marker(pos, member, root, *sites_, floor_); })();
         auto random = StructureLayout::start_random(layout().seed(), pos);
-        if (root.masonry() || root.mine) return forts_->select(name,pos,remaining,settled([&] {
+        const auto keep = [&](const auto& cache, const auto& key, const auto& make) {
+            return natural ? cache->select(key, pos, remaining, make) : make();
+        };
+        if (root.masonry() || root.mine) return keep(forts_,name,settled([&] {
             if (root.mansion)
                 return jigsaw::mansion_layout(root,pos,random,member,*sites_,remaining);
             if (root.city)
@@ -379,8 +385,8 @@ class TemplateProgram final : public StructureProgram, public StructurePlacer {
                 heights = [&](int x, int z) { return sites_->surface(x, z); };
             return jigsaw::assemble(version_, catalog_, root, pos, random, remaining, site, layout().seed(), heights);
         });
-        return root.trial ? trials_->select(root.trial.get(), pos, remaining, assemble) :
-            root.settlement ? districts_->select(name, pos, remaining, assemble) : assemble();
+        return root.trial ? keep(trials_, root.trial.get(), assemble) :
+            root.settlement ? keep(districts_, name, assemble) : assemble();
     }
 
     // Filter entire sets. Filtering individual members would let a
@@ -716,7 +722,7 @@ public:
         const auto palette = sites_->palette();
         std::vector<std::string> biomes(palette.begin(), palette.end());
         std::ranges::sort(biomes);
-        auto layout = begin({std::string(id), 1, std::move(biomes)}, script->second, pos);
+        auto layout = begin({std::string(id), 1, std::move(biomes)}, script->second, pos, false);
         if (!layout) return std::unexpected(gameplay::GenerationError{refused, "the structure has no start here"});
         return paint(std::string(id), pos, std::move(*layout), live, packs);
     }
