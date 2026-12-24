@@ -569,6 +569,8 @@ CIRCUIT_TEST("with universalAnger a creature whose enemy dies turns on another p
             auto state = scene.with_player();
             auto& actor = put(state, kind, {feet.x - 5., feet.y, feet.z + 3.});
             anger(actor, visitor);
+            // In its first turn a creature takes no new enemy, but it forgives.
+            actor.tick_count = 20;
             const auto id = actor.id;
             scene.open(state);
             state = scene.step({order(DamageAction{{{}, visitor.hi, visitor.lo, level}, 1000.f, "minecraft:generic_kill"})});
