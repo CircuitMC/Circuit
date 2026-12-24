@@ -225,4 +225,27 @@ CIRCUIT_TEST("a burning arrow wounds and lights a horse") {
         require(find(state, id)->mob().health < whole && find(state, id)->mob().activity.arrow_fire > 80, "wounded and alight");
     }
 }
+
+CIRCUIT_TEST("slimes and magma cubes split wherever they finish dying") {
+    for (auto game : games) for (auto kind : {EntityKind::slime, EntityKind::magma_cube})
+        for (const double height : {319., 320., 400., -80.}) {
+            Field f(game);
+            auto state = f.step();
+            auto& parent = creature(state, kind, {56.5, height, 8.5});
+            parent.mob().no_ai = parent.mob().no_gravity = true;
+            parent.mob().slime.size = 2;
+            parent.mob().health = 0.f;
+            parent.mob().death_time = 19;
+            const auto id = parent.id;
+            f.open(state);
+            state = f.saved_step();
+            const auto& all = state.level(level).entities;
+            require(!find(state, id) && all.size() >= 2 && all.size() <= 4, "two to four children replace the parent");
+            for (const auto& child : all)
+                require(child.kind == kind && child.mob().slime.size == 1 && child.position.y == height + .5 &&
+                        std::abs(child.position.x - 56.5) < .6 && std::abs(child.position.z - 8.5) < .6,
+                        "half a block above the parent, as on the official servers");
+            for (int i = 0; i < 3; ++i) f.saved_step();
+        }
+}
 } // namespace
