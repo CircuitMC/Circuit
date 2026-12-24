@@ -249,6 +249,11 @@ CIRCUIT_TEST("entity queries over any box keep id order and the bounds of a full
             SpawnItem item{{pick(-32, 95) + .5, double(pick(0, 80)), pick(-32, 47) + .5}, {}, {static_cast<std::uint16_t>(1 + i), 1}, 32767, -32768};
             bodies.push_back(item);
         }
+        for (int i = 0; i < 12; ++i) {
+            SpawnResident body;
+            body.position = {pick(-32, 95) + .5, double(pick(0, 80)), pick(-32, 47) + .5};
+            bodies.push_back(body);
+        }
         Admissions admit;
         world.advance(admit({bodies.begin(), bodies.begin() + 3}), ChangeFeed{});
         world.advance(admit({bodies.begin() + 3, bodies.end()}), ChangeFeed{});
@@ -257,18 +262,23 @@ CIRCUIT_TEST("entity queries over any box keep id order and the bounds of a full
         require(state.level(surface).entities.size() > 20, "enough entities");
         RuleContext& ctx = world;
         require(ctx.dimension() == surface, "queries look into the player's level");
-        std::size_t hits = 0;
+        std::size_t hits = 0, residents = 0;
         const auto check = [&](BlockPos low, BlockPos high) {
-            std::vector<EntityId> expected;
+            std::vector<EntityId> expected, villagers;
             for (const auto& e : state.level(surface).entities) {
                 const auto p = block_of(e.position);
                 const auto& chunks = state.level(surface).chunks;
                 const auto c = std::ranges::find(chunks, chunk_of(p), &LevelDump::Chunk::pos);
                 if (e.returns || c == chunks.end() || c->level == ChunkLevel::unloaded) continue;
                 if (p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y && p.z >= low.z && p.z <= high.z)
-                    expected.push_back(e.id);
+                    (e.kind == EntityKind::villager ? villagers : expected).push_back(e.id);
             }
             hits += expected.size();
+            residents += villagers.size();
+            require(ctx.villagers_in_cells(low, high) == villagers, "the villagers among them");
+            require(ctx.RuleContext::villagers_in_cells(low, high) == villagers, "also without an index");
+            expected.insert(expected.end(), villagers.begin(), villagers.end());
+            std::ranges::sort(expected);
             require(ctx.entities_in_cells(low, high) == expected, "the same entities in id order");
         };
         for (int i = 0; i < 400; ++i) {
@@ -278,7 +288,7 @@ CIRCUIT_TEST("entity queries over any box keep id order and the bounds of a full
         }
         constexpr auto far = 30'000'000;
         check({-far, -far, -far}, {far, far, far});
-        require(hits > 100, "the boxes meet entities");
+        require(hits > 100 && residents > 20, "the boxes meet entities");
     }
 }
 } // namespace
