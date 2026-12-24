@@ -27,7 +27,10 @@ bool voice(EntityKind kind) {
 }
 
 void mimic(RuleContext& ctx, const Entity& parrot, Vec3 origin, LevelRandom& random, bool shoulder) {
-    if (parrot.mob().silent || random.next_int(shoulder ? 200 : 400)) return;
+    // Recorded: a parrot of its own asks the level at every tick, also when it is silent or has no mind.
+    const bool asks = !shoulder && ctx.bundle().rules->id == contracts::portal_rules;
+    if (asks ? ctx.random_int(400) != 0 || parrot.mob().silent
+             : parrot.mob().silent || random.next_int(shoulder ? 200 : 400)) return;
     const auto box = physics::box_at(origin, .5, .9).inflate(20.,20.,20.);
     unsigned choices = 0;
     EntityKind selected{};
