@@ -14,10 +14,10 @@
 namespace circuit::test::exchange {
 namespace {
 // The second version runs even when the first one differs.
-void both(const std::string& name, bool ranked = false) {
+void both(const std::string& name, bool ranked = false, const std::string& pack = "pack") {
     std::string failures;
     for (const bool modern : {false, true}) {
-        const auto data = content(modern);
+        const auto data = content(modern, pack);
         if (!data) continue;
         const std::string version = modern ? "1.21.8" : "1.21.4";
         try {
@@ -81,7 +81,7 @@ CIRCUIT_TEST("a condition that nobody passes ends the command in silence") { bot
 CIRCUIT_TEST("the last of two equal score filters counts") { both("dups"); }
 CIRCUIT_TEST("execute on relations and positioned over follow the official servers") { both("rel"); }
 CIRCUIT_TEST("execute summon continues as the new entity like the official servers") { both("xsum"); }
-CIRCUIT_TEST("a line of a function sees what earlier lines changed") { both("dep"); }
+CIRCUIT_TEST("a line of a function sees what earlier lines changed") { both("dep", false, "lines"); }
 CIRCUIT_TEST("strict placement keeps, replaces and copies contents like the official server") {
     if (const auto data = content(true)) {
         Server server("java-1.21.8", data);
@@ -240,6 +240,24 @@ CIRCUIT_TEST("texts too long for a packet never end the tick") {
     });
 }
 
+CIRCUIT_TEST("execute summon gives up in a frozen world and lets the player go on") {
+    on_both([](Server& server, bool) {
+        server.network.receive(server.id, server.play("chat_command").string("execute summon pig run tag @s add late", 32767).take());
+        const auto turn = [&] {
+            server.sessions.process(server.network, server.out, *server.engine);
+            server.out.flush();
+            for (auto& [_, client] : server.clients) server.receive(client);
+        };
+        turn();
+        server.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::none, server.out);
+        for (int i = 0; i < 25; ++i) turn();
+        require(joined(server.messages()).contains("commands.summon.failed"), "a visible failure");
+        server.sessions.ticking({20, false, 0}, view::Sessions::TickNotice::none, server.out);
+        server.tick(2);
+        require(!server.command("time query daytime").empty(), "the next command is answered");
+    });
+}
+
 CIRCUIT_TEST("a command block keeps no output that a checkpoint refuses") {
     // A function tag whose reply names more than 262,144 bytes of functions.
     struct Pack {
@@ -281,7 +299,8 @@ CIRCUIT_TEST("strict placement creates the block entity of every block that has 
     Server server("java-1.21.8", data);
     const auto boxes = [&](int z) {
         std::map<int, BlockEntity> out;
-        for (auto [pos, box] : server.engine->dump().overworld().block_entities)
+        const auto state = server.engine->dump();
+        for (auto [pos, box] : state.overworld().block_entities)
             if (pos.z == z) {
                 box.order = {};
                 out.emplace(pos.x, std::move(box));

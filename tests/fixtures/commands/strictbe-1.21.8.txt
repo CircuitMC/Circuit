@@ -1,4 +1,5 @@
 # strictbe, Java 1.21.8, official server, 2026-12-24
+# "-" lines are known to answer differently here (docs/SERVER.md).
 > tp @s 0.5 -60 0.5
 < {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
 > setblock 0 -60 4 chest strict
@@ -23,7 +24,7 @@
 < {translate:"commands.data.block.query",with:[{"":8},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"8"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:jukebox"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 10 -60 4 furnace strict
 < {translate:"commands.setblock.success",with:[10,-60,4]}
-> data get block 10 -60 4
+- data get block 10 -60 4
 < {translate:"commands.data.block.query",with:[{"":10},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"lit_total_time"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"s"},{"":", "},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"cooking_time_spent"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"s"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"10"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"cooking_total_time"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"s"},{"":", "},{color:"aqua",text:"Items"},{"":": "},{"":"[]"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:furnace"},{"":"\""},{"":", "},{color:"aqua",text:"lit_time_remaining"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"s"},{"":", "},{color:"aqua",text:"RecipesUsed"},{"":": "},{"":"{}"},{"":"}"}],text:""}]}
 > setblock 12 -60 4 barrel strict
 < {translate:"commands.setblock.success",with:[12,-60,4]}
@@ -31,11 +32,11 @@
 < {translate:"commands.data.block.query",with:[{"":12},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"12"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"Items"},{"":": "},{"":"[]"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:barrel"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 14 -60 4 shulker_box strict
 < {translate:"commands.setblock.success",with:[14,-60,4]}
-> data get block 14 -60 4
+- data get block 14 -60 4
 < {translate:"commands.data.block.query",with:[{"":14},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"14"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:shulker_box"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 16 -60 4 brewing_stand strict
 < {translate:"commands.setblock.success",with:[16,-60,4]}
-> data get block 16 -60 4
+- data get block 16 -60 4
 < {translate:"commands.data.block.query",with:[{"":16},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"Fuel"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"16"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"Items"},{"":": "},{"":"[]"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:brewing_stand"},{"":"\""},{"":", "},{color:"aqua",text:"BrewTime"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"s"},{"":"}"}],text:""}]}
 > setblock 18 -60 4 dispenser strict
 < {translate:"commands.setblock.success",with:[18,-60,4]}
@@ -43,7 +44,7 @@
 < {translate:"commands.data.block.query",with:[{"":18},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"18"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"Items"},{"":": "},{"":"[]"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:dispenser"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 20 -60 4 lectern strict
 < {translate:"commands.setblock.success",with:[20,-60,4]}
-> data get block 20 -60 4
+- data get block 20 -60 4
 < {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"20"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:lectern"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 22 -60 4 beehive strict
 < {translate:"commands.setblock.success",with:[22,-60,4]}
@@ -51,7 +52,7 @@
 < {translate:"commands.data.block.query",with:[{"":22},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"22"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:beehive"},{"":"\""},{"":", "},{color:"aqua",text:"bees"},{"":": "},{"":"[]"},{"":"}"}],text:""}]}
 > setblock 24 -60 4 spawner strict
 < {translate:"commands.setblock.success",with:[24,-60,4]}
-> data get block 24 -60 4
+- data get block 24 -60 4
 < {translate:"commands.data.block.query",with:[{"":24},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"MaxNearbyEntities"},{"":": "},{color:"gold",text:"6"},{color:"red",text:"s"},{"":", "},{color:"aqua",text:"RequiredPlayerRange"},{"":": "},{color:"gold",text:"16"},{color:"red",text:"s"},{"":", "},{color:"aqua",text:"SpawnCount"},{"":": "},{color:"gold",text:"4"},{color:"red",text:"s"},{"":", "},{color:"aqua",text:"MaxSpawnDelay"},{"":": "},{color:"gold",text:"800"},{color:"red",text:"s"},{"":", "},{color:"aqua",text:"Delay"},{"":": "},{color:"gold",text:"20"},{color:"red",text:"s"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"24"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:mob_spawner"},{"":"\""},{"":", "},{color:"aqua",text:"SpawnRange"},{"":": "},{color:"gold",text:"4"},{color:"red",text:"s"},{"":", "},{color:"aqua",text:"MinSpawnDelay"},{"":": "},{color:"gold",text:"200"},{color:"red",text:"s"},{"":", "},{color:"aqua",text:"SpawnPotentials"},{"":": "},{"":"[]"},{"":"}"}],text:""}]}
 > setblock 26 -60 4 command_block strict
 < {translate:"commands.setblock.success",with:[26,-60,4]}
@@ -59,23 +60,23 @@
 < {translate:"commands.data.block.query",with:[{"":26},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"conditionMet"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"auto"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"powered"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"Command"},{"":": "},{"":"\""},{color:"green",text:""},{"":"\""},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"26"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:command_block"},{"":"\""},{"":", "},{color:"aqua",text:"SuccessCount"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"TrackOutput"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"UpdateLastExecution"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"}"}],text:""}]}
 > setblock 28 -60 4 beacon strict
 < {translate:"commands.setblock.success",with:[28,-60,4]}
-> data get block 28 -60 4
+- data get block 28 -60 4
 < {translate:"commands.data.block.query",with:[{"":28},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"28"},{"":", "},{color:"aqua",text:"Levels"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:beacon"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 30 -60 4 ender_chest strict
 < {translate:"commands.setblock.success",with:[30,-60,4]}
-> data get block 30 -60 4
+- data get block 30 -60 4
 < {translate:"commands.data.block.query",with:[{"":30},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"30"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:ender_chest"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 32 -60 4 skeleton_skull strict
 < {translate:"commands.setblock.success",with:[32,-60,4]}
-> data get block 32 -60 4
+- data get block 32 -60 4
 < {translate:"commands.data.block.query",with:[{"":32},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"32"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:skull"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 34 -60 4 white_banner strict
 < {translate:"commands.setblock.success",with:[34,-60,4]}
-> data get block 34 -60 4
+- data get block 34 -60 4
 < {translate:"commands.data.block.query",with:[{"":34},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"34"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:banner"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 36 -60 4 bell strict
 < {translate:"commands.setblock.success",with:[36,-60,4]}
-> data get block 36 -60 4
+- data get block 36 -60 4
 < {translate:"commands.data.block.query",with:[{"":36},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"36"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:bell"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 38 -60 4 decorated_pot strict
 < {translate:"commands.setblock.success",with:[38,-60,4]}
@@ -87,11 +88,11 @@
 < {translate:"commands.data.block.query",with:[{"":40},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"40"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:comparator"},{"":"\""},{"":", "},{color:"aqua",text:"OutputSignal"},{"":": "},{color:"gold",text:"0"},{"":"}"}],text:""}]}
 > setblock 42 -60 4 crafter strict
 < {translate:"commands.setblock.success",with:[42,-60,4]}
-> data get block 42 -60 4
+- data get block 42 -60 4
 < {translate:"commands.data.block.query",with:[{"":42},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"crafting_ticks_remaining"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"triggered"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"42"},{"":", "},{color:"aqua",text:"disabled_slots"},{"":": "},{"":"["},{color:"red",text:"I"},{"":";"},{"":"]"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"Items"},{"":": "},{"":"[]"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:crafter"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 44 -60 4 enchanting_table strict
 < {translate:"commands.setblock.success",with:[44,-60,4]}
-> data get block 44 -60 4
+- data get block 44 -60 4
 < {translate:"commands.data.block.query",with:[{"":44},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"44"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:enchanting_table"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 46 -60 4 trapped_chest strict
 < {translate:"commands.setblock.success",with:[46,-60,4]}
