@@ -184,6 +184,38 @@ CIRCUIT_TEST("a cart that falls onto the lower end of a slope keeps a speed that
     }
 }
 
+CIRCUIT_TEST("a lever, a button and a wall torch fall off the side of honey from v15 on") {
+    for (auto game : games) for (bool newest : {false, true}) {
+        Yard yard(game, surface, newest ? portal_rules : player_rules);
+        const BlockPos block{3, 70, 3};
+        const auto north = block.relative(Direction::north), south = block.relative(Direction::south), east = block.relative(Direction::east);
+        yard.step({place(block, blocks::stone())});
+        yard.step({place(north, blocks::lever(false, Direction::north, blocks::LeverFace::wall)),
+                   place(south, blocks::button(blocks::ButtonKind::oak, false, Direction::south, blocks::LeverFace::wall)),
+                   place(east, blocks::wall_torch(Direction::east))});
+        yard.step({place(block, BlockState::of(BlockType::honey_block))});
+        const auto state = yard.step();
+        for (const auto pos : {north, south, east})
+            require(state_at(state, pos).is_air() == newest, "whether honey bears it");
+    }
+}
+
+CIRCUIT_TEST("a still animal that machines push down for ever keeps a fall that a world can hold") {
+    for (auto game : games) {
+        Yard yard(game);
+        yard.step({place({3, 67, 3}, blocks::piston(Direction::down))});
+        auto still = cow(3, {3.5, 65.5, 3.5}, false);
+        const double most = yard.bundle.shape(surface).height + 131072. + 4096.;
+        still.fall_distance = most - .25;
+        yard.put({still});
+        yard.step({place({3, 68, 3}, blocks::redstone_block())});
+        WorldDump state;
+        for (int i = 0; i < 5; ++i) state = yard.step();
+        const auto& e = yard.body(state, 3);
+        require(e.position.y < 65.5 && e.fall_distance == most, "pushed, and no longer a fall than that");
+    }
+}
+
 CIRCUIT_TEST("rule sets before v15 keep what honey bears, where an arrow at rest is and how water slows a cart") {
     for (auto game : games) {
         Yard yard(game, surface, player_rules);
@@ -209,5 +241,83 @@ CIRCUIT_TEST("rule sets before v15 keep what honey bears, where an arrow at rest
         };
         require(run(true) == run(false) * .95, "in double precision");
     }
+}
+CIRCUIT_TEST("an animal that still drifts from a snowball can lose its motion to a seat or a piston") {
+    const auto hit = [](std::uint64_t id, Vec3 at, Vec3 v) {
+        auto e = cow(id, at, false, v);
+        e.animal().snow_contact = 0;
+        return e;
+    };
+    for (auto game : games) {
+        for (std::uint64_t vehicle : {2, 4}) for (bool rail : {false, true}) {
+            Yard yard(game);
+            yard.step({place({3, 63, 3}, blocks::stone()), place({3, 63, 4}, blocks::stone())});
+            auto hull = body(rail ? EntityKind::minecart : EntityKind::boat, vehicle, {3.5, 64., 3.5}, {0., 0., rail ? .3 : 0.});
+            yard.put({hull, hit(3, {3.5, 64., 4.4}, {0., .1, 0.})});
+            WorldDump state;
+            for (int i = 0; i < 4; ++i) state = yard.step();
+            require(yard.body(state, vehicle).vehicle_ride().read().seats[0].creature == EntityId{3}, "it sits");
+        }
+        for (bool blocked : {false, true}) {
+            Yard yard(game);
+            yard.step({place({3, 62, 3}, blocks::piston(Direction::up)), place({3, 63, 3}, blocks::stone())});
+            if (blocked) yard.step({place({3, 66, 3}, blocks::stone())});
+            yard.put({hit(3, {3.5, 64., 3.5}, {0., blocked ? .1 : -.02, 0.})});
+            yard.step({place({3, 61, 3}, blocks::redstone_block())});
+            for (int i = 0; i < 6; ++i) yard.step();
+        }
+    }
+}
+
+// Two cows in a boat whose middle is in one column and one of its seats in the
+// next. Each column is unloaded alone, and comes back.
+CIRCUIT_TEST("a boat and its riders in two columns leave and come back together") {
+    constexpr auto forced = circuit::contracts::TicketType::forced;
+    constexpr ChunkPos south{20, 1}, north{20, 0};
+    for (auto game : games) for (double z : {16.2, 15.8}) for (bool away : {false, true}) for (bool live : {false, true})
+        for (std::uint64_t dies : {0, 2, 3, 4}) for (int when : {1, 30}) {
+            if (!dies && when != 1) continue;
+            Yard yard(game);
+            if (live) yard.options.chunk_lifecycle = rt::ChunkLifecycle::live;
+            const auto home = z > 16. ? south : north, other = z > 16. ? north : south;
+            const auto leaves = away ? other : home, stays = away ? home : other;
+            // Entities only move at level 31, and that loads the neighbours.
+            yard.step({AddTicket{2, leaves, 0, forced, 33}, AddTicket{3, stays, 0, forced, 33}, AddTicket{4, home, 0, forced, 31}});
+            auto hull = body(EntityKind::boat, 2, {328.5, 80., z});
+            hull.boat().fittings.no_gravity = true;
+            hull.boat().ride.edit().seats[0].creature = {3};
+            hull.boat().ride.edit().seats[1].creature = {4};
+            yard.put({hull, cow(3, {328.5, 80.1875, z}, false), cow(4, {328.5, 80.1875, z}, false)});
+            auto state = yard.step();
+            const auto column = [&](std::uint64_t id) { return chunk_of(block_of(yard.body(state, id).position)); };
+            require(column(3) == south && column(4) == north, "the boat lies over the edge");
+            yard.step({RemoveTicket{4}});
+            state = yard.step({RemoveTicket{2}});
+            require(column(2) == home && column(3) == home && column(4) == home, "all over the middle");
+            for (int i = 0; i < 3; ++i) state = yard.step();
+            yard.step({AddTicket{5, leaves, 0, forced, 33}});
+            const auto count = [&] { return state.level(surface).entities.size(); };
+            for (int i = 0; i < 40; ++i) {
+                std::vector<CommandBody> bodies;
+                if (dies && i == when) {
+                    // A body that came back has a new number.
+                    const auto& list = state.level(surface).entities;
+                    const auto it = std::ranges::find(list, circuit::entity::Uuid{7, dies}, &Entity::uuid);
+                    require(it != list.end(), "the body to remove");
+                    bodies.push_back(RemoveEntity{it->id});
+                }
+                state = yard.step(std::move(bodies));
+            }
+            // One that waits for its return can be removed too.
+            require(count() == (dies ? 2U : 3U), "how many are left");
+            state = yard.step({AddTicket{6, home, 0, forced, 31}});
+            for (int i = 0; i < 25; ++i) state = yard.step();
+            const auto& list = state.level(surface).entities;
+            const auto boat = std::ranges::find(list, EntityKind::boat, &Entity::kind);
+            if (boat != list.end()) {
+                const auto& seats = boat->boat().ride.read().seats;
+                require(static_cast<std::size_t>(seats[0].occupied() + seats[1].occupied()) + 1 == list.size(), "all aboard");
+            }
+        }
 }
 } // namespace

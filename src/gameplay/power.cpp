@@ -103,7 +103,7 @@ bool can_survive(RuleContext& ctx, BlockPos pos, BlockState s) {
     case BlockType::repeater: case BlockType::comparator: return supports_diode(ctx, ctx.block(pos.relative(Direction::down)));
     case BlockType::lever: case BlockType::button: case BlockType::redstone_wall_torch: {
         const auto d = attachment(s);
-        return face_sturdy(ctx.block(pos.relative(d)), contracts::opposite(d));
+        return face_sturdy(ctx, ctx.block(pos.relative(d)), contracts::opposite(d));
     }
     // Plates stand where floor torches do (an approximation of rigid and
     // center support).

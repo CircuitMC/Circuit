@@ -61,7 +61,8 @@ struct StrictLevel {
     std::unordered_map<EntityId, Entity*> by_id;
     std::set<EntityId> pearls; // includes suspended columns, in current ID order
     std::set<EntityId> wardens; // includes suspended columns, filtered by find() on read
-    std::set<EntityId> boats;   // likewise
+    std::map<ChunkPos, std::set<EntityId>> boats; // by column, suspended ones too
+    void drop_boat(ChunkPos pos, EntityId id);
     std::map<PlayerKey, EntityId> lines;
     std::map<EntityId, EntityId> riders;
     std::map<entity::Uuid, EntityId> shooters; // potential projectile owners, including suspended columns
@@ -349,7 +350,6 @@ private:
     std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) override;
     std::vector<EntityId> warden_listeners(BlockPos low, BlockPos high) override;
     std::vector<EntityId> boats_in_cells(BlockPos low, BlockPos high) override;
-    [[nodiscard]] std::vector<EntityId> within(const std::set<EntityId>& ids, BlockPos low, BlockPos high);
     const Entity* peek_entity(EntityId id) override { return active().find(id); }
     EntityId vehicle_of(EntityId passenger) override {
         const auto& rides = active().riders;

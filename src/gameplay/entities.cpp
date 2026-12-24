@@ -630,8 +630,12 @@ static bool move_body(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 mov
             if (self) {
                 std::vector<physics::Aabb> entities;
                 const auto near = area.inflate(1.e-7,1.e-7,1.e-7);
-                // Only vehicles meet anything but boats.
-                for (const auto id : self->is_vehicle() ? entities_intersecting(ctx, near) : boats_meeting(ctx, near))
+                // Vehicles meet each other and creatures; items, orbs, TNT and
+                // falling blocks meet boats, and other bodies nothing.
+                const bool meets = self->kind == EntityKind::item || self->kind == EntityKind::experience_orb ||
+                                   self->kind == EntityKind::primed_tnt || self->kind == EntityKind::falling_block;
+                for (const auto id : self->is_vehicle() ? entities_intersecting(ctx, near) :
+                                     meets ? boats_meeting(ctx, near) : std::vector<EntityId>{})
                     if (const auto* other = ctx.peek_entity(id); other && (vehicle_collides(*self,*other) || orb_on_boat(ctx,*self,*other) || boats::stops(ctx,*self,*other)))
                         entities.push_back(entity_box(*other));
                 result.insert(result.begin(),entities.begin(),entities.end());

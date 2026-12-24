@@ -1538,10 +1538,12 @@ struct AnimalPayload {
                (variant == contracts::AnimalVariant::temperate || kind == EntityKind::chicken ||
                 kind == EntityKind::cow || kind == EntityKind::pig);
     }
-    [[nodiscard]] bool valid_snow_contact(EntityKind kind, contracts::Vec3 velocity) const noexcept {
+    [[nodiscard]] bool valid_snow_contact(EntityKind kind) const noexcept {
         if (!snow_contact) return true;
         if (injury.hurt_time || injury.dead(kind) || *snow_contact > 10) return false;
-        return *snow_contact || (fixed_profile() && !fixed_wound() && velocity != contracts::Vec3{});
+        // A seat or a piston can end the motion of a still animal; its next
+        // turn clears the contact.
+        return *snow_contact || (fixed_profile() && !fixed_wound());
     }
     bool operator==(const AnimalPayload&) const = default;
 };

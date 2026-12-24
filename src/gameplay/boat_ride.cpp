@@ -419,6 +419,31 @@ bool seated(const Entity& hull, const Entity& rider) {
     return false;
 }
 
+void gather(RuleContext& ctx, ChunkPos leaving) {
+    const auto corner = contracts::chunk_origin(leaving);
+    constexpr int reach = 1 << 20; // beyond every height an entity can have
+    std::set<EntityId> boats;
+    for (const auto id : ctx.entities_in_cells({corner.x, -reach, corner.z}, {corner.x + 15, reach, corner.z + 15})) {
+        const auto hull = ctx.peek_entity(id)->kind == EntityKind::boat ? id : ctx.vehicle_of(id);
+        if (hull.value && ctx.peek_entity(hull)->kind == EntityKind::boat) boats.insert(hull);
+    }
+    for (const auto id : boats) {
+        const auto& boat = *ctx.peek_entity(id);
+        const auto middle = boat.position;
+        const auto home = chunk_of(block_of(middle));
+        const auto seats = boat.vehicle_ride().read().seats;
+        for (const auto& seat : seats) {
+            const auto* rider = seat.creature.value ? ctx.peek_entity(seat.creature) : nullptr;
+            if (!rider) continue;
+            const auto from = chunk_of(block_of(rider->position));
+            if (from == home) continue;
+            const Vec3 feet{middle.x, rider->position.y, middle.z};
+            ctx.record(TraceKind::entity_changed_chunk, block_of(feet), seat.creature.value, pack_chunk(from), pack_chunk(home));
+            ctx.relocate_entity(seat.creature, feet);
+        }
+    }
+}
+
 void follow(RuleContext& ctx, EntityId passenger) {
     const auto vehicle = ctx.vehicle_of(passenger);
     if (!vehicle.value) return;
@@ -839,6 +864,10 @@ bool valid_links(const WorldDump& world) {
                         it->returns != boat.returns || !can_sit(*it, rail) || !carried.insert(seat.creature).second ||
                         std::abs(it->position.x - boat.position.x) > (rail ? 0. : 1.) ||
                         std::abs(it->position.z - boat.position.z) > (rail ? 0. : 1.)) return false;
+                    // They leave and return together (gather).
+                    const auto home = chunk_of(block_of(boat.position)), seat_column = chunk_of(block_of(it->position));
+                    if (home != seat_column && (boat.returns || std::ranges::count_if(level.chunks, [&](const auto& c) {
+                            return (c.pos == home || c.pos == seat_column) && c.level != ChunkLevel::unloaded; }) != 2)) return false;
                 }
             }
         }

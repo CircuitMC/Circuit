@@ -2945,7 +2945,7 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
                 throw std::invalid_argument("unmarked fractional animal health");
             }
             if (format.snow_contact) {
-                if (!animal.valid_snow_contact(e.kind, e.velocity))
+                if (!animal.valid_snow_contact(e.kind))
                     throw std::invalid_argument("invalid animal snowball impact");
                 w.u8(animal.snow_contact ? static_cast<std::uint8_t>(*animal.snow_contact + 1) : 0);
             } else if (animal.snow_contact) {

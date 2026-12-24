@@ -350,19 +350,26 @@ CIRCUIT_TEST("a boat takes both its riders along and they have no cooldown of th
         require(hull && find(state, to, 51) && find(state, to, 52) && state.level(from).entities.empty(), "one group");
         require(hull->boat().ride.read().seats[0].creature == a.id && hull->boat().ride.read().seats[1].creature == b.id,
                 "still seated");
-        for (auto id : {51, 52}) {
-            const auto* rider = find(state, to, id);
-            // Two riders sit before and behind the middle (boat_kinds); the boat looks
-            // along z. One whose seat is over a column that is not there sits in the middle.
-            const double ahead = id == 51 ? .2f : -.6f;
-            auto feet = Vec3{hull->position.x, hull->position.y + .1875, hull->position.z + ahead};
-            if (std::ranges::none_of(state.level(to).chunks, [&](const auto& c) {
-                    return c.pos == chunk_of(block_of(feet)) && c.level != ChunkLevel::unloaded;
-                })) feet.z = hull->position.z;
-            require(rider->position == feet && !rider->gateway_wait, "on the seat without a cooldown");
-        }
+        // Two riders sit before and behind the middle (boat_kinds); the boat looks
+        // along z. A seat over another column is left empty on arrival, and
+        // for good when that column is not there: the rider sits in the middle.
+        const auto on_seat = [&](const WorldDump& now, std::uint64_t id, bool arriving) {
+            const auto* boat = find(now, to);
+            const auto* rider = find(now, to, id);
+            auto middle = boat->position, feet = middle;
+            middle.y += .1875;
+            feet = {middle.x, middle.y, middle.z + (id == 51 ? .2f : -.6f)};
+            const auto column = chunk_of(block_of(feet));
+            const bool there = std::ranges::any_of(now.level(to).chunks, [&](const auto& c) {
+                return c.pos == column && c.level != ChunkLevel::unloaded; });
+            const bool over = column != chunk_of(block_of(middle));
+            return !rider->gateway_wait && ((over && (arriving || !there) && rider->position == middle) ||
+                                            (there && rider->position == feet));
+        };
+        for (auto id : {51, 52}) require(on_seat(state, id, true), "on the seat without a cooldown");
         trial.open(state);
-        trial.advance({});
+        const auto next = trial.advance({});
+        for (auto id : {51, 52}) require(on_seat(next, id, false), "on the seat after a turn");
     }
 }
 

@@ -807,6 +807,47 @@ CIRCUIT_TEST("Anvil keeps creatures above the ceiling and below the floor of a w
     }
 }
 
+// The riders of a boat sit up to a block off its middle, here one of them in the
+// next column. A region holds them with their boat.
+CIRCUIT_TEST("Anvil keeps a boat whose riders sit in two columns") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (const double z : {16.2, 15.8}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        auto state = farm(EntityKind::cow);
+        auto& level = state.level(DimensionId::overworld);
+        level.chunks.push_back({.pos = {0, 1}});
+        state.next_entity_id = 4;
+        const auto front = level.entities.front();
+        level.entities[0].position = {4.5, 64.1875, z + .4f};
+        auto& rear = level.entities.emplace_back(front);
+        rear.assign_spawn_id({2});
+        rear.uuid = {52, 67};
+        rear.position = {4.5, 64.1875, z - .4f};
+        auto& hull = level.entities.emplace_back(EntityKind::boat);
+        hull.assign_spawn_id({3});
+        hull.uuid = {53, 67};
+        hull.last_tick = state.time;
+        hull.position = {4.5, 64., z};
+        hull.boat().ride.edit().seats[0].creature = {1};
+        hull.boat().ride.edit().seats[1].creature = {2};
+        const storage::Checkpoint c{version, std::string(portal_rules), 0, state, {}};
+        require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c, "a state the server itself saves");
+        fixture::Directory dir;
+        const auto path = dir.root / "world";
+        const auto written = anvil::export_world(state, bundle, path, output);
+        require(written && written->entities == 3, written ? "three bodies" : written.error());
+        const auto read = anvil::import_world(path, bundle, {.entity_namespace = realm});
+        require(read.has_value(), read ? "" : read.error());
+        const auto& back = read->state.overworld().entities;
+        const auto boat = std::ranges::find(back, EntityKind::boat, &Entity::kind);
+        require(read->report.unsupported.empty() && back.size() == 3 && boat != back.end(), "all are back");
+        for (std::size_t i = 0; i < 2; ++i) {
+            const auto rider = std::ranges::find(back, boat->boat().ride.read().seats[i].creature, &Entity::id);
+            require(rider != back.end() && rider->uuid == circuit::entity::Uuid{51 + i, 67}, "on the seat it had");
+            require(rider->position.x == boat->position.x && rider->position.z == boat->position.z, "over the middle");
+        }
+    }
+}
+
 CIRCUIT_TEST("animal effect profile requires a complete follow range modifier before allocating an identity") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);

@@ -3702,7 +3702,7 @@ bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& p
     if (!payload.valid_variant(kind)) return false;
     if (const auto& r = payload.pig.read(); r.active() && (kind != EntityKind::pig || !r.valid() ||
         (r.rider != contracts::PlayerKey{} && (payload.timers.age < 0 || payload.injury.dead(kind))))) return false;
-    if (!payload.valid_snow_contact(kind, e.velocity)) return false;
+    if (!payload.valid_snow_contact(kind)) return false;
     if (payload.fixed_profile()) {
         if (payload.injury.active() && !payload.fixed_wound()) return false;
         if (!payload.injury.valid(kind) || payload.timers.arrow_fire > max_creature_fire) return false;

@@ -1764,6 +1764,7 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
         if (structures) structures->install_residents(*ctx_);
         if (created && native_plains_habitat_) gameplay::animal::first_animals(*ctx_, c, seed_);
     } else if (want == ChunkLevel::unloaded) {
+        gameplay::detail::boats::gather(*ctx_, c);
         ctx_->record(TraceKind::chunk_unloaded, origin, lv.chunks[c].generation.value, 0, 0);
         for (auto& [id, e] : lv.entities) {
             const auto cell = contracts::block_of(e.position);

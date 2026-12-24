@@ -39,6 +39,9 @@ void removed(RuleContext&, EntityId);
 void detach(RuleContext&, contracts::PlayerKey, bool dismount = false);
 void constrain(PlayerAvatar&, float boat_yaw);
 void follow(RuleContext&, EntityId passenger);
+// Before the column unloads: riders of a boat that lies over its edge move over
+// the middle, so that the boat and its riders are saved and return together.
+void gather(RuleContext&, contracts::ChunkPos leaving);
 // A creature that others push: vehicles stop at it, take it along or push it
 // away. Armor stands and bats are not (kinds_stop_carts, boats_meet).
 [[nodiscard]] bool pushable(const Entity&);

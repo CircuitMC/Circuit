@@ -277,7 +277,7 @@ bool valid_breeding_activity(const EntityHeader& e, const AnimalPayload& p, bool
         (p.timers.age && p.timers.in_love) || !valid_velocity(e.velocity) ||
         !std::isfinite(e.fall_distance) || e.fall_distance < 0 || !contracts::finite(e.piston_push))
         return false;
-    if (!p.valid_snow_contact(e.kind, e.velocity)) return false;
+    if (!p.valid_snow_contact(e.kind)) return false;
     if (p.wool_color && (e.kind != EntityKind::sheep || p.wool_color > 15)) return false;
     if (p.timers.grazing && (e.kind != EntityKind::sheep || p.timers.grazing > 39 ||
         brain.next == BreedDecision::opening || brain.target != entity::Uuid{} || p.food_follow.active ||
