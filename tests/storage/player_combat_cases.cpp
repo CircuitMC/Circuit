@@ -94,6 +94,24 @@ CIRCUIT_TEST("statistics record lethal damage before health clamping and a separ
     }
 }
 
+CIRCUIT_TEST("a blow counts apart what the victim's resistance and absorption took") {
+    using enum circuit::contracts::StatisticKind;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(game, {}, portal_rules);
+        f.step({PlayerEffect{bob, effects::id("resistance").value(), 0, 600},
+                PlayerEffect{carol, effects::id("absorption").value(), 0, 600}});
+        f.step({PlayerAttack{alice, bob, 40}});
+        const auto first = f.inv(alice).statistics;
+        require(first.get(custom, "minecraft:damage_dealt") == 8 && first.get(custom, "minecraft:damage_dealt_resisted") == 2 &&
+                !first.get(custom, "minecraft:damage_dealt_absorbed"), "a fifth of one point resisted");
+        for (int i = 0; i < 20; ++i) f.step({});
+        f.step({PlayerAttack{alice, carol, 40}});
+        const auto second = f.inv(alice).statistics;
+        require(second.get(custom, "minecraft:damage_dealt") == 8 && second.get(custom, "minecraft:damage_dealt_resisted") == 2 &&
+                second.get(custom, "minecraft:damage_dealt_absorbed") == 10, "one point absorbed whole");
+    }
+}
+
 CIRCUIT_TEST("statistics measure accepted movement in centimetres with release-specific landings") {
     using enum circuit::contracts::StatisticKind;
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {

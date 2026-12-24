@@ -32,12 +32,13 @@ struct Trial {
     std::unique_ptr<Host> h;
     int teleports{1}, clicks{};
 
-    static std::optional<Trial> open(const char* version, const Probes& probes) {
+    // With a state, its player goes on where the earlier trial left them.
+    static std::optional<Trial> open(const char* version, const Probes& probes, const WorldDump* state = nullptr) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
         const auto jar = official_jar(bundle.protocol == 772 ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
         if (!jar) return {};
         const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {probes.root}}).value());
-        Trial t{std::make_unique<Host>(version, portal_rules, nullptr, 0, true, data, false, 2, true)};
+        Trial t{std::make_unique<Host>(version, portal_rules, state, 0, true, data, false, 2, true)};
         t.h->join();
         t.ticks(3);
         return t;

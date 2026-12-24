@@ -315,6 +315,88 @@ CIRCUIT_TEST("the fall after a wind charge fires in the air and a quiet landing 
     }
 }
 
+CIRCUIT_TEST("a raid tells who brought it and who won it") {
+    const Probes probes(V{
+        {"brought", {"voluntary_exile", "{}"}},
+        {"won", {"hero_of_the_village", "{}"}},
+    });
+    const auto count = [](const Trial& t, std::string_view name) {
+        return t.h->engine->player(player)->statistics.get(contracts::StatisticKind::custom, name);
+    };
+    for (auto version : versions) {
+        auto seed = Trial::open(version, probes);
+        if (!seed) continue;
+        seed->run("difficulty normal");
+        auto state = seed->h->engine->dump();
+        // The omen's last ticks, in no village: the raid opens and is given up.
+        auto omen = state;
+        for (auto& inv : omen.players)
+            if (inv.player == player) require(living::give(inv.avatar->living, 34, {0, 3, false, false, true}), "the omen");
+        omen.raids.marks.push_back({player, {0, 0, 0}, level});
+        auto bringer = Trial::open(version, probes, &omen);
+        bringer->ticks(5);
+        require(bringer->has("brought") && !bringer->has("won") && count(*bringer, "minecraft:raid_trigger") == 1,
+                "the end of the omen opens the raid");
+
+        // The last wave is dead. The bell somebody meets at is the village.
+        seed->run("setblock 4 0 4 bell[facing=south]");
+        seed->run("summon villager 6 0 6 {NoAI:1b,Silent:1b}");
+        state = seed->h->engine->dump();
+        for (auto& e : state.level(level).entities)
+            if (e.kind == EntityKind::villager) e.resident().meeting = contracts::VillageSite{level, {4, 0, 4}};
+        auto& raids = state.raids.levels[0];
+        gameplay::Raid raid{.id = ++raids.last_id, .center = {4, 0, 4}, .cooldown = 0, .post = 38,
+                            .omen = 1, .groups = 5, .waves = 5, .started = true};
+        raid.heroes.push_back(player);
+        raids.events.push_back(std::move(raid));
+        auto winner = Trial::open(version, probes, &state);
+        winner->ticks(10);
+        require(winner->has("won") && !winner->has("brought") && count(*winner, "minecraft:raid_win") == 1,
+                "the hero of the last wave");
+    }
+}
+
+CIRCUIT_TEST("a trident with Channeling names those its lightning struck") {
+    const Probes probes(V{
+        {"any", {"channeled_lightning", "{}"}},
+        {"cow", {"channeled_lightning", R"({"victims":[[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"type":"minecraft:cow"}}]]})"}},
+        {"pig", {"channeled_lightning", R"({"victims":[[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"type":"minecraft:pig"}}]]})"}},
+    });
+    for (auto version : versions) {
+        auto seed = Trial::open(version, probes);
+        if (!seed) continue;
+        seed->run("gamerule doFireTick false");
+        seed->run("gamerule doWeatherCycle false");
+        seed->run("summon cow 0.5 0 5.5 {NoAI:1b,Silent:1b}");
+        seed->run("item replace entity @s weapon.mainhand with minecraft:trident" + std::string(
+            seed->h->bundle.protocol == 772 ? "[enchantments={channeling:1}]" : "[enchantments={levels:{channeling:1}}]"));
+        for (bool storm : {false, true}) {
+            auto state = seed->h->engine->dump();
+            state.weather.raining = true;
+            state.weather.thundering = storm;
+            state.weather.rain_time = state.weather.thunder_time = 600;
+            state.weather.rain_level = 1.f;
+            state.weather.thunder_level = storm ? 1.f : 0.f;
+            auto& e = state.level(level).entities.emplace_back(EntityKind::trident);
+            e.assign_spawn_id({state.next_entity_id++});
+            e.uuid = {97, 13};
+            e.seeded = true;
+            e.own_random = 19;
+            e.position = {.5, .8, 2.5};
+            e.velocity = {0., 0., 1.5};
+            auto& spear = e.trident();
+            spear.owner = player;
+            spear.projectile = seed->h->engine->player(player)->slots[hotbar_first];
+            spear.launched = spear.left_owner = true;
+            spear.pickup = 1;
+            spear.fire = seed->h->bundle.protocol == 769 ? -1 : 0;
+            auto t = Trial::open(version, probes, &state);
+            t->ticks(20);
+            require(t->has("any") == storm && t->has("cow") == storm && !t->has("pig"), "only in a thunderstorm");
+        }
+    }
+}
+
 CIRCUIT_TEST("shears that take a saddle fire their trigger") {
     const Probes probes(V{{"saddle", {"player_sheared_equipment", R"({"item":{"items":"minecraft:saddle"},"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"type":"minecraft:horse"}}]})"}}});
     auto t = Trial::open("java-1.21.8", probes);

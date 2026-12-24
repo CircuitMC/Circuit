@@ -73,5 +73,33 @@ CIRCUIT_TEST("a ride in a minecart counts the way it rolled") {
     }
 }
 
+CIRCUIT_TEST("a ride in a boat counts the way its passenger steered it") {
+    const Probes none({});
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto t = Trial::open(version, none);
+        if (!t) continue;
+        const auto count = [&] {
+            return t->h->engine->player(player)->statistics.get(contracts::StatisticKind::custom, "minecraft:boat_one_cm");
+        };
+        SummonEntity boat{"minecraft:oak_boat", {.5, 1., 2.5}, {}};
+        boat.boat.emplace().no_gravity = true;
+        t->h->selected({});
+        t->h->tick({boat});
+        const auto frames = t->h->selected({t->h->packet("add_entity")});
+        require(frames.size() == 1, "the boat is seen");
+        const auto number = protocol::open_packet(frames.front())->fields.varint().value();
+        t->h->input(t->h->play("interact").varint(number).varint(0).varint(0).boolean(false).take());
+        t->ticks(1);
+        t->h->confirm(++t->teleports);
+        t->ticks(1);
+        require(t->h->engine->player(player)->avatar->vehicle.value && !count(), "boarding is no ride");
+        const auto from = t->h->engine->player(player)->avatar->position.x;
+        for (double x : {.25, 0., -.5})
+            t->h->input(t->h->play("move_vehicle").f64(x).f64(1.).f64(2.5).f32(45.f).f32(0.f).boolean(false).take()), t->ticks(1);
+        const auto way = std::abs(t->h->engine->player(player)->avatar->position.x - from);
+        require(way > .4 && count() == 100, "a block westward in three moves");
+    }
+}
+
 } // namespace
 } // namespace circuit::test::avatar
