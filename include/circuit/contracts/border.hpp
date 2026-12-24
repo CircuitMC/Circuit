@@ -14,6 +14,9 @@ namespace circuit::contracts {
 struct WorldBorder {
     static constexpr double widest = 59'999'968;
     static constexpr double farthest = 29'999'984; // of the center and of an edge
+    // What a stored border can hold.
+    static constexpr double longest = 1e9, strongest = 3.5e38;
+    static constexpr std::int64_t slowest = std::int64_t{1} << 52;
 
     double x{}, z{};
     double from{widest}, to{widest};    // equal at rest
@@ -47,10 +50,10 @@ struct WorldBorder {
     // The official servers load any saved value but a negative diameter,
     // which stops them. Two int lengths fit a movement of any command.
     [[nodiscard]] bool valid() const noexcept {
-        const auto length = [](double v) { return std::isfinite(v) && v >= 0 && v <= 1e9; };
-        const auto number = [](double v) { return std::isfinite(v) && std::abs(v) <= 3.5e38; };
+        const auto length = [](double v) { return std::isfinite(v) && v >= 0 && v <= longest; };
+        const auto number = [](double v) { return std::isfinite(v) && std::abs(v) <= strongest; };
         return std::abs(x) <= farthest && std::abs(z) <= farthest && length(from) && length(to) && duration >= 0 &&
-               duration <= std::int64_t{1} << 52 && elapsed >= 0 && (duration ? elapsed < duration : !elapsed && from == to) &&
+               duration <= slowest && elapsed >= 0 && (duration ? elapsed < duration : !elapsed && from == to) &&
                number(damage) && number(buffer);
     }
     bool operator==(const WorldBorder&) const = default;
