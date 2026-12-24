@@ -1505,14 +1505,17 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 view_.announce(level, *entity, out, true, &family);
                 break;
             }
-            // Block entity births pair with their own cage effect, before
-            // fish and hostile actors reach their ordinary appearance paths.
-            const bool mobile_cage = e.key.phase == Phase::entities && i + 3 < events.size() &&
-                events[i + 3].kind == level_event && events[i + 3].a == 2004;
-            if (current_projection && e.kind == entity_spawned && (e.key.phase == Phase::block_entities || mobile_cage) && entity &&
+            // The births of a cage, fixed or in a minecart, pair with their own
+            // effect, before fish and hostile actors reach their ordinary
+            // appearance paths. Trial spawners, hives and creaking hearts
+            // also create mobs in this phase, each with a different record.
+            const bool caged = (e.key.phase == Phase::block_entities || e.key.phase == Phase::entities) &&
+                i + 3 < events.size() && events[i + 3].kind == level_event && events[i + 3].a == 2004;
+            if (current_projection && e.kind == entity_spawned && caged && entity &&
                 (entity->undead_family() || entity->fish_family() || entity->has_ground_body() ||
                  entity->kind == EntityKind::endermite ||
-                 (gameplay::animal_species(entity->kind) && entity->animal().activity.from_spawner()))) {
+                 (gameplay::animal_species(entity->kind) &&
+                  (entity->animal().activity.from_spawner() || entity->animal().activity.from_spawn_egg())))) {
                 if (std::to_underlying(entity->kind) != e.c || entity->position != unpack(events[i + 1]) ||
                     entity->velocity != unpack(events[i + 2]))
                     throw std::logic_error("inconsistent spawner appearance");
