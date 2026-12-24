@@ -118,6 +118,9 @@ Wire::Wire(std::int32_t protocol, protocol::ComponentContext components) : proto
     ids->sb_sign_update = sb(State::play, "sign_update");
     ids->sb_command_block = sb(State::play, "set_command_block");
     ids->sb_command_minecart = sb(State::play, "set_command_minecart");
+    ids->sb_structure_block = sb(State::play, "set_structure_block");
+    ids->sb_jigsaw_block = sb(State::play, "set_jigsaw_block");
+    ids->sb_jigsaw_generate = sb(State::play, "jigsaw_generate");
     ids->open_sign_editor = cb(State::play, "open_sign_editor");
     ids->update_recipes = cb(State::play, "update_recipes");
     ids->update_advancements = cb(State::play, "update_advancements");

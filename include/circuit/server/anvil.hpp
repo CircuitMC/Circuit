@@ -163,6 +163,17 @@ std::expected<protocol::nbt::Tag, std::string> write_entity(const contracts::Ver
                                                             contracts::DimensionId level,
                                                             const std::vector<const gameplay::Entity*>& group);
 
+
+// The contents of one block outside any world, in the form of the chunk files
+// without the position.
+std::expected<gameplay::BlockEntity, std::string> read_block_data(const contracts::VersionBundle& bundle,
+                                                                  const std::optional<protocol::ComponentContext>& components,
+                                                                  gameplay::BlockState state, protocol::nbt::Tag saved,
+                                                                  const gameplay::GameData* loot = nullptr);
+std::expected<protocol::nbt::Tag, std::string> write_block_data(const contracts::VersionBundle& bundle,
+                                                                const std::optional<protocol::ComponentContext>& components,
+                                                                gameplay::BlockState state, const gameplay::BlockEntity& contents);
+
 std::expected<ImportResult, std::string> import_world(const std::filesystem::path& source, const contracts::VersionBundle& bundle,
                                                       const ImportOptions& options = {});
 
