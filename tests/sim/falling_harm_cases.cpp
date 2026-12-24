@@ -41,8 +41,9 @@ struct Shaft {
         seed.entity_namespace = circuit::entity::Uuid{71, 5};
         seed.next_entity_id = 1;
         open(seed);
-        step({ticket(11, {0, 0}, 0), SetGameRule{"randomTickSpeed", 0}, SetGameRule{"doMobSpawning", 0}, SetDifficulty{2},
-              SetBlock{{8, 64, 8}, blocks::stone().raw(), std::nullopt}});
+        step({ticket(11, {0, 0}, 0), SetGameRule{"randomTickSpeed", 0}, SetGameRule{"doMobSpawning", 0}, SetDifficulty{2}});
+        step({SetBlock{{8, 64, 8}, blocks::stone().raw(), std::nullopt}}); // once the chunk is there
+        require(strict->block(level, {8, 64, 8}) == blocks::stone(), "a floor");
         auto state = strict->dump();
         auto& e = state.level(level).entities.emplace_back(kind);
         e.position = {8.5, 65., 8.5};
