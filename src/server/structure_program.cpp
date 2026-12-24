@@ -32,6 +32,11 @@
 
 namespace circuit::server {
 namespace {
+// Shared by all starts within reach of one column. It stops a hostile pack.
+// Neighbouring trial chambers and villages of the built-in world need more
+// than 1 << 20 steps, because every piece is tested against all earlier ones.
+constexpr std::size_t assembly_work = 1u << 24;
+
 using namespace contracts;
 using gameplay::ColumnStructures;
 using gameplay::StructureBirth;
@@ -411,7 +416,7 @@ class TemplateProgram final : public StructureProgram {
 
     jigsaw::TrialSlices chambers(ChunkPos target, unsigned begin, unsigned end, bool mines) const {
         jigsaw::TrialSlices slices;
-        std::size_t budget = 1u << 20;
+        std::size_t budget = assembly_work;
         const auto radius = catalog_.radius;
         for (int x = -radius; x <= radius; ++x) for (int z = -radius; z <= radius; ++z) {
             const ChunkPos pos{target.x+x, target.z+z};
@@ -435,7 +440,7 @@ class TemplateProgram final : public StructureProgram {
 
     jigsaw::TrialSlices bridges(ChunkPos target, jigsaw::SurfaceBand band) const {
         jigsaw::TrialSlices slices;
-        std::size_t remaining = 1u << 20;
+        std::size_t remaining = assembly_work;
         const int radius = catalog_.radius;
         for (int x = -radius; x <= radius; ++x) for (int z = -radius; z <= radius; ++z) {
             const ChunkPos owner{target.x+x,target.z+z};
@@ -463,7 +468,7 @@ class TemplateProgram final : public StructureProgram {
 
     jigsaw::SettlementSlices districts(ChunkPos target, jigsaw::SurfaceBand band, unsigned stage) const {
         jigsaw::SettlementSlices slices;
-        std::size_t budget = 1u << 20;
+        std::size_t budget = assembly_work;
         const auto radius = catalog_.radius;
         for (int x = -radius; x <= radius; ++x) for (int z = -radius; z <= radius; ++z) {
             const ChunkPos pos{target.x+x, target.z+z};
@@ -491,7 +496,7 @@ class TemplateProgram final : public StructureProgram {
                                       jigsaw::SurfaceBand band = {}) const {
         jigsaw::ShipSlices slices;
         if (surface_sets_.empty()) return slices;
-        std::size_t budget = 1u << 20;
+        std::size_t budget = assembly_work;
         const int range = std::min(catalog_.radius, 5);
         for (int x = -range; x <= range; ++x) for (int z = -range; z <= range; ++z) {
             const ChunkPos pos{target.x + x, target.z + z};
@@ -539,7 +544,7 @@ class TemplateProgram final : public StructureProgram {
 
     std::optional<unsigned> burial(ChunkPos pos) const {
         std::optional<unsigned> slot;
-        std::size_t budget = 1u << 20;
+        std::size_t budget = assembly_work;
         for (const auto& [name, start] : placements(pos, budget)) {
             const auto order = catalog_.scripts.at(name).treasure;
             if (!order) continue;
@@ -799,7 +804,7 @@ public:
     std::expected<std::vector<std::string>, std::string> predict(ChunkPos pos) const override try {
         if (!addressable(pos)) return std::unexpected("structure source outside world");
         std::vector<std::string> names;
-        std::size_t budget = 1u << 20;
+        std::size_t budget = assembly_work;
         for (const auto& [key, piece] : placements(pos, budget)) names.push_back(key);
         return names;
     } catch (const std::invalid_argument& e) {
@@ -810,7 +815,7 @@ public:
 
     std::expected<gameplay::PendingStructureColumn, std::string> initial(ChunkPos pos) const override try {
         if (!addressable(pos)) return std::unexpected("structure source outside world");
-        std::size_t remaining = 1u << 20, pieces = ColumnStructures::max_pieces;
+        std::size_t remaining = assembly_work, pieces = ColumnStructures::max_pieces;
         auto starts = Tag::compound();
         for (const auto& [name, selected] : placements(pos, remaining)) {
             if (selected.pieces.size() > pieces) return std::unexpected("excessive structure pieces");
@@ -840,7 +845,7 @@ public:
                 std::map<std::string, std::int32_t> heights;
                 ColumnStructures::IglooHeights sections;
                 ColumnStructures::RuinHeights ruins;
-                std::size_t budget = 1u << 20;
+                std::size_t budget = assembly_work;
                 for (const auto& [name, item] : placements(pos, budget, &surface_sets_)) {
                     const auto& piece = item.pieces.front();
                     if (!piece.element->hull) continue;
@@ -898,7 +903,7 @@ public:
 
     void relief(ChunkPos target, std::span<double> density, int bottom) const {
         if (!addressable(target)) throw std::invalid_argument("invalid structure density column");
-        std::size_t budget = 1u << 20;
+        std::size_t budget = assembly_work;
         const auto radius = catalog_.radius;
         for (int z = -radius; z <= radius; ++z) for (int x = -radius; x <= radius; ++x) {
             const ChunkPos pos{target.x + x, target.z + z};
@@ -926,7 +931,7 @@ public:
 
     void residents(ChunkPos pos, std::vector<gameplay::Entity>& out, std::int64_t day_time,
                    jigsaw::SurfaceBand band) const {
-        std::size_t budget = 1u << 20;
+        std::size_t budget = assembly_work;
         auto groups = placements(pos, budget);
         std::map<unsigned, jigsaw::Piece*> by_stage;
         for (auto& [name, item] : groups) {
@@ -1106,7 +1111,7 @@ private:
             if (!slice.reference_only) pieces.push_back(&slice);
         }
         std::size_t bytes = 16u << 20, cells = 1u << 20;
-        std::size_t budget = 1u << 20, pieces = ColumnStructures::max_pieces;
+        std::size_t budget = assembly_work, pieces = ColumnStructures::max_pieces;
         constexpr auto radius = ColumnStructures::radius;
         const auto span = radius + (render ? 0 : std::max(reach_, 0));
         struct Neighbour { ChunkPos origin; std::optional<ColumnStructures> prior; Plan chosen; };
