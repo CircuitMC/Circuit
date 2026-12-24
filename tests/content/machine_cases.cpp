@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// What the two official servers did with machines and with the bodies that
+// blocks push, carry, hold and hear, on the rules of the live server: every
+// trace of tests/fixtures/machines (1.21.8) and machines-1.21.4, in the oracle
+// and in the engine under test. The directories named after a built-in
+// experiment hold what the servers did with that experiment switched on. The traces of tests/fixtures/harness run on the
+// rule set of their recordings instead (content_tests.cpp).
+#include "../../src/server/fixture_commands.hpp"
+#include "../../src/server/server_data.hpp"
+#include "../oracle/fixture_executor.hpp"
+#include "../support/check.hpp"
+#include "../support/engine_run.hpp"
+#include "../support/fixture_parts.hpp"
+#include <circuit/contracts/version.hpp>
+#include <circuit/evidence/fixture_runner.hpp>
+#include <circuit/evidence/trace_format.hpp>
+#include <filesystem>
+#include <format>
+#include <fstream>
+
+namespace {
+using namespace circuit;
+using namespace circuit::test;
+
+std::string text(const std::filesystem::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+void run_part(const char* variable, const char* bundle_id, const char* directory, std::size_t part, std::size_t parts = fixture_parts,
+              const char* experiment = "") {
+    const auto* jar = official_jar(variable);
+    if (!jar || !*jar) return;
+    const auto& bundle = **contracts::BundleRegistry::select_for_replay(bundle_id, contracts::portal_rules);
+    const auto loaded = *experiment ? server::load_experimental_server_data(bundle, {jar, {}}, experiment)
+                                    : server::load_server_data(bundle, {jar, {}});
+    require(loaded.has_value(), loaded ? "" : loaded.error());
+    const evidence::DataSource packs = [&bundle, game = loaded->game](const contracts::VersionBundle& requested) {
+        require(requested.id == bundle.id && game, "data packs must match the fixture bundle");
+        return game;
+    };
+    const evidence::FixtureOptions options{server::fixture_commands(), contracts::portal_rules};
+    const auto all = sorted_entries({std::filesystem::path(CIRCUIT_SOURCE_DIR) / "tests/fixtures" / directory});
+    require(!all.empty(), std::format("no traces in {}", directory));
+    for (const auto& entry : part_of(all, part, parts)) {
+        const auto trace = evidence::parse_fixture(text(entry.path()));
+        require(trace.has_value(), entry.path().string());
+        const auto name = std::format("{}/{}", directory, entry.path().filename().string());
+        const auto passes = [&](const evidence::ExecutorFactory& executor, std::string_view what) {
+            const auto r = evidence::evaluate_fixture(*trace, executor, options);
+            require(r.outcome == evidence::FixtureReport::Outcome::passed, std::format("{} ({}): {}", name, what, r.detail));
+        };
+        passes(oracle::oracle_executor(packs), "oracle");
+        EngineRun run;
+        passes(evidence::engine_executor(run.factory(), packs), "engine");
+        run.finish(name);
+    }
+}
+
+CIRCUIT_TEST("machines run as on the official 1.21.8 server, part 1") { run_part("CIRCUIT_VANILLA_JAR_1_21_8", "java-1.21.8", "machines", 0); }
+CIRCUIT_TEST("machines run as on the official 1.21.8 server, part 2") { run_part("CIRCUIT_VANILLA_JAR_1_21_8", "java-1.21.8", "machines", 1); }
+CIRCUIT_TEST("machines run as on the official 1.21.8 server, part 3") { run_part("CIRCUIT_VANILLA_JAR_1_21_8", "java-1.21.8", "machines", 2); }
+CIRCUIT_TEST("machines run as on the official 1.21.8 server, part 4") { run_part("CIRCUIT_VANILLA_JAR_1_21_8", "java-1.21.8", "machines", 3); }
+CIRCUIT_TEST("machines run as on the official 1.21.4 server, part 1") { run_part("CIRCUIT_VANILLA_JAR_1_21_4", "java-1.21.4", "machines-1.21.4", 0); }
+CIRCUIT_TEST("machines run as on the official 1.21.4 server, part 2") { run_part("CIRCUIT_VANILLA_JAR_1_21_4", "java-1.21.4", "machines-1.21.4", 1); }
+CIRCUIT_TEST("machines run as on the official 1.21.4 server, part 3") { run_part("CIRCUIT_VANILLA_JAR_1_21_4", "java-1.21.4", "machines-1.21.4", 2); }
+CIRCUIT_TEST("machines run as on the official 1.21.4 server, part 4") { run_part("CIRCUIT_VANILLA_JAR_1_21_4", "java-1.21.4", "machines-1.21.4", 3); }
+
+CIRCUIT_TEST("circuits run as on the official servers with the redstone experiments") {
+    run_part("CIRCUIT_VANILLA_JAR_1_21_8", "java-1.21.8", "machines-redstone_experiments", 0, 1, "redstone_experiments");
+    run_part("CIRCUIT_VANILLA_JAR_1_21_4", "java-1.21.4", "machines-1.21.4-redstone_experiments", 0, 1, "redstone_experiments");
+}
+CIRCUIT_TEST("minecarts run as on the official servers with the minecart improvements") {
+    run_part("CIRCUIT_VANILLA_JAR_1_21_8", "java-1.21.8", "machines-minecart_improvements", 0, 1, "minecart_improvements");
+    run_part("CIRCUIT_VANILLA_JAR_1_21_4", "java-1.21.4", "machines-1.21.4-minecart_improvements", 0, 1, "minecart_improvements");
+}
+} // namespace
