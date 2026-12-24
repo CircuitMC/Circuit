@@ -6,7 +6,9 @@
 
 --repeat is a second official recording of the same seed. Cells on which the
 two official runs disagree depend on the order in which the official server
-decorated neighbouring columns; they are counted separately.
+decorated neighbouring columns; they are counted separately. So are leaves that
+differ in their distance alone: a frozen official world still holds the distance
+from before the leaf's first tick, and the generated one the settled distance.
 """
 import argparse
 import array
@@ -77,6 +79,14 @@ def plain(state):
     return state.partition("[")[0]
 
 
+def leaf(state):
+    """The state without the distance of a leaf."""
+    name, _, rest = state.partition("[")
+    if not name.endswith("_leaves"):
+        return state
+    return name + "[" + ",".join(p for p in rest.split(",") if not p.startswith("distance="))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--official", required=True)
@@ -88,7 +98,7 @@ def main():
     saved = dict(region.World(args.official).columns())
     again = dict(region.World(args.repeat).columns()) if args.repeat else {}
     dump = Dump(args.terrain)
-    differing, unstable, compared, missing, exact = {}, 0, 0, 0, 0
+    differing, unstable, compared, missing, exact, distances = {}, 0, 0, 0, 0, 0
     biome_cells = 0
     for (x, z), cells, quarters in dump.columns():
         root = saved.get((x, z))
@@ -101,18 +111,23 @@ def main():
         have = [dump.states[i] for i in cells]
         biome_cells += sum(a != dump.biomes[b] for a, b in zip(places, quarters))
         if other is not None:
-            unstable += sum(a != b for a, b in zip(want, other))
+            unstable += sum(a != b and leaf(a) != leaf(b) for a, b in zip(want, other))
         if want == have:
             exact += 1
             continue
         before = len(differing)
         for i, (a, b) in enumerate(zip(want, have)):
-            if a != b and (other is None or other[i] == a):
+            if a == b or (other is not None and leaf(other[i]) != leaf(a)):
+                continue
+            if leaf(a) == leaf(b):
+                distances += 1
+            else:
                 differing[(x * 16 + i % 16, dump.bottom + i // 256, z * 16 + i // 16 % 16)] = (a, b)
         exact += len(differing) == before
     print(f"columns: {compared} compared, {exact} equal, {missing} without a finished official column")
     print(f"cells: {len(differing)} differ of {compared * dump.height * 256}; "
-          f"{unstable} differ between the two official runs; biome cells: {biome_cells} differ")
+          f"{unstable} differ between the two official runs; {distances} leaves differ in distance alone; "
+          f"biome cells: {biome_cells} differ")
     pairs = collections.Counter((plain(a), plain(b)) if plain(a) != plain(b) else (a, b) for a, b in differing.values())
     print("\nofficial -> generated")
     for (a, b), count in pairs.most_common(args.limit):
