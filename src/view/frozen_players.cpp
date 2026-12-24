@@ -22,7 +22,10 @@ void Sessions::prepare_frozen_players(const runtime::Engine& engine) {
         if (state.awaiting_credits || state.dimension != player.dimension || client.avatar->respawning) continue;
         ready.push_back({player.key(), player.dimension, state.living.dead});
     }
-    if (!commands_.can_admit(ready.size())) return;
+    // The border moves on during a freeze. The turns meet it where the
+    // clients and the block checks of this server already see it.
+    if (ready.empty() || !commands_.can_admit(ready.size() + 1)) return;
+    prepare_border();
     for (const auto& [key, level, dead] : ready) {
         if (dead) (void)commands_.admit(PlayerStatistic{key, StatisticAction::death_screen}, level);
         else (void)commands_.admit(PlayerFrozenTick{key}, level);

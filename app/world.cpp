@@ -1370,7 +1370,7 @@ World::FrozenBatch World::frozen_batch() const {
         const bool hand = (action && action->inspect_hand) || modern;
         const bool global = bundle_.rules->id == portal_rules &&
             (contracts::holds_alternative<ScoreMutation>(body) || contracts::holds_alternative<BossMutation>(body) ||
-             contracts::holds_alternative<CommandStorage>(body));
+             contracts::holds_alternative<CommandStorage>(body) || contracts::holds_alternative<WorldBorderChange>(body));
         use |= hand || global;
         const bool input = contracts::holds_alternative<PlayerMove>(body) ||
                            contracts::holds_alternative<PlayerSneak>(body) || contracts::holds_alternative<PlayerResume>(body);

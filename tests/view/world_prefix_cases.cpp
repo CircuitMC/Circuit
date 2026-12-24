@@ -923,6 +923,11 @@ CIRCUIT_TEST("frozen player turns persist separately from a single world step an
                         "a crash or clean closure charges each turn exactly once");
             }
         }
+        World fenced(memory, data, World::Open::play);
+        seed(fenced);
+        fenced.commands().admit(PlayerFrozenTick{actor}).value();
+        fenced.commands().admit(WorldBorderChange{250}).value();
+        require(fenced.can_tick_frozen_players() && fenced.apply_frozen(next_ticket), "a moving border does not halt the players");
         World blocked(memory, data, World::Open::play);
         seed(blocked);
         blocked.commands().admit(SetGameRule{"naturalRegeneration", 0}).value();
