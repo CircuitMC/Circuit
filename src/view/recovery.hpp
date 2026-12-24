@@ -50,6 +50,7 @@ public:
     bool entity_occupied(entity::Uuid id) const override { return read([&] { return e_.entity_occupied(id); }); }
     void advance(const std::vector<contracts::Command>&) override;
     contracts::Tick time() const override { return read([&] { return e_.time(); }); }
+    const runtime::FaultUnit* fault_unit() const noexcept override { return e_.fault_unit(); }
     const std::vector<contracts::TraceRecord>& trace() const override { return read([&]() -> auto& { return e_.trace(); }); }
     gameplay::WorldDump dump() const override { return read([&] { return e_.dump(); }); }
     std::optional<DragonBar> dragon_bar() const override { return read([&] { return e_.dragon_bar(); }); }
