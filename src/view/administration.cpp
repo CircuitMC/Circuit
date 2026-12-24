@@ -82,15 +82,14 @@ std::uint8_t Sessions::permission(const Player& player) const {
     return config_.access->level(player.profile.uuid);
 }
 
-bool Sessions::spawn_protected(const Player& player, contracts::BlockPos at, const runtime::Engine& engine) const {
+std::optional<contracts::SpawnGuard> Sessions::spawn_guard(const Player& player, const runtime::Engine& engine) const {
     if (!config_.spawn_protection || player.dimension != contracts::DimensionId::overworld || !config_.access ||
-        config_.allow_local_commands) return false;
+        config_.allow_local_commands) return std::nullopt;
     const auto& operators = config_.access->entries().operators;
-    if (operators.empty() || (operators.contains(player.profile.uuid) && (player.verified || config_.local_operators))) return false;
+    if (operators.empty() || (operators.contains(player.profile.uuid) && (player.verified || config_.local_operators))) return std::nullopt;
     const auto& moved = engine.globals().world_spawn;
     const auto center = moved ? moved->position : contracts::block_of(config_.spawn({}));
-    const auto away = [](std::int64_t a, std::int64_t b) { return a > b ? a - b : b - a; };
-    return std::max(away(at.x, center.x), away(at.z, center.z)) <= config_.spawn_protection;
+    return contracts::SpawnGuard{center.x, center.z, config_.spawn_protection};
 }
 
 void Sessions::permission_update(const Player& player, net::Outbox& out, bool send_level) const {

@@ -768,8 +768,8 @@ private:
     void transfer_command(Player*, std::string_view, net::Outbox&);
     void admin_command(Player*, std::string_view, net::Outbox&);
     [[nodiscard]] std::uint8_t permission(const Player&) const;
-    // A square around the world spawn at every height, in the overworld only.
-    [[nodiscard]] bool spawn_protected(const Player& player, contracts::BlockPos at, const runtime::Engine& engine) const;
+    // The square in which this player may not change blocks, if there is one.
+    [[nodiscard]] std::optional<contracts::SpawnGuard> spawn_guard(const Player& player, const runtime::Engine& engine) const;
     void permission_update(const Player&, net::Outbox&, bool send_level) const;
     void waypoint_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&,
                           net::Outbox&);

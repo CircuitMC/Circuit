@@ -988,7 +988,7 @@ Marker 304 selects the rules that the operator sets for the whole world, at the 
 
 All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 304, 301, 299, 298, 297, 295, 294.
 
-Replay tag 309 sets these rules and has the same fields. It is valid only in the overworld.
+Replay tag 309 sets these rules and has the same fields. It is valid only in the overworld. When its first byte is 2 instead of a flag, it holds the use of an item by a player whom the spawn protection binds: a flag for a fish bucket, the x and z of the protected square's center and its radius as signed 32-bit numbers, then the fields of tag 67.
 
 Replay tag 303 records one world operation: an id byte from the list in `include/circuit/contracts/world_operation.hpp`, its arguments and the destinations of `execute store`. It holds inputs only. A clone or a biome fill records its corners and filters, never the copied blocks, and random draws come from the engine's sequences. Readers refuse an unknown id and any rule set before v15.
 
