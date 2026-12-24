@@ -282,6 +282,10 @@ Tag item_label(const ItemStack& stack, bool modern, const protocol::ContentTable
 }
 } // namespace
 
+Tag stack_label(const ItemStack& stack, bool modern, const protocol::ContentTables& tables, const server::Wire* wire) {
+    return item_label(stack, modern, tables, wire);
+}
+
 std::optional<Replacement> replacement_line(std::string_view line, Fields args, const server::Wire& wire,
                                             bool read_container, bool write_container) {
     const auto* tables = protocol::ContentTables::for_protocol(wire.protocol());

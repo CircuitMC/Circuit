@@ -4,6 +4,7 @@
 #include "../storage/memory_fs.hpp"
 #include "../../src/server/access.hpp"
 #include "../../src/server/block_interpreter.hpp"
+#include "../../src/server/entity_data.hpp"
 #include "../../src/server/server_data.hpp"
 #include "../../src/server/snbt.hpp"
 #include "../../src/server/storage_edit.hpp"
@@ -233,6 +234,7 @@ struct Server {
         if (data) {
             options.data = data->game;
             options.block_interpreter = server::command_interpreter(*data);
+            options.load_entity = server::entity_loader(*data);
         }
         options.store_number = server::storage_edit::assign;
         engine = runtime::server_engine_factory()(bundle, 1, options, &initial);

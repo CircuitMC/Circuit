@@ -7,6 +7,9 @@
 #include "resident_summon.hpp"
 #include "fish_summon.hpp"
 #include "summon_arguments.hpp"
+#include "inventory_line.hpp"
+#include "../server/scheduled_summon.hpp"
+#include "../server/entity_data.hpp"
 #include "projectile_summon.hpp"
 #include "../server/cart_data.hpp"
 #include "command_help.hpp"
@@ -491,11 +494,19 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     // The planner reads every option of a selector for entities.
     const bool choose_entity = root == "data" && args.size() >= 4 && args[1] == "get" && args[2] == "entity" && scores_ &&
         config_.command_help && operation_commands(*config_.command_help) && bundle_.rules->id == portal_rules &&
-        (args[3].starts_with("@e[") || args[3].starts_with("@n[")) && !args[3].contains("type=player") &&
-        !args[3].contains("type=minecraft:player") &&
-        std::ranges::any_of(std::array<std::string_view, 9>{"tag=", "nbt=", "team=", "scores=", "name=", "predicate=", "advancements=", "level=", "gamemode="},
-                            [&](auto option) { return args[3].contains(option); });
-    if (config_.command_help && ((root == "item" && item_commands(*config_.command_help)) ||
+        (args[3].starts_with("@e") || args[3].starts_with("@n")) && !args[3].contains("type=player") &&
+        !args[3].contains("type=minecraft:player");
+    // So does an item that goes to or comes from somebody who is no player.
+    const bool body_item = root == "item" && args.size() >= 7 && args[1] == "replace" && scores_ && avatars() &&
+        config_.command_help && operation_commands(*config_.command_help) && bundle_.rules->id == portal_rules && [&] {
+            const auto other = [](std::string_view token) {
+                return token.starts_with('@') && !server::valid_player_selector(token, false) && !server::valid_player_selector(token, true);
+            };
+            const std::size_t from = args[2] == "entity" ? 5 : 7;
+            return (from == 5 && other(args[3])) ||
+                (args.size() > from + 2 && args[from] == "from" && args[from + 1] == "entity" && other(args[from + 2]));
+        }();
+    if (config_.command_help && ((root == "item" && !body_item && item_commands(*config_.command_help)) ||
                                  (root == "data" && !change_block && !choose_entity && data_commands(*config_.command_help))))
         return item_command(sender, text, args, engine, out);
     if (root == "attribute" && config_.command_help && attribute_commands(*config_.command_help))
@@ -543,7 +554,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             return forceload_command(sender, *target, origin, text.substr(args[4].data() - text.data()), out);
         }
     }
-    if (args.size() >= 2 && args[0] == "summon" && avatars() && bundle_.rules->id == portal_rules &&
+    // Data that the rules for one kind cannot read is an operation.
+    const bool loaded_summon = operations && args.size() >= 2 && root == "summon" && avatars() && bundle_.rules->id == portal_rules &&
+        config_.chunk_projection == ChunkProjection::current &&
+        server::prepare_summon(bundle_, wire_, text.substr(args[0].data() - text.data()), execution_world, origin).data;
+    if (!loaded_summon && args.size() >= 2 && args[0] == "summon" && avatars() && bundle_.rules->id == portal_rules &&
         config_.chunk_projection == ChunkProjection::current) {
         const auto projectile = gameplay::summoned_throw(args[1], bundle_.protocol);
         const bool bolt = bolt_type(args[1]);
@@ -623,7 +638,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         if (!to || !within_border(*to)) return true;
         return n > 7 && args[facing] == "facing" && args[facing + 1] == "entity" && !one(args[facing + 2]);
     };
-    if (!args.empty() && (team || entity_status || general_movement() || entity_score || change_block || choose_entity || component || args.front() == "function" || args.front() == "execute" ||
+    if (!args.empty() && (team || entity_status || loaded_summon || body_item || general_movement() || entity_score || change_block || choose_entity || component || args.front() == "function" || args.front() == "execute" ||
                           (scores_ && args.front() == "locate" && config_.command_help && locate_commands(*config_.command_help)) ||
                           (scores_ && args.front() == "return") ||
                           (operations && (server::operation_command(args.front()) || root == "setblock" || root == "fill")) ||
@@ -826,7 +841,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 };
             if (reward || entity_data_commands(*config_.command_help))
                 source.read_entity = [&](const gameplay::Entity& actor, std::string_view key) -> Field {
-                    auto root = entity_data_source(actor, key, bundle_, tables_, wire_, palette());
+                    auto root = server::entity_data(actor, key, bundle_, wire_.component_context(),
+                        [&](const gameplay::Entity& e, std::string_view field) { return entity_data_source(e, field, bundle_, tables_, wire_, palette()); },
+                        [&](EntityId id) -> std::optional<gameplay::Entity> {
+                            for (const auto level : {DimensionId::overworld, DimensionId::the_nether, DimensionId::the_end})
+                                if (auto e = engine.entity(level, id)) return e;
+                            return {};
+                        });
                     // Living projections explicitly distinguish omitted fields.
                     // Projectile and drop roots can contain unrelated fields.
                     if (root && !key.empty() && !root->keys().empty() && !root->find(key)) {
@@ -875,6 +896,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     labels.broadcast = true;
                 } else if (request.command.operation && request.mode != Mode::silent) {
                     labels = command_feedback::operation_labels(*request.command.operation, std::move(request.typed), actor_name, engine);
+                    if (const auto* item = std::get_if<contracts::SetActorItem>(&*request.command.operation))
+                        labels.names.push_back(stack_label(item->stack, bundle_.protocol == 772, tables_, &wire_));
                 } else if (source.spoken && request.mode != Mode::silent && !request.command.actors.empty()) {
                     std::vector<server::EntityTarget> chosen;
                     for (const auto& actor : request.command.actors)

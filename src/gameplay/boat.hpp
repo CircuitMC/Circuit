@@ -33,6 +33,8 @@ inline constexpr std::array<std::uint16_t, 20> hull_items{
 // Seats a rider without the reach and pose checks of a click. The hull
 // still needs a free seat of a kind it can carry.
 [[nodiscard]] Plan seat_user(RuleContext&, EntityId hull, contracts::PlayerKey);
+// Whether a hull with `taken` riders has a seat that this creature can take.
+[[nodiscard]] bool seats_another(const Entity& hull, const Entity& rider, std::size_t taken);
 [[nodiscard]] Plan seat_creature(RuleContext&, EntityId hull, EntityId creature);
 void leave_seat(RuleContext&, EntityId creature);
 void removed(RuleContext&, EntityId);

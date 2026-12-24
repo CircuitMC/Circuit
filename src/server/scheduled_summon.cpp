@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "scheduled_summon.hpp"
 #include "cart_data.hpp"
+#include "entity_data.hpp"
 #include "functions.hpp"
+#include "snbt.hpp"
 #include "../view/animal_summon.hpp"
 #include "../view/creeper_summon.hpp"
 #include "../view/resident_summon.hpp"
@@ -11,13 +13,15 @@
 #include "../view/summon_arguments.hpp"
 #include "../view/zombie_summon.hpp"
 #include <circuit/evidence/fixture_runner.hpp>
+#include <circuit/protocol/nbt_text.hpp>
 #include <algorithm>
 #include <format>
 
 namespace circuit::server {
 using namespace contracts;
-PreparedSummon prepare_summon(const VersionBundle& bundle, const Wire& wire, std::string_view line,
-                              DimensionId level, Vec3 source) {
+namespace {
+PreparedSummon typed_summon(const VersionBundle& bundle, const Wire& wire, std::string_view line,
+                            DimensionId level, Vec3 source) {
     const auto words = command_words(line);
     if (words.size() < 2 || (words.size() > 2 && words.size() < 5) || words.front() != "summon") return {};
     const auto name = words[1];
@@ -31,6 +35,13 @@ PreparedSummon prepare_summon(const VersionBundle& bundle, const Wire& wire, std
             return {};
         return {block_of(actor->position), std::make_shared<CommandBody>(std::move(*actor))};
     };
+    const auto kind = name.starts_with("minecraft:") ? name.substr(10) : name;
+    if (kind == "eye_of_ender") return wrap(view::eye_summon(bundle, wire, level, source, point, tag));
+    if (kind == "ominous_item_spawner") return wrap(view::ominous_item_summon(bundle, wire, level, source, point, tag));
+    if (kind == "evoker_fangs") return wrap(view::fang_summon(bundle, level, source, point, tag));
+    if (kind == "painting" || kind == "item_frame" || kind == "glow_item_frame")
+        return wrap(view::wall_summon(bundle, wire, kind, level, source, point, tag));
+    if (exhibit_type(name)) return wrap(view::exhibit_summon(bundle, wire, kind, level, source, point, tag));
     if (cart_data::type(name) != gameplay::CartType::passenger)
         return wrap(view::cart_summon(bundle, wire, name, level, source, point, tag));
     if (name == "end_crystal" || name == "minecraft:end_crystal")
@@ -64,5 +75,33 @@ PreparedSummon prepare_summon(const VersionBundle& bundle, const Wire& wire, std
     // Coordinates have already been resolved with the command grammar.
     return wrap(evidence::parse_summon(std::format("summon {} {} {} {} {}", name, position->x,
                                                      position->y, position->z, tag)));
+}
+} // namespace
+
+PreparedSummon prepare_summon(const VersionBundle& bundle, const Wire& wire, std::string_view line,
+                              DimensionId level, Vec3 source) {
+    auto result = typed_summon(bundle, wire, line, level, source);
+    if (result.body && supports_extension({0, *result.body, level}, portal_rules, bundle.id)) return result;
+    const auto words = command_words(line);
+    if (words.size() < 2 || (words.size() > 2 && words.size() < 5) || words.front() != "summon") return {};
+    const auto position = view::summon_arguments::position(std::span{words}.subspan(2, std::min<std::size_t>(3, words.size() - 2)), source);
+    if (!position || !within_border(*position) || !bundle.shape(level).contains_position_y(position->y)) return {};
+    const bool modern = bundle.protocol == 772;
+    auto data = protocol::nbt::Tag::compound();
+    if (words.size() > 5) {
+        const auto tag = line.substr(words[5].data() - line.data());
+        const auto parsed = snbt::read(tag, 0, modern);
+        if (!parsed || tag.find_first_not_of(' ', parsed->end) != tag.npos) return {};
+        data = parsed->tag;
+    }
+    std::string kind(words[1]);
+    if (!kind.contains(':')) kind.insert(0, "minecraft:");
+    if (!saved_entity(kind, data, bundle.protocol) || !protocol::nbt::encodable(data)) return {};
+    protocol::Writer out;
+    protocol::nbt::write_network(out, data);
+    const auto bytes = std::as_bytes(std::span(out.bytes()));
+    SummonData op{std::move(kind), *position, std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size())};
+    if (op.data.size() > max_summon_data) return {};
+    return {block_of(*position), {}, std::move(op)};
 }
 } // namespace circuit::server

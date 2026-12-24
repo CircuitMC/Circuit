@@ -293,6 +293,12 @@ std::optional<std::size_t> free_seat(const Entity* hull) {
 }
 } // namespace
 
+bool seats_another(const Entity& hull, const Entity& rider, std::size_t taken) {
+    const bool rail = hull.kind == EntityKind::minecart;
+    const std::size_t seats = rail ? hull.minecart().load.type() == CartType::passenger : hull.boat().chest() ? 1 : 2;
+    return taken < seats && !rider.leash() && can_carry(rider, rail);
+}
+
 Plan seat_user(RuleContext& ctx, EntityId id, PlayerKey key) {
     const auto* hull = ctx.peek_entity(id);
     const auto index = free_seat(hull);

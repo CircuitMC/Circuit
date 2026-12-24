@@ -55,6 +55,8 @@ struct Dispatch {
     Planned operator()(const FillBiome& a) const { return fill_biome(ctx, a); }
     Planned operator()(const SpreadPlayers& a) const { return spread_players(ctx, a, scores, budget.search); }
     Planned operator()(const DamageAction& a) const { return damage(ctx, a); }
+    Planned operator()(const SummonData& a) const { return summon(ctx, a); }
+    Planned operator()(const SetActorItem& a) const { return replace_item(ctx, a); }
     Planned operator()(const MoveActors& a) const { return move(ctx, a); }
     Planned operator()(const FillBlocks& a) const { return fill_blocks(ctx, a, budget); }
 };

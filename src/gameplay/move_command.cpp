@@ -49,7 +49,10 @@ Planned move(RuleContext& ctx, const MoveActors& op) {
         if (op.to) place(moved, *op.to);
         if (!turned || entity_payload_fault(moved)) return refused(OperationFault::unsupported);
     }
-    if (op.to && !ctx.chunk_generation(chunk_of(block_of(*op.to)))) return refused(OperationFault::unloaded);
+    if (op.to) {
+        const CommandActorLevel arrival(ctx, op.level.value_or(level));
+        if (!ctx.chunk_generation(chunk_of(block_of(*op.to)))) return refused(OperationFault::unloaded);
+    }
     Plan plan{true, static_cast<std::int32_t>(op.targets.size()), {}, op.targets.size()};
     plan.apply = [&ctx, op, level] {
         const CommandActorLevel inside(ctx, level);
@@ -57,6 +60,14 @@ Planned move(RuleContext& ctx, const MoveActors& op) {
             const auto id = op.targets[i].id;
             if (!op.looks.empty()) (void)turn(*ctx.entity(id), op.looks[i].yaw, op.looks[i].pitch);
             if (!op.to) continue;
+            if (op.level) {
+                if (!ctx.entity(id)) continue;
+                if (ctx.vehicle_of(id).value) detail::boats::leave_seat(ctx, id);
+                ctx.transfer_entity(id, *op.level, *op.to);
+                const CommandActorLevel arrival(ctx, *op.level);
+                place(*ctx.entity(id), *op.to);
+                continue;
+            }
             relocate(ctx, id, *op.to);
             if (auto* body = ctx.entity(id)) place(*body, *op.to);
         }

@@ -2,6 +2,7 @@
 #include <circuit/gameplay/actor_action.hpp>
 #include <deque>
 #include "block_interpreter.hpp"
+#include "entity_data.hpp"
 #include "text_component.hpp"
 #include "command_data.hpp"
 #include "item_predicate.hpp"
@@ -581,7 +582,14 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         const auto* mapping = evidence::ContentMapping::for_game_version(world.bundle().schema.content_release);
         if (!mapping) return {};
         if (!codecs.palette) codecs.palette.emplace(tables, *mapping);
-        return view::entity_data_source(actor, field, world.bundle(), tables, wire(), *codecs.palette);
+        const auto known = [&](const gameplay::Entity& e, std::string_view field) {
+            return view::entity_data_source(e, field, world.bundle(), tables, wire(), *codecs.palette);
+        };
+        return entity_data(actor, field, world.bundle(), data.components, known, [&](contracts::EntityId id) -> std::optional<gameplay::Entity> {
+            for (const auto level : {DimensionId::overworld, DimensionId::the_nether, DimensionId::the_end})
+                if (auto e = engine.entity(level, id)) return e;
+            return {};
+        });
     };
     caller.inspect = [&](PlayerKey player, const ItemSlots& slots, const ItemMatcher& match) -> std::optional<int> {
         const auto* inv = world.peek_player(player);

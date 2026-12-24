@@ -6,6 +6,7 @@
 #include "../view/storage_path.hpp"
 #include "../view/inventory_line.hpp"
 #include "../view/command_point.hpp"
+#include <circuit/gameplay/actor_items.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include "../view/data_command.hpp"
 #include <circuit/gameplay/player.hpp>
@@ -1227,7 +1228,7 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
                 if (block) {
                     if (!condition.pos.parse(args.subspan(3, 3), bundle))
                         return std::unexpected("invalid inventory position");
-                } else if (args[2] != "entity" || !valid_execution_target(args[3], true)) {
+                } else if (args[2] != "entity" || (!valid_execution_target(args[3], true) && !args[3].starts_with("@e") && !args[3].starts_with("@n"))) {
                     return std::unexpected("expected a player inventory or a block position");
                 }
                 const auto slot = args[length - 2], predicate = args[length - 1];
@@ -2377,6 +2378,30 @@ struct Plan {
             inventory_error.key = "argument.entity.notfound.entity";
             return std::unexpected(std::string("No inventory target."));
         };
+        if (test.token.starts_with('@') && (!valid_player_selector(test.token, true) || (frame.entity && self_selector(test.token)))) {
+            const auto chosen = everyone(frame, test.token);
+            if (!chosen) return std::unexpected(chosen.error());
+            if (chosen->empty()) return missing();
+            const auto width = static_cast<std::size_t>(test.range.last - test.range.first + 2);
+            for (const auto& who : *chosen) {
+                if (!who.id.value) {
+                    const auto* player = roster_player(who.uuid);
+                    if (!player) return missing();
+                    if (auto ok = inspect(*player); !ok) return std::unexpected(std::move(ok.error()));
+                    continue;
+                }
+                if (width > max_source_modifiers - inventory_work) return std::unexpected("Too many inventory checks.");
+                inventory_work += width;
+                const auto body = source.engine.entity(who.dimension, who.id);
+                if (!body || body->uuid != who.uuid) return missing();
+                const auto add = [&](int slot) {
+                    if (const auto stack = gameplay::actor_item(*body, slot); stack && matcher->matches(*stack)) total += stack->count;
+                };
+                for (int slot = test.range.first; slot <= test.range.last; ++slot) add(slot);
+                if (test.range.extra && test.range.first == 100 && test.range.last == 103) add(105);
+            }
+            return total;
+        }
         if (!test.token.starts_with('@')) {
             const auto* player = command_player_named(test.token, source.sender.online);
             if (!player) return missing();
@@ -3800,6 +3825,13 @@ struct Plan {
                 return std::unexpected("Invalid summon position.");
             }
             auto built = prepare_summon(source.bundle, *source.summon_wire, line, frame.level, at);
+            if (built.data) {
+                StoredPlacement job;
+                job.from = job.to = built.block;
+                job.return_only = true;
+                job.operation = std::move(*built.data);
+                built.body = std::make_shared<CommandBody>(std::move(job));
+            }
             if (!built.body || !supports_extension({0, *built.body, frame.level}, portal_rules, source.bundle.id) ||
                 !source.engine.block(frame.level, built.block)) return std::unexpected("This entity cannot be summoned here.");
             report.summons.push_back(queue.next_admission() + report.admissions);
@@ -4411,14 +4443,26 @@ struct Plan {
             if (!copied) return std::unexpected(copied.error());
             stack = std::move(copied->stack);
         } else if (!request->source.empty()) {
-            auto targets = player_group(frame, request->source);
-            if (!targets) return std::unexpected(targets.error());
-            if (targets->size() != 1) return deliver(frame, false, 0);
-            auto from = inventory_for(*targets->front());
-            if (!from) return std::unexpected(from.error());
-            const auto* value = request->origin.read(**from, (*from)->avatar->held);
-            if (!value) return deliver(frame, false, 0);
-            stack = *value;
+            const auto chosen = everyone(frame, request->source);
+            if (!chosen) return std::unexpected(chosen.error());
+            if (chosen->size() != 1) {
+                if (chosen->empty() && source.spoken) return refuse({"argument.entity.notfound.entity"}, frame, top, false);
+                return deliver(frame, false, 0);
+            }
+            if (const auto& who = chosen->front(); who.id.value) {
+                const auto body = source.engine.entity(who.dimension, who.id);
+                const auto value = body && body->uuid == who.uuid ? gameplay::actor_item(*body, request->origin.number) : std::nullopt;
+                if (!value) return deliver(frame, false, 0);
+                stack = *value;
+            } else {
+                const auto* player = roster_player(who.uuid);
+                if (!player) return deliver(frame, false, 0);
+                auto from = inventory_for(*player);
+                if (!from) return std::unexpected(from.error());
+                const auto* value = request->origin.read(**from, (*from)->avatar->held);
+                if (!value) return deliver(frame, false, 0);
+                stack = *value;
+            }
         }
         if (stack.empty()) stack = {};
         const auto slot = request->destination;
@@ -4431,6 +4475,23 @@ struct Plan {
             ++slot_writes;
             return deliver(frame, true, 1);
         }
+        const auto everybody = everyone(frame, args[3]);
+        if (!everybody) return std::unexpected(everybody.error());
+        SetActorItem op{{}, static_cast<std::uint16_t>(slot.number), stack};
+        for (const auto& who : *everybody)
+            if (who.id.value) op.targets.push_back({who.id, who.uuid.high, who.uuid.low, who.dimension});
+        if (!op.targets.empty()) {
+            if (!source.allow_operations) return std::unexpected("An authorized world operation source is required.");
+            if (op.targets.size() != everybody->size()) return std::unexpected("Players and other entities need separate item commands.");
+            StoredPlacement job;
+            job.from = job.to = block_of(origin(frame));
+            job.operation = std::move(op);
+            if (!valid_operation(*job.operation) || operation_work(*job.operation) > max_writes - report.writes)
+                return std::unexpected("The item change exceeds the server's limits.");
+            entities_stale = true;
+            return defer_operation(std::move(job), frame, top, false);
+        }
+        if (everybody->empty() && source.spoken) return refuse({"argument.entity.notfound.entity"}, frame, top, false);
         if (!slot.index(0) || !slot.allows(stack)) return deliver(frame, false, 0);
         const auto targets = player_group(frame, args[3]);
         if (!targets) return std::unexpected(targets.error());
@@ -4836,33 +4897,38 @@ struct Plan {
         }
         if (!bodies.empty()) {
             if (!source.allow_operations) return std::unexpected("An authorized world operation source is required.");
-            if (!turn && level != bodies.front().dimension)
-                return std::unexpected("Only players can be teleported between dimensions.");
-            MoveActors op;
-            if (!turn) {
-                op.to = base.position;
-                if (!source.engine.block(level, block_of(*op.to))) return refuse({"argument.pos.unloaded"}, frame, top, fork);
+            if (!turn && !source.engine.block(level, block_of(base.position)))
+                return refuse({"argument.pos.unloaded"}, frame, top, fork);
+            // One operation for each level that they leave.
+            for (const auto from_level : {DimensionId::overworld, DimensionId::the_nether, DimensionId::the_end}) {
+                MoveActors op;
+                if (!turn) {
+                    op.to = base.position;
+                    if (from_level != level) op.level = level;
+                }
+                for (const auto& body : bodies) {
+                    if (body.dimension != from_level) continue;
+                    op.targets.push_back({body.id, body.uuid.high, body.uuid.low, body.dimension});
+                    if (looking) {
+                        const auto from = turn ? source.engine.entity(body.dimension, body.id)->position : *op.to;
+                        const auto [yaw, pitch] = geometry::body_facing(from, base.look->point);
+                        op.looks.push_back({yaw, pitch});
+                    } else if (turn || destination || args.size() > rotation)
+                        op.looks.push_back({turn ? std::fmod(base.yaw, 360.f) : wrap(base.yaw), std::clamp(base.pitch, -90.f, 90.f)});
+                }
+                if (op.targets.empty()) continue;
+                StoredPlacement job;
+                job.from = job.to = block_of(origin(frame));
+                job.operation = std::move(op);
+                if (!valid_operation(*job.operation) || operation_work(*job.operation) > max_writes - report.writes)
+                    return std::unexpected("The movement exceeds the server's limits.");
+                // The reply below speaks for players and entities together.
+                Frame silent = frame;
+                silent.stores = 0;
+                silent.forwarding = false;
+                if (auto ok = defer_operation(std::move(job), silent, false, false); !ok) return ok;
+                entities_stale = true;
             }
-            for (const auto& body : bodies) {
-                op.targets.push_back({body.id, body.uuid.high, body.uuid.low, body.dimension});
-                if (looking) {
-                    const auto from = turn ? source.engine.entity(body.dimension, body.id)->position : *op.to;
-                    const auto [yaw, pitch] = geometry::body_facing(from, base.look->point);
-                    op.looks.push_back({yaw, pitch});
-                } else if (turn || destination || args.size() > rotation)
-                    op.looks.push_back({turn ? std::fmod(base.yaw, 360.f) : wrap(base.yaw), std::clamp(base.pitch, -90.f, 90.f)});
-            }
-            StoredPlacement job;
-            job.from = job.to = block_of(origin(frame));
-            job.operation = std::move(op);
-            if (!valid_operation(*job.operation) || operation_work(*job.operation) > max_writes - report.writes)
-                return std::unexpected("The movement exceeds the server's limits.");
-            // The reply below speaks for players and entities together.
-            Frame silent = frame;
-            silent.stores = 0;
-            silent.forwarding = false;
-            if (auto ok = defer_operation(std::move(job), silent, false, false); !ok) return ok;
-            entities_stale = true;
         }
         std::int32_t count = static_cast<std::int32_t>(bodies.size());
         for (const auto* player : targets) {
@@ -5227,6 +5293,12 @@ struct Plan {
                 text.replace(from, to - from, std::format("{:.17f} {:.17f} {:.17f}", point->x, point->y, point->z));
             }
             auto built = prepare_summon(source.bundle, *source.summon_wire, text, frame.level, origin(frame));
+            if (built.data && source.allow_operations) {
+                StoredPlacement job;
+                job.from = job.to = built.block;
+                job.operation = std::move(*built.data);
+                return defer_operation(std::move(job), frame, top, fork);
+            }
             if (!built.body || !supports_extension({0, *built.body, frame.level}, portal_rules, source.bundle.id)) {
                 if (frame.capturing()) return deliver(frame, false, 0);
                 return std::unexpected("Invalid summon.");
@@ -5587,7 +5659,8 @@ std::expected<CommandReport, std::string> Functions::execute(
                           !(source.sender.allowed && source.read_entity &&
                             (words.front() == "scoreboard" || (source.allow_kill && words.front() == "kill") ||
                              (source.allow_effects && words.front() == "effect"))) &&
-                          !(source.sender.allowed && source.allow_operations && operation_command(words.front())) &&
+                          !(source.sender.allowed && source.allow_operations &&
+                            (operation_command(words.front()) || (source.spoken && (words.front() == "summon" || words.front() == "item")))) &&
                           !(source.spoken && (words.front() == "setblock" || words.front() == "fill" ||
                                               words.front() == "tellraw" || words.front() == "title")) &&
                           !(source.sender.allowed && source.allow_spawnpoint && words.front() == "setworldspawn") &&

@@ -103,6 +103,9 @@ CIRCUIT_TEST("clone copies and refuses like the official servers") { both("clone
 CIRCUIT_TEST("clone updates its target like the official servers") { both("clone2"); }
 CIRCUIT_TEST("setblock and fill take every state, mode and filter like the official servers") { both("blocks", true); }
 CIRCUIT_TEST("tp and rotate move entities like the official servers") { both("move"); }
+CIRCUIT_TEST("tp moves entities between dimensions like the official servers") { both("tpdim"); }
+CIRCUIT_TEST("summon reads the data of an entity like the official servers") { both("sdata"); }
+CIRCUIT_TEST("item replace changes entities like the official servers") { both("irep"); }
 CIRCUIT_TEST("fillbiome fills cells and refuses like the official servers") { both("fillbiome"); }
 CIRCUIT_TEST("spreadplayers places targets like the official servers") { both("spread"); }
 CIRCUIT_TEST("spreadplayers picks the official ground") { both("spread2"); }

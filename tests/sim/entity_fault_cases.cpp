@@ -704,6 +704,34 @@ CIRCUIT_TEST("a body moved far to where no entity ticks keeps its contact, also 
     }
 }
 
+// Recorded on both official servers for a cow and `damage ... at`.
+CIRCUIT_TEST("a wound from a place pushes its victim away only for the official damage types") {
+    constexpr std::string_view still[]{
+        "bad_respawn_point", "cactus", "campfire", "cramming", "dragon_breath", "drown", "dry_out", "ender_pearl", "explosion",
+        "fall", "fly_into_wall", "freeze", "generic", "generic_kill", "hot_floor", "in_fire", "in_wall", "lava", "lightning_bolt",
+        "magic", "on_fire", "out_of_world", "outside_border", "player_explosion", "stalagmite", "starve", "sweet_berry_bush", "wither"};
+    constexpr std::string_view pushing[]{
+        "arrow", "falling_anvil", "falling_block", "falling_stalactite", "fireball", "fireworks", "indirect_magic", "mace_smash",
+        "mob_attack", "mob_attack_no_aggro", "mob_projectile", "player_attack", "sonic_boom", "spit", "sting", "thorns", "thrown",
+        "trident", "unattributed_fireball", "wind_charge", "wither_skull"};
+    for (auto game : games) {
+        Yard yard(game);
+        const auto ready = yard.f.step();
+        const auto speed = [&](std::string_view type) {
+            auto state = ready;
+            const auto& e = cow(state, {60.5, 64., 8.5}, 0);
+            const auto who = actor(e);
+            yard.f.open(state);
+            state = yard.f.step({order(DamageAction{who, 1.f, "minecraft:" + std::string(type), Vec3{60.5, 64., 2.5}})});
+            const auto* now = find(state, who.id);
+            require(now != nullptr, std::format("{} leaves the cow alive", type));
+            return now->velocity.z + (now->position.z - 8.5);
+        };
+        for (const auto type : still) require(std::abs(speed(type)) < .05, std::format("{} does not push", type));
+        for (const auto type : pushing) require(speed(type) > .2, std::format("{} pushes", type));
+    }
+}
+
 EntityId seatless(WorldDump& state, EntityKind kind, Vec3 at) {
     auto& e = kind == EntityKind::cow || kind == EntityKind::pig ? cow(state, at, 0) : put(state, kind, at);
     if (kind == EntityKind::horse) {
