@@ -57,6 +57,11 @@ inline constexpr std::int32_t supported_data_version = 4440; // Java Edition 1.2
 // places keeps an empty block entity, written out as this.
 protocol::nbt::Tag default_block_entity(std::uint32_t state, std::string_view release);
 
+// What the importer accepts, and so what the exporter may write: the levels
+// of nesting in one file or chunk, and the size of a region file.
+inline constexpr std::size_t max_nbt_depth = 512;
+inline constexpr std::size_t max_region_bytes = std::size_t{256} << 20;
+
 enum class Unsupported : std::uint8_t {
     reject,     // fail and report every kind of unsupported content
     substitute, // replace or drop it, and report what was changed
@@ -196,6 +201,10 @@ struct ExportOptions {
     bool bonus_chest{};
     std::optional<PlayerFiles> players{};
     gameplay::StructureSettings structures{};
+    // What the importer that is to read the world accepts. A larger chunk
+    // fails the export; chunks that do not fit a region file go beside it.
+    std::size_t max_chunk_bytes{ImportOptions{}.max_chunk_bytes};
+    std::size_t max_region_bytes{anvil::max_region_bytes};
 };
 
 struct ExportReport {

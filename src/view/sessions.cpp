@@ -186,6 +186,7 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
         const bool moving = client.motion || client.awaiting_resume || (client.avatar && client.avatar->fruit);
         departures_[uuid] = {p.held, static_cast<std::uint8_t>(p.profile.game_mode), moving};
     }
+    park_book(uuid);
     online_.erase(uuid);
     view_.leave(id);
     relocate(p, std::nullopt);
@@ -855,6 +856,7 @@ bool Sessions::rider_camera(Player& p, const gameplay::PlayerAvatar& avatar, boo
 
 void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
     departures_.clear();
+    drop_saved_books(engine);
     avatar_events(engine, out);
     std::map<PlayerKey, std::vector<const runtime::TransportEffect*>> transports;
     if (bundle_.rules->id == portal_rules) {

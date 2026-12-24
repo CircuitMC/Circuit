@@ -11,6 +11,9 @@ enum class Layout { indexed, dense, single, charged };
 }
 [[nodiscard]] std::optional<Layout> layout(std::string_view key);
 
+// How many levels of children a tag has, counted as the NBT reader does.
+[[nodiscard]] std::size_t nesting(const protocol::nbt::Tag&);
+
 // A single top-level component patch shares these limits across all branches.
 // Charge gaps in a sparse container too. A chain of slot 255 entries must
 // not turn a short list of compounds into unbounded work.
@@ -24,6 +27,9 @@ struct Cursor {
     Budget* budget{};
     unsigned depth{};
     bool loose_count{}; // Dense lists and use remainders allow counts above the item limit.
+    // Writing only. When set, empty slots without a saved form are left out
+    // and named here, and `save` may correct a count or a damage value.
+    std::vector<std::string>* lost{};
 };
 
 using Load = std::function<std::expected<contracts::ItemStack, std::string>(const protocol::nbt::Tag&, Cursor)>;

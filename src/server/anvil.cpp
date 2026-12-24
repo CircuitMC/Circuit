@@ -12,6 +12,7 @@
 #include "anvil_density.hpp"
 #include "anvil_fight.hpp"
 #include "anvil_pending.hpp"
+#include "anvil_item_walk.hpp"
 #include "anvil_nested.hpp"
 #include "anvil_projectiles.hpp"
 #include "anvil_animals.hpp"
@@ -82,8 +83,10 @@ namespace fs = std::filesystem;
 
 namespace {
 constexpr std::size_t sector = 4096;
-constexpr std::size_t max_region_bytes = std::size_t{256} << 20;
 constexpr std::size_t max_level_bytes = std::size_t{16} << 20;
+// An item may use what is left of the shared nesting limit below the deepest
+// place that holds one, an actor riding another in a chunk.
+constexpr std::size_t max_item_depth = max_nbt_depth - 16;
 constexpr std::int32_t level_dat_version = 19133;
 
 // ---- bytes, compression and files -----------------------------------------
@@ -167,7 +170,7 @@ std::expected<Tag, std::string> parse_nbt(std::span<const std::byte> data, std::
     std::string name;
     const bool unique = file == NbtFile::random_sequences || file == NbtFile::flat_biomes || file == NbtFile::level ||
                         file == NbtFile::scoreboard || file == NbtFile::raids || unique_entity_keys;
-    auto tag = nbt::read_named(r, name, {.max_depth = 512, .max_bytes = max_bytes, .reject_duplicate_keys = unique});
+    auto tag = nbt::read_named(r, name, {.max_depth = max_nbt_depth, .max_bytes = max_bytes, .reject_duplicate_keys = unique});
     if (!tag || tag->type() != TagType::compound || (file != NbtFile::general && r.remaining())) return std::unexpected("malformed NBT");
     return std::move(*tag);
 }
@@ -175,6 +178,14 @@ std::vector<std::byte> named_nbt(const Tag& root) {
     protocol::Writer w;
     nbt::write_named(w, "", root);
     return w.take();
+}
+// The named form of a file or a chunk that the importer will take back.
+std::expected<std::vector<std::byte>, std::string> bounded_nbt(const Tag& root, std::size_t max_bytes, const std::string& what) {
+    if (nested::nesting(root) > max_nbt_depth)
+        return std::unexpected(std::format("{} is nested deeper than {} levels", what, max_nbt_depth));
+    auto bytes = named_nbt(root);
+    if (bytes.size() > max_bytes) return std::unexpected(std::format("{} exceeds the decoded limit of {} bytes", what, max_bytes));
+    return bytes;
 }
 
 // ---- NBT access -------------------------------------------------------------
@@ -475,16 +486,24 @@ std::expected<std::vector<StoredChunk>, std::string> read_region(const fs::path&
 }
 
 // Writes chunks (all of one region) as a region file with zlib compression;
-// a chunk over 255 sectors goes to its own c.<x>.<z>.mcc file.
-std::expected<void, std::string> write_region(const fs::path& file, const std::vector<std::pair<ChunkPos, Tag>>& chunks) {
+// a chunk over 255 sectors goes to its own c.<x>.<z>.mcc file, as does one
+// that would make the region file larger than `max_region`.
+std::expected<void, std::string> write_region(const fs::path& file, const std::vector<std::pair<ChunkPos, Tag>>& chunks,
+                                              std::size_t max_chunk, std::size_t max_region) {
     std::vector<std::byte> out(2 * sector);
+    auto left = chunks.size();
     for (const auto& [pos, root] : chunks) {
-        const auto compressed = protocol::deflate_bytes(named_nbt(root));
+        const auto raw = bounded_nbt(root, max_chunk, std::format("{} chunk {} {}", file.filename().string(), pos.x, pos.z));
+        if (!raw) return std::unexpected(raw.error());
+        const auto compressed = protocol::deflate_bytes(*raw);
         const auto k = static_cast<std::size_t>((pos.x & 31) + (pos.z & 31) * 32);
         const auto offset = out.size() / sector;
         std::uint8_t type = 2;
         std::span<const std::byte> body(compressed);
-        if (compressed.size() + 5 > 255 * sector) {
+        // Each chunk still to come takes at least one sector.
+        --left;
+        const auto grown = (out.size() + 5 + compressed.size() + sector - 1) / sector * sector + left * sector;
+        if (compressed.size() + 5 > 255 * sector || grown > max_region) {
             if (auto ok = write_file(file.parent_path() / std::format("c.{}.{}.mcc", pos.x, pos.z), compressed); !ok) return ok;
             type = 2 | 128;
             body = {};
@@ -499,6 +518,8 @@ std::expected<void, std::string> write_region(const fs::path& file, const std::v
         if (offset > 0xFFFFFF) return std::unexpected("region file too large");
         put_be32(out, 4 * k, static_cast<std::uint32_t>((offset << 8) | sectors));
     }
+    if (out.size() > max_region)
+        return std::unexpected(std::format("{} exceeds the limit of {} bytes", file.filename().string(), max_region));
     return write_file(file, out);
 }
 
@@ -687,6 +708,108 @@ public:
         if (!c.keys().empty()) item.set("components", std::move(c));
         return {};
     }
+    // The stack as it can be saved and read back within `levels` of nesting.
+    // Components without a lossless saved form are taken out, first from the
+    // items inside it and only then from the stack. `lost` names each change.
+    // A stack of another version, or whose damage contradicts its components,
+    // is a fault of the state, not of one item: it comes back as it is, and
+    // stops the export.
+    contracts::ItemStack mend(const contracts::ItemStack& s, nested::Cursor cursor, std::size_t levels,
+                              std::vector<std::string>& lost) const {
+        const bool loose = cursor.loose_count;
+        const auto parts = gameplay::items::split_damage(s);
+        const auto& source = s.components;
+        if (!parts || (!source.empty() && source.protocol() != codec_->protocol())) return s;
+        std::string why;
+        if (auto back = reload(s.item, s.count, parts->rest, parts->damage, cursor, levels, why)) {
+            if (*back != s) lost.push_back("a value that reads back differently");
+            return *back;
+        }
+        cursor.loose_count = true;
+        contracts::ItemStack kept{s.item, s.count};
+        std::vector<contracts::ComponentPatch::Added> added;
+        std::vector<std::uint16_t> removed;
+        std::optional<std::int32_t> damage;
+        const auto attempt = [&] {
+            contracts::ComponentPatch patch;
+            if (!added.empty() || !removed.empty()) {
+                auto checked = codec_->check(contracts::ComponentPatch::make(codec_->protocol(), added, removed, {}), ctx_);
+                if (!checked) {
+                    why = checked.error();
+                    return false;
+                }
+                patch = std::move(*checked);
+            }
+            auto back = reload(s.item, s.count, patch, damage, cursor, levels, why);
+            if (back) kept = std::move(*back);
+            return back.has_value();
+        };
+        const auto drop = [&](std::string_view key) { lost.push_back(std::format("minecraft:{} ({})", key, why)); };
+        for (const auto type : parts->rest.removed()) {
+            removed.push_back(type);
+            if (attempt()) continue;
+            drop(std::format("{} removal", codec_->type_name(type)));
+            removed.pop_back();
+        }
+        for (const auto& part : parts->rest.added()) {
+            const auto key = codec_->type_name(part.type);
+            added.push_back(part);
+            if (attempt()) continue;
+            if (const auto layout = nested::layout(key)) {
+                std::vector<std::string> inner;
+                if (auto bytes = mend_nested(*layout, part.value, cursor, levels, inner)) {
+                    added.back().value = std::move(*bytes);
+                    if (attempt()) {
+                        for (const auto& entry : inner) lost.push_back(std::format("minecraft:{}: {}", key, entry));
+                        continue;
+                    }
+                }
+            }
+            drop(key);
+            added.pop_back();
+        }
+        if (parts->damage) {
+            damage = parts->damage;
+            if (!attempt()) drop("damage");
+        }
+        if (const auto most = gameplay::items::max_stack(kept); !loose && kept.count > most) {
+            lost.push_back(std::format("{} of {} items (the stack limit is {})", kept.count - most, kept.count, most));
+            kept.count = static_cast<std::uint8_t>(most);
+        }
+        return kept;
+    }
+    // The same for the component map of a block entity.
+    contracts::ComponentPatch mend(const contracts::ComponentPatch& source, std::vector<std::string>& lost) const {
+        std::string why;
+        const auto saves = [&](const contracts::ComponentPatch& patch) {
+            Tag map;
+            std::optional<Tag> name;
+            if (auto ok = save(patch, std::nullopt, map, &name); !ok) why = ok.error();
+            else if (nested::nesting(map) > max_item_depth || (name && nested::nesting(*name) > max_item_depth)) why = "nested too deep";
+            else return true;
+            return false;
+        };
+        if (source.empty() || source.protocol() != codec_->protocol() || saves(source)) return source;
+        contracts::ComponentPatch kept;
+        std::vector<contracts::ComponentPatch::Added> added;
+        const std::vector<std::uint16_t> removed(source.removed().begin(), source.removed().end());
+        const auto attempt = [&] {
+            if (added.empty() && removed.empty()) return true;
+            auto patch = codec_->check(contracts::ComponentPatch::make(codec_->protocol(), added, removed, {}), ctx_);
+            if (!patch) why = patch.error();
+            if (!patch || !saves(*patch)) return false;
+            kept = std::move(*patch);
+            return true;
+        };
+        static_cast<void>(attempt());
+        for (const auto& part : source.added()) {
+            added.push_back(part);
+            if (attempt()) continue;
+            lost.push_back(std::format("minecraft:{} ({})", codec_->type_name(part.type), why));
+            added.pop_back();
+        }
+        return kept;
+    }
     // The reference state for a stored block state, or nullopt.
     std::optional<BlockState> block(const std::string& notation) {
         if (const auto it = blocks_.find(notation); it != blocks_.end()) return it->second;
@@ -722,6 +845,58 @@ public:
     std::string block_name(BlockState s) const { return protocol::parse_notation(mapping_->notation(s))->first; }
 
 private:
+    // What the importer makes of a stack with these components, or why it
+    // cannot be saved. Leaves the budget of `cursor` as it was.
+    std::optional<contracts::ItemStack> reload(std::uint16_t id, std::uint8_t count, const contracts::ComponentPatch& patch,
+                                               std::optional<std::int32_t> damage, nested::Cursor cursor, std::size_t levels,
+                                               std::string& why) const {
+        const auto budget = cursor.budget ? *cursor.budget : nested::Budget{};
+        auto left = budget;
+        cursor.budget = &left;
+        auto item = Tag::compound();
+        item.set("id", Tag::string(item_name(id)));
+        item.set("count", Tag::int_(count));
+        Tag map;
+        if (auto ok = save(patch, damage, map, nullptr, cursor, potion_form(id, true)); !ok) {
+            why = ok.error();
+            return {};
+        }
+        if (!map.keys().empty()) item.set("components", std::move(map));
+        if (nested::nesting(item) > levels) {
+            why = "nested too deep";
+            return {};
+        }
+        left = budget;
+        auto back = stack(item, cursor);
+        if (back) return std::move(*back);
+        why = back.error();
+        return {};
+    }
+    // The value of a component that holds items, with each of them mended.
+    std::optional<protocol::Bytes> mend_nested(nested::Layout layout, std::span<const std::byte> value, nested::Cursor cursor,
+                                               std::size_t levels, std::vector<std::string>& lost) const {
+        // components, the component, its row and the item in it
+        constexpr std::size_t between = 4;
+        const auto budget = cursor.budget ? *cursor.budget : nested::Budget{};
+        auto left = budget;
+        cursor.budget = &left;
+        cursor.lost = &lost;
+        const nested::Stacks stacks{*tables_, *codec_, ctx_};
+        auto tag = stacks.write(layout, value, cursor, [&](Tag& item, const auto& stack, nested::Cursor child) {
+            std::vector<std::string> inner;
+            child.lost = nullptr;
+            const auto good = mend(stack, child, levels > between ? levels - between : 0, inner);
+            for (const auto& entry : inner) lost.push_back(std::format("{}: {}", item_name(stack.item), entry));
+            item.set("count", Tag::int_(good.count));
+            return set_components(item, good, child);
+        });
+        if (!tag) return {};
+        left = budget;
+        cursor.lost = nullptr;
+        auto bytes = read_nested(layout, *tag, cursor);
+        if (!bytes) return {};
+        return std::move(*bytes);
+    }
     std::expected<protocol::Bytes, std::string> read_nested(nested::Layout layout, const Tag& value,
                                                                nested::Cursor cursor) const {
         const nested::Stacks stacks{*tables_, *codec_, ctx_};
@@ -3930,6 +4105,22 @@ private:
 
 // ---- export -------------------------------------------------------------------
 
+// A compressed data file within the limits of the importer.
+std::expected<std::vector<std::byte>, std::string> packed_data(std::span<const std::byte> raw, const std::string& what) {
+    if (raw.size() > max_level_bytes) return std::unexpected(what + " exceeds the decoded byte limit");
+    auto bytes = gzip(raw);
+    if (bytes.size() > max_level_bytes) return std::unexpected(what + " exceeds the compressed byte limit");
+    return bytes;
+}
+std::expected<void, std::string> write_data(const fs::path& file, const Tag& root) {
+    const auto name = file.filename().string();
+    const auto raw = bounded_nbt(root, max_level_bytes, name);
+    if (!raw) return std::unexpected(raw.error());
+    const auto bytes = packed_data(*raw, name);
+    if (!bytes) return std::unexpected(bytes.error());
+    return write_file(file, *bytes);
+}
+
 class Exporter {
 public:
     Exporter(const WorldDump& state, const contracts::VersionBundle& bundle, const ExportOptions& options,
@@ -4057,6 +4248,8 @@ private:
                     return std::unexpected(std::format("the world has state in {}; Anvil export writes the overworld only yet",
                                                        contracts::dimension_name(level.dimension)));
             if (world_.levels.size() > 1) return std::unexpected("duplicate overworld");
+            if (state_.chunks.size() + state_.pending_structures.size() > ImportOptions{}.max_chunks)
+                return std::unexpected("too many chunks for default import");
             return {};
         }
         if (!world_.entity_namespace || !bundle_.rules || bundle_.rules->id != contracts::portal_rules)
@@ -4485,9 +4678,11 @@ private:
             return std::unexpected("the world holds content Circuit cannot write to Anvil yet; nothing was exported:" + list);
         }
         for (const auto& [rc, chunks] : regions)
-            if (auto ok = write_region(dir / "region" / std::format("r.{}.{}.mca", rc.first, rc.second), chunks); !ok) return ok;
+            if (auto ok = write_region(dir / "region" / std::format("r.{}.{}.mca", rc.first, rc.second), chunks,
+                                      options_.max_chunk_bytes, options_.max_region_bytes); !ok) return ok;
         for (const auto& [rc, chunks] : entity_regions)
-            if (auto ok = write_region(dir / "entities" / std::format("r.{}.{}.mca", rc.first, rc.second), chunks); !ok) return ok;
+            if (auto ok = write_region(dir / "entities" / std::format("r.{}.{}.mca", rc.first, rc.second), chunks,
+                                      options_.max_chunk_bytes, options_.max_region_bytes); !ok) return ok;
         report_.regions = regions.size();
         report_.notes.push_back("lighting is left for the game to compute");
         if (unbound_vexes) report_.notes.push_back(
@@ -4540,9 +4735,9 @@ private:
             report_.notes.push_back("stored biome cells override the dimension's default source");
         else if (biomes_) report_.notes.push_back("biomes follow the selected custom generator");
         else report_.notes.push_back("biomes are written as " + options_.flat_biome);
-        if (auto ok = write_file(dir / "data" / "random_sequences.dat", gzip(named_nbt(sequences_tag()))); !ok) return ok;
+        if (auto ok = write_data(dir / "data" / "random_sequences.dat", sequences_tag()); !ok) return ok;
         if (!options_.forced_chunks.empty())
-            if (auto ok = write_file(dir / "data" / "chunks.dat", gzip(named_nbt(forced_chunks_tag()))); !ok) return ok;
+            if (auto ok = write_data(dir / "data" / "chunks.dat", forced_chunks_tag()); !ok) return ok;
         if (state_.dimension != contracts::DimensionId::the_nether) {
             const bool end = state_.dimension == contracts::DimensionId::the_end;
             const auto& raids = world_.raids.levels[end];
@@ -4551,11 +4746,7 @@ private:
                 auto root = Tag::compound();
                 root.set("data", raid_data::write(raids, bundle_.protocol == 772));
                 root.set("DataVersion", Tag::int_(bundle_.data_version));
-                auto bytes = named_nbt(root);
-                if (bytes.size() > max_level_bytes) return std::unexpected("raid data exceeds the decoded byte limit");
-                const auto compressed = gzip(bytes);
-                if (compressed.size() > max_level_bytes) return std::unexpected("raid data exceeds the encoded byte limit");
-                if (auto ok = write_file(dir / "data" / (end ? "raids_end.dat" : "raids.dat"), compressed); !ok)
+                if (auto ok = write_data(dir / "data" / (end ? "raids_end.dat" : "raids.dat"), root); !ok)
                     return ok;
                 if (std::ranges::any_of(raids.events, [](const auto& r) { return r.spawn || r.celebration; }))
                     report_.notes.push_back("Anvil recomputes raid spawn sites and restarts the celebration clock");
@@ -4565,17 +4756,17 @@ private:
         }
         if (state_.dimension != contracts::DimensionId::overworld) return {};
         if (auto ok = command_data::save(dir / "data", bundle_.data_version, world_.command_storage,
-                [](const fs::path& file, std::span<const std::byte> raw) { return write_file(file, gzip(raw)); }); !ok)
+                [](const fs::path& file, std::span<const std::byte> raw) -> std::expected<void, std::string> {
+                    const auto bytes = packed_data(raw, file.filename().string());
+                    if (!bytes) return std::unexpected(bytes.error());
+                    return write_file(file, *bytes);
+                }); !ok)
             return ok;
         if (!world_.scores.empty()) {
             auto root = Tag::compound();
             root.set("data", score_data::write_board(world_.scores.image(), bundle_.protocol == 772));
             root.set("DataVersion", Tag::int_(bundle_.data_version));
-            auto bytes = named_nbt(root);
-            if (bytes.size() > max_level_bytes) return std::unexpected("scoreboard.dat exceeds the decoded byte limit");
-            auto compressed = gzip(bytes);
-            if (compressed.size() > max_level_bytes) return std::unexpected("scoreboard.dat exceeds the compressed byte limit");
-            if (auto ok = write_file(dir / "data" / "scoreboard.dat", compressed); !ok) return ok;
+            if (auto ok = write_data(dir / "data" / "scoreboard.dat", root); !ok) return ok;
         }
         // Maps as the official servers save them, defaults left out.
         if (world_.last_map_id >= 0) {
@@ -4584,7 +4775,7 @@ private:
             auto root = Tag::compound();
             root.set("data", std::move(counts));
             root.set("DataVersion", Tag::int_(bundle_.data_version));
-            if (auto ok = write_file(dir / "data" / "idcounts.dat", gzip(named_nbt(root))); !ok) return ok;
+            if (auto ok = write_data(dir / "data" / "idcounts.dat", root); !ok) return ok;
         }
         for (const auto& map : world_.maps) {
             auto data = Tag::compound();
@@ -4628,7 +4819,7 @@ private:
             auto root = Tag::compound();
             root.set("data", std::move(data));
             root.set("DataVersion", Tag::int_(bundle_.data_version));
-            if (auto ok = write_file(dir / "data" / std::format("map_{}.dat", map.id), gzip(named_nbt(root))); !ok) return ok;
+            if (auto ok = write_data(dir / "data" / std::format("map_{}.dat", map.id), root); !ok) return ok;
         }
         std::optional<Tag> embedded;
         if (options_.players) {
@@ -4637,11 +4828,7 @@ private:
                                     [this](const auto& player) { return write_root_boat(player); }, &world_.raids);
             if (!ok) return ok;
         }
-        auto level = named_nbt(level_tag(std::move(embedded)));
-        if (level.size() > max_level_bytes) return std::unexpected("level.dat exceeds the decoded byte limit");
-        auto packed = gzip(level);
-        if (packed.size() > max_level_bytes) return std::unexpected("level.dat exceeds the compressed byte limit");
-        return write_file(dir / "level.dat", packed);
+        return write_data(dir / "level.dat", level_tag(std::move(embedded)));
     }
 
     Tag forced_chunks_tag() const {
@@ -5818,6 +6005,67 @@ std::expected<ImportResult, std::string> import_pack_world(
     }
 }
 
+// One item that Anvil cannot hold does not stop the export of a world. This
+// gives a copy of the state without what cannot be saved of each such item,
+// and a note with its place, or nothing when every item can be saved.
+static std::optional<WorldDump> mend_items(const WorldDump& state, const contracts::VersionBundle& bundle,
+                                           const ExportOptions& options, std::vector<std::string>& notes) {
+    const Content content(bundle, options.components);
+    std::optional<WorldDump> out;
+    const auto note = [&](const std::string& where, const std::string& what, const std::vector<std::string>& lost) {
+        std::string list;
+        for (const auto& entry : lost) list += (list.empty() ? "" : "; ") + entry;
+        notes.push_back(std::format("{}: {} written without {}", where, what, list));
+    };
+    const auto mender = [&](std::string place) {
+        return [&, place = std::move(place)](contracts::ItemStack& stack, bool loose, const std::string& where) {
+            std::vector<std::string> lost;
+            auto good = content.mend(stack, {.loose_count = loose}, max_item_depth, lost);
+            if (lost.empty()) return false;
+            note(place + ", " + where, content.item_name(stack.item), lost);
+            stack = std::move(good);
+            return true;
+        };
+    };
+    const auto edit = [&]() -> WorldDump& {
+        if (!out) out = state;
+        return *out;
+    };
+    for (std::size_t l = 0; l < state.levels.size(); ++l) {
+        const auto& level = state.levels[l];
+        const std::string dimension(contracts::dimension_name(level.dimension));
+        for (std::size_t i = 0; i < level.block_entities.size(); ++i) {
+            const auto& [pos, be] = level.block_entities[i];
+            if (be.components.empty() && be.slots.empty() && !be.treasure && !be.trial) continue;
+            const auto place = std::format("{} block {} {} {}", dimension, pos.x, pos.y, pos.z);
+            auto copy = be;
+            bool changed = item_walk::block(copy, mender(place));
+            std::vector<std::string> lost;
+            auto components = content.mend(be.components, lost);
+            if (!lost.empty()) {
+                note(place, "block entity", lost);
+                copy.components = std::move(components);
+                changed = true;
+            }
+            if (changed) edit().levels[l].block_entities[i].second = std::move(copy);
+        }
+        for (std::size_t i = 0; i < level.entities.size(); ++i) {
+            const auto& e = level.entities[i];
+            auto copy = e;
+            if (item_walk::entity(copy, mender(std::format("{} {} {} at {:.2f} {:.2f} {:.2f}", dimension,
+                    gameplay::entity_kind_name(e.kind), e.uuid.text(), e.position.x, e.position.y, e.position.z))))
+                edit().levels[l].entities[i] = std::move(copy);
+        }
+    }
+    if (options.players)
+        for (std::size_t i = 0; i < state.players.size(); ++i) {
+            auto copy = state.players[i];
+            if (item_walk::player(copy, mender("player " + contracts::uuid_text(copy.player.hi, copy.player.lo))))
+                edit().players[i] = std::move(copy);
+        }
+    return out;
+}
+
 static std::expected<ExportReport, std::string> export_checked(
     const gameplay::WorldDump& state, const contracts::VersionBundle& bundle, const fs::path& target,
     const ExportOptions& options, std::optional<ExperimentIdentity> experiment,
@@ -5834,7 +6082,11 @@ static std::expected<ExportReport, std::string> export_checked(
                 for (const auto& e : level.entities)
                     if (auto fault = gameplay::entity_payload_fault(e)) return std::unexpected(std::string(*fault));
         }
-        return Exporter(state, bundle, options, std::move(experiment), external).run(target);
+        std::vector<std::string> notes;
+        const auto mended = mend_items(state, bundle, options, notes);
+        auto report = Exporter(mended ? *mended : state, bundle, options, std::move(experiment), external).run(target);
+        if (report) report->notes.insert(report->notes.end(), std::make_move_iterator(notes.begin()), std::make_move_iterator(notes.end()));
+        return report;
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());
     }
