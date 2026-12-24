@@ -1102,9 +1102,53 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
     };
     std::size_t hatch = 0, hatch_end = 0, bottle_end = 0;
     std::size_t newborn = events.size(), reward = events.size();
-    for (std::size_t i = 0; i < events.size(); ++i) {
+    // Drop a root and everything that waits for a later record. The clients
+    // that could have seen any of it get the current state.
+    const auto abandon = [&](std::span<const TraceRecord> root) {
+        stale(root);
+        const auto reach = [&](EntityView::Target target) {
+            for (const auto& [id, _] : clients_) if (view_.network_id(id, target)) stale(id);
+        };
+        for (const auto* waiting : {&family, &grants}) for (const auto& birth : *waiting) stale(birth.viewer);
+        for (const auto& shot : dispensed) reach(shot.target);
+        if (fatal_impact) reach(*fatal_impact);
+        if (melee_death) reach(*melee_death);
+        if (!melee.empty()) stale(melee.first(1));
+        family.clear();
+        grants.clear();
+        dispensed.clear();
+        fatal_impact.reset();
+        fatal_lava = nullptr;
+        fatal_hostile = false;
+        melee = {};
+        melee_death.reset();
+        hostile_reward = false;
+        crystal_feedback.reset();
+        sweep_source = nullptr;
+        sweep_creature = false;
+        shearing = pearl = landed = nullptr;
+        clicking.reset();
+        closing.reset();
+        powering.reset();
+        hand.reset();
+        shot_timer.reset();
+        summon_reply.reset();
+        command_wound_.reset();
+        pickup = {};
+        cage_effect = assembled = newborn = reward = events.size();
+        hatch = hatch_end = bottle_end = 0;
+    };
+    std::size_t current = 0, observed = 0;
+    bool finishing{};
+    const auto same_root = [&](std::size_t a, std::size_t b) {
+        return events[a].key.level == events[b].key.level && events[a].key.phase == events[b].key.phase &&
+               events[a].key.root == events[b].key.root;
+    };
+    for (std::size_t i = 0; i < events.size(); ++i) try {
         const auto& e = events[i];
-        if (command_wound_ && (e.key.phase != Phase::commands || e.key.root != command_wound_->root)) command_wound_.reset();
+        current = i;
+        finishing = true;
+        if (command_wound_ && !command_wound_->covers(e)) command_wound_.reset();
         if (fatal_impact && (e.dimension != fatal_impact->first || e.key.phase != Phase::entities ||
                              e.key.root != fatal_root || e.kind == TraceKind::arrow_hit_sound ||
                              e.kind == TraceKind::crossbow_hit_sound || e.kind == TraceKind::trident_hit_sound ||
@@ -1130,6 +1174,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (!dispensed.empty() && (e.key.phase != Phase::block_ticks || e.kind == TraceKind::entity_removed))
             finish_dispensed();
         if (!melee.empty()) finish_melee(&e);
+        finishing = false;
+        observed = i + 1;
         if (observe) observe(e);
         // Frozen player turns, fishing and block interactions have delivered their
         // own inventory, births and removals while the world was paused.
@@ -4517,13 +4563,40 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         }
         default: break; // Final state and caller-owned systems consume the remaining records.
         }
+    } catch (const std::exception& fault) {
+        // The feedback that waits at the start of a record belongs to the
+        // ones before it. That record itself is then presented as usual.
+        const bool earlier = finishing && current && !same_root(current - 1, current);
+        const auto at = earlier ? current - 1 : current;
+        if (!recover(fault, "the records of a turn", events, at)) throw;
+        auto first = at, last = at + 1;
+        while (first && same_root(first - 1, at)) --first;
+        while (last < events.size() && same_root(last, at)) ++last;
+        abandon(std::span{events}.subspan(first, last - first));
+        for (auto j = std::max(first, observed); observe && j < last; ++j) observe(events[j]);
+        observed = std::max(observed, last);
+        for (auto j = first; j < last; ++j) {
+            const auto& skipped = events[j];
+            if (skipped.kind == TraceKind::command_applied || skipped.kind == TraceKind::command_rejected) settle(skipped);
+        }
+        // Later movements match the head of this list.
+        while (!pistons.empty() && pistons.front().event < last) pistons = pistons.subspan(1);
+        i = last - 1;
     }
-    if (crystal_feedback) throw std::logic_error("unfinished crystal strike");
-    if (!melee.empty()) finish_melee(nullptr);
-    if (fatal_impact) finish_impact();
-    if (!grants.empty()) finish_grants();
-    if (!dispensed.empty()) finish_dispensed();
-    view_.finish_births(family, out);
+    try {
+        if (crystal_feedback) throw std::logic_error("unfinished crystal strike");
+        if (!melee.empty()) finish_melee(nullptr);
+        if (fatal_impact) finish_impact();
+        if (!grants.empty()) finish_grants();
+        if (!dispensed.empty()) finish_dispensed();
+        view_.finish_births(family, out);
+    } catch (const std::exception& fault) {
+        const auto at = events.empty() ? 0 : events.size() - 1;
+        if (!recover(fault, "the end of a turn", events, at)) throw;
+        auto first = at;
+        while (first && same_root(first - 1, at)) --first;
+        abandon(std::span{events}.subspan(first));
+    }
 }
 
 } // namespace circuit::view

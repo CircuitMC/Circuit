@@ -51,7 +51,9 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out, co
     const TraceRecord* pearl{};
     const bool projectiles = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
     bool melee{}, splash{}, rocket{};
-    for (const auto& e : trace) {
+    std::size_t next{};
+    for (const auto& e : trace) try {
+        ++next;
         using enum TraceKind;
         if (!frozen && prefix_ && e.key.phase == Phase::commands && prefix_->avatar_roots.contains(e.key.root))
             continue;
@@ -318,6 +320,9 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out, co
                 tick.lethal |= bool(e.c & strike::killed);
             }
         }
+    } catch (const std::exception& error) {
+        if (!recover(error, "the events of players", trace, next - 1)) throw;
+        stale(std::span{trace}.subspan(next - 1, 1));
     }
     if (!frozen) reports_.clear();
 }
@@ -330,7 +335,7 @@ void Sessions::combat_damage(const Player& p, net::Outbox& out, bool living_sour
 
 Sessions::CommandWound Sessions::wound_of(const runtime::Engine& engine, const TraceRecord& e) const {
     if ((e.a & 255) >= gameplay::harm_count) throw std::logic_error("invalid command wound");
-    CommandWound wound{e.key.root, static_cast<Harm>(e.a & 255)};
+    CommandWound wound{e.key.phase, e.key.root, static_cast<Harm>(e.a & 255)};
     if (const EntityId id{e.a >> 8}; id.value) {
         for (std::uint8_t i = 0; i < dimension_count && !wound.attacker; ++i)
             if (const auto body = engine.entity(static_cast<DimensionId>(i), id); body && body->uuid == entity::Uuid{e.b, e.c}) {
@@ -347,14 +352,20 @@ Sessions::CommandWound Sessions::wound_of(const runtime::Engine& engine, const T
 void Sessions::read_wounds(const runtime::Engine& engine) {
     named_wounds_.clear();
     std::optional<CommandWound> last;
-    for (const auto& e : engine.events()) {
-        if (last && (e.key.phase != Phase::commands || e.key.root != last->root)) last.reset();
+    const auto events = std::span{engine.events()};
+    for (std::size_t i = 0; i < events.size(); ++i) try {
+        const auto& e = events[i];
+        if (last && !last->covers(e)) last.reset();
         if (e.kind == TraceKind::command_wound) last = wound_of(engine, e);
         if (e.kind != TraceKind::player_hurt) continue;
         const auto who = online_.find({e.a, e.b});
         if (who == online_.end()) continue;
         named_wounds_.erase(who->second);
         if (last && static_cast<Harm>(e.c & 255) == last->type) named_wounds_.emplace(who->second, *last);
+    } catch (const std::exception& fault) {
+        // The death is announced without the name that the command gave.
+        last.reset();
+        if (!recover(fault, "the wounds of a command", events, i)) throw;
     }
 }
 
