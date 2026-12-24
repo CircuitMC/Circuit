@@ -10,6 +10,7 @@
 #include <optional>
 #include <set>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // Which block states take random ticks (both official servers;
@@ -93,14 +94,19 @@ bool ticks_section_randomly(BlockState s) {
 // 64 slots while they fill at most three quarters of it: the key 0 (the
 // chunk at 0, 0) first, then the slots from the top down, a key at the slot
 // of its mix (see below) or, when that is taken, the next free one up. The
-// official servers fill the table as chunks start to tick; Circuit fills it
-// nearest the chunks' center first (ties by x, then z), which gives the
-// order observed for forced areas, not that of a history of loads.
-// The table also holds the ring of chunks around them that take only block
-// ticks, filled after them, and starts at 16 slots: it doubles when an entry
-// fills more than three quarters, and its keys move from the top slot down.
-// This explains the recorded orders of 16, 25, 27, 36 and 64 forced chunks
-// (random_ticks, chorus_growth and chunk_order_*).
+// official servers fill the table as chunks start to tick; the older rules
+// fill it nearest the chunks' center first (ties by x, then z), which gives the
+// order of forced areas of up to 25 chunks.
+// The newest rules fill it as a server that forces an area after it started
+// does (ringed_order). The table also holds the chunks around the ticking ones
+// that take only block ticks. It starts at 32 slots and doubles when an entry
+// fills more than three quarters, its keys moving from the top slot down.
+// First come the nine chunks around the spawn, here at 0, 0, and the sixteen
+// around those, whether or not they tick; then the ticking chunks, in the order
+// of a table of their own that starts at 16 slots and is filled by x, then z;
+// then the chunks around them. This gives every pick in the recorded areas of
+// 25, 27, 36 and 64 chunks (chunk_order_*). Chunks loaded in another history,
+// or around a spawn elsewhere, have not been observed.
 namespace {
 std::uint64_t chunk_key(ChunkPos c) {
     return static_cast<std::uint64_t>(static_cast<std::uint32_t>(c.x)) | (static_cast<std::uint64_t>(static_cast<std::uint32_t>(c.z)) << 32);
@@ -111,41 +117,58 @@ std::size_t chunk_mix(ChunkPos c) {
     return static_cast<std::size_t>(h ^ (h >> 16));
 }
 
-// `chunks`, nearest their center first, in the order of the shared table.
-std::vector<ChunkPos> ringed_order(const std::vector<ChunkPos>& chunks) {
-    const std::set<ChunkPos> ticking(chunks.begin(), chunks.end());
-    auto all = chunks;
-    auto known = ticking;
-    for (const auto c : chunks)
-        for (int x = -1; x <= 1; ++x)
-            for (int z = -1; z <= 1; ++z)
-                if (const ChunkPos beside{c.x + x, c.z + z}; known.insert(beside).second) all.push_back(beside);
+// `chunks` in the order of an open table of `size` slots that grows.
+std::vector<ChunkPos> table_order(const std::vector<ChunkPos>& chunks, std::size_t size) {
     using Table = std::vector<std::optional<ChunkPos>>;
-    Table table(16);
+    Table table(size);
     const auto put = [](Table& t, ChunkPos c) {
         auto slot = chunk_mix(c) & (t.size() - 1);
         while (t[slot]) slot = (slot + 1) & (t.size() - 1);
         t[slot] = c;
     };
+    std::vector<ChunkPos> out;
     std::size_t count = 0;
-    for (const auto c : all) {
+    for (const auto c : chunks) {
         if (chunk_key(c) != 0) put(table, c);
+        else out.push_back(c);
         if (++count <= table.size() / 4 * 3) continue;
         Table wider(table.size() * 2);
         for (auto slot = table.size(); slot-- > 0;)
             if (table[slot]) put(wider, *table[slot]);
         table = std::move(wider);
     }
-    std::vector<ChunkPos> out;
-    if (ticking.contains({0, 0})) out.push_back({0, 0});
     for (auto slot = table.size(); slot-- > 0;)
-        if (table[slot] && ticking.contains(*table[slot])) out.push_back(*table[slot]);
+        if (table[slot]) out.push_back(*table[slot]);
+    return out;
+}
+
+std::vector<ChunkPos> ringed_order(std::vector<ChunkPos> chunks) {
+    std::ranges::sort(chunks, {}, [](ChunkPos c) { return std::pair{c.x, c.z}; });
+    std::vector<ChunkPos> all;
+    std::set<ChunkPos> known;
+    const auto add = [&](const std::vector<ChunkPos>& inner) {
+        for (const auto c : inner)
+            if (known.insert(c).second) all.push_back(c);
+        for (const auto c : inner)
+            for (int x = -1; x <= 1; ++x)
+                for (int z = -1; z <= 1; ++z)
+                    if (const ChunkPos beside{c.x + x, c.z + z}; known.insert(beside).second) all.push_back(beside);
+    };
+    std::vector<ChunkPos> spawn;
+    for (int x = -1; x <= 1; ++x)
+        for (int z = -1; z <= 1; ++z) spawn.push_back({x, z});
+    add(spawn);
+    add(table_order(chunks, 16));
+    const std::set<ChunkPos> ticking(chunks.begin(), chunks.end());
+    auto out = table_order(all, 32);
+    std::erase_if(out, [&](ChunkPos c) { return !ticking.contains(c); });
     return out;
 }
 } // namespace
 
 std::vector<ChunkPos> random_tick_order(std::vector<ChunkPos> chunks, bool ringed) {
     if (chunks.empty()) return chunks;
+    if (ringed) return ringed_order(std::move(chunks));
     double cx = 0.0, cz = 0.0;
     for (const auto c : chunks) {
         cx += c.x;
@@ -158,7 +181,6 @@ std::vector<ChunkPos> random_tick_order(std::vector<ChunkPos> chunks, bool ringe
         const double db = (b.x - cx) * (b.x - cx) + (b.z - cz) * (b.z - cz);
         return da != db ? da < db : a.x != b.x ? a.x < b.x : a.z < b.z;
     });
-    if (ringed) return ringed_order(chunks);
     std::size_t size = 64;
     while (chunks.size() * 4 > size * 3) size *= 2;
     const auto mix = [](std::uint64_t k) {

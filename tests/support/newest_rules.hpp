@@ -135,6 +135,15 @@ inline contracts::DimensionId take_level(evidence::Fixture& f) {
     return contracts::DimensionId::overworld;
 }
 
+// The chunks around the spawn tick in every official recording. The runner
+// loads only a scene's area and one chunk around it, so a scene of random
+// ticks elsewhere declares the spawn with its default radius.
+inline void load_spawn(evidence::Fixture& f) {
+    const auto lo = contracts::chunk_of(f.area_min), hi = contracts::chunk_of(f.area_max);
+    const auto covers = [](std::int32_t from, std::int32_t to) { return from <= 0 && to >= 0; };
+    if (!covers(lo.x, hi.x) || !covers(lo.z, hi.z)) f.gamerules.emplace_back("spawnChunkRadius", "2");
+}
+
 inline bool rolls_loot(const evidence::Fixture& f) { return std::ranges::find(f.mechanisms, "loot") != f.mechanisms.end(); }
 
 } // namespace circuit::test

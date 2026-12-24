@@ -16,5 +16,5 @@
     "collision/flows",
     "growth/lava_nether"
   ],
-  "note": "The overworld's lava and, under circuit-reference-rules-v15, the Nether's with its faster flow; fire from lava and entities in lava are in the fire and entity rows"
+  "note": "The overworld's lava and, under circuit-reference-rules-v15, the Nether's with its faster flow over open ground; the Nether's beside water, soul soil and blue ice and the fire it starts there are not compared; fire from lava and entities in lava are in the fire and entity rows"
 }

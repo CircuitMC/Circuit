@@ -16,21 +16,29 @@ using namespace circuit::test;
 namespace fs = std::filesystem;
 using Outcome = circuit::evidence::FixtureReport::Outcome;
 
-void compare(const char* release, const char* scenes = "growth") {
+// `more`: recordings that the default rules also run (tests/fixtures/harness*).
+void compare(const char* release, const char* scenes = "growth", const std::vector<fs::path>& more = {}) {
     const fs::path directory = fs::path(CIRCUIT_SOURCE_DIR) / "tests/fixtures" / scenes / release;
     std::size_t compared = 0;
     std::string failures;
-    for (const auto& entry : sorted_entries({directory})) {
-        auto trace = read_fixture(entry.path());
+    std::vector<fs::path> files;
+    for (const auto& entry : sorted_entries({directory})) files.push_back(entry.path());
+    for (const auto& path : more) files.push_back(fs::path(CIRCUIT_SOURCE_DIR) / "tests/fixtures" / path);
+    for (const auto& file : files) {
+        auto trace = read_fixture(file);
         const auto biome = take_biome(trace);
         const auto level = take_level(trace);
-        require(trace.game_version == release && trace.source == circuit::contracts::EvidenceSource::harness_trace, "an official recording of this release");
+        load_spawn(trace);
+        // The harness records the overworld only: the Nether's lava was watched
+        // by commands on the unmodified servers.
+        require(trace.game_version == release && (trace.source == circuit::contracts::EvidenceSource::harness_trace
+                || trace.source == circuit::contracts::EvidenceSource::controlled_experiment), "an official recording of this release");
         if (rolls_loot(trace)) continue;
         for (const bool reference : {false, true}) {
             const auto executor = newest_executor(reference ? circuit::oracle::oracle_engine_factory() : engine_under_test(), {}, {.biome = biome, .level = level});
             const auto r = circuit::evidence::evaluate_fixture(trace, executor);
             if (r.outcome != Outcome::passed)
-                failures += std::format("\n{} on {}: {}", entry.path().filename().string(), reference ? "the oracle" : "the engine", r.detail);
+                failures += std::format("\n{} on {}: {}", file.filename().string(), reference ? "the oracle" : "the engine", r.detail);
         }
         ++compared;
     }
@@ -41,9 +49,14 @@ void compare(const char* release, const char* scenes = "growth") {
 CIRCUIT_TEST("blocks grow, hold and fall as in the official recordings (1.21.8)") { compare("1.21.8"); }
 CIRCUIT_TEST("blocks grow, hold and fall as in the official recordings (1.21.4)") { compare("1.21.4"); }
 
-// Fire in humid biomes, and fire and lava in the Nether.
-CIRCUIT_TEST("fire and lava act by their biome and dimension as in the official recordings (1.21.8)") { compare("1.21.8", "growth_places"); }
-CIRCUIT_TEST("fire and lava act by their biome and dimension as in the official recordings (1.21.4)") { compare("1.21.4", "growth_places"); }
+// Fire in humid biomes, lava in the Nether and in the overworld, and the
+// overworld's fire and lava under the newest rules.
+CIRCUIT_TEST("fire and lava act by their biome and dimension as in the official recordings (1.21.8)") {
+    compare("1.21.8", "growth_places", {"harness/lava_flow.ctrace", "harness/lava_edges.ctrace", "harness/lava_fire.ctrace", "harness/fire_netherrack.ctrace"});
+}
+CIRCUIT_TEST("fire and lava act by their biome and dimension as in the official recordings (1.21.4)") {
+    compare("1.21.4", "growth_places", {"harness-1.21.4/lava_flow.ctrace", "harness-1.21.4/lava_edges.ctrace", "harness-1.21.4/fire_netherrack.ctrace"});
+}
 
 // What the newest rules added must not reach histories of the older ones.
 CIRCUIT_TEST("the older rules leave the blocks that only the newest ones grow and drop") {

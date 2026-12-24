@@ -4,7 +4,7 @@
     "java-1.21.4",
     "java-1.21.8"
   ],
-  "location": "tests/fixtures/growth_places/{1.21.4,1.21.8}/ (lava_flow_nether, lava_edges_nether; lava_fire_nether for 1.21.8), checked by tests/evidence/growth_cases.cpp on the engine and the oracle under circuit-reference-rules-v15; external: circuit-harness 0.38.0",
+  "location": "tests/fixtures/growth_places/{1.21.4,1.21.8}/ (lava_levels_nether, lava_levels), checked by tests/evidence/growth_cases.cpp on the engine and the oracle under circuit-reference-rules-v15; watched by commands on the unmodified official servers",
   "status": "passing",
-  "description": "Lava spreading, falling and receding in the Nether, beside soul soil, blue ice and waterlogged blocks, and setting fire"
+  "description": "Lava spreading along a channel and on a floor, toward holes four and five steps away, falling and receding in the Nether, and the same scene in the overworld, by the state of every cell after each change"
 }
