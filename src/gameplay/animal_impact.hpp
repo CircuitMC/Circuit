@@ -18,6 +18,13 @@ inline bool magic_impact(const Entity& source) noexcept {
            source.kind == EntityKind::evoker_fangs;
 }
 
+// A skull whose shooter is gone hurts by magic: it neither pushes nor
+// meets armor. The blast that follows is an ordinary explosion.
+[[nodiscard]] inline bool stray_skull(RuleContext& ctx, const Entity& source, BlastImpact blast) {
+    return source.kind == EntityKind::wither_skull && !blast.radial &&
+           !fireball_actor(ctx, source.fireball().owner, source.position).living();
+}
+
 // Immunity checks the current player, independently of ammunition
 // pickup rights or the player's mode at release.
 [[nodiscard]] inline bool creative_arrow(RuleContext& ctx, const Entity* source,

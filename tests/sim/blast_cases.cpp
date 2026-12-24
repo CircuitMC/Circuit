@@ -49,13 +49,16 @@ float health(const Entity& e) {
 void still(Entity& e) {
     e.velocity = {};
     auto calm = e;
+    if (e.kind == EntityKind::armor_stand) return;
     if (e.has_ground_body()) {
         (void)calm.set_ground_roam({});
         calm.hostile_mob().activity = {};
         calm.hostile_mob().no_ai = true;
+        if (e.fire_mob()) calm.mob().edit_airborne() = {};
     }
     else if (e.undead_family()) calm.undead().no_ai = true;
     else if (e.fish_family()) calm.fish().no_ai = true;
+    else if (e.kind == EntityKind::endermite) calm.endermite().traits.no_ai = true;
     else if (animal_species(e.kind)) {
         require(calm.set_animal_traits({}), "forget the pose");
         calm.animal().activity = {};
@@ -78,8 +81,15 @@ struct Yard : dispenser::Rack {
     BlockState part(std::string_view name) const {
         return BlockState::registered(registry::block(registry::find_block(bundle.schema.content_release, name).value()).default_state);
     }
-    // The world after a spawn egg, the creature at rest in `at`.
+    // The world after a spawn egg or the summon of a stand, the body at rest in `at`.
     std::optional<WorldDump> hatch(EntityKind kind, Vec3 at) {
+        if (kind == EntityKind::armor_stand) {
+            open(ready);
+            SpawnGroundMob stand{.species = GroundSpecies::armor_stand, .equipment = EquipmentProfile::initial(GroundSpecies::armor_stand)};
+            stand.position = at;
+            stand.health = stand.equipment->maximum(stand.species);
+            return step({watching, stand});
+        }
         const auto egg = items::by_name(std::string(entity_kind_name(kind)) + "_spawn_egg");
         require(egg.has_value(), std::format("an egg of {}", entity_kind_name(kind)));
         open(ready);
@@ -286,9 +296,22 @@ CIRCUIT_TEST("fireballs, wither skulls and wind charges hit and push creatures a
             const auto name = std::format("{} at a {} on {}", types[n], row.kind, games[g]);
             const auto& want = row.by[g][n];
             auto before = yard.hatch(spawner_kind(std::format("minecraft:{}", row.kind)).value(), {6.6, 70.2, 8.5}).value();
-            before.level(home).entities.front().on_ground = false;
+            auto& target = before.level(home).entities.front();
+            target.on_ground = false;
+            if (target.undead_family() && target.undead().loadout.present()) {
+                // The recorded one was summoned without a spawn bonus.
+                auto plain = target.undead().loadout.get();
+                plain.knockback_bonus.reset();
+                require(target.undead().loadout.set(plain), "drop the bonus");
+            }
             yard.open(before);
-            const auto& body = before.level(home).entities.front();
+            if (target.kind == EntityKind::enderman) {
+                // Without ground in reach it cannot step aside, as in the recording.
+                std::vector<CommandBody> dig{watching};
+                for (int x = 1; x <= 14; ++x) for (int z = 1; z <= 14; ++z) dig.push_back(place({x, 63, z}, {}));
+                before = yard.step(std::move(dig));
+            }
+            const auto body = before.level(home).entities.front();
             SummonEntity ball{std::format("minecraft:{}", types[n]), {2.5, 71., 8.5}, {1.3, .02, 0.}};
             if (n == 0) ball.projectile.emplace().item = ItemStack{items::fire_charge, 1};
             else ball.projectile.emplace();
@@ -313,6 +336,29 @@ CIRCUIT_TEST("fireballs, wither skulls and wind charges hit and push creatures a
     }
 }
 
+CIRCUIT_TEST("fireballs, skulls, wind charges, spit and bullets fly through an armor stand") {
+    // 32 recorded flights went on behind the stand, which stayed whole.
+    for (auto game : games) {
+        Yard yard(game);
+        for (const std::string_view type : {"fireball", "small_fireball", "dragon_fireball", "wither_skull", "wind_charge",
+                                            "breeze_wind_charge", "llama_spit", "shulker_bullet"}) {
+            const auto name = std::format("a {} on {}", type, game);
+            const auto before = yard.hatch(EntityKind::armor_stand, {6.5, 64., 8.5}).value();
+            yard.open(before);
+            SummonEntity ball{std::format("minecraft:{}", type), {2.5, 65., 8.5}, {1.3, .02, 0.}};
+            auto& launch = ball.projectile.emplace().directional.emplace();
+            launch.acceleration = type == "llama_spit" || type == "shulker_bullet" ? 0. : .1;
+            if (type.ends_with("fireball") && !type.starts_with("dragon")) ball.projectile->item = ItemStack{items::fire_charge, 1};
+            auto state = yard.step({watching, ball});
+            for (int i = 0; i < 5; ++i) state = yard.step({watching});
+            const auto& all = state.level(home).entities;
+            const auto shot = std::ranges::find_if(all, [](const Entity& e) { return e.directional_projectile(); });
+            if (!entity_in(state, before.level(home).entities.front().id)) note_fault(name + " breaks the stand", "flight");
+            if (shot == all.end() || shot->position.x < 8.) note_fault(name + " is stopped", "flight");
+        }
+    }
+}
+
 CIRCUIT_TEST("every explosion hurts and pushes creatures by its power") {
     // The recordings of beds and anchors (201 bodies) and of the other sources
     // (12 kinds, 16 distances) all follow this formula.
@@ -326,14 +372,7 @@ CIRCUIT_TEST("every explosion hurts and pushes creatures by its power") {
         for (const auto source : {Source::anchor, Source::crystal, Source::creeper, Source::charged, Source::cart, Source::wind})
             for (const auto kind : kinds) for (const double far : {1.2, 3.}) {
                 const auto name = std::format("source {} and {} at {} on {}", static_cast<int>(source), entity_kind_name(kind), far, game);
-                auto before = kind == EntityKind::armor_stand ? yard.ready : yard.hatch(kind, {8.5, 64., at.z + far}).value();
-                if (kind == EntityKind::armor_stand) {
-                    auto& stand = before.level(home).entities.emplace_back(kind);
-                    stand.position = {8.5, 64., at.z + far};
-                    stand.on_ground = true;
-                    stand.assign_spawn_id({before.next_entity_id++});
-                    stand.uuid = {23, stand.id.value};
-                }
+                auto before = yard.hatch(kind, {8.5, 64., at.z + far}).value();
                 const auto body = before.level(home).entities.front();
                 std::vector<CommandBody> act{watching, PlayerMode{user, 1}};
                 const double power = source == Source::anchor ? 5. : source == Source::creeper ? 3. : source == Source::cart ? 4. :

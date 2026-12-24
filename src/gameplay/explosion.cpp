@@ -12,6 +12,7 @@
 #include "bell.hpp"
 #include "splash_contact.hpp"
 #include "stand.hpp"
+#include "fishing.hpp"
 #include "animal_environment.hpp"
 #include "end_arena.hpp"
 #include "dragon_hit.hpp"
@@ -265,7 +266,14 @@ double blast_eye(const Entity& e) {
     return known ? *known : eye_height(e);
 }
 
-// Entities within twice the power: hurt and pushed.
+// A resting animal says in its record that it is moving.
+void blow(RuleContext& ctx, Entity& e, Vec3 velocity) {
+    if (ctx.bundle().rules->id == contracts::portal_rules && animal_species(e.kind) && e.animal().fixed_profile()) {
+        auto moved = e;
+        if (hook_motion(moved, velocity)) e = std::move(moved);
+    } else e.velocity = velocity;
+}
+
 // A bed or a respawn anchor is no entity: the wound names the block instead.
 void hurt_by_block(RuleContext& ctx, const Entity& e, Vec3 center, float damage) {
     if (ctx.bundle().rules->id != contracts::portal_rules) return;
@@ -279,6 +287,7 @@ void hurt_by_block(RuleContext& ctx, const Entity& e, Vec3 center, float damage)
     animal::wound(ctx, e.id, wound, damage);
 }
 
+// Entities within twice the power: hurt and pushed.
 void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, const Entity* detonator,
                    contracts::PlayerKey owner, EntityId initiator, float gust) {
     const bool creeper = detonator && detonator->kind == EntityKind::creeper;
@@ -339,7 +348,7 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
             const auto push = impact * (1. - blast_footing(ctx.data(), *e)) * (gust > 0 ? gust : detonator->kind == EntityKind::wind_charge ? 1.22f : 1.f);
             const Vec3 v{e->velocity.x + direction.x * push, e->velocity.y + direction.y * push,
                          e->velocity.z + direction.z * push};
-            if (valid_velocity(v)) e->velocity = v;
+            if (valid_velocity(v)) blow(ctx, *e, v);
             continue;
         }
         const auto damage = static_cast<float>((impact * impact + impact) / 2.0 * 7.0 * reach + 1.0);
@@ -382,7 +391,7 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
         const auto pushed = [push](double v, double axis) {
             return std::clamp(v + axis * push, -max_entity_speed, max_entity_speed);
         };
-        e->velocity = {pushed(e->velocity.x, direction.x), pushed(e->velocity.y, direction.y), pushed(e->velocity.z, direction.z)};
+        blow(ctx, *e, {pushed(e->velocity.x, direction.x), pushed(e->velocity.y, direction.y), pushed(e->velocity.z, direction.z)});
     }
 }
 

@@ -227,7 +227,8 @@ bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
     const bool bypass = initial.invulnerable && creative_arrow(ctx, projectile, owner);
     using contracts::animal_arrow_event::Environment;
     const auto cause = contracts::animal_arrow_event::environment(source);
-    const bool armored = projectile ? !magic_impact(*projectile) && !sonic_impact(*projectile) :
+    const bool stray = projectile && stray_skull(ctx, *projectile, blast);
+    const bool armored = projectile ? !magic_impact(*projectile) && !stray && !sonic_impact(*projectile) :
         type == TraceKind::animal_lava_hurt ||
         (type == TraceKind::animal_environment_hurt && cause != Environment::drown &&
          cause != Environment::in_wall && cause != Environment::freeze && cause != Environment::starve);
@@ -250,7 +251,7 @@ bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
         !std::get<contracts::ShulkerData>(target.mob().equipped().profile.data).peek) return false;
     if (projectile && projectile->kind == EntityKind::splash && target.kind == EntityKind::witch &&
         target.uuid != entity::Uuid{} && projectile->splash().mob_owner() == target.uuid) return false;
-    const bool magical = projectile ? magic_impact(*projectile) || sonic_impact(*projectile) :
+    const bool magical = projectile ? magic_impact(*projectile) || stray || sonic_impact(*projectile) :
         type == TraceKind::animal_magic_hurt && !(source & contracts::animal_arrow_event::wither);
     const auto defense = projectile ? impact_defense(ctx, target, *projectile, owner, blast) :
                                       contact_defense(ctx.data(), target, type, source);
@@ -333,7 +334,7 @@ bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
         const auto v = impact_direction(*projectile, body, !guarded);
         auto& speed = body.velocity;
         const auto scale = 1. - ground_mob_profile(body.kind)->knockback_resistance;
-        if (!guarded && scale > 0.) {
+        if (!guarded && scale > 0. && !stray) {
             const auto force = damage::knock({speed.x, speed.y, speed.z}, .4f * scale, v.x, v.z, body.on_ground);
             speed = {force.x, force.y, force.z};
             if (projectile->kind == EntityKind::iron_golem) speed.y += .4 * scale;
