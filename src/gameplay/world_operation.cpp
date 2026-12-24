@@ -1,10 +1,33 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "boat.hpp"
 #include "world_operation.hpp"
 #include <circuit/gameplay/sequence_hash.hpp>
+#include <cmath>
 #include <limits>
 
 namespace circuit::gameplay::operation {
 using namespace contracts;
+
+void relocate(RuleContext& ctx, EntityId id, Vec3 to) {
+    if (ctx.vehicle_of(id).value) detail::boats::leave_seat(ctx, id);
+    // Seats lie up to four blocks from the vehicle and must stay in range.
+    if (std::abs(to.y) > 4092.) detail::boats::removed(ctx, id);
+    auto* body = ctx.entity(id);
+    if (!body) return;
+    const auto from = chunk_of(block_of(body->position)), next = chunk_of(block_of(to));
+    if (from != next)
+        ctx.record(TraceKind::entity_changed_chunk, block_of(to), id.value, pack_chunk(from), pack_chunk(next));
+    ctx.relocate_entity(id, to);
+    body = ctx.entity(id);
+    body->fall_distance = 0;
+    body->gateway_cell.reset();
+    if (body->kind == EntityKind::item) {
+        auto& portal = body->item().portal;
+        portal.pending = portal.returning = false;
+        portal.nether_entry.reset();
+    }
+    detail::boats::moved(ctx, id);
+}
 
 const Entity* find_body(RuleContext& ctx, const BoundActor& target) {
     if (!target.id.value) return nullptr;
@@ -81,8 +104,7 @@ Planned edit_tags(RuleContext& ctx, const EditTags& op) {
         for (auto& change : *changes) {
             const CommandActorLevel scope(ctx, change.target.level);
             if (change.target.id.value) {
-                if (!ctx.entity(change.target.id)->set_tags(std::move(change.tags)))
-                    throw std::logic_error("tag target changed after planning");
+                (void)ctx.entity(change.target.id)->set_tags(std::move(change.tags));
             } else ctx.player({change.target.high, change.target.low}).avatar->labels = std::move(change.tags);
         }
     };

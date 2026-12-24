@@ -57,12 +57,8 @@ Planned move(RuleContext& ctx, const MoveActors& op) {
             const auto id = op.targets[i].id;
             if (!op.looks.empty()) (void)turn(*ctx.entity(id), op.looks[i].yaw, op.looks[i].pitch);
             if (!op.to) continue;
-            if (ctx.vehicle_of(id).value) detail::boats::leave_seat(ctx, id);
-            const auto from = chunk_of(block_of(ctx.peek_entity(id)->position)), next = chunk_of(block_of(*op.to));
-            if (from != next)
-                ctx.record(TraceKind::entity_changed_chunk, block_of(*op.to), id.value, pack_chunk(from), pack_chunk(next));
-            ctx.relocate_entity(id, *op.to);
-            place(*ctx.entity(id), *op.to);
+            relocate(ctx, id, *op.to);
+            if (auto* body = ctx.entity(id)) place(*body, *op.to);
         }
     };
     return plan;

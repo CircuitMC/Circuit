@@ -44,8 +44,12 @@ struct Source {
 
 // Whether a corner of a region is loaded and inside the world.
 [[nodiscard]] OperationFault corner(RuleContext&, contracts::BlockPos);
+// Puts an entity of the current level at another place of it. It leaves its
+// seat, takes its own passengers along and forgets a portal it touched.
+void relocate(RuleContext&, contracts::EntityId, contracts::Vec3 to);
 // Exchanges one block and its contents. Nothing spills and no neighbor is
-// told; the caller sends the updates. Returns the previous state of a change.
+// told; the caller sends the updates. Without contents a new block gets empty
+// ones. Returns the previous state of a change.
 std::optional<BlockState> exchange(RuleContext&, contracts::BlockPos, BlockState, const BlockEntity* contents);
 
 [[nodiscard]] Planned edit_tags(RuleContext&, const contracts::EditTags&);
