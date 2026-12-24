@@ -73,7 +73,7 @@ void same(Vec3 a, Vec3 b, std::string_view what) {
 CIRCUIT_TEST("a body leaves by the portal it touched even when another block replaced it") {
     // Recorded on both official servers (swapA) with air, stone, both portals
     // and gateways as the replacement, in the turn between contact and departure.
-    for (auto game : games) for (const auto* block : {"air", "stone", "end_portal"}) {
+    for (auto game : games) for (auto block : {blocks::air(), blocks::stone(), registry_block("end_portal")}) {
         Transit trial(game);
         ignite(trial, lower, across, 11);
         ignite(trial, surface, near, 12);
@@ -82,14 +82,15 @@ CIRCUIT_TEST("a body leaves by the portal it touched even when another block rep
         require(at(waiting, surface).contact_kind == PortalContactKind::nether, "the kind of the contact");
         trial.open(waiting);
         std::vector<CommandBody> fill;
-        for (int x = 512; x < 514; ++x) for (int y = 64; y < 67; ++y) fill.push_back(place({x, y, 0}, registry_block(block)));
+        for (int x = 512; x < 514; ++x) for (int y = 64; y < 67; ++y) fill.push_back(place({x, y, 0}, block));
         const auto arrived = trial.advance(trial.admit(std::move(fill)));
+        require(of_kind(trial.strict->trace(), TraceKind::command_rejected).empty(), "every block replaced");
         const auto* there = find(arrived, lower);
         require(there && !find(arrived, surface) && there->contact_kind == PortalContactKind::unrecorded &&
                 there->gateway_wait == 300, "through the Nether portal that is gone");
         same(there->position, {65.5, 64., 0.5}, "in the middle of the exit without a place to keep");
     }
-    for (auto game : games) for (const auto* block : {"air", "nether_portal"}) {
+    for (auto game : games) for (auto block : {blocks::air(), registry_block("nether_portal")}) {
         Transit trial(game);
         put(trial, surface, {});
         trial.advance(trial.admit({ticket(2, {}, 1)}));
@@ -97,7 +98,7 @@ CIRCUIT_TEST("a body leaves by the portal it touched even when another block rep
         put(trial, surface, {still_husk({0.9, 64.2, 0.4})});
         const auto waiting = trial.advance({});
         require(at(waiting, surface).contact_kind == PortalContactKind::end, "the kind of the contact");
-        const auto arrived = trial.advance(trial.admit({place({0, 64, 0}, registry_block(block))}));
+        const auto arrived = trial.advance(trial.admit({place({0, 64, 0}, block)}));
         const auto* there = find(arrived, destination);
         require(there && !find(arrived, surface), "through the End portal that is gone");
         same(there->position, {100.5, 50., 0.5}, "on the platform");

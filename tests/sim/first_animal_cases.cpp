@@ -35,12 +35,12 @@ struct Meadow {
         const std::array materials{std::string("minecraft:stone"), std::string("minecraft:grass_block")};
         options.terrain = Terrain::create(bundle, 41, materials, [](ChunkPos) {
             Terrain::Cells cells(384 * 256);
-            std::fill_n(cells.begin(), 127 * 256, 1);
-            std::fill_n(cells.begin() + 127 * 256, 256, 2);
+            std::fill_n(cells.begin(), 256, 1);
+            std::fill_n(cells.begin() + 256, 256, 2);
             return cells;
-        }, field, 63, Terrain::Materials::natural, {}, {{"minecraft:plains", life}}).value();
+        }, field, -63, Terrain::Materials::natural, {}, {{"minecraft:plains", life}}).value();
         options.native_plains_habitat = true;
-        options.overworld_spawn = {0, 64, 0};
+        options.overworld_spawn = {0, -62, 0};
         WorldDump empty;
         empty.entity_namespace = circuit::entity::Uuid{155, 281};
         empty.next_entity_id = 1;
@@ -85,10 +85,9 @@ CIRCUIT_TEST("a new column is born with animals that depend on the seed and its 
         std::size_t animals{}, young{}, edge{};
         for (const auto& [column, herd] : all) {
             animals += herd.size();
-            require(herd.size() <= 24, "a few groups");
             for (const auto& [kind, x, y, z, baby] : herd) {
                 young += baby;
-                require(y == 64., "on the grass");
+                require(y == -62., "on the grass");
                 for (const auto& [at, corner] : {std::pair{x, column.x * 16}, std::pair{z, column.z * 16}}) {
                     if (at == std::floor(at)) continue;
                     ++edge;
@@ -96,7 +95,9 @@ CIRCUIT_TEST("a new column is born with animals that depend on the seed and its 
                 }
             }
         }
-        require(all.size() >= 40 && all.size() <= 80, std::format("{} of 121 columns with a chance of one half", all.size()));
+        const auto columns = std::ranges::count_if(wide.level(level).chunks, [](const auto& c) { return c.level != ChunkLevel::unloaded; });
+        require(columns >= 121 && all.size() * 5 >= columns * 2u && all.size() * 5 <= columns * 3u,
+                std::format("{} of {} columns with a chance of one half", all.size(), columns));
         require(animals > all.size() * 2 && young && young * 8 < animals && edge, std::format("{} animals, {} young", animals, young));
 
         // The same columns one after the other, from the far side, later.

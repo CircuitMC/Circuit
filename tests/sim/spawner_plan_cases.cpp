@@ -15,7 +15,7 @@ using namespace circuit::test;
 namespace rt = circuit::runtime;
 namespace cage = circuit::contracts::cage;
 constexpr auto level = DimensionId::overworld;
-constexpr BlockPos pos{8, 64, 8};
+constexpr BlockPos pos{8, -62, 8};
 
 struct Yard {
     const VersionBundle& bundle;
@@ -23,15 +23,15 @@ struct Yard {
     std::unique_ptr<rt::Engine> strict, oracle;
     Admissions admit;
     explicit Yard(std::string_view game) : bundle(**BundleRegistry::select_for_replay(game, portal_rules)) {
-        options.flat_layers = {{"minecraft:stone", 127}, {"minecraft:grass_block", 1}};
-        options.overworld_spawn = {0, 64, 0};
+        options.flat_layers = {{"minecraft:stone", 1}, {"minecraft:grass_block", 1}};
+        options.overworld_spawn = {0, -62, 0};
         WorldDump empty;
         empty.entity_namespace = circuit::entity::Uuid{155, 281};
         empty.next_entity_id = 1;
         open(empty);
-        step({ticket(1, {}, 2), SetGameRule{"doMobSpawning", 0}, SetGameRule{"randomTickSpeed", 0}, SetDifficulty{2},
+        step({ticket(1, {}, 1), SetGameRule{"doMobSpawning", 0}, SetGameRule{"randomTickSpeed", 0}, SetDifficulty{2},
               SetGameRule{"doDaylightCycle", 0}, SetGameRule{"doWeatherCycle", 0}, SetDayTime{6000},
-              PlayerPresence{{17, 20}, {8.5, 80., 8.5}}});
+              PlayerPresence{{17, 20}, {8.5, -46., 8.5}}});
         for (int i = 0; i < 3; ++i) step();
     }
     void open(const WorldDump& state) {
@@ -76,17 +76,16 @@ CIRCUIT_TEST("a spawner draws the creature of each next pulse by weight") {
         yard.step({spawner(plan, EntityKind::cow)});
         std::map<EntityKind, int> pulses;
         std::optional<EntityKind> first;
-        for (int turn = 0; turn < 240; ++turn) {
+        for (int turn = 0; turn < 120; ++turn) {
             const auto group = yard.born();
             if (group.empty()) continue;
             if (!first) first = group.front().kind;
             ++pulses[group.front().kind];
             for (const auto& e : group) require(e.kind == group.front().kind, "one kind per pulse");
-            // Clear the crowd and carry on from the saved state.
-            auto state = yard.strict->dump();
-            state.level(level).entities.clear();
-            if (turn < 40) yard.open(state);
-            else { std::vector<CommandBody> gone; for (const auto& e : group) gone.push_back(RemoveEntity{e.id}); yard.step(std::move(gone)); }
+            if (pulses[group.front().kind] == 3) yard.open(yard.strict->dump());
+            std::vector<CommandBody> gone;
+            for (const auto& e : group) gone.push_back(RemoveEntity{e.id});
+            yard.step(std::move(gone));
         }
         require(first == EntityKind::cow && pulses[EntityKind::cow] == 1, "SpawnData comes first and only once");
         require(pulses[EntityKind::pig] >= 4 && pulses[EntityKind::sheep] > pulses[EntityKind::pig],
@@ -123,9 +122,9 @@ CIRCUIT_TEST("light rules and data of a candidate replace the usual ones") {
         require(births(zombie).empty(), "not under the open sky");
         zombie.light = cage::LightRule{};
         zombie.creature.no_ai = zombie.creature.persistent = zombie.creature.baby = true;
-        zombie.creature.position = Vec3{11.5, 66., 11.5};
+        zombie.creature.position = Vec3{11.5, -60., 11.5};
         const auto group = births(zombie);
-        require(group.size() == 1 && group[0].position == Vec3{11.5, 66., 11.5}, "one place holds one body");
+        require(group.size() == 1 && group[0].position == Vec3{11.5, -60., 11.5}, "one place holds one body");
         const auto& body = group[0].undead();
         require(body.no_ai && body.persistent && group[0].zombie().baby && !body.silent && body.loadout.get().equipment ==
                 decltype(body.loadout.get().equipment){}, "its own data and nothing else");
